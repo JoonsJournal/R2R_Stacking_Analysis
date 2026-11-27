@@ -1,3 +1,8 @@
+점검 요청: 있음 — **애니메이션 걸음 1(옵션의 몫)** `9dc03e2`(baro · 몸에 아직 잇지 않음). **먼저 볼 파일**: `frontend/src/baro/animOptions.ts`
+  - 창: 값 종류 · 재생 단위 · NG 포함 / 종류: 14(속도 · 잔상 · 자취 · 화살표 · 편차 배율 …) / 묶음: 홀짝 / 구간 = 묶음의 고름. rc8 세션 열쇠 17 → 옵션 하나씩.
+  - 시험(빼면 짐): animOptions 셋(열쇠 하나를 빼 봄 → 짐) · 단위 530. 물음: 속도는 종류(창마다 아님) — 기본: 종류. U-번호와 부딪치는 줄: 없음.
+  - 기다리는 동안 하는 것: 읽지 않은 단위가 넷(히트맵 9 ~ 11 · 12 ~ 13 · 작업판 이름 · 이것) → 새 코드는 멈추고 10 분마다 읽음 · rc3 전날 밤 옛 틀 e2e 전부의 준비(worktree).
+
 점검 요청: 있음 — **차례 8 걸음 1 작업판 이름** `aa20670`(**core** — 읽어 주실 것). **먼저 볼 파일 셋**: `frontend/src/core/ws/board.ts`(renameBoard) · `frontend/src/core/frame/parts.tsx`(BoardTabs — useOnTop) · `scripts/board_name_check.cjs`
   - 두 번 눌러 이름 · Enter · 떠나면 둠 · Esc 는 틀의 한 곳(useOnTop) · 비우면 '작업판 n' · 40 자. 처음 짠 것이 층의 시험 셋에 걸림(Esc 를 글 칸이 직접 받음 · 시험 글에 '설비' · 'name' 문자열) → 고침.
   - 시험(빼면 짐): board.test +1 · board_name_check 다섯 · board_close 4 · side_by_side 10 · 단위 527. 다음: 층 히트맵 걸음 14 · 15 는 걸음 8 의 답 뒤 · 애니메이션 걸음 0 ~(rc4). U-번호와 부딪치는 줄: 없음.
