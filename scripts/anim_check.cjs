@@ -37,11 +37,15 @@ const BASE = process.argv[2];
     check(`값 종류 → 측정값 on the tool row: rc8's value kind ${kind0} → ${await anim.getAttribute('data-kind')} · the window says it (${await body.getAttribute('data-value')})`,
       kind0 === 'actual' && (await anim.getAttribute('data-kind')) === 'raw' && (await body.getAttribute('data-value')) === 'raw', null);
     await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity.odd"]').click(); await p.waitForTimeout(800);
-    const odd = await body.getByTestId('anim-parity-odd').getAttribute('class');
-    check(`홀 on the tool row (the group's parity) → rc8's 홀수층 is on (${odd})`, /\bon\b/.test(odd ?? ''), odd);
-    await body.getByTestId('anim-parity-all').click(); await p.waitForTimeout(600);
-    const tool = await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity.all"]').getAttribute('aria-pressed');
-    check(`rc8's 전체 pressed → the group's parity (the tool row's 전체: ${tool})`, tool === 'true', tool);
+    const odd = await anim.getAttribute('data-parity');
+    check(`홀 on the tool row (the group's parity) → rc8's animation plays odd layers (${odd})`, odd === 'odd', odd);
+    await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity.all"]').click(); await p.waitForTimeout(600);
+    check(`전체 on the tool row → all layers (${await anim.getAttribute('data-parity')})`, (await anim.getAttribute('data-parity')) === 'all', null);
+    { // 걸음 6: rc8's own controls the window has (tool row · options · [?]) are not drawn in it
+      const dup = await body.evaluate((e) => ['anim-kind-raw', 'anim-parity-all', 'anim-hint', 'anim-modes', 'anim-diag-on', 'anim-arrows-split'].filter((id) => e.querySelector(`[data-testid=${id}]`)));
+      const head = await body.evaluate((e) => [...e.querySelectorAll('b')].some((b) => /^애니메이션 —/.test(b.textContent ?? '')));
+      check(`rc8's own controls not drawn in the window (${dup.join(' ') || 'none'}) · its head line (${head})`, dup.length === 0 && !head, { dup, head });
+    }
     { // 걸음 3: rc8's keys through the frame's one place — the window's commands (off in another window)
       const pos = async () => Number(await body.getByTestId('anim-pos').getAttribute('data-pos'));
       const state = () => anim.getAttribute('data-state');
@@ -78,7 +82,7 @@ const BASE = process.argv[2];
       await row.click(); await p.waitForTimeout(1200);
       const label = (name.match(/Bar\s*\d+/) ?? [''])[0].replace(/\s+/g, '');
       const at = await posText();
-      check(`a bar picked in the explorer (${label}) → the animation goes there ("${at.slice(0, 30)}")`, !!label && at.startsWith(`${label}·`), { name, at });
+      check(`a bar picked in the explorer (${label}) → the animation goes there ("${at.slice(0, 30)}") · the roll by name (no '@')`, !!label && at.startsWith(`${label}·`) && !at.includes('@'), { name, at });
       await aw.locator('.core-win-head').click(); await p.waitForTimeout(200);
       await p.keyboard.press('Control+ArrowRight'); await p.waitForTimeout(1500);
       const now = (await posText()).split('·')[0];

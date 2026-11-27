@@ -13,7 +13,7 @@ import { useAsync } from '../../hooks';
 import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
 import { downloadUrl } from '../../lib/download';
-import { fmt } from '../../lib/format';
+import { fmt, rollCode } from '../../lib/format';
 import { interaction, keyName } from '../../lib/interaction';
 import { WIN_ID, choose as linkChoose, flushNow, getSelection, keepSpanNext, linkFlags, setPlayhead, subscribeSelection } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
@@ -151,7 +151,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
     if (handle.current) handle.current.style.left = `${(100 * p) / Math.max(1, last)}%`;
     if (info.current) info.current.dataset.pos = String(i); // (the step in the sequence — 10.1 #13)
-    if (info.current) info.current.textContent = `${d.bars[bi].label} · ${d.bars[seq.bar[i]].layer[seq.k[i]]}층(${d.bars[seq.bar[i]].odd[seq.k[i]] ? '홀' : '짝'}) · ${d.bars[bi].roll}`;
+    if (info.current) info.current.textContent = `${d.bars[bi].label} · ${d.bars[seq.bar[i]].layer[seq.k[i]]}층(${d.bars[seq.bar[i]].odd[seq.k[i]] ? '홀' : '짝'}) · ${LS.announce ? d.bars[bi].roll : rollCode(d.bars[bi].roll)}`; // (S5-31 §3 ③: a 2판 window — the roll's name, not the server's key)
     if (timeEl.current && (t - Number(timeEl.current.dataset.t || 0) > 100)) {
       timeEl.current.dataset.t = String(t);
       const b = d.bars[bi], f = b.layer.length > 1 ? ki / (b.layer.length - 1) : 0;
@@ -416,20 +416,23 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     <button type="button" className={`btn sm${pressed ? ' on' : ''}`} aria-pressed={pressed} data-testid={`anim-${k}`} title={title} onClick={on}>{label}</button>);
   const spIdx = Math.max(0, ticks.findIndex((x) => x >= speed));
   return (
-    <div className="anim-page" data-testid="anim" data-state={state} data-steps={seq.n} data-kind={kind} style={{ padding: 8 }} onContextMenu={menu}>
+    <div className="anim-page" data-testid="anim" data-state={state} data-steps={seq.n} data-kind={kind} data-parity={parity} style={{ padding: 8 }} onContextMenu={menu}>
       <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <b>애니메이션 — {eq}</b><span className="muted">{rolls.join(' · ')}</span>
+        {!V.hosted && <><b>애니메이션 — {eq}</b><span className="muted">{rolls.join(' · ')}</span></>}{/* (걸음 6: a 2판 window's head names it) */}
         {span && <span className="chip accent" data-testid="anim-span">구간: {d.bars.find((b) => b.uid === span.from[0])?.label} {span.from[1] <= 1 ? '처음' : `${span.from[1]}층`} ~ {d.bars.find((b) => b.uid === span.to[0])?.label} {span.to[1] >= (d.bars.find((b) => b.uid === span.to[0])?.layer.slice(-1)[0] ?? 0) ? '끝까지' : `${span.to[1]}층`}
           <button type="button" className="btn sm" onClick={() => { setSpan(null); stop(); }}>롤 전체로</button></span>}
         <span style={{ marginLeft: 'auto' }} />{!V.hosted && <LinkButtons onPin={() => {}} />}
       </div>
       <div className="row small chart-tools" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+        {!V.hosted && <>{/* (걸음 6: a 2판 window — 값 종류 · 홀짝 on its tool row, NG 포함 its option) */}
         <span className="seg" role="group" aria-label="값 종류">{([['raw', '측정값'], ['actual', '보정값'], ['rel', 'Datum 상대값']] as const).map(([k, l]) => (
           <button key={k} type="button" className={kind === k ? 'on' : ''} data-testid={`anim-kind-${k}`} onClick={() => { setKind(k); if (LS.announce) announceValue(k); }}>{l}</button>))}</span>
         <span className="seg" role="group" aria-label="홀짝">{([['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']] as const).map(([k, l]) => (
           <button key={k} type="button" className={parity === k ? 'on' : ''} data-testid={`anim-parity-${k}`} onClick={() => (H ? H.setParity(k) : useUI.getState().set({ parity: k }))}>{l}</button>))}</span>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
+        </>}
         <button type="button" className="btn sm" data-testid="anim-fit" onClick={() => Object.assign(clk.current.view, { zoom: 1, tx: 0, ty: 0 })}>맞춤</button>
+        {!V.hosted && <>{/* (걸음 6: 표시 — the window's options) */}
         <details className="menu chart-show"><summary className="btn sm">표시 ▾</summary><div className="menu-pop">
           <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} /> 층 사이를 부드럽게</label>
           <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={square} onChange={(e) => setSquare(e.target.checked)} /> 정사각형으로</label>
@@ -438,12 +441,15 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
           <span className="row" style={{ gap: 4 }}>화살표 <span className="seg">{([['split', '가로·세로'], ['one', '하나로'], ['off', '끔']] as const).map(([k, l]) => (
             <button key={k} type="button" className={arrows === k ? 'on' : ''} data-testid={`anim-arrows-${k}`} onClick={() => setArrows(k)}>{l}</button>))}</span></span>
         </div></details>
+        </>}
         <button type="button" className="btn sm" data-testid="anim-png" onClick={png}>PNG</button>
         {canRec && <button type="button" className="btn sm" data-testid="anim-video" disabled={rec} title={(unit === 'bar' ? nBars : seq.n) / speed > 120 ? '길어요 — [bar 마다] 로 바꾸면 짧아집니다' : '재생 구간을 지금 설정으로 녹화(webm)'} onClick={video}>{rec ? '녹화 중…' : '동영상'}</button>}
       </div>
+      {!V.hosted && <>{/* (걸음 6: the keys — the window's commands · its [?]) */}
       <div className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="anim-hint"
         title="휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · bar · Home · End">
         {keyName()}+휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · {keyName()}+← → bar · Home · End</div>
+      </>}
       <div className="row small" style={{ gap: 8, minHeight: 24 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
         <span ref={diagEl} className="chip" data-testid="anim-diag" />
         <span className="muted">· 편차 ×{factor} · 화살표 최대 = {fmt(maxUm, 1)} µm{kind === 'rel' ? ' · Datum 상대값: bar 의 시작 = 기준(겹침)' : ''}</span></div>
