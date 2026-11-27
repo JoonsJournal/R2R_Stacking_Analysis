@@ -73,11 +73,19 @@ def strength(p: float) -> str:
     return "강함" if p >= 0.60 else "보통" if p >= 0.25 else "약함" if p >= 0.05 else "배제"
 
 
-def verdict(res: dict, level: int, n_rolls: int = 1) -> str:
-    """5.4 the verdict words. n_rolls: the rolls it stands on (level 1 = fewer than rolls_compare — "롤 2개" was said "롤 1개")."""
+def short_of(n_rolls: int, why: str | None) -> str:
+    """No roll it can stand on (review S5-20 §2 ①: "롤 0개" read as "no roll" beside a roll shown) — what is short."""
+    return f"견줄 롤이 모자람 — {why}" if why else "견줄 롤이 모자람 — 판정할 수 있는 롤이 없음"
+
+
+def verdict(res: dict, level: int, n_rolls: int = 1, why: str | None = None) -> str:
+    """5.4 the verdict words. n_rolls: the rolls it stands on (level 1 = fewer than rolls_compare — "롤 2개" was said "롤 1개");
+    why: when none — the first roll's own reason (its bars too few)."""
     s, sr = res["side"], res["side_range"]
     if level <= 1:
-        return f"가를 수 없음 (롤 {n_rolls}개)" if s else "후보 없음"
+        if not s:
+            return "후보 없음"
+        return short_of(n_rolls, why) if n_rolls < 1 else f"가를 수 없음 (롤 {n_rolls}개)"
     if s.get("equip", 0) >= 0.70 and sr.get("equip", [0])[0] >= 0.50:
         return "설비 쪽 가능성이 높음"
     if s.get("roll", 0) >= 0.70 and sr.get("roll", [0])[0] >= 0.50:

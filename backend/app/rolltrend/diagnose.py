@@ -9,7 +9,7 @@ import itertools
 
 import numpy as np
 
-from ..causeanalysis.prob import pct, probability, strength, verdict
+from ..causeanalysis.prob import pct, probability, short_of, strength, verdict
 from . import margin as rtmargin
 from .evidence import B_WORD, collect, words
 from .hypotheses import BUNDLE, H, SAY, SAY_AGAINST, score
@@ -186,7 +186,10 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
     n_bars = sum(a.get("n_bars", 0) for a in analyses)
     n_used = sum(a.get("n_used", a.get("n_bars", 0)) for a in ok)
     limits = []
-    if level == 1:
+    short_why = next((a.get("why") for a in analyses if not a.get("enough") and a.get("why")), None)  # (review S5-20 §2 ①)
+    if level == 1 and ev["n_rolls"] < 1:
+        limits.append(short_of(0, short_why) + " — 같은 설비의 롤 3개 이상으로 가를 수 있음")
+    elif level == 1:
         limits.append(("롤 1개" if ev["n_rolls"] <= 1 else f"롤 {ev['n_rolls']}개") + "의 결과라 설비인지 롤인지는 아직 가를 수 없음 — 같은 설비의 롤 3개 이상으로 가를 수 있음")
     nj = sorted({k for a in ok for k in a.get("not_judged", [])}, key=lambda k: (k[0], int(k[1:])))
     if nj:  # 검토 R3-3: said, so a missing step is never read as "no step"
@@ -208,7 +211,7 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
             "candidates": [{k: v for k, v in c.items() if k not in ("raw",)} for c in cands],
             "sides": {k: {"p": v, "pct": pct(v), "range": [pct(x) for x in res["side_range"].get(k, [v, v])]} for k, v in res["side"].items()},
             "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None,
-            "verdict": verdict(res, level, ev["n_rolls"]) if cands else "후보 없음 — 찾은 유형이 가설 사전의 관련 유형에 없음",
+            "verdict": verdict(res, level, ev["n_rolls"], short_why) if cands else "후보 없음 — 찾은 유형이 가설 사전의 관련 유형에 없음",
             "factors": factors, "requests": reqs, "tests": [t for a in ok for t in a.get("tests", [])][:11],
             "trust": {"rolls": ev["n_rolls"], "bars": n_bars, "used": n_used, "limits": limits}}
 

@@ -19,7 +19,7 @@ from ..rolltrend import margin as rtmargin
 from ..rolltrend.light import _arr, bar_modes
 from ..rolltrend.roll import approach, change_point, trend
 from ..rolltrend.settings import settings as _rt_settings
-from .prob import pct, probability, strength
+from .prob import pct, probability, short_of, strength
 
 BASE = Path(__file__).resolve().parents[1] / "cause.json"
 
@@ -589,7 +589,7 @@ def _score(fam: dict, level: int) -> list[dict]:
     return out
 
 
-def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99) -> dict:
+def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99, why: str | None = None) -> dict:
     """n_rolls: the rolls with enough bars — 3 ~ 4 (rolls_compare … rolls_judge − 1) give a tendency only (검토 R6-1:
     capped at level.cap_trend, "… 쪽으로 기움 — 롤 5개면 판정")."""
     if not cands:
@@ -605,7 +605,7 @@ def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99) -> d
     side, sr = res["side"], res["side_range"]
     v = cfg["verdict"]
     if level <= 1:
-        word = f"가를 수 없음 (롤 {n_rolls}개)" if n_rolls < 99 else "가를 수 없음 (롤 3개 미만)"
+        word = short_of(n_rolls, why) if n_rolls < 1 else f"가를 수 없음 (롤 {n_rolls}개)" if n_rolls < 99 else "가를 수 없음 (롤 3개 미만)"
     elif side.get("equip", 0) >= v["side"] and sr.get("equip", [0])[0] >= v["side_low"]:
         word = f"설비 쪽으로 기움 — 롤 {lv['rolls_judge']}개면 판정" if trend else "설비 쪽 가능성이 높음"
     elif side.get("roll", 0) >= v["side"] and sr.get("roll", [0])[0] >= v["side_low"]:
@@ -629,6 +629,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
     if level >= 2 and (records or n_history):
         level = 4
     n_ok = sum(1 for r in rolls if r["analysis"].get("enough"))  # (the rolls a verdict stands on — 5 for one, 3 ~ 4 a tendency)
+    short_why = next((r["analysis"].get("why") for r in rolls if not r["analysis"].get("enough") and r["analysis"].get("why")), None)
     fams = []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
@@ -644,7 +645,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                     if 0 < at < len(t) and t[at - 1] and t[at] and any(x.get("kind") in ("maintenance", "camera") and t[at - 1] <= str(x.get("at", "")) <= t[at] for x in records):
                         f["facts"]["record_at_step"] = True
                 cands = _score(f, level)
-                f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok))
+                f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok, short_why))
                 fams.append(f)
     flip = next((f for f in fams if f["key"] == "cam_flip"), None)
     if flip:  # (6.4 the camera first: one camera moving against the others makes the other phenomena of its axis — they wait)

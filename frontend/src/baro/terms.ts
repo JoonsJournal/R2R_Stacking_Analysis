@@ -478,7 +478,8 @@ registerTerms({
   'baro.rt.startRange': '시작값 {lo} ~ {hi} µm', 'baro.rt.bandAria': '유형 띠 · 이상 bar', 'baro.rt.band': '유형 띠', 'baro.rt.out': '이상 bar',
   'baro.dg.title': '진단', 'baro.dg.level': '근거 수준 {dots}', 'baro.dg.mdTip': '이 진단을 문서로(결론 → 근거 → 확인할 것 → 한계) — Markdown 파일', 'baro.dg.md': 'Markdown 받기',
   'baro.dg.h1': '① 한 줄 결론', 'baro.dg.inside': 'bar 안', 'baro.dg.along': '롤 방향', 'baro.dg.h2': '② 영향', 'baro.dg.h3': '③ 근거', 'baro.dg.h4': '④ 후보',
-  'baro.dg.noCand': '후보 없음 — 찾은 유형: {found}', 'baro.dg.cannot': '가를 수 없음 (롤 {n}개) · {a} ~ {b}', 'baro.dg.weak': '약함 · 배제 {n}개',
+  'baro.dg.noCand': '후보 없음 — 찾은 유형: {found}', 'baro.dg.cannot': '가를 수 없음 (롤 {n}개) · {a} ~ {b}', 'baro.dg.short': '견줄 롤이 모자람 · {a} ~ {b}', // (S5-20 §2 ①: no roll to stand on — not "롤 0개")
+  'baro.dg.weak': '약함 · 배제 {n}개',
   'baro.dg.other': '그 밖의 원인 {other}{und} · 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님', 'baro.dg.undecided': ' · 아직 가르지 못한 몫 {u}',
   'baro.dg.fromCause': '⑤ 원인 분석과 같은 계산{more}', 'baro.dg.families': ' — 찾은 것 {n}개 가운데 첫째({first}). 나머지는 ⑤ 에서',
   'baro.dg.h5': '⑤ 요인 풀이', 'baro.dg.noFactor': '후보가 없어 풀 요인이 없음', 'baro.dg.qty': '물리량: {q}', 'baro.dg.match': '맞는 것: {m} · 어긋난 것: {a}',

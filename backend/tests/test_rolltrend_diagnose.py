@@ -149,3 +149,14 @@ def test_the_verdict_says_how_many_rolls():
     c = [{"id": "R13", "side": "roll", "score": 1}, {"id": "E14", "side": "equip", "score": 1}]
     r = probability(c, 1)
     assert verdict(r, 1, 2) == "가를 수 없음 (롤 2개)" and verdict(r, 1) == "가를 수 없음 (롤 1개)"
+
+
+def test_no_roll_to_stand_on_says_what_is_short():
+    """Review S5-20 §2 ①: a roll shown but too few bars to judge — not "롤 0개" (read as no roll) but what is short."""
+    from app.causeanalysis.prob import verdict
+    r = {"side": {"equip": 0.5, "roll": 0.5}, "side_range": {}, "other": 0.0}
+    why = "쓸 수 있는 bar 가 5개 — 20개 이상이어야 판정"
+    assert verdict(r, 1, 0, why) == f"견줄 롤이 모자람 — {why}"
+    assert verdict(r, 1, 0) == "견줄 롤이 모자람 — 판정할 수 있는 롤이 없음"
+    assert verdict(r, 1, 2, why) == "가를 수 없음 (롤 2개)"  # (rolls to stand on: as before)
+    assert "롤 0개" not in verdict(r, 1, 0, why)

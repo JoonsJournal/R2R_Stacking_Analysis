@@ -51,7 +51,7 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
           <div key={s} className="diag-side" data-testid={`diag-side-${s}`}>
             <div className="row small" style={{ gap: 6 }}><b>{wd(`baro.lbl.${SIDE_KEY[s]}`, {}, Lko(SIDE_KEY[s]))}</b>
               <span className={`diag-bar${one ? ' hatched' : ''}`} style={{ ['--w' as string]: `${Math.round(diag.sides[s].p * 100)}%` }} />
-              {one ? <span className="muted">{wn('baro.dg.cannot', { n: diag.trust.rolls, a: diag.sides[s].range[0], b: diag.sides[s].range[1] }, <>가를 수 없음 (롤 {diag.trust.rolls}개) · {diag.sides[s].range[0]} ~ {diag.sides[s].range[1]}</>)}</span>
+              {one ? <span className="muted">{diag.trust.rolls < 1 ? wn('baro.dg.short', { a: diag.sides[s].range[0], b: diag.sides[s].range[1] }, <>견줄 롤이 모자람 · {diag.sides[s].range[0]} ~ {diag.sides[s].range[1]}</>) : wn('baro.dg.cannot', { n: diag.trust.rolls, a: diag.sides[s].range[0], b: diag.sides[s].range[1] }, <>가를 수 없음 (롤 {diag.trust.rolls}개) · {diag.sides[s].range[0]} ~ {diag.sides[s].range[1]}</>)}</span>
                 : <span>{diag.sides[s].pct} ({diag.sides[s].range[0]} ~ {diag.sides[s].range[1]})</span>}</div>
             {diag.candidates.filter((c) => c.side === s && shown(c)).slice(0, 3).map((c) => <Cand key={c.id} c={c} />)}
             {diag.candidates.some((c) => c.side === s && !shown(c)) && <details className="small"><summary className="muted">{wn('baro.dg.weak', { n: diag.candidates.filter((c) => c.side === s && !shown(c)).length }, <>약함 · 배제 {diag.candidates.filter((c) => c.side === s && !shown(c)).length}개</>)}</summary>

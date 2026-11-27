@@ -13,7 +13,7 @@ export function diagMarkdown(d: Diagnosis, hyp: (id: string) => string, now = ne
   L.push('## 1. 결론', '', `- **bar 안**: ${d.head.inside}${d.head.rho ? ` (${d.head.rho})` : ''}`);
   if (d.margin_line) L.push(`- ${d.margin_line}`);
   L.push(`- **롤 방향**: ${d.head.along}`, `- **판정**: ${d.verdict}`);
-  for (const [s, v] of Object.entries(d.sides)) L.push(`- ${SIDE_KO[s] ?? s} 쪽: ${one ? `가를 수 없음 (롤 ${d.trust.rolls}개) · ` : `${v.pct} `}(${v.range[0]} ~ ${v.range[1]})`);
+  for (const [s, v] of Object.entries(d.sides)) L.push(`- ${SIDE_KO[s] ?? s} 쪽: ${one ? (d.trust.rolls < 1 ? '견줄 롤이 모자람 · ' : `가를 수 없음 (롤 ${d.trust.rolls}개) · `) : `${v.pct} `}(${v.range[0]} ~ ${v.range[1]})`);
   if (d.other != null) L.push(`- 그 밖의 원인 ${d.other}${d.undecided ? ` · 아직 가르지 못한 몫 ${d.undecided}` : ''}`);
   L.push(`- 영향: ${d.impact}`, '', '> 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님. 한 쪽의 % = 그 쪽 후보들의 % 의 합.', '');
   L.push('## 2. 근거', '');

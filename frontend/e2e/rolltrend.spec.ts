@@ -91,7 +91,7 @@ test('diagnosis (RC6 4-5 · 4-6): the line on the tab and the run chart, the pan
   await line.getByTestId('rt-diag-open').click();
   const panel = page.getByTestId('diag-panel');
   for (const k of ['diag-head', 'diag-impact', 'diag-evidence', 'diag-cands', 'diag-factors', 'diag-requests', 'diag-trust']) await expect(panel.getByTestId(k)).toBeVisible();
-  await expect(panel.getByTestId('diag-trust')).toContainText('가를 수 없음');
+  await expect(panel.getByTestId('diag-trust')).toContainText(/가를 수 없음|견줄 롤이 모자람/); // (S5-20 §2 ①: no roll with enough bars — what is short)
   await expect(panel).not.toContainText('원인은');
   await line.getByTestId('rt-diag-inside').click();
   await expect(line.getByTestId('rt-diag-inside')).toHaveClass(/accent/);
