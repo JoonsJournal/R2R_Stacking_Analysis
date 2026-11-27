@@ -1,3 +1,8 @@
+점검 요청: 있음 — **6단계 요인 폭포 첫 불 + 3D 의 층 누름 고침(스스로 찾음)** `72e823b`. **먼저 볼 파일**: `frontend/src/lib/barHost.ts`(useBarSet · 나머지는 옛 store 로) · `frontend/src/baro/barShared.ts`(set: 자리 → 번호) · 사진 `docs/v070_reports/img/BW_barcause_d1920.png`
+  - 옮긴 값 넷(selectedLayer · focusCol · focusCam · whatIf) · 창의 데이터 세트로 물음(api 에 dataset — 옛 틀은 null 로 예전 그대로: 묶인 spec 15 · 158 통과). **3D 첫 불의 빠뜨림**: 2판 3D 에서 층을 눌러도 묶음에 안 갔음(옛 store 에 놓음) — 굳힌 barStore 시험이 잡음 → 고침.
+  - 물음: 열 · 카메라 초점과 만약은 지금 창의 것(저장 안 함) — 기본: 걸음 7 에 창의 옵션 · 3D 창과 나누지 않음(S6_걸음0 §2 의 '창의 것'). 막대 위에 겹친 '−3.4 %p' 글(rc8 의 꼴)은 걸음 12.
+  - 시험(빼면 짐 — 셋 해 봄): barcause_check 6 · bar3d 8 · barlayer 4 · barconcl 5 · barindex 14 · 단위 544. U-번호와 부딪치는 줄: 없음. 다음: 층 성분.
+
 점검 요청: 있음 — **6단계 결론 첫 불** `2598351`. **먼저 볼 파일**: `frontend/src/baro/barConclBody.tsx` · `docs/v070_reports/S6_U140_쓰는곳.md` 끝 표(규칙마다 U-140) · 사진 `docs/v070_reports/img/BC_barconcl_d1920.png`
   - 서버의 결론 조각을 모두 · 층 조각 → 묶음의 층(번호) → 층 상세가 그 번호('568층 A→B' → '층 568 상세'). 엔진의 평소 · 분류로 가르는 R0 · R3 · R4 · R8 의 n배에 '엔진 기준'(글은 그대로 — (나)).
   - 물음: ① 구간 · 판 · 롤 · 설비로 가는 조각은 지금 글만(툴팁) — 기본: 그 창이 생기는 걸음에 이음(구간 → 층 성분 · 판 → 요인 폭포 · 롤/설비 → 넘기기). ② 품질 사슬(ChainPanel)은 결론 창의 다음 걸음 — 기본: 요인 폭포 뒤. ③ 더미가 있는 bar 는 글의 층 번호(U-133 설비 번호)와 창 제목(엔진 번호)이 다를 수 있음 — 기본: 걸음 12 에 층 상세 제목도 U-133 의 이름으로.
