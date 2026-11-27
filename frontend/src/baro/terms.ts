@@ -533,6 +533,8 @@ registerTerms({
   // 5단계 차례 6: Datum 추세
   'baro.kind.rollheat': '층 히트맵',
   'baro.kind.rollanim': '애니메이션',
+  'baro.kind.bar3d': '3D 보기',
+  'baro.kind.bar3d.one': '고른 bar(여럿이면 하나씩 넘겨 봄)의 층을 3D 로 — 카메라 네 모서리 · 층의 색',
   // 5단계 차례 7 · 애니메이션 걸음 6 (rc8's words)
   'baro.an.wholeRoll': "롤 전체로",
   'baro.an.fit': "맞춤",

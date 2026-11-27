@@ -52,7 +52,7 @@ export const ROWS: Row[] = [
   { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.c1.go.bar', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], old: 'bar' },
   { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], old: 'cause' },
   // Bar 분석
-  { id: 'bar.3d', term: 'baro.c.bar.3d', one: 'baro.c1.bar.3d', icon: 'a-3d', places: [h('baro.g.often'), b('baro.g.shape')], old: 'bar' },
+  // (6단계 걸음 3: 3D 보기 is a kind now — bar3d; its old row is gone)
   { id: 'bar.layers', term: 'baro.c.bar.layers', one: 'baro.c1.bar.layers', icon: 'a-layers', places: [b('baro.g.shape')], old: 'bar' },
   { id: 'bar.index', term: 'baro.c.bar.index', one: 'baro.c1.bar.index', icon: 'a-index', places: [b('baro.g.index')], old: 'bar' },
   { id: 'bar.water', term: 'baro.c.bar.water', one: 'baro.c1.bar.water', icon: 'a-water', places: [b('baro.g.index')], old: 'bar' },

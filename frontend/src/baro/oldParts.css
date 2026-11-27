@@ -63,3 +63,5 @@
 /* 5단계 차례 7 · 애니메이션 걸음 6 (measured: 어둡게 · 1920): rc8's playback bar paints var(--grid, #EEF0F3) — the 2판 frame has
    no --grid, so a near-white band in the dark theme · its bar marks var(--border, …) stay */
 .baro-old .anim-scrub { background: var(--chart-rule-faint) !important; }
+/* 6단계 걸음 4 (measured: 3D 보기 · 1920 · both themes): the ruler's '10 µm' is 11 px (rc8's .ruler-label) → 12 in a 2판 window */
+.baro-old .ruler-label { font-size: 12px; }
