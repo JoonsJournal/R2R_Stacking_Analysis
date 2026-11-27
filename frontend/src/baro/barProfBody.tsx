@@ -8,16 +8,17 @@ import { BarHostContext } from '../lib/barHost';
 import LayerProfiles from '../views/bar/LayerProfiles';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost } from './barShared';
+import { useBarDetail, useBarHost, useGroupHover } from './barShared';
 import './oldParts.css';
 
 export function BarProfBody({ resolved, win, view }: BodyProps) {
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
+  const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-prof-body baro-old" data-testid="barprof-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-prof-body baro-old" data-testid="barprof-body" data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <BarHostContext.Provider value={host}>

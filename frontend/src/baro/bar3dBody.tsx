@@ -12,7 +12,7 @@ import { useUI } from '../store';
 import Bar3D from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost } from './barShared';
+import { useBarDetail, useBarHost, useGroupHover } from './barShared';
 import './oldParts.css';
 
 export function Bar3DBody({ resolved, win, view }: BodyProps) {
@@ -22,9 +22,10 @@ export function Bar3DBody({ resolved, win, view }: BodyProps) {
   const ui = useUI.getState();
   const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, null) : null), [detail]); // eslint-disable-line react-hooks/exhaustive-deps
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
+  const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <BarHostContext.Provider value={host}>

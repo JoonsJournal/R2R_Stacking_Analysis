@@ -16,7 +16,7 @@ import {
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
 import { type AxesMode, useUI } from '../../store';
-import { useBarUI, useBarSet } from '../../lib/barHost';
+import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
 import { openFp } from '../../lib/fpWindows';
 import { openFprunForBar } from '../../lib/fprunWindow';
 import { fmtUm, rulerUm } from '../../lib/ruler';
@@ -183,12 +183,13 @@ function DragWatch({ controls, light, onHoverXY }: {
 }) {
   const setDpr = useThree((s) => s.setDpr);
   const invalidate = useThree((s) => s.invalidate);
+  const setUI = useBarSet(), now = useBarNow(); // (6단계: the pointer is the group's in a 2판 window)
   useEffect(() => {
     const ctl = controls.current;
     if (!ctl) return;
     const down = () => {
       drag.on = true;
-      if (useUI.getState().hoverLayer != null) useUI.getState().set({ hoverLayer: null });
+      if (now('hoverLayer') != null) setUI({ hoverLayer: null });
       onHoverXY?.(null);
       if (light) { setDpr(0.5); invalidate(); }
     };
@@ -373,7 +374,8 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
   const n = L.layer_idx.length;
   const layerRange = useUI((s) => s.layerRange);
   const sectionMode = useUI((s) => s.sectionMode);
-  const hover = useUI((s) => s.hoverLayer);
+  const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
+  const now = useBarNow();
   const selected = useBarUI('selectedLayer'); // (6단계 걸음 1 나: the first value through the window's host — the group's selection there)
   const selSeg = useUI((s) => s.selSeg); // T3: the chosen trend segment's first and last layer (dashed rings)
   const segEdges = useMemo(() => (!selSeg ? [] : [selSeg.k0, selSeg.k1].map((l) => detail.layers.layer_idx.indexOf(l)).filter((k) => k >= 0)),
@@ -439,7 +441,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
           e.stopPropagation();
           if (drag.on) return; // turning the camera: no hover
           const k = toLayer(e);
-          if (k != null && k !== useUI.getState().hoverLayer) set({ hoverLayer: k });
+          if (k != null && k !== now('hoverLayer')) set({ hoverLayer: k });
           onHoverXY?.([e.nativeEvent.offsetX, e.nativeEvent.offsetY]);
         } : undefined}
         onPointerOut={interactive ? () => { set({ hoverLayer: null }); onHoverXY?.(null); } : undefined}

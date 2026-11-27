@@ -28,6 +28,17 @@ const BASE = process.argv[2];
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
     const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+    { // review S6-4 §5 · PRECHECK_6 §2 ③: the pointer's layer is the group's (not rc8's old store) — both ways
+      const headsNow = async () => (await body.locator('[data-testid^=profile-][data-points] .lp-head .small').allTextContents()).filter((h) => /^\d+층/.test(h));
+      await p.mouse.move(cv.x + cv.width * 0.02, cv.y + cv.height / 2); await p.waitForTimeout(800);
+      const g1 = await body.getAttribute('data-hover'), h1 = await headsNow();
+      check(`the FP run chart hovered → the group's pointer ${g1} → the profile's heads say it ("${h1[0]}")`, g1 != null && h1.length >= 4 && h1.every((h) => h.startsWith(`${g1}층`)), { g1, h1: h1.slice(0, 2) });
+      const col0 = await body.locator('[data-testid^=profile-][data-points]').first().boundingBox();
+      await p.mouse.move(col0.x + col0.width / 2, col0.y + col0.height * 0.3, { steps: 4 }); await p.waitForTimeout(800);
+      const g2 = await body.getAttribute('data-hover'), h2 = await headsNow();
+      check(`the profile hovered → the group's pointer ${g2} (was ${g1}) · its heads the same ("${h2[0]}")`, g2 != null && g2 !== g1 && h2.length >= 4 && h2.every((h) => h.startsWith(`${g2}층`)), { g1, g2, h2: h2.slice(0, 2) });
+      await p.mouse.move(5, 5); await p.waitForTimeout(500);
+    }
     await p.mouse.click(cv.x + cv.width * 0.02, cv.y + cv.height / 2); await p.waitForTimeout(1500);
     const L = await body.getAttribute('data-layer');
     const heads = (await body.locator('[data-testid^=profile-][data-points] .lp-head .small').allTextContents()).filter((h) => /^\d+층/.test(h)); // (the layer's line — not the ' · Datum' sub-line)

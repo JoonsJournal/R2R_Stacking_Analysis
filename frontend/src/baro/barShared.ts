@@ -2,14 +2,14 @@
 // 'bar' — its waiting · failing the frame's words; the last answer kept while the next is asked), and the window's host of
 // the moved values (barStore.MOVED): the group's layer number → its place in this bar (rc8's store speaks the place —
 // PRECHECK_6 §2 ①; none when this bar has no such layer).
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { BarDetail } from '../api';
 import { useResult, type Question } from '../core/results';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import type { BarHost } from '../lib/barHost';
 import type { useUI } from '../store';
-import type { Selection } from '../lib/link';
+import type { Pointer, Selection } from '../lib/link';
 
 export function useBarDetail(resolved: BodyProps['resolved'], win: string) {
   const ref = resolved.units[0]?.ref;
@@ -38,7 +38,12 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
   const set = useMemo(() => (patch: Partial<UIState>): Partial<UIState> => {
     const c = cur.current, rest: Partial<UIState> = {}, mine: Partial<UIState> = {};
     for (const [key, v] of Object.entries(patch) as [keyof UIState, never][]) {
-      if (key === 'selectedLayer') {
+      if (key === 'hoverLayer') { // (the group's pointer — live, not kept · this bar's place → its number)
+        const i = v as unknown as number | null, n = i == null || !c.detail ? null : c.detail.layers.layer_idx[i] ?? null;
+        const was = (c.view.get('ptr') as Pointer | undefined) ?? null;
+        if (was && was.uid === (n == null ? was.uid : c.uid) && was.layer === n && was.from === c.win) continue;
+        c.view.live('ptr', { uid: n == null ? null : c.uid, layer: n, from: c.win, play: null } satisfies Pointer, 'ptr');
+      } else if (key === 'selectedLayer') {
         if (!c.uid || !c.detail) continue;
         const i = v as unknown as number | null, n = i == null ? null : c.detail.layers.layer_idx[i] ?? null;
         const was = (c.view.get('sel') as Selection | undefined) ?? NO_SEL;
@@ -50,9 +55,25 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
     return rest;
   }, []);
   const values = own?.values;
+  // (the pointer: read when asked — it changes many a second, the host is not made again for it · told once a frame)
+  const hoverNow = useMemo(() => () => { const c = cur.current; const ptr = (c.view.get('ptr') as Pointer | undefined) ?? null;
+    if (!ptr || ptr.layer == null || ptr.uid !== c.uid || !c.detail) return null; const i = c.detail.layers.layer_idx.indexOf(ptr.layer); return i >= 0 ? i : null; }, []);
+  const sub = useMemo(() => (key: keyof UIState, fn: () => void) => {
+    if (key !== 'hoverLayer') return () => {};
+    let raf = 0;
+    const off = cur.current.view.sub('ptr', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fn(); }); });
+    return () => { off(); if (raf) cancelAnimationFrame(raf); };
+  }, []);
   const host = useMemo<BarHost>(() => ({
-    get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : values && key in values ? (values[key] as never) : undefined), // (the moved values — barStore.MOVED)
-    set, dataset,
-  }), [k, values, set, dataset]);
+    get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : key === 'hoverLayer' ? (hoverNow() as never)
+      : values && key in values ? (values[key] as never) : undefined), // (the moved values — barStore.MOVED)
+    set, dataset, sub,
+  }), [k, values, set, dataset, sub, hoverNow]);
   return { layer, k, host };
+}
+
+/** The group's pointer as this window's layer number (a data attribute for the checks — the group's, not the old store's). */
+export function useGroupHover(view: BodyProps['view'], uid: string | null): number | null {
+  const subscribe = useCallback((fn: () => void) => view.sub('ptr', fn), [view]);
+  return useSyncExternalStore(subscribe, () => { const p = (view.get('ptr') as Pointer | undefined) ?? null; return p && p.uid === uid ? p.layer : null; });
 }

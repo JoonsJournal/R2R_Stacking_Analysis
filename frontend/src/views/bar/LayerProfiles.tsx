@@ -23,7 +23,7 @@ import { useChartNav } from '../../lib/useChartNav';
 import { openMenu } from '../../lib/contextMenu';
 import { type Tool } from '../../lib/interaction';
 import { Lko } from '../../lib/labels';
-import { useBarSet, useBarUI } from '../../lib/barHost';
+import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -73,7 +73,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const [ma, setMa] = useState(false);
   const win = useUI((s) => s.ma); // moving-average window N (per-viewer view setting)
   const k = useBarUI('selectedLayer'); // (6단계 층 성분: the window's host in a 2판 window — the group's layer)
-  const hover = useUI((s) => s.hoverLayer);
+  const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
+  const now = useBarNow();
   const set = useBarSet(); // (the moved values to the host · the rest the old store's)
   const selSeg = useUI((s) => s.selSeg);
   const coord = useUI((s) => s.coord);
@@ -288,7 +289,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
           <ProfileCol key={c.key} c={c} w={colW} manual={vdom[c.key] ?? null} onDom={(d) => { colDom.current[c.key] = d; }} focused={!!focusCol && (focusCol === c.key || (focusCol === 't' && (c.key === 'tx' || c.key === 'ty')))} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
             onLayer={(y, click) => {
               const i = nearest(layerAt(y));
-              if (click) set({ selectedLayer: i }); else if (i !== useUI.getState().hoverLayer) set({ hoverLayer: i });
+              if (click) set({ selectedLayer: i }); else if (i !== now('hoverLayer')) set({ hoverLayer: i });
             }}
             onLeave={() => set({ hoverLayer: null })} />
         ))}

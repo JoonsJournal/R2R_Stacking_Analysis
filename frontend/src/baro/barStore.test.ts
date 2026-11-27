@@ -45,6 +45,7 @@ describe('the values moved to the window\'s host so far (6단계 걸음 1 나 ~ 
         const reads = s.includes(`useBarUI('${k}')`), sets = new RegExp(`set\\(\\{[^}]*\\b${k}\\b`).test(s);
         expect(reads || sets, `${f} ${k} — read or set there`).toBe(true);
         expect(s.includes(`useUI((s) => s.${k})`), `${f} ${k}`).toBe(false); // (never the old store's read)
+        expect(s.includes(`useUI.getState().${k}`), `${f} ${k} — read now`).toBe(false); // (nor the old store's value now — useBarNow)
         if (sets) { expect(s, `${f} ${k} — set through the host`).toContain('useBarSet()'); expect(s.includes('useUI((s) => s.set)'), `${f} — the old store's setter`).toBe(false); }
       }
     }
