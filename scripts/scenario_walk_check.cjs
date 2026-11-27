@@ -15,18 +15,23 @@ const LOG = process.argv[5] ?? '/tmp/gate_8062.log';
 let s = SEED >>> 0;
 const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
+// (review S6-1 §2 ③: the 4xx the server means — named here; any other 4xx fails, and so does a console error that is not one of them)
+const EXPECTED_4XX = [
+  { status: 403, path: /^\/api\/sites\/[^/]+\/catalog/, why: 'the test DB\'s reader account has no SELECT (error 229) — said: "DBA 에게 확인"' },
+  { status: 409, path: /^\/api\/bars\//, why: 'a bar too short for the shape indices (17 layers) — said as its state' },
+];
 const SKIP = /delete|remove|baro\.hide|load|db\.|dataset\.|export|xlsx|png|video|csv|reset|settings|about|quit|file\.|open\.file|copy|win\.toTab|toLegacy|go\.|help|present|cmd\.start/i;
 
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  const counts = { steps: 0, pageErrors: [], consoleErrors: [], server5xx: [], client4xx: [], stuck: [], actions: {}, last: '' };
+  const counts = { steps: 0, pageErrors: [], consoleErrors: [], server5xx: [], client4xx: [], expected4xx: [], stuck: [], actions: {}, last: '' };
   const logStart = fs.existsSync(LOG) ? fs.statSync(LOG).size : 0;
   try {
     const ctx = await b.newContext({ viewport: { width: 1600, height: 900 } });
     const p = await ctx.newPage();
     p.on('pageerror', (x) => counts.pageErrors.push(String(x).slice(0, 200)));
-    p.on('console', (m) => { if (m.type() === 'error') counts.consoleErrors.push(m.text().slice(0, 200)); });
-    p.on('response', (r) => { if (r.status() >= 500) counts.server5xx.push(`${r.status()} ${r.url().slice(0, 120)}`); else if (r.status() >= 400) counts.client4xx.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, '').slice(0, 160)} (step ${counts.steps} · ${counts.last})`); });
+    p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource: the server responded with a status of 4\d\d/.test(m.text())) counts.consoleErrors.push(m.text().slice(0, 200)); }); // (a 4xx's own console line — the response is counted above: expected or not)
+    p.on('response', (r) => { if (r.status() >= 500) counts.server5xx.push(`${r.status()} ${r.url().slice(0, 120)}`); else if (r.status() >= 400) (EXPECTED_4XX.some((x) => x.status === r.status() && x.path.test(r.url().replace(BASE, ''))) ? counts.expected4xx : counts.client4xx).push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, '').slice(0, 160)} (step ${counts.steps} · ${counts.last})`); });
     p.on('dialog', (d) => d.dismiss().catch(() => {}));
     const home = async () => { await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(800); };
     await home();
@@ -83,7 +88,7 @@ const SKIP = /delete|remove|baro\.hide|load|db\.|dataset\.|export|xlsx|png|video
   const logNew = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf-8').slice(logStart) : '';
   const warns = logNew.split('\n').filter((l) => /WARNING|ERROR|Traceback|Exception/.test(l));
   console.log(`seed ${SEED} · ${MINUTES} min · steps ${counts.steps} · actions ${JSON.stringify(counts.actions)}`);
-  console.log(`page errors ${counts.pageErrors.length} · console errors ${counts.consoleErrors.length} · server 5xx ${counts.server5xx.length} · stuck ${counts.stuck.length} · server warnings ${warns.length}`);
+  console.log(`page errors ${counts.pageErrors.length} · console errors ${counts.consoleErrors.length} · 4xx not expected ${counts.client4xx.length} · server 5xx ${counts.server5xx.length} · stuck ${counts.stuck.length} · server warnings ${warns.length} · (expected 4xx ${counts.expected4xx.length})`);
   for (const [n, xs] of [['page', counts.pageErrors], ['console', counts.consoleErrors], ['4xx', counts.client4xx], ['5xx', counts.server5xx], ['stuck', counts.stuck], ['server log', warns]]) for (const x of [...new Set(xs)].slice(0, 6)) console.log(`  ${n}: ${String(x).slice(0, 220)}`);
-  process.exit(counts.pageErrors.length + counts.consoleErrors.length + counts.server5xx.length + counts.stuck.length + warns.length === 0 ? 0 : 1);
+  process.exit(counts.pageErrors.length + counts.consoleErrors.length + counts.client4xx.length + counts.server5xx.length + counts.stuck.length + warns.length === 0 ? 0 : 1);
 })();
