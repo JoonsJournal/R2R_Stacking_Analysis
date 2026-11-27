@@ -15,7 +15,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useSearchParams } from 'react-router-dom';
 import { useSessionState } from '../../lib/viewState';
 import { useWinOptOr } from '../../lib/winOpt';
-import { useWinHost } from '../../lib/winStore';
+import { useWinHost, useWinWords, useWinWordsNode } from '../../lib/winStore';
 import { useWinLink } from '../../lib/winLink';
 import { useWinView } from '../../lib/winView';
 import { api, type FpLayers, type LayerParam, type RollLayers } from '../../api';
@@ -122,6 +122,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   eq: string; product: string; rolls: string[]; fallback: boolean; selUid?: string | null; // R11 the bar chosen elsewhere: outlined
 }) {
   const nav = useAppNav();
+  const wd = useWinWords(), wn = useWinWordsNode(); // (5단계 차례 7 걸음 13: the terms' words in a 2판 window — rc8's nodes in the old frame)
   const Lk = useWinLink(); // (5단계 차례 7 걸음 9 ~ 11: a 2판 window — the frame's quick menu · detail pane; the old frame: openMenu · ④)
   // value · odd/even · colour range · view are in the URL with the rest of ③ (hm_*)
   const [sp, setSp] = useSearchParams();
@@ -297,10 +298,10 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
     <div className="lh" data-testid="layer-heatmaps" data-parity={parity} ref={box}>
       <PositionLine eq={eq} product={product} rolls={rolls} testid="lh-position" />
       <div className="row lh-bar">
-        <span className="panel-title">선택 롤 층 히트맵</span>
-        <span className="small muted">x = 롤 안 bar 위치(bar 1 왼쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 <b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>
+        <span className="panel-title">{wd('baro.hm.title', {}, '선택 롤 층 히트맵')}</span>
+        <span className="small muted">{wn('baro.hm.desc', {}, 'x = 롤 안 bar 위치(bar 1 왼쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 ')}<b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>
         {recurring && <span className="small" data-testid="lh-recurring" data-n={recurring.length} title="같은 신호의 계단·꺾임이 ±5층 안에 bar 3개 이상·롤의 30 % 이상 — 보라 점선"
-          style={{ color: recurring.length ? '#7A4FD0' : 'var(--muted)' }}>{recurring.length ? `◎ 반복 층 ${recurring.length}` : '반복 층 없음'}</span>}
+          style={{ color: recurring.length ? '#7A4FD0' : 'var(--muted)' }}>{recurring.length ? wd('baro.hm.recur', { n: recurring.length }, `◎ 반복 층 ${recurring.length}`) : wd('baro.hm.recurNone', {}, '반복 층 없음')}</span>}
         {!V.hosted && timeAxis && view !== 'diff' && ( // (5단계 차례 7 걸음 7: a 2판 window — its tool row · options have these)
           <div className="seg" role="group" aria-label="세로축" data-testid="hm-y" data-y={yAxis}>
             {([['layer', '층'], ['time', '경과 시간']] as const).map(([k, l]) => <button key={k} type="button" className={yAxis === k ? 'on' : ''} data-testid={`hm-y-${k}`}
@@ -308,9 +309,9 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
           </div>)}
         {timeAxis && timeAxis.r2Layer != null && timeAxis.r2Time != null && (
           <span className="small muted" data-testid="hm-y-verdict" title="행(층 또는 시간 구간) 평균이 칸 값의 변동을 설명하는 몫 R²">
-            {Math.max(timeAxis.r2Layer, timeAxis.r2Time) < 0.05 ? '세로축: 어느 쪽으로도 뚜렷한 무늬 없음'
-              : timeAxis.r2Layer >= timeAxis.r2Time ? `세로축: 층 번호가 무늬를 더 설명 (R² 층 ${timeAxis.r2Layer.toFixed(2)} · 시간 ${timeAxis.r2Time.toFixed(2)}) — 높이에 따른 원인 가능성`
-                : `세로축: 경과 시간이 무늬를 더 설명 (R² 시간 ${timeAxis.r2Time.toFixed(2)} · 층 ${timeAxis.r2Layer.toFixed(2)}) — 시간에 따른 원인(온도·정지 뒤) 가능성`}</span>)}
+            {Math.max(timeAxis.r2Layer, timeAxis.r2Time) < 0.05 ? wd('baro.hm.yNone', {}, '세로축: 어느 쪽으로도 뚜렷한 무늬 없음')
+              : timeAxis.r2Layer >= timeAxis.r2Time ? wd('baro.hm.yLayer', { a: timeAxis.r2Layer.toFixed(2), b: timeAxis.r2Time.toFixed(2) }, `세로축: 층 번호가 무늬를 더 설명 (R² 층 ${timeAxis.r2Layer.toFixed(2)} · 시간 ${timeAxis.r2Time.toFixed(2)}) — 높이에 따른 원인 가능성`)
+                : wd('baro.hm.yTime', { a: timeAxis.r2Time.toFixed(2), b: timeAxis.r2Layer.toFixed(2) }, `세로축: 경과 시간이 무늬를 더 설명 (R² 시간 ${timeAxis.r2Time.toFixed(2)} · 층 ${timeAxis.r2Layer.toFixed(2)}) — 시간에 따른 원인(온도·정지 뒤) 가능성`)}</span>)}
         {!V.hosted && !q && view !== 'diff' && (
           <div className="seg" role="group" aria-label="가공" data-testid="hm-tx" data-tx={tx} style={{ marginLeft: 'auto' }}>
             {TX.map(([k, l, t]) => <button key={k} type="button" className={tx === k ? 'on' : ''} data-testid={`hm-tx-${k}`} title={t || undefined}
@@ -340,19 +341,19 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
         {colour === 'cam' && <select className="select sm" data-testid="lh-cam" value={subKey} onChange={(e) => setSub(e.target.value)}>
           {cams.flatMap((n) => [`${n}x`, `${n}y`]).map((k) => <option key={k} value={k}>{k.replace(/([xy])$/, (m) => ` ${m.toUpperCase()}`)}</option>)}</select>}
         {pattern && <span className="chip" data-testid="lh-pattern" title="보이는 칸 값의 분산을 나눔: 층마다의 평균(가로 띠 — 같은 층 번호에서 되풀이) · bar 마다의 평균(세로 줄 — bar 의 시작값) · 나머지">
-          가로 띠 {pattern[0]} % · 세로 줄 {pattern[1]} % · 나머지 {pattern[2]} %</span>}
+          {wn('baro.hm.pattern', { a: pattern[0], b: pattern[1], c: pattern[2] }, <>가로 띠 {pattern[0]} % · 세로 줄 {pattern[1]} % · 나머지 {pattern[2]} %</>)}</span>}
         {!V.hosted && <ParitySelect />}
         {!q && <RangeSelect id="lhr" autoNote="p2–p98, 선택 롤 전체" fixedNote={`${c.kind === 'diverging' ? '±' : '0…'}${c.max} ${c.unit}`} />}
         {q && view !== 'diff' ? <QualityBar q={q} limits={grids.find((g) => g.bars.some((b) => b?.limits))?.bars.find((b) => b?.limits)?.limits ?? null} />
           : <ColorBar scale={sc} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />}
-        {noQuality && <span className="small warn-txt" data-testid="lh-quality-none">GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)</span>}
+        {noQuality && <span className="small warn-txt" data-testid="lh-quality-none">{wd('baro.hm.qualityNone', {}, 'GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)')}</span>}
         {!V.hosted && <ChartTools name="heatmap" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} onValueFit={() => setFitVis(true)} noParity />}
         {!V.hosted && view !== 'diff' && <button type="button" className={`btn sm${fitVis ? ' on' : ''}`} aria-pressed={fitVis} data-testid="lh-fit" title="색 범위를 보이는 칸(확대한 bar · 층)에 맞춤 — 다시 누르면 고른 롤 전체" onClick={() => setFitVis(!fitVis)}>색 맞춤</button>}
-        {zoom && <button type="button" className="btn sm" onClick={() => setZoom(null)}>층 확대 해제 ({rows[zoom[0] - 1]}–{rows[zoom[1] - 1]}층)</button>}
-        {span && <span className="row" style={{ gap: 6 }} data-testid="lh-span">선택: <b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
-          <button type="button" className="btn sm" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
-          <button type="button" className="btn sm" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
-          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => letGo()}>해제</button></span>}
+        {zoom && <button type="button" className="btn sm" onClick={() => setZoom(null)}>{wn('baro.hm.unzoom', { a: rows[zoom[0] - 1], b: rows[zoom[1] - 1] }, <>층 확대 해제 ({rows[zoom[0] - 1]}–{rows[zoom[1] - 1]}층)</>)}</button>}
+        {span && <span className="row" style={{ gap: 6 }} data-testid="lh-span">{wn('baro.hm.sel', {}, '선택: ')}<b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
+          <button type="button" className="btn sm" onClick={() => (Lk.look ? Lk.look(spanUids(span)[0] ?? span[0]) : nav(barHref(spanUids(span)[0] ?? span[0])))}>{wd('baro.hm.openBar', {}, 'Bar 보기에서 열기')}</button>
+          <button type="button" className="btn sm" onClick={() => zoomTo(spanUids(span))}>{wd('baro.hm.zoomSpan', {}, '이 구간 확대')}</button>
+          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => letGo()}>{wd('baro.hm.clear', {}, '해제')}</button></span>}
         {!V.hosted && <span className="small muted" data-testid="lh-hint">휠 = 페이지 · {keyName()}+휠 = bar 확대 (왼쪽 층 눈금 위 = 층 확대) · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기(그 층)</span>}
       </div>
       {fallback && !V.hosted && <div className="small warn-txt">행 머리글을 클릭해 롤 선택 — 지금은 첫 롤 {rolls[0]} 을 보여 줍니다</div>}
