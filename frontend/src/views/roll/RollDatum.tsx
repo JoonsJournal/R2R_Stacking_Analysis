@@ -27,7 +27,7 @@ import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { dropBars, setRtCond } from '../../lib/rollTrend';
 import { useLinkPointer, useLinkSpanFollow, useWinLink } from '../../lib/winLink';
 import { WinRtContext } from '../../lib/winRt';
-import { useWinStore } from '../../lib/winStore';
+import { useWinStore, useWinWords, useWinWordsNode } from '../../lib/winStore';
 import { PositionLine } from '../../components/PositionLine';
 import { useRowHeight } from '../../lib/rowHeight';
 
@@ -54,6 +54,8 @@ const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: str
 export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; onToFp?: (uid: string) => void; given?: DatumGiven;
 }) {
+  const wd = useWinWords(); // (5단계 차례 6 걸음 13: the terms' words in a 2판 window — rc8's in the old frame)
+  const wn = useWinWordsNode(); // (a word whose rc8 text was more than one node: the old frame keeps those nodes — not a pixel moves)
   const [d0, err0, , retry0] = useAsync(() => (rolls.length && !given ? api.datumTrend(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(','), !!given]);
   const d = given ? given.d : d0, err = given ? given.err : err0, retry = given ? given.retry : retry0;
   const { axis, box } = useRollAxis(eq, product, rolls);
@@ -87,9 +89,9 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: 
     return () => clearTimeout(t);
   }, [play, d]); // eslint-disable-line react-hooks/exhaustive-deps -- (setPlay: rc8's setter, or the window's — the same act)
   const selIdx = useMemo(() => (d && selUid ? d.bars.findIndex((b) => b.uid === selUid) : -1), [d, selUid]);
-  if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요</div>;
-  if (!d || !axis) return <div ref={box}><LoadState err={err} onRetry={retry} label="Datum 추세를 계산하는 중…" compact /></div>;
-  if (!d.bars.length) return <div ref={box} className="empty small">이 롤에 bar 가 없습니다</div>;
+  if (!rolls.length) return <div className="empty small">{wd('baro.dt.pickRoll', {}, '③ 매트릭스에서 롤을 고르세요')}</div>;
+  if (!d || !axis) return <div ref={box}><LoadState err={err} onRetry={retry} label={wd('baro.dt.loading', {}, 'Datum 추세를 계산하는 중…')} compact /></div>;
+  if (!d.bars.length) return <div ref={box} className="empty small">{wd('baro.dt.noBars', {}, '이 롤에 bar 가 없습니다')}</div>;
   const n = d.bars.length;
   const pick = (i: number, shift: boolean) => {
     if (shift && selIdx >= 0 && selIdx !== i) { setPair([Math.min(selIdx, i), Math.max(selIdx, i)]); return; }
@@ -129,17 +131,17 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: 
         })}
       </div>}
       <div className="row small chart-sel" style={{ minHeight: 30 }}>  {/* the state line (RC5 2.3: no balloon) — its room kept, so a choice never moves the rows */}
-        {span && (<span className="row" style={{ gap: 6 }} data-testid="datum-span">선택: <b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
-          <button type="button" className="btn sm" data-testid="datum-span-bar" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
-          <button type="button" className="btn sm" data-testid="datum-span-zoom" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
+        {span && (<span className="row" style={{ gap: 6 }} data-testid="datum-span">{wn('baro.dt.sel', {}, '선택: ')}<b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> {wn('baro.dt.count', { n: spanUids(span).length }, <>({spanUids(span).length}개)</>)}
+          <button type="button" className="btn sm" data-testid="datum-span-bar" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>{wd('baro.dt.openBar', {}, 'Bar 보기에서 열기')}</button>
+          <button type="button" className="btn sm" data-testid="datum-span-zoom" onClick={() => zoomTo(spanUids(span))}>{wd('baro.dt.zoomSpan', {}, '이 구간 확대')}</button>
           <button type="button" className="btn sm" aria-label="선택 해제" data-testid="datum-span-clear" onClick={() => letGo()}>해제</button></span>)}
         {!given && balloon != null && d.bars[balloon] && (<span className="row" style={{ gap: 6 }} data-testid="datum-balloon">
-          선택: <b>{d.bars[balloon].label}</b>
-          <button type="button" className="btn sm" data-testid="datum-to-fp" onClick={() => onToFp?.(d.bars[balloon].uid)}>FP 차트에서 1~20층 보기</button>
+          {wn('baro.dt.sel', {}, '선택: ')}<b>{d.bars[balloon].label}</b>
+          <button type="button" className="btn sm" data-testid="datum-to-fp" onClick={() => onToFp?.(d.bars[balloon].uid)}>{wd('baro.dt.toFp', {}, 'FP 차트에서 1~20층 보기')}</button>
           <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setBalloon(null)}>해제</button>
         </span>)}
       </div>
-      <div className="small panel-title">성분 추세 (bar 순서, 롤 중앙값 기준) · Datum 품질 (bar 마다)
+      <div className="small panel-title">{wd('baro.dt.title', {}, '성분 추세 (bar 순서, 롤 중앙값 기준) · Datum 품질 (bar 마다)')}
         {!given && <span className="muted" style={{ fontWeight: 400 }} data-testid="datum-hint"> · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠 = 그 줄의 값 축 · Shift+끌기 = 이동 · 클릭 = 선택 (Shift+클릭 = 두 bar 비교) · 두 번 클릭 = ④</span>}
 </div>
       {!given && <ChartTools name="datum" tool={axisTool} setTool={(t) => S.getState().set({ axisTool: t })} onFullRange={() => S.getState().set({ rollZoom: null })} onValueFit={() => setVdom({})} noParity />}
@@ -147,38 +149,38 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: 
       <VDom.Provider value={vdomCtx}>
       <div className="datum-rows" data-testid="datum-rows">
         {CHARTS.map(([k, label]) => (
-          <Row key={k} label={label} v={d.components[k] ?? null} cp={d.change_points[k]} axis={axis} xs={xs} x0s={x0s} bars={d.bars} sel={selIdx} marks={marks} onPick={pick}
+          <Row key={k} label={wd(`baro.dt.chart.${k}`, {}, label)} v={d.components[k] ?? null} cp={d.change_points[k]} axis={axis} xs={xs} x0s={x0s} bars={d.bars} sel={selIdx} marks={marks} onPick={pick}
             testid={`datum-chart-${k}`} unit="µm" out={d.bars.map((b, i) => b.ng || b.restart || (d.outliers?.[k] ?? []).includes(i))} why={(i) => d.bars[i].excluded ?? null} />))}
         {QUAL.map(([k, label, unit]) => (
-          <Row key={k} label={label} v={d.quality[k] ?? null} axis={axis} xs={xs} x0s={x0s} bars={d.bars} sel={selIdx} marks={marks} onPick={pick} testid={`datum-q-${k}`} unit={unit} quality />))}
+          <Row key={k} label={wd(`baro.dt.q.${k}`, {}, label)} v={d.quality[k] ?? null} axis={axis} xs={xs} x0s={x0s} bars={d.bars} sel={selIdx} marks={marks} onPick={pick} testid={`datum-q-${k}`} unit={unit} quality />))}
       </div>
       </VDom.Provider>
       <div className="row" style={{ gap: 16, alignItems: 'flex-start', marginTop: 6, flexWrap: 'wrap' }}>
         <div>
           <div className="row small" style={{ gap: 6 }}>
-            <span className="panel-title">첫 층 발자국</span>
+            <span className="panel-title">{wd('baro.dt.footprint', {}, '첫 층 발자국')}</span>
             {!given && <button type="button" className="btn sm" data-testid="datum-play" onClick={() => setPlay(play == null ? 0 : null)}>{play == null ? '▶ 재생' : '■ 멈춤'}</button>}
           </div>
           <Footprint d={d} cur={play ?? (selIdx >= 0 ? selIdx : null)} />
           {pair && (
             <div className="small" data-testid="datum-map">
-              <b>{d.bars[pair[0]].label} → {d.bars[pair[1]].label}</b> 카메라 Datum 이동
+              <b>{d.bars[pair[0]].label} → {d.bars[pair[1]].label}</b>{wn('baro.dt.camMoveAfter', {}, ' 카메라 Datum 이동')}
               {map ? <MoveMap cams={map.cams} /> : ' …'}
-              {map && <div>모양: {map.pattern}{map.pattern_cam ? ` (${map.pattern_cam})` : ''}</div>}
+              {map && <div>{wn('baro.dt.shape', {}, '모양: ')}{map.pattern}{map.pattern_cam ? ` (${map.pattern_cam})` : ''}</div>}
             </div>
           )}
-          {!pair && <div className="small muted">bar 를 고른 뒤 Shift+클릭으로 다른 bar 를 고르면 두 bar 사이 카메라 Datum 이동</div>}
+          {!pair && <div className="small muted">{wd('baro.dt.pairHint', {}, 'bar 를 고른 뒤 Shift+클릭으로 다른 bar 를 고르면 두 bar 사이 카메라 Datum 이동')}</div>}
         </div>
         <div>
       <div className="row small" style={{ gap: 6, marginTop: 6 }}>
-        <span className="panel-title">Datum ↔ 형상·마진</span>
+        <span className="panel-title">{wd('baro.dt.scatterTitle', {}, 'Datum ↔ 형상·마진')}</span>
         {!given && <select className="select sm" aria-label="가로 (Datum 성분)" value={sx} onChange={(e) => setSx(e.target.value)}>
           {CHARTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
         {!given && <select className="select sm" aria-label="세로 (지수)" data-testid="datum-scatter-y" value={sy} onChange={(e) => setSy(e.target.value)}>
           {INDEX().map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
         {(() => {
           const r = d.relation.find((x) => x.component === sx && x.index === sy);
-          return <span data-testid="datum-rho">순위 상관 {r?.rho == null ? '–' : fmt(r.rho, 2)} · 다음 bar {r?.rho_lag1 == null ? '–' : fmt(r.rho_lag1, 2)} (bar {r?.n ?? 0}개)</span>;
+          return <span data-testid="datum-rho">{wn('baro.dt.rho', { rho: r?.rho == null ? '–' : fmt(r.rho, 2), lag: r?.rho_lag1 == null ? '–' : fmt(r.rho_lag1, 2), n: r?.n ?? 0 }, <>순위 상관 {r?.rho == null ? '–' : fmt(r.rho, 2)} · 다음 bar {r?.rho_lag1 == null ? '–' : fmt(r.rho_lag1, 2)} (bar {r?.n ?? 0}개)</>)}</span>;
         })()}
       </div>
       <Scatter x={d.components[sx] ?? []} y={d.indices[sy] ?? []} sel={selIdx} onPick={pick} />
@@ -193,6 +195,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   bars: DatumTrend['bars']; sel: number; marks: number[]; onPick: (i: number, shift: boolean) => void; testid: string;
   unit?: string; out?: boolean[]; why?: (i: number) => string | null; quality?: boolean; // fix 17: bars left out of the change points (grey)
 }) {
+  const wd = useWinWords();
   const ROW_H = useRowHeight(); // (RC8 U-10: the FP run chart's row height)
   const Lk = useWinLink(), nav = Lk.nav;
   const svgEl = useRef<SVGSVGElement | null>(null);
@@ -211,7 +214,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   const X = (i: number) => AXIS_L + xs(i);
   if (!v) return (  // no such component (전단: the Datum has none computed)
     <svg width={W} height={22} className="datum-spark" data-testid={testid} data-cps={0} role="img" aria-label={label} style={{ display: 'block' }}>
-      <text x={2} y={14} fontSize={10} fill="#5B6470">{label}</text><text x={AXIS_L + 4} y={14} fontSize={10} fill="#8A93A0">자료 없음 (Datum 에 전단 성분은 계산하지 않음)</text>
+      <text x={2} y={14} fontSize={10} fill="#5B6470">{label}</text><text x={AXIS_L + 4} y={14} fontSize={10} fill="#8A93A0">{wd('baro.dt.noShear', {}, '자료 없음 (Datum 에 전단 성분은 계산하지 않음)')}</text>
     </svg>);
   // RC7 3-3 값 맞춤: the bars shown (the zoom) fill 80 % of the row, as the run chart (a row set by hand: Shift + wheel)
   const vals = v.filter((x, i): x is number => x != null && X(i) >= AXIS_L - 0.5 && X(i) <= W - AXIS_R + 0.5);
@@ -238,7 +241,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
         <text x={2} y={24} textAnchor="start" fontSize={9}>{unit}</text>
       </g>}
       <DatumHover bars={bars} X={X} H={H} />
-      {marks.map((i) => <circle key={`m${i}`} cx={X(i)} cy={H - 3} r={2} fill="#7A4FD0"><title>재시작·정지·카메라 OFF</title></circle>)}
+      {marks.map((i) => <circle key={`m${i}`} cx={X(i)} cy={H - 3} r={2} fill="#7A4FD0"><title>{wd('baro.dt.mark', {}, '재시작·정지·카메라 OFF')}</title></circle>)}
       {(cp?.starts ?? []).map((s) => <line key={s} x1={AXIS_L + x0s(s)} x2={AXIS_L + x0s(s)} y1={2} y2={H - 2} stroke="#1C1F24" strokeDasharray="3 2" data-testid="datum-cp" />)}
       {cp && cp.means.map((m, j) => (
         <line key={`s${j}`} x1={AXIS_L + x0s(bounds[j])} x2={AXIS_L + (axis.slot(bars[Math.max(bounds[j], bounds[j + 1] - 1)]?.uid ?? '')?.[1] ?? 0)} y1={ys(m)} y2={ys(m)} stroke="#C2410C" strokeWidth={1.5} />))}
@@ -246,12 +249,13 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
       {v.map((y, i) => (y == null || X(i) < AXIS_L ? null : (
         <circle key={i} cx={X(i)} cy={ys(y)} r={i === sel ? 4 : 2.5} fill={i === sel ? '#1F5FBF' : out?.[i] ? '#fff' : '#5B6470'} stroke={out?.[i] ? '#B8BEC7' : undefined}
           style={{ cursor: 'pointer' }} data-testid="datum-pt" data-uid={bars[i]?.uid} data-out={out?.[i] ? 1 : undefined} onClick={(e) => onPick(i, e.shiftKey)}> {/* (the row's controls pick it too — the same bar, no harm) */}
-          <title>{`${bars[i]?.label ?? `bar ${i + 1}`}: ${fmt(y, 2)} ${unit}${out?.[i] ? ` — 변화점·결론에서 제외 (${why?.(i) ?? ''})` : ''}`}</title></circle>)))}
+          <title>{`${bars[i]?.label ?? `bar ${i + 1}`}: ${fmt(y, 2)} ${unit}${out?.[i] ? wd('baro.dt.out', { why: why?.(i) ?? '' }, ` — 변화점·결론에서 제외 (${why?.(i) ?? ''})`) : ''}`}</title></circle>)))}
     </svg>
   );
 }
 
 function Footprint({ d, cur }: { d: DatumTrend; cur: number | null }) {
+  const wd = useWinWords(), wn = useWinWordsNode();
   const S = 200, c = S / 2, half = 60;
   const D = d.bars.map((_, i) => d.datum.odd[i].map((o, j) => [((o[0] ?? 0) + (d.datum.even[i][j][0] ?? 0)) / 2, ((o[1] ?? 0) + (d.datum.even[i][j][1] ?? 0)) / 2]));
   const m = d.cams.map((_, j) => [median(D.map((r) => r[j][0])), median(D.map((r) => r[j][1]))]);
@@ -264,20 +268,21 @@ function Footprint({ d, cur }: { d: DatumTrend; cur: number | null }) {
   const corner = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
   const poly = (i: number) => dev[i].slice(0, 4).map(([x, y], j) => `${c + corner[j][0] * half + x * k},${c - corner[j][1] * half - y * k}`).join(' ');
   return (
-    <svg width={S} height={S} data-testid="datum-footprint" data-cur={cur ?? ''} role="img" aria-label="bar 마다의 Datum 사각형">
+    <svg width={S} height={S} data-testid="datum-footprint" data-cur={cur ?? ''} role="img" aria-label={wd('baro.dt.fpAria', {}, 'bar 마다의 Datum 사각형')}>
       <rect x={c - half} y={c - half} width={2 * half} height={2 * half} fill="none" stroke="var(--border)" strokeDasharray="3 2" />
       {d.bars.map((_, i) => <polygon key={i} points={poly(i)} fill="none" stroke={`hsl(${210 - (i / Math.max(1, d.bars.length - 1)) * 190},60%,45%)`} strokeWidth={i === cur ? 2.5 : 0.8} opacity={cur == null || i === cur ? 0.9 : 0.25} />)}
-      <text x={4} y={S - 4} fontSize={9} fill="#5B6470" data-testid="datum-footprint-scale">편차 ×{fmt(k, k >= 10 ? 0 : k >= 1 ? 1 : 2)} (px/µm, 자동) · 색 = bar 순서</text>
+      <text x={4} y={S - 4} fontSize={9} fill="#5B6470" data-testid="datum-footprint-scale">{wn('baro.dt.fpScale', { k: fmt(k, k >= 10 ? 0 : k >= 1 ? 1 : 2) }, <>편차 ×{fmt(k, k >= 10 ? 0 : k >= 1 ? 1 : 2)} (px/µm, 자동) · 색 = bar 순서</>)}</text>
     </svg>
   );
 }
 
 function MoveMap({ cams }: { cams: { cam: string; dx_um: number | null; dy_um: number | null }[] }) {
+  const wd = useWinWords();
   const S = 120, pad = 22;
   const pos = [[pad, pad], [S - pad, pad], [S - pad, S - pad], [pad, S - pad]];
   const m = Math.max(1e-9, ...cams.map((c) => Math.hypot(c.dx_um ?? 0, c.dy_um ?? 0)));
   return (
-    <svg width={S} height={S} role="img" aria-label="카메라 Datum 이동">
+    <svg width={S} height={S} role="img" aria-label={wd('baro.dt.camMove', {}, '카메라 Datum 이동')}>
       <rect x={pad} y={pad} width={S - 2 * pad} height={S - 2 * pad} fill="none" stroke="var(--border)" strokeDasharray="3 2" />
       {cams.slice(0, 4).map((c, i) => (
         <g key={c.cam}>
@@ -289,9 +294,10 @@ function MoveMap({ cams }: { cams: { cam: string; dx_um: number | null; dy_um: n
 }
 
 function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | null)[]; sel: number; onPick: (i: number, shift: boolean) => void }) {
+  const wd = useWinWords();
   const S = 220, P = 24;
   const pts = x.map((a, i) => (a != null && y[i] != null ? [a, y[i] as number, i] : null)).filter((p): p is number[] => !!p);
-  if (!pts.length) return <div className="small muted" data-testid="datum-scatter">값이 없습니다 (마진은 DB 데이터셋만)</div>;
+  if (!pts.length) return <div className="small muted" data-testid="datum-scatter">{wd('baro.dt.noPts', {}, '값이 없습니다 (마진은 DB 데이터셋만)')}</div>;
   // fix 15: each axis fitted to its values (5–95 %, widened by a quarter); the ones beyond sit on the edge, hollow
   const range = (v: number[]): [number, number] => {
     const s = [...v].sort((a, b) => a - b), q = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
@@ -303,11 +309,11 @@ function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | nul
   const sx = (v: number) => P + ((cl(v, x0, x1) - x0) / (x1 - x0 || 1)) * (S - 2 * P), sy = (v: number) => S - P - ((cl(v, y0, y1) - y0) / (y1 - y0 || 1)) * (S - 2 * P);
   const beyond = (a: number, b: number) => a < x0 || a > x1 || b < y0 || b > y1;
   return (
-    <svg width={S} height={S} data-testid="datum-scatter" data-n={pts.length} role="img" aria-label="Datum 성분과 지수">
+    <svg width={S} height={S} data-testid="datum-scatter" data-n={pts.length} role="img" aria-label={wd('baro.dt.scAria', {}, 'Datum 성분과 지수')}>
       <rect x={P} y={P} width={S - 2 * P} height={S - 2 * P} fill="none" stroke="var(--border)" />
       {pts.map(([a, b, i]) => <circle key={i} cx={sx(a)} cy={sy(b)} r={i === sel ? 4.5 : 3} fill={i === sel ? '#1F5FBF' : beyond(a, b) ? '#fff' : '#5B6470'} stroke={beyond(a, b) ? '#5B6470' : undefined}
         data-testid="datum-scatter-pt" data-beyond={beyond(a, b) ? 1 : undefined} style={{ cursor: 'pointer' }} onClick={(e) => onPick(i, e.shiftKey)}>
-        <title>{`bar ${i + 1}: ${fmt(a, 2)}, ${fmt(b, 2)}${beyond(a, b) ? ' (축 밖 — 가장자리에 표시)' : ''}`}</title></circle>)}
+        <title>{`bar ${i + 1}: ${fmt(a, 2)}, ${fmt(b, 2)}${beyond(a, b) ? wd('baro.dt.beyond', {}, ' (축 밖 — 가장자리에 표시)') : ''}`}</title></circle>)}
       <text x={P} y={S - 6} fontSize={8} fill="#8A93A0">{fmt(x0, 2)}</text><text x={S - P} y={S - 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(x1, 2)}</text>
       <text x={P - 2} y={S - P} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y0, 1)}</text><text x={P - 2} y={P + 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y1, 1)}</text>
     </svg>
