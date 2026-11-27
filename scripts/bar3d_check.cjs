@@ -15,7 +15,7 @@ const BASE = process.argv[2];
   try {
     const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' })).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-    p.on('console', (m) => { const t = m.text(); if (m.type() === 'error') errors.push(t.slice(0, 160)); if (/Too many active WebGL contexts|Oldest context will be lost/i.test(t)) warns.push(t.slice(0, 160)); if (/THREE\.WebGLRenderer: Context Lost/.test(t)) released.n++; /* (the browser's eviction is the fault; three.js's own line is a closed window giving its context back) */ });
+    p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' && !/status of 409/.test(t)) errors.push(t.slice(0, 160)); /* (a bar without layers paged through: 409 — the frame says so) */ if (/Too many active WebGL contexts|Oldest context will be lost/i.test(t)) warns.push(t.slice(0, 160)); if (/THREE\.WebGLRenderer: Context Lost/.test(t)) released.n++; /* (the browser's eviction is the fault; three.js's own line is a closed window giving its context back) */ });
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
     const closeStart = async () => { if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); } };
     await closeStart();
@@ -31,6 +31,22 @@ const BASE = process.argv[2];
     const info = () => body.evaluate((e) => ({ uid: e.dataset.uid, layers: Number(e.dataset.layers), layer: e.dataset.layer ?? null, k: e.dataset.k ?? null, gl: [...e.querySelectorAll('canvas')].map((c) => { const g = c.getContext('webgl2') || c.getContext('webgl'); return !!g && !g.isContextLost(); }) }));
     const i0 = await info();
     check(`opens on the roll's first bar (${i0.uid?.split('|')[3]}) · ${i0.layers} layers · a live WebGL canvas (${i0.gl}) · first canvas ${first} ms`, /Bar1\|/.test(i0.uid ?? '') && i0.layers > 100 && i0.gl.length === 1 && i0.gl[0] && first < 5000, { i0, first });
+    { // 6단계 3D 의 나머지 ① ② ⑧ (review S6-2 §3): what the colours mean (rc8's legend) · the factor always in view (rc8's badge) · the
+      // factor fitted to each bar itself when 자동 (rc8's Bar screen wrote its own bar's fit into the old store)
+      const leg = (await body.getByTestId('legend').innerText().catch(() => '')) ?? '';
+      const seen = [];
+      await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').click(); await p.waitForTimeout(150);
+      for (let j = 0; j < 4; j++) {
+        const x = await body.getAttribute('data-exag'), badge = (await body.getByTestId('scale-badge').textContent().catch(() => '')) ?? '';
+        seen.push({ bar: (await body.getAttribute('data-uid'))?.split('|')[3], x, badge });
+        const u = await body.getAttribute('data-uid'); await p.keyboard.press('PageDown');
+        await p.waitForFunction((v) => document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-uid') !== v, u, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(600);
+      }
+      for (let j = 0; j < 4; j++) { const u = await body.getAttribute('data-uid'); await p.keyboard.press('PageUp'); await p.waitForFunction((v) => document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-uid') !== v, u, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(300); }
+      const xs = new Set(seen.map((v) => v.x));
+      check(`the legend ("${leg.slice(0, 30)}…") · the badge names the factor drawn (${seen.map((v) => `${v.bar} ×${v.x}`).join(' · ')}) · fitted per bar (${xs.size} factors over ${seen.length} bars)`,
+        leg.length > 2 && seen.every((v) => v.x && v.badge.includes(`×${v.x}`)) && xs.size >= 2, seen);
+    }
     // PageDown: the next bar of the group
     await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').click(); await p.waitForTimeout(150);
     const t1 = Date.now(); await p.keyboard.press('PageDown');

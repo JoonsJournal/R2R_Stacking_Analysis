@@ -8,6 +8,9 @@ import { CellSay } from '../core/frame';
 import type { BodyProps } from '../core/windows/kind';
 import { BarHostContext } from '../lib/barHost';
 import { colorValues } from '../lib/colors';
+import { cornerArms } from '../lib/geometry';
+import { autoExaggeration, maxDeviation } from '../lib/ruler';
+import { Legend } from '../views/bar/ColorLegend';
 import { useUI } from '../store';
 import Bar3D from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
@@ -22,15 +25,25 @@ export function Bar3DBody({ resolved, win, view }: BodyProps) {
   const ui = useUI.getState();
   const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, null) : null), [detail]); // eslint-disable-line react-hooks/exhaustive-deps
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
+  // (6단계 3D 의 나머지 ② ⑧: the deviation factor fitted to THIS bar when 자동 — rc8's Bar screen writes its own bar's fit into
+  // the old store, which a 2판 window must not take · the manual factor the old setting for now — the window's option at step 7)
+  const autoX = useMemo(() => (detail ? autoExaggeration(maxDeviation(detail.layers.d), 2 * Math.max(...cornerArms(detail.nominal).map((p) => Math.abs(p[0])))) : null), [detail]);
+  const exag = ui.xyAuto && autoX != null ? autoX : ui.exaggeration;
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
-      data-layers={detail?.layers.layer_idx.length ?? undefined} style={{ position: 'absolute', inset: 0 }}>
+      data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <BarHostContext.Provider value={host}>
-          <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive />
+          <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive />
         </BarHostContext.Provider>
+      )}
+      {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)
+        <div className="viewport" data-testid="bar3d-over" style={{ position: 'absolute', inset: 0, height: 'auto', background: 'none', borderRadius: 0, pointerEvents: 'none' }}>{/* (rc8's overlay rules · not its paper — the 3D shows through) */}
+          <div className="overlay tl"><span className="badge accent" data-testid="scale-badge" title="3D = 표시용 설계 사각형 + 편차 × 확대 — 사각형 크기는 실제 규격과 무관, 편차 크기는 눈금자">편차 확대 ×{exag}{ui.xyAuto ? ' (자동)' : ''} · Z ×{ui.zScale}</span></div>
+          <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
+        </div>
       )}
       <CellSay cell={rBar.cell} start={rBar.start} leave={rBar.leave} />
     </div>

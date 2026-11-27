@@ -97,3 +97,6 @@
 :root[data-theme=dark] .baro-old [data-testid=fp-all-col] [fill="#1F5FBF"] { fill: #6C9BEB; }
 /* (FP 모두: rc8's charts take the box's height — the window's, not its content's) */
 .baro-fpall-body > .fp-all { height: 100%; }
+/* 6단계 3D 의 나머지 ② (measured: 1920 dark): rc8's accent badge (the factor) — a light wash with blue words (1.72) → the frame's
+   words on rc8's dark blue */
+:root[data-theme=dark] .baro-old .badge.accent { color: var(--text-1); background: rgba(108, 155, 235, 0.18); border-color: #6C9BEB; }
