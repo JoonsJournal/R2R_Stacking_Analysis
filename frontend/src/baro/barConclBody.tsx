@@ -20,7 +20,7 @@ type Concl = { fragments: ConclusionFragment[]; text: string };
 const ENGINE_RULES = new Set(['R0', 'R3', 'R4']);
 const byEngine = (f: ConclusionFragment) => ENGINE_RULES.has(f.rule) || (f.rule === 'R8' && /배$/.test(f.text));
 
-export function BarConclBody({ resolved, win, view }: BodyProps) {
+export function BarConclBody({ resolved, win, view, open }: BodyProps) {
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
   const target = ref?.kind === 'bar' ? `ok|whole|${keyOf(ref)}[]` : '';
@@ -47,7 +47,10 @@ export function BarConclBody({ resolved, win, view }: BodyProps) {
                   <button type="button" className={`concl-frag${f.tone ? ` ${f.tone}` : ''}`} data-testid="barconcl-frag" data-layer={layer ? f.link!.layer : undefined}
                     disabled={!layer} title={[f.why, layer ? t('baro.bc.layerTip') : f.link ? t('baro.bc.later') : null].filter(Boolean).join(' — ') || undefined}
                     onClick={() => go(f)}>{f.text}</button>
-                  {eng && <span className="t-tick" data-testid="barconcl-engine" title={t('baro.bc.engine')} style={{ color: 'var(--text-3)' }}>{t('baro.bc.engineTag')}</span>}
+                  {eng && ( // (review S6-4 §3: the group-relative usual — equipment x model · MADs — is the shape-index window's: its way there)
+                    <button type="button" className="t-tick" data-testid="barconcl-engine" title={`${t('baro.bc.engine')}\n${t('baro.bc.toIndex')}`} disabled={!open}
+                      onClick={() => open?.('barindex')} style={{ color: 'var(--text-3)', background: 'none', border: 'none', padding: 0, cursor: open ? 'pointer' : 'default', textDecoration: open ? 'underline dotted' : 'none' }}>
+                      {t('baro.bc.engineTag')}</button>)}
                 </li>
               );
             })}

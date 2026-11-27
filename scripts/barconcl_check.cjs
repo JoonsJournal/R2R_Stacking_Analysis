@@ -29,6 +29,13 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
     const shown = await shownOf(), api = await apiOf(uid, ds);
     check(`opens on the roll's first bar (${uid?.split('|')[3]}) · ${shown.length} fragments = the app's answer in order (${shown.map((x) => x.rule).join(' ')})`,
       /Bar1\|/.test(uid ?? '') && shown.length > 0 && JSON.stringify(shown.map((x) => [x.rule, x.text])) === JSON.stringify(api.fragments.map((f) => [f.rule, f.text])), { shown: shown.slice(0, 3), api: api.fragments.slice(0, 3) });
+    { // review S6-4 §3: the engine mark says where the group-relative usual is · pressed → the shape-index window on this bar
+      const tag = body.getByTestId('barconcl-engine').first(); const tip = (await tag.getAttribute('title')) ?? '';
+      await tag.click(); const bi = p.getByTestId('barindex-body').first(); await bi.waitFor({ timeout: 30000 }).catch(() => {});
+      const biUid = await bi.getAttribute('data-uid').catch(() => null);
+      check(`the engine mark's tooltip points to the shape index ("${tip.split('\n').pop()}") · pressed → that window on this bar (${biUid?.split('|')[3]})`, /형상 지수 창/.test(tip) && biUid === uid, { tip, biUid });
+      await p.locator('.core-win:has([data-testid=barindex-body]) [data-cmd="win.close"]').click().catch(() => {}); await p.waitForTimeout(300);
+    }
     // through the roll's bars: the engine marks on exactly the engine's rules · the note with them; the first bar with a layer fragment kept
     await p.locator('.core-win:has([data-testid=barconcl-body]) .core-win-head').click();
     let seen = 0, wrong = [], withLayer = null, notes = 0;
