@@ -1,3 +1,5 @@
+점검 요청: 있음(작음 · 소스 0 줄) — **걸음 7 앞 겹친 조작의 표 — 지금으로 고침**(`S6_걸음0_Bar분석.md` §2) · 걸음 7 의 차례 제안: FP 모두 → 층 성분 → 층 상세 → 3D → 형상 지수. 물음: 차례 — 기본 = 이대로(작은 것부터 · 3D 는 넷째).
+
 점검 요청: 있음 — **설명 사슬(결론 창 아래)** `217b0ae`. **먼저 볼 파일**: `frontend/src/baro/barConclBody.tsx`(go · ChainHere) · `frontend/src/views/bar/ChainPanel.tsx`
   - 결론의 조각 → 사슬(등급 변화 · 추세 구간 · 지수) · 처음 = 첫 R1 · '엔진 기준'이 사슬 머리에도. 세 값은 묶음의 것 → 새는 곳 셋을 시험이 잡아 닫음(LayerProfiles · Bar3D selSeg · IndexCards storyIndex).
   - 아직: 사슬의 '이 성분만으로 3D'(comp3d)는 2판 3D 가 읽지 않음 — 물음: 기본 = 걸음 7(3D 의 옵션과 함께). 처음 = 첫 R1 의 자동은 브라우저 시험이 없음(이 데이터의 첫 bar 에 R1 이 없음 — 한 줄만 봄).
