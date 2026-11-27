@@ -23,6 +23,7 @@ import { useChartNav } from '../../lib/useChartNav';
 import { openMenu } from '../../lib/contextMenu';
 import { type Tool } from '../../lib/interaction';
 import { Lko } from '../../lib/labels';
+import { useBarSet, useBarUI } from '../../lib/barHost';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -71,9 +72,9 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const n = L.layer_idx.length;
   const [ma, setMa] = useState(false);
   const win = useUI((s) => s.ma); // moving-average window N (per-viewer view setting)
-  const k = useUI((s) => s.selectedLayer);
+  const k = useBarUI('selectedLayer'); // (6단계 층 성분: the window's host in a 2판 window — the group's layer)
   const hover = useUI((s) => s.hoverLayer);
-  const set = useUI((s) => s.set);
+  const set = useBarSet(); // (the moved values to the host · the rest the old store's)
   const selSeg = useUI((s) => s.selSeg);
   const coord = useUI((s) => s.coord);
   const focusCol = useUI((s) => s.focusCol); // the cause waterfall's factor column (t = t_x and t_y)

@@ -1,0 +1,54 @@
+// 6단계 층 성분 — first light: barprof opens on the group's bar (rc8's LayerProfiles — its columns) · a layer chosen on the FP
+// run chart (the group's — a NUMBER) → every column's head says that very number ("543층 …" — the host turned it into this
+// bar's place) · then the profile clicked exactly at that layer's own height → the group's layer is that number again (the
+// host's set: place → number; sending the place would give one less) · PageDown: the next bar.
+// Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barprof_check.cjs <base url>
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2];
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [];
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 160)); });
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+    await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+    await row(4, 0).click(); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barprof"]');
+    const body = p.getByTestId('barprof-body').first(); await body.getByTestId('layer-profiles').waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
+    const cols = await body.locator('[data-testid^=profile-][data-points]').count();
+    check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · ${cols} profile columns`, /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && cols >= 4, cols);
+    // the group's layer from the FP run chart
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
+    const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
+    const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+    await p.mouse.click(cv.x + cv.width * 0.02, cv.y + cv.height / 2); await p.waitForTimeout(1500);
+    const L = await body.getAttribute('data-layer');
+    const heads = (await body.locator('[data-testid^=profile-][data-points] .lp-head .small').allTextContents()).filter((h) => /^\d+층/.test(h)); // (the layer's line — not the ' · Datum' sub-line)
+    check(`a layer chosen on the FP run chart (${L}) → every column's head says "${L}층 …" (${heads.length} columns · e.g. "${heads[0]}")`, L != null && heads.length >= 4 && heads.every((h) => h.startsWith(`${L}층`)), heads.slice(0, 3));
+    // the profile clicked at that layer's own height → the group's layer is that number again
+    const lp = body.getByTestId('layer-profiles'); const ky = Number(await lp.getAttribute('data-k-y'));
+    const col = await body.locator('[data-testid^=profile-][data-points]').first().boundingBox(); const top = (await lp.boundingBox()).y;
+    // (first the group moved to another layer — so a click that reached only the old store would show as unchanged)
+    await p.mouse.click(cv.x + cv.width * 0.03, cv.y + cv.height / 2); await p.waitForTimeout(1200);
+    const Lmid = await body.getAttribute('data-layer');
+    await p.mouse.click(col.x + col.width / 2, top + ky); await p.waitForTimeout(1000);
+    const L2 = await body.getAttribute('data-layer');
+    check(`the group moved to ${Lmid} · then the profile clicked at layer ${L}'s own height → the group's layer ${L2}`, Lmid != null && Lmid !== L && L2 === L, { L, Lmid, L2, ky });
+    const u0 = await body.getAttribute('data-uid'), n0 = Number(/\|Bar(\d+)\|/.exec(u0 ?? '')?.[1]);
+    await p.locator('.core-win:has([data-testid=barprof-body]) .core-win-head').click(); await p.keyboard.press('PageDown');
+    await p.waitForFunction((u) => document.querySelector('[data-testid=barprof-body]')?.getAttribute('data-uid') !== u, u0, { timeout: 30000 }).catch(() => {});
+    const u1 = await body.getAttribute('data-uid'), n1 = Number(/\|Bar(\d+)\|/.exec(u1 ?? '')?.[1]);
+    check(`PageDown → the next bar (Bar${n0} → Bar${n1})`, n1 === n0 + 1, { u0, u1 });
+    check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 400)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

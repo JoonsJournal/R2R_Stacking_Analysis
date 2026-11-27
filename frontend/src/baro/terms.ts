@@ -534,6 +534,8 @@ registerTerms({
   'baro.kind.rollheat': '층 히트맵',
   'baro.kind.rollanim': '애니메이션',
   'baro.kind.bar3d': '3D 보기',
+  'baro.kind.barprof': "층 성분",
+  'baro.kind.barprof.one': "고른 bar 의 층마다 — 위치 · 간격 · 회전 · 마진을 층 높이로",
   'baro.kind.barcause': "요인 폭포",
   'baro.kind.barcause.one': "고른 bar 의 마진이 어디로 갔나 — 요인마다 · 결정 카메라 · 만약",
   'baro.kind.barconcl': "결론",

@@ -23,6 +23,7 @@ import { Bar3DBody } from './bar3dBody';
 import { BarCauseBody } from './barCauseBody';
 import { BarConclBody } from './barConclBody';
 import { BarIndexBody } from './barIndexBody';
+import { BarProfBody } from './barProfBody';
 import { BarLayerBody } from './barLayerBody';
 import { AnimBody } from './animBody';
 import { ANIM_OPTIONS } from './animOptions';
@@ -149,6 +150,15 @@ export const KINDS = defineKinds([
     options: [], min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: BarIndexBody,
+  },
+  // 6단계 층 성분 — first light: rc8's LayerProfiles · the chosen layer through the host (read and set).
+  {
+    id: 'barprof', term: 'baro.kind.barprof', one: 'baro.kind.barprof.one', icon: 'a-layers',
+    ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar',
+    takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree', downFrom: ['roll'], pageMax: 100 },
+    options: [], min: { w: 420, h: 320 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+    Body: BarProfBody,
   },
   // 6단계 요인 폭포 — first light: rc8's CausePanel through the host (the layer → the group's · focus · what-if → the window's own).
   {

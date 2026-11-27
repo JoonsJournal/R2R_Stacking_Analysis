@@ -54,5 +54,6 @@ export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf
 /** Where each moved value is read through the host so far (file by file, as their windows come). */
 export const MOVED_IN: Record<string, string[]> = {
   'views/bar/Bar3D.tsx': ['selectedLayer'], 'views/bar/Panels.tsx': ['selectedLayer'],
-  'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'], // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
+  'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'],
+  'views/bar/LayerProfiles.tsx': ['selectedLayer'], // (6단계 층 성분 — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
 };

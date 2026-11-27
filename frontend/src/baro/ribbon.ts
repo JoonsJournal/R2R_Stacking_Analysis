@@ -53,7 +53,7 @@ export const ROWS: Row[] = [
   { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], old: 'cause' },
   // Bar 분석
   // (6단계 걸음 3: 3D 보기 is a kind now — bar3d; its old row is gone)
-  { id: 'bar.layers', term: 'baro.c.bar.layers', one: 'baro.c1.bar.layers', icon: 'a-layers', places: [b('baro.g.shape')], old: 'bar' },
+  // (bar.layers → the kind barprof — 6단계 층 성분)
   // (6단계: 형상 지수 is a kind now — barindex; its old row is gone)
   // (bar.water → the kind barcause — 6단계 요인 폭포)
   { id: 'bar.fp', term: 'baro.c.bar.fp', one: 'baro.c1.bar.fp', icon: 'a-fp', places: [b('baro.g.cam')], old: 'bar' },
