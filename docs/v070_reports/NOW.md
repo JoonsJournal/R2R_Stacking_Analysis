@@ -1,3 +1,9 @@
+점검 요청: 있음 — **3D 의 나머지 ① ② ⑧ + 3D 첫 불의 잘못(스스로 찾음)** `8d38e9f`. **먼저 볼 파일**: `frontend/src/baro/bar3dBody.tsx`(autoX · exag · 표와 범례) · 사진 `docs/v070_reports/img/B3_bar3d_rest_d1920.png`
+  - **잘못**: 2판 3D 가 모든 bar 를 옛 store 의 배율(기본 ×200)로 그렸음 — 이 bar 들의 맞춤은 ×45 ~ 60(3 ~ 4 배 부풀림) · 배율이 화면에 없어 못 봄. → 창이 제 bar 에 맞춤 · rc8 의 배율 표와 색 범례를 늘 보임(범례는 BarView 에서 그대로 옮김 — 옛 틀 spec 31 · 452 통과).
+  - 물음: 손으로 정하는 배율 · 자동 끄기는 걸음 7(도구 줄 — S6-2 §3 ③) — 기본: 그대로. ④ 반투명 겹침 · ⑥ 내보내기 · ⑦ 홀짝 갈라짐은 다음 단위.
+  - 시험(빼면 짐 — 해 봄): bar3d_check 9 · 단위 545. U-번호와 부딪치는 줄: 없음.
+  - 검토 전 셋(FP 모두 · S6-5 고침 · 3D ① ② ⑧). 다음: 3D ④ ⑦(넷째 단위) 뒤 기다림.
+
 기다림 04:07 ~ (FP 모두 뒤) · S6-5 가 03:58 에 와 있었음 — 04:07 에 읽음. 마커: `watch_review.sh working` 이 이제 '.waiting' 도 지움(셋째 지적 — 둘이 같이 남지 않게).
 점검 요청: 있음 — **S6-5 §3 새는 곳 + 폭포의 고름을 묶음의 값으로** `59274a4`. **먼저 볼 파일**: `frontend/src/baro/barStore.test.ts` 끝(닿는 파일 모두) · `frontend/src/baro/barShared.ts`(GROUP_LIVE)
   - 새는 곳 **넷**(LayerProfiles focusCol · whatIf · Bar3D focusCam · **LayerSplit selectedLayer — 층 상세의 '분해' 안: 새 시험이 찾음**). 셋(카메라 · 열 · 만약)은 기본대로 묶음의 값 → 2판 3D · 층 성분이 폭포를 따라감.
