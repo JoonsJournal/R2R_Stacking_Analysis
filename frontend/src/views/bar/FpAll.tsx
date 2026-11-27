@@ -15,15 +15,17 @@ import { openFp } from '../../lib/fpWindows';
 import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
-import { useWinOpt } from '../../lib/winOpt';
+import { useWinHosted, useWinOpt } from '../../lib/winOpt';
+import { useWinView } from '../../lib/winView';
 import { useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
 
 export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP 모두: a 2판 window opens its FP chart window — rc8 its floating one) */ onCam?: (cam: string) => void }) {
+  const V = useWinView(); const hosted = useWinHosted();
   // (6단계 FP 모두: the old store value by value — rc8 took all of it (useUI()), the chosen layer and the setter through the window's host)
   const ui = {
     coord: useUI((s) => s.coord), selectedLayer: useBarUI('selectedLayer'), sectionMode: useUI((s) => s.sectionMode), layerRange: useUI((s) => s.layerRange),
-    parity: useUI((s) => s.parity), ghost: useUI((s) => s.ghost), fpMark: useUI((s) => s.fpMark), fpJoinAll: useUI((s) => s.fpJoinAll), set: useBarSet(),
+    parity: V.parity, ghost: useUI((s) => s.ghost), fpMark: V.fpMark, fpJoinAll: V.fpJoinAll, set: useBarSet(), // (6단계 걸음 7: parity · mark · join the window view's — ChartTools' own path)
   };
   const ds = useBarDataset();
   const [value, setValue] = useWinOpt<ValueKind>('bar', 'fpAll.value', ui.coord === 'abs' ? 'actual' : 'rel'); // (the window's options in a 2판 window)
@@ -87,13 +89,13 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
   return (
     <div className="fp-all" data-testid="fp-all" data-layout={layout} ref={box}>
       <div ref={head}>
-      <ChartTools name="fpall" value={{ cur: value, set: setValue }} tool={tool} setTool={setTool}
+      <ChartTools name="fpall" value={hosted ? undefined : { cur: value, set: setValue }} noParity={hosted} tool={tool} setTool={setTool} /* (a 2판 window: value · parity in the frame's tool row) */
         onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)} show={<MarkChoice />}>
-        <span className="seg" role="group" aria-label="FP 전체 배치">
+        {!hosted && <span className="seg" role="group" aria-label="FP 전체 배치">
           {([['overlay', '겹치기'], ['split', '나누기']] as const).map(([k, l]) => (
             <button key={k} type="button" className={layout === k ? 'on' : ''} data-testid={`fp-all-${k}`} onClick={() => setLayout(k)}>{l}</button>
           ))}
-        </span>
+        </span>}
       </ChartTools>
       {chosen && <div className="row small chart-sel" data-testid="fpall-sel">선택: {chosen[0]}~{chosen[1]}층
         <button type="button" className="btn sm" onClick={() => { onRange(chosen); setChosen(null); }}>3D 범위로</button>

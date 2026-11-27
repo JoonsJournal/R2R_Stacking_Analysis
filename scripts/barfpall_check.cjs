@@ -26,6 +26,28 @@ const BASE = process.argv[2];
     const ds = await body.getAttribute('data-ds'), cols = await body.getByTestId('fp-all-col').count();
     check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · ${cols} camera columns · asked of the window's data set (${asked.length} · ${[...new Set(asked.map((a) => a.status))]})`,
       /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && cols >= 4 && asked.length > 0 && asked.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200), asked.slice(0, 2));
+    { // 6단계 걸음 7 (S6_걸음0 §2): the options are the frame's — rc8's own row keeps only its pointer tools (no parity · no overlay /
+      // split · no value kind there) · the frame's tool row: value kind (asked of the server) · overlay / split · parity (the group's)
+      const W = '.core-win:has([data-testid=barfpall-body])';
+      const pick = async (key, id) => { const one = p.locator(`${W} [data-cmd="opt.barfpall.${key}.${id}"]`); if (await one.count()) { await one.first().click(); return; }
+        await p.locator(`${W} [data-cmd="opt.barfpall.${key}"]`).first().click(); await p.waitForTimeout(250); await p.locator(`[data-cmd="opt.barfpall.${key}.${id}"]`).last().click(); };
+      const rc8 = { parity: await body.getByTestId('fpall-parity').count(), layout: await body.getByTestId('fp-all-overlay').count() };
+      const n0 = asked.length;
+      await pick('value', 'actual'); await p.waitForTimeout(1500);
+      const va = asked.slice(n0).filter((a) => /value=actual/.test(a.url));
+      await pick('layout', 'split'); await p.waitForTimeout(800);
+      const lay = await body.getByTestId('fp-all').getAttribute('data-layout'), colsSplit = await body.getByTestId('fp-all-col').count();
+      await pick('parity', 'odd'); await p.waitForTimeout(800);
+      const par = [...new Set(await body.getByTestId('fp-all-col').evaluateAll((l) => l.map((c) => c.dataset.parity)))];
+      check(`rc8's row: no parity · no overlay/split (${rc8.parity} · ${rc8.layout}) · the frame's row: 보정값 asked (${va.length} · ${va[0]?.status}) · 나누기 (${lay} · ${colsSplit} columns) · 홀수층 (${par})`,
+        rc8.parity === 0 && rc8.layout === 0 && va.length > 0 && va.every((a) => a.status === 200 && a.url.includes(`dataset=${ds}`)) && lay === 'split' && colsSplit >= 8 && par.length === 1 && par[0] === 'odd', { rc8, va: va.slice(0, 1), lay, colsSplit, par });
+      await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      const b2 = p.getByTestId('barfpall-body').first(); await b2.getByTestId('fp-all-col').first().waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800);
+      const kept = { lay: await b2.getByTestId('fp-all').getAttribute('data-layout').catch(() => null), val: ((await p.locator(`${W} [data-cmd="opt.barfpall.value"]`).first().textContent().catch(() => '')) ?? '').trim() };
+      check(`kept by the frame — after a reload: 나누기 (${kept.lay}) · 값 종류 "${kept.val}"`, kept.lay === 'split' && /보정값/.test(kept.val), kept);
+      await pick('layout', 'overlay').catch(() => {}); await pick('parity', 'all').catch(() => {}); await pick('value', 'rel').catch(() => {}); await p.waitForTimeout(800);
+    }
     // the group's layer from the FP run chart
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
