@@ -1,3 +1,8 @@
+점검 요청: 있음 — **애니메이션 걸음 3(키)** `11a4164` · **core 1 줄**(읽어 주실 것). **먼저 볼 파일**: `frontend/src/core/commands/registry.ts`(keyName — 빈칸 키 = 'Space') · `frontend/src/baro/animCommands.ts`
+  - rc8 의 키 아홉 → 창의 명령(애니메이션 창이 쓰는 창일 때만 · 다른 창에서는 꺼짐 — 키가 아무것도 하지 않음). core: 빈칸 키는 trim 으로 이름이 없었음 → 'Space'.
+  - 시험(빼면 짐): commands.test +1 · anim_check 아홉(core 고침을 빼면 Space 가 짐) · old_spec_map --run 7 / 7 · 102 · 2판 다섯(91) · 단위 530.
+  - 물음: ← → 가 전역 키 — 다른 창이 나중에 같은 키를 쓰면 defineCommands 가 막음(한 키 한 명령) → 그때 '쓰는 창의 종류마다 키' 로 core 를 넓힐지 — 기본: 그때 여쭘. U-번호와 부딪치는 줄: 없음. 다음: 걸음 4(묶음의 bar · 구간 · 툴팁 · 퀵 메뉴 · 글).
+
 점검 요청: 있음 — **애니메이션 걸음 2(몸)** `7bd8c18`. **먼저 볼 파일**: `frontend/src/baro/animBody.tsx` · `frontend/src/views/roll/AnimWindow.tsx`(H · V.hosted 의 곳)
   - rc8 의 창을 2판 창에(메모리 라우터의 주소 · 옵션 17 · 홀짝 · 데이터 세트). 처음에 useWinView 를 써서 옛 틀이 재생 중 다시 그려짐 → rc6_anim #24 가 잡음 → 문맥을 바로 읽음(옛 틀은 아무것도 듣지 않음).
   - 시험(빼면 짐): anim_check 일곱 · old_spec_map --run 7 / 7 · 102 · v070_g4 6 · 단위 530. 다음: 걸음 3(키 = 틀의 명령 · 묶음의 bar · 구간) · 4(툴팁 · 퀵 메뉴 · 글). 물음: rollTrend(진단 줄)는 아직 API 의 데이터 세트 — 기본: 걸음 3 에서 데이터 세트를 실음. U-번호와 부딪치는 줄: 없음.
