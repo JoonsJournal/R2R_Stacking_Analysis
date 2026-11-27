@@ -1,3 +1,7 @@
+점검 요청: 있음 — **애니메이션 걸음 5(재생 머리)** `6b73fb8`(core 0 줄). **먼저 볼 파일**: `frontend/src/baro/fprunLink.ts`(setPlay) · `frontend/src/baro/fprunBody.tsx`(playing)
+  - 2판 애니메이션의 재생 머리 · 상태 → 묶음의 보기(살아 있는 값) → 같은 묶음 FP 연속 차트의 재생 선. 옛 틀 그대로.
+  - 시험(빼면 짐): anim_check 15(setPlay 를 빼 봄) · old_spec_map --run 7 / 7 · 102(winLink.ts 에 걸린 spec 은 표에 없음 — 고친 것은 선택적 필드 하나) · 2판 다섯 · 단위 530. U-번호와 부딪치는 줄: 없음. 다음: 걸음 6(글 열쇠 · 사진) · 20:00 저녁 점검 · 차례 8 걸음 2.
+
 점검 요청: 있음 — **S5-31 §3** `e8b2132`(Space 단추 · **core 1 줄**) · `d7ded91`(사진 셋 · **core 1 줄**). **먼저 볼 파일**: `frontend/src/core/app/keys.ts` · `frontend/src/core/app/world.ts`(테마를 그리기 앞에) · 사진 `docs/v070_reports/img/HM_heat_d1920.png`
   - Space: 초점 둔 단추에서 맞춤 + 재생이 함께 일어났음(시험이 잡음) → 단추의 것만. 사진 ①: 밝은 띠는 빈 칸이 아니라 **값 0 근처의 나뉨 색 가운데(#ECEEF1)** — 2판 창에서 rc8 의 옛 theme() 가 늘 '밝게'(shell=new 만 어둡게로 앎) + **core: 테마를 렌더 뒤 effect 에서만 두어 테마를 바꾸면 캔버스가 옛 테마로 남음** → 둘 다 고침. ② 설명 줄은 걸음 7 에서 빠뜨린 것(뜻한 것 아님) — 지움 · 색 범위는 창의 옵션. ③ 롤 이름만.
   - 시험(빼면 짐): anim_check 14 · heat_check 12(어둡게 띠 · core 줄을 빼 봄) · 2판 열 · old_spec_map 18 / 18 · 300 · 사진 넷 0 · 0 · 0 · 단위 530.
