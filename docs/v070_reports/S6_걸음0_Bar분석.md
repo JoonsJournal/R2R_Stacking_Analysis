@@ -84,3 +84,18 @@
 2. 옛 store 값의 몫(§1 의 표) — 기본: 표 그대로.
 3. U-140 의 k · 백분위 — 기본: 11/30 의 조사 뒤 사용자께서 정하심(그 전에는 '보통 값 대비 · 백분위' 를 수로만 보이고 판정 말은 붙이지 않음).
 4. FP 창 — 기본: 2판 'FP 차트'를 그대로 쓰고 'FP 모두'(카메라 여섯)만 새 창.
+
+## 층: 번호인가 자리인가 (검토 S6-3 §4 — 2026-11-28 훑음)
+
+묶음의 고름(`Selection.layer` · `Pointer.layer`)은 **층 번호**. 창마다:
+
+| 창 | 받는 것 · 주는 것 | 어디서 바꾸나 |
+|---|---|---|
+| FP 창(`baro/fpchartBody.tsx`) | rc8 의 selectedLayer = 자리 | 경계에서 바꿈: 74 `li.indexOf(sel.layer)` · 104 `li[i]` |
+| FP 연속 차트(`baro/fprunLink.ts`) | 번호 그대로 | — (bar3d_check 이 번호 → 서버의 층 목록 자리로 맞음을 봄) |
+| 층 히트맵(`views/roll/LayerHeatmaps.tsx`) | 번호 — 격자 줄 `g.rows` 가 번호 · 값 · `t_min` 은 엔진이 번호 − 1 로 놓은 배열(`api.ts` 240) | — (507 `choose({ layer: g.rows[...] })`) |
+| 애니메이션(`views/roll/AnimWindow.tsx`) | 번호 — `d.bars[b].layer[k]` 를 보냄 · 받으면 `layer.indexOf` | — |
+| 롤 매트릭스(`baro/matrixBody.tsx`) | 층 없음(`layer: null`) | — |
+| 3D · 층 상세(`baro/barShared.ts`) | rc8 의 selectedLayer = 자리 | host: `layer_idx.indexOf` (`f1395cc` · `791bcf9`) |
+
+**섞인 곳: 0** — 코드 고침 0 · rc3 에 실리는 옛 틀 파일 바뀜 없음.
