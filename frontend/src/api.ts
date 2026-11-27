@@ -593,7 +593,7 @@ const cache = new Map<string, Flight>();
 
 /** A failed request, with what the screen shows: status, request path and the server's request ID. */
 /** A classified DB error body (backend barshape/dbsource/errors.py). */
-export interface ErrorInfo { kind: 'timeout' | 'permission' | 'input' | 'connection' | 'internal'; category: string; stage: string; elapsed_s: number; field?: string | null; code?: number | null }
+export interface ErrorInfo { kind: 'timeout' | 'permission' | 'input' | 'connection' | 'memory' | 'internal'; category: string; stage: string; elapsed_s: number; field?: string | null; code?: number | null }
 
 // prerelease RF3: no English on a screen — the status in words, the server's common English details in Korean
 const STATUS_KO: Record<number, string> = { 400: '요청이 맞지 않음', 404: '찾을 수 없음', 409: '할 수 없는 상태', 413: '너무 큼', 422: '요청이 맞지 않음', 500: '서버 오류', 502: '서버 오류', 503: '서버가 바쁨' };

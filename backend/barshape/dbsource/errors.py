@@ -4,7 +4,9 @@
   permission  권한            403   login failed (18456) or no right on an object (229, 262, 297, 300 …)
   input       입력            422   the request itself is wrong (period end before its start, …)
   connection  연결 끊김        503   the server cannot be reached or the session dropped
-  internal    내부 오류        500   anything else (a bug): the body still says class · stage · time · ID
+  memory      메모리 부족      507   MemoryError (numpy's _ArrayMemoryError too) — this PC ran out (FEEDBACK_1127 F9 (나))
+  internal    내부 오류        500   anything else (a bug): the body says class · stage · time · ID and the exception's
+                                     type · its code location (file:line) — what the field sends without diag (F9 ②)
 
 The body: {detail (Korean, what to do), category, kind, stage, elapsed_s, request_id}. It never holds
 measured values, SQL parameters, the host or the user: driver messages are reduced to an error number.
@@ -26,8 +28,11 @@ KINDS = {
     "permission": (403, "권한", "계정·비밀번호(secrets.yaml)와 log.BarsData SELECT 권한을 DBA 에게 확인하세요"),
     "input": (422, "입력", "입력값을 고친 뒤 다시 시도하세요"),
     "connection": (503, "연결 끊김", "DB 서버 연결을 확인하세요 (dbcheck 1~2단계, 방화벽·VPN)"),
-    "internal": (500, "내부 오류", "요청 ID 와 `python -m barshape.diag` 출력을 개발자에게 전달하세요"),
+    "memory": (507, "메모리 부족", "이 PC 의 메모리가 모자람 — 새 데이터 세트로 받거나 기간·설비를 나누어 받으세요"),
+    "internal": (500, "내부 오류", "이 글 그대로와 `python -m barshape.diag -n 5` 출력을 개발자에게 전달하세요"),
 }
+DRIVER_MODULES = ("pymssql", "_mssql", "pytds")  # (F9 ②: only their exceptions carry a DB error number)
+FRAMES_MAX = 12
 PERMISSION_CODES = {18456, 229, 230, 262, 297, 300, 916, 4060}
 TIMEOUT_CODES = {20003}  # FreeTDS: Adaptive Server connection timed out (query timeout)
 CONNECTION_CODES = {20002, 20004, 20006, 20009, 20017, 20047, 10054, 10060, 10061, 233, 64}
@@ -43,6 +48,7 @@ class DbError(Exception):
     exc_type: str = ""
     where: str = ""
     field: str | None = None  # input errors: the form field it is about ("from" / "to" …)
+    frames: tuple[str, ...] = ()  # internal: this project's frames, innermost last ("dir/file.py:line func") — errors.jsonl only
 
     def __str__(self) -> str:
         return f"{KINDS[self.kind][1]} · {self.stage} · {self.elapsed_s:.1f}s — {self.message}"
@@ -58,8 +64,16 @@ class DbError(Exception):
                 "code": self.code, "field": self.field, "request_id": request_id}
 
 
+def _driver(e: BaseException) -> bool:
+    from .conn import ConnectError
+    return isinstance(e, ConnectError) or (type(e).__module__ or "").split(".")[0] in DRIVER_MODULES
+
+
 def error_code(e: BaseException) -> int | None:
-    """The SQL Server / FreeTDS error number in a driver exception, if any."""
+    """The SQL Server / FreeTDS error number in a driver exception, if any — none for any other exception (F9 ②:
+    numpy's MemoryError has args (shape, dtype) and was said "오류 번호 1"; KeyError(1) · OSError(1, …) the same)."""
+    if not _driver(e):
+        return None
     for a in getattr(e, "args", ()):
         if isinstance(a, int):
             return a
@@ -77,6 +91,8 @@ def kind_of(e: BaseException) -> str:
     from .conn import ConnectError
     if isinstance(e, DbError):
         return e.kind
+    if isinstance(e, MemoryError):  # (numpy's _ArrayMemoryError is one)
+        return "memory"
     if type(e) is ValueError:  # our own checks (Filter …); driver errors are other types
         return "input"
     text = str(e).lower()
@@ -99,18 +115,26 @@ def kind_of(e: BaseException) -> str:
 
 
 _SAFE = {"timeout": "질의가 제한 시간 안에 끝나지 않음", "permission": "DB 가 거부함", "input": "",
-         "connection": "DB 서버에 닿지 않거나 세션이 끊김", "internal": "예상하지 못한 오류"}
+         "connection": "DB 서버에 닿지 않거나 세션이 끊김", "internal": "예상하지 못한 오류", "memory": "메모리가 모자람"}
+
+
+def _mine(e: BaseException) -> list:
+    tb = traceback.extract_tb(e.__traceback__) if e.__traceback__ else []
+    return [f for f in tb if "barshape" in f.filename or "/app/" in f.filename.replace("\\", "/")] or tb
 
 
 def _where(e: BaseException) -> str:
     """file:line of the innermost frame inside this project (no paths outside it, no values)."""
-    tb = traceback.extract_tb(e.__traceback__) if e.__traceback__ else []
-    mine = [f for f in tb if "barshape" in f.filename or "/app/" in f.filename.replace("\\", "/")]
-    f = (mine or tb or [None])[-1]
-    if f is None:
+    mine = _mine(e)
+    if not mine:
         return ""
-    p = Path(f.filename)
-    return f"{'/'.join(p.parts[-2:])}:{f.lineno}"
+    f = mine[-1]
+    return f"{'/'.join(Path(f.filename).parts[-2:])}:{f.lineno}"
+
+
+def _frames(e: BaseException) -> tuple[str, ...]:
+    """F9 ②: the project's frame chain — dir/file:line and the function's name only (no values · paths · names)."""
+    return tuple(f"{'/'.join(Path(f.filename).parts[-2:])}:{f.lineno} {f.name}" for f in _mine(e)[-FRAMES_MAX:])
 
 
 def classify(e: BaseException, stage: str, t0: float, reachable: bool | None = None) -> DbError:
@@ -119,8 +143,15 @@ def classify(e: BaseException, stage: str, t0: float, reachable: bool | None = N
         return e
     kind = "connection" if reachable is False else kind_of(e)
     code = error_code(e)
-    msg = str(e) if kind == "input" else _SAFE[kind] + (f" (오류 번호 {code})" if code else "")
-    return DbError(kind, stage, time.perf_counter() - t0, msg, code, type(e).__name__, _where(e))
+    where = _where(e)
+    if kind == "input":
+        msg = str(e)
+    elif kind == "internal":  # F9 ②: the type and the place on the screen — the field can send it as it is
+        msg = _SAFE[kind] + f" — {type(e).__name__}" + (f" · {where}" if where else "")
+    else:
+        msg = _SAFE[kind] + (f" (오류 번호 {code})" if code else "")
+    return DbError(kind, stage, time.perf_counter() - t0, msg, code, type(e).__name__, where,
+                   frames=_frames(e) if kind in ("internal", "memory") else ())
 
 
 def record(err: DbError, request_id: str | None = None, log_dir: Path | None = None) -> None:
@@ -134,6 +165,6 @@ def record(err: DbError, request_id: str | None = None, log_dir: Path | None = N
     log_dir.mkdir(parents=True, exist_ok=True)
     line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": err.kind, "category": KINDS[err.kind][1], "stage": err.stage,
             "elapsed_s": round(err.elapsed_s, 2), "code": err.code, "exc": err.exc_type, "where": err.where,
-            "request_id": request_id}
+            "request_id": request_id, **({"frames": list(err.frames)} if err.frames else {})}
     with (log_dir / "errors.jsonl").open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(line, ensure_ascii=False) + "\n")

@@ -122,3 +122,65 @@ def test_a_query_over_the_time_limit_is_a_timeout():
         c.close()
     err = errors.classify(ei.value, "조회·다운로드", t0)
     assert err.kind == "timeout" and err.status == 504 and 0.5 < err.elapsed_s < 3.5
+
+
+# FEEDBACK_1127 F9 ② · ③ · (나): rc2's field load said "내부 오류 · … (오류 번호 1)" for a MemoryError
+@pytest.mark.parametrize("exc", [KeyError(1), OSError(1, "x"), IndexError(1), MemoryError((1, 2))])
+def test_only_a_driver_error_has_a_number(exc):
+    assert errors.error_code(exc) is None
+
+
+def test_a_driver_error_keeps_its_number():
+    assert errors.error_code(pymssql.OperationalError(20009, b"Unable to connect")) == 20009
+
+
+def test_memory_is_its_own_kind_without_a_number():
+    import time
+
+    import numpy as np
+    try:
+        np.empty((1, 10**15), dtype=np.float64)  # numpy's _ArrayMemoryError (args: shape, dtype)
+        pytest.skip("this machine gave 8 PB")
+    except MemoryError as e:
+        err = errors.classify(e, "설비·제품 모델 단위 계산", time.perf_counter())
+    assert err.kind == "memory" and err.code is None and err.status == 507
+    body = err.body("r1")
+    assert body["category"] == "메모리 부족" and "오류 번호" not in body["detail"] and "새 데이터 세트" in body["detail"]
+
+
+def _raise_inside(exc):
+    def deep():
+        raise exc
+    try:
+        deep()
+    except BaseException as e:  # noqa: BLE001
+        return e
+
+
+def test_internal_says_its_type_and_place_and_logs_its_frames(tmp_path):
+    import time
+    e = _raise_inside(KeyError("MODEL-Y secret"))
+    err = errors.classify(e, "설비·제품 모델 단위 계산", time.perf_counter())
+    assert err.kind == "internal" and err.code is None
+    detail = err.body("r2")["detail"]
+    assert "KeyError" in detail and "test_db_errors.py:" in detail and "MODEL-Y" not in detail and "오류 번호" not in detail
+    errors.record(err, "r2", tmp_path)
+    line = (tmp_path / "errors.jsonl").read_text(encoding="utf-8")
+    rec = json.loads(line)
+    import re
+    assert rec["frames"] and all(re.fullmatch(r"\S+\.py:\d+ \w+", f) for f in rec["frames"]), rec["frames"]
+    assert rec["frames"][-1].endswith(" deep") and len(rec["frames"]) <= errors.FRAMES_MAX
+    assert "MODEL-Y" not in line and "secret" not in line
+
+
+def test_app_diag_reads_the_servers_log_folder_and_prints_frames(tmp_path, monkeypatch, capsys):
+    import time
+
+    from app import diag
+    monkeypatch.setenv("R2R_LOG_DIR", str(tmp_path / "moved_logs"))
+    err = errors.classify(_raise_inside(ZeroDivisionError("x")), "묶음", time.perf_counter())
+    from app import paths
+    errors.record(err, "r3", paths.logs_dir())
+    diag.main(["-n", "5"])
+    out = capsys.readouterr().out
+    assert "내부 오류" in out and "ZeroDivisionError" in out and "↳" in out and " deep" in out
