@@ -1,0 +1,60 @@
+"""U-140 (6단계 걸음 2): app/barnorm against numbers counted apart — the usual is the median and the MAD of the clean bars of
+the equipment x model (dummy-unknown · NG · unusable bars out) · widened under 20 · z signed · the percentile among the
+clean bars of the data set · the table kept with the data set's stamp."""
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from app import barnorm
+
+
+def frame() -> pd.DataFrame:
+    rng = np.random.default_rng(7)
+    rows = []
+    for eq, prod, n, mu in (("E1", "M1", 40, 2.0), ("E1", "M2", 8, -5.0), ("E2", "M1", 30, 0.0)):
+        for i in range(n):
+            rows.append({"uid": f"{eq}|{prod}|{i}", "equip_id": eq, "product": prod, "status": "valid", "usable": True,
+                         "src": json.dumps({}), "tilt_x_um_per_layer": mu + rng.normal(0, 1), "bow_um": abs(rng.normal(3, 1))})
+    rows.append({"uid": "E1|M1|ng", "equip_id": "E1", "product": "M1", "status": "ng", "usable": True, "src": "{}", "tilt_x_um_per_layer": 99.0, "bow_um": 99.0})
+    rows.append({"uid": "E1|M1|du", "equip_id": "E1", "product": "M1", "status": "valid", "usable": True, "src": json.dumps({"dummy_unknown": True}), "tilt_x_um_per_layer": 99.0, "bow_um": 99.0})
+    return pd.DataFrame(rows)
+
+
+def test_the_usual_is_the_clean_median_and_mad_of_the_model():
+    bf = frame()
+    tab = barnorm.table(bf)
+    m = tab[(tab.level == "model") & (tab.equip_id == "E1") & (tab["product"] == "M1") & (tab["index"] == "tilt_x_um_per_layer")].iloc[0]
+    x = bf[(bf.equip_id == "E1") & (bf["product"] == "M1") & (bf.status == "valid") & ~bf.uid.str.endswith("du")]["tilt_x_um_per_layer"].to_numpy()
+    assert int(m.n) == 40  # (the NG bar and the dummy-unknown bar left out)
+    assert np.isclose(m["median"], np.median(x)) and np.isclose(m["mad"], np.median(np.abs(x - np.median(x))))
+    one = barnorm.bar_norm(bf, tab, "E1|M1|0")
+    t = next(i for i in one["indices"] if i["key"] == "tilt_x_um_per_layer")
+    v = bf.set_index("uid").loc["E1|M1|0", "tilt_x_um_per_layer"]
+    assert t["level"] == "model" and np.isclose(t["z"], (v - np.median(x)) / (barnorm.MAD_K * np.median(np.abs(x - np.median(x)))))
+    assert t["signed"] is True  # (tilt X takes both signs in the data)
+    allc = barnorm.clean(bf)["tilt_x_um_per_layer"].to_numpy()
+    assert np.isclose(t["pct"], (allc < v).mean() * 100 + (allc == v).mean() * 50)
+
+
+def test_a_small_group_widens_and_says_so():
+    bf = frame()
+    tab = barnorm.table(bf)
+    t = next(i for i in barnorm.bar_norm(bf, tab, "E1|M2|0")["indices"] if i["key"] == "tilt_x_um_per_layer")
+    assert t["level"] == "equip" and t["n"] == 48  # (8 bars of E1 x M2 — under 20: the equipment's 48 clean bars)
+    bow = next(i for i in barnorm.bar_norm(bf, tab, "E1|M1|0")["indices"] if i["key"] == "bow_um")
+    assert bow["signed"] is False  # (a size: never negative)
+
+
+def test_the_table_is_kept_with_the_stamp(tmp_path):
+    bf = frame()
+    (tmp_path / "dataset.json").write_text(json.dumps({"updated": "a", "n_bars": len(bf)}), encoding="utf-8")
+    t1 = barnorm.cached_table(tmp_path, bf)
+    assert (tmp_path / barnorm.CACHE).exists()
+    t2 = barnorm.cached_table(tmp_path, bf.iloc[:10])  # (the same stamp: read back — not counted from these 10 bars)
+    assert len(t2) == len(t1)
+    (tmp_path / "dataset.json").write_text(json.dumps({"updated": "b", "n_bars": 10}), encoding="utf-8")
+    t3 = barnorm.cached_table(tmp_path, bf.iloc[:10])
+    assert len(t3) < len(t1)  # (changed: counted again)

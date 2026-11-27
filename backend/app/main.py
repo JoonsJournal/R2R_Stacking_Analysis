@@ -818,6 +818,22 @@ def stacktime_rolls(eq: str, rolls: str, product: str | None = None):
     return store.memo(("stacktime", eq, prod, tuple(rl)), make)
 
 
+@data.get("/bars/u/{uid}/norm")
+def bar_norm_api(uid: str):
+    """U-140 (6단계 걸음 2): the bar's shape indices against its equipment x model's usual (median · MAD of the clean bars ·
+    widened under 20) and their percentile in the data set — app/barnorm (barshape 0 lines)."""
+    from . import barnorm
+    v = store.view
+    if v is None:
+        raise HTTPException(404, "no data set")
+    bf = store.bf
+    tab = barnorm.cached_table(store.registry.path(v.id), bf)
+    out = barnorm.bar_norm(bf, tab, uid)
+    if not out["found"]:
+        raise HTTPException(404, f"no bar {uid}")
+    return out
+
+
 @data.get("/bars/u/{uid}/stacktime")
 def stacktime_bar(uid: str):
     """U-130: one bar's layers — interval from the layer before · its ratio to the bar's median · pause · late."""
