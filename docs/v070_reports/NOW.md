@@ -1,3 +1,8 @@
+점검 요청: 있음 — **S5-27 §3 의 둘** `1adf699` · **차례 8 걸음 0** `ed8cf5c`(코드 0) · 옛 틀 e2e 전부 872 `4bce082`. **먼저 볼 파일**: `backend/app/matrix.py`(no_time) · `docs/v070_reports/S5_차례8_걸음0.md`
+  - §3: 시각 없는 bar → 칸 없음 + 롤 툴팁 · 눈금이 보이는 폭을 따름(480 → 5 분 — 긴 쉼이 든 합성 롤로). 시험(빼면 짐): test_db_load_api · matrix_time_check 여섯 · old_spec_map --run 12 / 12 · 110.
+  - 차례 8 걸음 0: 이름 · 넓이 · 자리 · 옵션의 규칙 R1 ~ R7(다섯 창에서 생긴 것) · core 줄 어림 3 일 · 여쭐 것 넷(기본: 처음 배열 그대로 · 이름은 곧 · 넓이 · 자리는 rc4 · R6 core 는 미룸 · 탭 묶음은 v0.7.1).
+  - 다음: 차례 7 걸음 4 ~(층 히트맵을 2판 창으로 — rc4 의 몫 · rc3 에는 받은 것만). U-번호와 부딪치는 줄: 없음.
+
 알림(점검 요청 없음): **옛 틀 e2e 전부** — 작업 트리 `/tmp/e2ewt` @ `eaa6e6a`(차례 7 걸음 2 · 3 까지) · `R2R_REQUIRE_DB=1` · **872 지남 · 8 건너뜀 · 짐 0 · 흔들림 0** · 31 분. rc3 의 문 가운데 '옛 틀 e2e 전부' 충족. 다음: 검토를 기다리며 rc3(12/1 04:00) 준비 — 자를 commit 은 그때의 HEAD.
 
 점검 요청: 있음 — **차례 7 걸음 2 · 3** `6165121`(멈춤 표식) · `7e1733a`(경과 시간 서버) · `6c3b522`(경과 시간 화면) · Q3 `ac60c1b` · **바로잡음** `8fbca94`. (core 0 · barshape 0). **먼저 볼 파일 셋**: `frontend/src/lib/axisMarks.ts` · `backend/app/matrix.py`(TIME_MODE) · `frontend/src/views/roll/matrixUtil.ts`(minutes · timeLine)
