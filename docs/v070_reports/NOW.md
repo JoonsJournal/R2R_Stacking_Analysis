@@ -1,3 +1,7 @@
+점검 요청: 있음 — **차례 8 걸음 4** `deee541`(**core** · 걸음 2 · 3 의 물음 둘을 기본 답으로: 끌기는 창의 min 에서 멈춤 · 퀵 메뉴 '다음 칸과 바꾸기' · '다음 작업판으로'). **먼저 볼 파일**: `frontend/src/core/frame/parts.tsx`(Board 의 lim) · `frontend/src/core/app/FrameApp.tsx`(winPlaceLine)
+  - 시험(빼면 짐): board_width 7 · board_place 7(둘을 빼 봄) · 2판 열 · 단위 536. U-번호와 부딪치는 줄: 없음.
+  - **기다림 20:00 ~**: 읽지 않은 단위 넷(애니메이션 걸음 6 다 `db2f24b` · theme (가) `75b8679` · 작업판 넓이 · 자리 · 걸음 4 `336f4f1` `4f5782b` `deee541` — 한 곳) → 새 코드 멈춤 · fg 로 10 분마다.
+
 점검 요청: 있음 — **차례 8 걸음 3 창의 자리** `fec0203`(**core** — 읽어 주실 것 · 걸음 2 와 같은 곳). **먼저 볼 파일**: `frontend/src/core/ws/board.ts`(placeWindow) · `frontend/src/core/frame/parts.tsx`(WindowBox 머리 끌기)
   - 머리를 끌어 같은 판의 창 · 빈 칸에 → 자리 바꿈 · 다른 판의 탭에 → 그 판으로(꽉 차면 말함). 시험(빼면 짐): board.test +1 · board_place_check 6(셋이 짐) · 2판 열 · 단위 536.
   - 물음: ① 퀵 메뉴 '칸 바꾸기 ▸'(마우스 없이) — 기본: 걸음 4 에서 · ② 걸음 2 의 물음(min 에서 멈춤)도 걸음 4 에서. U-번호와 부딪치는 줄: 없음.
