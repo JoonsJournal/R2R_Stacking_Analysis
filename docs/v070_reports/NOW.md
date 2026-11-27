@@ -1,3 +1,7 @@
+점검 요청: 있음 — **S5-33 §3 그리드 Enter** `f9c630a`(**core** 넷 줄 — 읽어 주실 것). **먼저 볼 파일**: `frontend/src/core/app/keys.ts`(Enter 에 지금 것) · `frontend/src/core/app/commands.ts`(open.default 의 key · when)
+  - 칸을 고르고 Enter → 그 칸의 첫 창(매트릭스 칸 → FP 차트). when 이 모음 대신 여는 대상(subject)으로 따짐 — 퀵 메뉴의 여는 줄에도 같은 규칙(밖의 것을 누르면 그것으로 따짐).
+  - 시험(빼면 짐): app.test +1 · grid_enter_check 4(hit · when 을 각각 빼 봄) · matrix 24 · detail_menu 40 · **menu_sweep 674 · 실패 0** · 2판 아홉 · 단위 536. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **차례 8 걸음 4** `deee541`(**core** · 걸음 2 · 3 의 물음 둘을 기본 답으로: 끌기는 창의 min 에서 멈춤 · 퀵 메뉴 '다음 칸과 바꾸기' · '다음 작업판으로'). **먼저 볼 파일**: `frontend/src/core/frame/parts.tsx`(Board 의 lim) · `frontend/src/core/app/FrameApp.tsx`(winPlaceLine)
   - 시험(빼면 짐): board_width 7 · board_place 7(둘을 빼 봄) · 2판 열 · 단위 536. U-번호와 부딪치는 줄: 없음.
   - **기다림 20:00 ~**: 읽지 않은 단위 넷(애니메이션 걸음 6 다 `db2f24b` · theme (가) `75b8679` · 작업판 넓이 · 자리 · 걸음 4 `336f4f1` `4f5782b` `deee541` — 한 곳) → 새 코드 멈춤 · fg 로 10 분마다.
