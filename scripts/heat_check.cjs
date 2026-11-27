@@ -33,6 +33,14 @@ const BASE = process.argv[2];
     await p.locator('[data-list="opt.rollheat.param"] [data-cmd="opt.rollheat.param.rot"]').click(); await p.waitForTimeout(5000);
     check(`값 → 회전 변위: asked param=rot (${asked.slice(-1)}) · the body says it (${await body.getAttribute('data-param')})`,
       asked.includes('rot') && (await body.getAttribute('data-param')) === 'rot', asked);
+    { // 걸음 7: the window's tool row · options have them — rc8's own controls are not drawn in the window; the group's parity reaches it
+      const dup = await body.evaluate((e) => ['hm-tx', 'hm-y', 'lh-colour', 'parity-select', 'heatmap-tools', 'lh-fit', 'lh-hint'].filter((id) => e.querySelector(`[data-testid=${id}]`)));
+      check(`rc8's own controls not drawn in the window (${dup.join(' ') || 'none'})`, dup.length === 0, dup);
+      await w.locator('.core-win-tools [data-cmd="opt.rollheat.parity.odd"]').click(); await p.waitForTimeout(2500);
+      const par = await body.getByTestId('layer-heatmaps').getAttribute('data-parity');
+      check(`홀 on the tool row (the group's parity) → the heat map draws odd layers (${par})`, par === 'odd', par);
+      await w.locator('.core-win-tools [data-cmd="opt.rollheat.parity.all"]').click(); await p.waitForTimeout(1500);
+    }
     { // S5-28 §3: another data set with the same model (twin data sets — the same equipment · model · rolls): asked again with it
       const dsAsked = [];
       p.on('request', (r) => { if (/\/roll_layers\?/.test(r.url())) dsAsked.push(new URL(r.url()).searchParams.get('dataset')); });
