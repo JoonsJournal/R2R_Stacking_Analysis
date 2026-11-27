@@ -44,6 +44,23 @@ const BASE = process.argv[2];
     // "새 데이터셋으로 받기" → the target is a new data set (the preview again)
     await p.getByTestId('mem-to-new').click(); await p.waitForTimeout(600);
     check(`"새 데이터셋으로 받기" → the target is new (${await sel.inputValue()})`, (await sel.inputValue()) === 'new' && (await p.getByTestId('mem-add-warn').count()) === 0, null);
+    { // F11 (라): a target carried over (the kept form's) that is too big to add to becomes a new data set — said
+      const q = await (await b.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
+      q.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
+      await q.addInitScript((ds) => { try { localStorage.setItem('r2r.db.form.test', JSON.stringify({ from: '2026-11-06 07:00:00', to: '2026-11-06 07:59:00', equips: [], typed: '', models: '', boundary: 'time', target: ds })); } catch { /* */ } }, firstDs);
+      await q.route(/\/api\/preview_jobs\/[^/?]+$/, async (route) => {
+        const r = await route.fetch(); const j = await r.json();
+        if (j.result) j.result.memory = { ...(j.result.memory ?? {}), est_bytes: 9 * 2 ** 30, avail_bytes: 4 * 2 ** 30, total_bytes: 16 * 2 ** 30, warn: true, parts: 3, new_rows: 789, add_rows: 123456, add_warn: true };
+        await route.fulfill({ response: r, json: j });
+      });
+      await q.goto(`${BASE}/data?shell=new`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1500);
+      const before = await q.locator('#db-target').inputValue();
+      await q.getByRole('button', { name: '조회 미리보기' }).click();
+      await q.waitForFunction(() => document.querySelector('#db-target')?.value === 'new', null, { timeout: 60000 }).catch(() => {});
+      const after = await q.locator('#db-target').inputValue();
+      const said = ((await q.locator('body').textContent()) ?? '').includes('새 데이터셋으로 받게 바꿨습니다');
+      check(`a carried target too big to add to → a new data set, said (${before === firstDs ? 'carried' : before} → ${after} · ${said})`, before === firstDs && after === 'new' && said, { before, after, said });
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

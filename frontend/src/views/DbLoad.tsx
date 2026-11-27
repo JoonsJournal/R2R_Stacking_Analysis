@@ -140,10 +140,22 @@ export default function DbLoad() {
     targetFromForm.current = null;
     const has = (id: string | null) => !!id && datasets.some((d) => d.id === id);
     const last = stored(`db.last.${siteId}`);
-    setTarget(want === 'new' ? 'new' : has(want) ? want! : has(last) ? last! : 'new');
+    const t = want === 'new' ? 'new' : has(want) ? want! : has(last) ? last! : 'new';
+    setTarget(t);
+    targetAuto.current = t !== 'new'; // (F11 (라): carried over, not chosen now)
   }, [siteId, datasets]);
+  // FEEDBACK_1127 F11 (라): a target carried over (the last load's · the kept form's) that the preview finds too big to add
+  // to becomes a new data set — adding stays a choice made here (rc2's field load added to 3.46 GB without being asked)
+  const targetAuto = useRef(false);
   const tgt = target === 'new' ? null : datasets?.find((d) => d.id === target) ?? null;
   useEffect(() => { setPv(null); }, [target]); // E6: the plan's "이미 있음" is for that target — preview again
+  useEffect(() => {
+    if (!pv?.memory?.add_warn || !targetAuto.current || target === 'new') return;
+    const was = datasets?.find((d) => d.id === target)?.name ?? target;
+    targetAuto.current = false;
+    setTarget('new');
+    useUI.getState().notify(`'${was}' 에 더하면 메모리가 모자랄 수 있어 새 데이터셋으로 받게 바꿨습니다 — 더하려면 데이터셋을 다시 고르세요`);
+  }, [pv]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mc, setMc] = useState<MergeCheck | null>(null);
   useEffect(() => { setMc(null); }, [siteId, target, from, to, equipsKey, modelText, boundary, version]);
   const [ask, setAsk] = useState<{ title: string; body: string; confirm: string }[]>([]);
@@ -389,7 +401,7 @@ export default function DbLoad() {
         </span>
         <span style={{ marginLeft: 'auto' }} />
         <label htmlFor="db-target" className="small">데이터셋</label>
-        <select id="db-target" className="select sm" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="추가할 데이터셋">
+        <select id="db-target" className="select sm" value={target} onChange={(e) => { targetAuto.current = false; setTarget(e.target.value); }} aria-label="추가할 데이터셋">
           <option value="new">새 데이터셋으로</option>
           <optgroup label="기존 데이터셋에 추가">
             {(datasets ?? []).map((d) => <option key={d.id} value={d.id}>{dsLabel(d)}{d.id === current ? ' (지금 화면)' : ''}</option>)}

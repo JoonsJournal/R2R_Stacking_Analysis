@@ -701,7 +701,13 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
         base = None
         if job.dataset_id and not job.force_new:
             p = reg.path(job.dataset_id)
-            base = dataset.load(p) if (p / "dataset.json").exists() else None
+            if (p / "dataset.json").exists() and job.source == "db":
+                job.step(0, current="추가 대상 데이터 세트의 bar 목록 읽는 중")  # (F11 (나): segments only — not the layers)
+                base = _SegmentsOnly(p)
+            else:
+                base = dataset.load(p) if (p / "dataset.json").exists() else None
+            if job.cancel:
+                raise InterruptedError
             if base is not None and base.fmt != fmt:
                 job.log("info", f"선택한 데이터셋 '{base.info['name']}' 은 형식이 {base.fmt} 라서 {fmt} 파일은 새 데이터셋으로")
                 base = None
@@ -727,12 +733,16 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             res = stitch.dedup_db(cand, base.segments, db_normalize.gap_minutes())
         else:
             res = dedup.dedup(cand, base.existing_files(), reg.hashes_elsewhere(base.info["id"]), job.overrides)
+        # (FEEDBACK_1127 F11 (가): one line per kind, not one per file — the same range added again made tens of
+        #  thousands of lines, each sent to the page, which drew them all; the file table keeps every row)
         for d in res.duplicates:
-            job.log("dup", f"중복 — {d['same_as']} 와 같은 내용, 하나만 사용", d["source"])
             job.files.append(_file_row(d["source"], "duplicate", f"같은 내용: {d['same_as']}"))
         for d in res.already_loaded:
-            job.log("dup", "이미 로드됨 (대상 데이터셋)", d["source"])
             job.files.append(_file_row(d["source"], "already_loaded", f"데이터셋에 있음: {d['existing']}"))
+        for kind, rows in (("중복 — 같은 내용은 하나만 사용", res.duplicates), ("이미 로드됨 (대상 데이터셋)", res.already_loaded)):
+            if rows:
+                eg = ", ".join(str(d["source"]) for d in rows[:3])
+                job.log("dup", f"{kind} {len(rows):,}개 — 예: {eg}{' …' if len(rows) > 3 else ''}")
         for c in res.conflicts:
             job.log("warn", f"충돌 — 같은 identity 다른 내용 {len(c['options'])}개, 행 수 많은 쪽 채택", c["identity"])
         elsewhere: dict[str, int] = {}
@@ -772,7 +782,14 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
     total_new = sum(len(res.accepted) for _, res in targets)
     results = []
     job.enter("compute", 0)
-    for base, res in targets:
+    for k, (base, res) in enumerate(targets):
+        if isinstance(base, _SegmentsOnly):  # (F11 (나): read whole only to add to it; nothing new — its bar tables only)
+            nothing = not res.accepted and not res.replace_hashes
+            job.step(0, current=f"추가 대상 '{base.info.get('name')}' 읽는 중" + ("" if nothing else " (층 표 포함)"))
+            base = dataset.load(base.path, lazy=nothing)
+            targets[k] = (base, res)
+            if job.cancel:
+                raise InterruptedError
         if not res.accepted and not res.replace_hashes:
             if base.info.get("files"):
                 results.append((base, res, base, False))
@@ -882,6 +899,22 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
     if main_ds is not None:
         record_load(reg.path(main_ds.info["id"]), job)
     job.step(1)
+
+
+class _SegmentsOnly:
+    """FEEDBACK_1127 F11 (나): the data set a DB load is added to, as the duplicate check needs it — its record and its
+    segments table only (rc2 read the whole data set — 3.46 GB in the field — before the check, with no step and no
+    cancel; the page then stood still). The whole data set is read only when there is something to add."""
+
+    def __init__(self, path: Path):
+        import json as _json
+
+        import pandas as _pd
+        self.path = path
+        self.info = _json.loads((path / "dataset.json").read_text(encoding="utf-8"))
+        self.fmt = self.info.get("format")
+        f = path / "segments.parquet"
+        self.segments = _pd.read_parquet(f) if f.exists() else _pd.DataFrame(columns=["uid", "product", "content_hash"])
 
 
 class _Done:

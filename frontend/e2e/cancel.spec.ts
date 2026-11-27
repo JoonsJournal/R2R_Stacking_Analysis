@@ -48,6 +48,14 @@ test('FEEDBACK_1127 F10 (가): a cancel while saving is refused — the screen s
   await expect(page.getByTestId('load-cancel')).toBeDisabled();
 });
 
+test('FEEDBACK_1127 F11 (가): a load of thousands of log lines draws its last 500', async ({ page }) => {
+  const logs = Array.from({ length: 1200 }, (_, i) => ({ t: i / 10, level: 'info', msg: `줄 ${i}`, file: null }));
+  await startFake(page, [snap('running', { logs, log_count: 1200 })]);
+  await expect(page.getByTestId('log-cut')).toContainText('앞의 700줄은 줄임');
+  await expect(page.getByTestId('log-line')).toHaveCount(500);
+  await expect(page.getByTestId('log-line').last()).toContainText('줄 1199');
+});
+
 test('a cancelled load: the time it took, and the note when the socket was shut', async ({ page }) => {
   await startFake(page, [snap('cancelling', { cancel: { elapsed_s: 1.2, waiting_for: 'DB 조회를 멈추는 중', cancel_s: null, forced: false } }),
     snap('cancelled', { cancel: { elapsed_s: 2.1, waiting_for: null, cancel_s: 2.1, forced: true } })]);

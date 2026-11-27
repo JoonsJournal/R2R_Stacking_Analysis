@@ -7,6 +7,9 @@ import { waitText } from '../lib/waitText';
 import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
 import { cancelWord, STALL_S, stallWord, useStall } from '../lib/stall';
+
+/** FEEDBACK_1127 F11 (가): the log draws its last lines only (a load of tens of thousands of lines made the page stop). */
+const LOG_SHOWN = 500;
 import { useUI } from '../store';
 import { period } from '../lib/format';
 import { downloadUrl } from '../lib/download';
@@ -139,8 +142,9 @@ export function LoadModal() {
             ))}
           </ol>
           <div className="log" ref={logBox} aria-label="실시간 로그">
-            {logs.map((l, i) => (
-              <div key={i} className={`log-${l.level}`}>
+            {logs.length > LOG_SHOWN && <div className="muted" data-testid="log-cut">앞의 {(logs.length - LOG_SHOWN).toLocaleString()}줄은 줄임 — 마지막 {LOG_SHOWN}줄</div>}
+            {logs.slice(-LOG_SHOWN).map((l, i) => (
+              <div key={logs.length - Math.min(logs.length, LOG_SHOWN) + i} className={`log-${l.level}`} data-testid="log-line">
                 <span className="lt">{l.t.toFixed(1)}s</span> <span className="ll">[{LEVEL_KO[l.level]}]</span> {l.msg}
                 {l.file && <span className="lf"> — {l.file}</span>}
               </div>

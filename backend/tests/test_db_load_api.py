@@ -472,3 +472,25 @@ def test_the_run_charts_dummy_layers_as_the_site_wrote_them(client, monkeypatch)
             assert on["layer_of"]["layer"][b["d0"]:b["i0"]] == [-k for k in range(1, n + 1)]
         else:
             assert "dn" not in b
+
+
+def test_adding_a_range_already_loaded_never_reads_the_whole_data_set(client, monkeypatch):
+    """FEEDBACK_1127 F11 (나): the duplicate check of a DB load added to a data set reads its segments only, and the
+    whole data set (its layer tables — 3.46 GB in the field) only when there is something to add."""
+    from barshape import dataset
+    monkeypatch.setenv("R2R_LOAD_INPROC", "1")  # (in this process: the reads are seen)
+    c = client[0]
+    first = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True}).json()["job_id"])
+    assert first["status"] == "done", first.get("error")
+    ds = first["summary"]["dataset_id"]
+    from app import plans
+    monkeypatch.setattr(plans, "held", lambda *a, **k: [])  # (E6 off: the rows are read, so the duplicate check runs — all already loaded)
+    calls, orig = [], dataset.load
+    monkeypatch.setattr(dataset, "load", lambda p, lazy=False, **kw: (calls.append(lazy), orig(p, lazy=lazy, **kw))[1])
+    again = _wait(c, c.post("/sites/test/load", json={**DAY2, "dataset": ds}).json()["job_id"])
+    assert again["status"] == "done", again.get("error")
+    assert calls and False not in calls, calls  # (rc2: dataset.load(p) — every layer read — before the check)
+    # F11 (가): one line for the bars already loaded, not one per bar (the file table keeps every row)
+    n_al = again["summary"]["n_already_loaded"]
+    dup = [x for x in again["logs"] if x["level"] == "dup"]
+    assert n_al > 1 and len(dup) == 1 and f"{n_al:,}개" in dup[0]["msg"], (n_al, [x["msg"][:60] for x in dup])
