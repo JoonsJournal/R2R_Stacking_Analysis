@@ -1,0 +1,75 @@
+// 6단계 결론 — first light: barconcl opens on the group's bar · its list is the app's answer (GET /bars/u/{uid}/conclusion)
+// fragment by fragment, in order · the engine-criteria mark (U-140 — PRECHECK_6 §4 ① (나)) on exactly the rules that judge by
+// the engine's usual or class (R0 · R3 · R4 · R8's ratio) and the note with them · a layer fragment pressed → the group's layer
+// (its NUMBER) → the layer detail window says that very number (it converts to its place itself) · PageDown: the next bar.
+// Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barconcl_check.cjs <base url>
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2];
+const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' && /배$/.test(f.text));
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [];
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    p.on('console', (m) => { if (m.type() === 'error' && !/status of 409/.test(m.text())) errors.push(m.text().slice(0, 160)); }); // (a bar without layers: 409 — the frame says so)
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+    await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+    await row(4, 0).click(); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barconcl"]');
+    const body = p.getByTestId('barconcl-body').first(); await body.getByTestId('barconcl-list').waitFor({ timeout: 60000 }); await p.waitForTimeout(300);
+    const shownOf = () => body.locator('li[data-rule]').evaluateAll((l) => l.map((x) => ({ rule: x.dataset.rule, text: x.querySelector('button')?.textContent, engine: x.dataset.engine === '1', layer: x.querySelector('button')?.dataset.layer ?? null })));
+    const apiOf = (u, d) => p.evaluate(async ([u, d]) => (await fetch(`/api/bars/u/${encodeURIComponent(u)}/conclusion?dataset=${d}`)).json(), [u, d]);
+    const uid = await body.getAttribute('data-uid'), ds = await body.getAttribute('data-ds');
+    const shown = await shownOf(), api = await apiOf(uid, ds);
+    check(`opens on the roll's first bar (${uid?.split('|')[3]}) · ${shown.length} fragments = the app's answer in order (${shown.map((x) => x.rule).join(' ')})`,
+      /Bar1\|/.test(uid ?? '') && shown.length > 0 && JSON.stringify(shown.map((x) => [x.rule, x.text])) === JSON.stringify(api.fragments.map((f) => [f.rule, f.text])), { shown: shown.slice(0, 3), api: api.fragments.slice(0, 3) });
+    // through the roll's bars: the engine marks on exactly the engine's rules · the note with them; the first bar with a layer fragment kept
+    await p.locator('.core-win:has([data-testid=barconcl-body]) .core-win-head').click();
+    let seen = 0, wrong = [], withLayer = null, notes = 0;
+    for (let k = 0; k < 45; k++) {
+      const u = await body.getAttribute('data-uid');
+      await body.getByTestId('barconcl-list').waitFor({ timeout: 30000 }).catch(() => {});
+      const s = await shownOf();
+      if (s.length) {
+        const a = await apiOf(u, ds); seen++;
+        const want = a.fragments.map(ENGINE), got = s.map((x) => x.engine);
+        if (JSON.stringify(want) !== JSON.stringify(got)) wrong.push(u.split('|')[3]);
+        const note = (await body.getByTestId('barconcl-note').count()) === 1;
+        if (note !== want.some(Boolean)) wrong.push(`${u.split('|')[3]} note`);
+        if (note) notes++;
+        if (!withLayer && s.some((x) => x.layer != null)) withLayer = u;
+        if (withLayer && seen > 12) break;
+      }
+      await p.keyboard.press('PageDown');
+      await p.waitForFunction((x) => document.querySelector('[data-testid=barconcl-body]')?.getAttribute('data-uid') !== x, u, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(250);
+    }
+    check(`the engine mark on exactly R0 · R3 · R4 · R8's ratio, the note with them (${seen} bars · ${notes} with the note · wrong ${wrong.length})`, seen > 5 && notes > 0 && wrong.length === 0, wrong.slice(0, 5));
+    // a layer fragment: the group's layer → the layer detail window
+    check(`a bar with a layer fragment found (${withLayer?.split('|')[3]})`, !!withLayer, null);
+    if (withLayer) {
+      while ((await body.getAttribute('data-uid')) !== withLayer) { await p.keyboard.press('PageUp'); await p.waitForTimeout(400); }
+      await body.getByTestId('barconcl-list').waitFor({ timeout: 30000 });
+      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barlayer"]');
+      const ld = p.getByTestId('barlayer-body').first(); await ld.getByTestId('layer-detail').waitFor({ timeout: 60000 });
+      // (the new window pages the same roll — bring it to the same bar)
+      await p.locator('.core-win:has([data-testid=barlayer-body]) .core-win-head').click();
+      for (let k = 0; k < 45 && (await ld.getAttribute('data-uid')) !== withLayer; k++) { await p.keyboard.press('PageDown'); await p.waitForTimeout(300); }
+      const frag = body.locator('[data-testid=barconcl-frag][data-layer]').first();
+      const L = await frag.getAttribute('data-layer'), text = await frag.textContent();
+      await frag.click(); await p.waitForTimeout(1200);
+      const title = (await ld.locator('[data-testid=layer-detail] .panel-title').first().textContent()) ?? '';
+      check(`"${text}" pressed → the group's layer ${L} → the layer detail "${title}" (place ${await ld.getAttribute('data-k')})`, title === `층 ${L} 상세` && (await ld.getAttribute('data-layer')) === L, { L, title });
+    }
+    check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 400)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

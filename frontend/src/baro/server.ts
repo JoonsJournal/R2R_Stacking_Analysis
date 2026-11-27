@@ -63,6 +63,8 @@ export const ANALYSES: Record<string, Analysis> = {
   camsegs: { url: (q) => `/bars/u/${enc(barOf(q)!)}/segments?cams=true` },
   // 6단계 형상 지수 (U-140 · 걸음 2): the bar's indices against its equipment x model's usual — app/barnorm
   barnorm: { url: (q) => `/bars/u/${enc(barOf(q)!)}/norm` },
+  // 6단계 결론: the bar's one-line conclusion (the rule table — app/conclude.py)
+  barconcl: { url: (q) => `/bars/u/${enc(barOf(q)!)}/conclusion` },
   // (the window's every bar at once — one table: the paged bars, given in the question's options)
   barsnorm: { url: (q) => `/bars/norm?uids=${enc(((q.opt?.uids as string[]) ?? []).join(','))}` },
   // ③'s cards (5단계 차례 2): the model's matrix (every roll — the cards choose theirs) · its bars (롤 요약) · the rolls' one-line

@@ -1,0 +1,61 @@
+// 6단계 결론 — first light: the bar's one-line conclusion (the server's rule table — GET /bars/u/{uid}/conclusion) in a 2판
+// window — one bar of the group at a time, every fragment shown (rc8's strip showed three). A fragment's link:
+// a layer → the group's selection (the layer NUMBER — the group speaks numbers; the windows that take places convert at their
+// edge — barShared.useBarHost) · the others (a segment · a panel · the roll · the equipment) wait for their windows.
+// U-140 (PRECHECK_6 §4 ① (나)): the sentences stay the server's; the rules that judge by the engine's own usual or class
+// (R0 · R3 · R4 · R8's ratio) are marked "엔진 기준" and the window says so — changed at step 7 with the field's k.
+import { useMemo } from 'react';
+import type { ConclusionFragment } from '../api';
+import { CellSay } from '../core/frame';
+import { useResult, type Question } from '../core/results';
+import { t } from '../core/terms';
+import { keyOf } from '../core/targets/types';
+import type { BodyProps } from '../core/windows/kind';
+import type { Selection } from '../lib/link';
+import './oldParts.css';
+
+type Concl = { fragments: ConclusionFragment[]; text: string };
+
+/** The rules whose words rest on the engine's own criteria (U-140 · S6_U140_쓰는곳.md — the line-by-line table). */
+const ENGINE_RULES = new Set(['R0', 'R3', 'R4']);
+const byEngine = (f: ConclusionFragment) => ENGINE_RULES.has(f.rule) || (f.rule === 'R8' && /배$/.test(f.text));
+
+export function BarConclBody({ resolved, win, view }: BodyProps) {
+  const ref = resolved.units[0]?.ref;
+  const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
+  const target = ref?.kind === 'bar' ? `ok|whole|${keyOf(ref)}[]` : '';
+  const q = useMemo<Question | null>(() => (uid && dataset ? { what: 'barconcl', root: dataset, target } : null), [uid, dataset, target]);
+  const r = useResult(win, q, 'sum');
+  const d = (r.cell?.data ?? null) as Concl | null;
+  const sel = (view.get('sel') as Selection | undefined) ?? null;
+  const go = (f: ConclusionFragment) => {
+    if (f.link?.layer == null || f.link.view || !uid) return;
+    const was = sel ?? ({ roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 } satisfies Selection);
+    view.set('sel', { ...was, uid, layer: f.link.layer, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
+  };
+  const anyEngine = !!d?.fragments.some(byEngine);
+  return (
+    <div className="baro-concl-body baro-old" data-testid="barconcl-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined}
+      style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      {d && (
+        <>
+          <ul className="t-body" data-testid="barconcl-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {d.fragments.map((f, i) => {
+              const layer = f.link?.layer != null && !f.link.view, eng = byEngine(f);
+              return (
+                <li key={i} data-rule={f.rule} data-engine={eng ? '1' : undefined} style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                  <button type="button" className={`concl-frag${f.tone ? ` ${f.tone}` : ''}`} data-testid="barconcl-frag" data-layer={layer ? f.link!.layer : undefined}
+                    disabled={!layer} title={[f.why, layer ? t('baro.bc.layerTip') : f.link ? t('baro.bc.later') : null].filter(Boolean).join(' — ') || undefined}
+                    onClick={() => go(f)}>{f.text}</button>
+                  {eng && <span className="t-tick" data-testid="barconcl-engine" title={t('baro.bc.engine')} style={{ color: 'var(--text-3)' }}>{t('baro.bc.engineTag')}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          {anyEngine && <div className="t-label" data-testid="barconcl-note" style={{ marginTop: 8, color: 'var(--text-2)' }}>{t('baro.bc.engine')}</div>}
+        </>
+      )}
+      <CellSay cell={r.cell} start={r.start} leave={r.leave} />
+    </div>
+  );
+}

@@ -20,6 +20,7 @@ import { DATUM_COMMANDS } from './order6Commands';
 import { DatumBody } from './datumBody';
 import { HeatBody } from './heatBody';
 import { Bar3DBody } from './bar3dBody';
+import { BarConclBody } from './barConclBody';
 import { BarIndexBody } from './barIndexBody';
 import { BarLayerBody } from './barLayerBody';
 import { AnimBody } from './animBody';
@@ -147,6 +148,15 @@ export const KINDS = defineKinds([
     options: [], min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: BarIndexBody,
+  },
+  // 6단계 결론 — first light: the server's rule table, every fragment · a layer → the group's selection. Not done: the old frame.
+  {
+    id: 'barconcl', term: 'baro.kind.barconcl', one: 'baro.kind.barconcl.one', icon: 'a-verdict',
+    ribbon: [{ tab: 'tab.bar', group: 'baro.g.verdict', big: true }], unit: 'baro-unit-bar',
+    takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree', downFrom: ['roll'], pageMax: 100 },
+    options: [], min: { w: 320, h: 160 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+    Body: BarConclBody,
   },
   // 6단계 층 상세 — first light: rc8's LayerDetail at the group's layer (its number → this bar's place). Not done: the old frame.
   {
