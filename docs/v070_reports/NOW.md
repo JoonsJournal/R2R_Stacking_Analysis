@@ -1,3 +1,9 @@
+기다림 03:01 ~ 03:15 (S6-4 가 옴).
+점검 요청: 있음 — **S6-4 §3 · §4 · §5 답** `f7e0f42` · **hoverLayer → 묶음의 포인터** `de1a081`. **먼저 볼 파일**: `frontend/src/lib/barHost.ts`(useBarSet · sub · useBarNow — 지난 검토에서 '다음에 읽음'이라 한 것) · `frontend/src/baro/barShared.ts`(hoverLayer 의 get · set · sub)
+  - §3 '엔진 기준' → 툴팁 + 누르면 형상 지수 창. §4 Datum 이름 둘 = 서버의 답 그대로(rc8 도 같음) → 걸음 12 목록(`S6_걸음0_Bar분석.md` 끝). §5 회색 띠 = **Datum 의 층 1 ~ 20**(고른 층 아님 · rc8 F5) — 고른 층의 줄은 다섯 칸 모두 → 고칠 것 없음.
+  - 포인터: rAF 로 알림 · 옛 틀은 듣지 않음(묶인 spec 19 · 318 통과) · 3D 돌릴 때 60 fps 그대로.
+  - 시험(빼면 짐 — 셋 해 봄): barprof 7 · barconcl 6 · bar3d 8 · barcause 6 · barlayer 4 · barindex 14 · 단위 544. U-번호와 부딪치는 줄: 없음. 기다리는 동안 하는 것: 상면 겹침.
+
 점검 요청: 있음 — **6단계 층 성분 첫 불** `0ca654f`. **먼저 볼 파일**: `frontend/src/baro/barProfBody.tsx` · 사진 `docs/v070_reports/img/BP_barprof_d1920.png`
   - rc8 의 LayerProfiles · 고른 층만 host 로(읽기 · 놓기). 포인터의 층(hoverLayer)은 아직 옛 store — **2판의 3D 와 층 성분이 그 옛 store 로 hover 를 나눔(묶음과 무관하게 — 다른 묶음의 창끼리도)**: 기본 = 다음 값으로 hoverLayer 를 묶음의 포인터로 옮김(3D 의 나머지 앞).
   - 시험(빼면 짐 — 둘 해 봄): barprof_check 5 · old_spec_map --run LayerProfiles 9 / 9 · 238 · 단위 544. U-번호와 부딪치는 줄: 없음.
