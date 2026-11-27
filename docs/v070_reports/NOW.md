@@ -1,3 +1,7 @@
+점검 요청: 있음 — **차례 8 걸음 1 작업판 이름** `aa20670`(**core** — 읽어 주실 것). **먼저 볼 파일 셋**: `frontend/src/core/ws/board.ts`(renameBoard) · `frontend/src/core/frame/parts.tsx`(BoardTabs — useOnTop) · `scripts/board_name_check.cjs`
+  - 두 번 눌러 이름 · Enter · 떠나면 둠 · Esc 는 틀의 한 곳(useOnTop) · 비우면 '작업판 n' · 40 자. 처음 짠 것이 층의 시험 셋에 걸림(Esc 를 글 칸이 직접 받음 · 시험 글에 '설비' · 'name' 문자열) → 고침.
+  - 시험(빼면 짐): board.test +1 · board_name_check 다섯 · board_close 4 · side_by_side 10 · 단위 527. 다음: 층 히트맵 걸음 14 · 15 는 걸음 8 의 답 뒤 · 애니메이션 걸음 0 ~(rc4). U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **층 히트맵 걸음 12 · 13** `3581d33`(어둡게 · 12 px — oldParts.css) · `4c0f10e`(글 열쇠 14). **먼저 볼 파일**: `frontend/src/baro/oldParts.css`(끝 넷) · `frontend/src/baro/heatWords.test.ts`
   - 12: 잼에서 12 px 아래 42(bar 눈금 10 px) · 어둡게 'Datum N=20' 배지 1.11 : 1 → 2판 창 안에서만 고침 → 두 테마 0 · 0(옛 틀 0 바뀜). 13: 글 14 를 term 으로(노드 여럿 넷은 노드 그대로).
   - 시험(빼면 짐): ui_measure 두 테마(42 · 1 → 0 · 0) · heatWords 둘 · heat_check 여덟 · fprun_frame 29 · v07 25 · datum 10 · matrix 24 · old_spec_map --run 18 / 18 · 300 · 단위 526.
