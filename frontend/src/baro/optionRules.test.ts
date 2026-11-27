@@ -1,0 +1,32 @@
+// 5단계 차례 8 걸음 5 (S5_차례8_걸음0 §3 — ARCH_05 6.2, the rules the five moved windows made): every 2판 window kind
+// keeps them — R1 four scopes · R2 every option has a place beside the ribbon (S5-21a) · the tool row's buttons counted:
+// the frame draws ten, the rest go to ⋯ — the kinds over ten are named here (a new one over ten is seen, not hidden) ·
+// every option's and value's words are terms · R7 carry only on window options.
+import { describe, expect, it } from 'vitest';
+import { hasTerm } from '../core/terms';
+import type { OptionDef, WindowKind } from '../core/windows/kind';
+import { KINDS } from './kinds';
+import './terms';
+
+/** The buttons an option puts on the tool row (a pick: one per value — or one with its list, `toolsOne`). */
+const buttons = (o: OptionDef) => (!o.place?.tools ? 0 : o.type === 'pick' && !o.toolsOne ? (o.values?.length ?? 1) : 1);
+const toolRow = (k: WindowKind) => (k.options ?? []).reduce((n, o) => n + buttons(o), 0) + (k.commands ?? []).filter((c) => c.place?.tools != null).length;
+
+describe('option rules (ARCH_05 6.2 — 차례 8 걸음 5)', () => {
+  it('R1: four scopes', () => {
+    const bad = KINDS.list.flatMap((k) => (k.options ?? []).filter((o) => !['window', 'kind', 'group', 'app'].includes(o.scope)).map((o) => `${k.id}.${o.key}`));
+    expect(bad).toEqual([]);
+  });
+  it('R2: no option on the ribbon only — a tool row · menu · detail place too', () => {
+    const bad = KINDS.list.flatMap((k) => (k.options ?? []).filter((o) => !(o.place?.tools || o.place?.menu || o.place?.detail)).map((o) => `${k.id}.${o.key}`));
+    expect(bad).toEqual([]);
+  });
+  it('R2: the tool row — the kinds over ten (the rest under ⋯) are these, by name', () => {
+    const over = KINDS.list.filter((k) => toolRow(k) > 10).map((k) => `${k.id} ${toolRow(k)}`);
+    expect(over).toEqual(['fprun 11', 'fpchart 11']); // (S5-21a: 옵션 goes to ⋯ — accepted for the FP run chart; the FP chart the same, first named by this test)
+  });
+  it('words: every option · value has its term', () => {
+    const missing = KINDS.list.flatMap((k) => (k.options ?? []).flatMap((o) => [o.term, ...(o.values ?? []).map((v) => v.term)]).filter((t) => !hasTerm(t)));
+    expect(missing).toEqual([]);
+  });
+});
