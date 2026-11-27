@@ -90,6 +90,33 @@ export function moveWindow(w: Workspace, o: { win: string; to: string; newBoard:
   return [...out, ...r.changes];
 }
 
+/** 5단계 차례 8 걸음 3: put a window elsewhere in this host — another slot of its board (the two change places) or another
+ *  board (its first free slot; the layout grows; the board is shown). A full board takes none: `full`. */
+export function placeWindow(w: Workspace, o: { host: string; win: string; board: string; slot?: number }): { changes: Change[]; full?: boolean } {
+  const b = boardsOf(w, o.host);
+  const at = slotOf(b, o.win);
+  const to = b.list.find((x) => x.id === o.board);
+  if (!at || !to) return { changes: [] };
+  const headAt = (win: string, board: string, i: number): Change => {
+    const h = w.windows[win];
+    return { key: K.win(win), value: { kind: h.kind, group: h.group, binding: h.binding, ...(h.link ? { link: h.link } : {}), place: { host: o.host, board, slot: String(i) } } };
+  };
+  if (to.id === at.board.id) {
+    if (o.slot == null || o.slot === at.i || o.slot < 0 || o.slot >= SHOWN[to.layout]) return { changes: [] };
+    const slots = [...to.slots], other = slots[o.slot];
+    slots[o.slot] = o.win; slots[at.i] = other;
+    return { changes: [put(o.host, replace(b, { ...to, slots })), headAt(o.win, to.id, o.slot), ...(other ? [headAt(other, to.id, at.i)] : [])] };
+  }
+  let layout = to.layout;
+  let j = to.slots.slice(0, SHOWN[layout]).findIndex((x) => !x);
+  while (j < 0 && GROW[layout]) { layout = GROW[layout]!; j = to.slots.slice(0, SHOWN[layout]).findIndex((x) => !x); }
+  if (j < 0) return { changes: [], full: true };
+  const from = [...at.board.slots]; from[at.i] = null;
+  const into = [...to.slots]; into[j] = o.win;
+  const next = replace(replace(b, { ...at.board, slots: from }), { ...to, layout, slots: into });
+  return { changes: [put(o.host, { ...next, active: to.id }), headAt(o.win, to.id, j)] };
+}
+
 /** Close a window: its head, options and view go (tombstones), its slot empties. */
 export function closeWindow(w: Workspace, o: { host: string; win: string }): Change[] {
   const b = boardsOf(w, o.host);

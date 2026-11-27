@@ -314,3 +314,5 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-board-split-y { left: 4px; right: 4px; height: 8px; margin-top: -4px; cursor: row-resize; }
 .core-board-split:hover, .core-board-dragging .core-board-split { background: var(--accent); opacity: 0.35; }
 .core-board-dragging { user-select: none; }
+/* 5단계 차례 8 걸음 3: a window's head dragged to another slot or a board's tab */
+.core-win-moving { opacity: 0.6; outline: 2px dashed var(--accent); }

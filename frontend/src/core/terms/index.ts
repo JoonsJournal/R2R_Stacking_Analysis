@@ -235,6 +235,7 @@ registerTerms({
   'core.board.tabs': '작업판',
   'core.board.rename': '작업판 이름',
   'core.board.split': '칸의 경계',
+  'core.say.boardFull': '그 작업판에는 빈 칸이 없습니다 — 창을 닫거나 다른 판으로',
   'core.board.splitTip': '끌어 넓이를 바꿈 — 두 번 누르면 반 · 반',
   'core.board.renameTip': '두 번 눌러 이름을 고침 — 비우면 처음 이름',
   'core.board.add': '새 작업판',

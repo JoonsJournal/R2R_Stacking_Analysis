@@ -286,14 +286,33 @@ export function WindowBox(p: {
   /** The smallest size of the window's body (ARCH_05 6.1 `min` · REQ-본-8 — step 12): below it the body does not
    *  shrink, it scrolls. */
   min?: { w: number; h: number };
+  /** 5단계 차례 8 걸음 3: the window's id · its slot (a drop target) · its head dragged and let go over another slot or a
+   *  board's tab (none: the head does not drag). */
+  id?: string; slot?: number; onDragTo?: (to: { slot?: number; board?: string }) => void;
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
+  const [moving, setMoving] = useState(false);
+  const dragHead = (e: React.PointerEvent) => {
+    if (!p.onDragTo || e.button !== 0 || (e.target as HTMLElement).closest('button, input, select, a')) return;
+    const x0 = e.clientX, y0 = e.clientY; let on = false;
+    const move = (ev: PointerEvent) => { if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) { on = true; setMoving(true); } };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+      if (!on) return;
+      setMoving(false);
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      const tab = el?.closest('.core-board-tabs [data-board]')?.getAttribute('data-board');
+      const slot = el?.closest('[data-slot]')?.getAttribute('data-slot');
+      if (tab) p.onDragTo?.({ board: tab }); else if (slot != null && Number(slot) !== p.slot) p.onDragTo?.({ slot: Number(slot) });
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
   // stale is a sentence (14 px): when it does not fit the toolbar it becomes a band under it (UI_06 Q3 · P-7)
   const [band, setBand] = useState(false);
   useLayoutEffect(() => { if (!p.stale) setBand(false); }, [p.stale]);
   return (
-    <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined}>
-      <div className="core-win-head" data-area="win-head">
+    <section className={`core-win${p.active ? ' active' : ''}${moving ? ' core-win-moving' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-slot={p.slot}>
+      <div className="core-win-head" data-area="win-head" onPointerDown={dragHead} style={p.onDragTo ? { cursor: moving ? 'grabbing' : 'grab' } : undefined}>
         <Icon name={p.icon} size={20} />
         <span className={`${p.active ? 't-value' : 't-label'} core-win-name`}>{p.name}</span>
         {/* review S3-40: when the head is narrow the conclusion gives way first, then the count, the target last — cut

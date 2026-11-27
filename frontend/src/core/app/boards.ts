@@ -2,7 +2,7 @@
 // opens a new one — said), changing the layout (windows that do not fit move to a new board — said), adding one.
 import { newId } from '../platform';
 import { t } from '../terms';
-import { addBoard, boardsOf, closeBoard, openWindow, pickBoard, renameBoard, setLayout, setRatio, type Layout } from '../ws/board';
+import { addBoard, boardsOf, closeBoard, openWindow, pickBoard, placeWindow, renameBoard, setLayout, setRatio, type Layout } from '../ws/board';
 import type { Change } from '../ws/model';
 import { view, type Workspace } from '../ws/view';
 import { GROUP } from './selection';
@@ -31,6 +31,11 @@ export function useBoards(W: World) {
     /** F1: close a board (the active one by default) — not the last. */
     close: (id?: string) => { const c = closeBoard(view(W.ws.model), { host: W.host, board: id ?? board.id, keep: [GROUP] }); if (c) W.act(c); },
     pick: (id: string) => W.act(pickBoard(view(W.ws.model), { host: W.host, board: id })),
+    /** 5단계 차례 8 걸음 3: a window to another slot of this board (the two change places) or to another board (a full one: said). */
+    place: (win: string, to: { slot?: number; board?: string }) => {
+      const r = placeWindow(view(W.ws.model), { host: W.host, win, board: to.board ?? board.id, slot: to.slot });
+      if (r.full) W.setSay({ text: t('core.say.boardFull') }); else if (r.changes.length) W.act(r.changes);
+    },
     /** 5단계 차례 8 걸음 2: the active board's splits (one act when a drag is let go — half and half: none). */
     ratio: (r: [number, number]) => { const c = setRatio(view(W.ws.model), { host: W.host, board: board.id, ratio: r }); if (c.length) W.act(c); },
     /** 5단계 차례 8 걸음 1: a board's name (empty: back to "작업판 n"). */

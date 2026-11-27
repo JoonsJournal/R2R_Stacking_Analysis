@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, renameBoard, setLayout, setRatio, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, placeWindow, renameBoard, setLayout, setRatio, slotOf } from './board';
 import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -312,5 +312,28 @@ describe('a board\'s splits (5단계 차례 8 걸음 2)', () => {
     f.ws.apply(setRatio(f.w(), { host: H, board: 'b2', ratio: [0.5, 0.5] }));
     expect('ratio' in f.boards().list[1]).toBe(false);
     expect('ratio' in f.boards().list[0]).toBe(false);
+  });
+});
+
+
+describe('a window put elsewhere (5단계 차례 8 걸음 3)', () => {
+  it('another slot of its board: the two change places (the heads too) · another board: its first free slot, the layout grows, shown · full: none', () => {
+    const f = frame();
+    const a = f.open().win, b2 = f.open().win; // (one board: layout two — a · b2)
+    const r = placeWindow(f.w(), { host: H, win: a, board: f.boards().active, slot: 1 });
+    f.ws.apply(r.changes);
+    expect(f.boards().list[0].slots.slice(0, 2)).toEqual([b2, a]);
+    expect([f.w().windows[a].place?.slot, f.w().windows[b2].place?.slot]).toEqual(['1', '0']);
+    expect(placeWindow(f.w(), { host: H, win: a, board: f.boards().active, slot: 1 }).changes).toEqual([]); // (its own slot)
+    expect(placeWindow(f.w(), { host: H, win: a, board: f.boards().active, slot: 3 }).changes).toEqual([]); // (not shown in layout two)
+    f.ws.apply(addBoard(f.w(), { host: H, board: 'b9' }));
+    f.ws.apply(placeWindow(f.w(), { host: H, win: a, board: 'b9' }).changes);
+    const bs = f.boards();
+    expect([bs.active, bs.list.find((x) => x.id === 'b9')!.slots[0], f.w().windows[a].place?.board]).toEqual(['b9', a, 'b9']);
+    expect(bs.list[0].slots.slice(0, 2)).toEqual([b2, null]);
+    expect(f.w().windows[a].kind).toBe('chart'); // (the same window)
+    for (let i = 0; i < 3; i++) f.ws.apply(openWindow(f.w(), { host: H, kind: 'chart', group: 'g1', win: `x${i}`, newBoard: `nb${i}` }).changes);
+    expect(f.boards().list.find((x) => x.id === 'b9')!.layout).toBe('four');
+    expect(placeWindow(f.w(), { host: H, win: b2, board: 'b9' })).toEqual({ changes: [], full: true });
   });
 });
