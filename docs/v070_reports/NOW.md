@@ -1,3 +1,8 @@
+점검 요청: 있음 — **S5-21a 실제 시각** `5f73d22`(baro · core 0) · 옵션 자리 표 + CHECK_rc3 `d9e0753`. **먼저 볼 파일 셋**: `frontend/src/baro/fprunOptions.ts`(xmode 의 place · 리본만이던 여섯) · `scripts/xmode_check.cjs` · `docs/v070_reports/S5_21a_옵션_자리.md`
+  - 가로축을 도구 줄(단추 하나 '가로축 ▾') · 퀵 메뉴에. 나란히 연 창이 실제 시각이면 확대를 맞추지 않음 + 알림. 리본만이던 옵션 6 → 0(표는 코드에서 뽑음 · 12 종류 · 82). rc8 의 실제 시각에는 **시각 눈금 글이 없음**(bar 이름 + ⏸ n분) — 2판도 같은 코드라 그대로; ②는 rc8 의 식으로 견줌(옛 틀을 열어 견주지는 않음 — 같은 함수).
+  - 시험(빼면 짐): xmode_check 여섯 · side_by_side 열 · fprun_frame 29 · fprun_window 15 · fpchart 31 · detail_menu 40 · v07 25 · 단위 519.
+  - **여쭘**: 도구 줄은 틀이 10 개까지 → FP 연속 차트의 **'옵션' 단추가 ⋯ 로** 감(머리의 ⋯ · 퀵 메뉴 '창 옵션'에도 있음). 기본 답: 이대로(가로축을 줄에) · 아니면 도구 고름(선택 · 이동 · 확대 셋)을 하나의 ▾ 로 묶어 자리를 만듦. 기다리는 동안: S5-22 §1 · §2(나무 읽기의 다시 그림 수 · menu_sweep 의 느림이 시험인지 앱인지). U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **S5-20 §2 의 둘** `f3bc1bd`(롤 0개 → 모자람) · `cd0a3fe`(견줌의 세로) · 사진 `e22c327`. **먼저 볼 파일 셋**: `backend/app/causeanalysis/prob.py`(short_of) · `frontend/src/views/roll/RollFpRun.tsx`(sideFit · 가장자리 표식) · `docs/v070_reports/img/U136_dummy_dark_1920.png`
   - ① 판정할 롤이 없으면 "견줄 롤이 모자람 — 쓸 수 있는 bar 가 5개 — 8개 이상이어야 판정"(그 롤의 까닭 · 결론 · 믿을 만한 정도 · 패널 · 내보내기). ② 묶인 창의 값 맞춤은 1 ~ 99 %(앱 설정과 무관) · 넘는 값은 가장자리 ▲ ▼ · 따르는 창 · 옛 틀은 그대로.
   - 시험(빼면 짐): test_rolltrend_diagnose · 2판 머리(R00401000) · side_by_side 아홉(표식 9 · 60 → 빼면 0 · 0) · FP 연속 차트 시험 여섯 · 단위 519 · old_spec_map --run: DiagPanel 4 / 4 · 42 지남(rolltrend spec 이 옛 말을 박아 둬 새 말도 받게) · RollFpRun 33 / 33 · 358 지남 · 흔들림 2(돈 표가 이름을 남기지 않음 — 다음부터 남김).
