@@ -1,3 +1,9 @@
+점검 요청: 있음 — **6단계 FP 모두 첫 불** `566425d`. **먼저 볼 파일**: `frontend/src/views/bar/FpAll.tsx`(통째 useUI() → 값마다) · `frontend/src/baro/barFpAllBody.tsx` · 사진 `docs/v070_reports/img/BF_barfpall_d1920.png`
+  - 옛 줄 bar.fp(떠 있는 FP 창)를 FP 모두로 갈음 — **물음**: 기본 = 갈음(S6_걸음0 결정 4 · 카메라 하나는 2판 FP 차트 창). 통째 읽기를 풀자 숨은 값 셋(parity · fpMark · fpJoinAll)이 드러나 주인을 적음.
+  - **알림**: 첫 사진에 도구 줄이 rc8 의 열쇠 글(value_rel …) — 옛 설정을 기다리게 고쳤으나 **그 잘못을 시험으로 다시 내지 못함**(늘 다른 부품이 설정을 먼저 물음). rc8 FpChart 의 가리킴 글 ↔ 누름 0 ~ 3 층 반올림 차(host 와 무관) → 걸음 12 목록에 올릴지 — 기본: 올림.
+  - 시험(빼면 짐 — 셋 해 봄): barfpall_check 7 · old_spec_map 2 / 2 · 20 · 단위 544. U-번호와 부딪치는 줄: 없음.
+  - 검토 전 넷(S6-4 답 · hover · 상면 겹침 · FP 모두) — 기다림 시작. 기다리는 동안 하는 것: 3D 의 나머지(S6-2 §3 넷 · PRECHECK ⑥ ~ ⑨) 설계만.
+
 점검 요청: 있음 — **6단계 상면 겹침 첫 불** `733dc8f`. **먼저 볼 파일**: `frontend/src/baro/barOverlapBody.tsx` · 사진 `docs/v070_reports/img/BO_baroverlap_d1920.png`
   - rc8 그림을 펼쳐서 · 변 → 묶음의 층(번호) · 고른 층의 변이 굵게 · 창의 데이터 세트로.
   - 물음: 그림이 220 px 고정(rc8) — 기본: 창 크기를 따르는 것은 rc4(처음 자리 · 크기)와 함께 · 지금 그대로. '편차 ×0.4'(1 아래 — 줄여 그림)는 rc8 의 셈 그대로 — 기본: 걸음 12 의 목록에 '1 아래면 1 로'를 물음으로 올림.
