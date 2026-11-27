@@ -3,7 +3,7 @@
 // window host (rc8's session keys anim.* → this kind's — animOptions), the parity · the data set through the window's view.
 // rc8 reads its equipment · model · rolls from the address: a memory router holds that address (new rolls: a new one).
 // 걸음 3: the keys are the window's commands (animCommands — rc8 gives its doings through the window's link). Not yet:
-// the group's bar · span, the frame's tooltip · menu, the words.
+// the span · the words (걸음 4: the group's bar · the frame's tooltip · quick menu · the detail pane).
 import { useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
@@ -32,7 +32,7 @@ export function AnimBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, eq, product, rolls, rollRefs } = useModelRolls(resolved, view, win);
+  const { model, eq, product, rolls, rollRefs, selUid } = useModelRolls(resolved, view, win);
   const partH = useRef<Record<string, () => boolean | void>>({}); // (걸음 3: rc8's doings for the window's commands — the keys)
   const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers: partH });
   useWindowHandlers(win, partH, () => true);
@@ -58,7 +58,7 @@ export function AnimBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
       {at && (
         <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}>
-            <AnimWindow />
+            <AnimWindow selUid={selUid} />
           </WinLinkContext.Provider></WinViewContext.Provider></WinOptContext.Provider></PaintProvider>
         </MemoryRouter>
       )}

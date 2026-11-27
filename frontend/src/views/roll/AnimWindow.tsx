@@ -31,7 +31,8 @@ type State = 'stopped' | 'playing' | 'paused';
 const TICKS = [1, 2, 5, 10, 20, 50, 100, 200, 480, 1000, 2000, 5000]; // (RC8 F · rc6 #14: ↑ ↓ in 1 · 2 · 5 steps up to 480; above it only when speed_max allows)
 const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
 
-export default function AnimWindow() {
+/** `selUid`: a 2판 window's group's current bar (its body gives it — 걸음 4); the old frame's page has none. */
+export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) {
   useRememberWindow(); // RC6 7-4 창 배치
   (window as unknown as { __animRenders?: number }).__animRenders = ((window as unknown as { __animRenders?: number }).__animRenders ?? 0) + 1; // (ANIMATION 10.1 #24: no re-render while playing)
   const [sp, setSp] = useSearchParams();
@@ -39,6 +40,12 @@ export default function AnimWindow() {
   //  frame's. The context itself, not useWinView: that one listens to the old store's play state — a render a frame, ANIMATION 10.1 #24)
   const H = useContext(WinViewContext);
   const HL = useContext(WinLinkContext); // (걸음 3: the window's link — its commands (the keys) come here; none in the old frame)
+  // 걸음 4: the one selection · the play head · ④ — the old modules in the old frame (as they were); in a 2판 window the
+  // window's link (the group's current bar · the detail pane) and nothing sent to the old frame's other windows
+  const LS = useMemo(() => (HL ? {
+    id: HL.id, get: HL.getSelection, sub: HL.subscribeSelection, choose: (c: Parameters<typeof linkChoose>[0]) => HL.choose(c), keep: () => {},
+    play: (p: Parameters<typeof setPlayhead>[0]) => { void p; }, follow: (x: { uid: string }) => { HL.look?.(x.uid); }, announce: false,
+  } : { id: WIN_ID, get: getSelection, sub: subscribeSelection, choose: linkChoose, keep: keepSpanNext, play: setPlayhead, follow: followInMain, announce: true }), [HL]);
   const V = { hosted: !!H, dataset: H?.dataset ?? null };
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);
   // RC8 묶음 A (rc6 #21): the rolls chosen anywhere (③ · ⑤ · another window) for this equipment · model are the ones
@@ -136,9 +143,10 @@ export default function AnimWindow() {
     const r = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
     if (canvas.width !== Math.round(W * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
     ctx.save(); ctx.scale(r, r);
-    draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: moveBetween(d, kind, ref, seq, sp_, smooth && c.playing),
+    const drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: moveBetween(d, kind, ref, seq, sp_, smooth && c.playing),
       startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
     ctx.restore();
+    if (!LS.announce && !c.playing) canvas.dataset.pts = JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])])); // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none)
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
     if (handle.current) handle.current.style.left = `${(100 * p) / Math.max(1, last)}%`;
@@ -151,17 +159,17 @@ export default function AnimWindow() {
       timeEl.current.textContent = Number.isFinite(t0) && Number.isFinite(t1) ? new Date(t0 + (t1 - t0) * f).toLocaleTimeString('ko-KR', { hour12: false }) : '';
     }
     const key = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`;
-    if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; setPlayhead({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
+    if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; LS.play({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
     // RC7 2-2: paused, a place the person set here (the bar, a step, a key) is the one selection; one that came from the
     // selection is not sent back (selKey); playing, only the 재생 위치 goes (the selection does not move with the play)
     if (!c.playing && state === 'paused' && key !== c.selKey) {  // (RC8 5장 · U-7: a place inside the span being played keeps the span everywhere — it said span: null and let it go)
       c.selKey = key;
-      const sb = getSelection().span?.bars, same = !!span && !!sb && sb[0] === span.from[0] && sb[1] === span.to[0];
+      const sb = LS.get().span?.bars, same = !!span && !!sb && sb[0] === span.from[0] && sb[1] === span.to[0];
       if ((!span && !sb) || same) {  // (a span changing — this window's and the selection's differ for a moment, either way: say nothing — never a place outside it, never "no span" over a new one)
-        if (same) keepSpanNext();
-        linkChoose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = getSelection().n;
+        if (same) LS.keep();
+        LS.choose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = LS.get().n;
       } }
-  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span]);  
+  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
@@ -194,12 +202,12 @@ export default function AnimWindow() {
     setState('paused'); useUI.getState().set({ animState: 'paused' });
     if (d && seq && seq.n) {  // ④ follows the paused bar · layer (4.1)
       const s = Math.round(toSeqPos(c.pos)), b = d.bars[seq.bar[s]];
-      if (b) followInMain({ uid: b.uid, layer: b.layer[seq.k[s]], range: null });
+      if (b) LS.follow({ uid: b.uid, layer: b.layer[seq.k[s]], range: null });
     }
   };
   const stop = () => {
     const c = clk.current; c.playing = false; c.pos = 0; c.sentKey = ''; c.selKey = ''; // (RC7 4-1: the next place set here is sent again, also the same one)
-    setState('stopped'); useUI.getState().set({ animState: 'stopped' }); setPlayhead(null);
+    setState('stopped'); useUI.getState().set({ animState: 'stopped' }); LS.play(null);
   };
   const goto = (p: number, keepPlaying = false) => {
     const c = clk.current, to = Math.max(0, Math.min(stepsOf(), p));
@@ -216,22 +224,22 @@ export default function AnimWindow() {
     j = Math.max(0, Math.min(seq.barFirst.length - 1, j + dir));
     goto(unit === 'bar' ? j * 2 : seq.barFirst[j]);
   };
-  useEffect(() => () => { setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); }, []);
+  useEffect(() => () => { LS.play(null); useUI.getState().set({ animState: 'stopped' }); }, [LS]);
   useEffect(() => {
-    const bye = () => { setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); flushNow(); }; // (now: no next frame comes)
+    const bye = () => { LS.play(null); useUI.getState().set({ animState: 'stopped' }); flushNow(); }; // (now: no next frame comes)
     window.addEventListener('beforeunload', bye);
     window.addEventListener('pagehide', bye);
     return () => { window.removeEventListener('beforeunload', bye); window.removeEventListener('pagehide', bye); };
-  }, []);
-  useEffect(() => { announceHello(); }, []); // (opened or reloaded: the run chart says its value kind — RB7)
+  }, [LS]);
+  useEffect(() => { if (LS.announce) announceHello(); }, [LS.announce]); // (opened or reloaded: the run chart says its value kind — RB7)
   // while not playing, the run chart's choices come here (4.2): a layer → paused there; a span → the playback span
-  useEffect(() => onChartChoice((m) => {
+  useEffect(() => (!LS.announce ? undefined : onChartChoice((m) => { // (the old frame's run chart's messages — none in a 2판 window)
     if (m.t === 'value') { setKind(m.v); return; } // (the run chart's value kind — also while playing)
     if (m.t === 'hello') { announceValue(kindRef.current); return; } // (a window just opened asks — RB7)
     if (clk.current.playing || !d || !seq) return;
-    if (m.t === 'span') { setSpan(m.span); clk.current.pos = 0; setState('stopped'); setPlayhead(null); return; }
+    if (m.t === 'span') { setSpan(m.span); clk.current.pos = 0; setState('stopped'); LS.play(null); return; }
     goTo(m.uid, m.layer);
-  }), [d, seq, unit, setKind]); // eslint-disable-line react-hooks/exhaustive-deps
+  })), [d, seq, unit, setKind]); // eslint-disable-line react-hooks/exhaustive-deps
   // a bar · layer chosen elsewhere (any view or window — RC7 2-1): not playing, the animation goes there and stays paused
   function goTo(uid: string, layer: number | null) {
     if (!d || !seq) return;
@@ -264,20 +272,22 @@ export default function AnimWindow() {
   }
   useEffect(() => { const p = pending.current; if (p && seq && !span) { pending.current = null; goTo(p.uid, p.layer); } }, [seq, span]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // (a selection made before this window had its layers: there once they are — RC7 2-1)
-    const sel = getSelection();
-    if (!seq || clk.current.playing || !sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
+    const sel = LS.get();
+    if (!seq || clk.current.playing || !sel.uid || (sel.from === LS.id && sel.n === mineN.current)) return;
     goTo(sel.uid, sel.layer);
   }, [seq]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hadSpan = useRef(!!getSelection().span);
-  useEffect(() => (V.hosted ? undefined : subscribeSelection(() => { // (a 2판 window: the group's bar — the next step)
-    const sel = getSelection();
+  // 걸음 4: the group's current bar (the explorer · another window of the group) — not playing, the animation goes there
+  useEffect(() => { if (selUid && seq && !clk.current.playing) goTo(selUid, null); }, [selUid, seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hadSpan = useRef(!!LS.get().span);
+  useEffect(() => LS.sub(() => { // (a 2판 window: the group's current bar — 걸음 4)
+    const sel = LS.get();
     // RC8 5장 (현장 2-5 · B10 · U-7): the one selection's span let go in any window (③ · its separate or floating window ·
     // ④ · the other charts) is let go here too — not only by the run chart's own message
     const had = hadSpan.current; hadSpan.current = !!sel.span;
-    if (had && !sel.span && span && !clk.current.playing) { setSpan(null); clk.current.pos = 0; setState('stopped'); setPlayhead(null); }
-    if (!sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
+    if (had && !sel.span && span && !clk.current.playing) { setSpan(null); clk.current.pos = 0; setState('stopped'); LS.play(null); }
+    if (!sel.uid || (sel.from === LS.id && sel.n === mineN.current)) return;
     goTo(sel.uid, sel.layer); // (playing too — RC7 4-2)
-  })), [d, seq, unit, span, V.hosted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [d, seq, unit, span, LS]); // eslint-disable-line react-hooks/exhaustive-deps
   // the keys (3.1 · 5): Space ▶/⏸, ← → a layer, the zoom key + ← → a bar, Home · End, ↑ ↓ a speed step
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -365,9 +375,10 @@ export default function AnimWindow() {
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const onMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const c = pointAt(e);
-    if (c == null || !d || !seq || !ref) { if (tip) setTip(null); return; }
+    if (c == null || !d || !seq || !ref) { if (HL) HL.tip(null, 0, 0); else if (tip) setTip(null); return; }
     const s = Math.round(toSeqPos(clk.current.pos)), m = moveAt(d, kind, ref, seq.bar[s], seq.k[s])[c];
-    setTip({ x: e.clientX, y: e.clientY, text: m ? `${d.cams[c].name} · DX ${m[0] >= 0 ? '+' : ''}${fmt(m[0], 2)} µm · DY ${m[1] >= 0 ? '+' : ''}${fmt(m[1], 2)} µm (롤의 첫 층 대비)` : `${d.cams[c].name} · 값 없음` });
+    const text = m ? `${d.cams[c].name} · DX ${m[0] >= 0 ? '+' : ''}${fmt(m[0], 2)} µm · DY ${m[1] >= 0 ? '+' : ''}${fmt(m[1], 2)} µm (롤의 첫 층 대비)` : `${d.cams[c].name} · 값 없음`;
+    if (HL) HL.tip([text], e.clientX, e.clientY); else setTip({ x: e.clientX, y: e.clientY, text }); // (걸음 4: the frame's tooltip in a 2판 window)
   };
   const png = () => { const c = cv.current; if (c) void downloadUrl(c.toDataURL('image/png'), `animation_${eq}.png`); };
   const [rec, setRec] = useState(false);
@@ -386,11 +397,12 @@ export default function AnimWindow() {
   const menu = (e: React.MouseEvent) => {
     e.preventDefault();
     const s = seq ? Math.round(toSeqPos(clk.current.pos)) : 0, b = d && seq ? d.bars[seq.bar[s]] : null;
-    openMenu({ x: e.clientX, y: e.clientY, kind: 'anim', name: 'anim', head: b ? `${b.label} · ${b.layer[seq!.k[s]]}층` : '애니메이션', items: [
+    const open = HL ? (spec: Parameters<typeof openMenu>[0]) => HL.menu({ ...spec, uid: b?.uid ?? null }) : openMenu; // (걸음 4: the frame's quick menu — its rows for this bar · the window's commands)
+    open({ x: e.clientX, y: e.clientY, kind: 'anim', name: 'anim', head: b ? `${b.label} · ${b.layer[seq!.k[s]]}층` : '애니메이션', items: [
       { key: 'play', group: 'play', label: '재생', shortcut: 'Space', run: play }, { key: 'pause', group: 'play', label: '일시정지', shortcut: 'Space', run: () => pause() },
       { key: 'stop', group: 'play', label: '정지', run: stop }, { key: 'first', group: 'range', label: '처음으로', shortcut: 'Home', run: () => goto(0) },
       { key: 'last', group: 'range', label: '마지막으로', shortcut: 'End', run: () => goto(stepsOf()) }, { key: 'fit', group: 'range', label: '맞춤', run: () => Object.assign(clk.current.view, { zoom: 1, tx: 0, ty: 0 }) },
-      ...(b ? [{ key: 'open', group: 'open' as const, label: '이 층을 Bar 보기에서 열기', run: () => followInMain({ uid: b.uid, layer: b.layer[seq!.k[s]], range: null }) }] : []),
+      ...(b ? [{ key: 'open', group: 'open' as const, label: '이 층을 Bar 보기에서 열기', run: () => LS.follow({ uid: b.uid, layer: b.layer[seq!.k[s]], range: null }) }] : []),
       { key: 'png', group: 'export', label: 'PNG 로 저장', run: png },
     ] });
   };
@@ -413,7 +425,7 @@ export default function AnimWindow() {
       </div>
       <div className="row small chart-tools" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
         <span className="seg" role="group" aria-label="값 종류">{([['raw', '측정값'], ['actual', '보정값'], ['rel', 'Datum 상대값']] as const).map(([k, l]) => (
-          <button key={k} type="button" className={kind === k ? 'on' : ''} data-testid={`anim-kind-${k}`} onClick={() => { setKind(k); announceValue(k); }}>{l}</button>))}</span>
+          <button key={k} type="button" className={kind === k ? 'on' : ''} data-testid={`anim-kind-${k}`} onClick={() => { setKind(k); if (LS.announce) announceValue(k); }}>{l}</button>))}</span>
         <span className="seg" role="group" aria-label="홀짝">{([['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']] as const).map(([k, l]) => (
           <button key={k} type="button" className={parity === k ? 'on' : ''} data-testid={`anim-parity-${k}`} onClick={() => (H ? H.setParity(k) : useUI.getState().set({ parity: k }))}>{l}</button>))}</span>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
@@ -437,7 +449,7 @@ export default function AnimWindow() {
         <span className="muted">· 편차 ×{factor} · 화살표 최대 = {fmt(maxUm, 1)} µm{kind === 'rel' ? ' · Datum 상대값: bar 의 시작 = 기준(겹침)' : ''}</span></div>
       <div style={{ position: 'relative' }}>
         <canvas ref={cv} data-testid="anim-canvas" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
-          onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => setTip(null)} />
+          onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => (HL ? HL.tip(null, 0, 0) : setTip(null))} />
         <div className="small anim-legend" style={{ position: 'absolute', right: 8, top: 6, background: 'var(--panel)', padding: '2px 6px', opacity: 0.9 }}>
           <div><span style={{ borderTop: `1.5px dashed ${LAYER.ref}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 롤의 첫 층 (기준)</div>
           <div><span style={{ borderTop: `1.5px solid ${LAYER.barStart}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 이 bar 의 시작</div>

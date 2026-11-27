@@ -64,6 +64,34 @@ const BASE = process.argv[2];
       await p.keyboard.press('ArrowRight'); await p.keyboard.press('Space'); await p.waitForTimeout(700);
       check(`another window in use (층 히트맵): → · Space leave the animation as it was (${before} → ${await pos()} · ${await state()})`, (await pos()) === before && (await state()) === 'paused', null);
     }
+    { // 걸음 4: the group's current bar both ways · the frame's tooltip · quick menu
+      const aw = p.locator('.core-win:has([data-testid=anim-body])');
+      const posText = async () => ((await body.getByTestId('anim-pos').textContent()) ?? '').replace(/\s+/g, '');
+      const roll = lv(4).nth(0);
+      if ((await roll.getAttribute('aria-expanded')) !== 'true') { await roll.locator('.core-fold').click(); await p.waitForTimeout(800); }
+      const row = lv(5).nth(9), name = ((await row.locator('.core-tree-name, .core-name').first().textContent().catch(() => null)) ?? (await row.textContent()) ?? '').trim();
+      await row.click(); await p.waitForTimeout(1200);
+      const label = (name.match(/Bar\s*\d+/) ?? [''])[0].replace(/\s+/g, '');
+      const at = await posText();
+      check(`a bar picked in the explorer (${label}) → the animation goes there ("${at.slice(0, 30)}")`, !!label && at.startsWith(`${label}·`), { name, at });
+      await aw.locator('.core-win-head').click(); await p.waitForTimeout(200);
+      await p.keyboard.press('Control+ArrowRight'); await p.waitForTimeout(1500);
+      const now = (await posText()).split('·')[0];
+      const sel = ((await p.locator('[role=treeitem].cur').first().textContent().catch(() => '')) ?? '').replace(/\s+/g, ''); // (the frame's current one — the row marked cur)
+      check(`Ctrl + → in the animation (${now}) → the group's current bar (the explorer's current row: "${sel.slice(0, 20)}")`, !!now && now !== label && sel.startsWith(now), { now, sel });
+      const cv = body.getByTestId('anim-canvas'); const bx = await cv.boundingBox();
+      let tipT = '';
+      const pts = JSON.parse((await cv.getAttribute('data-pts')) ?? '[]'); // (the corners' places, paused — a tooltip within 14 px of one)
+      if (pts.length) { await p.mouse.move(bx.x + pts[0][0], bx.y + pts[0][1], { steps: 2 }); await p.waitForTimeout(900); }
+      tipT = ((await p.locator('.core-tip').count()) ? (await p.locator('.core-tip').first().textContent({ timeout: 1000 }).catch(() => '')) ?? '' : '').replace(/\s+/g, ' ');
+      const own = await body.getByTestId('anim-tip').count();
+      check(`the frame's tooltip at a corner ("${tipT.slice(0, 50)}") · no balloon of rc8's (${own})`, /DX/.test(tipT) && own === 0, { tipT, own, pts });
+      await p.mouse.click(bx.x + bx.width * 0.5, bx.y + bx.height * 0.5, { button: 'right' }); await p.waitForTimeout(500);
+      const qm = p.locator('[data-testid=quick-menu]');
+      const rows = await qm.locator('[data-cmd="anim.play"]').count();
+      check(`a right click → the frame's quick menu (${await qm.count()}) with the window's 재생 (${rows})`, (await qm.count()) === 1 && rows === 1, null);
+      await p.keyboard.press('Escape');
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
