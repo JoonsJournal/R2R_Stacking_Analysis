@@ -117,6 +117,18 @@ const BASE = process.argv[2];
       const l3 = await line();
       check(`the FP run chart's play line: playing "${l1}" · paused "${l2}" (the animation at ${at}) · stopped "${l3}"`, !!l1 && !!l2 && !l3, { l1, l2, l3, at });
     }
+    { // 걸음 7: the group's span — dragged on the FP run chart, the animation (not playing) plays that span; let go, the whole again
+      const fp = p.getByTestId('fprun-body').first();
+      const steps = async () => Number(await anim.getAttribute('data-steps'));
+      const all = await steps();
+      const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+      const at = (f) => ({ x: cv.x + cv.width * f, y: cv.y + cv.height / 2 });
+      await p.mouse.move(at(0.3).x, at(0.3).y); await p.mouse.down(); await p.mouse.move(at(0.5).x, at(0.5).y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(1500);
+      const part = await steps(), chip = await body.getByTestId('anim-span').count();
+      check(`a span dragged on the FP run chart → the animation plays it (${all} → ${part} steps · its span chip ${chip})`, part > 0 && part < all && chip === 1, { all, part, chip });
+      await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(1200);
+      check(`the span let go (Esc) → the whole again (${await steps()})`, (await steps()) === all, null);
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

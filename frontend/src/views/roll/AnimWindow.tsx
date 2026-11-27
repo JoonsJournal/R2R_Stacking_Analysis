@@ -15,7 +15,7 @@ import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBet
 import { downloadUrl } from '../../lib/download';
 import { fmt, rollCode } from '../../lib/format';
 import { interaction, keyName } from '../../lib/interaction';
-import { WIN_ID, choose as linkChoose, flushNow, getSelection, keepSpanNext, linkFlags, setPlayhead, subscribeSelection } from '../../lib/link';
+import { WIN_ID, choose as linkChoose, flushNow, getSelection, keepSpanNext, linkFlags, type SelSpan, setPlayhead, subscribeSelection } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
 import { useWinOpt } from '../../lib/winOpt';
@@ -30,6 +30,13 @@ import { useUI } from '../../store';
 import { useRememberWindow } from '../../lib/windowLayout';
 
 type State = 'stopped' | 'playing' | 'paused';
+/** 5단계 차례 7 · 애니메이션 걸음 7: the group's span (a 2판 window — the FP run chart's span is the group's choice) → the
+ *  playback's: its first bar's first layer … its last bar's last layer (`ends` over several bars · `layers` in one). */
+function spanOfSel(s: SelSpan | null | undefined): Span | null {
+  if (!s?.bars) return null;
+  const a = s.ends?.[0] ?? s.layers?.[0] ?? 1, b = s.ends?.[1] ?? s.layers?.[1] ?? Number.MAX_SAFE_INTEGER;
+  return { from: [s.bars[0], a], to: [s.bars[1], b] };
+}
 const TICKS = [1, 2, 5, 10, 20, 50, 100, 200, 480, 1000, 2000, 5000]; // (RC8 F · rc6 #14: ↑ ↓ in 1 · 2 · 5 steps up to 480; above it only when speed_max allows)
 const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
 
@@ -61,8 +68,8 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     const n = new URLSearchParams(sp); n.set('rolls', s.rolls.join(',')); n.delete('span');
     setSp(n, { replace: true });
   })), [eq, product, rolls.join(','), sp, V.hosted]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [span, setSpan] = useState<Span | null>(parseSpan(sp.get('span')));
-  useEffect(() => { setSpan(parseSpan(sp.get('span'))); }, [rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps -- (other rolls: the address's span, none after following the set)
+  const [span, setSpan] = useState<Span | null>(HL ? spanOfSel(LS.get().span) : parseSpan(sp.get('span'))); // (걸음 7: a 2판 window — the group's span)
+  useEffect(() => { setSpan(HL ? spanOfSel(LS.get().span) : parseSpan(sp.get('span'))); }, [rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps -- (other rolls: the address's span, none after following the set)
   const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls, dataset: V.dataset }) : Promise.resolve(null)), [eq, product, rolls.join(','), V.dataset]);
   const oldParity = useUI((s) => s.parity) as 'all' | 'odd' | 'even';
   const parity = H ? H.parity : oldParity;
@@ -289,6 +296,10 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     // ④ · the other charts) is let go here too — not only by the run chart's own message
     const had = hadSpan.current; hadSpan.current = !!sel.span;
     if (had && !sel.span && span && !clk.current.playing) { setSpan(null); clk.current.pos = 0; setState('stopped'); LS.play(null); }
+    if (HL && sel.span && !clk.current.playing) { // (걸음 7: a span chosen in the group (the FP run chart) — not playing, it is the playback's)
+      const nx = spanOfSel(sel.span);
+      if (nx && JSON.stringify(nx) !== JSON.stringify(span)) { setSpan(nx); clk.current.pos = 0; setState('stopped'); LS.play(null); return; }
+    }
     if (!sel.uid || (sel.from === LS.id && sel.n === mineN.current)) return;
     goTo(sel.uid, sel.layer); // (playing too — RC7 4-2)
   }), [d, seq, unit, span, LS]); // eslint-disable-line react-hooks/exhaustive-deps
