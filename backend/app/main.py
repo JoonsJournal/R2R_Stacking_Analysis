@@ -797,8 +797,8 @@ def stacktime_rolls(eq: str, rolls: str, product: str | None = None):
         bf = store.frame(eq, prod)
         bf = bf[bf["roll_id"].astype(str).isin(rl) & bf["status"].isin(["valid", "ng"])]
         bf = bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1)
-        d = stacktime.layer_times(store.registry.path(v.id), bf["uid"].astype(str).tolist(), {eq})
-        rows = stacktime.bar_rows(d).set_index("uid") if len(d) else None
+        rows = stacktime.cached_rows(store.registry.path(v.id), bf["uid"].astype(str).tolist(), {eq}).set_index("uid")  # (S5-26 Q3: kept in the folder)
+        rows = rows if len(rows) else None
         bars, per_roll = [], {}
         for r in bf.itertuples():
             x = rows.loc[r.uid] if rows is not None and r.uid in rows.index else None
@@ -812,7 +812,7 @@ def stacktime_rolls(eq: str, rolls: str, product: str | None = None):
                 pr["cycles"].append(cyc)
             pr["pauses"] += b["pauses"]
         rolls_out = {k: {"cycle_s": round(float(np.median(x["cycles"])), 2) if x["cycles"] else None, "pauses": x["pauses"]} for k, x in per_roll.items()}
-        return {"equip_id": eq, "product": prod, "rolls": rl, "bars": bars, "per_roll": rolls_out, "has_times": bool(len(d)),
+        return {"equip_id": eq, "product": prod, "rolls": rl, "bars": bars, "per_roll": rolls_out, "has_times": rows is not None,
                 "rules": {"pause_k": stacktime.PAUSE_K, "pause_min_s": stacktime.PAUSE_MIN_S, "late_k": stacktime.AFTER_K}}
     return store.memo(("stacktime", eq, prod, tuple(rl)), make)
 

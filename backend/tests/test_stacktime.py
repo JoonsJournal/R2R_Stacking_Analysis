@@ -67,3 +67,22 @@ def test_one_bars_layers_and_no_times(tmp_path):
     empty.mkdir()
     pd.DataFrame({"uid": ["u"], "layer_idx": [1]}).to_parquet(empty / "layers.parquet")  # (a file data set: no times)
     assert stacktime.layer_times(empty, ["u"]).empty and stacktime.bar_rows(stacktime.layer_times(empty, ["u"])).empty
+
+
+def test_kept_in_the_folder_and_dropped_when_the_data_set_changes(tmp_path, monkeypatch):
+    """S5-26 Q3: stacktime.parquet in the data set's folder — read back without the layer table; a data set changed since
+    (its stamp) deletes it and counts again."""
+    import json
+    ds, uids = _dataset(tmp_path)
+    (ds / "dataset.json").write_text(json.dumps({"updated": "2026-11-27T10:00:00", "n_bars": 3}), encoding="utf-8")
+    first = stacktime.cached_rows(ds, uids)
+    assert (ds / stacktime.CACHE).exists() and len(first) == 3
+    real = stacktime.layer_times
+    monkeypatch.setattr(stacktime, "layer_times", lambda *a, **k: (_ for _ in ()).throw(AssertionError("read the layers")))
+    again = stacktime.cached_rows(ds, uids[:2])
+    assert list(again["uid"]) == uids[:2] and list(again["pauses"]) == list(first.set_index("uid").loc[uids[:2], "pauses"])
+    (ds / "dataset.json").write_text(json.dumps({"updated": "2026-11-27T11:00:00", "n_bars": 4}), encoding="utf-8")  # (added to)
+    calls = []
+    monkeypatch.setattr(stacktime, "layer_times", lambda *a, **k: (calls.append(a[1]), real(*a, **k))[1])
+    fresh = stacktime.cached_rows(ds, uids)
+    assert calls == [uids] and len(fresh) == 3  # (every bar counted again — the old file was dropped)

@@ -85,3 +85,48 @@ def bar_layers(d: pd.DataFrame) -> dict:
     return {"layers": d["layer_idx"].astype(int).tolist(), "dt_s": r(d["dt"].to_numpy(float), 1),
             "ratio": r(d["ratio"].to_numpy(float), 2), "pause": d["pause"].astype(bool).tolist(),
             "late": d["late"].astype(bool).tolist(), "median_s": None if not np.isfinite(med) else round(float(med), 1)}
+
+
+CACHE = "stacktime.parquet"  # (in the data set's folder — outside the engine key, beside rolltrend · S5-26 Q3)
+
+
+def _stamp(ds: Path) -> str:
+    import json
+    try:
+        info = json.loads((ds / "dataset.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    return f"{info.get('updated') or info.get('created') or ''}|{info.get('n_bars', '')}"
+
+
+def cached_rows(ds: Path, uids: list[str], equips: set[str] | None = None) -> pd.DataFrame:
+    """bar_rows() of these bars, kept in the data set's folder: a bar counted once is read back. The file carries the
+    data set's stamp (updated · n_bars) — a data set changed since (added to · loaded again · computed again) makes it
+    stale: it is deleted and counted again (S5-26 Q3)."""
+    import os
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    f, stamp = ds / CACHE, _stamp(ds)
+    have = pd.DataFrame(columns=["uid", "cycle_s", "median_s", "n_intervals", "pauses", "longest_pause_s", "late"])
+    if f.exists():
+        try:
+            t = pq.read_table(f)
+            if (t.schema.metadata or {}).get(b"stamp", b"").decode() == stamp:
+                have = t.to_pandas()
+            else:
+                f.unlink()  # (the data set changed: not one row of it is kept)
+        except Exception:  # noqa: BLE001 — a broken cache is counted again
+            f.unlink(missing_ok=True)
+    want = list(dict.fromkeys(uids))
+    miss = [u for u in want if u not in set(have["uid"])]
+    if miss:
+        new = bar_rows(layer_times(ds, miss, equips))
+        if len(new):
+            have = pd.concat([have, new], ignore_index=True) if len(have) else new
+            t = pa.Table.from_pandas(have.reset_index(drop=True), preserve_index=False)
+            t = t.replace_schema_metadata({**(t.schema.metadata or {}), b"stamp": stamp.encode()})
+            tmp = f.with_suffix(f".{os.getpid()}.tmp")
+            pq.write_table(t, tmp)
+            os.replace(tmp, f)
+    return have[have["uid"].isin(want)].reset_index(drop=True)
