@@ -1,3 +1,8 @@
+점검 요청: 있음 — **S5-20 §2 의 둘** `f3bc1bd`(롤 0개 → 모자람) · `cd0a3fe`(견줌의 세로) · 사진 `e22c327`. **먼저 볼 파일 셋**: `backend/app/causeanalysis/prob.py`(short_of) · `frontend/src/views/roll/RollFpRun.tsx`(sideFit · 가장자리 표식) · `docs/v070_reports/img/U136_dummy_dark_1920.png`
+  - ① 판정할 롤이 없으면 "견줄 롤이 모자람 — 쓸 수 있는 bar 가 5개 — 8개 이상이어야 판정"(그 롤의 까닭 · 결론 · 믿을 만한 정도 · 패널 · 내보내기). ② 묶인 창의 값 맞춤은 1 ~ 99 %(앱 설정과 무관) · 넘는 값은 가장자리 ▲ ▼ · 따르는 창 · 옛 틀은 그대로.
+  - 시험(빼면 짐): test_rolltrend_diagnose · 2판 머리(R00401000) · side_by_side 아홉(표식 9 · 60 → 빼면 0 · 0) · FP 연속 차트 시험 여섯 · 단위 519 · old_spec_map --run: DiagPanel 4 / 4 · 42 지남(rolltrend spec 이 옛 말을 박아 둬 새 말도 받게) · RollFpRun 33 / 33 · 358 지남 · 흔들림 2(돈 표가 이름을 남기지 않음 — 다음부터 남김).
+  - **여쭘**: 나란히 연 창들의 세로 범위를 **함께** 맞출지(걸음 0 §2 — 아직 안 함; 지금은 창마다 튐을 뺀 제 범위). 기본 답: 지금은 창마다 · 현장에서 견주기 어렵다면 그때. 기다리는 동안: 차례 6 걸음 12 · 13 → 차례 7 앞 '현장의 수로 정할 것'(적층 시간). U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **새로 고침의 흠** `7669e1e`(core +4) · `old_spec_map --run` `f6a7036` · CHECK_rc3 두 줄 `1b9458c`. **먼저 볼 파일 셋**: `frontend/src/core/app/windows.tsx`(BoardArea 의 나무 구독) · `frontend/e2e/v070_follow_reload.spec.ts` · `scripts/old_spec_map.py`(--run)
   - 까닭: 고름이 bar 가 되면 새로 고침 뒤 나무가 그 롤을 읽어도(hunt) 판을 다시 그리는 것이 없었음 → BoardArea 가 나무의 알림에 한 프레임 한 번 다시 그림. rc2 에도 있음(같은 코드 — CHECK_rc3 '고친 것'). spec 은 점의 퀵 메뉴로 FP 차트를 엶(F3 의 한도 안 · 모델은 고른 채).
   - 시험(빼면 짐): v070_follow_reload 고치기 전 2/2 짐 · 뒤 6/6 지남 · 단위 519 · 2판 창 시험 다섯. **menu_sweep 은 이 PC 에서 느림**(5 분에 18 번 — 고치기 전 HEAD 도 18 번으로 같음) → 끝까지 뒤에서 도는 중. old_spec_map --run: 돈 파일 4 / 표 4.
