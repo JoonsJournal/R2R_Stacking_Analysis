@@ -269,7 +269,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
   const oc = k == null ? -1 : L.outlier_corner[k];
   const cams = nom.cameras ?? null;
   const offCorner = (i: number) => !!cams?.points.find((p) => p.off && p.channel === nom.corners[i]?.channel);
-  const coord = useUI((s) => s.coord);
+  const coord = useBarUI('coord'); // (6단계 걸음 7: the window's option in a 2판 window)
   const cs = detail.cams ?? null;
   const camOf = (ch: string | undefined) => (ch ? cs?.points.find((q) => q.channel === ch) ?? null : null);
   const lg = k == null ? null : layerGrade(detail, k);
@@ -470,7 +470,7 @@ const xy = (p: [number, number] | null, dg = 1) => (p ? `${fmt(p[0], dg)}, ${fmt
 /** Per camera of layer k: [보정값 (x, y) | Datum (x̄, ȳ) | 변위 d] (the coordinate mode's columns bold)
  *  and, for DB bars, L / W margin rates — the DB's, ours (from d, the current N) and the difference. */
 function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | null; k: number; odd: boolean }) {
-  const coord = useUI((s) => s.coord);
+  const coord = useBarUI('coord'); // (6단계 걸음 7: the window's option in a 2판 window)
   const strong = strongCols(coord);
   const rows = camRows(cams, k, odd);
   const margin = !!mg || cams.variant != null;

@@ -7,6 +7,7 @@ import type { BarDetail } from '../api';
 import { useResult, type Question } from '../core/results';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
+import { initialSetting } from '../lib/analysisSettings';
 import type { BarHost } from '../lib/barHost';
 import type { useUI } from '../store';
 import type { Pointer, Selection } from '../lib/link';
@@ -34,14 +35,22 @@ type UIState = ReturnType<typeof useUI.getState>;
 const GROUP_LIVE = { focusCol: 'bar.focusCol', focusCam: 'bar.focusCam', whatIf: 'bar.whatIf',
   // (6단계 설명 사슬 — S6_설명사슬_설계 ②: what the chain explains · layer numbers, as rc8's)
   explain: 'bar.explain', selSeg: 'bar.selSeg', storyIndex: 'bar.storyIndex' } as const;
+/** 6단계 걸음 7: the window's own values (its options where the kind has them — else the app's defaults, never the old frame's
+ *  live store): the coordinates shown · the moving average's layers. */
+const WIN_KEYS = ['coord', 'ma'] as const;
+type WinKey = (typeof WIN_KEYS)[number];
+const isWin = (k: string): k is WinKey => (WIN_KEYS as readonly string[]).includes(k);
+const winDefault = (k: WinKey): unknown => (k === 'coord' ? initialSetting('coord') : 31);
+export type WinOpts = { get: (k: WinKey) => unknown; set: (k: WinKey, v: unknown) => void } | null;
+
 export const groupLiveKey = (k: keyof typeof GROUP_LIVE): string => GROUP_LIVE[k];
 const isLive = (k: string): k is keyof typeof GROUP_LIVE => k in GROUP_LIVE;
 
-export function useBarHost(view: BodyProps['view'], uid: string | null, detail: BarDetail | null, win = '', dataset: string | null = null) {
+export function useBarHost(view: BodyProps['view'], uid: string | null, detail: BarDetail | null, win = '', dataset: string | null = null, opts: WinOpts = null) {
   const sel = (view.get('sel') as Selection | undefined) ?? null;
   const layer = sel && sel.uid === uid ? sel.layer : null;
   const k = layer != null && detail ? detail.layers.layer_idx.indexOf(layer) : -1;
-  const cur = useRef({ uid, detail, view, win }); cur.current = { uid, detail, view, win };
+  const cur = useRef({ uid, detail, view, win, opts }); cur.current = { uid, detail, view, win, opts };
   const set = useMemo(() => (patch: Partial<UIState>): Partial<UIState> => {
     const c = cur.current, rest: Partial<UIState> = {};
     for (const [key, v] of Object.entries(patch) as [keyof UIState, never][]) {
@@ -55,6 +64,8 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
         const i = v as unknown as number | null, n = i == null ? null : c.detail.layers.layer_idx[i] ?? null;
         const was = (c.view.get('sel') as Selection | undefined) ?? NO_SEL;
         c.view.set('sel', { ...was, uid: c.uid, layer: n, span: null, from: c.win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
+      } else if (isWin(key)) {
+        c.opts?.set(key, v);
       } else if (isLive(key)) {
         if (c.view.get(GROUP_LIVE[key]) !== v) c.view.live(GROUP_LIVE[key], v ?? null);
       } else (rest as Record<string, unknown>)[key] = v;
@@ -73,9 +84,10 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
   }, []);
   const host = useMemo<BarHost>(() => ({
     get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : key === 'hoverLayer' ? (hoverNow() as never)
-      : isLive(key) ? ((cur.current.view.get(GROUP_LIVE[key]) ?? null) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
+      : isLive(key) ? ((cur.current.view.get(GROUP_LIVE[key]) ?? null) as never)
+      : isWin(key) ? ((opts?.get(key) ?? winDefault(key)) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
     set, dataset, sub,
-  }), [k, set, dataset, sub, hoverNow]);
+  }), [k, set, dataset, sub, hoverNow, opts]);
   return { layer, k, host };
 }
 

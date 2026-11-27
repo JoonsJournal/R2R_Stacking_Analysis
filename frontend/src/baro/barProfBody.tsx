@@ -1,3 +1,4 @@
+import { useMemo, useRef } from 'react';
 // 6단계 층 성분 — first light: rc8's LayerProfiles (y = layer · t_x · t_y · spacing · rotation · margin — narrow columns) in a 2판
 // window — one bar of the group at a time · the chosen layer through the window's host (the group's NUMBER ↔ this bar's place —
 // barShared.useBarHost, read and set). Its other values (the pointer's layer · a segment · the coordinates · the moving
@@ -8,13 +9,17 @@ import { BarHostContext } from '../lib/barHost';
 import LayerProfiles from '../views/bar/LayerProfiles';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost, useGroupHover } from './barShared';
+import { useBarDetail, useBarHost, useGroupHover, type WinOpts } from './barShared';
 import './oldParts.css';
 
-export function BarProfBody({ resolved, win, view }: BodyProps) {
+export function BarProfBody({ resolved, win, view, opt, setOpt }: BodyProps) {
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
-  const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
+  // (걸음 7: the coordinates · the moving average — this window's options)
+  const setO = useRef(setOpt); setO.current = setOpt;
+  const optKey = JSON.stringify(opt);
+  const opts = useMemo<WinOpts>(() => ({ get: (k) => opt[k], set: (k, v) => setO.current(k, v) }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { layer, k, host } = useBarHost(view, uid, detail, win, dataset, opts);
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (

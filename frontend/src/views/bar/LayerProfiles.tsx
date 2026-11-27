@@ -71,13 +71,13 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const L = detail.layers;
   const n = L.layer_idx.length;
   const [ma, setMa] = useState(false);
-  const win = useUI((s) => s.ma); // moving-average window N (per-viewer view setting)
+  const win = useBarUI('ma'); // moving-average window N (per-viewer view setting) — (6단계 걸음 7: the window's option in a 2판 window)
   const k = useBarUI('selectedLayer'); // (6단계 층 성분: the window's host in a 2판 window — the group's layer)
   const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
   const now = useBarNow();
   const set = useBarSet(); // (the moved values to the host · the rest the old store's)
   const selSeg = useBarUI('selSeg'); // (6단계 설명 사슬: the group's in a 2판 window)
-  const coord = useUI((s) => s.coord);
+  const coord = useBarUI('coord'); // (6단계 걸음 7: the window's option in a 2판 window)
   const focusCol = useBarUI('focusCol'); // the cause waterfall's factor column (t = t_x and t_y) — (6단계: the group's in a 2판 window)
   const whatIf = useBarUI('whatIf'); // A8: the margin without the checked factors — (6단계: the group's in a 2판 window)
   // parity view: points, fits and moving averages of that parity only (the fits as the cards)

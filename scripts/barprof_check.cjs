@@ -24,6 +24,25 @@ const BASE = process.argv[2];
     const body = p.getByTestId('barprof-body').first(); await body.getByTestId('layer-profiles').waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
     const cols = await body.locator('[data-testid^=profile-][data-points]').count();
     check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · ${cols} profile columns`, /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && cols >= 4, cols);
+    { // 6단계 걸음 7 (S6_걸음0 §2): the coordinates · the moving average — this window's options (rc8 read them from the old store)
+      const W = '.core-win:has([data-testid=barprof-body])';
+      const absNote = () => body.getByTestId('profile-actual-note').count();
+      const n0 = await absNote();
+      await p.locator(`${W} [data-cmd="opt.barprof.coord"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.barprof.coord.abs"]').last().click(); await p.waitForTimeout(800);
+      const n1 = await absNote();
+      await row(4, 0).dblclick(); await p.waitForTimeout(600); // (the detail pane opens — U-43 — its option tab: the focused window's options)
+      await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
+      const ma = p.locator('[data-testid=detail-options] input[data-opt="ma"]').first(); await ma.fill('51'); await ma.press('Enter'); await p.waitForTimeout(800);
+      const maText = ((await body.innerText().catch(() => '')) ?? '').match(/(\d+)층 이동평균/)?.[1];
+      check(`좌표 → 보정값: the profiles' note for the actual coordinates (${n0} → ${n1}) · 이동 평균 → 51 (the profile bar says ${maText}층)`, n0 === 0 && n1 > 0 && maText === '51', { n0, n1, maText });
+      await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      await body.getByTestId('layer-profiles').waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800);
+      const kept = { note: await absNote(), ma: ((await body.innerText().catch(() => '')) ?? '').match(/(\d+)층 이동평균/)?.[1] };
+      check(`kept by the frame — after a reload: 보정값 (${kept.note}) · ${kept.ma}층`, kept.note > 0 && kept.ma === '51', kept);
+      await p.locator(`${W} [data-cmd="opt.barprof.coord"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.barprof.coord.rel"]').last().click(); await p.waitForTimeout(500);
+      { const m2 = p.locator('[data-testid=detail-options] input[data-opt="ma"]').first(); if (await m2.count()) { await m2.fill('31'); await m2.press('Enter'); await p.waitForTimeout(500); } }
+    }
     // the group's layer from the FP run chart
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
