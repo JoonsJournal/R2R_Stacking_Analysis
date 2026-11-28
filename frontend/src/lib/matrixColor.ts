@@ -10,7 +10,8 @@ const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2),
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const css = (c: RGB) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
-import { CAUSE_COLORS, COMPARE_COLORS, DIV_STOPS, divStops, NONE_COLOR, SEQ_STOPS, seqStops, SHAPE_COLORS } from './palette';
+import { CAUSE_COLORS, COMPARE_COLORS, DIV_STOPS, DIV_STOPS_DARK, divStops, NONE_COLOR, SEQ_STOPS, seqStops, SHAPE_COLORS } from './palette';
+import { theme } from './theme';
 export { COMPARE_COLORS, DIV_STOPS, SEQ_STOPS };
 const SEQ = () => seqStops().map(hex); // (H5: per draw)
 const DIV = () => divStops().map(hex);
@@ -89,6 +90,10 @@ export function rgbAt(s: Scale, v: number, stops?: Stops): RGB {
 export function cellColors(m: RollMatrix, s: Scale | null, dim: boolean): string[] {
   const c = m.cells;
   const out = new Array<string>(c.uid.length);
+  // (review S6-23 §3 ①: the dark theme fades a cell without meaning toward the ramp's middle, not white — white lifted most cells
+  // into a light grey over which the meaningful ones sank; now they settle toward the paper and those with meaning stand out ·
+  // the light theme · the old frame (always light) as they were)
+  const fadeTo: RGB = theme() === 'dark' ? hex(DIV_STOPS_DARK[1]) : WHITE;
   for (let i = 0; i < out.length; i++) {
     if (m.kind === 'categorical') { out[i] = css(shapeRgb(c.shape[i])); continue; }
     if (m.kind === 'grade') { out[i] = GRADE_COLORS[c.final_grade?.[i] ?? 'none']; continue; } // PLAN H5 / H12
@@ -98,7 +103,7 @@ export function cellColors(m: RollMatrix, s: Scale | null, dim: boolean): string
     if (dim && c.sig[i] >= 0 && c.sig[i] < 2) {
       const g = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2];
       const grey: RGB = [g, g, g];
-      rgb = c.sig[i] === 1 ? mix(mix(rgb, grey, 0.5), WHITE, 0.25) : mix(mix(rgb, grey, 0.8), WHITE, 0.55);
+      rgb = c.sig[i] === 1 ? mix(mix(rgb, grey, 0.5), fadeTo, 0.25) : mix(mix(rgb, grey, 0.8), fadeTo, 0.55);
     }
     out[i] = css(rgb);
   }
