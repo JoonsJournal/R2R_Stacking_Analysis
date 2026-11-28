@@ -991,3 +991,37 @@ registerTerms({
   'baro.result.bar': 'bar 의 결론은 옛 틀의 Bar 분석에서 엽니다 — 새 틀에는 아직 그 창이 없습니다',
   'baro.result.barGo': 'Bar 분석 열기',
 }, 'baro');
+
+// 7단계 차례 0 걸음 1 (baro/levels): the level table's words — why a line is off says what to pick, in one
+// frame for every analysis (PRECHECK_7 §5a rule 2); the object's word carries its particle.
+registerTerms({
+  'baro.level.raised': '섞여 {to} 봄',
+  'baro.level.as.dataset': '데이터 세트로', 'baro.level.as.eq': '설비로', 'baro.level.as.product': '제품 모델로', 'baro.level.as.roll': '롤로', 'baro.level.as.bar': 'bar 로',
+  'baro.level.obj.eq': '설비를', 'baro.level.obj.model': '제품 모델을', 'baro.level.obj.ep': '설비 × 제품 모델을', 'baro.level.obj.roll': '롤을', 'baro.level.obj.bar': 'bar 를',
+  'baro.level.why.pick': '{what} 고르세요',
+  'baro.level.why.pickOne': '{what} 하나 고르세요',
+  'baro.level.why.pickMin': '{what} {n} 개 이상 고르세요',
+  'baro.level.why.narrow': '{what} 하나로 좁히세요',
+  'baro.level.why.up': '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다',
+  'baro.level.why.groups': '묶음을 {n} 개까지로 줄이세요',
+  // 7단계의 분석 열둘 (PRECHECK_7 §5a — 창이 생기기 앞의 자리): 이름 · 한 점 · 안 될 때의 말
+  'baro.level.s7.A': '현상 지도', 'baro.level.point.s7.A': '칸 = 설비 × 현상 / 설비 × 모델',
+  'baro.level.s7.B': '행 · 열 가름', 'baro.level.point.s7.B': '설비 효과 · 모델 효과 · 칸',
+  'baro.level.s7.C': '레벨 기여', 'baro.level.point.s7.C': '지수 한 줄',
+  'baro.level.s7.D': '설비 순위 · 깔때기', 'baro.level.point.s7.D': '점 = 설비',
+  'baro.level.s7.E': '손실 Pareto', 'baro.level.point.s7.E': '막대 = 요인',
+  'baro.level.s7.F': '설비 × 요인', 'baro.level.point.s7.F': '줄 = 설비',
+  'baro.level.s7.G': '관리도', 'baro.level.point.s7.G': '점 = 롤(시각 순)',
+  'baro.level.s7.H': '기록 앞뒤', 'baro.level.point.s7.H': '앞 n 롤 대 뒤 n 롤',
+  'baro.level.s7.I': '원인', 'baro.level.point.s7.I': '후보 · 증거',
+  'baro.level.s7.I2': '집단의 Sankey', 'baro.level.point.s7.I2': '폭 = 롤 수',
+  'baro.level.s7.J': '실험 후보의 표', 'baro.level.point.s7.J': '줄 = 설비(× 모델)',
+  'baro.level.s7.K': '관계 보기', 'baro.level.point.s7.K': '점 = 롤(또는 bar)',
+  'baro.level.note.s7.A': '설비 하나는 설비 요약에서 봅니다',
+  'baro.level.note.s7.B': '가를 수 없음 — 모델(설비)을 하나 더 고르세요',
+  'baro.level.note.s7.C': '고른 레벨 아래의 몫만 보입니다',
+  'baro.level.note.s7.D': '설비 하나는 순위에서 이 설비 보기로 넘깁니다',
+  'baro.level.note.s7.E': 'bar 하나는 요인 폭포(Bar 분석)에서 봅니다',
+  'baro.level.note.s7.F': '설비 하나는 설비 요약의 지문 줄에서 봅니다',
+  'baro.level.note.s7.H': '기록 1 건 · 앞뒤 롤 3 개 이상씩 — 아니면 판단 불가',
+}, 'baro');

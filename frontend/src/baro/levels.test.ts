@@ -1,0 +1,183 @@
+// 7단계 차례 0 걸음 1: the level table (baro/levels) — what is picked → its level (nine) · a mixed pick read as its highest
+// kind (only when mixed · said in one line · once) · the tables as PRECHECK_7 §5a and NOTE_1128 §2 write them · why a line is
+// off in one frame.
+import { describe, expect, it } from 'vitest';
+import type { TargetRef } from '../core/targets/types';
+import { t } from '../core/terms';
+import { KINDS } from './kinds';
+import { ANALYSIS, LEVELS, STAGE7, analysisCell, cellOf, kindRows, levelOf, raisedLine, rowOf, whyOff, type Analysis, type Cell, type Level, type LevelRow } from './levels';
+import { R1, R2, R3, R4, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
+import './terms';
+
+describe('levelOf — what is picked → its level (nine)', () => {
+  it.each<[string, TargetRef[], Level, object?]>([
+    ['the data set', [ref('dataset', ROOT)], 'D'],
+    ['the filtered ones', [ref('dataset', ROOT)], 'F', { filtered: true }],
+    ['equipments', [eq('EQ1'), eq('EQ2')], 'E+'],
+    ['one equipment', [eq('EQ1')], 'E1'],
+    ['models', [model('EQ1|CM01'), model('EQ2|CM01')], 'P'],
+    ['one equipment × model', [model('EQ1|CM01')], 'EP'],
+    ['rolls', [R1, R2], 'R+'],
+    ['one roll', [R1], 'R1'],
+    ['bars', [bar('b1'), bar('b2')], 'B'],
+  ])('%s', (_n, hits, level, o) => {
+    const p = levelOf(hits, tree, o);
+    expect([p.level, p.raised, p.empty]).toEqual([level, false, false]);
+  });
+  it('nine levels, each reached', () => { expect(LEVELS).toEqual(['D', 'F', 'E+', 'E1', 'P', 'EP', 'R+', 'R1', 'B']); });
+  it('nothing picked: the data set in use (D · F while filtering), marked empty', () => {
+    expect([levelOf([], tree).level, levelOf([], tree).empty, levelOf([], tree, { filtered: true }).level]).toEqual(['D', true, 'F']);
+  });
+  it('the counts: equipment · model (by its name) · equipment × model', () => {
+    expect(levelOf([eq('EQ1')], tree).n).toMatchObject({ eq: 1, ep: 2, model: 2 });
+    expect(levelOf([eq('EQ1'), eq('EQ2')], tree).n).toMatchObject({ eq: 2, ep: 3, model: 2 });
+    expect(levelOf([model('EQ1|CM01'), model('EQ2|CM01')], tree).n).toMatchObject({ eq: 2, ep: 2, model: 1 });
+    expect(levelOf([bar('b1'), bar('b3')], tree).n).toMatchObject({ bar: 2, roll: 2, ep: 2, eq: 2, model: 1 });
+  });
+  it('rolls of one equipment × model are not mixed; of two, mixed', () => {
+    expect([levelOf([R1, R2], tree).mixed, rowOf(levelOf([R1, R2], tree))]).toEqual([false, 'R+']);
+    expect([levelOf([R1, R3], tree).mixed, rowOf(levelOf([R1, R3], tree))]).toEqual([true, 'R+x']);
+  });
+  it('a bar whose roll is not read yet is not counted — said as unknown', () => {
+    const p = levelOf([R1, R2, bar('nowhere')], tree);
+    expect([p.level, p.raised, p.unknown, p.n.roll]).toEqual(['R+', true, 1, 2]);
+  });
+});
+
+describe('a mixed pick — read as its highest kind (REVIEW_S6_27 §1 ②: the three)', () => {
+  const mixed: [string, TargetRef[], Level, string][] = [
+    ['an equipment + a bar', [eq('EQ1'), bar('b1')], 'E1', '섞여 설비로 봄'],
+    ['two rolls + a bar', [R1, R2, bar('b3')], 'R+', '섞여 롤로 봄'],
+    ['a model + a roll', [model('EQ1|CM01'), R1], 'EP', '섞여 제품 모델로 봄'],
+  ];
+  it.each(mixed)('%s → the highest kind picked, raised, its one line', (_n, hits, level, line) => {
+    const p = levelOf(hits, tree);
+    expect([p.level, p.raised, raisedLine(p)]).toEqual([level, true, line]);
+  });
+  it('① only when the pick is mixed: one kind is never raised — no line', () => {
+    for (const hits of [[R1], [R1, R2], [R1, R3], [bar('b1'), bar('b3')], [eq('EQ1'), eq('EQ2')], [model('EQ1|CM01')], []]) {
+      const p = levelOf(hits, tree);
+      expect([p.raised, p.to, raisedLine(p)]).toEqual([false, null, null]);
+    }
+  });
+  it('② a raised pick always has the one line — the kind it is read as', () => {
+    for (const [, hits] of mixed) { const p = levelOf(hits, tree); expect(p.raised && raisedLine(p)).toMatch(/^섞여 .+로 봄$/); }
+    expect(raisedLine(levelOf([R1, bar('b1')], tree))).toBe('섞여 롤로 봄');
+  });
+  it('③ once only — to the highest kind PICKED, never above it: rolls + a bar stay rolls, 설비 분석 only through 넘기기 ▸', () => {
+    const p = levelOf([R1, R2, bar('b1')], tree); // (the bar's roll is R1: two rolls of one equipment × model)
+    expect([p.level, p.to, p.n.roll]).toEqual(['R+', 'roll', 2]);
+    expect(analysisCell('eq', p).cell).toBe('up'); // (not 'open': the level raised to does not go on up — §5a rule 3)
+    for (const id of ['s7.A', 's7.D', 's7.F', 's7.J']) expect(cellOf(STAGE7.find((r) => r.id === id)!, p).cell).toBe('none');
+    // a bar + its own roll: one roll — not the equipment × model, not the equipment
+    expect(levelOf([R1, bar('b1')], tree).level).toBe('R1');
+    // never above the highest kind picked, whatever is mixed below it
+    const rank = ['dataset', 'eq', 'product', 'roll', 'bar'], top: Record<string, Level[]> = { eq: ['E1', 'E+'], product: ['EP', 'P'], roll: ['R1', 'R+'], bar: ['B'] };
+    const all = [eq('EQ1'), model('EQ2|CM01'), R3, R4, bar('b1'), bar('b3')];
+    for (const a of all) for (const b of all) {
+      const k = rank[Math.min(rank.indexOf(a.kind), rank.indexOf(b.kind))];
+      expect(top[k]).toContain(levelOf([a, b], tree).level);
+    }
+  });
+  it('reading a raised pick again does not raise it further (the level is of the pick, not of a level)', () => {
+    const p = levelOf([R1, R2, bar('b3')], tree), again = levelOf([R1, R2, R4], tree); // (what it was read as)
+    expect([again.level, again.raised, again.n.roll]).toEqual([p.level, false, p.n.roll]);
+  });
+});
+
+describe('the four analyses × the level — NOTE_1128 §2 as written (● open · ○ some · ↑ 넘기기 · – none)', () => {
+  //                         설비  원인  롤   Bar
+  const NOTE: Record<LevelRow, string> = {
+    D: '● – – –', F: '● ● ○ –', 'E+': '● ● ○ –', E1: '● ● ● –', EP: '↑ ● ● –', P: '● ● ○ –', 'R+': '↑ ● ● –', R1: '↑ ● ● –', 'R+x': '● ● ○ –', B: '– ↑ ↑ ●',
+  };
+  const M: Record<string, Cell> = { '●': 'open', '○': 'cond', '↑': 'up', '–': 'none' };
+  it('ten rows × four = forty cells', () => {
+    const want = Object.fromEntries(Object.entries(NOTE).map(([row, s]) => { const [e, c, r, b] = s.split(' ').map((x) => M[x]); return [row, { eq: e, cause: c, roll: r, bar: b }]; }));
+    expect(ANALYSIS).toEqual(want);
+    expect(Object.values(ANALYSIS).reduce((n, r) => n + Object.keys(r).length, 0)).toBe(40);
+  });
+  it('an analysis at a level: ○ is open (some of its windows) · ↑ and – carry why', () => {
+    expect(analysisCell('roll', levelOf([eq('EQ1'), eq('EQ2')], tree))).toEqual({ cell: 'open', why: null });
+    expect(say(analysisCell('eq', levelOf([R1], tree)).why)).toBe('넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다');
+    expect(say(analysisCell('bar', levelOf([R1], tree)).why)).toBe('bar 를 고르세요');
+    expect(analysisCell('eq', levelOf([R1, R3], tree)).cell).toBe('open'); // (mixed rolls: their equipments compared)
+  });
+});
+
+describe('row = kind — PRECHECK_7 §5a as written', () => {
+  // the table read down its columns (D · F share one), a row a letter: A B C D E F G H I I′ J K
+  const COLS: Record<Level, string> = {
+    D: '●●●●●●✕✕✕●●●', F: '●●●●●●✕✕✕●●●', 'E+': '●○●●●●✕✕○●●●', E1: '✕✕●✕●✕●●○●✕●', P: '●○●●●●✕✕✕●●●',
+    EP: '✕✕●✕●✕●●●●✕●', 'R+': '✕✕●✕●✕○✕○●✕●', R1: '✕✕✕✕●✕✕✕●✕✕●', B: '✕✕✕✕✕✕✕✕✕✕✕●',
+  };
+  const M: Record<string, Cell> = { '●': 'open', '○': 'cond', '✕': 'none' };
+  it('7단계\'s twelve, as places — 12 × 9 cells', () => {
+    expect(STAGE7.map((r) => r.id)).toEqual(['s7.A', 's7.B', 's7.C', 's7.D', 's7.E', 's7.F', 's7.G', 's7.H', 's7.I', 's7.I2', 's7.J', 's7.K']);
+    for (const l of LEVELS) expect([l, STAGE7.map((r) => r.cells[l])]).toEqual([l, [...COLS[l]].map((x) => M[x])]);
+    expect(STAGE7.every((r) => r.slot)).toBe(true);
+  });
+  it('every ○ has its condition, and only a ○ has one · names · points · notes are words', () => {
+    for (const r of [...STAGE7, ...kindRows(KINDS.list)]) for (const l of LEVELS) expect([r.id, l, !!r.cond?.[l]]).toEqual([r.id, l, r.cells[l] === 'cond']);
+    for (const r of STAGE7) for (const k of [`baro.level.${r.id}`, r.point!, ...(r.note ? [r.note] : [])]) expect(t(k)).not.toContain('⟨');
+  });
+  it('the fewest of each (carried for the window — a level that fits with too few opens: rule 4)', () => {
+    expect(Object.fromEntries(STAGE7.filter((r) => r.min).map((r) => [r.id, r.min!.map((m) => `${m.of} ${m.n}`).join(' · ')]))).toEqual({
+      's7.A': 'eq 2', 's7.B': 'eq 2 · model 2', 's7.C': 'roll 3', 's7.D': 'eq 3', 's7.F': 'eq 2', 's7.G': 'roll 8', 's7.H': 'roll 3', 's7.I2': 'roll 5', 's7.J': 'eq 2', 's7.K': 'point 8',
+    });
+    // two equipments at D 설비 순위 (three wanted): the level fits — open
+    expect(cellOf(STAGE7.find((r) => r.id === 's7.D')!, levelOf([eq('EQ1'), eq('EQ2')], tree)).cell).toBe('open');
+  });
+  it('the window kinds there are: every 롤 분석 · Bar 분석 kind one row (by its unit, not counted by hand)', () => {
+    const rows = kindRows(KINDS.list), of = (a: Analysis) => rows.filter((r) => r.of === a).map((r) => r.id);
+    expect(of('roll')).toEqual(KINDS.list.filter((k) => k.unit === 'baro-unit-roll').map((k) => k.id));
+    expect(of('bar')).toEqual(KINDS.list.filter((k) => k.unit === 'baro-unit-bar').map((k) => k.id));
+    expect([of('bar').length, rows.length]).toEqual([9, KINDS.list.length]);
+    // Bar 분석: a bar picked only · the roll matrix: many on one sheet · the others: one equipment × model
+    for (const r of rows.filter((x) => x.of === 'bar')) expect(LEVELS.filter((l) => r.cells[l] !== 'none')).toEqual(['B']);
+    expect(LEVELS.map((l) => rows.find((r) => r.id === 'rollmatrix')!.cells[l])).toEqual(['none', 'open', 'open', 'open', 'open', 'open', 'open', 'open', 'up']);
+    for (const r of rows.filter((x) => x.of === 'roll' && x.id !== 'rollmatrix')) expect([r.id, LEVELS.map((l) => r.cells[l])]).toEqual([r.id, ['none', 'cond', 'none', 'cond', 'cond', 'open', 'cond', 'open', 'up']]);
+  });
+  it('a kind\'s row agrees with its analysis\'s row: no kind opens where the analysis has no line', () => {
+    for (const r of kindRows(KINDS.list)) for (const l of LEVELS) if (ANALYSIS[l][r.of] === 'none') expect([r.id, l, r.cells[l]]).toEqual([r.id, l, 'none']);
+  });
+});
+
+describe('the two small rules of 롤 분석 (걸음 0 §2 · §10 물음 2 · 3)', () => {
+  const rows = kindRows(KINDS.list), fprun = rows.find((r) => r.id === 'fprun')!, matrix = rows.find((r) => r.id === 'rollmatrix')!;
+  it('an equipment: its one model → all · several → the roll matrix only ("제품 모델을 고르세요")', () => {
+    expect(cellOf(fprun, levelOf([eq('EQ2')], tree))).toEqual({ cell: 'open', why: null });
+    const many = cellOf(fprun, levelOf([eq('EQ1')], tree));
+    expect([many.cell, say(many.why), cellOf(matrix, levelOf([eq('EQ1')], tree)).cell]).toEqual(['none', '제품 모델을 고르세요', 'open']);
+  });
+  it('mixed rolls · models: the roll matrix + side by side up to four parts — five: "묶음을 … 줄이세요"', () => {
+    expect(cellOf(fprun, levelOf([R1, R3, R4], tree))).toEqual({ cell: 'open', why: null, side: 3 });
+    expect(cellOf(fprun, levelOf([R1, R2], tree))).toEqual({ cell: 'open', why: null }); // (one equipment × model: as it is)
+    const five = ['EQ3|CM03', 'EQ4|CM04', 'EQ5|CM05', 'EQ6|CM06', 'EQ7|CM07'].map(model), s = cellOf(fprun, levelOf(five, tree));
+    expect([s.cell, say(s.why), cellOf(matrix, levelOf(five, tree)).cell]).toEqual(['none', '묶음을 4 개까지로 줄이세요', 'open']);
+    expect(cellOf(fprun, levelOf(five.slice(0, 4), tree)).side).toBe(4);
+  });
+  it('a bar: 롤 분석 only through 넘기기 ▸ · the data set: no line', () => {
+    expect([cellOf(fprun, levelOf([bar('b1')], tree)).cell, cellOf(matrix, levelOf([ref('dataset', ROOT)], tree)).cell]).toEqual(['up', 'none']);
+  });
+});
+
+describe('why it is off — what to pick, one frame (§5a rule 2)', () => {
+  it('the words of the table', () => {
+    expect(say(whyOff({ how: 'pickMin', what: 'eq', n: 2 }))).toBe('설비를 2 개 이상 고르세요');
+    expect(say(whyOff({ how: 'narrow', what: 'model' }))).toBe('제품 모델을 하나로 좁히세요');
+    expect(say(whyOff({ how: 'pickOne', what: 'eq' }))).toBe('설비를 하나 고르세요');
+    expect(say(cellOf(STAGE7.find((r) => r.id === 's7.I')!, levelOf([eq('EQ1')], tree)).why)).toBe('제품 모델을 하나로 좁히세요');
+    expect(say(cellOf(STAGE7.find((r) => r.id === 's7.G')!, levelOf([R1, R4], tree)).why)).toBe('설비를 하나 고르세요');
+  });
+  it('every row\'s why — off or its condition not met — ends "…세요" or is its own note; no slot left open', () => {
+    const picks = [[ref('dataset', ROOT)], [eq('EQ1')], [eq('EQ1'), eq('EQ2')], [model('EQ1|CM01')], [model('EQ1|CM01'), model('EQ1|CM02')], [R1], [R1, R2], [R1, R3], [bar('b1')]];
+    for (const r of [...STAGE7, ...kindRows(KINDS.list)]) for (const hits of picks) {
+      const s = cellOf(r, levelOf(hits, tree));
+      if (s.cell === 'open') { expect(s.why).toBeNull(); continue; }
+      const text = say(s.why);
+      expect(text).not.toMatch(/[⟨{]/);
+      if (s.cell === 'none') expect(text).toMatch(/세요$/);
+    }
+  });
+});
+

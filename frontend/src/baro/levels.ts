@@ -1,0 +1,216 @@
+// 7단계 차례 0 걸음 1 (S7_차례0_걸음0 §2 · PRECHECK_7 §5a · NOTE_1128 §2): the one table of levels — what is picked →
+// its level (nine), and per analysis · per window kind whether it opens there. The ribbon · the quick menu · the search ·
+// the start panel read this table (one judgement — U-142 ④). It judges the LEVEL only: a level that fits with too few
+// samples opens, and the window says so (§5a rule 4 — `min` is carried for the window, never judged here).
+import type { Off } from '../core/commands/types';
+import type { TreeView } from '../core/targets/tree';
+import type { TargetRef } from '../core/targets/types';
+import { t } from '../core/terms';
+
+/** The nine levels (PRECHECK_7 §5a — the names as written there). */
+export const LEVELS = ['D', 'F', 'E+', 'E1', 'P', 'EP', 'R+', 'R1', 'B'] as const;
+export type Level = (typeof LEVELS)[number];
+export type Analysis = 'eq' | 'cause' | 'roll' | 'bar';
+/** A cell: opens · opens when its condition holds (○) · only through 넘기기 ▸ (↑) · no line (✕ — the ribbon off, why said). */
+export type Cell = 'open' | 'cond' | 'up' | 'none';
+
+/** The tree's kinds, highest first (baro/tree BARO_KINDS). */
+const ORDER = ['dataset', 'eq', 'product', 'roll', 'bar'] as const;
+type TopKind = (typeof ORDER)[number];
+const rankOf = (kind: string): number => (ORDER as readonly string[]).indexOf(kind);
+
+export type Counts = { eq: number; model: number; ep: number; roll: number; bar: number };
+const ZERO: Counts = { eq: 0, model: 0, ep: 0, roll: 0, bar: 0 };
+
+/** What is picked, as a level. `raised`: the pick held more than one kind and was read as its highest kind (once — never
+ *  above the highest kind picked) · `to`: that kind · `mixed`: rolls of more than one equipment × model · `empty`: nothing
+ *  picked (the data set in use) · `unknown`: picked ones whose place in the tree is not known yet (not counted). */
+export type Picked = { level: Level; raised: boolean; to: TopKind | null; empty: boolean; mixed: boolean; n: Counts; unknown: number };
+
+export type LevelTree = Pick<TreeView, 'parent' | 'children'>;
+
+/** One step up: the tree's answer, else the id's own prefix (model `EQ|P` · roll `EQ|P|R` — baro/tree's ids). */
+function upOne(r: TargetRef, tree: LevelTree | null): TargetRef | null {
+  const p = tree?.parent(r);
+  if (p) return p;
+  const parts = r.id.split('|');
+  if (r.kind === 'eq') return { root: r.root, kind: 'dataset', id: r.root };
+  if (r.kind === 'product' && parts.length >= 2) return { root: r.root, kind: 'eq', id: parts[0] };
+  if (r.kind === 'roll' && parts.length >= 3) return { root: r.root, kind: 'product', id: `${parts[0]}|${parts[1]}` };
+  return null; // (a bar whose roll is not read yet)
+}
+function ancestor(r: TargetRef, kind: string, tree: LevelTree | null): TargetRef | null {
+  let at: TargetRef | null = r;
+  while (at && at.kind !== kind) at = upOne(at, tree);
+  return at;
+}
+const distinct = (xs: (string | null)[]): number => new Set(xs.filter((x): x is string => x != null)).size;
+
+/** The level of what is picked — the one function the ribbon · the quick menu · the search · the start panel use.
+ *  `filtered`: the explorer's filter is on (the data set's row = the filtered ones — level F; its counts, when known). */
+export function levelOf(hits: TargetRef[], tree: LevelTree | null = null, o: { filtered?: boolean | Partial<Counts> } = {}): Picked {
+  const known = hits.filter((h) => rankOf(h.kind) >= 0);
+  const whole: Level = o.filtered ? 'F' : 'D';
+  const wholeN: Counts = typeof o.filtered === 'object' ? { ...ZERO, ...o.filtered } : ZERO;
+  if (!known.length) return { level: whole, raised: false, to: null, empty: true, mixed: false, n: wholeN, unknown: 0 };
+  const top = ORDER[known.reduce((m, h) => Math.min(m, rankOf(h.kind)), ORDER.length - 1)];
+  // (a mixed pick only: each one read as the highest kind picked — a bar → its roll · a roll → its model; once, no higher)
+  const raised = known.some((h) => h.kind !== top);
+  const at = new Map<string, TargetRef>();
+  let unknown = 0;
+  for (const h of known) {
+    const a = ancestor(h, top, tree);
+    if (a) at.set(`${a.root}/${a.id}`, a); else unknown++;
+  }
+  const refs = [...at.values()];
+  const to = raised ? top : null;
+  if (top === 'dataset') return { level: whole, raised, to, empty: false, mixed: false, n: wholeN, unknown };
+  // the equipment · the model (its name — the same model on two equipments is one) · the equipment × model of each
+  const ups = refs.map((r) => { const p = ancestor(r, 'product', tree), e = ancestor(p ?? r, 'eq', tree); return { ep: p?.id ?? null, eq: e?.id ?? null, model: p ? p.id.split('|').slice(1).join('|') : null }; });
+  const n: Counts = { eq: distinct(ups.map((u) => u.eq)), model: distinct(ups.map((u) => u.model)), ep: distinct(ups.map((u) => u.ep)),
+    roll: known.filter((h) => h.kind === 'roll').length, bar: known.filter((h) => h.kind === 'bar').length };
+  if (top === 'eq') { // (an equipment's models: the tree's — 0 while not read)
+    const models = refs.flatMap((r) => tree?.children(r, {}) ?? []);
+    n.eq = refs.length; n.ep = models.length; n.model = distinct(models.map((m) => m.id.split('|').slice(1).join('|')));
+    return { level: refs.length === 1 ? 'E1' : 'E+', raised, to, empty: false, mixed: false, n, unknown };
+  }
+  if (top === 'product') return { level: refs.length === 1 ? 'EP' : 'P', raised, to, empty: false, mixed: false, n, unknown };
+  if (top === 'roll') { n.roll = refs.length; return { level: refs.length === 1 ? 'R1' : 'R+', raised, to, empty: false, mixed: n.ep > 1, n, unknown }; }
+  return { level: 'B', raised, to, empty: false, mixed: false, n: { ...n, roll: distinct(refs.map((r) => upOne(r, tree)?.id ?? null)), bar: refs.length }, unknown };
+}
+
+/** The menu head's one line for a raised pick ("섞여 롤로 봄") — null when the pick was of one kind. */
+export const raisedLine = (p: Picked): string | null => (p.raised && p.to ? t('baro.level.raised', { to: t(`baro.level.as.${p.to}`) }) : null);
+
+// ── why it is off: "what to pick" — one frame for every analysis (§5a rule 2) ────────────────────────────────────────
+export type Obj = 'eq' | 'model' | 'ep' | 'roll' | 'bar';
+/** `pick` "…을 고르세요" · `pickOne` "…을 하나 고르세요" · `pickMin` "…을 n 개 이상 고르세요" · `narrow` "…을 하나로 좁히세요". */
+export type Why = { how: 'pick' | 'pickOne' | 'pickMin' | 'narrow'; what: Obj; n?: number };
+export const whyOff = (w: Why): Off => ({ term: `baro.level.why.${w.how}`, slots: { what: t(`baro.level.obj.${w.what}`), ...(w.n != null ? { n: w.n } : {}) } });
+export const WHY_UP: Off = 'baro.level.why.up';
+/** Side by side: at most this many parts (the board's four slots). */
+export const SIDE_MAX = 4;
+const whyGroups: Off = { term: 'baro.level.why.groups', slots: { n: SIDE_MAX } };
+
+// ── the four analyses × the level (NOTE_1128 §2 — its nine rows; 'R+x' = rolls of mixed equipment × model) ────────────
+export type LevelRow = Level | 'R+x';
+const four = (eq: Cell, cause: Cell, roll: Cell, bar: Cell): Record<Analysis, Cell> => ({ eq, cause, roll, bar });
+export const ANALYSIS: Record<LevelRow, Record<Analysis, Cell>> = {
+  D: four('open', 'none', 'none', 'none'),
+  F: four('open', 'open', 'cond', 'none'),
+  'E+': four('open', 'open', 'cond', 'none'), // (롤 분석: the roll matrix only)
+  E1: four('open', 'open', 'open', 'none'),
+  P: four('open', 'open', 'cond', 'none'), // (models: the roll matrix + side by side)
+  EP: four('up', 'open', 'open', 'none'),
+  'R+': four('up', 'open', 'open', 'none'),
+  'R+x': four('open', 'open', 'cond', 'none'),
+  R1: four('up', 'open', 'open', 'none'),
+  B: four('none', 'up', 'up', 'open'),
+};
+export const rowOf = (p: Picked): LevelRow => (p.level === 'R+' && p.mixed ? 'R+x' : p.level);
+const ANALYSIS_WHY: Record<Analysis, Why> = { eq: { how: 'pick', what: 'eq' }, cause: { how: 'pick', what: 'model' }, roll: { how: 'pick', what: 'model' }, bar: { how: 'pick', what: 'bar' } };
+
+/** What the table says of a line: opens · only through 넘기기 ▸ · no line — and why it is off (the ribbon's words).
+ *  `side`: it opens side by side, that many parts. */
+export type Seen = { cell: 'open' | 'up' | 'none'; why: Off | null; side?: number };
+const seen = (cell: Seen['cell'], why: Off | null = null): Seen => ({ cell, why });
+
+/** An analysis at a level (`cond` — some of its windows open there: the analysis itself is open). */
+export function analysisCell(a: Analysis, p: Picked): Seen {
+  const c = ANALYSIS[rowOf(p)][a];
+  return c === 'up' ? seen('up', WHY_UP) : c === 'none' ? seen('none', whyOff(ANALYSIS_WHY[a])) : seen('open');
+}
+
+// ── the conditions of ○ ───────────────────────────────────────────────────────────────────────────────────────────
+type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide';
+const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups : whyOff({ how: 'pick', what: 'model' })));
+const COND: Record<Cond, (p: Picked) => Seen> = {
+  oneEp: (p) => (p.n.ep === 1 ? seen('open') : seen('none', whyOff({ how: 'narrow', what: 'ep' }))),
+  eqOneModel: (p) => (p.n.ep === 1 ? seen('open') : seen('none', whyOff({ how: 'pick', what: 'model' }))), // (an equipment: its one model — else "제품 모델을 고르세요")
+  oneModel: (p) => (p.n.model === 1 ? seen('open') : seen('none', whyOff({ how: 'narrow', what: 'model' }))),
+  sameEp: (p) => (p.n.ep === 1 ? seen('open') : seen('none', whyOff({ how: 'narrow', what: 'ep' }))),
+  sameEq: (p) => (p.n.eq === 1 ? seen('open') : seen('none', whyOff({ how: 'pickOne', what: 'eq' }))),
+  eq2model2: (p) => (p.n.eq >= 2 && p.n.model >= 2 ? seen('open') : seen('none', 'baro.level.note.s7.B')),
+  side,
+  sameEpOrSide: (p) => (p.n.ep === 1 ? seen('open') : side(p)),
+};
+
+// ── row = kind (§5a rule 1) ───────────────────────────────────────────────────────────────────────────────────────
+export type Min = { n: number; of: Obj | 'point' };
+export type KindRow = {
+  id: string; of: Analysis; cells: Record<Level, Cell>; cond?: Partial<Record<Level, Cond>>;
+  /** Off (✕): what to pick. */
+  why: Why;
+  /** The fewest it reads (the window says "판단 불가 · 얼마나 더" below it — never judged here). */
+  min?: Min[];
+  /** One point's level · the words when it cannot (term keys — §5a's last columns). */
+  point?: string; note?: string;
+  /** A 7단계 analysis whose window is not there yet — its place only. */
+  slot?: true;
+};
+
+const MARK: Record<string, Cell> = { '●': 'open', '○': 'cond', '↑': 'up', '✕': 'none' };
+/** A row as it is written in the table: nine marks in the levels' order — D F E+ E1 P EP R+ R1 B. */
+export function cells(marks: string): Record<Level, Cell> {
+  const m = [...marks.replace(/\s/g, '')];
+  if (m.length !== LEVELS.length || m.some((x) => !MARK[x])) throw new Error(`levels: ${marks}`);
+  return Object.fromEntries(LEVELS.map((l, i) => [l, MARK[m[i]]])) as Record<Level, Cell>;
+}
+
+const s7 = (id: string, of: Analysis, marks: string, why: Why, more: Partial<KindRow> = {}): KindRow =>
+  ({ id: `s7.${id}`, of, cells: cells(marks), why, point: `baro.level.point.s7.${id}`, slot: true, ...more });
+
+/** 7단계's twelve (PRECHECK_7 §5a — A ~ K · I′), as places until their windows come. D and F share the table's column. */
+//                                   D F E+ E1 P EP R+ R1 B
+export const STAGE7: KindRow[] = [
+  s7('A', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }], note: 'baro.level.note.s7.A' }),
+  s7('B', 'eq', '● ● ○ ✕ ○ ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }, { n: 2, of: 'model' }], cond: { 'E+': 'eq2model2', P: 'eq2model2' }, note: 'baro.level.note.s7.B' }),
+  s7('C', 'eq', '● ● ● ● ● ● ● ✕ ✕', { how: 'pickMin', what: 'roll', n: 3 }, { min: [{ n: 3, of: 'roll' }], note: 'baro.level.note.s7.C' }),
+  s7('D', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 3 }, { min: [{ n: 3, of: 'eq' }], note: 'baro.level.note.s7.D' }),
+  s7('E', 'eq', '● ● ● ● ● ● ● ● ✕', { how: 'pick', what: 'roll' }, { note: 'baro.level.note.s7.E' }),
+  s7('F', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }], note: 'baro.level.note.s7.F' }),
+  s7('G', 'eq', '✕ ✕ ✕ ● ✕ ● ○ ✕ ✕', { how: 'pickOne', what: 'eq' }, { min: [{ n: 8, of: 'roll' }], cond: { 'R+': 'sameEq' } }),
+  s7('H', 'eq', '✕ ✕ ✕ ● ✕ ● ✕ ✕ ✕', { how: 'pickOne', what: 'eq' }, { min: [{ n: 3, of: 'roll' }], note: 'baro.level.note.s7.H' }),
+  // (I at R+: "●(같은 EP)" — the level R+ may be mixed, so its words in brackets are read as the condition)
+  s7('I', 'cause', '✕ ✕ ○ ○ ✕ ● ○ ● ✕', { how: 'narrow', what: 'model' }, { cond: { 'E+': 'oneModel', E1: 'oneModel', 'R+': 'sameEp' } }),
+  s7('I2', 'cause', '● ● ● ● ● ● ● ✕ ✕', { how: 'pickMin', what: 'roll', n: 5 }, { min: [{ n: 5, of: 'roll' }] }),
+  s7('J', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }] }),
+  // (K at B: "여럿 — 점 = bar"; one bar is one point — too few, said in the window: rule 4)
+  s7('K', 'cause', '● ● ● ● ● ● ● ● ●', { how: 'pick', what: 'roll' }, { min: [{ n: 8, of: 'point' }] }),
+];
+
+/** A 롤 분석 kind's row (NOTE_1128 §2 · 걸음 0 §2's two small rules): the roll matrix takes many on one sheet; the others one
+ *  equipment × model — an equipment with one model · else side by side (up to four parts). */
+export const rollRow = (id: string, whole: boolean): KindRow => (whole
+  ? { id, of: 'roll', cells: cells('✕ ● ● ● ● ● ● ● ↑'), why: { how: 'pick', what: 'model' } }
+  : { id, of: 'roll', cells: cells('✕ ○ ✕ ○ ○ ● ○ ● ↑'), why: { how: 'pick', what: 'model' }, cond: { F: 'oneEp', E1: 'eqOneModel', P: 'side', 'R+': 'sameEpOrSide' } });
+/** A Bar 분석 kind's row: a bar picked, nothing else (걸음 0 §4 · §10 물음 1 — no way down from a roll). */
+export const barRow = (id: string): KindRow => ({ id, of: 'bar', cells: cells('✕ ✕ ✕ ✕ ✕ ✕ ✕ ✕ ●'), why: { how: 'pick', what: 'bar' } });
+
+const UNIT: Record<string, Analysis> = { 'baro-unit-roll': 'roll', 'baro-unit-bar': 'bar' };
+/** The rows of the window kinds there are (by their unit — never counted by hand): the kind whose `takes` draws many models
+ *  whole on one sheet is the 롤 분석's "many on one sheet" row. */
+export function kindRows(kinds: { id: string; unit?: string; takes: { unit: string; way: string; max?: number } }[]): KindRow[] {
+  return kinds.flatMap((k) => { const of = k.unit ? UNIT[k.unit] : undefined;
+    return of === 'bar' ? [barRow(k.id)] : of === 'roll' ? [rollRow(k.id, k.takes.unit === 'product' && k.takes.way === 'one' && (k.takes.max ?? 1) > 1)] : []; });
+}
+
+/** A kind's line at what is picked. */
+export function cellOf(row: KindRow, p: Picked): Seen {
+  const c = row.cells[p.level];
+  if (c === 'open') return seen('open');
+  if (c === 'up') return seen('up', WHY_UP);
+  if (c === 'none') return seen('none', whyOff(row.why));
+  const cond = row.cond?.[p.level];
+  return cond ? COND[cond](p) : seen('open');
+}
+
+// ── the lines that go to the old frame (baro/ribbon ROWS — `old`) ─────────────────────────────────────────────────
+/** An old-frame line's level: the analysis it is (`pass`: a 넘기기 line — it is the way up, so ↑ is on too). None: any level. */
+export type OldLevel = { of: Analysis; pass?: true };
+/** Off or not (null) — nothing picked: on, as before (the data set in use; the start panel's five — 걸음 0 §10 물음 4). */
+export function oldRowOff(l: OldLevel | undefined, p: Picked): Off | null {
+  if (!l || p.empty) return null;
+  const s = analysisCell(l.of, p);
+  return s.cell === 'open' || (l.pass && s.cell === 'up') ? null : s.why;
+}
