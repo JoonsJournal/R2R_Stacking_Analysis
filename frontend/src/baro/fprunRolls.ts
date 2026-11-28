@@ -16,7 +16,7 @@ export function rollsOf(r: Resolved): { dataset: string | null; eq: string; prod
 export const FPRUN_KEYS: Record<string, string> = {
   'fprun.value': 'value', 'fprun.ng': 'ng', 'fprun.stitch': 'stitch', 'fprun.xmode': 'xmode', 'fprun.rows': 'rows', 'fprun.part': 'part',
   'fprun.shown': 'shown', 'fprun.comps': 'comps', 'fprun.two': 'two',
-  'fprun.tool3': 'tool', 'fprun.autoFit': 'autoFit', 'fprun.common2': 'common', 'fprun.maOn': 'maOn', 'fprun.ma': 'ma', 'fprun.datumOn': 'datumOn',
+  'fprun.tool3': 'tool', 'fprun.autoFit': 'autoFit', 'fprun.common2': 'common', 'fprun.grid': 'grid', 'fprun.gridStep': 'gridStep', 'fprun.maOn': 'maOn', 'fprun.ma': 'ma', 'fprun.datumOn': 'datumOn',
   'fprun.lim': 'lim', 'fprun.band': 'band', 'fprun.camsegs': 'camsegs', 'fprun.summary': 'summary', 'fprun.pauses': 'pauses',
   lineRowH: 'lineRowH',
 };

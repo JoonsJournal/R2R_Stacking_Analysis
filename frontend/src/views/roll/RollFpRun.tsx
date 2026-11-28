@@ -32,6 +32,7 @@ import { drawPauseMarks, lateLine, lateOf, type LateLayer } from '../../lib/axis
 import { useWinView } from '../../lib/winView';
 import { useWinData } from '../../lib/winData';
 import { fitOpts } from '../../lib/valueFit';
+import { gridLines } from '../../lib/gridLines';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import type { SelSpan } from '../../lib/link';
 import { useLinkPointer, useWinLink } from '../../lib/winLink';
@@ -129,7 +130,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [dragH, setDragH] = useState<number | null>(null); // (2판 frame: a drag of the handle shows here, kept on release)
   const height = dragH ?? heightKept;
   const setHeight = (h: number, keep = true) => { if (!V.hosted) { setRowHeight(h, keep); return; } if (keep) { setDragH(null); setHeightKept(h); } else setDragH(h); };
-  const [common, setCommon] = useWinOpt('roll', 'fprun.common2', interaction().equal_scale); // R3 / RC6 4.5: one µm scale for every chart — off at first (each row its own fit, D5)
+  const [common, setCommon] = useWinOpt('roll', 'fprun.common2', interaction().equal_scale);
+  // U-141 ② (review S6-12a): the value axis' grid — on / off · its step in µm (0 = 자동: 1 · 2 · 5 steps, 4 ~ 6 lines a row) · the old
+  // frame off at first (its picture as it was) · a 2판 window's options (on · 자동)
+  const [grid, setGrid] = useWinOpt('roll', 'fprun.grid', false);
+  const [gridStep, setGridStep] = useWinOpt('roll', 'fprun.gridStep', 0); // R3 / RC6 4.5: one µm scale for every chart — off at first (each row its own fit, D5)
   const [summary, setSummary] = useWinOpt('roll', 'fprun.summary', true); // R10
   const [shown, setShown] = useWinOpt<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
   const zoom = V.zoom; // RC5 4: the bars shown (common axis units), shared with the other tabs (2판: the sync group's view)
@@ -616,6 +621,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <label className="row" style={{ gap: 4 }} title={Ltip('moving_avg')}><input type="checkbox" data-testid="fprun-ma-on" checked={maOn} onChange={(e) => setMaOn(e.target.checked)} /> {Lko('moving_avg')}
         <input type="number" className="input sm" style={{ width: 52 }} min={5} max={101} step={2} value={ma} data-testid="fprun-ma" disabled={!maOn} onChange={(e) => setMa(Number(e.target.value))} />층</label>
       <label className="row" style={{ gap: 4 }} title={Ltip('datum_line')}><input type="checkbox" data-testid="fprun-datum-on" checked={datumOn} onChange={(e) => setDatumOn(e.target.checked)} /> {Lko('datum_line')}</label>
+      <label className="row" style={{ gap: 4 }}><input type="checkbox" data-testid="fprun-grid" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {L.w('baro.fprun.grid', {}, 'Y 격자')}
+        <input type="number" className="input sm" style={{ width: 60 }} min={0} step={0.5} value={gridStep} data-testid="fprun-grid-step" disabled={!grid} title={L.w('baro.fprun.gridStepTip', {}, '격자 간격 µm — 0 이면 자동')} onChange={(e) => setGridStep(Math.max(0, Number(e.target.value) || 0))} />µm</label>
       <label className="row" style={{ gap: 4 }} title={Ltip('limit_lines')}><input type="checkbox" data-testid="fprun-lim" checked={lim} onChange={(e) => setLim(e.target.checked)} /> {Lko('limit_lines')}·허용 띠</label>
       <label className="row" style={{ gap: 4 }} title={Ltip('grade_band')}><input type="checkbox" data-testid="fprun-band" checked={band} onChange={(e) => setBand(e.target.checked)} /> {Lko('grade_band')}</label>
       <label className="row" style={{ gap: 4 }} title={Ltip('events_segs')}><input type="checkbox" data-testid="fprun-camsegs" checked={camOn} onChange={(e) => setCamOn(e.target.checked)} /> {Lko('events_segs')}</label>
@@ -934,12 +941,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           const chart = (c: FpRunSeries) => (split2 ? (  // 두 칸: the row in two lanes, 1.5 × its height — above the odd layers, below the even, each with its own value axis
             <div key={keyOf(c)} className="fprun-split" data-testid="fprun-split-row">
               {(['odd', 'even'] as const).map((pp) => (
-                <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}|${pp}`]?.[0] ?? 0} onCommonZoom={commonZoomOf(`${keyOf(c)}|${pp}`)} onCommonPan={commonPanOf(`${keyOf(c)}|${pp}`)} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
+                <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}|${pp}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(`${keyOf(c)}|${pp}`)} onCommonPan={commonPanOf(`${keyOf(c)}|${pp}`)} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
                   setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
                   sel={sel} summary={summary && pp === 'even'} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />))}{/* (the row's strips once, under the lower lane) */}
             </div>
           ) : (
-            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
+            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
               sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           ));
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis (RC7 5-2: with the per-parity columns — without them a thinned row drew nothing)
@@ -1179,7 +1186,8 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title={gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late, shift = 0, onCommonZoom, onCommonPan }: {
+function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late, shift = 0, onCommonZoom, onCommonPan, grid = null }: {
+  grid?: number | 'auto' | null; // (U-141 ②: the value axis' grid — its step in µm · 자동 · none)
   shift?: number; onCommonZoom?: (f: number, shift: number) => void; onCommonPan?: (du: number) => void; // (U-141 ① — 같은 눈금: the window's scale · this row's centre)
   late?: Map<string, LateLayer[]>;
   mark?: 'dot' | 'line' | 'both' | 'hide'; joinAll?: boolean; // (RC6 8.1 층별 값 · 잇기 — given by the body: step 4)
@@ -1303,6 +1311,16 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     ctx.scale(r, r);
     ctx.clearRect(0, 0, W, TH);
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
+    { // U-141 ②: the grid under the values — faint lines · the value at the right end (a label too close to the last one left out)
+      const g = gridLines(lo, hi, grid);
+      ctx.strokeStyle = pc('chart-mark-muted', ink('rgba(91,100,112,0.22)')); ctx.lineWidth = 1; ctx.globalAlpha = 0.5;
+      let lastY = -1e9;
+      for (const v of g.vals) { const y = Math.round(ys(v)) + 0.5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.font = pf('tick', '12px system-ui'); ctx.fillStyle = pc('chart-tick', ink('#5B6470')); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (const v of g.vals) { const y = ys(v); if (Math.abs(y - lastY) < 14 || y < 7 || y > H - 7) continue; ctx.fillText(fmt(v, g.step < 1 ? 1 : 0), W - 3, y); lastY = y; }
+      ctx.textAlign = 'left';
+      c.dataset.gridStep = String(g.step); c.dataset.gridN = String(g.vals.length);
+    }
     const drawn = { lineRuns: { odd: 0, even: 0, all: 0 }, linePts: { odd: 0, even: 0, all: 0 }, linePar: new Set<string>(), maPts: 0, bars: new Set<number>() }; // (marks for the checks, 10.1 조작 9 · 15 ~ 17)
     // NG bars faint, separators; a roll boundary thick with the roll's order and code (fix 8)
     const order: string[] = [];
@@ -1553,7 +1571,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-line-mixed', drawn.linePar.has('mixed') ? '1' : '0');
       row.setAttribute('data-ma-pts', String(drawn.maPts));
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late, grid, lo, hi]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
@@ -1709,3 +1727,4 @@ function RangeEdit({ at, cur, onDone }: { at: { name: string; x: number; y: numb
     </div>
   );
 }
+

@@ -31,6 +31,9 @@ const KIND: OptionDef[] = [
   { key: 'tool', term: T('tool'), scope: 'kind', type: 'pick', values: v('tool', ['select', 'pan', 'zoom']).map((x, i) => ({ ...x, icon: ['span', 'pan', 'zin'][i] })), initial: 'select', firstFrom: () => interaction().default_tool, calc: false, onTarget: 'keep', place: { tools: 30 } },
   { key: 'autoFit', term: T('autoFit'), scope: 'kind', type: 'flag', initial: true, firstFrom: () => interaction().auto_value_fit, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'common', term: T('common'), scope: 'kind', type: 'flag', initial: false, firstFrom: () => interaction().equal_scale, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  // U-141 ② (review S6-12a): the value axis' grid — a 2판 window: on · 자동 (the old frame: off — its picture as it was)
+  { key: 'grid', term: T('grid'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'gridStep', term: T('gridStep'), scope: 'kind', type: 'number', min: 0, max: 10000, step: 0.5, initial: 0, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'maOn', term: T('maOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'ma', term: T('ma'), scope: 'kind', type: 'number', min: 5, max: 101, step: 2, initial: 31, calc: true, onTarget: 'keep', place: { detail: true } },
   { key: 'datumOn', term: T('datumOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
@@ -81,4 +84,4 @@ export const FPRUN_OPTIONS: OptionDef[] = [...WINDOW, ...KIND, ...GROUP, ...APP]
  *  condition is theirs too (an option of the group is kept by its key in the group's view) */
 export const RT_COND: OptionDef[] = GROUP.filter((o) => o.key === 'rtOut' || o.key === 'rtPick');
 /** UI_05's rows (one row may be more than one option — #24 is three, #22 · 23 are two). */
-export const FPRUN_ROWS = { window: 9, kind: 13, group: 4, app: 3 }; // (kind +1: U-136's row — two options · +1: U-130's pause marks)
+export const FPRUN_ROWS = { window: 9, kind: 15, group: 4, app: 3 }; // (kind +1: U-136's row — two options · +1: U-130's pause marks · +2: U-141 ②'s grid — on · step)
