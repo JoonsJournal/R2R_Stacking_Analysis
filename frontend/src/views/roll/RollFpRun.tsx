@@ -156,6 +156,14 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const vref = useRef(vaxes);
   vref.current = vaxes;
   const setManualOf = (k: string) => (dm: [number, number] | null) => { const n = { ...vref.current }; if (dm) n[k] = dm; else delete n[k]; vref.current = n; setVaxes(n); };
+  // U-141 ① (review S6-12a — the field's request): with 같은 눈금, a row's value zoom changes the window's common scale (every
+  // row's width = span × k — the zoomed row about the value pointed at), a row's pan moves that row's centre only; kept with the
+  // hand-made axes of this place (the keys '__k' · '__s|row' — [값 맞춤] clears them with the rest)
+  const commonK = vaxes.__k?.[0] ?? 1;
+  const commonZoomOf = (k: string) => (f: number, shift: number) => {
+    const n = { ...vref.current }, k0 = n.__k?.[0] ?? 1; n.__k = [Math.max(0.02, Math.min(50, k0 * f)), 0]; n[`__s|${k}`] = [shift, 0]; vref.current = n; setVaxes(n);
+  };
+  const commonPanOf = (k: string) => (du: number) => { const n = { ...vref.current }; n[`__s|${k}`] = [(n[`__s|${k}`]?.[0] ?? 0) + du, 0]; vref.current = n; setVaxes(n); };
   const [fit, setFit] = useState(0); // [값 맞춤]: a bump sets every chart's value zoom back to its values
   const [twoCol, setTwoCol] = useWinOpt('roll', 'fprun.two', false);
   const [band, setBand] = useWinOpt('roll', 'fprun.band', true); // R14 the layer grade colour band
@@ -926,12 +934,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           const chart = (c: FpRunSeries) => (split2 ? (  // 두 칸: the row in two lanes, 1.5 × its height — above the odd layers, below the even, each with its own value axis
             <div key={keyOf(c)} className="fprun-split" data-testid="fprun-split-row">
               {(['odd', 'even'] as const).map((pp) => (
-                <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span : null} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
+                <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}|${pp}`]?.[0] ?? 0} onCommonZoom={commonZoomOf(`${keyOf(c)}|${pp}`)} onCommonPan={commonPanOf(`${keyOf(c)}|${pp}`)} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
                   setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
                   sel={sel} summary={summary && pp === 'even'} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />))}{/* (the row's strips once, under the lower lane) */}
             </div>
           ) : (
-            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
+            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
               sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           ));
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis (RC7 5-2: with the per-parity columns — without them a thinned row drew nothing)
@@ -1171,7 +1179,8 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title={gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late }: {
+function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late, shift = 0, onCommonZoom, onCommonPan }: {
+  shift?: number; onCommonZoom?: (f: number, shift: number) => void; onCommonPan?: (du: number) => void; // (U-141 ① — 같은 눈금: the window's scale · this row's centre)
   late?: Map<string, LateLayer[]>;
   mark?: 'dot' | 'line' | 'both' | 'hide'; joinAll?: boolean; // (RC6 8.1 층별 값 · 잇기 — given by the body: step 4)
   limits?: boolean; cams?: FpRunCams | null; title?: string; lane?: 'odd' | 'even'; // (lane: RC6 7-0 두 칸 — a row's odd or even lane)
@@ -1236,9 +1245,13 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     onCopy: nav.onCopy,
     valueZone: (t) => !!label.current && t instanceof Node && label.current.contains(t),
     // RC6 4.6: the value axis made by hand (Shift + wheel over the row, the zoom key over its name, a pan across) → this row 수동
-    onValueZoom: (f, at) => { const c = at ?? (lo + hi) / 2, k = Math.max(0.05, Math.min(20, f)); setManual([c - (c - lo) * k, c + (hi - c) * k]); },
+    onValueZoom: (f, at) => {
+      const c = at ?? (lo + hi) / 2, k = Math.max(0.05, Math.min(20, f)), nlo = c - (c - lo) * k, nhi = c + (hi - c) * k;
+      if (common != null && !manual && onCommonZoom) { onCommonZoom(k, (nlo + nhi) / 2 - (dom[0] + dom[1]) / 2); return; } // (U-141 ①: the common scale — this row stays in it)
+      setManual([nlo, nhi]);
+    },
     valueAt: (_cx, cy) => { const r = ref.current?.getBoundingClientRect(); return r ? lo + (1 - (cy - r.top - 4) / (H - 8)) * (hi - lo) : (lo + hi) / 2; },
-    onValuePan: (dPx) => { if (!dPx) return; const du = (dPx / (H - 8)) * (hi - lo); setManual([lo + du, hi + du]); },
+    onValuePan: (dPx) => { if (!dPx) return; const du = (dPx / (H - 8)) * (hi - lo); if (common != null && !manual && onCommonPan) { onCommonPan(du); return; } setManual([lo + du, hi + du]); },
   });
   useEffect(() => { setDragCols(dragU ? { ...dragU, a: nav.colOfU(dragU.a), b: nav.colOfU(dragU.b) } : null); }, [dragU?.a, dragU?.b, dragU?.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const x0 = d.window[0];
@@ -1266,9 +1279,9 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   const [lo, hi] = useMemo((): [number, number] => {
     if (manual) return manual;
     if (!common) return dom;
-    const c = (dom[0] + dom[1]) / 2;
+    const c = (dom[0] + dom[1]) / 2 + shift; // (U-141 ①: this row's own centre — moved by its pan · its zoom)
     return [c - common / 2, c + common / 2];
-  }, [dom[0], dom[1], common, manual?.[0], manual?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dom[0], dom[1], common, shift, manual?.[0], manual?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const ys = useCallback((v: number) => 4 + (1 - (v - lo) / (hi - lo)) * (H - 8), [lo, hi, H]);
   // RC6 8: how the layer values are drawn now — a layer's width on the screen decides (points ≥ 3 px with a 2.5 … 3.5 px
   // margin so a zoom at the edge does not flicker; a line ≥ 1 px; else the band), with the choice 층별 값 (8.1)
