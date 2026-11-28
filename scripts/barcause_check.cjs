@@ -36,6 +36,11 @@ const BASE = process.argv[2];
       });
       check(`the waterfall's values right of the bars (bars end ${Math.round(g.barR)} · values start ${Math.round(g.valL)} · ${g.n} values · drawing ${g.w} px)`, g.n > 0 && g.valL > g.barR, g);
     }
+    { // 걸음 12 (S6-4 §4): a group whose only factor has its name — once in the what-if line
+      const names = await body.getByTestId('whatif').evaluate((w) => [...w.querySelectorAll('label')].map((l) => l.textContent.trim()));
+      const dup = names.filter((n, i) => names.indexOf(n) !== i);
+      check(`the what-if line: no name twice (${names.length} names · twice: ${dup.join(', ') || 'none'})`, names.length > 3 && dup.length === 0, { names, dup });
+    }
     // a bar whose grade changed: its layer buttons → the group's layer
     await p.locator('.core-win:has([data-testid=barcause-body]) .core-win-head').click();
     for (let k = 0; k < 20 && !(await body.getByTestId('cause-drop').count()); k++) { const u = await body.getAttribute('data-uid'); await p.keyboard.press('PageDown'); await p.waitForFunction((x) => document.querySelector('[data-testid=barcause-body]')?.getAttribute('data-uid') !== x, u, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(1200); }

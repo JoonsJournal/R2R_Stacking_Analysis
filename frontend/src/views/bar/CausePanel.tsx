@@ -106,6 +106,7 @@ const DIAG_NOTE = '진단용, 판정은 표준 Datum';
 /** A8 만약 분석 (What-if): check groups / factors → the bar's margin without them (GET …/whatif), drawn dashed in the
  *  profile's margin column (ui.whatIf); the new final grade and grade-drop layers next to the original. */
 function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
+  const hosted = useWinHosted();
   const [drop, setDrop] = useState<string[]>([]);
   const set = useBarSet();
   const w = useBarUI('whatIf');
@@ -128,7 +129,9 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
             <label className="row" style={{ gap: 2, fontWeight: 600 }}>
               <input type="checkbox" data-testid="whatif-group" data-key={g.key} checked={drop.includes(g.key)} onChange={() => toggle(g.key)} />{g.name}
             </label>
-            {r.factors.filter((f) => f.group === g.key && f.pct_p != null && Math.abs(f.pct_p) >= 0.05).map((f) => (
+            {r.factors.filter((f) => f.group === g.key && f.pct_p != null && Math.abs(f.pct_p) >= 0.05)
+              .filter((f, _i, fs) => !(hosted && fs.length === 1 && f.name === g.name)) /* (6단계 걸음 12 — S6-4 §4: a 2판 window shows a group whose only factor has its name once) */
+              .map((f) => (
               <label key={f.key} className="row" style={{ gap: 2 }}>
                 <input type="checkbox" data-testid="whatif-factor" data-key={f.key} disabled={drop.includes(g.key)}
                   checked={drop.includes(f.key) || drop.includes(g.key)} onChange={() => toggle(f.key)} />{f.name}
