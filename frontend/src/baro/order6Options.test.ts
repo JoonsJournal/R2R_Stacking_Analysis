@@ -11,7 +11,7 @@ import './terms';
 
 describe('Datum 추세 — steps 1 ~ 4', () => {
   const k = KINDS.list.find((x) => x.id === 'rolldatum')!;
-  it("in rc8's row's place · its body (걸음 4) · 걸음 15 켬 (rc3 뒤): a build given out opens the window", () => {
+  it("in rc8's row's place · its body (걸음 4) · 걸음 15 켬 (rc3 에 듦): a build given out opens the window", () => {
     expect(k.ribbon?.map((r) => `${r.tab} ${r.group} ${r.big ? 'big' : 'small'}`)).toEqual(['tab.roll baro.g.flow big']);
     expect([k.off, k.done, typeof k.toOld, k.Body.name]).toEqual([undefined, true, 'function', 'DatumBody']);
     expect(t(k.term)).toBe('Datum 추세');
