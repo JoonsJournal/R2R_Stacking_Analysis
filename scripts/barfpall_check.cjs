@@ -104,6 +104,21 @@ const BASE = process.argv[2];
       const ch = (await b2.getByTestId('fp-all-col').first().boundingBox()).height, wh = (await b2.boundingBox()).height;
       check(`opened first on a page: rc8's words, not its keys (raw keys ${raw.length}${raw.length ? ` — ${raw.slice(0, 3)}` : ''}) · a column ${Math.round(ch)} px of the window's ${Math.round(wh)}`, raw.length === 0 && ch > wh * 0.6, { raw, ch, wh });
     }
+    { // 걸음 12 (S6-6 §4 ②): columns fit their own values (rc8) — the app setting '모든 줄을 같은 눈금으로' (interaction.equal_scale)
+      // gives them one span in the 2판 window too: the setting answered as on (in this page only — the server's file untouched)
+      const ctx = await b.newContext({ viewport: { width: 1600, height: 900 } }); const q = await ctx.newPage();
+      await q.route(/\/api\/settings(\?.*)?$/, async (r) => { const res = await r.fetch(); const j = await res.json(); j.interaction = { ...(j.interaction ?? {}), equal_scale: true }; await r.fulfill({ response: res, json: j }); });
+      await q.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await q.waitForTimeout(800);
+      if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
+      const rw = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+      await rw(2, 0).locator('.core-fold').click(); await q.waitForTimeout(500); await rw(3, 0).locator('.core-fold').click(); await q.waitForTimeout(500); await rw(4, 0).click(); await q.waitForTimeout(300);
+      await q.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await q.click('.core-ribbon [data-cmd="open.barfpall"]');
+      const bq = q.getByTestId('barfpall-body').first(); await bq.getByTestId('fp-all-col').first().waitFor({ timeout: 60000 }); await q.waitForTimeout(1200);
+      const on = ((await bq.locator('.small.muted.row').first().textContent().catch(() => '')) ?? '').match(/가로 폭 [0-9.]+ µm 공통/)?.[0] ?? '';
+      const off = ((await body.locator('.small.muted.row').first().textContent().catch(() => '')) ?? '').match(/가로 폭 [0-9.]+ µm 공통/)?.[0] ?? '';
+      check(`columns: their own span by default (${off || 'no common span'}) · the setting '모든 줄을 같은 눈금으로' on → one span ("${on}")`, !off && !!on, { on, off });
+      await ctx.close();
+    }
     check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
