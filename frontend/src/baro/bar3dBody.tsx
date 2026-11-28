@@ -25,6 +25,7 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { useBarDetail, useBarHost, useGroupHover, type WinOpts } from './barShared';
 import { closeSplit, engineSplit, splitDraws } from './paritySplit';
+import { dummyNote } from './dummyNote';
 import './oldParts.css';
 
 export function Bar3DBody({ resolved, win, view, opt, setOpt }: BodyProps) {
@@ -87,6 +88,8 @@ export function Bar3DBody({ resolved, win, view, opt, setOpt }: BodyProps) {
         <div className="viewport" data-testid="bar3d-over" style={{ position: 'absolute', inset: 0, height: 'auto', background: 'none', borderRadius: 0, pointerEvents: 'none' }}>{/* (rc8's overlay rules · not its paper — the 3D shows through) */}
           <div className="overlay tl" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
             <span className="badge accent" data-testid="scale-badge" title="3D = 표시용 설계 사각형 + 편차 × 확대 — 사각형 크기는 실제 규격과 무관, 편차 크기는 눈금자">편차 확대 ×{exag}{ui.xyAuto ? (split?.draws ? ` ${t('baro.b3.autoSplit')}` : ' (자동)') : ''} · Z ×{ui.zScale}{closedView && split?.draws ? ` · ${t('baro.b3.closed')}` : ''}</span>
+            {detail && dummyNote(detail.dummy) && ( // (⑨ — the dummies are not drawn; the layer numbers the machine's)
+              <span className="badge" data-testid="dummy-note" data-n={detail.dummy}>{t('baro.b3.dummy', dummyNote(detail.dummy)!)}</span>)}
             {split?.draws && split.s && (
               <span className="badge" data-testid="split-note" style={{ pointerEvents: 'auto', gap: 6 }} title={t('baro.b3.splitTip', { lo: split.s.lo.toFixed(1), hi: split.s.hi.toFixed(1), d: split.dPrime.toFixed(1) })}>
                 {t('baro.b3.split', { g: split.s.g.toFixed(1), m: usual == null ? '—' : usual.toFixed(1) })}

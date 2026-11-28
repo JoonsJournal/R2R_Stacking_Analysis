@@ -534,6 +534,7 @@ registerTerms({
   'baro.kind.rollheat': '층 히트맵',
   'baro.kind.rollanim': '애니메이션',
   'baro.kind.bar3d': '3D 보기',
+  'baro.b3.dummy': "더미 {n} 층은 그리지 않음 · 층 번호는 {from} 부터(설비 번호)",
   'baro.b3.split': "홀짝 층이 {g} µm 갈라져 그려짐 — 이 설비 × 모델의 보통 {m} µm",
   'baro.b3.splitTip': "홀짝 갈라짐 95 % 구간 {lo} ~ {hi} µm · 갈라짐을 뺀 편차 {d} µm — 자동 배율은 갈라짐을 뺀 편차로(그림만 · 값은 그대로)",
   'baro.b3.autoSplit': "(자동 · 갈라짐 뺀 편차로)",
