@@ -10,6 +10,7 @@ import { isOdd, oddArray } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
+import { shownLayer } from '../../lib/layerName';
 import { useWinHosted, useWinOpt } from '../../lib/winOpt';
 import { useBarUI, useBarSet } from '../../lib/barHost';
 import { LayerSplit } from './LayerSplit';
@@ -298,7 +299,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
   return (
     <div className="panel layer-detail" data-testid="layer-detail">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
-        <span className="panel-title">{k == null ? '층 상세' : `층 ${L.layer_idx[k]} 상세`}</span>
+        <span className="panel-title">{k == null ? '층 상세' : `층 ${hosted ? shownLayer(L.layer_idx[k], detail.dummy) : L.layer_idx[k]} 상세`}</span>{/* (6단계 걸음 12 — S6-4 §3 ③: a 2판 window names the layer as the conclusion does — the machine's number past the dummies, U-133 · the old frame k as it was) */}
         {!hosted && <span className="seg ld-view" role="group" aria-label="층 그림">  {/* X3: the allowance box | the layer split · (a 2판 window: the frame's tool row) */}
           <button type="button" className={split ? '' : 'on'} data-testid="ld-box" onClick={() => setSplit(false)}>상자</button>
           <button type="button" className={split ? 'on' : ''} data-testid="ld-split" onClick={() => setSplit(true)}>분해</button>
