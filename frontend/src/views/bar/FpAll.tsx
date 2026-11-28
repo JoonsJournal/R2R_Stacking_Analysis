@@ -79,7 +79,10 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
   };
   // (6단계 걸음 12 — S6-6 §4 ①: a 2판 window names each column's corner too — the columns run 1 · 3 · 4 · 2, not by number)
   const posOf: Record<string, string> = Object.fromEntries((detail.nominal.cameras?.points ?? []).map((q) => [q.channel, q.pos]).concat((detail.nominal.corners ?? []).map((q) => [q.channel, q.corner])));
-  const camTitle = (cam: string) => (hosted && posOf[cam] ? `${cam} · ${posOf[cam]}` : cam);
+  // (a 2판 window: a camera that was off for this bar says so in its title — its column has no values; rc8 drew it blank —
+  // 6단계 the switched-off camera bar, review S6-12)
+  const offCam = new Set(s.cams.filter((c) => c.off).map((c) => c.cam));
+  const camTitle = (cam: string) => (hosted ? `${posOf[cam] ? `${cam} · ${posOf[cam]}` : cam}${offCam.has(cam) ? ' · OFF' : ''}` : cam);
   const cols = s.cams.flatMap((c) => (layout === 'overlay'
     ? [{ key: c.cam, cam: c.cam, title: camTitle(c.cam), raw: [val(c, 'x'), val(c, 'y')], tracks: [{ v: shift(val(c, 'x')), color: AXIS.md, label: 'X · MD' }, { v: shift(val(c, 'y')), color: AXIS.cd, label: 'Y · CD' }] as FpTrack[] }]
     : (['x', 'y'] as const).map((a) => ({ key: `${c.cam}${a}`, cam: c.cam, title: `${camTitle(c.cam)} ${a === 'x' ? 'X · MD' : 'Y · CD'}`, raw: [val(c, a)],
