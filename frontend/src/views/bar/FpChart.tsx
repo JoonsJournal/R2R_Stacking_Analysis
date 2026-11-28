@@ -159,10 +159,13 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   });
   const ticks = useMemo(() => {
     const span = r1 - r0, step = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((s) => span / s <= 6) ?? 500;
+    // (review S7-3 §2: round in the numbers shown — a 2판 window on a bar with n dummies: 20 · 40 …, not internal 20 · 40
+    //  said as 25 · 45; each kept as its internal number, its place. The old frame: off = 0.)
+    const off = sl(0, dummy);
     const out: number[] = [];
-    for (let t = Math.ceil(r0 / step) * step; t <= r1; t += step) out.push(t);
+    for (let v = Math.ceil((r0 + off) / step) * step; v <= r1 + off; v += step) out.push(v - off);
     return out;
-  }, [r0, r1]);
+  }, [r0, r1, sl, dummy]);
   // 차례 5 걸음 5 (ARCH_05 6.8 · 6.9 ③ — the mark layer): the value layer (tracks · points · the moving average — hundreds of
   // shapes) is built from the values only; the selected layer and the span are marks over it (drawn apart, cheap) — moving a
   // mark does not build the values again. data-vrev = how many times they were built (the check reads it).
