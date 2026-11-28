@@ -1,3 +1,7 @@
+점검 요청: 있음 — **걸음 7 3D 의 옵션 2 + 스스로 찾은 것 둘** `3428714`. **먼저 볼 파일**: `frontend/src/baro/barShared.ts`(WIN_FIRST · presetOf) · `frontend/src/baro/barStore.test.ts` 끝(별칭까지)
+  - 보기 · 홀짝(묶음) · 흐리게 · 원근 · 카메라 선 · 점선 · 화질 · 바닥 방향(앱). **① 2판 3D 는 첫 불부터 카메라 선이 없었음**(cams 를 안 줌 — 이제 줌 · FP5 · 6 은 아직) **② 닿는 파일 시험이 별칭 뒤 읽기를 못 봄** → 넓혀서 Bar3D 의 셋을 잡아 닫음. 덧: 내 시험의 null = null 통과 한 줄을 고침.
+  - 시험(빼면 짐 — 둘 해 봄): bar3d_check 13 · 단위 barStore · 옛 틀 6 / 6 · 68 · 단위 547. U-번호와 부딪치는 줄: 없음. 다음: `gen_synthetic.py --dummy` + 꺼진 카메라 bar(시험 자료) · 걸음 7 형상 지수.
+
 받음: REVIEW_S6_10(걸음 7 의 넷 · 가름 앞 받음). **S6-10 §3 의 사진 둘**: `docs/v070_reports/img/B3_bar3d_tools_d1920.png`(3D 의 도구 줄 — 층 색 ▾ · 편차 배율 자동 · S6-2 §3 ③ 의 '비어 있음'을 닫음 — 옵션 2 의 미리 정함 · 홀짝 흐리게는 다음) · `docs/v070_reports/img/BL_barlayer_split_d1920.png`(층 상세 '분해' — 틀의 줄에 상자 / 분해 · 좌표 · 분해의 다섯 그림이 작음 → 걸음 12 의 '창에 맞춤'과 같은 일). 다음: 3D 옵션 2.
 
 점검 요청: 있음 — **걸음 7 3D 의 옵션 1(몸이 주는 값)** `0b3deb4`. **먼저 볼 파일**: `frontend/src/baro/bar3dOptions.ts` · `frontend/src/baro/bar3dBody.tsx`
