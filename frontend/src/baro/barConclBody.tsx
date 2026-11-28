@@ -13,11 +13,15 @@ import { t } from '../core/terms';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { BarHostContext, useBarUI } from '../lib/barHost';
+import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import type { Selection } from '../lib/link';
 import { useUI } from '../store';
 import { ChainPanel } from '../views/bar/ChainPanel';
 import { useBarDetail, useBarHost } from './barShared';
 import './oldParts.css';
+
+/** (a 2판 window — rc8's part draws as hosted) */
+const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 
 type Concl = { fragments: ConclusionFragment[]; text: string };
 
@@ -85,11 +89,11 @@ export function BarConclBody({ resolved, win, view, open }: BodyProps) {
         </>
       )}
       {d && detail && (
-        <BarHostContext.Provider value={host}>
+        <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's LoadState navigates) */}
             <ChainHere detail={detail} fragments={d.fragments} onCam={() => open?.('fpchart')} />
           </MemoryRouter>
-        </BarHostContext.Provider>
+        </BarHostContext.Provider></WinOptContext.Provider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
     </div>

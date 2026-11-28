@@ -87,6 +87,13 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
       await body.getByTestId('chain-conclusion').waitFor({ timeout: 30000 }).catch(() => {});
       const of3 = await body.getByTestId('chain').getAttribute('data-of').catch(() => null), t3 = (await body.locator('[data-testid=chain] .panel-title').first().textContent().catch(() => '')) ?? '';
       check(`… and the chain explains that grade change ("${t3}")`, of3 === 'grade' && t3.includes(`${L}층`), { of3, t3 });
+      { // 걸음 12 (S6-9 §3): ①'s camera map drawn at 240 px (rc8: 120) · its words 12 px on screen (drawn, not magnified)
+        const m = body.getByTestId('chain-cam-map').first(); await m.scrollIntoViewIfNeeded().catch(() => {});
+        const w = Math.round((await m.boundingBox())?.width ?? 0);
+        // (the drawn size — the box's height and the computed style cannot tell: Chrome's least font size lifts 8 to 12)
+        const fs = await m.evaluate((svg) => [...svg.querySelectorAll('text')].map((t) => Number(t.getAttribute('font-size'))));
+        check(`①'s camera map at 240 px (${w}) · its ${fs.length} words 12 px (${[...new Set(fs)].join(', ')} px)`, w === 240 && fs.length > 0 && fs.every((h) => h === 12), { w, fs });
+      }
     }
     { // review S6-8 §4: a fresh page, nothing chosen — paged to a bar with a grade change → the chain explains that bar's first
       // grade change by itself (the picture: dark · 1920 — the chain under the conclusion)

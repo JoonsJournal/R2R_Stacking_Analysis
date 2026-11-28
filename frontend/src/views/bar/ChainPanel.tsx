@@ -13,6 +13,7 @@ import { openFp } from '../../lib/fpWindows';
 import { L } from '../../lib/labels';
 import { PATTERN_KO } from '../../lib/marks';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
+import { useWinHosted } from '../../lib/winOpt';
 
 type Ask = { of: 'event' | 'grade' | 'segment' | 'index'; layer?: number; metric?: string; k0?: number; k1?: number; index?: string };
 
@@ -128,14 +129,17 @@ function Steps({ r, go, onCam }: { r: ExplainChain; go: (layer: number) => void;
 
 /** ① the cameras' change as arrows at their design places (ξ, η: corners ±1, middle cameras between). */
 function CamMap({ cams, main }: { cams: ChainCam[]; main: string | null }) {
-  const S = 120, pad = 22, half = (S - 2 * pad) / 2;
+  // (6단계 걸음 12 — S6-9 §3: a 2판 window draws the map at 240 px — twice the room, the arrows twice as long, its words
+  // 12 px (drawn, not magnified) · the old frame as it was: 120 px · 8 px)
+  const hosted = useWinHosted();
+  const S = hosted ? 240 : 120, pad = hosted ? 40 : 22, half = (S - 2 * pad) / 2, fs = hosted ? 12 : 8, reach = hosted ? 34 : 18;
   const fallback: [number, number][] = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
   const at = (c: ChainCam, i: number): [number, number] => {
     const [x, y] = c.xi && c.xi[0] != null && c.xi[1] != null ? [c.xi[0], c.xi[1]] : fallback[i] ?? [0, 0];
     return [S / 2 + x * half, S / 2 - y * half];
   };
   const m = Math.max(1e-9, ...cams.map((c) => Math.hypot(c.dx_um ?? 0, c.dy_um ?? 0)));
-  const k = 18 / m;
+  const k = reach / m;
   return (
     <svg width={S} height={S} data-testid="chain-cam-map" data-n={cams.length} role="img" aria-label="카메라 변위 지도">
       <rect x={pad} y={pad} width={S - 2 * pad} height={S - 2 * pad} fill="none" stroke="var(--border)" strokeDasharray="3 2" />
@@ -147,7 +151,7 @@ function CamMap({ cams, main }: { cams: ChainCam[]; main: string | null }) {
           <g key={c.cam}>
             <circle cx={x} cy={y} r={2.5} fill={col} />
             <line x1={x} y1={y} x2={x + dx} y2={y + dy} stroke={col} strokeWidth={2} markerEnd="url(#chain-arrow)" />
-            <text x={x} y={y < S / 2 ? y - 6 : y + 12} fontSize={8} textAnchor="middle" fill={col}>{c.cam}</text>
+            <text x={x} y={y < S / 2 ? y - fs * 0.75 : y + fs * 1.5} fontSize={fs} textAnchor="middle" fill={col}>{c.cam}</text>
           </g>
         );
       })}
