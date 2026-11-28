@@ -125,7 +125,14 @@ export function realServer(o: { base?: string; analyses?: Record<string, Analysi
     let r: Response;
     try { r = await f(base + url, init); } catch (e) { throw new AskError(e instanceof Error ? e.message : String(e), true); }
     if (r.status === 404 && url.startsWith('/q/jobs/')) throw new AskError('no such job', false, true);
-    if (!r.ok) throw new AskError(`${r.status} ${url.split('?')[0]}`, r.status >= 500);
+    if (!r.ok) {
+      // (a refusal says why — the server's `detail` (e.g. 409 '…층이 너무 적어 형상 지수를 계산할 수 없음 — 다른 bar 를 고르세요',
+      // the bar's state, rc8 B21): the window says that, not '409 /bar' — the night scenario walk of 11/28 found the 2판 Bar
+      // windows saying only the code. A server error · no detail: the code and the path as before)
+      let detail: unknown = null;
+      if (r.status < 500) { try { detail = ((await r.clone().json()) as { detail?: unknown })?.detail; } catch { detail = null; } }
+      throw new AskError(typeof detail === 'string' && detail ? detail : `${r.status} ${url.split('?')[0]}`, r.status >= 500);
+    }
     return r;
   };
   return {

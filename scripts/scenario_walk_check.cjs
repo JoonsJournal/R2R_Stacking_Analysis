@@ -19,6 +19,7 @@ const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
 const EXPECTED_4XX = [
   { status: 403, path: /^\/api\/sites\/[^/]+\/catalog/, why: 'the test DB\'s reader account has no SELECT (error 229) — said: "DBA 에게 확인"' },
   { status: 409, path: /^\/api\/bars\//, why: 'a bar too short for the shape indices (17 layers) — said as its state' },
+  { status: 409, path: /^\/api\/bar\?/, why: 'the same bar state asked by the 2판 Bar windows (/bar?uid= — 6단계) — the window says the server\'s reason since 11/29 (baro/server.ts)' },
 ];
 const SKIP = /delete|remove|baro\.hide|load|db\.|dataset\.|export|xlsx|png|video|csv|reset|settings|about|quit|file\.|open\.file|copy|win\.toTab|toLegacy|go\.|help|present|cmd\.start/i;
 

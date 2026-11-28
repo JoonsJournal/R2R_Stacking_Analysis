@@ -16,6 +16,12 @@ describe('the real adapter — failures and stamps', () => {
     await expect(realServer({ fetch: answer(422) as typeof fetch }).ask(q, 'sum', 'w')).rejects.toMatchObject({ retry: false, gone: false });
     await expect(realServer({ fetch: answer(404) as typeof fetch }).job('j1', 'w')).rejects.toMatchObject({ gone: true, retry: false });
   });
+  it("a refusal says the server's reason (detail) · without one, the code and path · a server error as before", async () => {
+    const why = 'Bar22-미완: 층이 너무 적어 형상 지수를 계산할 수 없음 (3층) — 다른 bar 를 고르세요';
+    await expect(realServer({ fetch: answer(409, { detail: why }) as typeof fetch }).ask(q, 'sum', 'w')).rejects.toMatchObject({ message: why, retry: false });
+    await expect(realServer({ fetch: answer(409) as typeof fetch }).ask(q, 'sum', 'w')).rejects.toMatchObject({ message: expect.stringMatching(/^409 \//) });
+    await expect(realServer({ fetch: answer(500, { detail: 'inside' }) as typeof fetch }).ask(q, 'sum', 'w')).rejects.toMatchObject({ message: expect.stringMatching(/^500 \//), retry: true });
+  });
   it('the answer\'s stamp from the headers; the address carries the data set and the rolls', async () => {
     let url = '';
     const f = (async (u: string) => { url = u; return new Response('{"ok":1}', { status: 200, headers: { 'X-Anda-Data': 'v9', 'X-Anda-Boot': 'b7' } }); }) as unknown as typeof fetch;
