@@ -9,10 +9,11 @@ import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { gradeColor, gradeFromDb } from '../../lib/grade';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
+import { useWinHosted } from '../../lib/winOpt';
 import { chipLayout, camsOf } from '../../lib/cameraLines';
 import { L as name, Lshort, Ltip } from '../../lib/labels';
 
-const W = 320, ROW = 18, LABEL = 118;
+const W0 = 320, ROW = 18, LABEL = 118;
 
 export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail; onClose?: () => void; flow?: BarContext['datum'] }) {
   const [layer, setLayer] = useState<number | null>(null);
@@ -214,6 +215,8 @@ function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
 /** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
 function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | null; onFactor: (col: string) => void }) {
   const [open, setOpen] = useState<string[]>([]);
+  // (6단계 걸음 12 — S6-4 §4: a 2판 window gives the values their own column right of the bars — they lay over the bars; rc8's 320 px as it was)
+  const hosted = useWinHosted(), W = hosted ? 560 : W0, VAL = hosted ? 130 : 0;
   const big = (p: number | null) => p != null && Math.abs(p) >= 0.05;
   const groups = (r.groups ?? []).filter((g) => big(g.pct_p)).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0));
   // a: where the row's step starts. An open group's factors walk its step below it; the next group starts at its end.
@@ -236,7 +239,7 @@ function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | nul
   const used = groups.reduce((s, g) => s + Math.max(0, g.pct_p ?? 0), 0);
   const lo = Math.min(r.rate, ...lims.map(([, v]) => v), 100 - used) - 2;
   const hi = 100 + Math.max(0, ...groups.map((g) => -(g.pct_p ?? 0))) + 1;
-  const x = (v: number) => LABEL + ((v - lo) / (hi - lo)) * (W - LABEL - 4);
+  const x = (v: number) => LABEL + ((v - lo) / (hi - lo)) * (W - LABEL - 4 - VAL);
   const H = (rows.length + 2) * ROW + 14;
   const toggle = (k: string) => setOpen((o) => (o.includes(k) ? o.filter((q) => q !== k) : [...o, k]));
   return (

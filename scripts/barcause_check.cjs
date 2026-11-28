@@ -28,6 +28,14 @@ const BASE = process.argv[2];
     const mc = asked.filter((a) => /margin-cause/.test(a.url));
     check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · the waterfall's answer asked of the window's data set (${mc.length} asked · dataset=${ds} · ${[...new Set(mc.map((a) => a.status))]})`,
       /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && mc.length > 0 && mc.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200) && (await body.getByTestId('cause-conclusion').count()) === 1, mc.slice(0, 2));
+    { // 걸음 12 (S6-4 §4): the values in their own column — every '%p' text starts right of every bar
+      const g = await body.getByTestId('cause-waterfall').evaluate((svg) => {
+        const bars = [...svg.querySelectorAll('rect')].map((r) => r.getBoundingClientRect().right);
+        const vals = [...svg.querySelectorAll('text')].filter((t) => /%p$/.test(t.textContent ?? '')).map((t) => t.getBoundingClientRect().left);
+        return { barR: Math.max(...bars), valL: Math.min(...vals), n: vals.length, w: Math.round(svg.getBoundingClientRect().width) };
+      });
+      check(`the waterfall's values right of the bars (bars end ${Math.round(g.barR)} · values start ${Math.round(g.valL)} · ${g.n} values · drawing ${g.w} px)`, g.n > 0 && g.valL > g.barR, g);
+    }
     // a bar whose grade changed: its layer buttons → the group's layer
     await p.locator('.core-win:has([data-testid=barcause-body]) .core-win-head').click();
     for (let k = 0; k < 20 && !(await body.getByTestId('cause-drop').count()); k++) { const u = await body.getAttribute('data-uid'); await p.keyboard.press('PageDown'); await p.waitForFunction((x) => document.querySelector('[data-testid=barcause-body]')?.getAttribute('data-uid') !== x, u, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(1200); }
