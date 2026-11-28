@@ -1,3 +1,7 @@
+받음: REVIEW_S7_4(넷 받음 · core 넘는 것 받음 · NG = (다) · **층 번호를 rc3 에** · 검사 고치기는 '코드 넷' 밖). 한 것(08:12):
+- **점검 요청 — rc3 에 든 층 번호(더미 bar)** `a6969494` · `70d7bbe0`(가지의 af0ecc08 · 7e27e7e7 을 cherry-pick — 충돌 없음) + `a065e1a1`(확인 · 사진 · CHECK_rc3 27). 조건 넷: ① **본 가지의 꼴(롤 → Bar 창)로** datumband_check 여덟 지남 · dummy_layers_check 넷 지남(셋째 서버 '더미 시험' — 다 쓰고 지움) ② 옛 틀 old_spec_map --run 12 spec 272 지남 ③ 단위 564 지남 ④ 켠 판의 사진 `docs/v070_reports/img/G6_dummy_bar_axis_d1920.png` — 층 성분의 축 3 · 25 · 50 · 75 · 100 · 120 · 읽음 줄 '75층' · FP 모두 맨 위 120 · 층 상세 '층 75' · 3D 의 말: **네 창이 같은 번호**. CHECK_rc3: 27 줄(더미 bar 의 다섯 창이 같은 층 번호) · 알려진 것의 층 성분 줄은 지움. 일 22:00 커밋에 들어 밤 시험 101 을 탐. 물음 없음 · U-번호와 부딪치는 줄 없음.
+- rc4 가지(아직 commit 안 함): **NG 의 이름 (다)** — 'Bar 분석 — 이 롤의 bar 45 개로(NG 3)'(단위 + 1 — 빼면 짐 · go_bars_check 가 45 − NG 3 = 탐색기의 42 를 셈) · **가지의 2판 검사를 한 번 돎**(~/r2r_v070/rc4_sweep_1129 — 긴 셋 · 따로 서버 열하나 빼고 87) → 지는 것을 pickBars 도우미로 고침(2-5 앞의 문).
+
 **점검 요청(07:17): 걸음 2-4(앞 반) — Bar 창의 단추 · go_bars_check** `0f620244`(가지 feat/v0.7-rc4) — **검토 앞 코드가 넷**(7e27e7e7 눈금 · 14b45610 2-1 · 883b671c 2-2 · 2-3 · 이것)이라 **여기서 멈추고 기다림**(U-137).
 - 읽을 것: `core/windows/kind.ts`(offer) · `core/app/winState.ts` · `core/app/windows.tsx` · `core/app/FrameApp.tsx`(offerOf) · `baro/kinds.tsx`(BAR_OFFER) · `scripts/go_bars_check.cjs` · `scripts/lib/pickBars.cjs`.
 - **core +11 −6**(시험 빼고 — 걸음 0 의 어림 +10) · 걸음 2 의 합 지금까지 **+63 −24**(2-1 +11 −4 · 2-2 · 2-3 +41 −7 · 2-4 +11 −6 — 뺀 줄은 고친 줄) · 남은 2-6 어림 +12.
