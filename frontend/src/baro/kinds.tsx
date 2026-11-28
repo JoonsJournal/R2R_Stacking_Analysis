@@ -230,8 +230,7 @@ export const KINDS = defineKinds([
     Body: Bar3DBody,
   },
   // 5단계 차례 6 (S5_차례6_걸음0_Datum추세.md · review S5-12 §5): Datum 추세 — as 품질 사슬 · 롤 경향: one model, the rolls
-  // picked (only the model: the period's first roll), the group's condition; its scatter's indexes the window's (Q1). Not
-  // done yet (걸음 15): a build given out opens the old frame's tab (marked); the work's build opens the window.
+  // picked (only the model: the period's first roll), the group's condition; its scatter's indexes the window's (Q1). Done (걸음 15 — rc3).
   {
     id: 'rolldatum', term: 'baro.kind.rolldatum', one: 'baro.kind.rolldatum.one', icon: 'a-datum',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.flow', big: true }], unit: 'baro-unit-roll',
