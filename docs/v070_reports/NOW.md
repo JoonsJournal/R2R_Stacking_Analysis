@@ -1,3 +1,8 @@
+점검 요청: 있음 — **3D ⑨ 더미 머리** `e89a47c` · **S6-9 §4 의 시험 자료 — 이미 있음**. **먼저 볼 파일**: `frontend/src/baro/dummyNote.ts`
+  - 합성 DB 의 `log.BarsData_dummy`(seed_mssql.py · ADDITIONAL_DATUM — 받는 곳 U-133 이 실제로 가르는 길)를 받은 데이터 세트 `f9db440ed9` '더미 시험(U-133)'(bar 18 · 더미 0 ~ 5) → `gen_synthetic --dummy` 는 만들지 않음(물음: 기본 = 이것으로 · CSV 길은 U-133 을 지나지 않음).
+  - **물음**: 2판은 서버의 기본 데이터 세트를 엶(주소의 ?dataset= 안 읽음) · 문의 서버 둘은 큰 것이 기본 → ⑨ 의 브라우저 시험 · 사진은 **더미 데이터 세트만 든 임시 홈으로 셋째 서버**(기본) — 꺼진 카메라 bar(SEQ5 의 FP2 off — 같은 합성 DB 에 있음)도 그 서버에서.
+  - 시험(빼면 짐): 단위 dummyNote · 단위 548. U-번호와 부딪치는 줄: 없음. 검토 전: 3D 옵션 2 · ⑨. 다음: 걸음 7 형상 지수.
+
 점검 요청: 있음 — **걸음 7 3D 의 옵션 2 + 스스로 찾은 것 둘** `3428714`. **먼저 볼 파일**: `frontend/src/baro/barShared.ts`(WIN_FIRST · presetOf) · `frontend/src/baro/barStore.test.ts` 끝(별칭까지)
   - 보기 · 홀짝(묶음) · 흐리게 · 원근 · 카메라 선 · 점선 · 화질 · 바닥 방향(앱). **① 2판 3D 는 첫 불부터 카메라 선이 없었음**(cams 를 안 줌 — 이제 줌 · FP5 · 6 은 아직) **② 닿는 파일 시험이 별칭 뒤 읽기를 못 봄** → 넓혀서 Bar3D 의 셋을 잡아 닫음. 덧: 내 시험의 null = null 통과 한 줄을 고침.
   - 시험(빼면 짐 — 둘 해 봄): bar3d_check 13 · 단위 barStore · 옛 틀 6 / 6 · 68 · 단위 547. U-번호와 부딪치는 줄: 없음. 다음: `gen_synthetic.py --dummy` + 꺼진 카메라 bar(시험 자료) · 걸음 7 형상 지수.
