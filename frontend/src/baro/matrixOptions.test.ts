@@ -15,7 +15,8 @@ describe('the roll matrix — steps 1 ~ 3', () => {
     expect([k.ribbon?.[0].tab, k.ribbon?.[0].big, k.off, k.done, k.toOld]).toEqual(['tab.roll', true, undefined, true, undefined]);
   });
   it('takes the model whole — rolls · bars picked are marks (rc8\'s 둘레 · risk 2) · several models = bands (3-나 걸음 3)', () => {
-    expect([k.takes.unit, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.mixed]).toEqual(['product', 'up', 'whole', ['roll', 'bar'], 1000, 'refuse']); // (3-나: several models = bands)
+    // (7단계 차례 0 걸음 1: an equipment picked → its models as bands — down from an equipment only: baro/levels.test)
+    expect([k.takes.unit, k.takes.fit, k.takes.downFrom, k.takes.part, k.takes.mark, k.takes.max, k.takes.mixed]).toEqual(['product', 'both', ['eq'], 'whole', ['roll', 'bar'], 1000, 'refuse']); // (3-나: several models = bands)
   });
   it('its options by whose: the index and the columns are the group\'s — the cards\' very options', () => {
     expect(MATRIX_OPTIONS).toContain(METRIC);

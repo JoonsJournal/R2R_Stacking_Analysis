@@ -84,7 +84,7 @@ registerTerms({
   'baro.empty.db': 'DB 연결',
   'baro.empty.file': '파일 열기',
   'baro.badge.old': '옛 틀에서 엽니다',
-  'baro.fpchart.unfit': 'FP 차트는 bar 하나씩 — 롤이나 bar 를 고르세요(설비 · 모델은 bar 가 너무 많음)',
+  'baro.fpchart.unfit': 'FP 차트는 bar 하나씩 — bar 를 고르세요',
   'baro.fprun.mixed': '설비 하나 · 제품 모델 하나의 롤만 함께 봅니다 (U-49)',
   'baro.opt.fprun.value': '값 종류',
   'baro.opt.fprun.value.raw': '측정값',
@@ -1004,6 +1004,7 @@ registerTerms({
   'baro.level.why.narrow': '{what} 하나로 좁히세요',
   'baro.level.why.up': '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다',
   'baro.level.why.groups': '묶음을 {n} 개까지로 줄이세요',
+  'baro.level.unfit.bar': 'bar 를 고르세요',
   // 7단계의 분석 열둘 (PRECHECK_7 §5a — 창이 생기기 앞의 자리): 이름 · 한 점 · 안 될 때의 말
   'baro.level.s7.A': '현상 지도', 'baro.level.point.s7.A': '칸 = 설비 × 현상 / 설비 × 모델',
   'baro.level.s7.B': '행 · 열 가름', 'baro.level.point.s7.B': '설비 효과 · 모델 효과 · 칸',

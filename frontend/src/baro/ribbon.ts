@@ -4,15 +4,18 @@
 // own (windows · boards · explorer · detail pane · theme · 발표 보기) are core's; the FP run chart is the first model
 // window's (`open.fprun`). A chart's tool row (value kinds · layers · zoom — R-23) comes with that window.
 import type { Command } from '../core/commands';
+import { sameRef } from '../core/targets/types';
 import { t } from '../core/terms';
 import { createElement } from 'react';
 import { toLegacy, type OldScreen } from './legacy/bridge';
 import { About, Changes } from './panels';
 import type { BaroTree } from './tree';
+import { levelOf, oldRowOff, type OldLevel } from './levels';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
-  & ({ old: OldScreen; params?: Record<string, string> } | { later: string } | { panel: 'changes' | 'about' }
+  // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
+  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel } | { later: string } | { panel: 'changes' | 'about' }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
     | { view: string; off: string });
 
@@ -41,16 +44,16 @@ export const ROWS: Row[] = [
   { id: 'find.goto', term: 'baro.c.find.goto', one: 'baro.c1.find.goto', icon: 'goto', places: [h('core.group.find', false)], later: 'baro.off.u46' },
   { id: 'find.bookmark', term: 'baro.c.find.bookmark', one: 'baro.c1.find.bookmark', icon: 'star', places: [h('core.group.find', false)], later: 'baro.off.u46' },
   // 설비 분석
-  { id: 'eq.timeline', term: 'baro.c.eq.timeline', one: 'baro.c1.eq.timeline', icon: 'a-timeline', places: [e('baro.g.eqview')], old: 'equipment' },
-  { id: 'eq.compare', term: 'baro.c.eq.compare', one: 'baro.c1.eq.compare', icon: 'a-compare', places: [e('baro.g.eqview')], old: 'equipment', params: { view: 'compare' } },
-  { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], old: 'equipment' },
-  { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], old: 'roll' },
+  { id: 'eq.timeline', term: 'baro.c.eq.timeline', one: 'baro.c1.eq.timeline', icon: 'a-timeline', places: [e('baro.g.eqview')], old: 'equipment', level: { of: 'eq' } },
+  { id: 'eq.compare', term: 'baro.c.eq.compare', one: 'baro.c1.eq.compare', icon: 'a-compare', places: [e('baro.g.eqview')], old: 'equipment', params: { view: 'compare' }, level: { of: 'eq' } },
+  { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], old: 'equipment', level: { of: 'eq' } },
+  { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], old: 'roll', level: { of: 'roll', pass: true } },
   // 롤 분석
   // (5단계 차례 7: 층 히트맵 is a kind now — rollheat; its old row is gone)
-  { id: 'roll.side', term: 'baro.c.roll.side', one: 'baro.c1.roll.side', icon: 'llr', places: [r('baro.g.rview', false)], old: 'roll' },
+  { id: 'roll.side', term: 'baro.c.roll.side', one: 'baro.c1.roll.side', icon: 'llr', places: [r('baro.g.rview', false)], old: 'roll', level: { of: 'roll' } },
   // (5단계 차례 7 · 애니메이션 걸음 2: 애니메이션 is a kind now — rollanim; its old row is gone)
-  { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.c1.go.bar', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], old: 'bar' },
-  { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], old: 'cause' },
+  { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.c1.go.bar', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], old: 'bar', level: { of: 'bar', pass: true } },
+  { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], old: 'cause', level: { of: 'cause', pass: true } },
   // Bar 분석
   // (6단계 걸음 3: 3D 보기 is a kind now — bar3d; its old row is gone)
   // (bar.layers → the kind barprof — 6단계 층 성분)
@@ -58,11 +61,11 @@ export const ROWS: Row[] = [
   // (bar.water → the kind barcause — 6단계 요인 폭포)
   // (bar.fp — rc8's floating FP windows → the kind barfpall · the 2판 FP chart window: 6단계 FP 모두)
   // 원인 분석
-  { id: 'cause.verdict', term: 'baro.c.cause.verdict', one: 'baro.c1.cause.verdict', icon: 'a-verdict', places: [h('baro.g.often'), c('baro.g.verdict')], old: 'cause' },
-  { id: 'cause.cand', term: 'baro.c.cause.cand', one: 'baro.c1.cause.cand', icon: 'a-cand', places: [c('baro.g.verdict')], old: 'cause' },
-  { id: 'cause.table', term: 'baro.c.cause.table', one: 'baro.c1.cause.table', icon: 'a-eqroll', places: [c('baro.g.evidence')], old: 'cause' },
-  { id: 'cause.data', term: 'baro.c.cause.data', one: 'baro.c1.cause.data', icon: 'a-data', places: [c('baro.g.evidence')], old: 'cause' },
-  { id: 'cause.copy', term: 'baro.c.cause.copy', one: 'baro.c1.cause.copy', icon: 'copy', places: [c('baro.g.report', false)], old: 'cause' },
+  { id: 'cause.verdict', term: 'baro.c.cause.verdict', one: 'baro.c1.cause.verdict', icon: 'a-verdict', places: [h('baro.g.often'), c('baro.g.verdict')], old: 'cause', level: { of: 'cause' } },
+  { id: 'cause.cand', term: 'baro.c.cause.cand', one: 'baro.c1.cause.cand', icon: 'a-cand', places: [c('baro.g.verdict')], old: 'cause', level: { of: 'cause' } },
+  { id: 'cause.table', term: 'baro.c.cause.table', one: 'baro.c1.cause.table', icon: 'a-eqroll', places: [c('baro.g.evidence')], old: 'cause', level: { of: 'cause' } },
+  { id: 'cause.data', term: 'baro.c.cause.data', one: 'baro.c1.cause.data', icon: 'a-data', places: [c('baro.g.evidence')], old: 'cause', level: { of: 'cause' } },
+  { id: 'cause.copy', term: 'baro.c.cause.copy', one: 'baro.c1.cause.copy', icon: 'copy', places: [c('baro.g.report', false)], old: 'cause', level: { of: 'cause' } },
   // 도구 · 보기 · 도움말
   { id: 'tool.tune', term: 'baro.c.tool.tune', one: 'baro.c1.tool.tune', icon: 'a-tune', places: [o('baro.g.tune')], old: 'data' },
   { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
@@ -95,6 +98,8 @@ export function ribbonCommands(tree: BaroTree): Command[] {
       run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : createElement(About, { root: cx.root ?? null })),
     } : {
       badge: 'baro.badge.old',
+      // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)
+      when: (cx) => oldRowOff(x.level, levelOf(cx.hit && !cx.members.some((m) => sameRef(m, cx.hit)) ? [cx.hit] : cx.members, tree)),
       run: (cx) => { toLegacy({ tree, screen: x.old, root: cx.root ?? null, members: cx.members, params: x.params, say: (s) => cx.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     }),
   }));
