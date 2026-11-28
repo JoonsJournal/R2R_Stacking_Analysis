@@ -98,6 +98,9 @@ export type WindowKind = {
   /** Its own words for a resolve state, instead of the frame's (term keys — e.g. why units from two groups are refused,
    *  in the process's words: U-49). */
   words?: Partial<Record<'over' | 'few' | 'mixed' | 'unfit' | 'otherRoot' | 'gone', string>>;
+  /** A command offered as a button under its refusal words while that command can run (걸음 2-4 — its id · the button's
+   *  name, a term key): the way on from what it does not take. */
+  offer?: { cmd: string; term: string };
   /** More places on the ribbon for its open command, beside the frame's windows group (the analysis tab where the
    *  hand looks for it — review S4-22). */
   ribbon?: RibbonPlace[];

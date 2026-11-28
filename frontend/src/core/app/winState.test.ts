@@ -25,3 +25,20 @@ describe('over what the kind takes (S4-59)', () => {
     expect(stateOf(over(0), () => {}, {}, false)).toMatchObject({ k: 'say', term: 'core.state.over' });
   });
 });
+
+describe('걸음 2-4: what the kind does not take — its offered command as a button under the words, while it can run', () => {
+  const unfit = { units: [], n: { picked: 1, units: 0 }, state: { k: 'unfit', refs: [ref('shelf', 'A')] } } as unknown as Resolved;
+  const offer = { term: 'test.offer', run: () => {} };
+  it('the frame\'s words · the kind\'s own words: the button with both', () => {
+    expect(stateOf(unfit, () => {}, {}, false, offer)).toMatchObject({ k: 'say', term: 'core.state.unfit', action: offer });
+    expect(stateOf(unfit, () => {}, { unfit: 'test.unfit' }, true, offer)).toMatchObject({ k: 'say', term: 'test.unfit', action: offer });
+  });
+  it('the command cannot run now (no offer): the words alone', () => {
+    expect(stateOf(unfit, () => {}, { unfit: 'test.unfit' }, true, null)).not.toHaveProperty('action');
+    expect(stateOf(unfit, () => {})).not.toHaveProperty('action');
+  });
+  it('another state keeps its own button (over: the picked tab) — the offer is for unfit only', () => {
+    expect((stateOf(over(0), () => {}, {}, false, offer) as { action?: { term: string } }).action?.term).toBe('core.detail.picked');
+    expect(stateOf(over(0), () => {}, { over: 'test.over' }, false, offer)).not.toHaveProperty('action');
+  });
+});

@@ -53,6 +53,9 @@ import './terms';
 
 // 7단계 차례 0 걸음 1 (걸음 0 §4 · §10 물음 1): the nine Bar 분석 kinds take a bar picked, nothing above it — no way down from a
 // roll (`fit: 'none'`; leaving out `downFrom` alone would open every bar under an equipment — F3). Bars picked are paged (100).
+/** 걸음 2-4 (review S7-2 §2 ① 2): a Bar window that meets a roll says what it takes — and offers the way down (the 넘기기
+ *  command: the roll's bars become the pick) as a button, while that can run (one roll · 1 ~ 100 bars). */
+const BAR_OFFER = { cmd: 'baro.go.bar', term: 'baro.pass.bars.short' };
 const BAR_TAKES: Takes = { unit: 'bar', way: 'page', fit: 'none', picks: ['bar'], max: 1, over: 'page', order: 'tree', pageMax: 100 };
 
 export const KINDS = defineKinds([
@@ -90,7 +93,7 @@ export const KINDS = defineKinds([
     //  PageUp · PageDown to the next — UI_02 B-21; the camera is an option of the window)
     // (F3 · rc1 field: an equipment's every bar opened and waited forever → down only from a roll; 7단계 차례 0 걸음 1: bars
     //  picked only — BAR_TAKES; at most 100 bars paged)
-    takes: BAR_TAKES,
+    takes: BAR_TAKES, offer: BAR_OFFER,
     words: { unfit: 'baro.fpchart.unfit' }, // (not 'over': paging one bar at a time is that state too)
     options: FPCHART_OPTIONS,
     commands: FPCHART_COMMANDS, // (차례 1 걸음 9 — rc8's tool row's buttons that are not options)
@@ -159,7 +162,7 @@ export const KINDS = defineKinds([
   {
     id: 'barindex', term: 'baro.kind.barindex', one: 'baro.kind.barindex.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.index', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: BARINDEX_OPTIONS, /* (6단계 걸음 7) */ min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
@@ -169,7 +172,7 @@ export const KINDS = defineKinds([
   {
     id: 'barfpall', term: 'baro.kind.barfpall', one: 'baro.kind.barfpall.one', icon: 'a-fp',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.cam', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: FPALL_OPTIONS, min: { w: 480, h: 360 }, // (6단계 걸음 7)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
@@ -179,7 +182,7 @@ export const KINDS = defineKinds([
   {
     id: 'baroverlap', term: 'baro.kind.baroverlap', one: 'baro.kind.baroverlap.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: [], min: { w: 260, h: 300 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
@@ -189,7 +192,7 @@ export const KINDS = defineKinds([
   {
     id: 'barprof', term: 'baro.kind.barprof', one: 'baro.kind.barprof.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: BARPROF_OPTIONS, /* (6단계 걸음 7) */ min: { w: 420, h: 320 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
@@ -199,7 +202,7 @@ export const KINDS = defineKinds([
   {
     id: 'barcause', term: 'baro.kind.barcause', one: 'baro.kind.barcause.one', icon: 'a-water',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.index', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: [], min: { w: 360, h: 300 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
@@ -209,7 +212,7 @@ export const KINDS = defineKinds([
   {
     id: 'barconcl', term: 'baro.kind.barconcl', one: 'baro.kind.barconcl.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.verdict', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: [], min: { w: 320, h: 160 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
@@ -219,7 +222,7 @@ export const KINDS = defineKinds([
   {
     id: 'barlayer', term: 'baro.kind.barlayer', one: 'baro.kind.barlayer.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: BARLAYER_OPTIONS, /* (6단계 걸음 7) */ min: { w: 320, h: 260 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
@@ -230,7 +233,7 @@ export const KINDS = defineKinds([
   {
     id: 'bar3d', term: 'baro.kind.bar3d', one: 'baro.kind.bar3d.one', icon: 'a-3d',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }, { tab: 'tab.home', group: 'baro.g.often', big: true }], unit: 'baro-unit-bar',
-    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' },
+    takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)

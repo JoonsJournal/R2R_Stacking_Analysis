@@ -1,0 +1,15 @@
+// 7단계 차례 0 걸음 2-4: the Bar 분석 windows take bars only (U-142). A check that begins from a roll goes down as a person does —
+// the roll picked, then 리본 › 롤 분석 › 넘기기 › Bar 분석으로 (the roll's bars become the pick; the 3D it opens is closed again
+// unless kept) — and then opens the window it is about.
+/** The roll row already picked → its bars picked. `keep`: leave the 3D window the line opened. Returns the bars' number. */
+async function rollToBars(p, o = {}) {
+  await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(150);
+  const go = p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first();
+  for (let i = 0; i < 100 && (await go.getAttribute('aria-disabled')) === 'true'; i++) await p.waitForTimeout(100); // (the roll's bars being read)
+  await go.click();
+  await p.waitForFunction(() => !!document.querySelector('[data-testid=bar3d-body]'), null, { timeout: 30000 });
+  const n = Number((/\/\s*(\d+)/.exec((await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').first().textContent()) ?? '') ?? [])[1] ?? 1);
+  if (!o.keep) { while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); } }
+  return n;
+}
+module.exports = { rollToBars };

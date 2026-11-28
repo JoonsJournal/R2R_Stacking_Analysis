@@ -93,3 +93,13 @@ describe('the two lines in the ribbon and the menus (baro/ribbon)', () => {
     expect(cmds.filter((c) => c.place?.menu === 'pass').map((c) => c.id).sort()).toEqual(['baro.go.bar', 'baro.go.cause', 'baro.go.roll']);
   });
 });
+
+describe('걸음 2-4: the Bar windows offer the way down under their words', () => {
+  it('the nine Bar kinds: bars only · the 넘기기 command as their button', async () => {
+    const { KINDS } = await import('./kinds');
+    const bars = KINDS.list.filter((k) => k.unit === 'baro-unit-bar');
+    expect(bars.length).toBe(9);
+    expect(bars.every((k) => k.takes.fit === 'none' && k.offer?.cmd === 'baro.go.bar' && k.offer.term === 'baro.pass.bars.short')).toBe(true);
+    expect(KINDS.list.filter((k) => k.unit !== 'baro-unit-bar').every((k) => !k.offer)).toBe(true);
+  });
+});

@@ -18,7 +18,8 @@ import type { Selection } from './selection';
 import type { World } from './world';
 import { runHandler } from './handlers';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+  /** A kind's offered command as a button (걸음 2-4) — null while it cannot run. */ offerOf?: (o: { cmd: string; term: string }) => { term: string; run: () => void } | null;
   /** A window's tool row from the command list (step 11 — that window as the context). */ toolsOf?: (win: string) => Button[];
   /** The window's [?] (step 12): its operations. */ onHelp?: (kind: string) => void;
   /** What each window's body says for its frame (step 11 — kept by the frame: the detail pane reads it too, S4-25). */
@@ -68,7 +69,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
           const r = set ? resolve(set, kind.takes, win.binding, def.tree) : null;
           const state: WinState = empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
-            : stateOf(r, showPicked, kind.words, kind.takes.over === 'page');
+            : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null);
           return (
             <WindowBox key={id} id={id} slot={i} onDragTo={(to) => B.place(id, to)} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
