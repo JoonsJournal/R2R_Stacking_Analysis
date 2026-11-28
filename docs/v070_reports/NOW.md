@@ -1,3 +1,5 @@
+**옛 틀 e2e 전부(11/28 밤 · /tmp/e2ewt @ `4630a693` · R2R_REQUIRE_DB=1)**: **872 지남 · 짐 0 · 건너뜀 8** · 흔들림 0 · 31.6 분(22:00 ~ 22:31) — 6단계에서 바뀐 옛 틀 파일 스물다섯(오늘의 Panels · FpAll · FpChart · ChainPanel · CausePanel · Bar3D · LayerProfiles · layerName · palette · matrixColor 포함) 모두 지남. ② 2판 검사 전부는 도는 중(~/r2r_v070/night_1128 — 아침에).
+
 받음: REVIEW_S6_24(흐리게 rc3 · 마커 — 무관한 일 먼저). 한 것: G6 초안 고침(`2ab46a3` — 창 아홉 표 · 옛 틀 파일 스물다섯 · 걸음 12 18 / 19) · **7단계 차례 0 걸음 0 초안** `2ee54c8b` `docs/v070_reports/S7_차례0_걸음0_메뉴_레벨_거르개.md`(소스 0 줄 · 물음 넷 — 기본과 함께 · G6 뒤 받으면 걸음 1 부터). 22:00 밤 시험 둘이 돎(~/r2r_v070/night_1128). 아침: 밤 결과 → 여는 때 재기 → G6 점검 요청.
 
 받음: REVIEW_S6_23(저녁 점검 · CHECK_rc3 · 오늘 밤 받음 · 물음 ① 받음). 점검 요청: 있음 — **S6-23 §3 ① 매트릭스 '흐리게'의 어둡게(램프의 가운데로)** `43f4dbf` · 사진 `docs/v070_reports/img/B12_rollmatrix_tiltmd_dimdark_d1920.png`(앞 사진 B12_rollmatrix_tiltmd 와 견줌) · 시험(빼면 짐): 단위 matrixDim · 매트릭스 · 카드 검사 아홉 지남 · dark_canvas 지남 · 단위 **554**(지남 · 건너뜀 7 — `8769cc6` 의 commit 글에 '555'라 적은 것은 잘못) . **rc3 에 듦**(G6 앞 · 조건 셋 지남). 오늘 밤 22:00 의 두 시험이 이 커밋을 탐. U-번호와 부딪치는 줄: 없음.
