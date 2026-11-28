@@ -92,6 +92,8 @@ const BASE = process.argv[2];
       check(`kept by the frame — after a reload: 옆 pressed (${kept.face}) · parity ${kept.p}`, kept.face === 'true' && kept.p === 'odd', kept); // (not null = null — review of my own weak door)
       await pick('parity', 'all').catch(() => {}); await pick('preset', 'iso').catch(() => {}); await p.waitForTimeout(800);
     }
+    { const rl = (await body.getByTestId('ruler').first().textContent().catch(() => '')) ?? '';
+      check(`걸음 12 (S6-7 §3): the scale bar says it measures the deviation ("${rl}")`, /µm 편차$/.test(rl.trim()), rl); }
     // PageDown: the next bar of the group
     await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').click(); await p.waitForTimeout(150);
     const t1 = Date.now(); await p.keyboard.press('PageDown');

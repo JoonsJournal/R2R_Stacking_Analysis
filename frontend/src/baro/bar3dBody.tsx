@@ -13,6 +13,10 @@ import { t } from '../core/terms';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { BarHostContext } from '../lib/barHost';
+import { WinOptContext, type WinOptHost } from '../lib/winOpt';
+
+/** (a 2판 window — rc8's part draws as hosted; its options are the host's) */
+const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import { colorValues, qualityColors } from '../lib/colors';
 import type { RangeMode } from '../lib/analysisSettings';
 import { cornerArms } from '../lib/geometry';
@@ -80,9 +84,9 @@ export function Bar3DBody({ resolved, win, view, opt, setOpt }: BodyProps) {
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
-        <BarHostContext.Provider value={host}>
+        <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
           <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
-        </BarHostContext.Provider>
+        </BarHostContext.Provider></WinOptContext.Provider>
       )}
       {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)
         <div className="viewport" data-testid="bar3d-over" style={{ position: 'absolute', inset: 0, height: 'auto', background: 'none', borderRadius: 0, pointerEvents: 'none' }}>{/* (rc8's overlay rules · not its paper — the 3D shows through) */}

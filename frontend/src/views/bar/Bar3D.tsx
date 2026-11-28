@@ -17,6 +17,7 @@ import {
 import type { Pt } from '../../lib/stats';
 import { type AxesMode, useUI } from '../../store';
 import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
+import { useWinHosted } from '../../lib/winOpt';
 import { openFp } from '../../lib/fpWindows';
 import { openFprunForBar } from '../../lib/fprunWindow';
 import { fmtUm, rulerUm } from '../../lib/ruler';
@@ -537,6 +538,7 @@ const Axes = memo(function Axes({ ext, mode }: { ext: [number, number]; mode: Ax
  *  legend and the floor marks in every preset), drawn at the deviation magnification — the display square
  *  is not to scale, the ruler tells how large the deviations are. */
 const Ruler = memo(function Ruler({ ext, widthUm, X, top }: { ext: [number, number]; widthUm: number; X: number; top: number }) {
+  const hosted = useWinHosted();
   const um = rulerUm(X, widthUm);
   const len = (um * X) / 1000; // scene mm
   const z = -ext[1];
@@ -549,7 +551,7 @@ const Ruler = memo(function Ruler({ ext, widthUm, X, top }: { ext: [number, numb
       <Line points={[[x0, y - t, z], [x0, y + t, z]]} color={ink('#3A4250')} lineWidth={2} />
       <Line points={[[x0 + len, y - t, z], [x0 + len, y + t, z]]} color={ink('#3A4250')} lineWidth={2} />
       <Html position={[x0 + len / 2, y + 3 * t, z]} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
-        <span className="ruler-label" data-testid="ruler" data-um={um} data-len-mm={len.toFixed(4)}>{fmtUm(um)}</span>
+        <span className="ruler-label" data-testid="ruler" data-um={um} data-len-mm={len.toFixed(4)}>{fmtUm(um)}{hosted ? ' 편차' : ''}</span>{/* (6단계 걸음 12 — S6-7 §3: a 2판 window says it measures the deviation, drawn × the factor — a tooltip cannot: the label lets the pointer through) */}
       </Html>
     </group>
   );
