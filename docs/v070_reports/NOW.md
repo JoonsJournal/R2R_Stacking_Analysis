@@ -1,3 +1,11 @@
+**점검 요청(07:17): 걸음 2-4(앞 반) — Bar 창의 단추 · go_bars_check** `0f620244`(가지 feat/v0.7-rc4) — **검토 앞 코드가 넷**(7e27e7e7 눈금 · 14b45610 2-1 · 883b671c 2-2 · 2-3 · 이것)이라 **여기서 멈추고 기다림**(U-137).
+- 읽을 것: `core/windows/kind.ts`(offer) · `core/app/winState.ts` · `core/app/windows.tsx` · `core/app/FrameApp.tsx`(offerOf) · `baro/kinds.tsx`(BAR_OFFER) · `scripts/go_bars_check.cjs` · `scripts/lib/pickBars.cjs`.
+- **core +11 −6**(시험 빼고 — 걸음 0 의 어림 +10) · 걸음 2 의 합 지금까지 **+63 −24**(2-1 +11 −4 · 2-2 · 2-3 +41 −7 · 2-4 +11 −6 — 뺀 줄은 고친 줄) · 남은 2-6 어림 +12.
+- 시험: **go_bars_check 아홉 지남 · 짐 0**(가지의 판 · 8057 + 8062 — 내려감 · 탐색기에 보임 · 1 / 45 · PageDown · 올라감 = 처음의 롤 · 창의 말 + 단추 · 단추 → 다시 그림 · 롤 둘 = 꺼짐 + 까닭 · 시작 카드도 꺼짐) · 단위 640 지남 · 건너뜀 7(+ 4 — winState 셋 · Bar 종류 아홉의 offer 하나) · tsc 0. 2-1 ~ 2-3 의 빼면 짐은 앞의 요청에.
+- **물음**(기본과 함께): ① **탐색기의 롤 줄은 'bar 42'(NG 3 을 뺀 수)인데 넘기기는 그 롤 아래의 줄 45 개(NG 포함) 모두를 고름** — 줄의 이름도 '… bar 45 개로'. 안: (가) 그대로(롤 아래 보이는 줄 = 45 · 걸음 0 §2 '탐색기에서 보이는 것 그대로') (나) NG 를 뺀 42 만 (다) 이름에 'bar 45 개(NG 3)'. **기본: (다)** — 수가 어긋나 보이지 않게 · 고르는 것은 (가)와 같음.
+- 아직 안 한 것(받은 뒤): **검사 고치기**(Bar 검사 열하나 · datumband · camoff · dummy3d · bar_tab · field_insecure · open_time 이 pickBars 도우미로 — 지금 그 검사들은 가지에서 롤 → Bar 창이 막혀 짐) · menu_level_check · S7-3 더할 2(📌 고정 창) · 검색(Ctrl K)의 같은 꺼짐 · 2-5(Bar 창 아홉의 메뉴) · 2-6.
+- U-번호와 부딪치는 줄: 없음. 기다리는 동안: 코드 0 줄 — 20:00 저녁 점검 · 22:00 rc3 커밋(본 가지)만.
+
 **점검 요청(07:12): 걸음 2-2 · 2-3 — 메뉴의 묶음 · 넘기기 ▸** `883b671c`(가지 feat/v0.7-rc4)
 - 읽을 것: `baro/pass.ts`(새 — goBars · goRoll) · `baro/ribbon.ts`(go.bar · go.roll 이 2판의 것 · PASS_AT) · `core/app/commands.ts` menuGroups(byTab · pass 묶음) · `core/commands/types.ts`(Place.menu 'pass' · CmdCtx 의 넷) · `core/app/FrameApp.tsx`(ctx 의 넷 · menuHead) · 시험 `baro/pass.test.ts` · `core/app/app.test.ts`.
 - **core +41 −7**(시험 빼고 — commands.ts +24 −4 · types.ts +10 −1 · FrameApp +4 −2 · def.ts +2 · terms +1). 걸음 0 의 어림(2-2 +22 · 2-3 +4 = +26)보다 **+15 많음** — 까닭: 명령이 고름을 바꾸어 넘기려면 틀에 청할 길(CmdCtx 의 pickAll · reveal · open · kinds)이 있어야 했는데 어림에 없었음. 넷 모두 공정 낱말 없음(대상 · 종류 id 뿐). 2-1 과 합 +52 −11 · 남은 2-4(+10) · 2-6(+12) 까지 어림 **+74 쯤**(받은 +62 ~ 66 을 넘음 — **물음 ①**).
