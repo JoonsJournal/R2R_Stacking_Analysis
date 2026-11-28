@@ -59,9 +59,18 @@ const BASE = process.argv[2];
     const f1 = await lines(a);
     check('Q-5: 기능 — a command found by its name (발표 보기)', f1.some((l) => l[0] === 'cmds' && l[1].startsWith('발표 보기')), f1);
     check('Q-18: combobox · listbox · option', (await a.getAttribute('[data-testid=search-input]', 'role')) === 'combobox' && (await a.getAttribute('[data-testid=search-input]', 'aria-expanded')) === 'true' && (await a.locator('[role=listbox]').count()) === 1);
+    // (발표 보기 is off in this build since 29120ca — rc1 field F8 · S5-14d §1: its line is listed with its reason; Enter on it
+    // does nothing. Q-11 is run on a command that is on — 탐색기: Enter hides the explorer, a second time shows it)
     await a.keyboard.press('Enter'); await a.waitForTimeout(200);
-    check('Q-11: Enter on a command runs it (발표 보기 on)', (await a.locator('.core-frame.present').count()) === 1);
+    const offLine = (f1.find((l) => l[1].startsWith('발표 보기')) ?? [])[2];
     await a.keyboard.press('Escape'); await a.waitForTimeout(150);
+    const shown0 = await a.locator('[data-testid=explorer-filter]').count();
+    await typeFind(a, '탐색기'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
+    const shown1 = await a.locator('[data-testid=explorer-filter]').count();
+    await typeFind(a, '탐색기'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
+    const shown2 = await a.locator('[data-testid=explorer-filter]').count();
+    check(`Q-11: Enter on a command runs it (탐색기: ${shown0} → ${shown1} → ${shown2}) · 발표 보기 listed off (${offLine}) and Enter left it off`,
+      shown0 === 1 && shown1 === 0 && shown2 === 1 && offLine === 'true' && (await a.locator('.core-frame.present').count()) === 0, { shown0, shown1, shown2, offLine });
     await typeFind(a, '작업 공간');
     const f2 = await lines(a);
     check('Q-6: a command kept for later (U-46) is not listed', !f2.some((l) => l[1].includes('작업 공간 저장')), f2);

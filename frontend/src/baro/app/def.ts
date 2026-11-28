@@ -64,6 +64,16 @@ function resultSay(tree: BaroTree, refs: TargetRef[]) {
   return null;
 }
 
+/** The start panel's cards (H-5 · H-6): the four analyses — the moved one opens its window, the others the old screen — and
+ *  모니터링 (off). Each names a command that exists (startCards.test). */
+export const START_CARDS = [
+  { cmd: 'open.fprun', icon: 'a-fprun', unit: 'baro-unit-roll' },
+  { cmd: 'baro.eq.timeline', icon: 'a-timeline', unit: 'baro-unit-equipment' },
+  { cmd: 'open.bar3d', icon: 'a-3d', unit: 'baro-unit-bar' }, // (6단계: 9aae508 made the old line 'bar.3d' the kind bar3d — the card named the gone line and the frame dropped it; a build where the kind is not done sends it to the old frame, marked)
+  { cmd: 'baro.cause.verdict', icon: 'a-verdict', unit: 'baro-unit-cause' },
+  { cmd: 'baro.mon', icon: 'a-monitor' },
+];
+
 export function baroApp(): AppDef {
   const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)
   const server = realServer(); // (the one adapter — S4-31)
@@ -121,13 +131,7 @@ export function baroApp(): AppDef {
     searchPlace: 'baro.search.place',
     search: (text, o) => search(tree, text, o),
     // the start panel's cards (H-5 · H-6): the four analyses — the moved one opens its window, the others the old screen
-    start: [
-      { cmd: 'open.fprun', icon: 'a-fprun', unit: 'baro-unit-roll' },
-      { cmd: 'baro.eq.timeline', icon: 'a-timeline', unit: 'baro-unit-equipment' },
-      { cmd: 'baro.bar.3d', icon: 'a-3d', unit: 'baro-unit-bar' },
-      { cmd: 'baro.cause.verdict', icon: 'a-verdict', unit: 'baro-unit-cause' },
-      { cmd: 'baro.mon', icon: 'a-monitor' },
-    ],
+    start: START_CARDS,
     // step 15 (ARCH_07 6.2): a build for the work opens the kinds not done yet (the development server · `?unfinished`);
     // a build given out sends them to the old frame, with the same mark as the ribbon's analyses not moved
     // (S4-65: a build given out never — the address cannot open a window being made; a work build (VITE_R2R_WORK=1 — the
