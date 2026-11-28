@@ -39,8 +39,8 @@ const BASE = process.argv[2];
     const start = a.locator('[data-testid=start] [role=dialog]');
     check('H-1 · H-10: a fresh board — the start panel is up (a dialog named 시작)', (await start.count()) === 1 && (await start.getAttribute('aria-label')) === '시작');
     const cards = await a.locator('[data-card]').evaluateAll((xs) => xs.map((x) => [x.getAttribute('data-card'), x.getAttribute('aria-disabled'), !!x.querySelector('.core-badge')]));
-    check('H-5 · H-6: the cards — the moved one opens its window (no mark), three to the old frame (the mark), 모니터링 off',
-      cards.length === 5 && cards[0][0] === 'open.fprun' && !cards[0][2] && cards.slice(1, 4).every((c) => c[2] && c[1] === null) && cards[4][1] === 'true', cards);
+    check('H-5 · H-6: the cards — the moved two open their windows (no mark: FP 연속 차트 · 3D 보기 — G6 켬), two to the old frame (the mark), 모니터링 off',
+      cards.length === 5 && cards[0][0] === 'open.fprun' && !cards[0][2] && cards[2][0] === 'open.bar3d' && !cards[2][2] && [1, 3].every((i) => cards[i][2] && cards[i][1] === null) && cards[4][1] === 'true', cards);
     check('H-8: the last layouts\' place says there are none yet', (await a.locator('.core-start-recent').textContent()).includes('아직 없습니다'));
     await a.keyboard.press('Escape'); await a.waitForTimeout(150);
     check('H-3: Esc closes it', (await a.locator('[data-testid=start]').count()) === 0);
