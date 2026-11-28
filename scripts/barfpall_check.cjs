@@ -48,6 +48,10 @@ const BASE = process.argv[2];
       check(`kept by the frame — after a reload: 나누기 (${kept.lay}) · 값 종류 "${kept.val}"`, kept.lay === 'split' && /보정값/.test(kept.val), kept);
       await pick('layout', 'overlay').catch(() => {}); await pick('parity', 'all').catch(() => {}); await pick('value', 'rel').catch(() => {}); await p.waitForTimeout(800);
     }
+    { // 6단계 걸음 12 (S6-6 §4 ①): each column's title names its corner (the columns run 1 · 3 · 4 · 2)
+      const titles = await body.getByTestId('fp-all-col').evaluateAll((l) => l.map((c) => c.querySelector('svg text[style*="cursor: pointer"]')?.textContent ?? ''));
+      check(`the column titles name the corner (${titles.join(' / ')})`, titles.length >= 4 && titles.every((x) => /^FP\d · (TL|TR|BL|BR|ML|MR)/.test(x)), titles);
+    }
     // the group's layer from the FP run chart
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
