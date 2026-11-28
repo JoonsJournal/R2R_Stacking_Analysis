@@ -42,16 +42,21 @@ const BASE = `http://r2r.test:${PORT}`;
     let copied = '';
     for (let i = 0; i < 30 && !/복사함|복사하지 못함/.test(copied); i++) { await p.waitForTimeout(200); copied = (/(\d+층 복사함|복사하지 못함[^ ]*)/.exec(await said()) ?? [''])[0]; }
     check(`a point (${point}) — its values copied over plain http ("${copied}")`, !!point && /층 복사함/.test(copied), { point, copied });
-    // the FP 차트 window beside it (the second exemplar) draws its bar
-    await p.click('.core-rbtn[data-cmd="open.fpchart"]');
-    const fc = p.locator('[data-testid=fpchart-body]').first();
-    await fc.locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 }); await p.waitForTimeout(800);
-    check('the FP 차트 window draws its bar', (await fc.locator('[data-testid=fp-chart-y]').count()) === 1, null);
     // [Excel 로] with the FP 연속 차트 in use: the server's job gives the file
     await win.locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.waitForTimeout(150);
     const [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.locator('.core-ribbon [data-cmd="baro.export.xlsx"]').first().click()]);
     check(`[Excel 로] gives the file (${d.suggestedFilename()})`, /\.xlsx$/.test(d.suggestedFilename()), d.suggestedFilename());
+    // the FP 차트 window (the second exemplar) draws its bar — the FP 연속 차트 closed and another roll picked first (the FP 차트
+    // pages at most 100 bars and says so above that — 0a99489e · 11/26: the two rolls are 114; a window opened while
+    // another is in use takes that one's target — U-27)
+    await win.locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(300);
+    await row(4, 2).click(); await p.waitForTimeout(300); // (a third roll — a click inside the picked two only moves the current one: 5단계 3-나)
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.waitForTimeout(150);
+    await p.click('.core-rbtn[data-cmd="open.fpchart"]');
+    const fc = p.locator('[data-testid=fpchart-body]').first();
+    await fc.locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 }); await p.waitForTimeout(800);
+    check('the FP 차트 window draws its bar', (await fc.locator('[data-testid=fp-chart-y]').count()) === 1, null);
     check(`no request failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }

@@ -23,7 +23,8 @@ const BASE = process.argv[2];
     await row(3, 'MODEL-Y').locator('.core-fold').click(); await p.waitForTimeout(500);
     for (const [roll, n] of [['D2', 5], ['D1', 0]]) {
       // the roll's first bar — the FP chart window over it
-      await row(3, 'MODEL-Y').click(); await p.waitForTimeout(200);
+      // (the bar picked straight — a click on a bar inside a picked model only moves the group's current one, the pick
+      //  stays the model and the FP chart takes bars: 5단계 3-나)
       const r = row(4, roll); await r.locator('.core-fold').click(); await p.waitForTimeout(800);
       await p.locator(`[role=treeitem][aria-level="5"]`, { hasText: 'Bar 1' }).first().click(); await p.waitForTimeout(300);
       await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.fpchart"]');
