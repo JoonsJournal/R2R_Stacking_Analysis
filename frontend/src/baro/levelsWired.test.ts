@@ -7,7 +7,7 @@ import { resolve } from '../core/targets';
 import type { TargetRef, TargetSet } from '../core/targets/types';
 import { KINDS } from './kinds';
 import { kindGate, kindRows, levelOf, oldRowOff } from './levels';
-import { R1, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
+import { R1, R2, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
 import { ROWS, ribbonCommands } from './ribbon';
 import type { BaroTree } from './tree';
 import './terms';
@@ -17,21 +17,21 @@ describe('the lines that go to the old frame — their level (baro/ribbon)', () 
   const old = ROWS.filter((r) => 'old' in r);
   it('every line of 설비 분석 · 원인 분석 · 넘기기 has its level; the data lines have none (any level)', () => {
     const leveled = old.filter((r) => 'level' in r && r.level).map((r) => r.id);
-    expect(leveled).toEqual(['eq.timeline', 'eq.compare', 'eq.report', 'go.roll', 'roll.side', 'go.bar', 'go.cause', 'cause.verdict', 'cause.cand', 'cause.table', 'cause.data', 'cause.copy']);
+    expect(leveled).toEqual(['eq.timeline', 'eq.compare', 'eq.report', 'roll.side', 'go.cause', 'cause.verdict', 'cause.cand', 'cause.table', 'cause.data', 'cause.copy']); // (걸음 2-3: go.roll · go.bar are the 2판's own now — baro/pass)
     expect(old.filter((r) => !leveled.includes(r.id)).map((r) => ('old' in r ? r.old : ''))).toEqual(old.filter((r) => !leveled.includes(r.id)).map(() => 'data'));
-    expect(old.filter((r) => r.places.some((p) => p.group === 'baro.g.next')).every((r) => 'level' in r && r.level?.pass)).toBe(true);
+    expect(ROWS.filter((r) => r.places.some((p) => p.group === 'baro.g.next')).every((r) => 'level' in r && r.level?.pass)).toBe(true);
   });
   it('nothing picked: every line on, as before', () => { for (const r of old) expect([r.id, off(r.id, [])]).toEqual([r.id, '']); });
-  it('a roll picked: 설비 분석 only through 넘기기 · 원인 분석 on · Bar 분석으로 off', () => {
+  it('a roll picked: 설비 분석 only through 넘기기 · 원인 분석 on · Bar 분석으로 on (its bars become the pick — 걸음 2-3)', () => {
     expect([off('eq.timeline', [R1]), off('cause.verdict', [R1]), off('go.cause', [R1]), off('go.bar', [R1]), off('go.data', [R1])])
-      .toEqual(['넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다', '', '', 'bar 를 고르세요', '']);
+      .toEqual(['넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다', '', '', '', '']);
   });
   it('a bar picked: 원인 분석 · 롤 분석 through their 넘기기 lines (the way up is on) · 설비 분석 off', () => {
     expect([off('cause.verdict', [bar('b1')]), off('go.cause', [bar('b1')]), off('go.roll', [bar('b1')]), off('eq.report', [bar('b1')])])
       .toEqual(['넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다', '', '', '설비를 고르세요']);
   });
   it('an equipment picked: 설비 · 원인 · 롤 on; a row pressed outside the set is that row alone', () => {
-    expect([off('eq.compare', [eq('EQ1')]), off('cause.cand', [eq('EQ1')]), off('go.roll', [eq('EQ1')]), off('go.bar', [eq('EQ1')])]).toEqual(['', '', '', 'bar 를 고르세요']);
+    expect([off('eq.compare', [eq('EQ1')]), off('cause.cand', [eq('EQ1')]), off('go.roll', [eq('EQ1')]), off('go.bar', [eq('EQ1')])]).toEqual(['', '', '', '롤을 하나 또는 bar 를 고르세요']);
     expect([off('go.bar', [eq('EQ1')], bar('b1')), off('go.bar', [bar('b1'), bar('b2')], bar('b1'))]).toEqual(['', '']);
     expect(oldRowOff(undefined, levelOf([R1], tree))).toBeNull();
   });
@@ -89,5 +89,16 @@ describe('the app gives the frame its gate (baro/app/def)', () => {
     expect(app.gate?.('fprun', c)).toMatchObject({ hide: true });
     expect(app.gate?.('bar3d', c)).toBeNull();
     expect(app.gate?.('fprun', { win: null, members: [] })).toBeNull();
+  });
+});
+
+describe('a mixed pick is said after the menu head (걸음 2-2 — baro/app/def menuHead)', () => {
+  it('rolls and a bar of another roll: read as rolls, said; one kind only: nothing said', async () => {
+    const { raisedLine } = await import('./levels');
+    expect(raisedLine(levelOf([R1, bar('b3')], tree))).toMatch(/섞여/);
+    expect(raisedLine(levelOf([R1, R2], tree))).toBeNull();
+    const { baroApp } = await import('./app/def');
+    expect(typeof baroApp().menuHead).toBe('function');
+    expect(baroApp().menuHead?.({ win: null, members: [] })).toBeNull();
   });
 });

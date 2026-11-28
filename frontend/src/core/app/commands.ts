@@ -151,7 +151,8 @@ export function frameCommands(d: Deps): Command[] {
 /** The quick menu of a pressed row (UI_07 E-60 ~ E-72): the lines in the frame's group order, for the row's kind;
  *  off lines stay with their reason. Running a line goes through `run` (the list is read when it runs). */
 export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run: (id: string, hit?: TargetRef, more?: { place?: string; hits?: TargetRef[] }) => void, place?: string, hits?: TargetRef[],
-  kinds: { get(id: string): { optionsAt?: string[] } | undefined } = { get: () => undefined }, firstKind: (c: CmdCtx) => string = () => ''): MenuLine[][] {
+  kinds: { get(id: string): { optionsAt?: string[]; ribbon?: { tab: string }[] } | undefined } = { get: () => undefined }, firstKind: (c: CmdCtx) => string = () => '',
+  tabs: { id: string; term: string }[] = []): MenuLine[][] {
   // (a place's menu — NOTE_1125 8.5: the lines that name the place, and a target's lines when one is under the pointer)
   const at: CmdCtx = { ...c, hit: ref ?? undefined, place, hits };
   // (a place's menu: the lines that name it · the kind's options where the kind shows them — 12 lines at most; a target's
@@ -163,7 +164,19 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
   const iconOf = (x: Command) => x.icon ?? (x.id === 'open.default' ? cmds.get(`open.${firstKind(at)}`)?.icon : undefined);
   const line = (x: Command): MenuLine => ({ id: x.id, icon: iconOf(x), text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
     off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref ?? undefined, { place, hits }) });
-  return (['open', 'pick', 'edit', 'other'] as const).map((g) => {
+  // (걸음 2-2: the open lines of the other kinds — one line per analysis (a kind's own ribbon tab, named as the tab), the
+  //  kinds under it; a kind with no tab of the app's: under "다른 분석에서 열기 ▸" as before. An analysis with no line: no line.)
+  const byTab = (ls: { x: Command; l: MenuLine }[]): MenuLine[] => {
+    const out: MenuLine[] = [];
+    for (const { x, l } of ls) {
+      const own = kinds.get(x.id.slice(5))?.ribbon?.map((r) => r.tab).find((id) => tabs.some((tb) => tb.id === id)), tab = tabs.find((tb) => tb.id === own); // (its own first tab)
+      const id = tab ? `open.in.${tab.id}` : 'open.other', head = out.find((h) => h.id === id);
+      if (head) head.sub!.push(l); else out.push({ id, text: tab ? t(tab.term) : t('core.menu.openOther'), run: () => {}, sub: [l] });
+    }
+    return out;
+  };
+  const isOpen = (y: Command) => y.scope === 'kind' && y.id.startsWith('open.');
+  return (['open', 'pass', 'pick', 'edit', 'other'] as const).map((g) => {
     const out: MenuLine[] = [];
     for (const x of cmds.all.filter((y) => y.place?.menu === g && shows(y) && (!y.of || y.of === c.kind) && (!y.menuWhenOn || !y.when?.(c)) && !y.hide?.(at))) {
       // review S4-52: the values of one thing under its name — one line with its values beside it
@@ -174,9 +187,16 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
     }
     // (a place's menu: one open line (Enter's — the kind's first window) and the others under "다른 분석에서 열기 ▸")
     if (place && g === 'open' && ref) {
-      const other = cmds.all.filter((y) => y.scope === 'kind' && y.id.startsWith('open.') && y.id !== `open.${firstKind(at)}` && !y.hide?.(at)).map(line);
-      if (other.length) out.splice(1, 0, { id: 'open.other', text: t('core.menu.openOther'), run: () => {}, sub: other });
+      const other = cmds.all.filter((y) => isOpen(y) && y.id !== `open.${firstKind(at)}` && !y.hide?.(at)).map((x) => ({ x, l: line(x) }));
+      byTab(other).forEach((l, i) => out.splice(1 + i, 0, l));
     }
+    // (a target's menu: its open lines — the kind Enter opens stays a line; the others by analysis when there are more than four)
+    if (!place && g === 'open') {
+      const rest = out.filter((l) => l.id !== `open.${firstKind(at)}` && cmds.get(l.id) && isOpen(cmds.get(l.id)!));
+      if (rest.length > 4) { const next = out.filter((l) => !rest.includes(l)).concat(byTab(rest.map((l) => ({ x: cmds.get(l.id)!, l })))); out.length = 0; for (const l of next) out.push(l); }
+    }
+    // (걸음 2-3: the lines that carry what is picked elsewhere — one line, they under it; off ones are not listed)
+    if (g === 'pass' && out.length) { const sub = out.filter((l) => !l.off); out.length = 0; if (sub.length) out.push({ id: 'pass', text: t('core.menu.pass'), run: () => {}, sub }); }
     return out;
   });
 }

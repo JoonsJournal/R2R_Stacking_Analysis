@@ -139,7 +139,9 @@ export function FrameApp({ def }: { def: AppDef }) {
   const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }),
     kind: fkind?.id, opt: (key) => (fkind && W.focused ? optionsOf(W.w, fkind, W.focused)[key] : undefined),
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
-    view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab) });
+    view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab),
+    // (걸음 2-3: a command that carries what is picked to another analysis)
+    pickAll: S.pickAll, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => B.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
   // step 11: a window's own context (its tool row · its quick menu act on that window, not the one in use)
   const ctxOf = (id: string): CmdCtx => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
@@ -221,7 +223,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
-      {menu && <QuickMenu x={menu.x} y={menu.y} head={menu.head ?? (menu.ref ? nameOf(menu.ref) : '')} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind), ...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win)] : []), ...winOptionsLine(menu.win)]} close={closeMenu} />}
+      {menu && <QuickMenu x={menu.x} y={menu.y} head={[menu.head ?? (menu.ref ? nameOf(menu.ref) : ''), def.menuHead?.({ ...(menu.win ? ctxOf(menu.win) : ctx()), hit: menu.ref ?? undefined, hits: menu.refs })].filter(Boolean).join(' · ')} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind, def.tabs), ...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win)] : []), ...winOptionsLine(menu.win)]} close={closeMenu} />}
       <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (

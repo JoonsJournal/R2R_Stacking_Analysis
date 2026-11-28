@@ -50,6 +50,8 @@ export type AppDef = {
   /** The app's say over a kind's open line, before the kind's own resolve (7단계 차례 0 걸음 2-1): off with its reason ·
    *  left out of a quick menu. Null: nothing to say (the resolve decides, as before). */
   gate?(kind: string, c: CmdCtx): { off: Off | null; hide: boolean } | null;
+  /** Words after a quick menu's head for what is picked or pressed (걸음 2-2 — e.g. how a mixed pick is read); null: none. */
+  menuHead?(c: CmdCtx): string | null;
   /** A build for the work: the kinds not done open their windows (marked) — else they go to the old frame (ARCH_07 6.2). */
   unfinished?(): boolean;
   /** The term of the old frame's mark on a command that goes there (the same as the app's own such commands). */

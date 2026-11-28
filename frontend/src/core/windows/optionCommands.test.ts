@@ -76,7 +76,7 @@ describe('a pick\'s values under its name in the quick menu (review S4-52)', asy
   it('one line named for the thing, its values beside it (the one in use marked) · a flag stays one line', () => {
     const cmds = defineCommands(optionCommands(K3));
     const opt: Record<string, unknown> = { m: 'b', f: true };
-    const other = menuGroups(cmds, { win: 'w', members: [], kind: 'mn', opt: (k) => opt[k] }, { root: 'r', kind: 'box', id: 'x' }, () => {})[3];
+    const other = menuGroups(cmds, { win: 'w', members: [], kind: 'mn', opt: (k) => opt[k] }, { root: 'r', kind: 'box', id: 'x' }, () => {})[4];
     expect(other.map((l) => [l.text, l.sub?.map((v) => `${v.text}${v.on ? '*' : ''}`)])).toEqual([['고름표', ['첫째', '둘째*']], ['켬끔', undefined]]);
   });
 });

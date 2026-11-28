@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { defineCommands, offOf, type CmdCtx } from '../commands';
 import { ref } from '../testkit/process';
+import { t } from '../terms';
 import { testApp } from '../testkit/app';
 import { defineKinds } from '../windows/kind';
 import { frameCommands, menuGroups, type Deps } from './commands';
@@ -75,15 +76,46 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     const g = menuGroups(c, c0, ref('item', 'A1'), (x) => ran.push(x));
     const ids = g.map((x) => x.map((l) => l.id));
     expect(ids[0][0]).toMatch(/^open\./);
-    expect(ids[1]).toEqual(['pick.this', 'pick.toggle', 'pick.below', 'pick.clear']);
-    expect(ids[2]).toEqual(['copy.name']);
-    expect(ids[3]).toEqual(['detail.props']);
+    expect(ids[2]).toEqual(['pick.this', 'pick.toggle', 'pick.below', 'pick.clear']);
+    expect(ids[3]).toEqual(['copy.name']);
+    expect(ids[4]).toEqual(['detail.props']);
     const lines = g.flat();
     expect(lines.find((l) => l.id === 'pick.toggle')?.text).toBe('선택에서 빼기');
     expect(lines.find((l) => l.id === 'pick.below')?.off).toBe('아래에 고를 것이 없습니다');
     expect(lines.find((l) => l.id === 'pick.clear')?.off).toBe('선택한 것이 없습니다');
     lines.find((l) => l.id === 'pick.this')!.run();
     expect(ran).toEqual(['pick.this']);
+  });
+  it('걸음 2-2: a target\'s menu — the other kinds\' open lines one line per analysis (the kind\'s own tab, named as the tab), a kind without a tab under 다른 분석에서 열기; four or fewer stay lines', () => {
+    const base = testApp(), k0 = base.kinds.list[0];
+    const mk = (id: string, tab?: string) => ({ ...k0, id, done: true, ribbon: tab ? [{ tab, group: 'test.g', big: true }] : undefined });
+    const kinds = defineKinds([mk('a1', 'tab.a'), mk('a2', 'tab.a'), mk('a3', 'tab.a'), mk('a4', 'tab.a'), mk('a5', 'tab.a'), mk('b1', 'tab.b'), mk('b2', 'tab.b'), mk('loose')]);
+    const tabs = [{ id: 'tab.a', term: 'test.win.tiles' }, { id: 'tab.b', term: 'test.win.table' }];
+    const c = defineCommands(frameCommands(deps({ def: { ...base, kinds, tabs } })));
+    const open = menuGroups(c, c0, ref('box', 'A1'), () => {}, undefined, undefined, kinds, () => 'a1', tabs)[0].filter((l) => l.id.startsWith('open.') && l.id !== 'open.default' && l.id !== 'open.newBoard'); // (the default line — Enter's — stays first, as before)
+    expect(open.map((l) => [l.id, (l.sub ?? []).map((x) => x.id)])).toEqual([
+      ['open.a1', []], ['open.in.tab.a', ['open.a2', 'open.a3', 'open.a4', 'open.a5']], ['open.in.tab.b', ['open.b1', 'open.b2']], ['open.other', ['open.loose']]]);
+    expect([open[1].text, open[3].text]).toEqual([t('test.win.tiles'), '다른 분석에서 열기']); // (named as the tab — its term)
+    // (an analysis whose lines are all left out has no line: tab.b's kinds gated away)
+    const gated = defineCommands(frameCommands(deps({ def: { ...base, kinds, tabs, gate: (k) => (k.startsWith('b') ? { off: 'test.why', hide: true } : null) } })));
+    expect(menuGroups(gated, c0, ref('box', 'A1'), () => {}, undefined, undefined, kinds, () => 'a1', tabs)[0].map((l) => l.id).filter((x) => x.startsWith('open.in.'))).toEqual(['open.in.tab.a']);
+    // (a kind with buttons on two tabs: under its own first tab — not the first in the tabs' order)
+    const two = defineKinds([mk('a1', 'tab.a'), mk('a2', 'tab.a'), mk('a3', 'tab.a'), mk('a4', 'tab.a'), mk('b1', 'tab.b'), { ...mk('b2', 'tab.b'), ribbon: [{ tab: 'tab.b', group: 'test.g', big: true }, { tab: 'tab.a', group: 'test.g', big: true }] }]);
+    const ct = defineCommands(frameCommands(deps({ def: { ...base, kinds: two, tabs } })));
+    expect(menuGroups(ct, c0, ref('box', 'A1'), () => {}, undefined, undefined, two, () => 'a1', tabs)[0].find((l) => l.id === 'open.in.tab.b')?.sub?.map((x) => x.id)).toEqual(['open.b1', 'open.b2']);
+    // (few kinds: as before — plain lines)
+    const few = defineKinds([mk('a1', 'tab.a'), mk('a2', 'tab.a'), mk('b1', 'tab.b')]);
+    const cf = defineCommands(frameCommands(deps({ def: { ...base, kinds: few, tabs } })));
+    expect(menuGroups(cf, c0, ref('box', 'A1'), () => {}, undefined, undefined, few, () => 'a1', tabs)[0].filter((l) => l.id.startsWith('open.') && l.id !== 'open.default' && l.id !== 'open.newBoard').map((l) => l.id)).toEqual(['open.a1', 'open.a2', 'open.b1']);
+  });
+  it('걸음 2-3: the lines that carry the pick elsewhere (menu: pass) — one 넘기기 line after the open lines, they under it; an off one is not listed; none on: no line', () => {
+    const base = testApp();
+    const pass = (id: string, off: string | null) => ({ id, term: 'test.win.tiles', scope: 'app' as const, when: () => off, run: () => {}, place: { menu: 'pass' as const } });
+    const c = defineCommands([...frameCommands(deps({ def: base })), pass('go.a', null), pass('go.b', 'test.why'), pass('go.c', null)]);
+    const g = menuGroups(c, c0, ref('box', 'A1'), () => {});
+    expect(g[1].map((l) => [l.id, l.text, (l.sub ?? []).map((x) => x.id)])).toEqual([['pass', '넘기기', ['go.a', 'go.c']]]);
+    const none = defineCommands([...frameCommands(deps({ def: base })), pass('go.b', 'test.why')]);
+    expect(menuGroups(none, c0, ref('box', 'A1'), () => {})[1]).toEqual([]);
   });
   it('step 15: a kind not done goes to the old frame (marked) in a build given out — opens (marked) in a build for the work · a done kind just opens', () => {
     const base = testApp(), k0 = base.kinds.list[0];
@@ -142,7 +174,7 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     const own = (id: string) => [{ id: `${id}.do`, term: 'core.menu.copy', scope: 'window' as const, needs: 'view' as const, place: { menu: 'other' as const } }];
     const kinds = defineKinds([{ ...k0, id: 'ka', commands: own('ka') }, { ...k0, id: 'kb', commands: own('kb') }]);
     const c = defineCommands(frameCommands(deps({ def: { ...base, kinds } })));
-    const other = (kind?: string) => menuGroups(c, { ...c0, kind }, ref('item', 'A1'), () => {})[3].map((l) => l.id);
+    const other = (kind?: string) => menuGroups(c, { ...c0, kind }, ref('item', 'A1'), () => {})[4].map((l) => l.id);
     expect(other('ka')).toContain('ka.do');
     expect(other('ka')).not.toContain('kb.do');
     expect(other(undefined).filter((x) => /^k[ab]\./.test(x))).toEqual([]);

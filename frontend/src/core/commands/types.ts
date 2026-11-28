@@ -15,7 +15,9 @@ export type Place = {
   /** The window's tool row (step 11): its order, left first (UI_05 3장 — at most ten are drawn). */
   tools?: number;
   /** The quick menu's group: `open` → `pick` → `edit` → `other` (UI_07 E-72 — the frame's order). */
-  menu?: 'open' | 'pick' | 'edit' | 'other';
+  /** `pass`: the lines that carry what is picked to another analysis — one line with them under it, after the open lines
+   *  (7단계 차례 0 걸음 2-3). */
+  menu?: 'open' | 'pass' | 'pick' | 'edit' | 'other';
   /** The places of a window's quick menu this line shows at (a grid's `cell` · `row` · `col` · `region` · `empty`); none:
    *  the menu of a target (as before). */
   at?: string[];
@@ -51,6 +53,13 @@ export type CmdCtx = {
   view?(id: string): boolean;
   /** Whether the window can do a command that needs its drawing now (S4-50 — e.g. a span is chosen). */
   can?(id: string): boolean;
+  /** 걸음 2-3 — a command that carries what is picked elsewhere: make these the set · open a window of a kind (on the
+   *  set) · the kinds of the windows there are now (to open one only when none of its sort is there). */
+  pickAll?(refs: TargetRef[]): void;
+  /** Open a row of the explorer so what is under it shows (the new pick is seen there). */
+  reveal?(ref: TargetRef): void;
+  open?(kind: string): void;
+  kinds?(): string[];
   /** Open the detail pane at a tab (표시 옵션 → its option tab — UI_05 3장 #8). */
   detail?(tab: 'target' | 'picked' | 'result' | 'option'): void;
 };

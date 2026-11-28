@@ -1005,6 +1005,15 @@ registerTerms({
   'baro.level.why.up': '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다',
   'baro.level.why.groups': '묶음을 {n} 개까지로 줄이세요',
   'baro.level.unfit.bar': 'bar 를 고르세요',
+  // 걸음 2-3: 넘기기 — 고름을 바꾸어 다른 분석으로(내려감 · 올라감 — 가는 곳의 이름으로)
+  'baro.pass.bars': 'Bar 분석 — 이 롤의 bar {n} 개로',
+  'baro.pass.bars.one': '고름이 이 롤의 bar 들로 바뀝니다 · 3D 보기로 엽니다 — 다른 창은 Bar 분석 탭에서',
+  'baro.pass.bars.pickOne': '롤을 하나 또는 bar 를 고르세요',
+  'baro.pass.bars.max': 'bar 를 {max} 개까지 고르세요 — 이 롤은 {n} 개',
+  'baro.pass.bars.none': '이 롤에 bar 가 없습니다',
+  'baro.pass.bars.said': '고름을 이 롤의 bar {n} 개로 바꿈',
+  'baro.pass.roll': '롤 분석 — 이 bar 의 롤로',
+  'baro.pass.roll.said': '고름을 그 롤 {n} 개로 바꿈',
   // 7단계의 분석 열둘 (PRECHECK_7 §5a — 창이 생기기 앞의 자리): 이름 · 한 점 · 안 될 때의 말
   'baro.level.s7.A': '현상 지도', 'baro.level.point.s7.A': '칸 = 설비 × 현상 / 설비 × 모델',
   'baro.level.s7.B': '행 · 열 가름', 'baro.level.point.s7.B': '설비 효과 · 모델 효과 · 칸',

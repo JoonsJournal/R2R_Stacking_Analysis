@@ -11,11 +11,14 @@ import { toLegacy, type OldScreen } from './legacy/bridge';
 import { About, Changes } from './panels';
 import type { BaroTree } from './tree';
 import { levelOf, oldRowOff, type OldLevel } from './levels';
+import { goBars, goRoll } from './pass';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
   // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
   & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel } | { later: string } | { panel: 'changes' | 'about' }
+    // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
+    | { go: 'bars' | 'roll'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
     | { view: string; off: string });
 
@@ -47,12 +50,12 @@ export const ROWS: Row[] = [
   { id: 'eq.timeline', term: 'baro.c.eq.timeline', one: 'baro.c1.eq.timeline', icon: 'a-timeline', places: [e('baro.g.eqview')], old: 'equipment', level: { of: 'eq' } },
   { id: 'eq.compare', term: 'baro.c.eq.compare', one: 'baro.c1.eq.compare', icon: 'a-compare', places: [e('baro.g.eqview')], old: 'equipment', params: { view: 'compare' }, level: { of: 'eq' } },
   { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], old: 'equipment', level: { of: 'eq' } },
-  { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], old: 'roll', level: { of: 'roll', pass: true } },
+  { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], go: 'roll', level: { of: 'roll', pass: true } },
   // 롤 분석
   // (5단계 차례 7: 층 히트맵 is a kind now — rollheat; its old row is gone)
   { id: 'roll.side', term: 'baro.c.roll.side', one: 'baro.c1.roll.side', icon: 'llr', places: [r('baro.g.rview', false)], old: 'roll', level: { of: 'roll' } },
   // (5단계 차례 7 · 애니메이션 걸음 2: 애니메이션 is a kind now — rollanim; its old row is gone)
-  { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.c1.go.bar', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], old: 'bar', level: { of: 'bar', pass: true } },
+  { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.pass.bars.one', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], go: 'bars', level: { of: 'bar', pass: true } },
   { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], old: 'cause', level: { of: 'cause', pass: true } },
   // Bar 분석
   // (6단계 걸음 3: 3D 보기 is a kind now — bar3d; its old row is gone)
@@ -89,11 +92,17 @@ export const TABS = [
 ];
 
 /** The rows as commands: to the old screen through the bridge (with the side mark), or kept off (U-46). */
-export function ribbonCommands(tree: BaroTree): Command[] {
+/** The places of a window's quick menu a 넘기기 line shows at (every one a body names — the frame's and the Bar windows'). */
+const PASS_AT = ['empty', 'cell', 'row', 'col', 'region', 'band', 'point', 'span', 'layer', 'factor'];
+export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string | undefined = () => undefined): Command[] {
   return ROWS.map((x): Command => ({
-    id: `baro.${x.id}`, term: x.term, one: x.one, icon: x.icon, scope: 'app', place: { ribbon: x.places, search: true },
+    id: `baro.${x.id}`, term: x.term, one: x.one, icon: x.icon, scope: 'app',
+    // (걸음 2-3: a 넘기기 line is in the quick menus' 넘기기 ▸ too — the frame leaves the off ones out)
+    place: { ribbon: x.places, search: true, ...('level' in x && x.level?.pass ? { menu: 'pass' as const, at: PASS_AT } : {}) },
     ...('later' in x ? { later: x.later, run: () => {} } : 'view' in x ? {
       when: (cx) => (cx.can?.(x.view) ? null : x.off), run: (cx) => { cx.view?.(x.view); },
+    } : 'go' in x ? {
+      ...(x.go === 'bars' ? goBars(tree, unitOf) : goRoll(tree, unitOf)),
     } : 'panel' in x ? {
       run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : createElement(About, { root: cx.root ?? null })),
     } : {
