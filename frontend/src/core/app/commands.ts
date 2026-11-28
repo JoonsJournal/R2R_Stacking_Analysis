@@ -158,7 +158,9 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
   const optsAt = c.kind ? kinds.get(c.kind)?.optionsAt : undefined;
   const shows = (y: Command) => (place ? !!y.place?.at?.includes(place) || (!!y.of && !y.place?.at && (!optsAt || optsAt.includes(place)))
     : !!ref && !y.place?.placeOnly && (!y.targets || y.targets.includes(ref.kind)));
-  const line = (x: Command): MenuLine => ({ id: x.id, text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
+  // (U-142 ①: the default open carries the icon of the kind it opens — that kind's ribbon icon)
+  const iconOf = (x: Command) => x.icon ?? (x.id === 'open.default' ? cmds.get(`open.${firstKind(at)}`)?.icon : undefined);
+  const line = (x: Command): MenuLine => ({ id: x.id, icon: iconOf(x), text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
     off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref ?? undefined, { place, hits }) });
   return (['open', 'pick', 'edit', 'other'] as const).map((g) => {
     const out: MenuLine[] = [];

@@ -208,6 +208,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-menu-line { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 12px; cursor: pointer; outline: none; }
 .core-menu-line:hover, .core-menu-line:focus { background: var(--fill-selected); }
 .core-menu-line.off { color: var(--text-3); cursor: default; }
+.core-menu-icon { flex: 0 0 16px; width: 16px; height: 16px; margin-right: -8px; display: inline-flex; align-items: center; } /* (U-142 ①: the ribbon's icon before the words — its slot kept when none) */
 .core-menu-hint { color: var(--text-2); }
 /* the explorer's run button (UI_07 E-75) */
 .core-run { display: flex; gap: 6px; padding: 6px 8px 0; border-top: 1px solid var(--stroke-1); }

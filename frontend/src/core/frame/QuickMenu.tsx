@@ -4,8 +4,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tip } from './tipProps';
 import { useOnTop } from './onTop';
+import { Icon } from './Icon';
 
-export type MenuLine = { id: string; text: string; hint?: string; off?: string; on?: boolean; run: () => void;
+/** U-142 ① (review S6-13a): a line's icon — the ribbon's own (the same part · the same picture) · none: the slot kept (the words line up). */
+const LineIcon = ({ name }: { name?: string }) => <span className="core-menu-icon" data-icon={name ?? ''} aria-hidden="true">{name ? <Icon name={name} size={16} /> : null}</span>;
+
+export type MenuLine = { id: string; text: string; hint?: string; off?: string; on?: boolean; run: () => void; icon?: string;
   /** The values of one thing under its name (review S4-52): this line opens them beside it (→ · the pointer). */
   sub?: MenuLine[] };
 
@@ -53,7 +57,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
               className={`core-menu-line core-menu-parent t-body${open === l.id ? ' open' : ''}`}
               onMouseEnter={() => setOpen(l.id)} onClick={() => setOpen(open === l.id ? null : l.id)}
               onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpen(l.id); requestAnimationFrame(() => (box.current?.querySelector(`[data-sub="${l.id}"] [role^=menuitem]:not([aria-disabled=true])`) as HTMLElement | null)?.focus()); } }}>
-              <span className="core-grow">{l.text}</span><span className="t-tick core-menu-hint" aria-hidden="true">▸</span>
+              <LineIcon name={l.icon} /><span className="core-grow">{l.text}</span><span className="t-tick core-menu-hint" aria-hidden="true">▸</span>
               {open === l.id && (
                 <div className="core-menu core-submenu" role="menu" aria-label={l.text} data-sub={l.id} style={openAt ? { left: openAt.x, top: Math.max(4, Math.min(openAt.y, window.innerHeight - 4 - 30 * l.sub.length)) } : undefined}
                   onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setOpen(null); (box.current?.querySelector(`[data-cmd="${l.id}"]`) as HTMLElement | null)?.focus(); } }}>
@@ -62,7 +66,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
                       className={`core-menu-line t-body${v.off ? ' off' : ''}`} {...(v.off ? tip({ name: v.text, off: v.off }) : {})}
                       onClick={(e) => { e.stopPropagation(); if (v.off) return; close(); v.run(); }}
                       onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !v.off) { e.preventDefault(); e.stopPropagation(); close(); v.run(); } }}>
-                      <span className="core-menu-mark" aria-hidden="true">{v.on ? '✓' : ''}</span><span className="core-grow">{v.text}</span>
+                      <span className="core-menu-mark" aria-hidden="true">{v.on ? '✓' : ''}</span><LineIcon name={v.icon} /><span className="core-grow">{v.text}</span>
                     </div>
                   ))}
                 </div>
@@ -74,7 +78,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
               onMouseEnter={() => setOpen(null)}
               onClick={() => { if (l.off) return; close(); l.run(); }}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !l.off) { e.preventDefault(); close(); l.run(); } }}>
-              <span className="core-grow">{l.text}</span>
+              <LineIcon name={l.icon} /><span className="core-grow">{l.text}</span>
               {l.hint && <span className="t-tick core-menu-hint">{l.hint}</span>}
             </div>
           )))}
