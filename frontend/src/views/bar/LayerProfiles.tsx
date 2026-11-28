@@ -24,6 +24,7 @@ import { openMenu } from '../../lib/contextMenu';
 import { type Tool } from '../../lib/interaction';
 import { Lko } from '../../lib/labels';
 import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
+import { datumBandName } from '../../lib/layerName';
 import { useWinHosted } from '../../lib/winOpt';
 import { useUI } from '../../store';
 
@@ -278,7 +279,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
         {act && coord === 'abs' && <span className="small muted" data-testid="profile-actual-note">t = {ABS_TITLE} · 쓰는 카메라 평균 · 점선 = 적합(홀짝별 Datum 만큼 평행이동)</span>}
         <span className="small muted" data-testid="profile-ref">{detail.reference.label}</span>
         {!(coord === 'both' && absTrace) && <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>}
-        {hosted && detail.margin && <span className="small muted" data-testid="datum-band-note">회색 띠 = Datum 층 1~20</span>}{/* (6단계 걸음 12 — S6-5 §2 · S6-6 §4 ④: a 2판 window names the band) */}
+        {hosted && detail.margin && <span className="small muted" data-testid="datum-band-note">회색 띠 = {datumBandName(detail.datum?.n, detail.dummy)}</span>}{/* (6단계 걸음 12 — S6-5 §2 · S6-6 §4 ④: a 2판 window names the band) */}
         <span className="small muted" data-testid="profile-datum-note">배율·회전 = {DATUM_ONLY}</span>
       </div>
       <div ref={(el) => { box.current = el; navRef(el); }} className="lp-body" style={{ touchAction: 'none' }} data-testid="lp-body">

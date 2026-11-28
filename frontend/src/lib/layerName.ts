@@ -8,6 +8,10 @@ import { WinHostContext } from './winStore';
 
 /** The number a person reads for internal layer k of a bar with `dummy` dummy layers. */
 export const shownLayer = (k: number, dummy = 0): number => k + (dummy > 0 ? dummy : 0);
+/** The Datum band's name (6단계 걸음 12 — S6-13 §2): its first n product layers as a person reads them ('Datum 층 6~25' on a
+ *  bar with 5 dummies) — no range when n is not known (none is guessed). */
+export const datumBandName = (n: number | null | undefined, dummy = 0): string =>
+  n && n > 0 ? `Datum 층 ${shownLayer(1, dummy)}~${shownLayer(n, dummy)}` : 'Datum 층';
 /** '{k}층' as a person reads it. */
 export const layerName = (k: number, dummy = 0): string => `${shownLayer(k, dummy)}층`;
 

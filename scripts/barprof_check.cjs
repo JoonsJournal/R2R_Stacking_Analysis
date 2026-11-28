@@ -25,7 +25,11 @@ const BASE = process.argv[2];
     const cols = await body.locator('[data-testid^=profile-][data-points]').count();
     check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · ${cols} profile columns`, /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && cols >= 4, cols);
     { const n = await body.getByTestId('datum-band-note').count(); const tx = n ? await body.getByTestId('datum-band-note').first().textContent() : '';
-      check(`걸음 12 (S6-5 §2 · S6-6 §4 ④): the grey band named ("${(tx ?? '').trim()}")`, n === 1 && /Datum 층 1~20/.test(tx ?? ''), n); }
+      // (S6-13 §2: the band's range is the bar's own — its Datum's n layers, in the machine's numbers past its dummies)
+      const bd = await p.evaluate(async ([u, d]) => { const r = await (await fetch(`/api/bar?uid=${encodeURIComponent(u)}&ref=datum&mode=all${d ? `&dataset=${d}` : ''}`)).json(); return { n: r.datum?.n ?? null, dummy: r.dummy ?? 0 }; },
+        [await body.getAttribute('data-uid'), await body.getAttribute('data-ds')]);
+      const want = bd.n ? `Datum 층 ${1 + bd.dummy}~${bd.n + bd.dummy}` : 'Datum 층';
+      check(`걸음 12 (S6-5 §2 · S6-6 §4 ④ · S6-13 §2): the grey band named ("${(tx ?? '').trim()}") — the bar's own (n ${bd.n} · dummies ${bd.dummy} → "${want}")`, n === 1 && (tx ?? '').trim().endsWith(want), { n, bd }); }
     { // 6단계 걸음 7 (S6_걸음0 §2): the coordinates · the moving average — this window's options (rc8 read them from the old store)
       const W = '.core-win:has([data-testid=barprof-body])';
       const absNote = () => body.getByTestId('profile-actual-note').count();
