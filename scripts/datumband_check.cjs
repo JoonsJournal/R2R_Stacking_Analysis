@@ -30,8 +30,11 @@ const BASE = process.argv[2];
         const bd = await p.evaluate(async ([u, d]) => { const r = await (await fetch(`/api/bar?uid=${encodeURIComponent(u)}&ref=datum&mode=all${d ? `&dataset=${d}` : ''}`)).json(); return { n: r.datum?.n ?? null, dummy: r.dummy ?? 0 }; }, [uid, ds]);
         const want = bd.n ? `Datum 층 ${1 + bd.dummy}~${bd.n + bd.dummy}` : 'Datum 층';
         // (rc4 · review S7-1 §2) 층 성분's layer axis in the machine's numbers too: its first tick = 1 + the bar's dummies
-        const ticks = kind === 'barprof' ? (await body.getByTestId('lp-tick').allTextContents()).map(Number) : null;
-        seen.push({ bar: uid?.split('|')[3], dummy: bd.dummy, tx, want, ok: tx.endsWith(want), ticks });
+        const ticks = kind === 'barprof' ? (await body.getByTestId('lp-tick').allTextContents()).map(Number)
+          // (FP 모두: its first column's layer axis — the numbers at its left; the top one = the bar's last layer as the machine counts)
+          : (await body.getByTestId('fp-all-col').first().locator('svg text[text-anchor=end]').allTextContents()).map((x) => Number(x.trim())).filter((x) => Number.isInteger(x)).sort((x, y) => x - y);
+        const last = await p.evaluate(async ([u, d]) => { const r = await (await fetch(`/api/bar?uid=${encodeURIComponent(u)}&ref=datum&mode=all${d ? `&dataset=${d}` : ''}`)).json(); return r.layers.layer_idx[r.layers.layer_idx.length - 1]; }, [uid, ds]);
+        seen.push({ bar: uid?.split('|')[3], dummy: bd.dummy, tx, want, ok: tx.endsWith(want), ticks, last });
         if (seen.some((x) => x.dummy > 0) && seen.some((x) => x.dummy === 0)) break;
         await p.locator(`.core-win:has([data-testid=${kind}-body]) .core-win-head`).click();
         await p.keyboard.press('PageDown');
@@ -40,8 +43,10 @@ const BASE = process.argv[2];
       const d = seen.find((x) => x.dummy > 0);
       check(`${kind}: every band note = the bar's own (${seen.map((x) => `${x.bar} 더미 ${x.dummy} "${x.tx.replace(/^.*= /, '')}"`).join(' · ')})`, seen.length > 0 && seen.every((x) => x.ok), seen);
       check(`${kind}: a bar with dummies met — its band in the machine's numbers (${d ? `${d.bar}: "${d.want}"` : 'none'})`, !!d && d.ok && !/Datum 층 1~/.test(d.tx), d ?? null);
-      if (kind === 'barprof') check(`barprof: the layer axis begins at the bar's first machine number (${seen.map((x) => `${x.bar} 더미 ${x.dummy}: ${x.ticks?.[0]} … ${x.ticks?.[x.ticks.length - 1]}`).join(' · ')})`,
-        seen.length > 0 && seen.every((x) => x.ticks?.length >= 2 && x.ticks[0] === 1 + x.dummy), seen.map((x) => ({ bar: x.bar, dummy: x.dummy, ticks: x.ticks })));
+      if (kind === 'barprof') check(`barprof: the layer axis begins at the bar's first machine number · its middle ticks round as shown (${seen.map((x) => `${x.bar} 더미 ${x.dummy}: ${x.ticks?.join(' · ')}`).join(' · ')})`,
+        seen.length > 0 && seen.every((x) => x.ticks?.length >= 3 && x.ticks[0] === 1 + x.dummy && x.ticks.slice(1, -1).every((v) => v % 5 === 0)), seen.map((x) => ({ bar: x.bar, dummy: x.dummy, ticks: x.ticks })));
+      if (kind === 'barfpall') check(`barfpall: the layer axis in the machine's numbers — its top = the last layer + dummies · the others round (${seen.map((x) => `${x.bar} 더미 ${x.dummy}: ${x.ticks?.join(' · ')}`).join(' · ')})`,
+        seen.length > 0 && seen.every((x) => x.ticks?.length >= 3 && x.ticks[x.ticks.length - 1] === x.last + x.dummy && x.ticks.slice(0, -1).every((v) => v % 5 === 0)), seen.map((x) => ({ bar: x.bar, dummy: x.dummy, last: x.last, ticks: x.ticks })));
       await p.context().close();
     }
     { // (S6-4 §3 ③) 층 상세's title on a bar with dummies: the machine's number, as the conclusion's words — a layer picked in a

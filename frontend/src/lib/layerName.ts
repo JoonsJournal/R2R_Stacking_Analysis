@@ -5,6 +5,7 @@
 // one (S5-5 Q7).
 import { useCallback, useContext } from 'react';
 import { WinHostContext } from './winStore';
+import { useWinHosted } from './winOpt';
 
 /** The number a person reads for internal layer k of a bar with `dummy` dummy layers. */
 export const shownLayer = (k: number, dummy = 0): number => k + (dummy > 0 ? dummy : 0);
@@ -17,6 +18,7 @@ export const layerName = (k: number, dummy = 0): string => `${shownLayer(k, dumm
 
 /** In a 2판 window: the machine's number; in the old frame: k as it is. */
 export function useShownLayer(): (k: number, dummy?: number) => number {
-  const on = useContext(WinHostContext)?.layers;
+  // (the 6단계 Bar windows give their options through WinOptContext and no WinHost: hosted there too — review S7-3 §2, FP 모두)
+  const host = useContext(WinHostContext)?.layers, hosted = useWinHosted(), on = !!host || hosted;
   return useCallback((k: number, dummy = 0) => (on ? shownLayer(k, dummy) : k), [on]);
 }

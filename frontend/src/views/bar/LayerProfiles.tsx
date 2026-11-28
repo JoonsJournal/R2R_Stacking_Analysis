@@ -255,11 +255,14 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   };
   const ticks = useMemo(() => {
     const span = lN - l1, step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => span / s <= Math.max(3, plotH / 60)) ?? 1000;
+    // (review S7-3 §2: the round ticks are chosen in the numbers shown — a 2판 window on a bar with n dummies: 3 · 25 · 50 …,
+    //  not internal 25 · 50 said as 27 · 52; each is kept as its internal number, its place. The old frame: off = 0.)
+    const off = num(0), s1 = l1 + off, sN = lN + off;
     const out = [l1];
-    for (let t = Math.ceil(l1 / step) * step; t < lN; t += step) if (t - l1 > step / 3 && lN - t > step / 3) out.push(t);
+    for (let v = Math.ceil(s1 / step) * step; v < sN; v += step) if (v - s1 > step / 3 && sN - v > step / 3) out.push(v - off);
     out.push(lN);
     return out;
-  }, [l1, lN, plotH]);
+  }, [l1, lN, plotH, num]);
 
   return (
     <div className="lp" data-testid="layer-profiles" data-k-y={k != null && k < n ? (yOf(L.layer_idx[k]) + PROFILE_PLOT_TOP).toFixed(1) : undefined}>

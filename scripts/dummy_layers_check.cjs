@@ -1,6 +1,6 @@
 // U-133 (review S5-12 §3 ①): the 2판 FP chart says a dummy bar's layers in the site's numbers (internal + n — lib/layerName)
 // — on the separate dummy test data (seed_mssql --dummy → a data set loaded from log.BarsData_dummy; it must be the default
-// data set while this runs): its layer axis' labels — a bar with n 5: 25 · 45 … 120 (internal 20 · 40 … + 5, the last the
+// data set while this runs): its layer axis' labels — a bar with n 5: 20 · 40 … 120 (round as shown — S7-3 §2; the last the
 // site's 120); a bar with n 0: 20 · 40 … 120.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/dummy_layers_check.cjs <base url>
 const { chromium } = require('playwright');
@@ -33,8 +33,8 @@ const BASE = process.argv[2];
       // last the site's last layer (TOTAL_LAYER 120 — internal 120 − n)
       const ticks = [...new Set(await win.evaluate((w) => [...w.querySelectorAll('svg text')].map((e) => (e.textContent ?? '').trim()).filter((x) => /^\d{1,3}$/.test(x)).map(Number)))].sort((x, y) => x - y);
       const top = ticks[ticks.length - 1], inner = ticks.slice(0, -1);
-      check(`FP chart · ${roll} Bar 1 (n ${n}): its layer axis ${ticks.join(' · ')} — the site's numbers (each ≡ ${n} mod 20 · the last 120)`,
-        ticks.length >= 4 && top === 120 && inner.every((t) => (t - n) % 20 === 0), ticks);
+      check(`FP chart · ${roll} Bar 1 (n ${n}): its layer axis ${ticks.join(' · ')} — the site's numbers, round as shown (each a multiple of 20 · the last 120)`,
+        ticks.length >= 4 && top === 120 && inner.every((t) => t % 20 === 0), ticks); // (review S7-3 §2: round as shown — 20 · 40 …, not 25 · 45; a bar read without its dummies would end at 115)
       await win.locator('[data-cmd="win.close"]').click().catch(() => {}); await p.waitForTimeout(300);
       await r.locator('.core-fold').click(); await p.waitForTimeout(300);
     }

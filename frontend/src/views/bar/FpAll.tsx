@@ -15,7 +15,7 @@ import { openFp } from '../../lib/fpWindows';
 import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
-import { datumBandName } from '../../lib/layerName';
+import { datumBandName, shownLayer } from '../../lib/layerName';
 import { useWinHosted, useWinOpt } from '../../lib/winOpt';
 import { useWinView } from '../../lib/winView';
 import { useUI } from '../../store';
@@ -23,6 +23,7 @@ import { FpChart, type FpTrack } from './FpChart';
 
 export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP 모두: a 2판 window opens its FP chart window — rc8 its floating one) */ onCam?: (cam: string) => void }) {
   const V = useWinView(); const hosted = useWinHosted();
+  const num = (layer: number) => (hosted ? shownLayer(layer, detail.dummy) : layer); // (review S7-3 §2: a 2판 window says the machine's layer numbers)
   // (6단계 FP 모두: the old store value by value — rc8 took all of it (useUI()), the chosen layer and the setter through the window's host)
   const ui = {
     coord: useBarUI('coord'), selectedLayer: useBarUI('selectedLayer'), sectionMode: useUI((s) => s.sectionMode), layerRange: useUI((s) => s.layerRange),
@@ -104,7 +105,7 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
           ))}
         </span>}
       </ChartTools>
-      {chosen && <div className="row small chart-sel" data-testid="fpall-sel">선택: {chosen[0]}~{chosen[1]}층
+      {chosen && <div className="row small chart-sel" data-testid="fpall-sel">선택: {num(chosen[0])}~{num(chosen[1])}층
         <button type="button" className="btn sm" onClick={() => { onRange(chosen); setChosen(null); }}>3D 범위로</button>
         <button type="button" className="btn sm" onClick={() => setChosen(null)}>해제</button></div>}
       <div className="small muted row" style={{ gap: 8 }}>{Lko(value === 'actual' ? 'value_corrected' : value === 'raw' ? 'value_measured' : 'value_rel')} · 주황 = X·MD, 파랑 = Y·CD · 실선 홀 / 점선 짝{hosted ? <span data-testid="datum-band-note"> · 회색 띠 = {datumBandName(detail.datum?.n, detail.dummy)}</span> : null}{span ? ` · 가로 폭 ${fmt(span, 1)} µm 공통` : ''}
@@ -112,11 +113,11 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
       </div>
       <div className="row" style={{ gap: 0, alignItems: 'flex-start' }}>
         {cols.map((c) => (
-          <FpChart key={c.key} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
+          <FpChart key={c.key} dummy={detail.dummy} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
             parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={null} dashEven
             mark={ui.fpMark} joinAll={ui.fpJoinAll} onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => (onCam ? onCam(c.cam) : openFp(c.cam))}
             tool={tool} setTool={setTool} fit={fit} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
-            info={(i) => `${z[i]}층 · ${c.tracks.map((t, j) => `${t.label} ${fmt(c.raw[j][i] ?? NaN, 2)}`).join(' · ')}`} />
+            info={(i) => `${num(z[i])}층 · ${c.tracks.map((t, j) => `${t.label} ${fmt(c.raw[j][i] ?? NaN, 2)}`).join(' · ')}`} />
         ))}
       </div>
     </div>
