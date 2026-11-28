@@ -1,3 +1,5 @@
+받음: REVIEW_S6_14(U-141 ① ② · U-142 ① · 겹침 층 번호 · G6 초안 받음). 점검 요청: 있음 — **S6-14 §2 둘(어둡게 격자선 · 같은 눈금 끌 때 지움)** `d377b11` · 사진 `docs/v070_reports/img/U141_fprun_grid_dark_1920.png`(다시) · 시험(빼면 짐 — 둘): fprun_grid 8 · fprun_common 7 · 옛 틀 33 / 33 · 360 · 단위 550. U-번호와 부딪치는 줄: 없음. 다음: 걸음 12 나머지(13 줄) → G6(11/29 오전).
+
 점검 요청: 있음 — **걸음 12 여섯째(상면 겹침의 층 번호 누름)** `3f3b351` · 시험(빼면 짐): baroverlap 6 · 옛 틀 1 / 1 · 4 · 단위 550. 걸음 12: 19 줄 가운데 6 됨. U-번호와 부딪치는 줄: 없음. 검토 전 넷(U-141 ① ② · U-142 ① · 이것) — 기다림 12:00 ~(기다리는 동안: G6 표의 초안 — 문서만).
 
 점검 요청: 있음 — **U-142 ① 퀵 메뉴 아이콘(core +12 / −5)** `5c5e80d`. **먼저 볼 파일**: `frontend/src/core/frame/QuickMenu.tsx`(LineIcon) · `frontend/src/core/app/commands.ts`(iconOf — open.default 는 그 종류의 아이콘) · 사진 `docs/v070_reports/img/U142_menu_roll_dark.png` · `U142_menu_cell_light.png`
