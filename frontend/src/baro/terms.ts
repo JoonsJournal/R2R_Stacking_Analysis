@@ -992,7 +992,7 @@ registerTerms({
   'baro.result.barGo': 'Bar 분석 열기',
 }, 'baro');
 
-// 7단계 차례 0 걸음 1 (baro/levels): the level table's words — why a line is off says what to pick, in one
+// 7단계 차례 0 걸음 1 (baro/levels · baro/barMenu): the level table's words — why a line is off says what to pick, in one
 // frame for every analysis (PRECHECK_7 §5a rule 2); the object's word carries its particle.
 registerTerms({
   'baro.level.raised': '섞여 {to} 봄',
@@ -1025,4 +1025,17 @@ registerTerms({
   'baro.level.note.s7.E': 'bar 하나는 요인 폭포(Bar 분석)에서 봅니다',
   'baro.level.note.s7.F': '설비 하나는 설비 요약의 지문 줄에서 봅니다',
   'baro.level.note.s7.H': '기록 1 건 · 앞뒤 롤 3 개 이상씩 — 아니면 판단 불가',
+  // Bar 분석 창 아홉의 퀵 메뉴 (REVIEW_S7_1 §2 가 — 자리: 몸의 빈 곳 · 층 · 요인 · 칸)
+  'baro.barmenu.layer.pick': '이 층을 고름',
+  'baro.barmenu.layer.detail': '층 상세에서 열기',
+  'baro.barmenu.layer.fp': 'FP 차트에서 열기',
+  'baro.barmenu.layer.clear': '층 고름 풀기',
+  'baro.barmenu.factor.focus': '이 요인을 다른 창에서도 봄',
+  'baro.barmenu.factor.prof': '층 성분에서 열기',
+  'baro.barmenu.cell.bar': '이 bar 로 넘김',
+  'baro.barmenu.cell.copy': '값 복사',
+  'baro.barmenu.cell.fp': '이 카메라를 FP 차트에서 열기',
+  'baro.barmenu.bar.open': 'Bar 분석',
+  'baro.barmenu.pass': '넘기기',
+  'baro.barmenu.own': '이 창의 표시',
 }, 'baro');
