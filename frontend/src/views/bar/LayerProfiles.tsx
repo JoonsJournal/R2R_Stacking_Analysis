@@ -24,6 +24,7 @@ import { openMenu } from '../../lib/contextMenu';
 import { type Tool } from '../../lib/interaction';
 import { Lko } from '../../lib/labels';
 import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
+import { useWinHosted } from '../../lib/winOpt';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -75,6 +76,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const k = useBarUI('selectedLayer'); // (6단계 층 성분: the window's host in a 2판 window — the group's layer)
   const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
   const now = useBarNow();
+  const hosted = useWinHosted();
   const set = useBarSet(); // (the moved values to the host · the rest the old store's)
   const selSeg = useBarUI('selSeg'); // (6단계 설명 사슬: the group's in a 2판 window)
   const coord = useBarUI('coord'); // (6단계 걸음 7: the window's option in a 2판 window)
@@ -276,6 +278,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
         {act && coord === 'abs' && <span className="small muted" data-testid="profile-actual-note">t = {ABS_TITLE} · 쓰는 카메라 평균 · 점선 = 적합(홀짝별 Datum 만큼 평행이동)</span>}
         <span className="small muted" data-testid="profile-ref">{detail.reference.label}</span>
         {!(coord === 'both' && absTrace) && <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>}
+        {hosted && detail.margin && <span className="small muted" data-testid="datum-band-note">회색 띠 = Datum 층 1~20</span>}{/* (6단계 걸음 12 — S6-5 §2 · S6-6 §4 ④: a 2판 window names the band) */}
         <span className="small muted" data-testid="profile-datum-note">배율·회전 = {DATUM_ONLY}</span>
       </div>
       <div ref={(el) => { box.current = el; navRef(el); }} className="lp-body" style={{ touchAction: 'none' }} data-testid="lp-body">

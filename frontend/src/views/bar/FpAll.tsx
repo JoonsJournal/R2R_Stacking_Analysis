@@ -103,7 +103,7 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
       {chosen && <div className="row small chart-sel" data-testid="fpall-sel">선택: {chosen[0]}~{chosen[1]}층
         <button type="button" className="btn sm" onClick={() => { onRange(chosen); setChosen(null); }}>3D 범위로</button>
         <button type="button" className="btn sm" onClick={() => setChosen(null)}>해제</button></div>}
-      <div className="small muted row" style={{ gap: 8 }}>{Lko(value === 'actual' ? 'value_corrected' : value === 'raw' ? 'value_measured' : 'value_rel')} · 주황 = X·MD, 파랑 = Y·CD · 실선 홀 / 점선 짝{span ? ` · 가로 폭 ${fmt(span, 1)} µm 공통` : ''}
+      <div className="small muted row" style={{ gap: 8 }}>{Lko(value === 'actual' ? 'value_corrected' : value === 'raw' ? 'value_measured' : 'value_rel')} · 주황 = X·MD, 파랑 = Y·CD · 실선 홀 / 점선 짝{hosted ? <span data-testid="datum-band-note"> · 회색 띠 = Datum 층 1~20</span> : null}{span ? ` · 가로 폭 ${fmt(span, 1)} µm 공통` : ''}
         {value !== 'rel' && <label className="row" style={{ gap: 4 }} title={Ltip('series_centre')}><input type="checkbox" data-testid="fpall-centre" checked={centre} onChange={(e) => setCentre(e.target.checked)} /> {Lko('series_centre')}</label>}</div>
       </div>
       <div className="row" style={{ gap: 0, alignItems: 'flex-start' }}>
