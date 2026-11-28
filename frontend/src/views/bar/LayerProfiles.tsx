@@ -6,7 +6,7 @@
 // Coordinate display (lib/coords): 보정값 draws t_x / t_y as the centre of the used cameras in actual
 // coordinates; 둘 다 lays that over the relative trajectory as a faint line on its own scale.
 import { ink } from '../../lib/theme';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BarSegments, BarDetail } from '../../api';
 import { fmt } from '../../lib/format';
 import { centreActual } from '../../lib/coords';
@@ -24,7 +24,7 @@ import { openMenu } from '../../lib/contextMenu';
 import { type Tool } from '../../lib/interaction';
 import { Lko } from '../../lib/labels';
 import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
-import { datumBandName } from '../../lib/layerName';
+import { datumBandName, shownLayer } from '../../lib/layerName';
 import { useWinHosted } from '../../lib/winOpt';
 import { useUI } from '../../store';
 
@@ -78,6 +78,9 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
   const now = useBarNow();
   const hosted = useWinHosted();
+  // (rc4 · review S7-1 §2: a 2판 window says layers in the machine's numbers — a bar with dummies: internal + n, U-133 — as the
+  //  3D and the layer detail do; the old frame keeps the internal numbers)
+  const num = useCallback((layer: number) => (hosted ? shownLayer(layer, detail.dummy) : layer), [hosted, detail.dummy]);
   const set = useBarSet(); // (the moved values to the host · the rest the old store's)
   const selSeg = useBarUI('selSeg'); // (6단계 설명 사슬: the group's in a 2판 window)
   const coord = useBarUI('coord'); // (6단계 걸음 7: the window's option in a 2판 window)
@@ -169,7 +172,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       const lane = selSeg ? LANES.find((l) => l.metric === selSeg.metric) : null;
       if (!selSeg || !lane?.cols.includes(c.key)) return c;
       const bg = z.map((k, i) => (k >= selSeg.k0 && k <= selSeg.k1 ? SEL_SHADE : c.bg?.[i] ?? null));
-      const edge = [selSeg.k0, selSeg.k1].map((k) => ({ i: Math.max(0, z.indexOf(k)), label: `${k}층` }));
+      const edge = [selSeg.k0, selSeg.k1].map((k) => ({ i: Math.max(0, z.indexOf(k)), label: `${num(k)}층` }));
       return { ...c, bg, marks: [...(c.marks ?? []), ...edge], chosen: true };
     };
     const withSeg = (c: Col, metric: string): Col => {
@@ -188,7 +191,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
         series: [{ v: L.rot, color: ROT.color, kind: 'points' }, ...opt(L.rot, ROT.dark), { v: fitLin(L.rot), color: ROT.dark, kind: 'dash' }] }, 'twist'),
       ...marginCol,
     ].map(chosen);
-  }, [L, n, ma, win, act, coord, absTrace, keep, detail, whatIf, segs, selSeg]);
+  }, [L, n, ma, win, act, coord, absTrace, keep, detail, whatIf, segs, selSeg, num]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -212,13 +215,13 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
     const at = Math.round(u);
     if (range3d) {
       if (at < range3d[0] || at > range3d[1]) { setRange3d(li, null); return true; } // (a range and a click outside it: let go)
-      openMenu({ x, y, head: `${range3d[0]} ~ ${range3d[1]}층`, kind: 'span', name: 'profile', items: [
+      openMenu({ x, y, head: `${num(range3d[0])} ~ ${num(range3d[1])}층`, kind: 'span', name: 'profile', items: [
         { key: 'one', group: 'open', label: '이 층으로', run: () => set({ selectedLayer: nearest(at) }), testid: 'cm-open' },
         { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setRange3d(li, null), testid: 'cm-full' },
         { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => setRange3d(li, null), testid: 'cm-clear' }] });
       return true;
     }
-    openMenu({ x, y, head: `${at}층`, kind: 'point', name: 'profile', items: [
+    openMenu({ x, y, head: `${num(at)}층`, kind: 'point', name: 'profile', items: [
       { key: 'one', group: 'open', label: '이 층으로', run: () => set({ selectedLayer: nearest(at) }), testid: 'cm-open' },
       { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setRange3d(li, null), testid: 'cm-full' }] });
     return true;
@@ -285,12 +288,12 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       <div ref={(el) => { box.current = el; navRef(el); }} className="lp-body" style={{ touchAction: 'none' }} data-testid="lp-body">
         <div className="lp-axis" style={{ width: AXIS_W, paddingTop: HEAD }}>
           <div style={{ position: 'relative', height: plotH }}>
-            {ticks.map((t) => <span key={t} style={{ position: 'absolute', right: 4, top: yOf(t) - 6 }}>{t}</span>)}
+            {ticks.map((t) => <span key={t} style={{ position: 'absolute', right: 4, top: yOf(t) - 6 }} data-testid="lp-tick">{num(t)}</span>)}
           </div>
           <div className="small muted" style={{ textAlign: 'right', paddingRight: 4 }}>층</div>
         </div>
         {cols.map((c) => (
-          <ProfileCol key={c.key} c={c} w={colW} manual={vdom[c.key] ?? null} onDom={(d) => { colDom.current[c.key] = d; }} focused={!!focusCol && (focusCol === c.key || (focusCol === 't' && (c.key === 'tx' || c.key === 'ty')))} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
+          <ProfileCol key={c.key} c={c} w={colW} num={num} manual={vdom[c.key] ?? null} onDom={(d) => { colDom.current[c.key] = d; }} focused={!!focusCol && (focusCol === c.key || (focusCol === 't' && (c.key === 'tx' || c.key === 'ty')))} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
             onLayer={(y, click) => {
               const i = nearest(layerAt(y));
               if (click) set({ selectedLayer: i }); else if (i !== now('hoverLayer')) set({ hoverLayer: i });
@@ -302,7 +305,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   );
 }
 
-function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer, onLeave, focused = false, manual = null, onDom }: {
+function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer, onLeave, focused = false, manual = null, onDom, num = (x) => x }: {
+  num?: (layer: number) => number;
   manual?: [number, number] | null; onDom?: (d: [number, number]) => void; // (RC7 3-3: a value axis set by hand · the one drawn)
   focused?: boolean; c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number; keep: boolean[] | null; ghost: boolean;
   k: number | null; hover: number | null; onLayer: (y: number, click: boolean) => void; onLeave: () => void;
@@ -384,7 +388,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
       ctx.strokeStyle = '#B42318'; ctx.lineWidth = 1; ctx.setLineDash([4, 2]);
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#B42318'; ctx.font = '10px system-ui'; ctx.textAlign = 'right';
-      ctx.fillText(`${L.layer_idx[mk.i]}층 ${mk.label}`, w - 2, y - 2);
+      ctx.fillText(`${num(L.layer_idx[mk.i])}층 ${mk.label}`, w - 2, y - 2);
     }
   }); // data redraw is cheap enough per render (≤ 600 layers × 4 series)
 
@@ -421,7 +425,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
         <b className="lp-title" data-testid="profile-title" title={`${c.title}${c.sub ? ' · Datum 기준' : ''} — ${c.key === 'tx' || c.key === 'ty' ? (c.title.includes('보정값') ? ABS_TITLE : 'Datum 상대값') : DATUM_ONLY}`}>{SHORT[c.key] ?? c.title}</b>
         {c.sub ? <span className="muted small" data-testid="profile-sub" title={DATUM_ONLY}> · Datum</span> : SHORT[c.key] ? null : <span className="muted"> {c.unit}</span>}
         {c.ownNote && <span className="muted small"> · {c.ownNote}</span>}
-        <div className="small" style={{ color: show === k ? '#174A97' : '#1C1F24' }}>{show != null && show < n ? `${L.layer_idx[show]}층 ${c.at(show)}` : ' '}</div>
+        <div className="small" style={{ color: show === k ? '#174A97' : '#1C1F24' }}>{show != null && show < n ? `${num(L.layer_idx[show])}층 ${c.at(show)}` : ' '}</div>
       </div>
       <div style={{ position: 'relative', height: plotH }}
         onPointerMove={(e) => onLayer(e.clientY - e.currentTarget.getBoundingClientRect().top, false)}
