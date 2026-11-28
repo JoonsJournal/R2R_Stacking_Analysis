@@ -42,6 +42,9 @@ const spy = () => { // (every tab: when each window's point note and each chart'
       const p = await ctx.newPage(); p.on('pageerror', (x) => errors.push(`${name}: ${String(x).slice(0, 160)}`));
       await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      // (the tree draws only the rows in view — UI_07 E-26 — and a tab opened on a kept workspace comes back scrolled to its
+      // chosen roll: the top first, or the equipment row is not there)
+      await p.locator('[role=tree]').first().evaluate((t) => { let e = t; while (e && e.scrollHeight <= e.clientHeight) e = e.parentElement; if (e) e.scrollTop = 0; }).catch(() => {}); await p.waitForTimeout(300);
       for (const l of [2, 3]) { const r = p.locator(`[role=treeitem][aria-level="${l}"]`).first(); if ((await r.getAttribute('aria-expanded')) !== 'true') await r.locator('.core-fold').click(); await p.waitForTimeout(300); }
       return p;
     };

@@ -9,6 +9,14 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
+// (the frame shows ten tool buttons, the rest behind '⋯' — core/frame/parts: a command may sit in either; since 5f73d22 the
+// FP run window has eleven and '옵션' is behind '⋯')
+const pressTool = async (p, win, cmd) => {
+  const inRow = win.locator(`.core-win-tools [data-cmd="${cmd}"]`);
+  if (await inRow.count()) { await inRow.first().click(); return 'row'; }
+  await win.locator('.core-win-tools [data-cmd="win.toolsMore"]').first().click(); await p.waitForTimeout(300);
+  await p.locator(`[data-cmd="${cmd}"]:visible`).first().click(); return 'more';
+};
 const BASE = process.argv[2];
 const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27', ROLLS = ['R09701000@20261109T0747', 'R09701001@20261110T1224'];
 const OUT = fs.mkdtempSync('/tmp/fprun_export_');
@@ -46,7 +54,7 @@ const OUT = fs.mkdtempSync('/tmp/fprun_export_');
     if (on1 != null) throw new Error(`[Excel 로] is still off with a window in use (${await xl.getAttribute('data-tip-off')})`);
     // (a fresh job for the leave test — a moving-average count the server has not made a file for; set back to 31 after)
     const maOdd = 5 + 2 * Math.floor(Math.random() * 48);
-    await p.locator('.core-win', { has: w }).first().locator('.core-win-tools [data-cmd="fprun.options"]').click(); await p.waitForTimeout(400);
+    await pressTool(p, p.locator('.core-win', { has: w }).first(), 'fprun.options'); await p.waitForTimeout(400);
     const maIn = p.locator('[data-testid=detail-options] input[data-opt="ma"]'); await maIn.fill(String(maOdd === 31 ? 33 : maOdd)); await maIn.press('Enter'); await p.waitForTimeout(2500);
     // S4-25 (다): [기다리지 않기] in the job list — the file is not given by itself; when made, the list has [받기]
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.waitForTimeout(150);

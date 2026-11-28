@@ -44,6 +44,17 @@ const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27', ROLLS = ['R09701000@20261109T
     await p.click('.core-rbtn[data-cmd="open.fprun"]');
     const nChart = p.locator('[data-testid=fprun-body] [data-testid=fprun-chart]').first();
     await nChart.waitFor({ timeout: 30000 }); await p.waitForTimeout(2500);
+    // (U-141 ② — the Y grid is the 2판 window's own, on at first; the old frame has none → the same choice = off: its line
+    // in the quick menu. Since 95eab3f the comparison failed on the grid lines alone)
+    // (through the detail pane's option tab — a right click on the chart leaves its menu target marked, which the marks canvas
+    // would count)
+    { await p.locator('.core-win:has([data-testid=fprun-body]) .core-win-head').first().click(); await p.waitForTimeout(200);
+      if (!(await p.locator('[data-testid=detail]').count())) { await p.keyboard.press('Control+.'); /* (cmd.detail — the detail pane) */ await p.waitForTimeout(500); }
+      await p.locator('.core-win:has([data-testid=fprun-body]) .core-win-head').first().click(); await p.waitForTimeout(200);
+      await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(300);
+      const g = p.locator('[data-testid=detail-options] input[data-opt="grid"]').first(); if (await g.isChecked()) await g.click();
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-testid=fprun-body] [data-grid-n]')].every((e) => e.getAttribute('data-grid-n') === '0'), null, { timeout: 15000 }).catch(() => {});
+      await p.waitForTimeout(800); }
     // the same canvas width: size the 2판 page by the difference
     let nW = await cw(p, nChart);
     for (let i = 0; i < 3 && nW !== oW; i++) {

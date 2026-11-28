@@ -7,6 +7,14 @@
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_options_check.cjs <base url>
 const { chromium } = require('playwright');
 
+// (the frame shows ten tool buttons, the rest behind '⋯' — core/frame/parts: a command may sit in either; since 5f73d22 the
+// FP run window has eleven and '옵션' is behind '⋯')
+const pressTool = async (p, win, cmd) => {
+  const inRow = win.locator(`.core-win-tools [data-cmd="${cmd}"]`);
+  if (await inRow.count()) { await inRow.first().click(); return 'row'; }
+  await win.locator('.core-win-tools [data-cmd="win.toolsMore"]').first().click(); await p.waitForTimeout(300);
+  await p.locator(`[data-cmd="${cmd}"]:visible`).first().click(); return 'more';
+};
 const BASE = process.argv[2];
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -36,7 +44,7 @@ const BASE = process.argv[2];
     const pl0 = await w(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(pl0.x + pl0.width * 0.5, pl0.y + pl0.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
     const lastLine = await p.locator('[data-testid=quick-menu] .core-menu-group').last().locator('[role=menuitem]').last().getAttribute('data-cmd');
-    if (lastLine === 'win.options') await p.locator('[data-testid=quick-menu] [data-cmd="win.options"]').click(); else { await p.keyboard.press('Escape'); await wf(0).locator('.core-win-tools [data-cmd="fprun.options"]').click(); } // (missing: the check says so; the rest goes on)
+    if (lastLine === 'win.options') await p.locator('[data-testid=quick-menu] [data-cmd="win.options"]').click(); else { await p.keyboard.press('Escape'); await pressTool(p, wf(0), 'fprun.options'); } // (missing: the check says so; the rest goes on)
     await p.waitForTimeout(500);
     const viaMenu = lastLine === 'win.options' ? await p.locator('[data-testid=detail-options]').count() : 0;
     check(`S4-55: the quick menu ends with 표시 옵션… (${lastLine}) — it opens the option tab`, lastLine === 'win.options' && viaMenu === 1, { lastLine, viaMenu });
@@ -45,11 +53,13 @@ const BASE = process.argv[2];
     const res = (await p.locator('[data-testid=detail]').innerText()).replace(/\s+/g, ' ');
     const head0 = (await wf(0).locator('.core-win-line').textContent()) ?? '';
     check(`S4-25 (나): the result tab — 이 창의 결론 = the head's line · then the rest in the old frame`, res.includes('이 창의 결론') && head0.length > 5 && res.includes(head0.slice(0, 12)) && res.includes('옛 틀에서') && !res.includes('창이 없습니다'), res.slice(0, 200));
-    await wf(0).locator('.core-win-tools [data-cmd="fprun.options"]').click(); await p.waitForTimeout(500);
+    await pressTool(p, wf(0), 'fprun.options'); await p.waitForTimeout(500);
     const form = p.locator('[data-testid=detail-options]');
     const scopes = await form.locator('[data-scope]').evaluateAll((e) => e.map((x) => x.dataset.scope));
     const rows = await form.locator('[data-opt-row]').count();
-    check(`[표시 옵션] opens the detail pane's option tab — ${rows} options in ${scopes.join(' · ')}`, rows >= 15 && scopes.join(',') === 'window,kind,app', { rows, scopes });
+    // (5f73d22 — review S5-21a ④ 'not the ribbon tab only': the group's 홀짝 나눔 · 축 have a detail place too → a 'group'
+    // section; 19 → 29 options. This check was not run again then — the 2026-11-28 sweep found it)
+    check(`[표시 옵션] opens the detail pane's option tab — ${rows} options in ${scopes.join(' · ')}`, rows >= 15 && scopes.join(',') === 'window,kind,group,app', { rows, scopes });
     const sum = (i) => w(i).locator('[data-testid=fprun-rowname]').count();
     const s0 = [await sum(0), await sum(1)];
     await form.locator('[data-opt="summary"]').click(); await p.waitForTimeout(800);
