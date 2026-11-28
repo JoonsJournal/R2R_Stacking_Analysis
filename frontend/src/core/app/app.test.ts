@@ -55,6 +55,20 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(d.when?.({ win: null, members: [ref('shelf', 'A')] })).toBeNull();
     expect(d.when?.({ win: null, members: [ref('shelf', 'A'), ref('shelf', 'B')] })).toMatchObject({ term: 'core.state.over' });
   });
+  it('the app\'s gate over a kind\'s open line (7단계 차례 0 걸음 2-1): off with its words everywhere · left out of a quick menu · null = the resolve decides', () => {
+    const app = testApp(), k = app.kinds.list[0].id, k2 = app.kinds.list[1]?.id;
+    const menuIds = (c: ReturnType<typeof defineCommands>) => menuGroups(c, c0, ref('item', 'A1'), () => {}).flat().flatMap((l) => [l.id, ...(l.sub ?? []).map((x) => x.id)]);
+    const free = defineCommands(frameCommands(deps({ def: app })));
+    expect(menuIds(free)).toContain(`open.${k}`);
+    const gated = defineCommands(frameCommands(deps({ def: { ...app, gate: (kind) => (kind === k ? { off: 'test.gate.why', hide: true } : null) }, offFor: () => 'test.resolve.why' })));
+    expect(gated.get(`open.${k}`)!.when?.({ win: null, members: [ref('item', 'A1')] })).toBe('test.gate.why'); // (the ribbon · the search: listed, off — the gate's words before the resolve's)
+    expect(menuIds(gated)).not.toContain(`open.${k}`);
+    // (a place's menu: the other kinds under one line — the gated one is not among them either)
+    const others = (c: ReturnType<typeof defineCommands>) => menuGroups(c, { ...c0, kind: 'grid' }, ref('item', 'A1'), () => {}, 'cell', undefined, undefined, () => 'none').flat().find((l) => l.id === 'open.other')?.sub?.map((x) => x.id) ?? [];
+    expect(others(free)).toContain(`open.${k}`);
+    expect(others(gated)).not.toContain(`open.${k}`);
+    if (k2) { expect(gated.get(`open.${k2}`)!.when?.({ win: null, members: [ref('item', 'A1')] })).toBe('test.resolve.why'); expect(menuIds(gated)).toContain(`open.${k2}`); }
+  });
   it('the menu: groups open → pick → edit → other; the add line names itself by membership; a leaf has nothing below', () => {
     const c = defineCommands(frameCommands(deps({ isMember: (r) => r.id === 'A1' })));
     const ran: string[] = [];

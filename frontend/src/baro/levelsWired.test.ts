@@ -6,7 +6,7 @@ import type { CmdCtx } from '../core/commands/types';
 import { resolve } from '../core/targets';
 import type { TargetRef, TargetSet } from '../core/targets/types';
 import { KINDS } from './kinds';
-import { levelOf, oldRowOff } from './levels';
+import { kindGate, kindRows, levelOf, oldRowOff } from './levels';
 import { R1, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
 import { ROWS, ribbonCommands } from './ribbon';
 import type { BaroTree } from './tree';
@@ -56,5 +56,38 @@ describe('what the kinds take after the table (걸음 0 §4)', () => {
     expect([two.state.k, two.units.length]).toEqual(['ok', 3]);
     expect([state('rollmatrix', [R1]).units.map((u) => u.ref.id), state('rollmatrix', [bar('b3')]).units.map((u) => u.ref.id)]).toEqual([['EQ1|CM01'], ['EQ2|CM01']]);
     expect(state('rollmatrix', [ref('dataset', ROOT)]).state.k).toBe('unfit');
+  });
+});
+
+// 걸음 2-1: the table says over the kinds' open lines (the frame's `gate` — baro/app/def)
+describe('the level table over the open lines (kindGate)', () => {
+  const rows = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
+  const gate = (kind: string, members: TargetRef[]) => { const g = kindGate(rows.get(kind), levelOf(members, tree)); return g ? `${say(g.off)}${g.hide ? ' · hidden' : ''}` : 'as before'; };
+  it('every window kind of 롤 분석 · Bar 분석 has its row', () => {
+    expect(KINDS.list.filter((k) => k.unit === 'baro-unit-roll' || k.unit === 'baro-unit-bar').every((k) => rows.has(k.id))).toBe(true);
+  });
+  it('nothing picked: nothing said (a window opens and says what to pick, as before)', () => {
+    expect([gate('bar3d', []), gate('fprun', []), gate('rollmatrix', [])]).toEqual(['as before', 'as before', 'as before']);
+  });
+  it('a roll: the roll kinds as before · a Bar kind off "bar 를 고르세요" and not in a menu', () => {
+    expect([gate('fprun', [R1]), gate('rollmatrix', [R1]), gate('bar3d', [R1]), gate('fpchart', [R1])]).toEqual(['as before', 'as before', 'bar 를 고르세요 · hidden', 'bar 를 고르세요 · hidden']);
+  });
+  it('a bar: the Bar kinds as before · a roll kind only through 넘기기 (off with those words, not in a menu)', () => {
+    expect([gate('bar3d', [bar('b1')]), gate('fprun', [bar('b1')]), gate('rollmatrix', [bar('b1')])])
+      .toEqual(['as before', '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다 · hidden', '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다 · hidden']);
+  });
+  it('an equipment: of one model — the roll kinds as before; of two — "제품 모델을 고르세요" (the roll matrix takes it whole)', () => {
+    expect([gate('fprun', [eq('EQ2')]), gate('fprun', [eq('EQ1')]), gate('rollmatrix', [eq('EQ1')])]).toEqual(['as before', '제품 모델을 고르세요 · hidden', 'as before']);
+  });
+  it('a kind without a row (the table does not know it): nothing said', () => { expect(kindGate(undefined, levelOf([R1], tree))).toBeNull(); });
+});
+
+describe('the app gives the frame its gate (baro/app/def)', () => {
+  it('a bar picked: a roll kind is off through the gate and left out of menus · a Bar kind is not', async () => {
+    const { baroApp } = await import('./app/def');
+    const app = baroApp(), c = { win: null, members: [ref('bar', 'EQ1|CM01|R1|Bar1|S1')] };
+    expect(app.gate?.('fprun', c)).toMatchObject({ hide: true });
+    expect(app.gate?.('bar3d', c)).toBeNull();
+    expect(app.gate?.('fprun', { win: null, members: [] })).toBeNull();
   });
 });

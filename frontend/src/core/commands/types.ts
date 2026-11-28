@@ -86,6 +86,9 @@ export type Command = {
   /** In a quick menu only while it can run (an offer for a case — F2 ⑤ "나란히 열기" when what is picked is mixed); the
    *  ribbon and the search still list it, off with its reason. */
   menuWhenOn?: boolean;
+  /** Left out of a quick menu now (true) — the ribbon and the search still list it, off with its reason (7단계 차례 0
+   *  걸음 2-1: a line that cannot be had from what is picked is not listed off in a menu). */
+  hide?(c: CmdCtx): boolean;
   /** Its name in words when it depends on what was pressed ("선택에 더하기" / "선택에서 빼기"). */
   label?(c: CmdCtx): string;
   /** Words beside it in a menu when it has no key ("두 번 클릭") — a term key. */

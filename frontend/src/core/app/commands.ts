@@ -93,7 +93,8 @@ export function frameCommands(d: Deps): Command[] {
     ...def.kinds.list.map((k): Command => { const old = !k.done && !!k.toOld && !def.unfinished?.(); return { id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
       label: () => t('core.menu.openIn', { name: t(k.term) }), hint: k.id === first.id ? 'core.key.enter' : undefined,
       ...(k.done || !k.toOld ? {} : { badge: old ? def.oldBadge : 'core.badge.making' }),
-      when: (c) => k.off ?? (old ? null : d.offFor(subject(c), k)), run: (c) => (old ? k.toOld!(c) : openOn(k.id, c)),
+      when: (c) => k.off ?? def.gate?.(k.id, c)?.off ?? (old ? null : d.offFor(subject(c), k)), hide: (c) => !!def.gate?.(k.id, c)?.hide,
+      run: (c) => (old ? k.toOld!(c) : openOn(k.id, c)),
       place: { ribbon: [{ tab: H.tab, group: H.windows, big: true }, ...(k.ribbon ?? [])], menu: 'open', search: true } }; }),
     // F2 ⑤ (rc1 field): what a kind refuses as mixed (its `same` — e.g. two groups above) — one window per part, side by
     // side on a new board, each bound to its part (up to the four slots)
@@ -164,7 +165,7 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
     off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref ?? undefined, { place, hits }) });
   return (['open', 'pick', 'edit', 'other'] as const).map((g) => {
     const out: MenuLine[] = [];
-    for (const x of cmds.all.filter((y) => y.place?.menu === g && shows(y) && (!y.of || y.of === c.kind) && (!y.menuWhenOn || !y.when?.(c)))) {
+    for (const x of cmds.all.filter((y) => y.place?.menu === g && shows(y) && (!y.of || y.of === c.kind) && (!y.menuWhenOn || !y.when?.(c)) && !y.hide?.(at))) {
       // review S4-52: the values of one thing under its name — one line with its values beside it
       if (x.parent) {
         const head = out.find((l) => l.id === x.parent!.id);
@@ -173,7 +174,7 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
     }
     // (a place's menu: one open line (Enter's — the kind's first window) and the others under "다른 분석에서 열기 ▸")
     if (place && g === 'open' && ref) {
-      const other = cmds.all.filter((y) => y.scope === 'kind' && y.id.startsWith('open.') && y.id !== `open.${firstKind(at)}`).map(line);
+      const other = cmds.all.filter((y) => y.scope === 'kind' && y.id.startsWith('open.') && y.id !== `open.${firstKind(at)}` && !y.hide?.(at)).map(line);
       if (other.length) out.splice(1, 0, { id: 'open.other', text: t('core.menu.openOther'), run: () => {}, sub: other });
     }
     return out;

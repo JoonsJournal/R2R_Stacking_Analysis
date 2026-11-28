@@ -9,6 +9,8 @@ import { toLegacy } from '../legacy/bridge';
 import { ribbonCommands, TABS as RIBBON_TABS, unfinishedOf } from '../ribbon';
 import { search } from '../search';
 import { KINDS } from '../kinds';
+import { kindGate, kindRows, levelOf } from '../levels';
+import { sameRef } from '../../core/targets/types';
 import { readDatasets, realServer } from '../server';
 import '../terms';
 import { BaroTree } from '../tree';
@@ -74,6 +76,9 @@ export const START_CARDS = [
   { cmd: 'baro.mon', icon: 'a-monitor' },
 ];
 
+/** The level table's rows of the window kinds there are (baro/levels — by their unit). */
+const LEVEL_ROWS = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
+
 export function baroApp(): AppDef {
   const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)
   const server = realServer(); // (the one adapter — S4-31)
@@ -136,6 +141,9 @@ export function baroApp(): AppDef {
     // a build given out sends them to the old frame, with the same mark as the ribbon's analyses not moved
     // (S4-65: a build given out never — the address cannot open a window being made; a work build (VITE_R2R_WORK=1 — the
     //  gate's) with `?unfinished` only)
+    // 7단계 차례 0 걸음 2-1: the level table (baro/levels) says over every kind's open line — what is picked is the set, or the
+    // row pressed outside it (as the frame's open lines read it)
+    gate: (kind, c) => kindGate(LEVEL_ROWS.get(kind), levelOf(c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members, tree)),
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [

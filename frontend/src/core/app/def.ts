@@ -1,7 +1,7 @@
 // What a process registers to have the frame (review S4-4 · C-17 — another process writes only this): its id and
 // storage shape, its window kinds, its tree (for the resolve and the explorer), its roots, and its own commands.
 // Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
-import type { CommandDef } from '../commands/types';
+import type { CmdCtx, CommandDef, Off } from '../commands/types';
 import type { TreeSource } from '../frame/TreePane';
 import type { Job, Server } from '../results/types';
 import type { Build } from '../sync/types';
@@ -47,6 +47,9 @@ export type AppDef = {
   /** The process's own commands (ARCH_05 6.4) — in the list after the frame's window commands; `place.ribbon` puts
    *  them on a tab (review S4-5 — no hand-made ribbon groups). */
   commands?: CommandDef[];
+  /** The app's say over a kind's open line, before the kind's own resolve (7단계 차례 0 걸음 2-1): off with its reason ·
+   *  left out of a quick menu. Null: nothing to say (the resolve decides, as before). */
+  gate?(kind: string, c: CmdCtx): { off: Off | null; hide: boolean } | null;
   /** A build for the work: the kinds not done open their windows (marked) — else they go to the old frame (ARCH_07 6.2). */
   unfinished?(): boolean;
   /** The term of the old frame's mark on a command that goes there (the same as the app's own such commands). */

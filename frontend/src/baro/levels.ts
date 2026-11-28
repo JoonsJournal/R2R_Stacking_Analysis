@@ -205,6 +205,15 @@ export function cellOf(row: KindRow, p: Picked): Seen {
   return cond ? COND[cond](p) : seen('open');
 }
 
+/** What the table says to a kind's open line (걸음 2-1 — the frame's `gate`): ✕ and ↑ are off with their words and left out
+ *  of a quick menu (↑: its 넘기기 line is the way); ● — and ○ when its condition holds — nothing (the kind's own resolve
+ *  decides, as before). Nothing picked: nothing (a window opens and says what to pick, as before). */
+export function kindGate(row: KindRow | undefined, p: Picked): { off: Off | null; hide: boolean } | null {
+  if (!row || p.empty) return null;
+  const s = cellOf(row, p);
+  return s.cell === 'open' ? null : { off: s.why, hide: true };
+}
+
 // ── the lines that go to the old frame (baro/ribbon ROWS — `old`) ─────────────────────────────────────────────────
 /** An old-frame line's level: the analysis it is (`pass`: a 넘기기 line — it is the way up, so ↑ is on too). None: any level. */
 export type OldLevel = { of: Analysis; pass?: true };
