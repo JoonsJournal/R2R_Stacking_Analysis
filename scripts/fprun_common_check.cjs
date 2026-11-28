@@ -49,6 +49,14 @@ const BASE = process.argv[2];
     await p.waitForTimeout(1200);
     const r3 = await rows();
     check(`[값 맞춤] → the first common width again (${wid(r3[0]).toFixed(2)} vs ${wid(r0[0]).toFixed(2)})`, r3.every((r) => same(wid(r), wid(r0[0]))), r3);
+    { // review S6-14 §2 ②: zoomed, then 같은 눈금 off and on again → the first common scale (not the old zoom)
+      const bz = await fp.locator('[data-testid=fprun-chart]').nth(0).boundingBox();
+      await p.mouse.move(bz.x + bz.width / 2, bz.y + bz.height * 0.3); await p.keyboard.down('Shift'); await p.mouse.wheel(0, -120); await p.mouse.wheel(0, -120); await p.keyboard.up('Shift'); await p.waitForTimeout(800);
+      const zoomed = await rows();
+      await setOpt('common', false); await setOpt('common', true);
+      const back = await rows();
+      check(`zoomed (${wid(zoomed[0]).toFixed(2)}) → 같은 눈금 off · on → the first width again (${wid(back[0]).toFixed(2)} = ${wid(r0[0]).toFixed(2)})`, !same(wid(zoomed[0]), wid(r0[0])) && back.every((r) => same(wid(r), wid(r0[0]))), { zoomed: zoomed.map(wid), back: back.map(wid) });
+    }
     // 같은 눈금 off → a row's zoom makes that row 수동
     await setOpt('common', false);
     const b0 = await fp.locator('[data-testid=fprun-chart]').nth(0).boundingBox();

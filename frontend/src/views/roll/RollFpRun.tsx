@@ -10,7 +10,7 @@
 // whole run; Esc lets go. The handle under the charts sets the height; 2열 (≥ 1600 px) = X left, Y right; the summary
 // rows: slope · Datum (against the run's median) · spread.
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
-import { ink } from '../../lib/theme';
+import { ink, theme } from '../../lib/theme';
 import { usePaint } from '../../lib/chartPaint';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, currentDataset, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
@@ -168,6 +168,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const commonZoomOf = (k: string) => (f: number, shift: number) => {
     const n = { ...vref.current }, k0 = n.__k?.[0] ?? 1; n.__k = [Math.max(0.02, Math.min(50, k0 * f)), 0]; n[`__s|${k}`] = [shift, 0]; vref.current = n; setVaxes(n);
   };
+  // (review S6-14 §2 ②: 같은 눈금 turned off → its scale and the rows' shifts go — on again = the first common scale)
+  const commonWas = useRef(common);
+  useEffect(() => {
+    if (commonWas.current && !common) { const n = Object.fromEntries(Object.entries(vref.current).filter(([k]) => k !== '__k' && !k.startsWith('__s|'))); if (Object.keys(n).length !== Object.keys(vref.current).length) { vref.current = n; setVaxes(n); } }
+    commonWas.current = common;
+  }, [common]); // eslint-disable-line react-hooks/exhaustive-deps
   const commonPanOf = (k: string) => (du: number) => { const n = { ...vref.current }; n[`__s|${k}`] = [(n[`__s|${k}`]?.[0] ?? 0) + du, 0]; vref.current = n; setVaxes(n); };
   const [fit, setFit] = useState(0); // [값 맞춤]: a bump sets every chart's value zoom back to its values
   const [twoCol, setTwoCol] = useWinOpt('roll', 'fprun.two', false);
@@ -1313,13 +1319,14 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
     { // U-141 ②: the grid under the values — faint lines · the value at the right end (a label too close to the last one left out)
       const g = gridLines(lo, hi, grid);
-      ctx.strokeStyle = pc('chart-mark-muted', ink('rgba(91,100,112,0.22)')); ctx.lineWidth = 1; ctx.globalAlpha = 0.5;
+      const ga = theme() === 'dark' ? 0.8 : 0.5; // (review S6-14 §2 ①: on the dark paper the faint line must still be counted along)
+      ctx.strokeStyle = pc('chart-mark-muted', ink('rgba(91,100,112,0.22)')); ctx.lineWidth = 1; ctx.globalAlpha = ga;
       let lastY = -1e9;
       for (const v of g.vals) { const y = Math.round(ys(v)) + 0.5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
       ctx.globalAlpha = 1; ctx.font = pf('tick', '12px system-ui'); ctx.fillStyle = pc('chart-tick', ink('#5B6470')); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       for (const v of g.vals) { const y = ys(v); if (Math.abs(y - lastY) < 14 || y < 7 || y > H - 7) continue; ctx.fillText(fmt(v, g.step < 1 ? 1 : 0), W - 3, y); lastY = y; }
       ctx.textAlign = 'left';
-      c.dataset.gridStep = String(g.step); c.dataset.gridN = String(g.vals.length);
+      c.dataset.gridStep = String(g.step); c.dataset.gridN = String(g.vals.length); c.dataset.gridAlpha = String(ga);
     }
     const drawn = { lineRuns: { odd: 0, even: 0, all: 0 }, linePts: { odd: 0, even: 0, all: 0 }, linePar: new Set<string>(), maPts: 0, bars: new Set<number>() }; // (marks for the checks, 10.1 조작 9 · 15 ~ 17)
     // NG bars faint, separators; a roll boundary thick with the roll's order and code (fix 8)
