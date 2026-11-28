@@ -26,6 +26,7 @@ import { BarConclBody } from './barConclBody';
 import { BarFpAllBody } from './barFpAllBody';
 import { FPALL_OPTIONS } from './fpallOptions';
 import { BarIndexBody } from './barIndexBody';
+import { BARINDEX_OPTIONS } from './barindexOptions';
 import { BarOverlapBody } from './barOverlapBody';
 import { BarProfBody } from './barProfBody';
 import { BARPROF_OPTIONS } from './barprofOptions';
@@ -153,7 +154,7 @@ export const KINDS = defineKinds([
     id: 'barindex', term: 'baro.kind.barindex', one: 'baro.kind.barindex.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.index', big: true }], unit: 'baro-unit-bar',
     takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree', downFrom: ['roll'], pageMax: 100 },
-    options: [], min: { w: 360, h: 240 },
+    options: BARINDEX_OPTIONS, /* (6단계 걸음 7) */ min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: BarIndexBody,
   },

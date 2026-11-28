@@ -11,6 +11,7 @@ import { t } from '../core/terms';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { baroTree } from './treeRef';
+import { INDEX_GROUP, inGroup } from './barindexOptions';
 
 type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z_mad: number | null; pct: number | null };
 type Norm = { uid: string; equip_id: string; product: string; min_group: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | 'dummy_mixed' | null; indices: NormIndex[] };
@@ -25,7 +26,8 @@ const zText = (z: number | null) => (z == null ? '—' : z >= 100 ? '≫ +100' :
 /** The colour of a distance from the usual: below (chart-neg) · above (chart-pos), stronger as it goes — 4 MADs full. */
 const wash = (z: number | null) => (z == null ? undefined : `color-mix(in srgb, var(--${z < 0 ? 'chart-neg' : 'chart-pos'}) ${Math.round(Math.min(1, Math.abs(z) / 4) * 55)}%, transparent)`);
 
-export function BarIndexBody({ resolved, win }: BodyProps) {
+export function BarIndexBody({ resolved, win, opt }: BodyProps) {
+  const g = (opt.cols as string) ?? 'all'; // (걸음 7: the group of columns shown — the window's option)
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
   const target = ref?.kind === 'bar' ? `ok|whole|${keyOf(ref)}[]` : '';
@@ -39,10 +41,10 @@ export function BarIndexBody({ resolved, win }: BodyProps) {
   const d = (r.cell?.state === 'ready' ? r.cell.data : null) as Norm | null;
   const groupWords = (x: NormIndex) => (x.level === 'model' ? t('baro.bi.levelModel', { n: x.n }) : x.level === 'equip' ? t('baro.bi.levelEquip', { n: x.n, min: d?.min_group ?? 20 }) : x.level === 'all' ? t('baro.bi.levelAll', { n: x.n, min: d?.min_group ?? 20 }) : t('baro.bi.levelNone'));
   return (
-    <div className="baro-index-body" data-testid="barindex-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-n={d?.indices.length ?? undefined} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div className="baro-index-body" data-testid="barindex-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-cols={g} data-n={d?.indices.length ?? undefined} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {many && all && (() => { // (several bars: one table — a row per bar)
-        const keys = all.bars[0]?.indices.map((x) => x.key) ?? [];
-        const head = all.bars[0]?.indices ?? [];
+        const keys = (all.bars[0]?.indices.map((x) => x.key) ?? []).filter((k) => inGroup(k, g));
+        const head = (all.bars[0]?.indices ?? []).filter((x) => inGroup(x.key, g));
         const zOf = (b: Norm, k: string) => b.indices.find((x) => x.key === k) ?? null;
         const cleanBars = all.bars.filter((b) => b.clean || b.why === 'dummy_mixed'); // (a data set loaded before the dummy split: every bar says so — still counted, as the usual is — review S6-9 §4)
         // (review S6-3 §3 ④: the explorer's very name — 'Bar 13-NG1' — a piece's number only where two would read the same)
@@ -54,7 +56,7 @@ export function BarIndexBody({ resolved, win }: BodyProps) {
           <table className="core-table t-body baro-index-table baro-index-many" data-testid="barindex-many" data-bars={all.bars.length} style={{ borderCollapse: 'collapse', marginBottom: 12 }}>
             <thead><tr className="t-label"><th style={{ textAlign: 'left' }}>{t('baro.bi.bar')}</th>{head.map((x) => { // (review S6-3 §3 ①: the column's MAD said — a column all one colour is a tight group)
               const mads = all.bars.map((b) => zOf(b, x.key)?.mad).filter((m): m is number => m != null); const m = median(mads);
-              const tip = m == null || m === 0 ? t('baro.bi.colFlat', { w: x.words }) : t('baro.bi.colTip', { w: x.words, mad: fmt(m * x.scale) });
+              const tip = `${m == null || m === 0 ? t('baro.bi.colFlat', { w: x.words }) : t('baro.bi.colTip', { w: x.words, mad: fmt(m * x.scale) })}${INDEX_GROUP[x.key] ? ` · ${t('baro.bi.colGroup')} ${t(`baro.opt.barindex.cols.${INDEX_GROUP[x.key]}`)}` : ''}`;
               return <th key={x.key} data-key={x.key} data-mad={m ?? ''} style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title={tip}>{x.words}</th>; })}</tr></thead>
             <tbody>
               {all.bars.map((b) => (
@@ -81,7 +83,7 @@ export function BarIndexBody({ resolved, win }: BodyProps) {
             <th style={{ textAlign: 'right' }} title={t('baro.bi.zTip')}>{t('baro.bi.z')}</th><th style={{ textAlign: 'right' }} title={t('baro.bi.pctTip')}>{t('baro.bi.pct')}</th>
             <th style={{ textAlign: 'left' }}>{t('baro.bi.group')}</th>
           </tr></thead>
-          <tbody>{d.indices.map((x) => (
+          <tbody>{d.indices.filter((x) => inGroup(x.key, g)).map((x) => (
             <tr key={x.key} data-key={x.key} data-z={x.z_mad ?? ''} data-pct={x.pct ?? ''} data-level={x.level ?? ''}>
               <td>{x.words}</td>
               <td style={{ textAlign: 'right' }} className="t-value">{fmt(x.value * x.scale)}</td>

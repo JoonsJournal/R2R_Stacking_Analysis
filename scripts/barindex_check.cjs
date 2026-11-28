@@ -63,6 +63,21 @@ const BASE = process.argv[2];
       }
       check(`the current bar's row marked (${rows.find((r) => r.cur)?.uid?.split('|')[3]})`, rows.filter((r) => r.cur).length === 1 && rows.find((r) => r.cur).uid === uid, null);
     }
+    { // 6단계 걸음 7 (review S6-11 §2): the columns shown — one of three groups (all · shape · jitter) — this window's option · kept
+      const W = '.core-win:has([data-testid=barindex-body])';
+      const JITTER = ['zigzag_um_per_100', 'zigzag_alt_rms_um', 'parity_offset_error_um', 'period_amp_um', 'envelope_rms_um', 'envelope_p99_um'];
+      await p.locator(`${W} [data-cmd="opt.barindex.cols.jitter"]`).first().click(); await p.waitForTimeout(800);
+      const cols = await body.locator('[data-testid=barindex-many] thead th[data-key]').evaluateAll((l) => l.map((h) => [h.dataset.key, h.title]));
+      const rows = await body.locator('[data-testid=barindex-table] tbody tr[data-key]').evaluateAll((l) => l.map((r) => r.dataset.key));
+      check(`보일 지수 → 흔들림: the table's columns ${cols.length} · the bar's rows ${rows.length} — all of the jitter group · the heads say "무리 흔들림"`,
+        cols.length > 0 && cols.every(([k, tt]) => JITTER.includes(k) && /무리 흔들림/.test(tt)) && rows.length > 0 && rows.every((k) => JITTER.includes(k)), { cols: cols.map((c) => c[0]), rows });
+      await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      await body.getByTestId('barindex-table').waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800);
+      const kept = await body.getAttribute('data-cols');
+      check(`kept by the frame — after a reload: ${kept}`, kept === 'jitter', kept);
+      await p.locator(`${W} [data-cmd="opt.barindex.cols.all"]`).first().click(); await p.waitForTimeout(800);
+    }
     await p.locator('.core-win:has([data-testid=barindex-body]) .core-win-head').click(); await p.keyboard.press('PageDown');
     await p.waitForFunction((u) => document.querySelector('[data-testid=barindex-body]')?.getAttribute('data-uid') !== u, uid, { timeout: 30000 });
     await body.getByTestId('barindex-table').waitFor({ timeout: 30000 });
