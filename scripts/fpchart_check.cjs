@@ -132,6 +132,9 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       check(`step 10: Home — the whole bar again (${h1} → ${h2}) · the value axis too (zoomed ${vz1} → ${vz2})`, h1 !== h0 && h2 === h0 && vz1 === '1' && vz2 === '0', { h0, h1, h2, vz1, vz2 });
       await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5, { button: 'right' }); await p.waitForTimeout(300);
       await p.locator('[data-testid=quick-menu] [data-cmd="opt.fpchart.autoFit"]').click(); await p.waitForTimeout(400); // (back on)
+      // (the chart takes keys under the mouse or holding the focus — the menu line just clicked may lie below the chart once
+      // the menu grows: 733dc8f's new kind pushed 'autoFit' 25 px past it, and the step failed with the product unchanged)
+      await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5); await p.waitForTimeout(100);
       await p.keyboard.press('Shift+F10'); await p.waitForTimeout(400);
       const mk = (await p.locator('[data-testid=quick-menu] .core-menu-head').textContent().catch(() => '')) ?? '';
       check(`step 10: Shift + F10 — the frame's quick menu for the bar ("${mk}")`, /Bar ?\d+/.test(mk), mk);
