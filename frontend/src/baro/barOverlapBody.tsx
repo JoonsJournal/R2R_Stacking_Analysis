@@ -5,6 +5,10 @@
 import { CellSay } from '../core/frame';
 import type { BodyProps } from '../core/windows/kind';
 import { BarHostContext } from '../lib/barHost';
+import { WinOptContext, type WinOptHost } from '../lib/winOpt';
+
+/** (a 2판 window — rc8's part draws as hosted; it keeps no options of its own) */
+const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import { OverlapBody } from '../views/bar/OverlapView';
 import { useBarDetail, useBarHost } from './barShared';
 import './oldParts.css';
@@ -16,9 +20,9 @@ export function BarOverlapBody({ resolved, win, view }: BodyProps) {
     <div className="baro-overlap-body baro-old" data-testid="baroverlap-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
-        <BarHostContext.Provider value={host}>
+        <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
           <OverlapBody key={uid ?? ''} detail={detail} />
-        </BarHostContext.Provider>
+        </BarHostContext.Provider></WinOptContext.Provider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
     </div>

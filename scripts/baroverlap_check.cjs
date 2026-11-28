@@ -25,6 +25,12 @@ const BASE = process.argv[2];
     const ds = await body.getAttribute('data-ds'), edges = await body.getByTestId('overlap-edge').count();
     check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · drawn open · ${edges} edges · asked of the window's data set (${asked.length} · ${[...new Set(asked.map((a) => a.status))]})`,
       /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && edges > 0 && asked.length > 0 && asked.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200), asked.slice(0, 2));
+    { // 6단계 걸음 12 (review S6-5 §4 ① ②): the drawing fits the window's short side · the deviation never shrunk (×1 at least)
+      const sv = await body.getByTestId('overlap-body').locator('svg').first().boundingBox(), wb = await body.boundingBox();
+      const kk = Number(await body.getByTestId('overlap-body').getAttribute('data-k')), line = (await body.getByTestId('overlap-body').innerText()).match(/편차 ×([\d.]+)/)?.[1];
+      check(`the drawing ${Math.round(sv.width)} × ${Math.round(sv.height)} px in a window ${Math.round(wb.width)} × ${Math.round(wb.height)} (rc8: 220) · 편차 ×${line} (k ${kk.toFixed(2)} ≥ 1)`,
+        Math.min(sv.width, sv.height) > 0.6 * Math.min(wb.width, wb.height) && kk >= 1 && Number(line) >= 1, { sv, wb, kk, line });
+    }
     const before = await body.getAttribute('data-layer');
     const e = body.getByTestId('overlap-edge').nth(Math.min(1, edges - 1)); const E = await e.getAttribute('data-layer');
     await e.dispatchEvent('click'); await p.waitForTimeout(800);

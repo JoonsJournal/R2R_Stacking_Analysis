@@ -6,6 +6,7 @@ import { api, type BarDetail } from '../../api';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
+import { useWinHosted } from '../../lib/winOpt';
 
 const S = 220, HALF = 90;
 
@@ -22,6 +23,7 @@ export function OverlapView({ detail }: { detail: BarDetail }) {
 /** (6단계 상면 겹침: the drawing itself — a 2판 window hosts it open; the layer · the data set through the window's host) */
 export function OverlapBody({ detail }: { detail: BarDetail }) {
   const ds = useBarDataset();
+  const hosted = useWinHosted();
   const [r, err, loading] = useAsync(() => api.overlap(detail.uid, ds), [detail.uid, ds]);
   const set = useBarSet();
   const sel = useBarUI('selectedLayer');
@@ -33,7 +35,9 @@ export function OverlapBody({ detail }: { detail: BarDetail }) {
   // lies near that side (within 10 % of the half side), else drawn to scale along the side
   const nearX = (x: number) => Math.abs(Math.abs(x) - a) < 0.1 * a, nearY = (y: number) => Math.abs(Math.abs(y) - b) < 0.1 * b;
   const dev = Math.max(1e-6, ...r.polygon.flatMap(([x, y]) => [nearX(x) ? Math.abs(Math.abs(x) - a) : 0, nearY(y) ? Math.abs(Math.abs(y) - b) : 0]));
-  const k = (0.12 * 2 * HALF) / dev;
+  // (6단계 걸음 12 — review S6-5 §4 ②: a 2판 window never shrinks the deviation (×1 at least — the drawing's point is to show it);
+  //  rc8's own reckoning as it was)
+  const k = hosted ? Math.max(1, (0.12 * 2 * HALF) / dev) : (0.12 * 2 * HALF) / dev;
   const map = ([x, y]: number[]): [number, number] => {
     const mx = nearX(x) ? Math.sign(x) * (HALF + k * (Math.abs(x) - a)) : (x / a) * HALF;
     const my = nearY(y) ? Math.sign(y) * (HALF + k * (Math.abs(y) - b)) : (y / b) * HALF;
@@ -44,8 +48,9 @@ export function OverlapBody({ detail }: { detail: BarDetail }) {
   const pts = r.polygon.map(map);
   const hue = (i: number) => `hsl(${(i * 67) % 360},65%,42%)`;
   return (
-    <div className="small" data-testid="overlap-body" data-edges={r.edges.length}>
-      <svg width={S} height={S} role="img" aria-label="상면 겹침">
+    <div className="small" data-testid="overlap-body" data-edges={r.edges.length} data-k={k} style={hosted ? { height: '100%', display: 'flex', flexDirection: 'column' } : undefined}>
+      {/* (걸음 12 — S6-5 §4 ①: a 2판 window fits the drawing to its short side — the same viewBox, scaled; rc8's 220 px as it was) */}
+      <svg width={hosted ? undefined : S} height={hosted ? undefined : S} viewBox={`0 0 ${S} ${S}`} style={hosted ? { flex: '1 1 auto', minHeight: 0, width: '100%' } : undefined} role="img" aria-label="상면 겹침">
         <rect x={S / 2 - HALF} y={S / 2 - HALF} width={2 * HALF} height={2 * HALF} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
         <polygon points={pts.map((p) => p.join(',')).join(' ')} fill="rgba(31,95,191,0.08)" stroke="none" />
         {r.edges.map((e, i) => {
