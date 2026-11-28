@@ -1,3 +1,7 @@
+점검 요청: 있음 — **U-142 ① 퀵 메뉴 아이콘(core +12 / −5)** `5c5e80d`. **먼저 볼 파일**: `frontend/src/core/frame/QuickMenu.tsx`(LineIcon) · `frontend/src/core/app/commands.ts`(iconOf — open.default 는 그 종류의 아이콘) · 사진 `docs/v070_reports/img/U142_menu_roll_dark.png` · `U142_menu_cell_light.png`
+  - core 의 까닭: 퀵 메뉴는 core 의 부품 — 줄의 꼴(MenuLine)에 icon 한 칸 · 그리는 곳 · CSS 한 줄 · 공정의 낱말 없음.
+  - 시험(빼면 짐 — 둘): menu_icon_check 5 · 단위 550. U-번호와 부딪치는 줄: 없음. 다음: 걸음 12 나머지 → G6 점검 요청(11/29 오전).
+
 받음: REVIEW_S6_13a(U-142 — 아이콘만 rc3 · 레벨 · 거르개(U-143)는 G6 뒤).
 점검 요청: 있음 — **U-141 ② Y 격자** `95eab3f`. **먼저 볼 것**: 사진 `docs/v070_reports/img/U141_fprun_grid_dark_1920.png` · `…_light_1920.png` · `frontend/src/lib/gridLines.ts`
   - 2판 켬 · 자동 / 옛 틀 끔 · 같은 눈금이면 같은 간격 · 확대에 따라감 · 숫자면 그대로. **알림**: 1 · 2 · 5 로는 '4 ~ 6 칸'을 늘 못 지킴 → 5 칸에 가까운 것(3 ~ 9 칸이 될 수 있음) — 물음: 기본 = 이대로(2.5 · 25 같은 단계를 더하면 늘 4 ~ 6).
