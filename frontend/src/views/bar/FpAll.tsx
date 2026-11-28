@@ -25,7 +25,7 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
   // (6단계 FP 모두: the old store value by value — rc8 took all of it (useUI()), the chosen layer and the setter through the window's host)
   const ui = {
     coord: useBarUI('coord'), selectedLayer: useBarUI('selectedLayer'), sectionMode: useUI((s) => s.sectionMode), layerRange: useUI((s) => s.layerRange),
-    parity: V.parity, ghost: useUI((s) => s.ghost), fpMark: V.fpMark, fpJoinAll: V.fpJoinAll, set: useBarSet(), // (6단계 걸음 7: parity · mark · join the window view's — ChartTools' own path)
+    parity: V.parity, ghost: useBarUI('ghost'), fpMark: V.fpMark, fpJoinAll: V.fpJoinAll, set: useBarSet(), // (6단계 걸음 7: parity · mark · join the window view's — ChartTools' own path)
   };
   const ds = useBarDataset();
   const [value, setValue] = useWinOpt<ValueKind>('bar', 'fpAll.value', ui.coord === 'abs' ? 'actual' : 'rel'); // (the window's options in a 2판 window)

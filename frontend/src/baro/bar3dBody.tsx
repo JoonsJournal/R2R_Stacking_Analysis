@@ -3,7 +3,10 @@
 // the frame's words), its colours as rc8 drew them (the old settings for now — they become the window's options at step 7),
 // and the values that moved to the window's host (barStore.MOVED — `selectedLayer` = the group's selection of this bar's
 // layer). The old frame is as it was (no host there: the old store).
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { oddArray } from '../lib/parity';
+import { visibleIdx } from '../lib/parityView';
+import type { Parity } from '../lib/visibleValues';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
@@ -13,13 +16,14 @@ import { BarHostContext } from '../lib/barHost';
 import { colorValues, qualityColors } from '../lib/colors';
 import type { RangeMode } from '../lib/analysisSettings';
 import { cornerArms } from '../lib/geometry';
+import { camsOf } from '../lib/cameraLines';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import { Legend } from '../views/bar/ColorLegend';
 import type { LayerColor } from '../store';
-import Bar3D from '../views/bar/Bar3D';
+import Bar3D, { type ViewState } from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost, useGroupHover } from './barShared';
+import { useBarDetail, useBarHost, useGroupHover, type WinOpts } from './barShared';
 import { closeSplit, engineSplit, splitDraws } from './paritySplit';
 import './oldParts.css';
 
@@ -30,7 +34,25 @@ export function Bar3DBody({ resolved, win, view, opt, setOpt }: BodyProps) {
   const o = { color: (opt.color as LayerColor) ?? 's', auto: opt.auto !== false, factor: Number(opt.factor ?? 200), z: Number(opt.z ?? 1), ma: Number(opt.ma ?? 31), range: (opt.range as RangeMode) ?? 'auto' };
   const ui = { layerColor: o.color, ma: o.ma, rangeMode: o.range, xyAuto: o.auto, exaggeration: o.factor, zScale: o.z };
   const colorSpec = useMemo(() => (!detail ? null : o.color === 'grade' || o.color === 'margin' ? qualityColors(detail, o.color) : colorValues(detail.layers, o.color, o.ma, o.range, null)), [detail, o.color, o.ma, o.range]);
-  const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
+  // (걸음 7 part 2: rc8's Bar3D inside — the preset · FP lines · … — this window's options through the host)
+  const setO = useRef(setOpt); setO.current = setOpt;
+  const optKey = JSON.stringify(opt);
+  const opts = useMemo<WinOpts>(() => ({ get: (k) => opt[k], set: (k, v) => setO.current(k, v) }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { layer, k, host } = useBarHost(view, uid, detail, win, dataset, opts);
+  // (the parity — the group's: rc8's shown layers · the others faint when 홀짝 흐리게 — as BarView did)
+  const parity = ((opt.parity as string) ?? 'all') as Parity;
+  const vis = useMemo(() => (detail ? visibleIdx(oddArray(detail.layers), parity) : []), [detail, parity]);
+  const shownMask = useMemo(() => { if (!detail || parity === 'all') return null; const m = new Array<boolean>(detail.layers.layer_idx.length).fill(false); vis.forEach((i) => { m[i] = true; }); return m; }, [detail, parity, vis]);
+  const ghost = !!opt.ghost && parity !== 'all';
+  // (the camera lines — rc8's BarView gave them; the first light did not: none were drawn · the middle cameras at this factor)
+  const cams = useMemo(() => {
+    if (!detail) return [];
+    const pts = detail.nominal.cameras
+      ? detail.nominal.cameras.points.map((p) => ({ channel: p.channel, pos: p.pos, xy: p.xy_um as [number, number], off: p.off }))
+      : (detail.nominal.corners ?? []).map((c) => ({ channel: c.channel, pos: c.corner, xy: c.xy_um as [number, number] }));
+    return camsOf(pts);
+  }, [detail]);
+  const [vs, setVs] = useState<ViewState | null>(null); // (what rc8's Bar3D says it shows — the face · the camera lines drawn)
   // (6단계 3D 의 나머지 ② ⑧: the deviation factor fitted to THIS bar when 자동 — rc8's Bar screen writes its own bar's fit into
   // the old store, which a 2판 window must not take · the manual factor the old setting for now — the window's option at step 7)
   // (⑦ — S6_3D_홀짝_설계 · review S6-7 §4: the odd · even split; (가) — surely there and outweighing half the deviation
@@ -54,11 +76,11 @@ export function Bar3DBody({ resolved, win, view, opt, setOpt }: BodyProps) {
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
-      data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined}
+      data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <BarHostContext.Provider value={host}>
-          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive />
+          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
         </BarHostContext.Provider>
       )}
       {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)

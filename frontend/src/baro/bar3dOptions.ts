@@ -3,6 +3,9 @@
 // (the factor: auto per bar · by hand · Z · the colour's moving average · its range). Part 2 (rc8's Bar3D inside: the preset
 // view · FP lines · the rail · quality) — next.
 import type { OptionDef } from '../core/windows/kind';
+import { FPRUN_OPTIONS } from './fprunOptions';
+
+const fromFprun = (key: string): OptionDef => { const o = FPRUN_OPTIONS.find((x) => x.key === key); if (!o) throw new Error(`fprun option ${key}`); return o; };
 
 const T = (key: string) => `baro.opt.bar3d.${key}`;
 const v = (key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.bar3d.${key}.${id}` }));
@@ -16,5 +19,14 @@ export const BAR3D_OPTIONS: OptionDef[] = [
   num('z', 0.1, 20, 0.1, 1),
   num('ma', 5, 201, 2, 31),
   { key: 'range', term: T('range'), scope: 'kind', type: 'pick', values: v('range', ['auto', 'fixed', 'all']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
+  // part 2 — rc8's Bar3D inside (through the window's host) · the parity the group's (the FP run chart's very option)
+  { key: 'preset', term: T('preset'), scope: 'kind', type: 'pick', values: v('preset', ['iso', 'front', 'side', 'top']), initial: 'iso', calc: false, onTarget: 'keep', place: { tools: 30, ribbon: true, menu: true } },
+  fromFprun('parity'),
+  { key: 'ghost', term: T('ghost'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
+  { key: 'perspective', term: T('perspective'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'fpMode', term: T('fpMode'), scope: 'kind', type: 'pick', values: v('fpMode', ['front', 'all', 'none']), initial: 'front', calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
+  { key: 'hiddenDash', term: T('hiddenDash'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'gfx', term: T('gfx'), scope: 'app', type: 'pick', values: v('gfx', ['auto', 'hq', 'lite']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'axesMode', term: T('axesMode'), scope: 'app', type: 'pick', values: v('axesMode', ['auto', 'always', 'off']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'splitClosed', term: T('splitClosed'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
 ];

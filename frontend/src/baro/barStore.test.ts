@@ -69,6 +69,9 @@ describe('no moved value leaks from the old store into a 2판 window (review S6-
       const s = await read(f);
       if (/= useUI\(\);/.test(s)) leaks.push(`${f}: the whole old store (useUI())`);
       for (const k of MOVED) if (s.includes(`useUI((s) => s.${k})`) || s.includes(`useUI.getState().${k}`)) leaks.push(`${f}: ${k}`);
+      // (also through a name: `const s = useUI.getState()` · `useUI.subscribe((s, p) =>` — then `s.preset` …)
+      const names = [...s.matchAll(/const (\w+) = useUI\.getState\(\)/g), ...s.matchAll(/useUI\.subscribe\(\((\w+)/g)].map((m) => m[1]);
+      for (const v of new Set(names)) for (const k of MOVED) if (new RegExp(`\\b${v}\\.${k}\\b`).test(s)) leaks.push(`${f}: ${v}.${k}`);
     }
     expect(leaks).toEqual([]);
   });

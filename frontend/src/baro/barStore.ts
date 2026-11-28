@@ -38,8 +38,8 @@ export const BAR_STORE: Record<string, BarValue> = {
   showAnalysis: w(['bar3d', 'layerprof'], 'event points on the rail · segment lines'),
   // the 3D view's — how it draws
   exaggeration: k3d('the deviation factor'), zScale: k3d('the layer axis\' scale'), xyAuto: k3d('the factor fitted per bar'),
-  xyFitBar: k3d('the bar the fit was made for'), gfx: k3d('quality: auto · high · light'), preset: k3d('front · side · top · iso'),
-  axesMode: k3d('the floor\'s direction marks'), hiddenDash: k3d('hidden camera lines dashed'), az: k3d('the azimuth step'),
+  xyFitBar: k3d('the bar the fit was made for'), gfx: { owner: 'app', why: 'quality: auto · high · light — this browser\'s (6단계 걸음 7 — an app option)' }, preset: k3d('front · side · top · iso'),
+  axesMode: { owner: 'app', why: 'the floor\'s direction marks — this browser\'s (an app option)' }, hiddenDash: k3d('hidden camera lines dashed'), az: k3d('the azimuth step'),
   perspective: k3d('perspective in iso'), rotate: k3d('a ⟲ ⟳ request (a command, not kept)'), layerColor: k3d('the layers\' colour'),
   ghost: w(['bar3d', 'fpall'], 'the other parity faint (the 3D · FP 모두 — read there too, 6단계 FP 모두)'), fpMode: k3d('camera lines: front · all · none'), fpOff: k3d('camera lines switched off'),
   railHide: k3d('rail lanes off'), railSpike: k3d('spikes on the rail'), railWeak: k3d('weak trends faint'), railWide: k3d('a name per lane'),
@@ -53,13 +53,13 @@ export const BAR_STORE: Record<string, BarValue> = {
 };
 
 /** The values read through the window's host so far (`lib/barHost` useBarUI) — one at a time, each with the old frame's door. */
-export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf', 'hoverLayer', 'explain', 'selSeg', 'storyIndex', 'coord', 'ma', 'offMode'];
+export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf', 'hoverLayer', 'explain', 'selSeg', 'storyIndex', 'coord', 'ma', 'offMode', 'preset', 'perspective', 'fpMode', 'fpOff', 'hiddenDash', 'gfx', 'axesMode', 'ghost'];
 /** Where each moved value is read through the host so far (file by file, as their windows come). */
 export const MOVED_IN: Record<string, string[]> = {
-  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer', 'focusCam', 'selSeg'], 'views/bar/Panels.tsx': ['selectedLayer', 'storyIndex', 'coord', 'offMode'], 'views/bar/LayerSplit.tsx': ['selectedLayer'],
+  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer', 'focusCam', 'selSeg', 'preset', 'perspective', 'fpMode', 'fpOff', 'hiddenDash', 'gfx', 'axesMode'], 'views/bar/Panels.tsx': ['selectedLayer', 'storyIndex', 'coord', 'offMode'], 'views/bar/LayerSplit.tsx': ['selectedLayer'],
   'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'],
   'views/bar/OverlapView.tsx': ['selectedLayer'], // (6단계 상면 겹침)
-  'views/bar/FpAll.tsx': ['selectedLayer', 'coord'], // (6단계 FP 모두)
+  'views/bar/FpAll.tsx': ['selectedLayer', 'coord', 'ghost'], // (6단계 FP 모두)
   'views/bar/LayerProfiles.tsx': ['selectedLayer', 'hoverLayer', 'focusCol', 'whatIf', 'selSeg', 'coord', 'ma'],
   'views/bar/ChainPanel.tsx': ['explain', 'selSeg', 'storyIndex', 'selectedLayer'], // (6단계 설명 사슬) // (6단계 층 성분 · the pointer — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
 };

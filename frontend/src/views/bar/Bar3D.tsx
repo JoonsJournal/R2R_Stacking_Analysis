@@ -63,7 +63,7 @@ function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
   pts: THREE.Vector3[]; controls: React.RefObject<OrbitControlsImpl | null>; nonce: string;
   onYMap?: (m: LayerYMap) => void; yAxis: [number, number]; padPx?: [number, number];
 }) {
-  const preset = useUI((s) => s.preset);
+  const preset = useBarUI('preset');
   const { camera, size, invalidate } = useThree();
   const lastPreset = useRef<number>(-1);
   const lastCam = useRef<THREE.Camera | null>(null);
@@ -206,9 +206,11 @@ function DragWatch({ controls, light, onHoverXY }: {
 function Kick() {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => { invalidate(); });
+  // (6단계: the chosen layer · the pointer's — the window's host in a 2판 window, the old store otherwise — a frame when they change)
+  const sel = useBarUI('selectedLayer'), hov = useBarUI('hoverLayer');
+  useEffect(() => { invalidate(); }, [sel, hov, invalidate]);
   useEffect(() => useUI.subscribe((s, p) => {
-    if (s.playLayer !== p.playLayer || s.playing !== p.playing || s.sectionMode !== p.sectionMode || s.selectedLayer !== p.selectedLayer
-      || s.layerRange !== p.layerRange || s.hoverLayer !== p.hoverLayer) invalidate();
+    if (s.playLayer !== p.playLayer || s.playing !== p.playing || s.sectionMode !== p.sectionMode || s.layerRange !== p.layerRange) invalidate();
   }), [invalidate]);
   return null;
 }
@@ -277,12 +279,13 @@ function Rotator({ controls }: { controls: React.RefObject<OrbitControlsImpl | n
   const { camera, invalidate } = useThree();
   const anim = useRef<{ t0: number; from: number; delta: number; to: Az } | null>(null);
   // every request, even two in one React render (two quick key presses): a store subscription, not a state value
+  const nowR = useBarNow(); // (6단계: the preset the window's in a 2판 window)
   useEffect(() => useUI.subscribe((s, p) => {
     const req = s.rotate;
     const ctl = controls.current;
     if (!req || req === p.rotate || !ctl) return;
     const off = camera.position.clone().sub(ctl.target);
-    const cur = azOf(s.preset.name, [off.x, off.y, off.z]);
+    const cur = azOf(nowR('preset').name, [off.x, off.y, off.z]);
     // a press while turning steps on from where that turn is going (two quick ⟳ = 180°)
     const to = anim.current ? stepAz(anim.current.to, req.step) : stepAz(cur, req.step);
     let delta = normDeg(to - cur);
@@ -290,7 +293,7 @@ function Rotator({ controls }: { controls: React.RefObject<OrbitControlsImpl | n
     anim.current = { t0: performance.now(), from: Math.atan2(off.x, off.z), delta: (delta * Math.PI) / 180, to };
     drag.on = true;
     invalidate();
-  }), [camera, controls, invalidate]);
+  }), [camera, controls, invalidate, nowR]);
   useFrame(() => {
     const a = anim.current, ctl = controls.current;
     if (!a || !ctl) return;
@@ -321,9 +324,10 @@ function CamLines({ cams, pts, shown, lo, hi, onView, onCorner }: {
 }) {
   const { camera } = useThree();
   const controls = useThree((st) => st.controls) as unknown as OrbitControlsImpl | null;
-  const mode = useUI((s) => s.fpMode);
-  const offPos = useUI((s) => s.fpOff);
-  const dash = useUI((s) => s.hiddenDash);
+  const mode = useBarUI('fpMode');
+  const offPos = useBarUI('fpOff');
+  const nowP = useBarNow();
+  const dash = useBarUI('hiddenDash');
   const [key, setKey] = useState('');
   const last = useRef('');
   useFrame(() => {
@@ -331,7 +335,7 @@ function CamLines({ cams, pts, shown, lo, hi, onView, onCorner }: {
     const o = camera.position.clone().sub(target);
     const dir: [number, number, number] = [o.x, o.y, o.z];
     const s = useUI.getState();
-    const deg = azOf(s.preset.name, dir);
+    const deg = azOf(nowP('preset').name, dir); // (6단계: the window's preset in a 2판 window)
     const free = isFree(deg);
     const az = free ? s.az : snapAz(deg);
     const front = drawnCams(cams, 'front', [], dir);
@@ -614,8 +618,8 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   const h = layerPitchMm(L, detail.nominal, zScale);
   const H = stackHeight(L, h);
   const sectionMode = useUI((s) => s.sectionMode);
-  const preset = useUI((s) => s.preset.name);
-  const persp = useUI((s) => s.perspective) && preset === 'iso'; // front / side / top stay orthographic
+  const preset = useBarUI('preset').name; // (6단계: the window's preset in a 2판 window)
+  const persp = useBarUI('perspective') && preset === 'iso'; // front / side / top stay orthographic
   // fit set: every layer's corners (bottom + top of the slab) ∪ the design frame — the same points as fitExaggeration
   const pts = useMemo(() => stackPoints(L, arms, exaggeration, h, parity).map(([x, y, z]) => new THREE.Vector3(x, y, z)),
     [L, arms, exaggeration, h, parity]);
@@ -626,8 +630,8 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   }, [pts]);
   const nonce = `${zScale}|${exaggeration}|${parity ? 'abs' : 'rel'}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}|${persp}`;
   const yAxis: [number, number] = [layerY(L, 0, h) + h * 0.4, layerY(L, n - 1, h) + h * 0.4];
-  const light = lightMode(useUI((s) => s.gfx), rendererName()); // lib/gpu: software renderer → light
-  const axesMode = useUI((s) => s.axesMode);
+  const light = lightMode(useBarUI('gfx'), rendererName()); // lib/gpu: software renderer → light
+  const axesMode = useBarUI('axesMode');
   const armWidthUm = useMemo(() => 2 * Math.max(...arms.map((p) => Math.abs(p[0]))), [arms]);
   return (
     <Canvas key={light ? 'lite' : 'hq'} data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'}

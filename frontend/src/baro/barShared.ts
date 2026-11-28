@@ -37,10 +37,15 @@ const GROUP_LIVE = { focusCol: 'bar.focusCol', focusCam: 'bar.focusCam', whatIf:
   explain: 'bar.explain', selSeg: 'bar.selSeg', storyIndex: 'bar.storyIndex' } as const;
 /** 6단계 걸음 7: the window's own values (its options where the kind has them — else the app's defaults, never the old frame's
  *  live store): the coordinates shown · the moving average's layers. */
-const WIN_KEYS = ['coord', 'ma', 'offMode'] as const;
+const WIN_KEYS = ['coord', 'ma', 'offMode', 'preset', 'perspective', 'fpMode', 'fpOff', 'hiddenDash', 'gfx', 'axesMode', 'ghost'] as const;
 type WinKey = (typeof WIN_KEYS)[number];
 const isWin = (k: string): k is WinKey => (WIN_KEYS as readonly string[]).includes(k);
-const winDefault = (k: WinKey): unknown => (k === 'coord' ? initialSetting('coord') : k === 'offMode' ? initialSetting('off') : 31);
+const WIN_FIRST: Record<WinKey, () => unknown> = { // (rc8's first values — store.ts — never the old frame's live choice)
+  coord: () => initialSetting('coord'), ma: () => 31, offMode: () => initialSetting('off'), preset: () => 'iso', perspective: () => false,
+  fpMode: () => initialSetting('fpmode'), fpOff: () => initialSetting('fpoff'), hiddenDash: () => initialSetting('hidden') === '1', gfx: () => 'auto', axesMode: () => 'auto',
+  ghost: () => initialSetting('ghost') === '1',
+};
+const winDefault = (k: WinKey): unknown => WIN_FIRST[k]();
 export type WinOpts = { get: (k: WinKey) => unknown; set: (k: WinKey, v: unknown) => void } | null;
 
 export const groupLiveKey = (k: keyof typeof GROUP_LIVE): string => GROUP_LIVE[k];
@@ -65,7 +70,7 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
         const was = (c.view.get('sel') as Selection | undefined) ?? NO_SEL;
         c.view.set('sel', { ...was, uid: c.uid, layer: n, span: null, from: c.win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
       } else if (isWin(key)) {
-        c.opts?.set(key, v);
+        c.opts?.set(key, key === 'preset' ? (v as unknown as { name: string }).name : v); // (rc8's preset carries a nonce — the option keeps its name)
       } else if (isLive(key)) {
         if (c.view.get(GROUP_LIVE[key]) !== v) c.view.live(GROUP_LIVE[key], v ?? null);
       } else (rest as Record<string, unknown>)[key] = v;
@@ -82,10 +87,13 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
     const off = cur.current.view.sub('ptr', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fn(); }); });
     return () => { off(); if (raf) cancelAnimationFrame(raf); };
   }, []);
+  // (rc8's preset is { name, nonce } — a new nonce turns the view again: given when the window's option names another view)
+  const presetR = useRef({ name: '', nonce: 0 });
+  const presetOf = (name: string) => { if (presetR.current.name !== name) presetR.current = { name, nonce: presetR.current.nonce + 1 }; return presetR.current; };
   const host = useMemo<BarHost>(() => ({
     get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : key === 'hoverLayer' ? (hoverNow() as never)
       : isLive(key) ? ((cur.current.view.get(GROUP_LIVE[key]) ?? null) as never)
-      : isWin(key) ? ((opts?.get(key) ?? winDefault(key)) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
+      : isWin(key) ? ((key === 'preset' ? presetOf((opts?.get('preset') as string | undefined) ?? 'iso') : opts?.get(key) ?? winDefault(key)) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
     set, dataset, sub,
   }), [k, set, dataset, sub, hoverNow, opts]);
   return { layer, k, host };

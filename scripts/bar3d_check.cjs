@@ -67,6 +67,31 @@ const BASE = process.argv[2];
       await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(200);
       if (await p.locator('[role=tab][data-tab=option]').count()) { await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(300); const a2 = p.locator('[data-testid=detail-options] input[data-opt="auto"]').first(); if ((await a2.count()) && !(await a2.isChecked())) await a2.click(); await p.waitForTimeout(500); }
     }
+    { // 6단계 걸음 7 part 2: rc8's Bar3D inside — the preset · the camera lines · the parity (the group's) — this window's options
+      const W = '.core-win:has([data-testid=bar3d-body])';
+      const pick = async (key, id) => { const one = p.locator(`${W} [data-cmd="opt.bar3d.${key}.${id}"]`); if (await one.count()) { await one.first().click(); return; }
+        await p.locator(`${W} [data-cmd="opt.bar3d.${key}"]`).first().click(); await p.waitForTimeout(250); await p.locator(`[data-cmd="opt.bar3d.${key}.${id}"]`).last().click(); };
+      const crypto = require('crypto'); const cvb = await body.locator('canvas').first().boundingBox();
+      const pix = async () => crypto.createHash('md5').update(await p.screenshot({ clip: cvb })).digest('hex').slice(0, 8); // (the drawing itself — the preset's view)
+      await p.mouse.move(5, 5); await p.waitForTimeout(400); const face0 = await pix();
+      await pick('preset', 'side'); await p.mouse.move(5, 5); await p.waitForTimeout(1500); const face1 = await pix();
+      await pick('parity', 'odd'); await p.waitForTimeout(800); const par = { p: await body.getAttribute('data-parity'), n: Number(await body.getAttribute('data-shown')), all: Number(await body.getAttribute('data-layers')) };
+      await row(4, 0).dblclick(); await p.waitForTimeout(600); await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
+      const fm = p.locator('[data-testid=detail-options] [data-opt="fpMode.none"]').first();
+      if (await fm.count()) await fm.click(); else { const sel = p.locator('[data-testid=detail-options] select[data-opt="fpMode"]').first(); if (await sel.count()) await sel.selectOption('none'); }
+      await p.waitForTimeout(1000); const drawnNone = await body.getAttribute('data-drawn');
+      const fa = p.locator('[data-testid=detail-options] [data-opt="fpMode.all"]').first();
+      if (await fa.count()) await fa.click(); else { const sel = p.locator('[data-testid=detail-options] select[data-opt="fpMode"]').first(); if (await sel.count()) await sel.selectOption('all'); }
+      await p.waitForTimeout(1000); const drawnAll = await body.getAttribute('data-drawn');
+      check(`보기 → 옆: the drawing ${face0} → ${face1} · 홀짝 → 홀: ${par.n} of ${par.all} layers shown · 카메라 선 → 없음 "${drawnNone}" · 모두 "${drawnAll}"`,
+        face1 && face1 !== face0 && par.p === 'odd' && par.n > 0 && par.n < par.all && drawnNone === '' && (drawnAll ?? '').split(',').filter(Boolean).length > 0, { face0, face1, par, drawnNone, drawnAll });
+      await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      await p.waitForFunction(() => Number(document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-layers') ?? 0) > 0, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1500);
+      const kept = { face: await p.locator(`${W} [data-cmd="opt.bar3d.preset.side"]`).first().getAttribute('aria-pressed'), p: await body.getAttribute('data-parity') };
+      check(`kept by the frame — after a reload: 옆 pressed (${kept.face}) · parity ${kept.p}`, kept.face === 'true' && kept.p === 'odd', kept); // (not null = null — review of my own weak door)
+      await pick('parity', 'all').catch(() => {}); await pick('preset', 'iso').catch(() => {}); await p.waitForTimeout(800);
+    }
     // PageDown: the next bar of the group
     await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').click(); await p.waitForTimeout(150);
     const t1 = Date.now(); await p.keyboard.press('PageDown');
