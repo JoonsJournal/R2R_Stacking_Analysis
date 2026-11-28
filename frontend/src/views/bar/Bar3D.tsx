@@ -474,8 +474,9 @@ export const AXIS_LINE_PX = 1.5;
 export const AXIS_HEAD_PX = 8;
 const END_ON_COS = Math.cos((15 * Math.PI) / 180); // |cos| above this: the axis looks end-on
 
-function Arrow({ from, dir, len, color, label, testId, mode }: {
+function Arrow({ from, dir, len, color, label, testId, mode, labelOff }: {
   from: THREE.Vector3; dir: THREE.Vector3; len: number; color: string; label: string; testId?: string; mode: AxesMode;
+  labelOff?: THREE.Vector3; // (moves the label only — the arrow stays)
 }) {
   const tip = from.clone().addScaledVector(dir, len);
   const shaft = useRef<THREE.Object3D>(null);
@@ -505,7 +506,7 @@ function Arrow({ from, dir, len, color, label, testId, mode }: {
           <svg width={AXIS_HEAD_PX} height={AXIS_HEAD_PX} viewBox="0 0 8 8"><path d="M0 0 L8 4 L0 8 z" fill={color} /></svg>
         </div>
       </Html>
-      <Html position={tip.clone().addScaledVector(dir, len * 0.12).toArray()} center zIndexRange={[0, 0]}
+      <Html position={(labelOff ? tip.clone().add(labelOff) : tip.clone()).addScaledVector(dir, len * 0.12).toArray()} center zIndexRange={[0, 0]}
         style={{ fontSize: 12, fontWeight: 700, color, whiteSpace: 'nowrap', pointerEvents: 'none' }}>
         <span ref={sym} data-testid={testId}>{label}</span>
       </Html>
@@ -521,13 +522,16 @@ const Axes = memo(function Axes({ ext, mode }: { ext: [number, number]; mode: Ax
   const o = useMemo(() => new THREE.Vector3(-x - pad, -drop, z + pad), [x, z, pad, drop]);
   const md = useMemo(() => new THREE.Vector3(1, 0, 0), []);
   const cd = useMemo(() => new THREE.Vector3(0, 0, -1), []);
+  // (6단계 걸음 12 — S6-7 §3: a 2판 window moves 'CD' out to −MD — it sat on the stack's edge · the old frame as it was)
+  const hosted = useWinHosted();
+  const cdOff = useMemo(() => (hosted ? new THREE.Vector3(-3 * pad, 0, 0) : undefined), [hosted, pad]);
   return (
     <group>
       <Line points={[[-x, 0, z], [x, 0, z]]} color={ink('#B8BEC7')} lineWidth={1} />
       <Line points={[[-x, 0, z], [-x, 0, -z]]} color={ink('#B8BEC7')} lineWidth={1} />
       {mode !== 'off' && <>
         <Arrow from={o} dir={md} len={Math.max(2 * ext[0] * 0.5, 1)} color={axisInk(AXIS_COLOR.md)} label="MD" testId="axis-md" mode={mode} />
-        <Arrow from={o} dir={cd} len={Math.max(2 * ext[1] * 0.5, 1)} color={axisInk(AXIS_COLOR.cd)} label="CD" testId="axis-cd" mode={mode} />
+        <Arrow from={o} dir={cd} len={Math.max(2 * ext[1] * 0.5, 1)} color={axisInk(AXIS_COLOR.cd)} label="CD" testId="axis-cd" mode={mode} labelOff={cdOff} />
       </>}
       <AxisProbe o={o} md={md} cd={cd} />
     </group>

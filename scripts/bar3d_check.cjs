@@ -94,6 +94,18 @@ const BASE = process.argv[2];
     }
     { const rl = (await body.getByTestId('ruler').first().textContent().catch(() => '')) ?? '';
       check(`걸음 12 (S6-7 §3): the scale bar says it measures the deviation ("${rl}")`, /µm 편차$/.test(rl.trim()), rl); }
+    { // 걸음 12 (S6-7 §3): 'CD' off the stack — the label hidden, its box (grown 4 px) shows only the floor's background
+      const lab = body.getByTestId('axis-cd').first(); const r = await lab.boundingBox();
+      await lab.evaluate((e) => { e.style.visibility = 'hidden'; }); await p.waitForTimeout(150);
+      const png = (await p.screenshot({ clip: { x: r.x - 4, y: r.y - 4, width: r.width + 8, height: r.height + 8 } })).toString('base64');
+      await lab.evaluate((e) => { e.style.visibility = ''; });
+      const busy = await p.evaluate(async (b64) => { const im = new Image(); im.src = `data:image/png;base64,${b64}`; await im.decode();
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data; const bg = [d[0], d[1], d[2]]; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 60) n++;
+        return { n, of: d.length / 4 }; }, png);
+      check(`'CD' off the stack (under its box: ${busy.n} of ${busy.of} px not the background)`, busy.n / busy.of < 0.02, busy);
+    }
     // PageDown: the next bar of the group
     await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').click(); await p.waitForTimeout(150);
     const t1 = Date.now(); await p.keyboard.press('PageDown');
