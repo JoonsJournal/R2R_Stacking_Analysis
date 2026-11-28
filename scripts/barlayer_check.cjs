@@ -31,6 +31,17 @@ const BASE = process.argv[2];
     const layer = await body.getAttribute('data-layer'), k = await body.getAttribute('data-k');
     const title = (await body.locator('[data-testid=layer-detail] .panel-title').first().textContent()) ?? '';
     check(`a layer chosen on the FP run chart (number ${layer} → place ${k}) → the detail says "층 ${layer} 상세" ("${title}")`, layer != null && title === `층 ${layer} 상세` && (await body.getByTestId('barlayer-pick').count()) === 0, { layer, k, title });
+    { // 걸음 12 (S6-3 §5): the drawing's words all inside it (none cut) · no two over each other (the legend under the labels)
+      const g = await body.getByTestId('ld-drawing').evaluate((svg) => { const b = svg.getBoundingClientRect();
+        // (a word's box is its line box — ascent and descent; the ink is about its middle 60 %: two lines may share blank edges)
+        const ink = (r) => ({ left: r.left, right: r.right, top: r.top + r.height * 0.2, bottom: r.bottom - r.height * 0.2 });
+        const ts = [...svg.querySelectorAll('text')].map((t) => ({ s: t.textContent.slice(0, 14), r: ink(t.getBoundingClientRect()) })).filter((x) => x.r.right > x.r.left);
+        const out = ts.filter((x) => x.r.left < b.left - 1 || x.r.right > b.right + 1 || x.r.top < b.top - 1 || x.r.bottom > b.bottom + 1).map((x) => x.s);
+        const hit = []; for (let a = 0; a < ts.length; a++) for (let c = a + 1; c < ts.length; c++) { const p = ts[a].r, q = ts[c].r;
+          if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hit.push(`${ts[a].s} × ${ts[c].s}`); }
+        return { n: ts.length, out, hit }; });
+      check(`the layer drawing's ${g.n} words: none cut (${g.out.join(' · ') || 'none'}) · none over another (${g.hit.join(' · ') || 'none'})`, g.n > 4 && g.out.length === 0 && g.hit.length === 0, g);
+    }
     { // 6단계 걸음 7 (S6_걸음0 §2): box / split · the coordinates — this window's options in the frame's tool row (rc8's own
       // buttons gone in a 2판 window) · kept after a reload
       const W = '.core-win:has([data-testid=barlayer-body])';

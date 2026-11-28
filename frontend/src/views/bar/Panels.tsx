@@ -322,13 +322,16 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
         )}
       </div>
       {split ? <LayerSplit detail={detail} /> : (
-      <svg viewBox="-165 -100 330 209" style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
+      <svg /* (6단계 걸음 12 — S6-3 §5: a 2판 window gives the words room — the side labels ran past rc8's tight view (cut) and
+          the legend sat on the bottom labels → a wider view · the axis names and the legend under the labels · a label's two
+          lines 13 apart (11 touched) · the old frame as it was) */
+        viewBox={hosted ? '-215 -108 430 258' : '-165 -100 330 209'} style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대" data-testid="ld-drawing">
         <defs><marker id="arrowhead" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#555" /></marker></defs>
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
         {/* axis names in the axis colours of the 3D and the profiles (lib/palette) */}
         <g data-testid="detail-axes" fontSize={9} fontWeight={600}>
-          <text x={-160} y={104} fill={AXIS.md}>MD →</text>
-          <text x={-160} y={-90} fill={AXIS.cd}>↑ CD</text>
+          <text x={hosted ? -210 : -160} y={hosted ? 128 : 104} fill={AXIS.md}>MD →</text>
+          <text x={hosted ? -210 : -160} y={hosted ? 116 : -90} fill={AXIS.cd}>↑ CD</text>
         </g>
         {marks.map((m) => {
           const [x, y] = m.pos;
@@ -369,7 +372,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
                 {m.label} {coord === 'abs' && act ? `보정값 (${fmt(act[0], 1)}, ${fmt(act[1], 1)})` : `(${fmt(dx, 1)}, ${fmt(dy, 1)})`}
               </text>
               {half && (lp != null || wp != null) && (
-                <text x={lx} y={ly + (y < 0 ? -11 : 11)} fontSize={9} textAnchor={anchor} fill="#1C1F24" data-testid="box-label">
+                <text x={lx} y={ly + (y < 0 ? -1 : 1) * (hosted ? 13 : 11)} fontSize={9} textAnchor={anchor} fill="#1C1F24" data-testid="box-label">
                   L {fmt(lp, 0)}% · W {fmt(wp, 0)}%
                 </text>
               )}
@@ -440,8 +443,8 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
           );
         })}
         {k == null ? <text x={0} y={4} fontSize={12} textAnchor="middle" fill="#5B6470">층을 선택하세요</text>
-          : sc ? <text x={0} y={106} fontSize={8.5} textAnchor="middle" fill="#5B6470" data-testid="box-legend">상자 = 허용 마진 L·W (채움 = 등급), 화살표 = d · 상자·화살표 ×{fmt(sc.times, sc.times < 10 ? 1 : 0)}</text>
-            : <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>}
+          : sc ? <text x={0} y={hosted ? 144 : 106} fontSize={8.5} textAnchor="middle" fill="#5B6470" data-testid="box-legend">상자 = 허용 마진 L·W (채움 = 등급), 화살표 = d · 상자·화살표 ×{fmt(sc.times, sc.times < 10 ? 1 : 0)}</text>
+            : <text x={0} y={hosted ? 144 : 100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>}
       </svg>
       )}
       {cams && (
