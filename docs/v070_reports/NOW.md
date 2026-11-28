@@ -1,3 +1,9 @@
+받음: REVIEW_S6_13a(U-142 — 아이콘만 rc3 · 레벨 · 거르개(U-143)는 G6 뒤).
+점검 요청: 있음 — **U-141 ② Y 격자** `95eab3f`. **먼저 볼 것**: 사진 `docs/v070_reports/img/U141_fprun_grid_dark_1920.png` · `…_light_1920.png` · `frontend/src/lib/gridLines.ts`
+  - 2판 켬 · 자동 / 옛 틀 끔 · 같은 눈금이면 같은 간격 · 확대에 따라감 · 숫자면 그대로. **알림**: 1 · 2 · 5 로는 '4 ~ 6 칸'을 늘 못 지킴 → 5 칸에 가까운 것(3 ~ 9 칸이 될 수 있음) — 물음: 기본 = 이대로(2.5 · 25 같은 단계를 더하면 늘 4 ~ 6).
+  - ③ FP 모두의 같은 원칙은 6단계 창이 rc3 에 없으므로 rc4(S6-12a 기본).
+  - 시험(빼면 짐 — 둘): fprun_grid 7 · fprun_common 6 · 옛 틀 33 / 33 · 360 · 단위 550. U-번호와 부딪치는 줄: 없음. 다음: U-142 퀵 메뉴 아이콘(core).
+
 받음: REVIEW_S6_12a(U-141 — rc3) · REVIEW_S6_13(띠 이름 받음 · §0 마커 — 메모리에 적음: 점검 요청 뒤에도 바로 다음 일 또는 fg) · NOTE_1128(U-142 — 메뉴의 레벨 · 1 만 rc3 · 2 ~ 5 는 G6 뒤).
 점검 요청: 있음 — **U-141 ① 같은 눈금의 값 축 확대 동기화** `c30fd41`. **먼저 볼 파일**: `frontend/src/views/roll/RollFpRun.tsx`(commonZoomOf · commonPanOf · Chart 의 onValueZoom · onValuePan · lo/hi) · 시험(빼면 짐 — 둘): fprun_common_check 6 · 옛 틀 RollFpRun 33 / 33 · 360 · 단위 548. U-번호와 부딪치는 줄: 없음. 다음: U-141 ② 격자 → 사진 둘 → U-142 ①(퀵 메뉴 아이콘 — core) → 걸음 12.
 
