@@ -65,7 +65,11 @@ export function OverlapBody({ detail }: { detail: BarDetail }) {
         })}
       </svg>
       <div className="muted">넓이 유지 {fmt(r.area_kept * 100, 2)} % · 편차 ×{fmt(k, k >= 10 ? 0 : 1)} (점선 = 설계 사각형) · 변 {r.edges.length}개를 만든 층:{' '}
-        {[...new Set(r.edges.map((e) => e.layer))].sort((x, y) => x - y).join(', ')}층</div>
+        {hosted /* (6단계 걸음 12 — S6-5 §4: a 2판 window — each number presses as an edge does: the group's layer) */
+          ? [...new Set(r.edges.map((e) => e.layer))].sort((x, y) => x - y).map((L, i) => (
+            <span key={L}>{i ? ', ' : ''}<button type="button" className="linklike" data-testid="overlap-layer" data-layer={L}
+              onClick={() => { const j = z.indexOf(L); if (j >= 0) set({ selectedLayer: j }); }}>{L}</button></span>))
+          : [...new Set(r.edges.map((e) => e.layer))].sort((x, y) => x - y).join(', ')}층</div>
     </div>
   );
 }

@@ -37,6 +37,12 @@ const BASE = process.argv[2];
     const L = await body.getAttribute('data-layer');
     const thick = await body.getByTestId('overlap-edge').evaluateAll((l) => l.filter((x) => x.getAttribute('stroke-width') === '4').map((x) => x.dataset.layer));
     check(`an edge pressed (layer ${E}) → the group's layer ${before ?? 'none'} → ${L} · drawn thick: ${[...new Set(thick)].join(', ') || 'none'}`, L === E && L !== before && thick.length > 0 && thick.every((x) => x === E), { E, L, thick });
+    { // 걸음 12 (S6-5 §4): a layer number of the line presses as an edge — the group's layer · that edge thick
+      const nb = body.getByTestId('overlap-layer').last(); const N = await nb.getAttribute('data-layer');
+      await nb.click(); await p.waitForTimeout(700);
+      const L2 = await body.getAttribute('data-layer'), thick = await body.getByTestId('overlap-edge').evaluateAll((l) => l.filter((x) => x.getAttribute('stroke-width') === '4').map((x) => x.dataset.layer));
+      check(`the line's number ${N} pressed → the group's layer ${L2} · its edge thick (${[...new Set(thick)]})`, N != null && L2 === N && thick.length > 0 && thick.every((x) => x === N), { N, L2, thick });
+    }
     await p.locator('.core-win:has([data-testid=baroverlap-body]) .core-win-head').click(); await p.keyboard.press('PageDown');
     await p.waitForFunction(() => /Bar2\|/.test(document.querySelector('[data-testid=baroverlap-body]')?.getAttribute('data-uid') ?? ''), null, { timeout: 30000 }).catch(() => {});
     check(`PageDown → the next bar (${(await body.getAttribute('data-uid'))?.split('|')[3]})`, /Bar2\|/.test((await body.getAttribute('data-uid')) ?? ''), null);
