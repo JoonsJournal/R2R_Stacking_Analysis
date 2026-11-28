@@ -10,6 +10,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 import type { Tool } from '../../lib/interaction';
+import { useWinHosted } from '../../lib/winOpt';
 import { usePaint } from '../../lib/chartPaint';
 import { useChartNav } from '../../lib/useChartNav';
 import { useWinHost, useWinWords, type WinPointer } from '../../lib/winStore';
@@ -72,7 +73,10 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   useEffect(() => { setVz(null); }, [fit]);
   useEffect(() => { if (autoFit) setVz(null); }, [range[0], range[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   // (걸음 12: the frame's 12 px text needs a little more room above and left — the old frame keeps PAD exactly)
-  const pad = usePaint().on ? { l: PAD.l + 6, r: PAD.r, t: PAD.t + 10, b: PAD.b + 2 } : PAD;
+  // (6단계 걸음 12 — S6-6 §4 ③: a 2판 window — +8 at the top: the top tick no longer runs into the '층' word · the old frame as it was)
+  const hostedTop = useWinHosted() ? 8 : 0;
+  const pad = usePaint().on ? { l: PAD.l + 6, r: PAD.r, t: PAD.t + 10 + hostedTop, b: PAD.b + 2 } : hostedTop ? { ...PAD, t: PAD.t + hostedTop } : PAD;
+  const nameY = PAD.t - 6; // ('층' stays where it always was — the plot moves down under it)
   const W = Math.max(120, width), H = Math.max(120, height);
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   const [r0, r1] = range;
@@ -213,7 +217,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
           <g key={t}><line x1={pad.l - 3} x2={pad.l} y1={ys(t)} y2={ys(t)} stroke={pc('chart-rule-strong', '#9AA3AF')} />
             <text x={pad.l - 5} y={ys(t) + 3} fontSize={ps('tick', 9)} textAnchor="end" fill={tick}>{sl(t, dummy)}</text></g>
         ))}
-        <text x={4} y={pad === PAD ? pad.t - 6 : pad.t - 16} fontSize={ps('tick', 9)} fill={tick} data-testid="fp-axis-name">{w('baro.fpchart.axis', {}, '층')}</text>
+        <text x={4} y={nameY} fontSize={ps('tick', 9)} fill={tick} data-testid="fp-axis-name">{w('baro.fpchart.axis', {}, '층')}</text>
         {z.length > 0 && z[z.length - 1] >= r0 && z[z.length - 1] <= r1 && !ticks.includes(z[z.length - 1]) && (
           <text x={pad.l - 5} y={ys(z[z.length - 1]) + 3} fontSize={ps('tick', 9)} fontWeight={700} textAnchor="end" fill={label} data-testid="fp-top-layer">{sl(z[z.length - 1], dummy)}</text>)}
         {zero && x0 < 0 && x1 > 0 && <line data-testid="fp-zero" x1={xs(0)} x2={xs(0)} y1={pad.t} y2={pad.t + ih} stroke={pc('chart-rule-strong', '#8A93A0')} strokeWidth={1} />}

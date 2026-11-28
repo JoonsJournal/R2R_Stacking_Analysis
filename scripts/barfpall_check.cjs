@@ -54,6 +54,12 @@ const BASE = process.argv[2];
       const titles = await body.getByTestId('fp-all-col').evaluateAll((l) => l.map((c) => c.querySelector('svg text[style*="cursor: pointer"]')?.textContent ?? ''));
       check(`the column titles name the corner (${titles.join(' / ')})`, titles.length >= 4 && titles.every((x) => /^FP\d · (TL|TR|BL|BR|ML|MR)/.test(x)), titles);
     }
+    { // 걸음 12 (S6-6 §4 ③): the '층' word and the top tick apart (their boxes do not meet)
+      const o = await body.getByTestId('fp-all-col').first().evaluate((c) => { const nm = c.querySelector('[data-testid=fp-axis-name]').getBoundingClientRect(); const ts = [...c.querySelectorAll('svg text[text-anchor=end]')].map((t) => t.getBoundingClientRect()).sort((a, b) => a.top - b.top)[0];
+        return { name: [nm.left, nm.top, nm.right, nm.bottom], tick: [ts.left, ts.top, ts.right, ts.bottom] }; });
+      const meet = !(o.name[2] <= o.tick[0] || o.tick[2] <= o.name[0] || o.name[3] <= o.tick[1] || o.tick[3] <= o.name[1]);
+      check(`'층' and the top tick apart ('층' bottom ${Math.round(o.name[3])} · tick top ${Math.round(o.tick[1])})`, !meet, o);
+    }
     // the group's layer from the FP run chart
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
