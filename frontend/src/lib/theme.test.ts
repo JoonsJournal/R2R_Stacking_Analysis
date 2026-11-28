@@ -19,6 +19,11 @@ describe('theme() — whose frame', () => {
     set('v07', 'light');
     expect([theme(), divStops()]).toEqual(['light', DIV_STOPS]);
   });
+  it("the dark diverging ramp: saturated ends, a middle darker than the old one (review S6-20 §3 ①)", () => {
+    const lum = (h: string) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    expect(DIV_STOPS_DARK).toEqual(['#3B82F6', '#3A4258', '#EF4444']);
+    expect(lum(DIV_STOPS_DARK[1])).toBeLessThan(lum('#4A5570'));
+  });
   it('the old frame stays light (rc8) · its new shell as before', () => {
     set('old', 'dark');
     expect(theme()).toBe('light');

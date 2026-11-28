@@ -19,7 +19,10 @@ export const SEQ_STOPS = ['#FFF4E5', '#F2A65A', '#8A3B00'];
 export const DIV_STOPS = ['#1F5FBF', '#ECEEF1', '#B91C1C'];
 // v0.7.0 H5: the dark theme's ramps — the low end dark (a dark paper), more = brighter; the diverging middle a mid grey
 export const SEQ_STOPS_DARK = ['#2A2014', '#C27A30', '#FFC98A'];
-export const DIV_STOPS_DARK = ['#4C8DE8', '#4A5570', '#F87171'];
+// (6단계 걸음 12 — review S6-20 §3 ①: the ends more saturated, the middle darker — 600 layers near 0 sank into a light
+// blue-grey haze and the ends read pastel; now the middle recedes into the dark paper and the pattern reads (U-61). One ramp
+// for every dark diverging drawing — 3D · matrix · layer heatmap · cards (#13). Was #4C8DE8 · #4A5570 · #F87171.)
+export const DIV_STOPS_DARK = ['#3B82F6', '#3A4258', '#EF4444'];
 export const seqStops = (): string[] => (theme() === 'dark' ? SEQ_STOPS_DARK : SEQ_STOPS);
 export const divStops = (): string[] => (theme() === 'dark' ? DIV_STOPS_DARK : DIV_STOPS);
 
