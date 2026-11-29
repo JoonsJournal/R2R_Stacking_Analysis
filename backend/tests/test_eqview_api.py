@@ -73,3 +73,18 @@ def test_the_roll_table_and_counts_are_kept_until_something_moves(tmp_path, monk
     job.store.key = "v2"  # (a new data set version)
     job._counts(tmp_path, "S")
     assert made == {"rolls": 2, "read": 3}
+
+
+def test_the_split_piece_of_map_b():
+    """piece=split: the split's words for the target's read rolls; the same answer gives the same intervals; map A refuses."""
+    rolls, rows = tables()
+    a = api.answer(rolls, rows, "B", "settle", None, None, None, None, "F", "S", "done", "split")
+    b = api.answer(rolls, rows, "B", "settle", None, None, None, None, "F", "S", "done", "split")
+    assert a["split"]["rows"]["EQ01"]["word"] == "eq_only" and a["split"] == b["split"] and a["name"]["piece"] == "split"
+    cells = api.split_cells(rolls, rows, "settle")
+    assert sum(len(v) for v in cells.values()) == len(rows)
+    try:
+        api.answer(rolls, rows, "A", None, None, None, None, None, "F", "S", "done", "split")
+    except ValueError:
+        return
+    raise AssertionError("map A gave a split")

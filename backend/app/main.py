@@ -1472,7 +1472,8 @@ def l1_start(waiter: str | None = None, all: bool = False):  # noqa: A002 — th
 
 
 @data.get("/eqview/map")
-def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None,
+               piece: str = Query("grid", pattern="^(grid|split)$")):
     """7단계 차례 1 (S7_차례1_걸음0 §4): map A (equipment × phenomenon) · B (equipment × model, one phenomenon) of the target
     — its name (analysis · target key · stamp) and the L1 progress inside the target. Kept per question and L1 stamp."""
     from .eqview import api, job, phenom
@@ -1483,9 +1484,9 @@ def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: st
     def make():
         rows = phenom.read(p, st) if p is not None else pd.DataFrame()
         s = job.status()
-        return api.answer(job.rolls(), rows, kind, ph, sp(eqs), sp(models), frm, to, st, digest(), s["state"])
+        return api.answer(job.rolls(), rows, kind, ph, sp(eqs), sp(models), frm, to, st, digest(), s["state"], piece)
     try:
-        return store.memo(("eqview.map", kind, ph, eqs, models, frm, to, st, job.moved(), store.key), make)
+        return store.memo(("eqview.map", kind, ph, eqs, models, frm, to, piece, st, job.moved(), store.key), make)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
 
