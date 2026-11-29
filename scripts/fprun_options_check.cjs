@@ -6,6 +6,7 @@
 // fails · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_options_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 // (the frame shows ten tool buttons, the rest behind '⋯' — core/frame/parts: a command may sit in either; 5f73d22 gave the
 // FP run window eleven and '옵션' went behind '⋯' — 걸음 2-6 keeps it in the row: `toolsFixed`)
@@ -44,7 +45,7 @@ const BASE = process.argv[2];
     const pl0 = await w(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(pl0.x + pl0.width * 0.5, pl0.y + pl0.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
     const lastLine = await p.locator('[data-testid=quick-menu] .core-menu-group').last().locator('[role=menuitem]').last().getAttribute('data-cmd');
-    if (lastLine === 'win.options') await p.locator('[data-testid=quick-menu] [data-cmd="win.options"]').click(); else { await p.keyboard.press('Escape'); await pressTool(p, wf(0), 'fprun.options'); } // (missing: the check says so; the rest goes on)
+    if (lastLine === 'win.options') await (await menuLine(p, 'win.options')).click(); else { await p.keyboard.press('Escape'); await pressTool(p, wf(0), 'fprun.options'); } // (missing: the check says so; the rest goes on)
     await p.waitForTimeout(500);
     const viaMenu = lastLine === 'win.options' ? await p.locator('[data-testid=detail-options]').count() : 0;
     check(`S4-55: the quick menu ends with 표시 옵션… (${lastLine}) — it opens the option tab`, lastLine === 'win.options' && viaMenu === 1, { lastLine, viaMenu });
@@ -55,6 +56,9 @@ const BASE = process.argv[2];
     check(`S4-25 (나): the result tab — 이 창의 결론 = the head's line · then the rest in the old frame`, res.includes('이 창의 결론') && head0.length > 5 && res.includes(head0.slice(0, 12)) && res.includes('옛 틀에서') && !res.includes('창이 없습니다'), res.slice(0, 200));
     { // 걸음 2-6 (review S6-22 §3): '옵션' keeps its place in the tool row — in the row itself, never behind '⋯', whatever the others' number
       const tools = await wf(0).locator('.core-win-tools > [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
+      // (review S7-10 §3: 전체 | 홀 | 짝 — one place, joined: 값 맞춤 back in the row, no ⋯ for the FP run window)
+      const segs = await wf(0).locator('.core-win-tools > [data-seg]').evaluateAll((l) => l.map((e) => e.getAttribute('data-seg')));
+      check(`전체 | 홀 | 짝 side by side as one place (${segs.filter((x) => x === 'opt.fprun.parity').length} joined · the choices joined: ${[...new Set(segs)].join(' · ')}) · 값 맞춤 in the row (${tools.includes('fprun.valueFit')})`, segs.filter((x) => x === 'opt.fprun.parity').length === 3 && tools.includes('fprun.valueFit') && !tools.includes('win.toolsMore'), { segs, tools });
       check(`'옵션' is in the tool row itself (${tools.length} in the row · '⋯' ${tools.includes('win.toolsMore') ? 'there' : 'not needed'}) — before the '⋯'`,
         tools.includes('fprun.options') && (!tools.includes('win.toolsMore') || tools.indexOf('fprun.options') < tools.indexOf('win.toolsMore')), tools);
     }
@@ -95,15 +99,15 @@ const BASE = process.argv[2];
     const rows2 = await w(0).locator('[data-testid=fprun-chart]').count();
     check(`보이는 줄: FP1 Y off → ${rows0} → ${rows1} rows · 모두 → ${rows2}`, rows1 === rows0 - 1 && rows2 === rows0, { rows0, rows1, rows2 });
     const plot = await w(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
-    const only = () => p.locator('[data-testid=quick-menu] [data-cmd="fprun.onlySel"]');
+    const only = () => menuLine(p, 'fprun.onlySel'); // (걸음 2-5 ②: under 편집 · 이 창에서 when the menu is over twelve)
     await p.mouse.click(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const off0 = await only().getAttribute('aria-disabled');
+    const off0 = await (await only()).getAttribute('aria-disabled');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     await p.mouse.move(plot.x + plot.width * 0.3, plot.y + plot.height * 0.5); await p.mouse.down();
     await p.mouse.move(plot.x + plot.width * 0.45, plot.y + plot.height * 0.5, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(600);
     await p.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const off1 = await only().getAttribute('aria-disabled');
-    if (off1 == null) { await only().click(); await p.waitForTimeout(1500); } else await p.keyboard.press('Escape'); // (off: nothing to press — the check says so)
+    const off1 = await (await only()).getAttribute('aria-disabled');
+    if (off1 == null) { await (await only()).click(); await p.waitForTimeout(1500); } else await p.keyboard.press('Escape'); // (off: nothing to press — the check says so)
     const cond = await wf(0).locator('[data-note=cond]').textContent({ timeout: 1000 }).catch(() => null);
     check(`"고른 구간의 bar 들만으로 분석": off without a span (${off0}) · on a span (${off1 ?? 'on'}) → the analysis condition ("${(cond ?? '').slice(0, 40)}")`, off0 === 'true' && off1 == null && !!cond, { off0, off1, cond });
     check(`no request failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);

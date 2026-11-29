@@ -87,6 +87,21 @@ const BASE = process.argv[2];
     const cardOff = await card.getAttribute('aria-disabled');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     check(`the start panel's 3D card with a roll picked: off (${cardOff}) — the same gate as the ribbon`, cardOff === 'true', cardOff);
+    // ── the line that says the pick changed goes by itself (review S7-10 §3 — 6 s; it covered a window's head) ──
+    await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250);
+    await row(4, 0).click(); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
+    const goB = p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first();
+    for (let i = 0; i < 50 && (await goB.getAttribute('aria-disabled')) === 'true'; i++) await p.waitForTimeout(100);
+    await goB.click(); await p.mouse.move(2, 2);
+    const sayAt = Date.now(); await p.getByTestId('say-line').waitFor({ timeout: 5000 }).catch(() => {});
+    const there = await p.getByTestId('say-line').count();
+    await p.waitForFunction(() => !document.querySelector('[data-testid=say-line]'), null, { timeout: 12000 }).catch(() => {});
+    const gone = Date.now() - sayAt, left = await p.getByTestId('say-line').count();
+    check(`the line "고름을 … 바꿈" shows (${there}) and goes by itself (${gone} ms — 6 s)`, there === 1 && left === 0 && gone >= 5500 && gone < 9000, { there, left, gone });
+    await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250);
+    if ((await row(4, 0).getAttribute('aria-expanded')) === 'true') { await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(300); }
+    await row(4, 0).click(); await p.waitForTimeout(400); // (a roll picked again — as the steps after it expect)
     // ── the search (Ctrl K): the same gate — the 3D line off with the same words while a roll is picked (review S7-3 §1 3) ──
     await p.keyboard.press('Control+k'); await p.keyboard.type('3D'); await p.waitForTimeout(600);
     const found = p.locator('[data-find="c-open.bar3d"]').first();

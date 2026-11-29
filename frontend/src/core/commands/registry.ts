@@ -99,7 +99,7 @@ export function toolsOf(list: Command[], c: CmdCtx, run: (x: Command) => void, o
   for (const x of list.filter((y) => y.place?.tools != null).sort((a, b) => a.place!.tools! - b.place!.tools!)) {
     const off = offOf(x, c);
     const b: Button = { id: x.id, icon: x.icon ?? 'tool', term: x.term, one: x.one, on: x.on?.(c), offText: off, label: x.label?.(c) ?? (x.icon ? undefined : t(x.term)), words: !x.icon,
-      key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => { if (!offOf(x, c)) run(x); }, ...(x.place?.toolsFixed ? { fixed: true } : {}) };
+      key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => { if (!offOf(x, c)) run(x); }, ...(x.place?.toolsFixed ? { fixed: true } : {}), ...(x.parent && !one.has(x.parent.id) ? { seg: x.parent.id } : {}) };
     // review S4-51: a thing shown as one button — the value in use + ▾, its values in a list under it
     if (x.parent && one.has(x.parent.id)) {
       let head = out.find((y) => y.id === x.parent!.id);

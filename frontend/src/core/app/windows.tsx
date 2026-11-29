@@ -54,7 +54,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
     <div className="core-board-wrap" data-area="board">
       <BoardTabs tabs={B.boards.list.map((b, i) => ({ id: b.id, label: b.name || t('core.board.name', { n: i + 1 }), name: b.name }))} active={B.board.id} onPick={B.pick} onAdd={B.add} onRename={B.rename} />
       <Board layout={B.layout} ratio={B.board.ratio} onRatio={B.ratio} over={<>
-        <SayLine say={W.say} />
+        <SayLine say={W.say} done={() => W.setSay(undefined)} />
         {!anyWindow && (
           <div className="core-board-say" data-testid="board-say">
             <Icon name="s-info" size={20} /><span className="t-body">{t('core.board.noWindow')}</span>

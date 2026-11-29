@@ -26,3 +26,16 @@ describe('the tool row', () => {
     expect(ids(toolRow(Array.from({ length: 12 }, (_, i) => tool(i, i === 2))))).toEqual(['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', '⋯(t10,t11)']);
   });
 });
+
+describe('the values of one choice side by side (seg — review S7-10 §3)', () => {
+  const seg = (i: number, k: string): Button => ({ ...tool(i), seg: k });
+  it('a run of one choice is one place — ten places with the three values of one: no ⋯', () => {
+    const r = toolRow([seg(0, 'p'), seg(1, 'p'), seg(2, 'p'), ...Array.from({ length: 9 }, (_, i) => tool(i + 3))]);
+    expect(ids(r).includes('⋯(')).toBe(false);
+    expect(r.length).toBe(12);
+  });
+  it('over ten places: a run goes behind ⋯ whole, never split', () => {
+    const r = ids(toolRow([...Array.from({ length: 10 }, (_, i) => tool(i)), seg(10, 'p'), seg(11, 'p'), seg(12, 'p')]));
+    expect(r[r.length - 1]).toBe('⋯(t10,t11,t12)');
+  });
+});

@@ -11,6 +11,8 @@ import { toolRow } from './toolRow';
 export type Button = { id: string; icon: string; term: string; big?: boolean; on?: boolean; off?: string; run?: () => void;
   /** A tool kept in the row when it is too long (before the ⋯ list). */
   fixed?: boolean;
+  /** The choice it is a value of, when the values stand side by side (one place in the row — drawn joined). */
+  seg?: string;
   /** Why it is off, already in words (the command list's reason — a term with its numbers). */
   offText?: string;
   /** A small mark beside the name, in words (a command that goes to the old frame — ARCH_07 6.2). */
@@ -339,7 +341,7 @@ export function WindowBox(p: {
       <div className="core-win-tools">
           {/* (5단계 차례 1 · UI_04 R-6: more than ten — the rest in one ⋯ list, never dropped) */}
           {toolRow(p.tools).map((b) => b.list ? <ToolList key={b.id} b={b} /> : (
-            <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), one: b.one ? t(b.one) : undefined, key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined) })} aria-label={b.label ?? t(b.term)} aria-pressed={b.on ?? undefined} {...offProps(!!(b.off || b.offText), b.run)} data-cmd={b.id}>
+            <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}${b.seg ? ' seg' : ''}`} data-seg={b.seg} {...tip({ name: b.label ?? t(b.term), one: b.one ? t(b.one) : undefined, key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined) })} aria-label={b.label ?? t(b.term)} aria-pressed={b.on ?? undefined} {...offProps(!!(b.off || b.offText), b.run)} data-cmd={b.id}>
               {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
             </button>
           ))}
@@ -364,11 +366,20 @@ export function WindowBox(p: {
 }
 
 // ── status line ─────────────────────────────────────────────────────────────────────────────────────────────────────
-/** One line at the top centre of the work board (UI_04 Q5): what just changed, with [되돌리기]. */
-export function SayLine({ say }: { say?: { text: string; undo?: () => void } }) {
+/** One line at the top centre of the work board (UI_04 Q5): what just changed, with [되돌리기]. It goes by itself after
+ *  SAY_MS (review S7-10 §3 — it stayed and covered a window's head) — unless it carries a button, or the pointer is on it. */
+export const SAY_MS = 6000;
+export function SayLine({ say, done }: { say?: { text: string; undo?: () => void }; done?: () => void }) {
+  const [over, setOver] = useState(false);
+  const d = useRef(done); d.current = done;
+  useEffect(() => {
+    if (!say || say.undo || over || !d.current) return;
+    const k = setTimeout(() => d.current?.(), SAY_MS);
+    return () => clearTimeout(k);
+  }, [say, over]);
   if (!say) return null;
   return (
-    <div className="core-say-float" role="status">
+    <div className="core-say-float" role="status" data-testid="say-line" onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}>
       <span className="t-body">{say.text}</span>
       {say.undo && <button type="button" className="core-link t-body" onClick={say.undo}>{t('core.say.undo')}</button>}
     </div>

@@ -68,6 +68,10 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-tbtn { display: inline-flex; padding: 4px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--text-2); cursor: pointer; }
 .core-tbtn:hover { background: var(--fill-hover); }
 .core-tbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
+/* the values of one choice side by side — one place, joined (전체 | 홀 | 짝 — 걸음 2-6) */
+.core-tbtn.seg { border-color: var(--stroke-1); border-radius: 0; margin-left: -1px; }
+.core-tbtn.seg:not(.seg + .seg) { border-top-left-radius: 4px; border-bottom-left-radius: 4px; margin-left: 0; }
+.core-tbtn.seg:not(:has(+ .seg)) { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
 .core-tbtn.words { padding: 2px 8px; white-space: nowrap; }
 .core-left { margin-left: auto; padding: 0 4px; min-width: 0; white-space: nowrap; overflow: hidden; display: inline-flex; align-items: center; gap: 10px; }
 .core-note-icon { display: inline-flex; color: var(--text-3); cursor: default; flex: none; }
