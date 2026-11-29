@@ -1,4 +1,6 @@
 // The process's registration (review S4-4): the only thing this app gives the frame (core/app).
+import { createElement } from 'react';
+import { FilterSlice } from '../FilterSlice';
 import { xlsxActions, xlsxReady } from '../exportJob';
 import type { AppDef } from '../../core/app/def';
 import { windowId } from '../../core/app/world';
@@ -108,6 +110,7 @@ export function baroApp(): AppDef {
     explorer: (o) => baroSource({ tree, root: o.root, rootName: o.rootName, others: o.roots.map((r) => ({ id: r.id, name: r.name, n: r.n ?? 0 })),
       filter: o.filter, filters: o.filters, sort: o.sort, go: o.go, fence: o.fence }),
     explorerLabel: 'baro.explorer.label',
+    Slice: (p) => createElement(FilterSlice, { ...p, tree }), // (걸음 3-2 — the filter slice: the fence's meaning is baro's)
     filters: FILTERS,
     sorts: SORTS,
     // S4-12: "EQ001 · CM03" — the same words as the foot's right; one bar drawn (a paged window — S4-27): its whole name first

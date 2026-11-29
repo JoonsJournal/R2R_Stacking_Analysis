@@ -36,6 +36,7 @@ export function ExplorerArea(p: {
         collapse={() => { if (root) v.put({ open: { ...v.ex.open, [root]: [keyOf(def.tree.rootRef(root))] } }); }}
         close={() => v.put({ shown: false })} />}
       under={<>
+        {def.Slice && root && <def.Slice root={root} fence={S.fence} setFence={S.setFence} where="explorer" pickRoot={() => S.pickAll([def.tree.rootRef(root)])} />}
         {v.panel && <FilterPanel close={() => v.setPanel(false)} groups={(def.filters ?? []).map((f) => ({ id: f.id, name: t(f.term), value: v.filters[f.id] ?? '',
           options: f.options.map((o) => ({ id: o.id, text: t(o.term) })), set: (x: string) => v.put({ filters: { ...v.filters, [f.id]: x } }) }))} />}
         <Chips chips={chips} />

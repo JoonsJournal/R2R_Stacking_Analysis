@@ -1,0 +1,12 @@
+/* 걸음 3-2: the filter slice (baro — the frame's chip · input · pop look) */
+.baro-slice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 8px; }
+.baro-slice-chip { position: relative; display: inline-flex; align-items: center; }
+.baro-slice-chip[data-on="0"] { opacity: .7; border-style: dashed; }
+.baro-slice-open { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.baro-slice-n { color: var(--text-3); }
+.baro-slice-pop { position: fixed; z-index: 1000; width: 240px; max-height: 340px; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; box-shadow: var(--shadow-pop, 0 8px 24px rgba(0,0,0,.35)); }
+.baro-slice-items { overflow: auto; display: flex; flex-direction: column; min-height: 0; }
+.baro-slice-item { display: flex; align-items: center; gap: 6px; padding: 2px 2px; cursor: pointer; }
+.baro-slice-item > span:nth-child(2) { flex: 1; }
+.baro-slice-acts { display: flex; gap: 10px; }

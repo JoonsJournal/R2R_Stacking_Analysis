@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import './terms';
 import { BaroTree, fenced } from './tree';
 import { baroSource } from './explorer';
+import { sliceLists, withOnly } from './sliceLists';
 
 const roll = (r: string) => ({ roll: r, n_bars: 3, n_all: 3, worst: 'B', start: null });
 const TREE = { n_rolls: 4, equipments: [
@@ -41,7 +42,16 @@ describe('the fence narrows the tree (걸음 3-1)', () => {
     const t = await ready(), root = t.rootRef('ds1');
     const src = baroSource({ tree: t, root: 'ds1', rootName: 'ds', others: [], filter: '', go: () => {}, fence: { only: { model: ['CM03'] } } });
     expect(ids(src.children(root))).toEqual(['EQ001']);
-    expect(src.info({ root: 'ds1', kind: 'eq', id: 'EQ001' }).count).toBe('롤 2');
+    expect([src.info({ root: 'ds1', kind: 'eq', id: 'EQ001' }).count, src.info(root).count]).toEqual(['롤 2', '롤 2']); // (the data set's row: inside too)
     expect(ids(src.children({ root: 'ds1', kind: 'eq', id: 'EQ001' }))).toEqual(['EQ001|CM03']); // (an equipment's rows: its models inside)
+  });
+  it('걸음 3-2 the slice: equipment all · models of the equipment kept · the counts inside · every id = all (an empty key)', async () => {
+    const t = await ready();
+    const a = sliceLists(t, 'ds1', {})!, b = sliceLists(t, 'ds1', { only: { eq: ['EQ002'] } })!, c = sliceLists(t, 'ds1', { only: { model: ['CM05'] } })!;
+    expect([a.eq.map((x) => `${x.id}:${x.rolls}`), a.model.map((x) => `${x.id}:${x.rolls}`), a.rolls, a.bars]).toEqual([['EQ001:3', 'EQ002:1'], ['CM03:2', 'CM05:2'], 4, 12]);
+    expect([b.model.map((x) => x.id), b.rolls, b.bars]).toEqual([['CM05'], 1, 3]);
+    expect([c.rolls, c.bars]).toEqual([2, 6]);
+    expect(withOnly({ only: { model: ['CM03'] } }, 'eq', ['EQ001', 'EQ002'], ['EQ001', 'EQ002'])).toEqual({ only: { model: ['CM03'], eq: [] } });
+    expect(withOnly({}, 'eq', ['EQ002'], ['EQ001', 'EQ002'])).toEqual({ only: { eq: ['EQ002'] } });
   });
 });

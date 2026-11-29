@@ -85,7 +85,7 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
         const other = ref.root !== o.root;
         const d = o.others.find((x) => x.id === ref.root);
         const name = other ? d?.name ?? ref.root : o.rootName;
-        const rolls = tree.describe(ref).count; // the data set in use: its rolls (E-5) · another: its bars (E-8)
+        const rolls = !other && fenced(fence) ? rollsKept(ref) : tree.describe(ref).count; // the data set in use: its rolls (E-5 — inside the filter, 걸음 3-2) · another: its bars (E-8)
         return { label: name, full: other ? t('baro.explorer.switchTo', { name }) : undefined,
           count: !other && rolls != null ? t('baro.unit.roll', { n: rolls }) : d ? t('baro.unit.bar', { n: d.n }) : undefined, pick: false, icon: ICON.dataset, dim: other,
           ...(other ? { go: () => o.go(ref.root) } : {}) };
