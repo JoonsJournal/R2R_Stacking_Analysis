@@ -1,0 +1,51 @@
+"""L1 — the equipment pass: cam_flip · cam_step are the camera's own, read over ALL of an equipment's rolls in the data
+set (time order) — never over a window's target, so a roll's label does not change with what is asked (S7_차례1_걸음0
+§1-2 · §1-5 ③). rc8's own `_cam_reads` · `_cam_step` are called as they are (S7-19 condition 4).
+"""
+from __future__ import annotations
+
+import warnings
+
+import numpy as np
+
+from ..causeanalysis import analyze as ca
+
+MIN_ROLLS_STEP = 4  # rc8 analyze.py _cam_step: `len(rolls) < 4` (S7_차례1_문턱_출처 §1)
+
+
+def eqpass(rolls: list[dict], s: dict, cfg: dict) -> dict[str, dict]:
+    """rolls: one equipment's rolls in time order ({roll, feat, …}) → {roll: {cam_flip: {seen, hit, x}, cam_step: {…}}}."""
+    out = {r["roll"]: {"cam_flip": {"seen": False, "hit": False, "x": None}, "cam_step": {"seen": len(rolls) >= MIN_ROLLS_STEP, "hit": False, "x": None}} for r in rolls}
+    if not rolls:
+        return out
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        try:
+            rd = ca._cam_reads(rolls, s, cfg)
+        except Exception:  # noqa: BLE001
+            rd = None
+        if rd is not None:
+            keep = {f"{rd['names'][c]} {'XY'[ax]}" for c, ax in rd["flips"]}
+            for pr in rd["per_roll"]:
+                o = out[pr["roll"]]["cam_flip"]
+                o["seen"] = True
+                hit = sorted(keep & set(pr["flipped"]))
+                o["hit"], o["x"] = bool(hit), " · ".join(hit) or None
+        st = None
+        if len(rolls) >= MIN_ROLLS_STEP:
+            try:
+                st = ca._cam_step(rolls, s, cfg)
+            except Exception:  # noqa: BLE001
+                st = None
+        if st is not None:
+            at = st["tests"]["step"]["at_roll"]
+            sig = st["tests"]["step"]["signal"]
+            y = np.asarray(st["series"], float)
+            before = float(np.nanmean(y[:at]))
+            size = float(np.nanmean(y[at:]) - before) if st["facts"].get("step_stays") else float(y[at] - before)
+            names = rolls[0]["feat"].get("channels") or ["FP1", "FP2", "FP3", "FP4"]
+            for i, r in enumerate(rolls):  # after the change point: kept (stays) or until it comes back (rc8's 0.5 × size)
+                if i >= at and abs(y[i] - before) >= 0.5 * abs(size):
+                    o = out[r["roll"]]["cam_step"]
+                    o["hit"], o["x"] = True, f"{names[sig % 4]} {'XY'[sig // 4]}"
+    return out
