@@ -50,8 +50,11 @@ const N = 2;
   };
   try {
     const a0 = await fresh(0), a2 = await fresh(N);
-    check(`2판: the layer axis' labels shift by ${N} with the bar's dummy (${a0.labels.join(' ')} → ${a2.labels.join(' ')})`,
-      a0.labels.length >= 3 && JSON.stringify(a2.labels) === JSON.stringify(a0.labels.map((k) => k + N)), { a0: a0.labels, a2: a2.labels });
+    // (review S7-3 §2: the ticks are round in the numbers shown — the same round ones, not each shifted by the dummies; the
+    //  top label is the bar's last layer as the machine counts: + N. Without the machine's numbers the top would stay as it was.)
+    const top0 = a0.labels[a0.labels.length - 1], top2 = a2.labels[a2.labels.length - 1];
+    check(`2판: the layer axis in the machine's numbers with the bar's dummy ${N} — round ticks as shown · the top = the last layer + ${N} (${a0.labels.join(' ')} → ${a2.labels.join(' ')})`,
+      a0.labels.length >= 3 && top2 === top0 + N && a2.labels.slice(0, -1).every((k) => k % 5 === 0 && a0.labels.includes(k)), { a0: a0.labels, a2: a2.labels });
     const o0 = await old(0, a0.uid, a0.ds), o2 = await old(N, a0.uid, a0.ds);
     check(`the old frame: its labels as they were with the dummy (${o0.join(' ')} · ${o2.join(' ')})`, o0.length >= 3 && JSON.stringify(o0) === JSON.stringify(o2), { o0, o2 });
     check('no page error', errors.length === 0, errors);
