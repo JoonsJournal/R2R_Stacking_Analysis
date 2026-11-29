@@ -7,7 +7,8 @@
 import type { Load, RowInfo, TreeSource } from '../core/frame';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
-import { BaroTree } from './tree';
+import { BaroTree, fenced } from './tree';
+import type { Fence } from '../core/targets/types';
 import './marks.css'; // (review S5-11 §5 (가): the grade letters' colour on the light theme)
 
 const ICON: Record<string, string> = { dataset: 'o-db', eq: 'o-eq', product: 'o-pm', roll: 'o-ro', bar: 'o-ba' };
@@ -28,12 +29,13 @@ export const SORTS = [{ id: 'name', term: 'baro.sort.name' }, { id: 'time', term
 export type Others = { id: string; name: string; n: number }[];
 
 export function baroSource(o: { tree: BaroTree; root: string; rootName: string; others: Others; filter: string;
-  filters?: Record<string, string>; sort?: string; go: (root: string) => void }): TreeSource {
+  filters?: Record<string, string>; sort?: string; go: (root: string) => void; fence?: Fence }): TreeSource {
   const { tree } = o;
   tree.showing(o.root); // (S4-33: a rebuild of a data set not shown is let go)
   const f = o.filter.trim().toLowerCase();
   const grade = o.filters?.grade || '', minBars = o.filters?.bars ? Number(o.filters.bars) : 0;
-  const filtering = !!f || !!grade || !!minBars;
+  const fence: Fence = o.fence ?? {}; // (걸음 3-1: the set's filter — the same function narrows the windows' targets)
+  const filtering = !!f || !!grade || !!minBars, narrowed = filtering || fenced(fence);
   const hit = (r: TargetRef) => !!f && r.kind !== 'dataset' && (tree.describe(r).label.toLowerCase().includes(f) || (tree.describe(r).full ?? '').toLowerCase().includes(f));
   /** A name above it matches (then all its rolls that pass show — 1판 explorerModel). */
   const above = (r: TargetRef) => (tree.path(r) ?? []).some(hit);
@@ -44,12 +46,12 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
   const keeps = (r: TargetRef, up: boolean): boolean => {
     if (!filtering || r.kind === 'bar') return true;
     if (r.kind === 'roll') return passes(r) && (!f || up || hit(r));
-    const kids = tree.children(r, {});
+    const kids = tree.children(r, fence);
     return !!kids && kids.some((k) => keeps(k, up || hit(r))); // E-29: nothing left below → hidden
   };
   const rollsKept = (r: TargetRef): number => {
     const up = hit(r) || above(r);
-    return (tree.children(r, {}) ?? []).reduce((n, k) => n + (k.kind === 'roll' ? (keeps(k, up) ? 1 : 0) : rollsKept(k)), 0);
+    return (tree.children(r, fence) ?? []).reduce((n, k) => n + (k.kind === 'roll' ? (keeps(k, up) ? 1 : 0) : rollsKept(k)), 0);
   };
   const ordered = (ref: TargetRef, kids: TargetRef[]) => o.sort === 'time' && ref.kind === 'product'
     ? [...kids].sort((a, b) => (tree.describe(a).start ?? '').localeCompare(tree.describe(b).start ?? '') || byName(a.id, b.id)) : kids;
@@ -59,7 +61,7 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
       if (!f) return [];
       const out: string[] = [];
       const walk = (r: TargetRef, up: boolean) => {
-        for (const k of tree.children(r, {}) ?? []) {
+        for (const k of tree.children(r, fence) ?? []) {
           if (k.kind === 'roll' || k.kind === 'bar' || !keeps(k, up)) continue;
           if (!up && !hit(k)) out.push(keyOf(k));
           walk(k, up || hit(k));
@@ -73,10 +75,10 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
     roots: () => [tree.rootRef(o.root), ...o.others.filter((d) => d.id !== o.root).map((d) => tree.rootRef(d.id))],
     load: (ref): Load => tree.loadOf(ref),
     children: (ref) => {
-      const kids = tree.children(ref, {});
+      const kids = tree.children(ref, fence);
       if (!kids) return [];
       const up = ref.kind !== 'dataset' && (hit(ref) || above(ref));
-      return ordered(ref, kids.filter((c) => keeps(c, up)));
+      return ordered(ref, kids.filter((c) => keeps(c, up) && (!fenced(fence) || c.kind !== 'eq' || (tree.children(c, fence)?.length ?? 1) > 0))); // (an equipment with no model left: hidden — not read yet: shown)
     },
     info: (ref): RowInfo => {
       if (ref.kind === 'dataset') {
@@ -93,7 +95,7 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
         label: i.label, full: i.full, icon: ICON[ref.kind], iconColor: UNIT[ref.kind], pick: true,
         // while filtering, equipment and models count the rolls that pass (1판 explorerModel — "롤 nR")
         count: i.count != null ? t(i.unit === 'layer' ? 'baro.unit.layer' : i.unit === 'roll' ? 'baro.unit.roll' : 'baro.unit.bar',
-          { n: filtering && (ref.kind === 'eq' || ref.kind === 'product') ? rollsKept(ref) : i.count }) : undefined,
+          { n: narrowed && (ref.kind === 'eq' || ref.kind === 'product') ? rollsKept(ref) : i.count }) : undefined,
         // (S4-61 · 검토 S4-30 (나): the roll's line stays "bar 42" — its name first; the NG bars in the count's tooltip)
         ...(i.ng ? { countTip: t('baro.unit.barNgTip', { all: (i.count ?? 0) + i.ng, n: i.count ?? 0, ng: i.ng }) } : {}),
         // E-6: rolls and bars always show a grade mark — "–" when there is none

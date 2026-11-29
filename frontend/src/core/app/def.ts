@@ -6,7 +6,7 @@ import type { TreeSource } from '../frame/TreePane';
 import type { Job, Server } from '../results/types';
 import type { Build } from '../sync/types';
 import type { TreeView } from '../targets/tree';
-import type { TargetRef } from '../targets/types';
+import type { Fence, TargetRef } from '../targets/types';
 import type { Kinds } from '../windows/kind';
 
 /** A root the explorer shows (a data set in this app, a store in the invented one). */
@@ -37,7 +37,7 @@ export type AppDef = {
     /** The app's own rows (done and not yet taken — S4-25: a file let go and made since), after the server's. */
     extra?(): Job[] };
   /** The explorer's rows for the root in use (the other roots below — `go` switches). */
-  explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; filters: Record<string, string>; sort: string; go: (root: string) => void }): TreeSource;
+  explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; filters: Record<string, string>; sort: string; go: (root: string) => void; fence: Fence }): TreeSource;
   /** Term key of the explorer tree's name for assistive tech (UI_07 E-86). */
   explorerLabel?: string;
   /** The process's own ribbon tabs, between 홈 and 보기 (UI_08 R-1): a unit's colour name (R-2) · not yet: why (R-3). */

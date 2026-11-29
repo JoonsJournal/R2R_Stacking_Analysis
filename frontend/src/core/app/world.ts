@@ -53,7 +53,7 @@ export type World = {
   ws: Ws; sync: Sync; host: string; w: Workspace;
   act(changes: Change[]): void;
   focused: string | null;
-  say: { text: string } | undefined; setSay(s: { text: string } | undefined): void;
+  say: { text: string; undo?: () => void } | undefined; setSay(s: { text: string; undo?: () => void } | undefined): void;
   th: Theme; toTheme(n: Theme): void;
   side: Side;
   /** One part of the frame's memory changed (read fresh — the other parts are kept). */
@@ -66,7 +66,7 @@ export type World = {
 export function useWorld(def: AppDef): World {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [focused, setFocused] = useState<string | null>(null);
-  const [say, setSay] = useState<{ text: string } | undefined>(undefined);
+  const [say, setSay] = useState<{ text: string; undo?: () => void } | undefined>(undefined);
   const world = useRef<Started | null>(null);
   const lives = useRef(new Map<string, unknown>());
   const liveSubs = useRef(new Map<string, Set<() => void>>());

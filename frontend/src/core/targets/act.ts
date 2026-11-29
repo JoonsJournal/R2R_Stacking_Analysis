@@ -85,7 +85,7 @@ export function act(model: TargetsModel, groupId: string, o: Op, c: Ctx): Result
   if (o.op === 'back') {
     const prev = g.back[0];
     if (!prev) return { model, said: { k: 'no-back' } };
-    sets[prev.id] = stamp(prev);
+    sets[prev.id] = stamp({ ...prev, fence: set.fence }); // (걸음 3-1: the filter in use stays — a pick undone is not a filter undone)
     groups[groupId] = { target: prev.id, back: [] };
     return { model: { sets, groups } };
   }

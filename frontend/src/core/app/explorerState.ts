@@ -27,7 +27,7 @@ export function useExplorer(def: AppDef, W: World, S: Selection, roots: RootsSta
   const filters = ex.filters ?? {};
   const sorts = def.sorts ?? [];
   const sort = ex.sort ?? sorts[0]?.id ?? '';
-  const source = useMemo(() => (root ? def.explorer({ root, rootName, roots: list, filter, filters, sort, go: S.switchRoot }) : null),
+  const source = useMemo(() => (root ? def.explorer({ root, rootName, roots: list, filter, filters, sort, go: S.switchRoot, fence: S.fence }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, root, rootName, list, filter, JSON.stringify(filters), sort, def.tree.version, S.set]);
   rootsChanged.current = () => { if (source && root) source.reread(def.tree.rootRef(root)); };

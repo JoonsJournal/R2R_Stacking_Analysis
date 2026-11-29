@@ -27,6 +27,14 @@ describe('pickAt — the one click rule (ARCH_02 6.7)', () => {
     expect(ids(b.model)).toEqual(['A', 'B']);
     expect(act(b.model, 'g', { op: 'back' }, ctx(12)).said).toEqual({ k: 'no-back' });
   });
+  it('걸음 3-1: the fence is set on the set · a pick undone keeps the fence in use (two acts not mixed)', () => {
+    const f = act(mk([ref('shelf', 'A'), ref('shelf', 'B')]), 'g', { op: 'fence', fence: { only: { k: ['x'] } } }, ctx());
+    expect(cur(f.model).fence).toEqual({ only: { k: ['x'] } });
+    const r = pickAt(f.model, 'g', ref('shelf', 'C'), {}, ctx());
+    const g = act(r.model, 'g', { op: 'fence', fence: { only: { k: ['y'] } } }, ctx());
+    const b = act(g.model, 'g', { op: 'back' }, ctx());
+    expect([ids(b.model), cur(b.model).fence]).toEqual([['A', 'B'], { only: { k: ['y'] } }]);
+  });
   it('replacing a single member says nothing', () => {
     expect(pickAt(mk([ref('shelf', 'A')]), 'g', ref('shelf', 'C'), {}, ctx()).said).toBeUndefined();
   });

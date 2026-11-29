@@ -106,7 +106,7 @@ export function baroApp(): AppDef {
       },
     },
     explorer: (o) => baroSource({ tree, root: o.root, rootName: o.rootName, others: o.roots.map((r) => ({ id: r.id, name: r.name, n: r.n ?? 0 })),
-      filter: o.filter, filters: o.filters, sort: o.sort, go: o.go }),
+      filter: o.filter, filters: o.filters, sort: o.sort, go: o.go, fence: o.fence }),
     explorerLabel: 'baro.explorer.label',
     filters: FILTERS,
     sorts: SORTS,

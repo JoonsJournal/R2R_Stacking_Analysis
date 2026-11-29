@@ -46,6 +46,9 @@ export const rebuildLeft = (j: RebuildJob): string | undefined => (j.etaS != nul
 const naturally = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: true });
 const ROLL_CODE = /@.*$/;
 
+/** A fence that narrows (any filter key with ids) — 걸음 3-1. */
+export const fenced = (f: Fence): boolean => !!f.only && Object.values(f.only).some((l) => l.length > 0);
+
 export class BaroTree implements TreeView {
   private trees = new Map<string, Load>(); // root → the /explorer read
   private kids = new Map<string, TargetRef[]>(); // node key → children in tree order
@@ -262,12 +265,21 @@ export class BaroTree implements TreeView {
     return undefined; // a bar not read yet (its model's rolls are being read — hunt)
   }
   children(ref: TargetRef, fence: Fence): TargetRef[] | undefined {
-    void fence; // the period fence comes with the filter (step 2 ②-b)
     if (this.loadOf(ref).state !== 'ready') return undefined;
-    return this.kids.get(BaroTree.key(ref)) ?? [];
+    const kids = this.kids.get(BaroTree.key(ref)) ?? [];
+    return fenced(fence) ? kids.filter((k) => this.inFence(k, fence) !== false) : kids;
   }
   rank(ref: TargetRef): number | undefined { return this.order.get(BaroTree.key(ref)); }
-  inFence(ref: TargetRef, fence: Fence): boolean | undefined { void ref; void fence; return true; }
+  /** 걸음 3-1 (U-152): inside the filter — its equipment among \`only.eq\` · its model's name among \`only.model\` (a key left
+   *  empty keeps all). The period comes with 걸음 3-5. A bar whose roll is not read yet: not known. */
+  inFence(ref: TargetRef, fence: Fence): boolean | undefined {
+    if (!fenced(fence) || ref.kind === 'dataset') return true;
+    const at = ref.kind === 'bar' ? this.path(ref)?.find((r) => r.kind === 'roll' || r.kind === 'product') : ref;
+    if (!at) return undefined;
+    const [eq, model] = at.id.split('|');
+    const keep = (k: string, v: string | undefined) => { const l = fence.only?.[k]; return !l?.length || v === undefined || l.includes(v); };
+    return keep('eq', eq) && keep('model', model);
+  }
   between(a: TargetRef, b: TargetRef, fence: Fence): TargetRef[] | undefined {
     void fence;
     if (a.kind !== b.kind || a.root !== b.root) return undefined;

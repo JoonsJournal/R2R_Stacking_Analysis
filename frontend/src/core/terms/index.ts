@@ -261,6 +261,7 @@ registerTerms({
   'core.cmd.layout.two': '좌우',
   'core.cmd.layout.four': '2 × 2',
   'core.say.switchedRoot': '바꿨습니다 — 선택한 {n}개를 비움',
+  'core.say.fenced': '거르개를 바꿨습니다',
   'core.roots.loading': '목록을 읽는 중',
   'core.roots.failed': '목록을 읽지 못함 — {why}',
   'core.win.moreLater': '창의 명령은 다음 판에서',

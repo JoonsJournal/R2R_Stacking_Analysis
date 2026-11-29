@@ -1,7 +1,7 @@
 // A command (docs/v070/arch/ARCH_05 6.4 — review S4-5): one list the ribbon, the keys, the menus and the search read.
 // A command is found in the list when it runs — nothing keeps the function a button was drawn with (lesson 7).
 import type { ReactNode } from 'react';
-import type { TargetRef } from '../targets/types';
+import type { Fence, TargetRef } from '../targets/types';
 
 export type RibbonPlace = { tab: string; group: string; big?: boolean };
 
@@ -39,6 +39,7 @@ export type CmdCtx = {
   win: string | null;
   /** The members of the set in use. */
   members: TargetRef[];
+  fence?: Fence; setFence?: (f: Fence) => void; // (걸음 3-1: the set's fence — the filter: read · set, said with one step back)
   /** What was pressed (a quick menu's row — ARCH_05 6.4 `hit`). */
   hit?: TargetRef;
   /** A place's menu (NOTE_1125 8.5 · 5단계 차례 3-가): the place (a grid's cell · row · col · region · empty) and its targets

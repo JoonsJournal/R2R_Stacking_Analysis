@@ -2,7 +2,7 @@
 // use and switching it. The model work is pure (`ensureSet` · `emptiedModel` · `offForState`) — unit tested.
 import { newId } from '../platform';
 import { act as targetAct, escape, pickAt, type Mods, type State, type TargetRef, type TargetsModel, type TargetSet } from '../targets';
-import { keyOf, sameRef } from '../targets/types';
+import { keyOf, sameRef, type Fence } from '../targets/types';
 import { t } from '../terms';
 import type { Off } from '../commands';
 import { K, value, type Change } from '../ws/model';
@@ -54,6 +54,8 @@ export type Selection = {
   /** UI_07 Q8: the tree to that root · the set empties (said · one step back) · windows stay. */
   switchRoot(to: string): void;
   isMember(r: TargetRef): boolean;
+  /** 걸음 3-1 (U-152): the set's fence — the filter every window and the explorer read; set: said, with one step back. */
+  fence: Fence; setFence(f: Fence): void;
   /** PageUp · PageDown (UI_02 B-21): the one ± 1 from index `at` among `units` (the one a paged window draws — the
    *  current one may be above them: a node drawn unit by unit) becomes the current one — false at an end. */
   step(units: TargetRef[], at: number, d: 1 | -1): boolean;
@@ -102,11 +104,14 @@ export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {
       if (n > 1) W.setSay({ text: t('core.say.replaced', { n }) });
     },
     switchRoot: (to) => {
-      const { model, n } = emptiedModel(tm, GROUP, newId);
-      W.act([{ key: K.root(), value: to }, ...targetChanges(tm, model)]);
+      const { model, n } = emptiedModel(tm, GROUP, newId); const sid2 = model.groups[GROUP].target;
+      W.act([{ key: K.root(), value: to }, ...targetChanges(tm, { ...model, sets: { ...model.sets, [sid2]: { ...model.sets[sid2], fence: {} } } })]); // (the ids are that data set's)
       if (n) W.setSay({ text: t('core.say.switchedRoot', { n }) });
     },
     isMember: (r) => members.some((m) => sameRef(m, r)),
+    fence: set?.fence ?? {},
+    setFence: function setFence(f) { const was = set?.fence ?? {}; const r = targetAct(ensureSet(tm, GROUP, newId), GROUP, { op: 'fence', fence: f }, ctx()); W.act(targetChanges(tm, r.model));
+      W.setSay({ text: t('core.say.fenced'), undo: () => { W.setSay(undefined); setFence(was); } }); },
     step: (units, at, d) => { const to = units[at + d]; if (!to) return false; const r = targetAct(ensureSet(tm, GROUP, newId), GROUP, { op: 'cur', ref: to }, ctx()); W.act(targetChanges(tm, r.model)); return true; },
   };
 }
