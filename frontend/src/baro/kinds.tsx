@@ -176,7 +176,7 @@ export const KINDS = defineKinds([
   },
   // 6단계 FP 모두 — first light: rc8's FpAll · the chosen layer through the host · a title → the FP chart window.
   {
-    id: 'barfpall', term: 'baro.kind.barfpall', one: 'baro.kind.barfpall.one', icon: 'a-fp',
+    id: 'barfpall', term: 'baro.kind.barfpall', one: 'baro.kind.barfpall.one', icon: 'a-fpall',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.cam', big: true }], unit: 'baro-unit-bar',
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: FPALL_OPTIONS, min: { w: 480, h: 360 }, // (6단계 걸음 7)
@@ -186,7 +186,7 @@ export const KINDS = defineKinds([
   },
   // 6단계 상면 겹침 — first light: rc8's intersection drawing, open · an edge → the group's layer.
   {
-    id: 'baroverlap', term: 'baro.kind.baroverlap', one: 'baro.kind.baroverlap.one', icon: 'a-layers',
+    id: 'baroverlap', term: 'baro.kind.baroverlap', one: 'baro.kind.baroverlap.one', icon: 'a-overlap',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar',
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: [], min: { w: 260, h: 300 },
@@ -216,7 +216,7 @@ export const KINDS = defineKinds([
   },
   // 6단계 결론 — first light: the server's rule table, every fragment · a layer → the group's selection. Done (G6).
   {
-    id: 'barconcl', term: 'baro.kind.barconcl', one: 'baro.kind.barconcl.one', icon: 'a-verdict',
+    id: 'barconcl', term: 'baro.kind.barconcl', one: 'baro.kind.barconcl.one', icon: 'a-concl',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.verdict', big: true }], unit: 'baro-unit-bar',
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: [], min: { w: 320, h: 160 },
@@ -226,7 +226,7 @@ export const KINDS = defineKinds([
   },
   // 6단계 층 상세 — first light: rc8's LayerDetail at the group's layer (its number → this bar's place). Done (G6).
   {
-    id: 'barlayer', term: 'baro.kind.barlayer', one: 'baro.kind.barlayer.one', icon: 'a-layers',
+    id: 'barlayer', term: 'baro.kind.barlayer', one: 'baro.kind.barlayer.one', icon: 'a-layerdetail',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar',
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: BARLAYER_OPTIONS, /* (6단계 걸음 7) */ min: { w: 320, h: 260 },
