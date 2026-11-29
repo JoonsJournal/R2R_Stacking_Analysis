@@ -87,6 +87,43 @@ const BASE = process.argv[2];
     const cardOff = await card.getAttribute('aria-disabled');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     check(`the start panel's 3D card with a roll picked: off (${cardOff}) — the same gate as the ribbon`, cardOff === 'true', cardOff);
+    // ── the search (Ctrl K): the same gate — the 3D line off with the same words while a roll is picked (review S7-3 §1 3) ──
+    await p.keyboard.press('Control+k'); await p.keyboard.type('3D'); await p.waitForTimeout(600);
+    const found = p.locator('[data-find="c-open.bar3d"]').first();
+    const fOff = await found.getAttribute('aria-disabled').catch(() => null), fText = (await found.getAttribute('data-tip-off').catch(() => null)) ?? ''; // (its reason: the tooltip's off line)
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    check(`the search's 3D line with a roll picked: off (${fOff}) — "${fText.slice(0, 60)}"`, fOff === 'true' && /bar 를 고르세요/.test(fText), { fOff, fText });
+
+    // ── windows with their own target stay as they are (review S7-3 §1 2 — the frame's rule; a window's 📌 comes with the
+    //    filter step, so: the windows 나란히 열기 opens, each bound to its part) ──
+    const api = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id; return (await (await fetch(`/api/explorer?dataset=${ds}`)).json()); });
+    const many = api.equipments.find((e) => e.products.length >= 2);
+    if (many) {
+      while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); }
+      await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250);
+      // (the tree folded back to the equipments, then that equipment's two models opened — a roll of each picked)
+      for (let i = 0; i < 6 && (await p.locator('[role=treeitem][aria-level="3"]').count()); i++) { const open = p.locator('[role=treeitem][aria-level="2"][aria-expanded=true]').first(); if (!(await open.count())) break; await open.locator('.core-fold').click(); await p.waitForTimeout(300); }
+      const eqRow = p.locator('[role=treeitem][aria-level="2"]', { hasText: many.equip }).first(); await eqRow.scrollIntoViewIfNeeded(); await eqRow.locator('.core-fold').click(); await p.waitForTimeout(500);
+      const models = p.locator('[role=treeitem][aria-level="3"]');
+      await models.nth(1).locator('.core-fold').click(); await p.waitForTimeout(500); await models.nth(0).locator('.core-fold').click(); await p.waitForTimeout(500);
+      const rolls = p.locator('[role=treeitem][aria-level="4"]');
+      const nA = many.products[0].rolls.length; // (the first model's rolls come first in the list)
+      await rolls.nth(0).click(); await p.waitForTimeout(250); await rolls.nth(nA).click({ modifiers: ['Meta'] }); await p.waitForTimeout(400);
+      await rolls.nth(0).click({ button: 'right' }); await p.waitForTimeout(400);
+      const side = p.locator('[data-testid=quick-menu] [data-cmd="side.fprun"]');
+      if (!(await side.count())) { for (const h of await p.locator('[data-testid=quick-menu] [data-cmd^="open.in."]').all()) { await h.dispatchEvent('click'); await p.waitForTimeout(300); if (await side.count()) break; } }
+      await side.first().click(); await p.waitForTimeout(600);
+      await p.locator('[data-testid=fprun-chart] canvas').nth(1).waitFor({ timeout: 90000 }); await p.waitForTimeout(1500);
+      const heads = () => p.locator('.core-win:has([data-testid=fprun-body]) .core-win-head').evaluateAll((l) => l.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').slice(0, 70)));
+      const h0 = await heads();
+      await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250); // (a click inside the picked two only moves the current one)
+      await rolls.nth(0).click(); await p.waitForTimeout(400); // (one roll picked — then down)
+      await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
+      await p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first().click(); await p.waitForTimeout(3500);
+      const h1 = await heads(), pk = await picked();
+      check(`two windows each with its own target (나란히 열기 — ${h0.length}): 넘기기 changed the pick to bars (${pk.length} in view) — their heads as they were`,
+        h0.length === 2 && JSON.stringify(h0) === JSON.stringify(h1) && pk.length > 0 && pk.every((x) => x.startsWith('5:')), { h0, h1 });
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
