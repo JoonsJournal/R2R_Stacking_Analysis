@@ -5,9 +5,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref 
 import { useOnTop } from './onTop';
 import { t } from '../terms';
 import { Icon } from './Icon';
+import { toolRow } from './toolRow';
 
 // ── ribbon ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Button = { id: string; icon: string; term: string; big?: boolean; on?: boolean; off?: string; run?: () => void;
+  /** A tool kept in the row when it is too long (before the ⋯ list). */
+  fixed?: boolean;
   /** Why it is off, already in words (the command list's reason — a term with its numbers). */
   offText?: string;
   /** A small mark beside the name, in words (a command that goes to the old frame — ARCH_07 6.2). */
@@ -335,7 +338,7 @@ export function WindowBox(p: {
       {(p.tools.length > 0 || notes.length > 0 || p.stale) && (
       <div className="core-win-tools">
           {/* (5단계 차례 1 · UI_04 R-6: more than ten — the rest in one ⋯ list, never dropped) */}
-          {[...p.tools.slice(0, 10), ...(p.tools.length > 10 ? [{ id: 'win.toolsMore', icon: 'more', term: 'core.cmd.toolsMore', label: '⋯', list: p.tools.slice(10).flatMap((b) => b.list ?? [b]).map((x) => ({ ...x, label: x.label ?? t(x.term) })) }] : [])].map((b) => b.list ? <ToolList key={b.id} b={b} /> : (
+          {toolRow(p.tools).map((b) => b.list ? <ToolList key={b.id} b={b} /> : (
             <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), one: b.one ? t(b.one) : undefined, key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined) })} aria-label={b.label ?? t(b.term)} aria-pressed={b.on ?? undefined} {...offProps(!!(b.off || b.offText), b.run)} data-cmd={b.id}>
               {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
             </button>

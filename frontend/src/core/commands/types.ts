@@ -14,6 +14,9 @@ export type Place = {
   key?: string;
   /** The window's tool row (step 11): its order, left first (UI_05 3장 — at most ten are drawn). */
   tools?: number;
+  /** Kept in the window's tool row when the row is too long — it stays before the ⋯ list, never inside it (걸음 2-6 · review
+   *  S6-22 §3: the button that opens the window's options). */
+  toolsFixed?: boolean;
   /** The quick menu's group: `open` → `pick` → `edit` → `other` (UI_07 E-72 — the frame's order). */
   /** `pass`: the lines that carry what is picked to another analysis — one line with them under it, after the open lines
    *  (7단계 차례 0 걸음 2-3). */

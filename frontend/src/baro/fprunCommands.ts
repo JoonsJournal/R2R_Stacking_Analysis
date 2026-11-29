@@ -20,7 +20,7 @@ export const FPRUN_COMMANDS: CommandDef[] = [
   { id: 'fprun.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
   { id: 'fprun.options', term: 'baro.cmd.fprun.options', one: 'baro.cmd.fprun.optionsOne', icon: 'sbr', scope: 'window', needs: 'model',
-    place: { tools: 80, search: true }, run: (c) => { c.detail?.('option'); } }, // (UI_05 3장 #8 · Q7)
+    place: { tools: 80, toolsFixed: true, search: true }, run: (c) => { c.detail?.('option'); } }, // (UI_05 3장 #8 · Q7 · 걸음 2-6: kept in the row — never inside ⋯)
   // S4-50: the analysis on the chosen span's bars only (rc8's [이 bar 들만] of the span) — off until a span is chosen
   { id: 'fprun.onlySel', term: 'baro.cmd.fprun.onlySel', scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
     when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel') },

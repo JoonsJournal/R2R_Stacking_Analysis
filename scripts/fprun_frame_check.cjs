@@ -74,7 +74,9 @@ const SCENES = [
         check(`${sc.name}: S4-48 · S4-60 — the body's titles (${m[0].titles}) → the frame's tooltip on hover · no browser title left (${seen.length} hovered)`, seen.length >= 2 && seen.every((x) => x.left == null && x.tip.startsWith(x.words.slice(0, 8))), seen);
       }
       // (review S5-21a: + 가로축 on the row — the frame shows 10, so 옵션 goes to ⋯; it is also the head's ⋯ · the quick menu's 창 옵션)
-      check(`${sc.name}: the frame's tool row has the eight + 가로축 (${m[0]?.tools.length} buttons · 옵션 in ⋯)`, m.every((x) => ['opt.fprun.value', 'opt.fprun.parity.all', 'opt.fprun.xmode', 'opt.fprun.tool.select', 'fprun.full', 'fprun.valueFit', 'win.toolsMore'].every((c) => x.tools.includes(c))), m[0]?.tools);
+      // (걸음 2-6: '옵션' keeps its place in the row — before the '⋯' (review S6-22 §3); before, it went behind '⋯'. So the last
+      //  of the others — 값 맞춤 — goes behind '⋯' now: asked in NOW)
+      check(`${sc.name}: the frame's tool row has the eight + 가로축 (${m[0]?.tools.length} buttons · 옵션 in the row, before ⋯)`, m.every((x) => ['opt.fprun.value', 'opt.fprun.parity.all', 'opt.fprun.xmode', 'opt.fprun.tool.select', 'fprun.full', 'win.toolsMore', 'fprun.options'].every((c) => x.tools.includes(c)) && x.tools.indexOf('fprun.options') < x.tools.indexOf('win.toolsMore')), m[0]?.tools);
       if (sc.name === 'd1366_two') { // (review S4-49: the tree's roll names are told apart at 1366 — cut in the middle)
         const names = await p.locator('[role=treeitem][aria-level="4"] .core-row-label').evaluateAll((e) => e.slice(0, 5).map((x) => [x.textContent, x.dataset.full ?? null]));
         check(`${sc.name}: the five rolls' names are told apart (${names.map((x) => x[0]).join(' · ')})`, names.length === 5 && new Set(names.map((x) => x[0])).size === 5 && names.some((x) => x[1]), names);

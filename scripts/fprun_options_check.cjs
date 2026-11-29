@@ -7,8 +7,8 @@
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_options_check.cjs <base url>
 const { chromium } = require('playwright');
 
-// (the frame shows ten tool buttons, the rest behind '⋯' — core/frame/parts: a command may sit in either; since 5f73d22 the
-// FP run window has eleven and '옵션' is behind '⋯')
+// (the frame shows ten tool buttons, the rest behind '⋯' — core/frame/parts: a command may sit in either; 5f73d22 gave the
+// FP run window eleven and '옵션' went behind '⋯' — 걸음 2-6 keeps it in the row: `toolsFixed`)
 const pressTool = async (p, win, cmd) => {
   const inRow = win.locator(`.core-win-tools [data-cmd="${cmd}"]`);
   if (await inRow.count()) { await inRow.first().click(); return 'row'; }
@@ -53,6 +53,11 @@ const BASE = process.argv[2];
     const res = (await p.locator('[data-testid=detail]').innerText()).replace(/\s+/g, ' ');
     const head0 = (await wf(0).locator('.core-win-line').textContent()) ?? '';
     check(`S4-25 (나): the result tab — 이 창의 결론 = the head's line · then the rest in the old frame`, res.includes('이 창의 결론') && head0.length > 5 && res.includes(head0.slice(0, 12)) && res.includes('옛 틀에서') && !res.includes('창이 없습니다'), res.slice(0, 200));
+    { // 걸음 2-6 (review S6-22 §3): '옵션' keeps its place in the tool row — in the row itself, never behind '⋯', whatever the others' number
+      const tools = await wf(0).locator('.core-win-tools > [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
+      check(`'옵션' is in the tool row itself (${tools.length} in the row · '⋯' ${tools.includes('win.toolsMore') ? 'there' : 'not needed'}) — before the '⋯'`,
+        tools.includes('fprun.options') && (!tools.includes('win.toolsMore') || tools.indexOf('fprun.options') < tools.indexOf('win.toolsMore')), tools);
+    }
     await pressTool(p, wf(0), 'fprun.options'); await p.waitForTimeout(500);
     const form = p.locator('[data-testid=detail-options]');
     const scopes = await form.locator('[data-scope]').evaluateAll((e) => e.map((x) => x.dataset.scope));
