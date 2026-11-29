@@ -1,0 +1,170 @@
+"""L1 — the data set's phenomenon labels file `<data set>/phenom.parquet` (S7_차례1_걸음0 §1-1 · §1-3 · §1-4).
+
+A row = one roll. The file's stamp = the engine's fingerprint · the roll-trend settings' digest · the cause.json keys the
+labels read · PHENOM_VERSION — another stamp: the file is dropped and made again. A row's own stamp `row_fp` = its bars
+(uid · status · usable · dummy mark): a grown data set measures only its new and changed rolls (the rest are kept).
+
+The order of the work (§1-4) and the rows' flattening are pure (tested); the file I/O is small and atomic (a temporary
+file + os.replace — a stop or a server going down loses at most the rows since the last write).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+from typing import Callable
+
+import pandas as pd
+
+from .measure import FAMILIES
+
+FILE = "phenom.parquet"
+PHENOM_VERSION = 1
+# the cause.json keys the labels read (measure · eqpass call rc8's families: _settle stop · shape · level, _radius shape ·
+# roll_dims, _sway sway, _cam_* camera) — a key outside these changing does not make the file again (test ⑨)
+PHENOM_KEYS = ("stop", "shape", "sway", "camera", "level", "roll_dims")
+CAP = 30  # §1-4: a cell's latest 30 rolls first; more only on [모두]
+WRITE_ROLLS, WRITE_S = 20, 5.0  # §1-1: written every 20 rolls or 5 s
+
+
+def file_stamp(cache_key: str, s_digest: str, cfg: dict) -> str:
+    keys = json.dumps({k: cfg.get(k) for k in PHENOM_KEYS}, sort_keys=True, default=str)
+    return f"{cache_key}|{s_digest}|{hashlib.sha1(keys.encode()).hexdigest()[:12]}|v{PHENOM_VERSION}"
+
+
+def row_fp(bars: pd.DataFrame) -> str:
+    """One roll's bars → its row stamp (uid · status · usable · dummy mark — what changes a label)."""
+    cols = [c for c in ("uid", "status", "usable", "src") if c in bars.columns]
+    t = bars[cols].astype(str).sort_values(cols[0]).to_csv(index=False) if len(bars) else ""
+    return hashlib.sha1(t.encode()).hexdigest()[:16]
+
+
+def roll_table(bf: pd.DataFrame) -> pd.DataFrame:
+    """The data set's bars → one row per roll: eq · product · roll · t0 · n_bars · row_fp (time order within an equipment)."""
+    if bf is None or bf.empty:
+        return pd.DataFrame(columns=["eq", "product", "roll", "t0", "n_bars", "row_fp"])
+    b = bf[bf["status"].isin(["valid", "ng"])].copy()
+    b["roll_id"] = b["roll_id"].astype(str)
+    rows = []
+    for (eq, prod, roll), g in b.groupby(["equip_id", "product", "roll_id"], sort=False):
+        t0 = str(g["start_time"].min()) if "start_time" in g else ""
+        rows.append({"eq": str(eq), "product": str(prod), "roll": str(roll), "t0": t0, "n_bars": len(g), "row_fp": row_fp(g)})
+    return pd.DataFrame(rows).sort_values(["eq", "t0", "roll"], ignore_index=True)
+
+
+def todo(rolls: pd.DataFrame, done: dict[str, str], front: list[str] | None = None, bad_share: dict[str, float] | None = None,
+         all_: bool = False) -> list[tuple[str, str, str]]:
+    """§1-4 — the rolls still to measure, in order: (1) the asking window's equipment (`front` — the order only, never the
+    values) → (2) the others by their bad-grade share, larger first → (3) inside one equipment, its cells of 3 rolls or more
+    first, each cell's latest rolls first, up to CAP → (4) the cells of 1 ~ 2 rolls → (5) past CAP only with all_.
+    done: roll → its row_fp in the file (a roll is to do when it has no row or another row_fp)."""
+    if rolls.empty:
+        return []
+    front = list(front or [])
+    bad = bad_share or {}
+    eqs = list(dict.fromkeys(rolls["eq"]))
+    eqs.sort(key=lambda e: (0 if e in front else 1, front.index(e) if e in front else 0, -bad.get(e, 0.0), e))
+    out = []
+    for e in eqs:
+        r = rolls[rolls["eq"] == e]
+        cells = [(p, g.sort_values("t0", ascending=False)) for p, g in r.groupby("product", sort=True)]
+        big = [(p, g) for p, g in cells if len(g) >= 3]
+        small = [(p, g) for p, g in cells if len(g) < 3]
+        for _, g in big + small:
+            for i, x in enumerate(g.itertuples()):
+                if i >= CAP and not all_:
+                    break
+                if done.get(x.roll) != x.row_fp:
+                    out.append((x.eq, x.product, x.roll))
+    return out
+
+
+def flat(eq: str, product: str, roll: str, fp: str, t0: str, n_bars: int, lab: dict, ms: float) -> dict:
+    """One roll's labels → a file row (per family `<k>_seen` · `_hit` · `_v` · `_x`)."""
+    row = {"eq": eq, "product": product, "roll": roll, "row_fp": fp, "t0": t0, "n_bars": n_bars, "ms": round(ms, 1)}
+    for k in FAMILIES:
+        d = lab.get(k) or {}
+        row[f"{k}_seen"], row[f"{k}_hit"] = bool(d.get("seen")), bool(d.get("hit"))
+        row[f"{k}_v"], row[f"{k}_x"] = d.get("v"), (None if d.get("x") is None else str(d.get("x")))
+    return row
+
+
+def read(ds: Path, stamp: str) -> pd.DataFrame:
+    """The kept rows when the file's stamp is this one (another stamp: the file is dropped — made again)."""
+    import pyarrow.parquet as pq
+    f = ds / FILE
+    if not f.exists():
+        return pd.DataFrame()
+    try:
+        t = pq.read_table(f)
+        if (t.schema.metadata or {}).get(b"stamp", b"").decode() == stamp:
+            return t.to_pandas()
+    except Exception:  # noqa: BLE001 — a broken file is made again
+        pass
+    f.unlink(missing_ok=True)
+    return pd.DataFrame()
+
+
+def write(ds: Path, rows: pd.DataFrame, stamp: str) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    at = pa.Table.from_pandas(rows.reset_index(drop=True), preserve_index=False)
+    at = at.replace_schema_metadata({**(at.schema.metadata or {}), b"stamp": stamp.encode()})
+    tmp = ds / f".{FILE}.tmp"
+    pq.write_table(at, tmp)
+    os.replace(tmp, ds / FILE)
+
+
+def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str, str], dict],
+        eq_pass: Callable[[str, list[str]], dict[str, dict]], step: Callable[[int, int, str], None] | None = None,
+        check: Callable[[], None] | None = None, front: list[str] | None = None, bad_share: dict[str, float] | None = None,
+        all_: bool = False) -> pd.DataFrame:
+    """The job's body (job.py gives the I/O): measure the rolls to do (labels_of → measure's dict), then each touched
+    equipment's pass over its measured rolls (eq_pass(eq, rolls in time order) → {roll: {cam_flip, cam_step}}); written
+    every WRITE_ROLLS rolls / WRITE_S s and at the end. check() raises to stop (between rolls) — the rows so far are kept."""
+    kept = read(ds, stamp)
+    have = {} if kept.empty else dict(zip(kept["roll"].astype(str), kept["row_fp"].astype(str), strict=True))
+    rows = {} if kept.empty else {str(r["roll"]): r for r in kept.to_dict("records")}
+    live = set(rolls["roll"])
+    rows = {k: v for k, v in rows.items() if k in live}  # (a roll gone from the data set leaves the file)
+    plan = todo(rolls, have, front, bad_share, all_)
+    info = {r.roll: r for r in rolls.itertuples()}
+    touched: list[str] = []
+    last, since = time.time(), 0
+
+    def flush() -> None:
+        _pass(touched)
+        write(ds, pd.DataFrame(list(rows.values())), stamp)
+
+    def _pass(eqs: list[str]) -> None:
+        for e in dict.fromkeys(eqs):
+            mine = sorted((r for r in rows.values() if r["eq"] == e), key=lambda r: (str(r["t0"]), str(r["roll"])))
+            got = eq_pass(e, [str(r["roll"]) for r in mine])
+            for r in mine:
+                lab = got.get(str(r["roll"]), {})
+                for k in ("cam_flip", "cam_step"):
+                    d = lab.get(k) or {}
+                    r[f"{k}_seen"], r[f"{k}_hit"], r[f"{k}_v"], r[f"{k}_x"] = bool(d.get("seen")), bool(d.get("hit")), None, (None if d.get("x") is None else str(d.get("x")))
+        touched.clear()
+
+    try:
+        for i, (eq, prod, roll) in enumerate(plan):
+            if check:
+                check()
+            t = time.time()
+            lab = labels_of(eq, prod, roll)
+            x = info[roll]
+            rows[roll] = flat(eq, prod, roll, x.row_fp, x.t0, int(x.n_bars), lab, (time.time() - t) * 1000)
+            touched.append(eq)
+            since += 1
+            if step:
+                step(i + 1, len(plan), roll)
+            if since >= WRITE_ROLLS or time.time() - last >= WRITE_S:
+                flush()
+                last, since = time.time(), 0
+    finally:
+        if touched or since or not (ds / FILE).exists():
+            flush()
+    return pd.DataFrame(list(rows.values()))

@@ -1,0 +1,111 @@
+"""7단계 차례 1 걸음 1 — the L1 file (S7_차례1_걸음0 §3 ⑨ ⑩ · §1-4).
+
+⑨ resume · stamps: stopped and run again → only the rest measured; one roll's bars changed → that roll alone; a cause.json
+key the labels read changed → all again; a key they do not read → none. ⑩ the target does not change a label: the
+asking window's equipment (`front`) changes the order only; the equipment pass reads the equipment's measured rolls,
+whatever is asked. The answers are counted by hand here (the fake measure counts its calls)."""
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from app.eqview import phenom
+
+
+def bars(spec: dict[tuple[str, str], int]) -> pd.DataFrame:
+    """{(eq, product): rolls} → a bar table: 4 bars a roll, the rolls an hour apart."""
+    out = []
+    for (eq, prod), n in spec.items():
+        for r in range(n):
+            for b in range(4):
+                out.append({"equip_id": eq, "product": prod, "roll_id": f"{eq}-{prod}-R{r:02d}", "uid": f"{eq}-{prod}-{r}-{b}",
+                            "status": "valid", "usable": True, "src": "", "start_time": f"2026-11-{1 + r // 24:02d}T{r % 24:02d}:{b:02d}:00"})
+    return pd.DataFrame(out)
+
+
+class Fake:
+    def __init__(self, stop_after: int | None = None):
+        self.calls: list[str] = []
+        self.passes: list[tuple[str, tuple[str, ...]]] = []
+        self.stop_after = stop_after
+
+    def labels(self, eq, prod, roll):
+        self.calls.append(roll)
+        return {"settle": {"seen": True, "hit": roll.endswith("R00"), "v": 1.0, "x": "Sx"}}
+
+    def eq_pass(self, eq, rolls):
+        self.passes.append((eq, tuple(rolls)))
+        return {r: {"cam_flip": {"seen": True, "hit": False}, "cam_step": {"seen": len(rolls) >= 4, "hit": False}} for r in rolls}
+
+    def check(self):
+        if self.stop_after is not None and len(self.calls) >= self.stop_after:
+            raise RuntimeError("stopped")
+
+
+SPEC = {("EQ01", "M1"): 5, ("EQ01", "M2"): 2, ("EQ02", "M1"): 4}
+CFG = {"stop": {"min_minutes": 10}, "shape": {"min_r2": 0.5}, "sway": {"window_bars": 4}, "camera": {"flip": -0.6}, "level": {}, "show": {"x": 1}}
+
+
+def go(tmp, bf, fake, stamp=None, **kw):
+    return phenom.run(tmp, stamp or phenom.file_stamp("ck", "sd", CFG), phenom.roll_table(bf), fake.labels, fake.eq_pass, check=fake.check, **kw)
+
+
+def test_stopped_then_resumed_measures_the_rest_only(tmp_path):
+    bf = bars(SPEC)
+    f1 = Fake(stop_after=4)
+    with pytest.raises(RuntimeError):
+        go(tmp_path, bf, f1)
+    kept = phenom.read(tmp_path, phenom.file_stamp("ck", "sd", CFG))
+    assert len(kept) == 4  # (the rows so far are written on a stop)
+    f2 = Fake()
+    out = go(tmp_path, bf, f2)
+    assert len(out) == 11 and len(f2.calls) == 7 and not set(f2.calls) & set(kept["roll"])
+
+
+def test_one_roll_changed_measures_that_roll_alone(tmp_path):
+    bf = bars(SPEC)
+    go(tmp_path, bf, Fake())
+    bf.loc[bf["uid"] == "EQ02-M1-2-1", "status"] = "ng"
+    f = Fake()
+    go(tmp_path, bf, f)
+    assert f.calls == ["EQ02-M1-R02"]
+
+
+def test_a_key_the_labels_read_makes_all_again_another_does_not(tmp_path):
+    bf = bars(SPEC)
+    go(tmp_path, bf, Fake())
+    f = Fake()
+    go(tmp_path, bf, f, stamp=phenom.file_stamp("ck", "sd", {**CFG, "show": {"x": 2}}))
+    assert f.calls == []
+    f = Fake()
+    go(tmp_path, bf, f, stamp=phenom.file_stamp("ck", "sd", {**CFG, "camera": {"flip": -0.5}}))
+    assert len(f.calls) == 11
+
+
+def test_the_order_front_first_big_cells_latest_first():
+    t = phenom.roll_table(bars(SPEC))
+    plan = [r for _, _, r in phenom.todo(t, {}, front=["EQ02"])]
+    assert plan[:4] == ["EQ02-M1-R03", "EQ02-M1-R02", "EQ02-M1-R01", "EQ02-M1-R00"]
+    assert plan[4:9] == [f"EQ01-M1-R{i:02d}" for i in (4, 3, 2, 1, 0)] and plan[9:] == ["EQ01-M2-R01", "EQ01-M2-R00"]
+    assert [r for _, _, r in phenom.todo(t, {}, bad_share={"EQ02": 0.5})][0].startswith("EQ02")
+
+
+def test_the_cap_and_all():
+    t = phenom.roll_table(bars({("EQ01", "M1"): 33}))
+    assert len(phenom.todo(t, {})) == phenom.CAP and len(phenom.todo(t, {}, all_=True)) == 33
+
+
+def test_the_target_changes_the_order_not_a_label(tmp_path):
+    bf = bars(SPEC)
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    fa, fb = Fake(), Fake()
+    ra = go(a, bf, fa, front=["EQ01"]).sort_values("roll", ignore_index=True)
+    rb = go(b, bf, fb, front=["EQ02"]).sort_values("roll", ignore_index=True)
+    assert fa.calls != fb.calls  # (another order)
+    cols = [c for c in ra.columns if c != "ms"]
+    pd.testing.assert_frame_equal(ra[cols], rb[cols])
+    # the equipment pass: every measured roll of the equipment, whatever was asked first
+    last = {e: rolls for e, rolls in fa.passes}
+    assert len(last["EQ01"]) == 7 and len(last["EQ02"]) == 4
