@@ -157,6 +157,8 @@ const BASE = process.argv[2];
       const firstOpen = cell.l.find((x) => /^open\./.test(x.id ?? ''))?.text ?? '';
       check(`step 9: the cell's first open line is the FP 차트 ("${firstOpen}") · a region's head ("${reg.head}") with 이것들을 고름 · 영역을 놓음 · empty space 기간 풀기 off ("${(empty.l.find((x) => x.id === 'matrix.periodClear') ?? {}).off}")`,
         /FP 차트/.test(firstOpen) && reg.l.some((x) => x.id === 'pick.these') && reg.l.some((x) => x.id === 'matrix.regionClear') && empty.l.some((x) => x.id === 'matrix.periodClear' && x.off) && col.l.some((x) => x.id === 'pick.these'), { cell: cell.l, reg: reg.l, empty: empty.l, col: col.l });
+      check(`S7-12 §1: a region's own lines first (${reg.l.slice(0, 2).map((x) => x.id).join(' · ')}) · a column's (${col.l[0]?.id})`,
+        reg.l[0]?.id === 'pick.these' && reg.l[1]?.id === 'matrix.regionClear' && col.l[0]?.id === 'pick.these', { reg: reg.l.map((x) => x.id), col: col.l.map((x) => x.id) });
       // 이것들을 고름 → the region's bars are the set
       await p.mouse.click(g.x + 40, g.y + 30, { button: 'right' }); await p.waitForTimeout(400);
       await (await menuLine(p, 'pick.these')).click(); await p.waitForTimeout(800);

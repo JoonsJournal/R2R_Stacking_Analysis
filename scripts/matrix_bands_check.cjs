@@ -88,6 +88,7 @@ const BASE = process.argv[2];
       const after = await body.evaluate((e) => [...e.querySelectorAll('[data-testid=mx-band]')].map((x) => x.dataset.open).join(''));
       check(`step 4: the head's menu has 이것들을 고름 · 접기 / 펼치기 (${items.filter((x) => /pick.these|bandFold/.test(x)).join(' · ')}) · folding from it (${after})`,
         items.includes('pick.these') && items.includes('matrix.bandFold') && after === '10', items);
+    check(`S7-12 §1: the head's own lines first (${items.slice(0, 2).join(' · ')})`, items[0] === 'pick.these' && items[1] === 'matrix.bandFold', items);
       // the head pressed: its model the current one — the bands stay (a member of the set)
       await body.locator('[data-testid=mx-band-head]').nth(0).click({ position: { x: 120, y: 8 } }); await p.waitForTimeout(800);
       const setNow = await p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws1.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws1.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
