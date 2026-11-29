@@ -65,6 +65,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-win-target { flex: 0 0.0001 auto; min-width: 4.5em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
 .core-win-target > span { direction: ltr; unicode-bidi: embed; }
 .core-win-tools { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px; border-bottom: 1px solid var(--stroke-1); }
+.core-win-under { display: flex; align-items: center; gap: 8px; height: 28px; flex: none; padding: 0 4px; overflow: hidden; white-space: nowrap; border-bottom: 1px solid var(--stroke-1); } /* 걸음 3-3: one line, never two */
 .core-tbtn { display: inline-flex; padding: 4px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--text-2); cursor: pointer; }
 .core-tbtn:hover { background: var(--fill-hover); }
 .core-tbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }

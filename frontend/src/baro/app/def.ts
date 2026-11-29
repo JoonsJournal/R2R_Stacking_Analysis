@@ -1,6 +1,8 @@
 // The process's registration (review S4-4): the only thing this app gives the frame (core/app).
 import { createElement } from 'react';
 import { FilterSlice } from '../FilterSlice';
+
+const RANK: Record<string, number> = { dataset: 0, eq: 1, product: 2, roll: 3, bar: 4 }; // (걸음 3-3: above the window's unit)
 import { xlsxActions, xlsxReady } from '../exportJob';
 import type { AppDef } from '../../core/app/def';
 import { windowId } from '../../core/app/world';
@@ -16,7 +18,7 @@ import { pickedOf } from '../pass';
 import { sameRef } from '../../core/targets/types';
 import { readDatasets, realServer } from '../server';
 import '../terms';
-import { BaroTree } from '../tree';
+import { BaroTree, fenced } from '../tree';
 import { setBaroTree } from '../treeRef';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
@@ -111,6 +113,10 @@ export function baroApp(): AppDef {
       filter: o.filter, filters: o.filters, sort: o.sort, go: o.go, fence: o.fence }),
     explorerLabel: 'baro.explorer.label',
     Slice: (p) => createElement(FilterSlice, { ...p, tree }), // (걸음 3-2 — the filter slice: the fence's meaning is baro's)
+    // 걸음 3-3 (§3): the slice under a window's head only when the filter narrows its target — what is picked is above its
+    // unit (a data set · an equipment · a model); a roll · a bar picked as it is: none (its '밖 n' note only)
+    headLine: (o) => (o.root && fenced(o.fence) && (!o.units.length || o.members.some((m) => RANK[m.kind] < o.units.reduce((n, u) => Math.min(n, RANK[u.kind] ?? 4), 4)))
+      ? [{ id: 'slice', order: 20, node: (tight: boolean) => createElement(FilterSlice, { tree, root: o.root as string, fence: o.fence, setFence: o.setFence, where: 'window', tight }) }] : []),
     filters: FILTERS,
     sorts: SORTS,
     // S4-12: "EQ001 · CM03" — the same words as the foot's right; one bar drawn (a paged window — S4-27): its whole name first

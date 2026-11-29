@@ -1,5 +1,6 @@
 /* 걸음 3-2: the filter slice (baro — the frame's chip · input · pop look) */
 .baro-slice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 8px; }
+.core-win-under .baro-slice { flex-wrap: nowrap; padding: 0; } /* (걸음 3-3: one line under a window's head — never wraps)*/
 .baro-slice-chip { position: relative; display: inline-flex; align-items: center; }
 .baro-slice-chip[data-on="0"] { opacity: .7; border-style: dashed; }
 .baro-slice-open { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }

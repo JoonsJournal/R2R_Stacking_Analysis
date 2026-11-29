@@ -458,6 +458,8 @@ registerTerms({
   'baro.slice.find': '이름 찾기',
   'baro.slice.shown': '보이는 것 모두',
   'baro.slice.none': '비움',
+  'baro.slice.tight': '거름 {e} · {m}',
+  'baro.slice.allShort': '전부',
   'baro.period.line': '기간 {from} ~ {to}',
   'baro.period.clear': '기간 풀기 — 이 묶음의 창 모두 모든 때로',
   'baro.matrix.at.region': '영역 — 칸 {n}',

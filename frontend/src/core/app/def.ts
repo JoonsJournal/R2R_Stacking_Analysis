@@ -3,6 +3,7 @@
 // Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
 import type { ComponentType } from 'react';
 import type { CmdCtx, CommandDef, Off } from '../commands/types';
+import type { HeadPart } from '../frame';
 import type { TreeSource } from '../frame/TreePane';
 import type { Job, Server } from '../results/types';
 import type { Build } from '../sync/types';
@@ -43,6 +44,7 @@ export type AppDef = {
   explorerLabel?: string;
   /** 걸음 3-2 (U-152): the app's filter slice — the frame places it (under the explorer's head) and keeps the fence; the app says what it means. */
   Slice?: ComponentType<{ root: string; fence: Fence; setFence: (f: Fence) => void; where: 'explorer' | 'window'; pickRoot?: () => void }>;
+  headLine?: /* 걸음 3-3: the parts under a window's head (one line by order — tight when they do not fit) */ (o: { win: string; kind: string; units: TargetRef[]; members: TargetRef[]; root: string | null; fence: Fence; setFence: (f: Fence) => void }) => HeadPart[];
   /** The process's own ribbon tabs, between 홈 and 보기 (UI_08 R-1): a unit's colour name (R-2) · not yet: why (R-3). */
   tabs?: { id: string; term: string; unit?: string; soon?: string; /** the groups' order (term keys) — else first registered */ groups?: string[] }[];
   /** The groups' order on the frame's own tabs (`tab.file` · `tab.home` …), term keys. */

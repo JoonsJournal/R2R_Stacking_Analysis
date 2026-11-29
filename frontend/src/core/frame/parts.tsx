@@ -298,6 +298,7 @@ export function WindowBox(p: {
   /** 5단계 차례 8 걸음 3: the window's id · its slot (a drop target) · its head dragged and let go over another slot or a
    *  board's tab (none: the head does not drag). */
   id?: string; slot?: number; onDragTo?: (to: { slot?: number; board?: string }) => void;
+  /** 걸음 3-3: the line under the head — the app's parts in their order (none: no line). */ under?: HeadPart[];
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
   const [moving, setMoving] = useState(false);
@@ -337,6 +338,7 @@ export function WindowBox(p: {
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close'), off: p.onClose ? undefined : t('core.off.noClose') })} aria-label={t('core.cmd.close')}
           {...offProps(!p.onClose, p.onClose)} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.close"><Icon name="x" size={16} /></button>
       </div>
+      {!!p.under?.length && <HeadLine parts={p.under} />}
       {(p.tools.length > 0 || notes.length > 0 || p.stale) && (
       <div className="core-win-tools">
           {/* (5단계 차례 1 · UI_04 R-6: more than ten — the rest in one ⋯ list, never dropped) */}
@@ -363,6 +365,20 @@ export function WindowBox(p: {
       </div>
     </section>
   );
+}
+
+/** 걸음 3-3 (§4): under a window's head — one line, the app's parts by `order`, all short (`tight`) when they do not fit. */
+export type HeadPart = { id: string; order: number; node: (tight: boolean) => ReactNode };
+function HeadLine({ parts }: { parts: HeadPart[] }) {
+  const box = useRef<HTMLDivElement>(null), need = useRef(0);
+  const [tight, setTight] = useState(false);
+  useLayoutEffect(() => {
+    const e = box.current; if (!e) return;
+    const fit = () => { if (!tight && (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight)) { need.current = Math.max(e.scrollWidth, e.clientWidth + 1); setTight(true); } else if (tight && e.clientWidth >= need.current) setTight(false); };
+    fit(); const o = new ResizeObserver(fit); o.observe(e); return () => o.disconnect();
+  }, [tight, parts]);
+  return <div ref={box} className="core-win-under" data-testid="win-under" data-tight={tight ? 1 : 0}>
+    {[...parts].sort((a, b) => a.order - b.order).map((x) => <span key={x.id} data-part={x.id}>{x.node(tight)}</span>)}</div>;
 }
 
 // ── status line ─────────────────────────────────────────────────────────────────────────────────────────────────────

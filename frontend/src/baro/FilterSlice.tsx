@@ -11,10 +11,10 @@ import { sliceLists, withOnly, type SliceKey, type SliceLists } from './sliceLis
 import type { BaroTree } from './tree';
 import './slice.css';
 
-type Props = { tree: BaroTree; root: string; fence: Fence; setFence: (f: Fence) => void; where: 'explorer' | 'window'; pickRoot?: () => void };
+type Props = { tree: BaroTree; root: string; fence: Fence; setFence: (f: Fence) => void; where: 'explorer' | 'window'; pickRoot?: () => void; tight?: boolean };
 const KEYS: SliceKey[] = ['eq', 'model'];
 
-export function FilterSlice({ tree, root, fence, setFence, where, pickRoot }: Props) {
+export function FilterSlice({ tree, root, fence, setFence, where, pickRoot, tight }: Props) {
   const [, setV] = useState(0);
   useEffect(() => tree.subscribe(() => setV((x) => x + 1)), [tree]);
   const [open, setOpen] = useState<SliceKey | null>(null);
@@ -22,6 +22,13 @@ export function FilterSlice({ tree, root, fence, setFence, where, pickRoot }: Pr
   if (!L) return null;
   const on = (k: SliceKey) => (fence.only?.[k]?.length ?? 0) > 0;
   const any = KEYS.some(on);
+  // (걸음 3-3: under a window's head when the line is short — '거름 2 · 1 ✕'; ✕ lets all go)
+  if (tight) return (
+    <span className="core-chip t-body baro-slice-chip" data-testid={`slice-${where}`} data-tight={1}>
+      {t('baro.slice.tight', { e: fence.only?.eq?.length || t('baro.slice.allShort'), m: fence.only?.model?.length || t('baro.slice.allShort') })}
+      <button type="button" className="core-chip-x" data-cmd="slice.clearAll" aria-label={t('baro.slice.clearAll')} onClick={() => setFence({ ...fence, only: {} })}><Icon name="x" size={16} /></button>
+    </span>
+  );
   return (
     <div className="baro-slice" data-testid={`slice-${where}`}>
       {KEYS.map((k) => (
