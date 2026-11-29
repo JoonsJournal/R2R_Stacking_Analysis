@@ -1,0 +1,116 @@
+// 7단계 차례 1 걸음 4-2 (S7_차례1_걸음4_걸음0 §1 · §3 · S7-30 §3): the equipment × model grid — 현상 지도 B (a phenomenon's
+// share · backend eqview/maps B) or 설비 비교 (rc8's quality numbers · backend eqview/quality), one body for both kinds.
+// The question comes from the one place (eqview/question — mapQuestion · qualityQuestion); the colour is the window's
+// option. Rows narrow the equipment (걸음 3's lines) · columns the models only (이 모델로 · 빼고). The MARGIN's middle is
+// better when higher — its scale is turned so the bad side stays red (U-155). A row or column picked here is the grid's own
+// (as map A's — the grid follows the set).
+import { useEffect, useMemo, useState } from 'react';
+import { CellSay } from '../core/frame';
+import { useResult, type Question } from '../core/results';
+import { t } from '../core/terms';
+import type { BodyProps } from '../core/windows/kind';
+import type { TargetRef } from '../core/targets/types';
+import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
+import { seq, FLOOR } from './eqgrid/ramp';
+import type { Cell, GridData, Line } from './eqgrid/types';
+import { mapQuestion, qualityQuestion } from './eqview/question';
+import { colourOf, gridView, type Colour } from './eqgridOptions';
+import { periodOf } from './period';
+import { periodLine, PERIOD_CLEAR } from './periodLine';
+
+type Answer = { map: GridData; l1?: { done: number; total: number } };
+const pct = (v: number | undefined | null) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
+const num = (v: number | undefined | null) => (v == null ? '–' : v.toFixed(2));
+
+/** The colour's name (the head line · the legend). */
+export const colourName = (c: Colour) => (c.k === 'ph' ? t(`baro.eqmap.ph.${c.ph}`) : t(`baro.opt.eqgrid.colour.q.${c.metric}`));
+
+/** The tooltip's lines for a cell (a share with its interval · the MARGIN's middle; short says its count, never a value). */
+export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): string[] {
+  const head = `${row.id} · ${col.id}`;
+  if (!x || x.state === 'none') return [head, t('baro.eqgrid.tip.none')];
+  if (x.state === 'pending') return [head, t('baro.eqmap.tip.pending', { n: x.n })];
+  const q = x as Cell & { rolls?: number };
+  if (c.k === 'ph') {
+    if (x.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: x.seen ?? 0, n: x.n })];
+    return [head, `${colourName(c)} — ${t('baro.eqmap.tip.share', { hit: x.hit ?? 0, seen: x.seen ?? 0, v: pct(x.v) })}`, t('baro.eqmap.tip.ci', { lo: pct(x.lo), hi: pct(x.hi), n: x.n }),
+      ...(x.trend ? [t('baro.eqmap.tip.trend')] : [])];
+  }
+  if (x.state === 'short') return [head, t('baro.eqgrid.tip.qshort', { n: x.n, r: q.rolls ?? 0 })];
+  const val = c.metric === 'mid' ? `${colourName(c)} ${num(x.v)}` : `${colourName(c)} ${t('baro.eqgrid.tip.qshare', { hit: x.hit ?? 0, n: x.n, v: pct(x.v) })}`;
+  return [head, val, ...(c.metric === 'mid' ? [] : [t('baro.eqmap.tip.ci', { lo: pct(x.lo), hi: pct(x.hi), n: x.n })]), t('baro.eqgrid.tip.qn', { n: x.n, r: q.rolls ?? 0 }),
+    ...(x.trend ? [t('baro.eqgrid.tip.qtrend')] : [])];
+}
+
+export function makeGridBody(initial: string) {
+  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look }: BodyProps) {
+    const root = resolved.units[0]?.ref.root ?? '';
+    const colour = useMemo(() => colourOf(opt, initial), [opt]);
+    const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, resolved.key, fence, { kind: 'B', ph: colour.ph })
+      : qualityQuestion(root, resolved.key, fence, colour.metric)), [root, resolved.key, fence, colour]);
+    const r = useResult(win, q, 'grid');
+    const ans = (r.cell?.data ?? null) as Answer | null;
+    const data = ans?.map ?? null;
+    const view = useMemo(() => gridView(opt), [opt]);
+    // the scale: shares from 0 (the default) · the MARGIN's middle lo ~ hi, turned (higher is better)
+    const scale = useMemo(() => {
+      if (!data || colour.k !== 'q' || colour.metric !== 'mid') return undefined;
+      const vs = Object.values(data.cells).map((x) => x.v).filter((v): v is number => v != null);
+      return vs.length ? { lo: vs.reduce((a, b) => Math.min(a, b)), hi: vs.reduce((a, b) => Math.max(a, b)), flip: true } : undefined;
+    }, [data, colour]);
+    // the head: the colour · '데이터 세트 전부' · '계산 a / b' (phenomena) · the period with its ×
+    const p = periodLine(periodOf(fence));
+    const whole = resolved.units.length > 0 && resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset')) ? t('baro.eqmap.line.whole', { n: resolved.units.length }) : null;
+    const l1 = colour.k === 'ph' && ans?.l1 && ans.l1.done < ans.l1.total ? t('baro.eqmap.line.l1', { a: ans.l1.done.toLocaleString(), b: ans.l1.total.toLocaleString() }) : null;
+    const name = colourName(colour);
+    useEffect(() => { report?.({ line: [name, whole, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
+    const [selR, setSelR] = useState<string[]>([]);
+    const [selC, setSelC] = useState<string[]>([]);
+    const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
+      const modelRef = (m: string): TargetRef => ({ root, kind: 'model', id: `*|${m}` }); // (a column: the model across equipment — its own kind, no tree node: the lines for a tree's model row do not take it)
+    const toggle = (s: string[], id: string, add: boolean) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : [id]);
+    const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
+      if (h.kind === 'col') { setSelC((s) => toggle(s, h.col, m.ctrl)); return; }
+      setSelR((s) => toggle(s, h.row, m.ctrl));
+    };
+    const onMenu = (at: GridMenu, x: number, y: number) => {
+      if (at.place === 'col') { const cs = at.cols.map(modelRef); menu({ place: 'mcol', ref: null, refs: cs, head: at.cols.join(' · ') }, x, y); return; } // (a model column — its own place, no tree target: only its lines)
+      const rows = at.place === 'cell' && selR.includes(at.rows[0]) ? selR : at.rows;
+      const refs = rows.map(eqRef);
+      menu({ place: at.place, ref: refs[0] ?? null, refs }, x, y);
+    };
+    return (
+      <div className="baro-eqgrid-body" data-testid="eqgrid-body" data-ds={root} data-colour={colour.k === 'ph' ? colour.ph : `q.${colour.metric}`}
+        style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
+        {data && <GridLegend colour={colour} scale={scale} data={data} />}
+        <div style={{ flex: 1, minHeight: 0 }}>
+          {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale}
+            tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
+        </div>
+        <CellSay cell={r.cell} start={r.start} leave={r.leave} />
+      </div>
+    );
+  };
+}
+
+/** The legend (U-155 · S7-30 §2 ③): the colour and its scale bright, the rest in [?]. */
+function GridLegend({ colour, scale, data }: { colour: Colour; scale?: { lo: number; hi: number; flip?: boolean }; data: GridData }) {
+  const vs = Object.values(data.cells).map((x) => x.v).filter((v): v is number => v != null);
+  const hi = scale ? scale.hi : vs.reduce((a, b) => Math.max(a, b), 0.1); // (shares: 0 ~ the largest, 10 % at least — as the grid's own scale)
+  const lo = scale ? scale.lo : 0;
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${seq(FLOOR + (1 - FLOOR) * f, 0, 1)} ${f * 100}%`).join(', ');
+  const mid = colour.k === 'q' && colour.metric === 'mid';
+  const ends = mid ? [num(hi), num(lo)] : [pct(lo), pct(hi)]; // (the MARGIN: left = high (good), right = low (bad — red))
+  const words = colour.k === 'ph' ? t('baro.eqgrid.legend.ph', { what: colourName(colour) }) : mid ? t('baro.eqgrid.legend.mid') : t('baro.eqgrid.legend.share', { what: colourName(colour) });
+  const help = colour.k === 'ph' ? [t('baro.eqgrid.legend.cellPh'), t('baro.eqmap.legend.states'), t('baro.eqmap.legend.period'), t('baro.eqmap.legend.help'), t('baro.eqmap.legend.cause')]
+    : [t('baro.eqgrid.legend.cellQ'), t('baro.eqgrid.legend.statesQ'), t('baro.eqgrid.legend.periodQ'), t('baro.eqmap.legend.cause')];
+  return (
+    <div className="small baro-eqmap-legend" data-testid="eqgrid-legend" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px' }}>
+      <span>{words}</span>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        {ends[0]}<span aria-hidden style={{ display: 'inline-block', width: 96, height: 10, background: `linear-gradient(to right, ${stops})` }} />{ends[1]}
+      </span>
+      <span className="muted" data-testid="eqgrid-legend-help" style={{ cursor: 'help' }} title={help.join('\n')}>[?]</span>
+    </div>
+  );
+}

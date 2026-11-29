@@ -21,7 +21,8 @@ export function eqsOf(target: string): string[] {
   return out.sort();
 }
 
-export function mapQuestion(root: string, target: string, fence: Fence | undefined, opt: MapOpt): Question {
+/** The target's condition (both questions): its equipment (named ∩ the fence's) · models · period. */
+function condOf(target: string, fence: Fence | undefined): Record<string, unknown> {
   const f = fence ?? {};
   const named = eqsOf(target), only = f.only?.eq ?? [];
   const eqs = named.length ? (only.length ? named.filter((e) => only.includes(e)) : named) : [...only].sort();
@@ -31,7 +32,17 @@ export function mapQuestion(root: string, target: string, fence: Fence | undefin
   if (f.only?.model?.length) cond.models = [...f.only.model].sort();
   if (p?.from) cond.from = p.from;
   if (p?.to) cond.to = p.to;
-  return { what: 'eqview.map', root, target, cond, opt: { kind: opt.kind, ...(opt.kind === 'B' && opt.ph ? { ph: opt.ph } : {}) } };
+  return cond;
+}
+
+export function mapQuestion(root: string, target: string, fence: Fence | undefined, opt: MapOpt): Question {
+  return { what: 'eqview.map', root, target, cond: condOf(target, fence), opt: { kind: opt.kind, ...(opt.kind === 'B' && opt.ph ? { ph: opt.ph } : {}) } };
+}
+
+/** 걸음 4-2: the grid's quality colour (backend eqview/quality — rc8 설비 비교's numbers): c · b · mid. */
+export type Metric = 'c' | 'b' | 'mid';
+export function qualityQuestion(root: string, target: string, fence: Fence | undefined, metric: Metric): Question {
+  return { what: 'eqview.quality', root, target, cond: condOf(target, fence), opt: { metric } };
 }
 
 const enc = encodeURIComponent;
@@ -51,4 +62,16 @@ export const EQVIEW_MAP: Analysis = {
     return `/eqview/map?${p}`;
   },
   prepare: (q) => `/eqview/phenom/ensure?front=${enc(list(q.cond?.eqs))}`,
+};
+
+const condParams = (p: URLSearchParams, c: Record<string, unknown>) => {
+  if (list(c.eqs)) p.set('eqs', list(c.eqs));
+  if (list(c.models)) p.set('models', list(c.models));
+  if (c.from) p.set('from', String(c.from));
+  if (c.to) p.set('to', String(c.to));
+  return p;
+};
+/** 걸음 4-2: the quality answer's address (no job — rc8's rows are there once the data set is open). */
+export const EQVIEW_QUALITY: Analysis = {
+  url: (q) => `/eqview/quality?${condParams(new URLSearchParams({ metric: String(q.opt?.metric ?? 'mid') }), q.cond ?? {})}`,
 };

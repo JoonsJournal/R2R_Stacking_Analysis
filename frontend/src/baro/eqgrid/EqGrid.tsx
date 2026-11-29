@@ -30,13 +30,15 @@ type Props = {
   label?: string;
   /** A band at the rows' right (S7-30 §2 ①): one share per row (0 ~ 1 · null = none) — e.g. map A's 'rolls with any phenomenon'. */
   band?: { title: string; of: (l: Line) => number | null; tip?: (l: Line) => string[] };
+  /** The scale (걸음 4-2): lo ~ hi of the values; `flip` when higher is better (the bad side stays red — U-155). None: 0 ~ the largest share. */
+  scale?: { lo: number; hi: number; flip?: boolean };
 };
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipLines, label, band }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipLines, label, band, scale }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
-  const hi = useMemo(() => scaleTop(data, rows, cols), [data, rows, cols]);
+  const sc = useMemo(() => scale ?? { lo: 0, hi: scaleTop(data, rows, cols), flip: false }, [scale, data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 480 });
@@ -76,7 +78,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       g.font = `${Math.min(11, Math.max(8, Math.floor(ky / 2)))}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
       rows.forEach((r, i) => cols.forEach((c, j) => {
         // (the words need room both ways: as wide as LABEL_MIN_PX and 14 px tall)
-        const x = j * kx, y = i * ky, w = kx - gx, h = ky - gy, cell = data.cells[cellKey(r.id, c.id)], lk = look(cell, 0, hi, ky >= 14 ? kx : 0);
+        const x = j * kx, y = i * ky, w = kx - gx, h = ky - gy, raw = data.cells[cellKey(r.id, c.id)], cell = sc.flip && raw?.v != null ? { ...raw, v: sc.lo + sc.hi - raw.v } : raw, lk = look(cell, sc.lo, sc.hi, ky >= 14 ? kx : 0);
         if (lk.fill) { g.globalAlpha = lk.alpha; g.fillStyle = lk.fill; g.fillRect(x, y, w, h); g.globalAlpha = 1; }
         if (lk.hatch) {
           g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.strokeStyle = soft; g.lineWidth = 1;
@@ -123,7 +125,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       });
     }
     setReady((x) => x + 1);
-  }, [data, rows, cols, hi, kx, ky, W, WC, H, pc, pr, pk, reg, cursor, band]);
+  }, [data, rows, cols, sc, kx, ky, W, WC, H, pc, pr, pk, reg, cursor, band]);
 
   const zoomTo = (nz: number, ax = (size.w - NAME_W) / 2, ay = (size.h - HEAD_H) / 2) => { // (the point under (ax, ay) stays)
     const el = body.current, z2 = Math.max(1, Math.min(MAX_Z, nz)), k2 = cellPx(size.w, size.h, rows.length, cols.length, z2);

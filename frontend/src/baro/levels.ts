@@ -204,7 +204,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
 }
 
 /** 7단계 차례 1 걸음 3-3: a 7단계 window kind → its row of STAGE7 (§7c — the map A: equipment 2 or more). */
-export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A' };
+export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A', eqmapb: 's7.A', eqcompare: 's7.A' }; // (걸음 4-2: the grid opens at s7.A — S7-19 읽기 2)
 
 /** A kind's line at what is picked. */
 export function cellOf(row: KindRow, p: Picked): Seen {

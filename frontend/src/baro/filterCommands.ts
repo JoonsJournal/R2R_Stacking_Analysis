@@ -22,6 +22,12 @@ export function filterCommands(tree: BaroTree): CommandDef[] {
     if (own.length) return own;
     const root = subject(c)[0]?.root;
     return root ? (tree.children(tree.rootRef(root), {}) ?? []).map((e) => e.id) : []; };
+  /** The models kept now: the fence's, else every model under the data set's equipment (the tree's second level). */
+  const keptModels = (c: CmdCtx): string[] => { const own = c.fence?.only?.model ?? [];
+    if (own.length) return own;
+    const root = subject(c)[0]?.root;
+    const all = root ? (tree.children(tree.rootRef(root), {}) ?? []).flatMap((e) => (tree.children(e, {}) ?? []).map((p) => p.id.split('|')[1])) : [];
+    return uniq(all).sort(); };
   const startOf = (r: TargetRef) => { const roll = r.kind === 'roll' ? r : tree.path(r)?.find((x) => x.kind === 'roll'); return roll ? tree.describe(roll).start?.slice(0, 10) : undefined; };
   return [
     // (7단계 차례 1 걸음 3-4: a grid's row · cell · region of equipment too — 현상 지도 · the equipment × model grid)
@@ -37,6 +43,14 @@ export function filterCommands(tree: BaroTree): CommandDef[] {
     { id: 'baro.filter.model', term: 'baro.cmd.filter.model', scope: 'app', place: { menu: 'open', search: true }, parent: FILTER, hide: (c) => !all(c, 'product'),
       run: (c) => { const ids = subject(c).map((r) => r.id.split('|'));
         set(c, { ...c.fence, only: { ...c.fence?.only, model: uniq(ids.map((x) => x[1])), eq: uniq(ids.map((x) => x[0])) } }); } },
+    // (7단계 차례 1 걸음 4-2 · S7-30 §3 ②: a grid's COLUMN is a model across equipment — narrow the models only; the
+    //  explorer's model row (EP) keeps 'baro.filter.model', which narrows the equipment too)
+    { id: 'baro.filter.modelOnly', term: 'baro.cmd.filter.modelOnly', scope: 'app', place: { menu: 'open', at: ['mcol'], placeOnly: true }, parent: FILTER, hide: (c) => !all(c, 'model'),
+      run: (c) => set(c, { ...c.fence, only: { ...c.fence?.only, model: uniq(subject(c).map((r) => r.id.split('|')[1])) } }) },
+    { id: 'baro.filter.modelOut', term: 'baro.cmd.filter.modelOut', scope: 'app', place: { menu: 'open', at: ['mcol'], placeOnly: true }, parent: FILTER, hide: (c) => !all(c, 'model'),
+      when: (c) => (keptModels(c).filter((m) => !subject(c).some((r) => r.id.split('|')[1] === m)).length ? null : 'baro.off.nothingLeft'),
+      run: (c) => { const out = new Set(subject(c).map((r) => r.id.split('|')[1])), left = keptModels(c).filter((m) => !out.has(m));
+        if (left.length) set(c, { ...c.fence, only: { ...c.fence?.only, model: left } }); } },
     { id: 'baro.filter.period', term: 'baro.cmd.filter.period', scope: 'app', place: { menu: 'open', search: true, at: ['region', 'col'] }, parent: FILTER, // (the roll matrix's region · column too)
       hide: (c) => !(all(c, 'roll') || (all(c, 'bar') && !!c.hits?.length)), // (bars only as a place's targets — the matrix's cells; not a Bar window's bar) when: (c) => (subject(c).some((r) => !!startOf(r)) ? null : 'baro.off.noStart'),
       run: (c) => { const d = subject(c).map(startOf).filter((x): x is string => !!x).sort();
