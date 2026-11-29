@@ -2,7 +2,8 @@
 // level table says — a line that cannot be had from what is picked is not listed (✕ · no off open line) · the other analyses
 // one line each · 넘기기 ▸ carries the ways on: down from one roll (Bar 분석 — its bars), up from bars (롤 분석 — their roll),
 // and to an analysis that is ↑ there (설비 분석 from a model · a roll; 원인 분석 from a bar) · a roll window opens from a bar
-// (read one level up) · a mixed pick is said in the head. How many lines each menu has is said (not judged here).
+// (read one level up) · a mixed pick is said in the head. How many lines each menu has is said (not judged here). 7단계 차례 1:
+// 현상 지도 A's ribbon · menu at D · E1 · E+ (S7-29 §3 ② — a work build: the kind is not done yet).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/menu_level_check.cjs <base url>
 const { chromium } = require('playwright');
 
@@ -52,6 +53,19 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
       judge('an equipment of one model', await menuOf(rowOf(2, one.equip)), { bars: false, rolls: (r) => r.length >= 5, pass: [], noPass: ['baro.go.bar'] }); }
     // EP · R1 · R+ : under the first equipment (the pick let go first — a click inside a picked equipment only moves the current one)
     const unpick = async () => { await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250); };
+    await unpick();
+    // 7단계 차례 1 (review S7-29 §3 ②): 현상 지도 A by the level table's row s7.A — D (nothing picked): its ribbon button on
+    //  (the data set whole) · E1 (one equipment): off, and not in the row's menu · E+ (two): on, and in the menu, on
+    const mapOff = async () => { await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(200);
+      return (await p.locator('.core-ribbon [data-cmd="open.eqmap"]').first().getAttribute('aria-disabled')) === 'true'; };
+    const mapIn = (m) => m.all.some((x) => x.id === 'open.eqmap' && !x.off);
+    const dOff = await mapOff();
+    await row(2, 0).click(); await p.waitForTimeout(300);
+    const e1Off = await mapOff(), e1 = await menuOf(row(2, 0));
+    await row(2, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(300);
+    const e2Off = await mapOff(), e2 = await menuOf(row(2, 0));
+    check(`현상 지도 A by the level table — D: ribbon ${dOff ? 'off' : 'on'} · E1: ribbon ${e1Off ? 'off' : 'on'}, ${mapIn(e1) ? 'in' : 'not in'} the menu · E+: ribbon ${e2Off ? 'off' : 'on'}, ${mapIn(e2) ? 'in' : 'not in'} the menu`,
+      !dOff && e1Off && !mapIn(e1) && !e2Off && mapIn(e2), { dOff, e1Off, e2Off });
     await unpick();
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(3, 0).click(); await p.waitForTimeout(400);
