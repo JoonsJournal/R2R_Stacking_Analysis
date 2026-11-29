@@ -105,7 +105,10 @@ export const ANALYSIS: Record<LevelRow, Record<Analysis, Cell>> = {
   'R+': four('up', 'open', 'open', 'none'),
   'R+x': four('open', 'open', 'cond', 'none'),
   R1: four('up', 'open', 'open', 'none'),
-  B: four('none', 'up', 'up', 'open'),
+  // (U-153 · review S7-6b §3: one level up is *read* by itself — a bar's roll is one, so the 롤 분석 windows open from bars and
+  //  draw their rolls, the pick as it is; going *down* is many, so it changes the pick: only through 넘기기. One level only —
+  //  설비 · 원인 분석 from a bar stay ↑ / ✕.)
+  B: four('none', 'up', 'open', 'open'),
 };
 export const rowOf = (p: Picked): LevelRow => (p.level === 'R+' && p.mixed ? 'R+x' : p.level);
 const ANALYSIS_WHY: Record<Analysis, Why> = { eq: { how: 'pick', what: 'eq' }, cause: { how: 'pick', what: 'model' }, roll: { how: 'pick', what: 'model' }, bar: { how: 'pick', what: 'bar' } };
@@ -182,8 +185,8 @@ export const STAGE7: KindRow[] = [
 /** A 롤 분석 kind's row (NOTE_1128 §2 · 걸음 0 §2's two small rules): the roll matrix takes many on one sheet; the others one
  *  equipment × model — an equipment with one model · else side by side (up to four parts). */
 export const rollRow = (id: string, whole: boolean): KindRow => (whole
-  ? { id, of: 'roll', cells: cells('✕ ● ● ● ● ● ● ● ↑'), why: { how: 'pick', what: 'model' } }
-  : { id, of: 'roll', cells: cells('✕ ○ ✕ ○ ○ ● ○ ● ↑'), why: { how: 'pick', what: 'model' }, cond: { F: 'oneEp', E1: 'eqOneModel', P: 'side', 'R+': 'sameEpOrSide' } });
+  ? { id, of: 'roll', cells: cells('✕ ● ● ● ● ● ● ● ●'), why: { how: 'pick', what: 'model' } }
+  : { id, of: 'roll', cells: cells('✕ ○ ✕ ○ ○ ● ○ ● ●'), why: { how: 'pick', what: 'model' }, cond: { F: 'oneEp', E1: 'eqOneModel', P: 'side', 'R+': 'sameEpOrSide' } });
 /** A Bar 분석 kind's row: a bar picked, nothing else (걸음 0 §4 · §10 물음 1 — no way down from a roll). */
 export const barRow = (id: string): KindRow => ({ id, of: 'bar', cells: cells('✕ ✕ ✕ ✕ ✕ ✕ ✕ ✕ ●'), why: { how: 'pick', what: 'bar' } });
 

@@ -88,7 +88,7 @@ describe('a mixed pick — read as its highest kind (REVIEW_S6_27 §1 ②: the t
 describe('the four analyses × the level — NOTE_1128 §2 as written (● open · ○ some · ↑ 넘기기 · – none)', () => {
   //                         설비  원인  롤   Bar
   const NOTE: Record<LevelRow, string> = {
-    D: '● – – –', F: '● ● ○ –', 'E+': '● ● ○ –', E1: '● ● ● –', EP: '↑ ● ● –', P: '● ● ○ –', 'R+': '↑ ● ● –', R1: '↑ ● ● –', 'R+x': '● ● ○ –', B: '– ↑ ↑ ●',
+    D: '● – – –', F: '● ● ○ –', 'E+': '● ● ○ –', E1: '● ● ● –', EP: '↑ ● ● –', P: '● ● ○ –', 'R+': '↑ ● ● –', R1: '↑ ● ● –', 'R+x': '● ● ○ –', B: '– ↑ ● ●', // (U-153: 롤 분석 from a bar — read one level up, the pick as it is)
   };
   const M: Record<string, Cell> = { '●': 'open', '○': 'cond', '↑': 'up', '–': 'none' };
   it('ten rows × four = forty cells', () => {
@@ -134,8 +134,8 @@ describe('row = kind — PRECHECK_7 §5a as written', () => {
     expect([of('bar').length, rows.length]).toEqual([9, KINDS.list.length]);
     // Bar 분석: a bar picked only · the roll matrix: many on one sheet · the others: one equipment × model
     for (const r of rows.filter((x) => x.of === 'bar')) expect(LEVELS.filter((l) => r.cells[l] !== 'none')).toEqual(['B']);
-    expect(LEVELS.map((l) => rows.find((r) => r.id === 'rollmatrix')!.cells[l])).toEqual(['none', 'open', 'open', 'open', 'open', 'open', 'open', 'open', 'up']);
-    for (const r of rows.filter((x) => x.of === 'roll' && x.id !== 'rollmatrix')) expect([r.id, LEVELS.map((l) => r.cells[l])]).toEqual([r.id, ['none', 'cond', 'none', 'cond', 'cond', 'open', 'cond', 'open', 'up']]);
+    expect(LEVELS.map((l) => rows.find((r) => r.id === 'rollmatrix')!.cells[l])).toEqual(['none', 'open', 'open', 'open', 'open', 'open', 'open', 'open', 'open']);
+    for (const r of rows.filter((x) => x.of === 'roll' && x.id !== 'rollmatrix')) expect([r.id, LEVELS.map((l) => r.cells[l])]).toEqual([r.id, ['none', 'cond', 'none', 'cond', 'cond', 'open', 'cond', 'open', 'open']]);
   });
   it('a kind\'s row agrees with its analysis\'s row: no kind opens where the analysis has no line', () => {
     for (const r of kindRows(KINDS.list)) for (const l of LEVELS) if (ANALYSIS[l][r.of] === 'none') expect([r.id, l, r.cells[l]]).toEqual([r.id, l, 'none']);
@@ -156,8 +156,9 @@ describe('the two small rules of 롤 분석 (걸음 0 §2 · §10 물음 2 · 3)
     expect([s.cell, say(s.why), cellOf(matrix, levelOf(five, tree)).cell]).toEqual(['none', '묶음을 4 개까지로 줄이세요', 'open']);
     expect(cellOf(fprun, levelOf(five.slice(0, 4), tree)).side).toBe(4);
   });
-  it('a bar: 롤 분석 only through 넘기기 ▸ · the data set: no line', () => {
-    expect([cellOf(fprun, levelOf([bar('b1')], tree)).cell, cellOf(matrix, levelOf([ref('dataset', ROOT)], tree)).cell]).toEqual(['up', 'none']);
+  it('a bar: 롤 분석 opens (U-153 — its roll read, one level up) · 설비 분석 not · the data set: no line', () => {
+    expect([cellOf(fprun, levelOf([bar('b1')], tree)).cell, cellOf(matrix, levelOf([bar('b1')], tree)).cell, cellOf(matrix, levelOf([ref('dataset', ROOT)], tree)).cell]).toEqual(['open', 'open', 'none']);
+    expect([analysisCell('roll', levelOf([bar('b1')], tree)).cell, analysisCell('cause', levelOf([bar('b1')], tree)).cell, analysisCell('eq', levelOf([bar('b1')], tree)).cell]).toEqual(['open', 'up', 'none']); // (one level only)
   });
 });
 

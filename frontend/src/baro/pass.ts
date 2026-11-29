@@ -17,6 +17,7 @@ export type PassTree = Pick<TreeView, 'parent' | 'children'> & { describe?(ref: 
 type Part = Pick<Command, 'when' | 'run' | 'label' | 'hide'>;
 /** What a line reads as picked: the set, or the row pressed outside it (as the frame's open lines). */
 export const pickedOf = (c: CmdCtx): TargetRef[] => (c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members);
+const same = (a: TargetRef[], b: TargetRef[]): boolean => a.length === b.length && a.every((x, i) => sameRef(x, b[i]));
 const uniq = (refs: TargetRef[]): TargetRef[] => refs.filter((r, i) => refs.findIndex((x) => sameRef(x, r)) === i);
 /** A window of that unit is there already (the pick changed — it follows); else the first one is opened. */
 const ensure = (c: CmdCtx, unitOf: (kind: string) => string | undefined, unit: string, kind: string) => { if (!(c.kinds?.() ?? []).some((k) => unitOf(k) === unit)) c.open?.(kind); };
@@ -34,7 +35,9 @@ export function goBars(tree: PassTree, unitOf: (kind: string) => string | undefi
   const off = (c: CmdCtx): Off | null => { const { p, roll, n } = at(c);
     if (!p.empty && !p.raised && p.level === 'B') return null;
     if (!roll) return 'baro.pass.bars.pickOne';
-    if (n == null) { tree.loadOf?.(roll); return 'core.state.loading'; } // (no number known at all: asked for)
+    // (no number known at all: asked for. Asking whether it is on does a thing here — the tree reads a roll once: BaroTree.loadOf
+    //  asks only when it never has, so being drawn again and again does not ask again — review S7-7 §1 2)
+    if (n == null) { tree.loadOf?.(roll); return 'core.state.loading'; }
     return n === 0 ? 'baro.pass.bars.none' : n > BARS_MAX ? { term: 'baro.pass.bars.max', slots: { max: BARS_MAX, n } } : null; };
   const go = (c: CmdCtx, bars: TargetRef[]) => { c.pickAll?.(bars); c.say?.(t('baro.pass.bars.said', { n: bars.length })); ensure(c, unitOf, 'baro-unit-bar', 'bar3d'); };
   return {
@@ -48,7 +51,12 @@ export function goBars(tree: PassTree, unitOf: (kind: string) => string | undefi
       c.reveal?.(roll); // (the roll's row opened: the new pick shows in the explorer)
       if (bars) { go(c, bars); return; }
       tree.loadOf?.(roll);
-      const stop = tree.subscribe?.(() => { const b = tree.children(roll, {}); if (b) { stop?.(); if (b.length && b.length <= BARS_MAX) go(c, b); } }); },
+      // (review S7-7 §1 1: the bars come later — if the pick was changed meanwhile, what came late is dropped: it never
+      //  overwrites a newer pick. As a big computation whose target was changed — S-7.)
+      const was = c.members;
+      const stop = tree.subscribe?.(() => { const b = tree.children(roll, {}); if (!b) return; stop?.();
+        const now = c.picked?.() ?? was;
+        if (same(now, was) && b.length && b.length <= BARS_MAX) go(c, b); }); },
   };
 }
 

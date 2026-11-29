@@ -136,12 +136,13 @@ export function FrameApp({ def }: { def: AppDef }) {
   // step 9: the window in use — its kind, its options, its body's handlers (the commands of the window read these)
   const fwin = W.focused ? W.w.windows[W.focused] : undefined;
   const fkind = fwin ? def.kinds.get(fwin.kind) : undefined;
+  const SNow = useRef(S); SNow.current = S; // (the selection of this render — a command that finishes later reads and writes the latest)
   const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }),
     kind: fkind?.id, opt: (key) => (fkind && W.focused ? optionsOf(W.w, fkind, W.focused)[key] : undefined),
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
     view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab),
     // (걸음 2-3: a command that carries what is picked to another analysis)
-    pickAll: S.pickAll, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => B.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
+    pickAll: (refs) => SNow.current.pickAll(refs), picked: () => SNow.current.members, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => B.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
   // step 11: a window's own context (its tool row · its quick menu act on that window, not the one in use)
   const ctxOf = (id: string): CmdCtx => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;

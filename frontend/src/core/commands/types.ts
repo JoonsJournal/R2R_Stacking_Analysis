@@ -56,6 +56,9 @@ export type CmdCtx = {
   /** 걸음 2-3 — a command that carries what is picked elsewhere: make these the set · open a window of a kind (on the
    *  set) · the kinds of the windows there are now (to open one only when none of its sort is there). */
   pickAll?(refs: TargetRef[]): void;
+  /** What is picked *now* (the context's `members` are of the moment it was made) — for a command that finishes later:
+   *  it looks before it acts, and drops what came late (review S7-7 §1 1). */
+  picked?(): TargetRef[];
   /** Open a row of the explorer so what is under it shows (the new pick is seen there). */
   reveal?(ref: TargetRef): void;
   open?(kind: string): void;

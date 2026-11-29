@@ -72,9 +72,8 @@ describe('the level table over the open lines (kindGate)', () => {
   it('a roll: the roll kinds as before · a Bar kind off "bar 를 고르세요" and not in a menu', () => {
     expect([gate('fprun', [R1]), gate('rollmatrix', [R1]), gate('bar3d', [R1]), gate('fpchart', [R1])]).toEqual(['as before', 'as before', 'bar 를 고르세요 · hidden', 'bar 를 고르세요 · hidden']);
   });
-  it('a bar: the Bar kinds as before · a roll kind only through 넘기기 (off with those words, not in a menu)', () => {
-    expect([gate('bar3d', [bar('b1')]), gate('fprun', [bar('b1')]), gate('rollmatrix', [bar('b1')])])
-      .toEqual(['as before', '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다 · hidden', '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다 · hidden']);
+  it('a bar: the Bar kinds as before · the roll kinds too (U-153 — they read the bar\'s roll; the pick is not changed)', () => {
+    expect([gate('bar3d', [bar('b1')]), gate('fprun', [bar('b1')]), gate('rollmatrix', [bar('b1')])]).toEqual(['as before', 'as before', 'as before']);
   });
   it('an equipment: of one model — the roll kinds as before; of two — "제품 모델을 고르세요" (the roll matrix takes it whole)', () => {
     expect([gate('fprun', [eq('EQ2')]), gate('fprun', [eq('EQ1')]), gate('rollmatrix', [eq('EQ1')])]).toEqual(['as before', '제품 모델을 고르세요 · hidden', 'as before']);
@@ -83,11 +82,11 @@ describe('the level table over the open lines (kindGate)', () => {
 });
 
 describe('the app gives the frame its gate (baro/app/def)', () => {
-  it('a bar picked: a roll kind is off through the gate and left out of menus · a Bar kind is not', async () => {
+  it('a roll picked: a Bar kind is off through the gate and left out of menus · a roll kind is not; a bar: neither (U-153)', async () => {
     const { baroApp } = await import('./app/def');
-    const app = baroApp(), c = { win: null, members: [ref('bar', 'EQ1|CM01|R1|Bar1|S1')] };
-    expect(app.gate?.('fprun', c)).toMatchObject({ hide: true });
-    expect(app.gate?.('bar3d', c)).toBeNull();
+    const app = baroApp(), c = { win: null, members: [ref('bar', 'EQ1|CM01|R1|Bar1|S1')] }, r = { win: null, members: [ref('roll', 'EQ1|CM01|R1')] };
+    expect(app.gate?.('bar3d', r)).toMatchObject({ hide: true });
+    expect([app.gate?.('fprun', r), app.gate?.('fprun', c), app.gate?.('bar3d', c)]).toEqual([null, null, null]);
     expect(app.gate?.('fprun', { win: null, members: [] })).toBeNull();
   });
 });

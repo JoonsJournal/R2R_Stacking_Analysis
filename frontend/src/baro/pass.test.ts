@@ -72,6 +72,13 @@ describe('down — Bar 분석: 이 롤의 bar n 개로 (goBars)', () => {
     expect([did.shown, asked, did.picked, did.opened]).toEqual([[R1.id], [R1.id], null, []]); // (opened and asked — nothing picked before they are read)
     have = true; subs.slice().forEach((fn) => fn());
     expect([ids(did.picked), did.opened, did.said, subs.length]).toEqual([['bar:b1', 'bar:b2'], ['bar3d'], ['고름을 이 롤의 bar 2 개로 바꿈'], 0]); // (picked once — it stops listening)
+    // (review S7-7 §1 1: pressed, then another pick before the bars come — what came late is dropped, the newer pick stays)
+    have = false; subs.length = 0;
+    const late = ctx([R1]); let nowPicked: TargetRef[] = [R1];
+    late.c.picked = () => nowPicked;
+    g2.run(late.c); nowPicked = [R2];
+    have = true; subs.slice().forEach((fn) => fn());
+    expect([late.did.picked, late.did.opened, subs.length]).toEqual([null, [], 0]);
     // (too many by the roll's own numbers: off without a read)
     have = false;
     expect(say(goBars({ ...lazy, describe: () => ({ count: 99, ng: 2 }) }, unitOf).when!(ctx([R1]).c))).toBe('bar 를 100 개까지 고르세요 — 이 롤은 101 개');
