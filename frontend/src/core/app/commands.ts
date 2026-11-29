@@ -33,6 +33,9 @@ export type Deps = {
   layout: Layout; toLayout(l: Layout): void; addBoard(): void;
   /** PageUp · PageDown (UI_02 B-21 — a paged window: the group's current one ± 1). */
   page(d: 1 | -1): void;
+  /** The quick menu of the window in use, by the keyboard (Shift + F10 — 7단계 차례 0 걸음 2-5: a window whose body takes no
+   *  key of its own): at its body, of what it draws now. */
+  winMenu?(): void;
   explorerShown: boolean; toggleExplorer(): void;
   detailOpen: boolean; toggleDetail(): void;
   th: Theme; toTheme(n: Theme): void;
@@ -119,6 +122,8 @@ export function frameCommands(d: Deps): Command[] {
       run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick', at: ['row'] } },
     { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
     { id: 'win.pageNext', term: 'core.cmd.pageNext', scope: 'window', run: () => d.page(1), place: { key: 'PageDown' } },
+    // (a part that has its own menu key — the explorer's rows · a chart — takes the key first: the frame's is for the rest)
+    { id: 'win.menu', term: 'core.cmd.winMenu', scope: 'window', when: (c) => (c.win ? null : 'core.detail.noWindow'), run: () => d.winMenu?.(), place: { key: 'Shift+F10' } },
     { id: 'win.pagePrev', term: 'core.cmd.pagePrev', scope: 'window', run: () => d.page(-1), place: { key: 'PageUp' } },
     // (a place's targets — a region's · a column's: they become the set — NOTE_1125 8.5)
     { id: 'pick.these', term: 'core.cmd.pickThese', scope: 'app', when: (c) => (c.hits?.length ? null : 'core.explorer.nothing'), run: (c) => { if (c.hits?.length) d.pickAll(c.hits); }, place: { menu: 'pick', at: ['col', 'region', 'band'], placeOnly: true } },

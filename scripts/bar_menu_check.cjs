@@ -58,6 +58,32 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
         check(`bar3d: a right drag (60 px — the pan) opens no menu (${after})`, after === 0, after);
       }
     }
+    // ── the keyboard: Shift + F10 in the window in use — the same menu; closed, the focus is back where it was (걸음 2-6) ──
+    while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); }
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barlayer"]').first().click();
+    await p.getByTestId('barlayer-body').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
+    await p.locator('.core-win:has([data-testid=barlayer-body]) .core-win-head').click(); await p.waitForTimeout(200);
+    const where = () => p.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName}.${(e.className || '').toString().split(' ')[0]}#${e.getAttribute('data-cmd') ?? e.getAttribute('data-win') ?? ''}` : ''; });
+    const f0 = await where();
+    await p.keyboard.press('Shift+F10'); await p.waitForTimeout(500);
+    const kShown = await p.locator(Q).count(), kHead = ((await p.locator('.core-menu-head').textContent().catch(() => '')) ?? '').trim();
+    const kIds = await p.locator(`${Q} [data-cmd]`).evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
+    await shut(); await p.waitForTimeout(200);
+    const f1 = await where();
+    check(`Shift + F10 in the 층 상세 window: the bar's menu ("${kHead.slice(0, 30)}" · 새 탭으로 ${kIds.includes('win.toTab')}) · closed — the focus where it was ("${f0}" → "${f1}")`,
+      kShown === 1 && /Bar\s*\d+/.test(kHead) && kIds.includes('win.toTab') && kIds.includes('pass') && f1 === f0, { kShown, kHead, f0, f1 });
+    // (the focus that matters: a chart that takes keys — the FP 차트. Its own menu opened by the pointer and closed: the
+    //  chart has the focus again, so ← → go on — before, it went to the page's body: review S6-17 §2)
+    await p.locator('.core-ribbon [data-cmd="open.fpchart"]').first().click();
+    const chart = p.locator('[data-testid=fpchart-body] [data-testid=fp-chart-x] svg').first(); await chart.waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
+    const cb = await chart.boundingBox();
+    await p.mouse.click(cb.x + cb.width * 0.5, cb.y + cb.height * 0.5); await p.waitForTimeout(300);
+    const c0 = await where();
+    await p.mouse.click(cb.x + cb.width * 0.5, cb.y + cb.height * 0.5, { button: 'right' }); await p.waitForTimeout(500);
+    const cShown = await p.locator(Q).count();
+    await shut(); await p.waitForTimeout(200);
+    const c1 = await where();
+    check(`the FP 차트 (it takes keys): its menu opened and closed — the focus on the chart again ("${c0}" → "${c1}")`, cShown === 1 && c0 !== 'BODY.#' && c1 === c0, { cShown, c0, c1 });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

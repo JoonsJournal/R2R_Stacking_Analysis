@@ -162,6 +162,14 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     d.run({ ...c0, members: [ref('shelf', 'A')], hit: ref('shelf', 'A') });
     expect(opened).toEqual(['two', 'one']);
   });
+  it('걸음 2-5: Shift + F10 is the frame\'s — the menu of the window in use (off with no window) · run: the frame opens it', () => {
+    let asked = 0;
+    const c = defineCommands(frameCommands(deps({ winMenu: () => { asked++; } })));
+    const m = c.forKey('Shift+F10');
+    expect([m?.id, m?.when?.({ win: null, members: [] }), m?.when?.({ win: 'w1', members: [] })]).toEqual(['win.menu', 'core.detail.noWindow', null]);
+    m!.run({ win: 'w1', members: [] });
+    expect(asked).toBe(1);
+  });
   it('UI_02 B-21: PageDown · PageUp are the frame\'s (the window in use pages its units)', () => {
     const went: number[] = [];
     const c = defineCommands(frameCommands(deps({ page: (d) => { went.push(d); } })));

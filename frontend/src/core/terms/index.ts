@@ -225,6 +225,7 @@ registerTerms({
   'core.menu.openOther': '다른 분석에서 열기',
   'core.menu.pass': '넘기기',
   'core.cmd.pageNext': '다음 것',
+  'core.cmd.winMenu': '이 창의 메뉴',
   'core.cmd.pagePrev': '앞의 것',
   'core.say.pageLast': '마지막 것입니다',
   'core.say.pageFirst': '처음 것입니다',
