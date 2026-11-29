@@ -1,12 +1,14 @@
 // rc3 (found 2026-11-29 while the rc4 checks were mended): a Bar 분석 window opened while /api/settings is still on its way —
 // the old settings answered 6 s late here, the bar's own answer first. Each of the nine kinds: the frame stays (the 3D took
 // it down — rc8's Bar3D and the colours read the settings the moment the bar came: 'page error' and a blank app), the window
-// is there and waits, then draws once the settings are in; no page error.
+// is there and waits, then draws once the settings are in; no page error. The 롤 분석 kinds too (review S7-8a §1 — they draw
+// rc8's parts that read the settings as well; three of them were switched on with rc3).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/late_settings_check.cjs <base url> [kind …]
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2];
-const KINDS = process.argv.slice(3).length ? process.argv.slice(3) : ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof', 'baroverlap', 'barfpall', 'fpchart'];
+const KINDS = process.argv.slice(3).length ? process.argv.slice(3) : ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof', 'baroverlap', 'barfpall', 'fpchart',
+  'fprun', 'rollsum', 'rollcmp', 'rollstats', 'rollmatrix', 'rollpooled', 'rollmargin', 'rollchain', 'rolltrend', 'rolldiag', 'rolldatum', 'rollheat', 'rollanim'];
 const LATE_MS = 6000;
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -23,13 +25,17 @@ const LATE_MS = 6000;
       await p.locator('[role=treeitem][aria-level="2"]').nth(0).locator('.core-fold').click(); await p.waitForTimeout(300);
       await p.locator('[role=treeitem][aria-level="3"]').nth(0).locator('.core-fold').click(); await p.waitForTimeout(300);
       await p.locator('[role=treeitem][aria-level="4"]').nth(0).click(); await p.waitForTimeout(300);
-      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator(`.core-ribbon [data-cmd="open.${kind}"]`).first().click({ timeout: 5000 });
+      await p.click(`.core-ribbon-tabs [data-tab="${/^(bar|fpchart$)/.test(kind) ? 'tab.bar' : 'tab.roll'}"]`); await p.locator(`.core-ribbon [data-cmd="open.${kind}"]`).first().click({ timeout: 5000 });
       const openedAt = Date.now() - t0;
       await p.waitForTimeout(1200);
       const early = await p.evaluate(() => ({ frame: !!document.querySelector('.core-ribbon'), wins: document.querySelectorAll('.core-win:not(.core-win-empty)').length }));
-      await p.waitForTimeout(LATE_MS + 3500);
-      const late = await p.evaluate((k) => ({ frame: !!document.querySelector('.core-ribbon'), wins: document.querySelectorAll('.core-win:not(.core-win-empty)').length,
-        drawn: !!document.querySelector(`[data-testid=${k}-body], [data-testid=fpchart-body]`) }), kind);
+      // (drawn: no waiting line left · a canvas, an SVG with marks, or words in the window's body — as open_time_check reads it)
+      const isDrawn = () => p.evaluate(() => { const w = document.querySelector('.core-win .core-win-body'); if (!w || document.querySelector('.core-win [data-tone="wait"]') || w.querySelector('[role=status], [data-testid=job-progress]')) return false;
+        return [...w.querySelectorAll('canvas')].some((c) => c.width > 10 && c.height > 10) || [...w.querySelectorAll('svg')].some((x) => x.querySelectorAll('circle, path, rect, line, polyline').length > 5) || (w.innerText ?? '').trim().length > 40; });
+      await p.waitForTimeout(LATE_MS - 1200); // (the settings in by now)
+      let drawn = false; for (let i = 0; i < 100 && !drawn; i++) { drawn = await isDrawn(); if (!drawn) await p.waitForTimeout(300); } // (the first answers of a heavy kind — the animation — take a while)
+      const late = await p.evaluate(() => ({ frame: !!document.querySelector('.core-ribbon'), wins: document.querySelectorAll('.core-win:not(.core-win-empty)').length }));
+      late.drawn = drawn;
       check(`${kind}: opened ${openedAt} ms in (settings ${LATE_MS} ms late) — the frame stays · the window waits (${early.wins}) · then draws (${late.drawn}) · no page error (${errs.length})`,
         openedAt < LATE_MS && early.frame && early.wins === 1 && late.frame && late.wins === 1 && late.drawn && errs.length === 0, { openedAt, early, late, errs });
     } catch (e) { check(`${kind}: the script ran to the last step`, false, String(e).split('\n')[0]); }
