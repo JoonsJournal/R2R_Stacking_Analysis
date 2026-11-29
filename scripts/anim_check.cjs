@@ -3,6 +3,7 @@
 // tool row's 값 종류 reaches rc8's (the window's option) · the group's parity reaches it · rc8's link buttons are not drawn.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/anim_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -99,7 +100,7 @@ const BASE = process.argv[2];
       check(`the frame's tooltip at a corner ("${tipT.slice(0, 50)}") · no balloon of rc8's (${own})`, /DX/.test(tipT) && own === 0, { tipT, own, pts });
       await p.mouse.click(bx.x + bx.width * 0.5, bx.y + bx.height * 0.5, { button: 'right' }); await p.waitForTimeout(500);
       const qm = p.locator('[data-testid=quick-menu]');
-      const rows = await qm.locator('[data-cmd="anim.play"]').count();
+      const rows = await (await menuLine(p, 'anim.play')).count(); // (under a fold when the menu is over twelve — 걸음 2)
       check(`a right click → the frame's quick menu (${await qm.count()}) with the window's 재생 (${rows})`, (await qm.count()) === 1 && rows === 1, null);
       await p.keyboard.press('Escape');
     }

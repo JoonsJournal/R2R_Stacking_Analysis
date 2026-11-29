@@ -53,11 +53,19 @@ const TOOLS = ['opt.fpchart.cam', 'opt.fpchart.value', 'fpchart.full', 'fpchart.
       check(`${sc.name}: the frame's tool row has the kind's buttons (${TOOLS.length} + 표시 옵션 or ⋯)`, m.every((x) => TOOLS.every((k) => x.tools.includes(k)) && (x.tools.includes('fpchart.options') || x.tools.includes('win.toolsMore'))), m.map((x) => x.tools));
       if (sc.n === 1) { // (the tools past the tenth: in the ⋯ list — none dropped; 표시 옵션 from there opens the option tab)
         const w0 = wins.first();
-        await w0.locator('.core-win-tools [data-cmd="win.toolsMore"]').click(); await p.waitForTimeout(300);
-        const more = await p.locator('[data-list="win.toolsMore"] [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
-        await p.locator('[data-list="win.toolsMore"] [data-cmd="fpchart.options"]').click(); await p.waitForTimeout(500);
+        // (S7-10 §3 — one choice's values (전체 | 홀 | 짝) take one place: a wide window may need no ⋯ at all; then every tool
+        //  is on the row and 표시 옵션 is pressed there)
+        const hasMore = (await w0.locator('.core-win-tools [data-cmd="win.toolsMore"]').count()) > 0;
+        let more = [];
+        if (hasMore) {
+          await w0.locator('.core-win-tools [data-cmd="win.toolsMore"]').click(); await p.waitForTimeout(300);
+          more = await p.locator('[data-list="win.toolsMore"] [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
+          await p.locator('[data-list="win.toolsMore"] [data-cmd="fpchart.options"]').click(); await p.waitForTimeout(500);
+        } else { await w0.locator('.core-win-tools [data-cmd="fpchart.options"]').click(); await p.waitForTimeout(500); }
         const opts = await p.locator('[data-testid=detail-options]').count();
-        check(`${sc.name}: the ⋯ list (${more.join(' · ')}) — 표시 옵션 opens the option tab (${opts})`, more.includes('fpchart.options') && opts === 1, { more, opts });
+        const row0 = m[0].tools;
+        check(`${sc.name}: ${hasMore ? `the ⋯ list (${more.join(' · ')})` : `no ⋯ — all on the row (${row0.length})`} · none dropped — 표시 옵션 opens the option tab (${opts})`,
+          (hasMore ? more.includes('fpchart.options') : row0.includes('fpchart.options')) && TOOLS.every((k) => row0.includes(k) || more.includes(k)) && opts === 1, { more, row0, opts });
       }
       check(`${sc.name}: each body at least 280 × 220 (${m.map((x) => `${x.w}×${x.h}`).join(' · ')})`, m.every((x) => x.w >= 280 && x.h >= 220), m.map((x) => [x.w, x.h]));
       check(`${sc.name}: no 4xx · 5xx asked (${bad.length})`, bad.length === 0, bad.slice(0, 4));
