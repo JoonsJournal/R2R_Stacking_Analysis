@@ -4,7 +4,7 @@ import { ancestorOf, descend, kindChain, type TreeView } from './tree';
 import { keyOf, parseKey, type Binding, type Fence, type Left, type Resolved, type State, type TargetRef, type TargetSet, type Takes, type Unit } from './types';
 
 export type Slots = { main: Takes; more?: Record<string, Takes> };
-export type ResolveOpt = { part?: 'marks' | 'whole'; setOf?: (id: string) => TargetSet | undefined };
+export type ResolveOpt = { part?: 'marks' | 'whole'; setOf?: (id: string) => TargetSet | undefined; /** the data set in use (`takes.empty`) */ root?: TargetRef };
 
 const emptyLeft = (): Left => ({ outside: [], renamed: [], widened: [], gone: [], unfit: [] });
 
@@ -41,6 +41,7 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
     units, part: 'whole', left, cur: { index: null, ref: set.cur }, n: { picked: members.length, units: units.length }, state,
     key: `${state.k}|${units.map((u) => keyOf(u.ref)).join(',')}`,
   });
+  if (!members.length && t.empty === 'root' && opt.root) members = [opt.root]; // (S7-29 §3: nothing picked — the data set whole)
   if (!members.length) return base({ k: 'empty' });
   if (new Set(members.map((m) => m.root)).size > 1) return base({ k: 'otherRoot' });
 

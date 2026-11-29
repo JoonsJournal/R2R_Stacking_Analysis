@@ -48,7 +48,9 @@ export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, look }
   const p = periodLine(periodOf(fence));
   const l1 = ans?.l1;
   const own = l1 && l1.done < l1.total ? t('baro.eqmap.line.l1', { a: l1.done.toLocaleString(), b: l1.total.toLocaleString() }) : null;
-  useEffect(() => { report?.({ line: [own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [own, p]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (S7-29 §3 ②: nothing picked — the data set whole: said so)
+  const whole = resolved.units.length > 0 && resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset')) ? t('baro.eqmap.line.whole', { n: resolved.units.length }) : null;
+  useEffect(() => { report?.({ line: [whole, own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [whole, own, p]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
   //  equipment there would shrink the map to it. Ctrl adds · a plain click picks one · the menu on a picked row acts on all)

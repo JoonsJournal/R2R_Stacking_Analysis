@@ -18,6 +18,13 @@ describe('resolve — the table of states', () => {
   it('empty: nothing picked — the frame says it (no field for it)', () => {
     expect(resolve(set([]), shelves, ALL, tree).state).toEqual({ k: 'empty' });
   });
+  it('S7-29 §3 takes.empty root: nothing picked → the data set in use, whole (down to its units) · without it: empty · a pick wins', () => {
+    const whole: Takes = { ...shelves, empty: 'root' };
+    expect(keys(resolve(set([]), whole, ALL, tree, { root: ref('store', 'st1') }))).toEqual(['A', 'B', 'C']);
+    expect(resolve(set([]), shelves, ALL, tree, { root: ref('store', 'st1') }).state).toEqual({ k: 'empty' });
+    expect(resolve(set([]), whole, ALL, tree).state).toEqual({ k: 'empty' }); // (no data set in use)
+    expect(keys(resolve(set([ref('shelf', 'B')]), whole, ALL, tree, { root: ref('store', 'st1') }))).toEqual(['B']);
+  });
   it('one unit as it is', () => {
     const r = resolve(set([ref('shelf', 'A')]), shelves, ALL, tree);
     expect([r.state.k, keys(r), r.part, r.n]).toEqual(['ok', ['A'], 'whole', { picked: 1, units: 1 }]);

@@ -614,6 +614,7 @@ registerTerms({
   'baro.eqmap.tip.ci': '95 % 구간 {lo} ~ {hi} · 롤 {n}개',
   'baro.eqmap.tip.trend': '볼 수 있던 롤이 3 ~ 4개 — 경향만(옅게)',
   'baro.eqmap.line.l1': '계산 {a} / {b}',
+  'baro.eqmap.line.whole': '데이터 세트 전부 · 설비 {n}',
   'baro.eqmap.legend.colour': '색 = 나온 롤 ÷ 볼 수 있던 롤 · 짙을수록 많음',
   'baro.eqmap.legend.cell': '한 칸 = 설비 × 현상의 롤',
   'baro.eqmap.legend.states': '빗금 = 표본 모자람(볼 수 있던 롤 < 3) · 점선 = 아직 · 빈 칸 = 롤 없음',

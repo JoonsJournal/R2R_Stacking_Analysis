@@ -35,7 +35,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
   useEffect(() => { let f = 0; const off = def.tree.subscribe(() => { if (!f) f = requestAnimationFrame(() => { f = 0; treeTick((n) => n + 1); }); }); return () => { off(); if (f) cancelAnimationFrame(f); }; }, [def.tree]);
   const shown = B.board.slots.slice(0, SHOWN[B.layout]);
   const anyWindow = shown.some(Boolean);
-  const empty = !S.members.length;
+  const noPick = !S.members.length;
   // F2 ④: a window bound to its own set beside others of its group — "견줌 i / k" in its head (the board's order)
   const sideOf = (id: string): string | null => {
     const h = W.w.windows[id];
@@ -43,7 +43,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
     const all = B.board.slots.filter((x): x is string => !!x && W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow' && W.w.sets[W.w.windows[x]!.binding!.set]?.origin.how !== 'pin'); // (📌 is not 견줌)
     return all.length > 1 ? t('core.win.side', { i: all.indexOf(id) + 1, k: all.length }) : null;
   };
-  const speaker = empty && anyWindow ? (shown.find((x) => x && x === W.focused) ?? shown.find(Boolean)) : null;
+  const speaker = noPick && anyWindow ? (shown.find((x) => x && x === W.focused) ?? shown.find(Boolean)) : null;
   /** The head's target: what the window draws, named by the app (S4-12). */
   const targetOf = (r: Resolved | null): string => {
     const units = r?.units.map((u) => u.ref) ?? [];
@@ -67,7 +67,8 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
           const kind = win ? def.kinds.get(win.kind) : undefined;
           if (!id || !win || !kind) return <section key={`empty-${i}`} className="core-win core-win-empty" aria-hidden="true" data-slot={i} />;
           const set = setOfWindow(S.set, W.w.sets, win.binding); // (F2 ①: a bound window resolves against its own set)
-          const r = set ? resolve(set, kind.takes, win.binding, def.tree) : null;
+          const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined }) : null; // (a fresh workspace has no set yet)
+          const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null);

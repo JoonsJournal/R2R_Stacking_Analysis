@@ -92,6 +92,8 @@ export type Takes = {
   same?: KindId[];
   mixed?: 'split' | 'refuse';
   order?: 'picked' | 'tree';
+  /** Nothing picked: the data set in use, whole (the level table's D — review S7-29 §3: a frame rule, not one kind's). */
+  empty?: 'root';
 };
 
 export type Pick = 'all' | 'cur' | { fixed: string };

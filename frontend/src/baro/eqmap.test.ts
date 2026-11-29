@@ -48,7 +48,7 @@ describe('현상 지도 A', () => {
   });
   it('the kind takes equipment: a data set down, a model up (a mark)', () => {
     const k = KINDS.list.find((x) => x.id === 'eqmap')!;
-    expect(k.takes).toMatchObject({ unit: 'eq', way: 'pool', fit: 'both', mark: ['product'] });
+    expect(k.takes).toMatchObject({ unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], empty: 'root' }); // (D — S7-29 §3)
     expect(k.takes.picks).toEqual(['dataset', 'eq', 'product']);
     expect(k.done).toBeFalsy(); // (G7 — a work build only)
   });

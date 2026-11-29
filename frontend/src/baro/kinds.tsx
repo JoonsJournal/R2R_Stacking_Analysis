@@ -286,7 +286,7 @@ export const KINDS = defineKinds([
   {
     id: 'eqmap', term: 'baro.kind.eqmap', one: 'baro.kind.eqmap.one', icon: 'a-matrix',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
-    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree' },
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' }, // (D: nothing picked — the data set whole · S7-29 §3)
     options: EQMAP_OPTIONS, Body: EqmapBody, min: { w: 480, h: 320 }, map: GRID_MAP,
   },
 ]);
