@@ -9,7 +9,7 @@ L is built from per-layer affine parameters (t, θ, s_x, s_y, γ) on the design
 lever arms and projected to the corners (inverse of the §4.2 closed form),
 then centred per bar by the per-corner/axis layer median (L has zero median).
 
-Usage:  python scripts/gen_synthetic.py [--raw DIR] [--meta DIR] [--seed N]
+Usage:  python scripts/gen_synthetic.py [--raw DIR] [--meta DIR] [--seed N] [--eqview]
 """
 
 from __future__ import annotations
@@ -307,6 +307,57 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
     return manifest
 
 
+# ── 7단계 차례 1 (S7_차례1_걸음0 §3): the equipment-view plan — no files. The raw CSVs carry no product model (9 columns ·
+# EQ··_BAR····), so the maps' independently computed answers are planned here and recorded in the manifest: each cell's
+# roll count (an empty cell · 1 ~ 2 · 3 ~ 4 · 5 or more · one past 30, on purpose), each phenomenon's base share + an
+# equipment effect + a model effect + a combination-specific effect (shares), and each roll's truth drawn from the seed.
+# The layer values for such a roll come from the tests' scenes (tests/rolltrend_synth) — no new generator.
+EQVIEW_PHENOMENA = ("settle", "radius", "sway", "cam_noise", "jig", "cam_flip", "cam_step")
+EQVIEW_EFFECTS = {"base": 0.10, "eq": {"EQ01": {"settle": 0.40}}, "model": {"M02": {"radius": 0.30}},
+                  "combo": {"EQ03|M04": {"jig": 0.60}}}  # (tests ④ ⑤: +40 %p one equipment · +30 %p one model · +60 %p one cell)
+EQVIEW_SIZES = (0, 1, 2, 3, 4, 5, 8, 12)  # (the cells' roll counts, drawn; one cell is set past 30 — §1-4's cap)
+
+
+def eqview_plan(seed: int = DEFAULT_SEED, n_eq: int = 8, n_model: int = 6, bars_per_roll: int = 12,
+                effects: dict | None = None, cell_rolls: dict[str, int] | None = None) -> dict:
+    """The plan of the equipment view's synthetic answer (pure — the same seed, the same plan)."""
+    rng = np.random.default_rng(seed)
+    eff = effects or EQVIEW_EFFECTS
+    eqs = [f"EQ{i + 1:02d}" for i in range(n_eq)]
+    models = [f"M{i + 1:02d}" for i in range(n_model)]
+    cells = dict(cell_rolls or {})
+    if not cells:
+        for e in eqs:
+            for m in models:
+                cells[f"{e}|{m}"] = int(rng.choice(EQVIEW_SIZES))
+        for k in ("EQ01|M01", "EQ01|M02", "EQ03|M04", "EQ02|M02"):  # (the planted ones have enough rolls to be read)
+            cells[k] = max(cells[k], 8)
+        cells["EQ02|M01"] = 33  # (past the cap of 30)
+        cells["EQ04|M03"] = 0  # (an empty cell)
+
+    def share(e: str, m: str, ph: str) -> float:
+        p = eff["base"] + eff["eq"].get(e, {}).get(ph, 0.0) + eff["model"].get(m, {}).get(ph, 0.0) + eff["combo"].get(f"{e}|{m}", {}).get(ph, 0.0)
+        return float(min(1.0, max(0.0, p)))
+    rolls = []
+    for key, n in cells.items():
+        e, m = key.split("|")
+        for i in range(n):
+            rolls.append({"eq": e, "model": m, "roll": f"R{e[2:]}{m[1:]}{i:03d}",
+                          "truth": {ph: bool(rng.random() < share(e, m, ph)) for ph in EQVIEW_PHENOMENA}})
+    return {"version": 1, "seed": seed, "eqs": eqs, "models": models, "bars_per_roll": bars_per_roll, "effects": eff,
+            "cells": cells, "share": {f"{e}|{m}|{ph}": share(e, m, ph) for e in eqs for m in models for ph in EQVIEW_PHENOMENA}, "rolls": rolls}
+
+
+def write_eqview(meta_dir: Path, seed: int) -> dict:
+    """--eqview: the plan into synthetic_manifest.json's `eqview` (the rest of the manifest as it is · no other file)."""
+    f = meta_dir / "synthetic_manifest.json"
+    m = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    m["eqview"] = eqview_plan(seed)
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(m, indent=1, ensure_ascii=False), encoding="utf-8")
+    return m["eqview"]
+
+
 def main() -> None:
     for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
         s.reconfigure(errors="backslashreplace")
@@ -314,7 +365,12 @@ def main() -> None:
     ap.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
     ap.add_argument("--meta", type=Path, default=ROOT / "data" / "meta")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    ap.add_argument("--eqview", action="store_true", help="the equipment view's plan into the manifest only (no CSV)")
     args = ap.parse_args()
+    if args.eqview:
+        p = write_eqview(args.meta, args.seed)
+        print(f"eqview plan: {len(p['rolls'])} rolls in {sum(1 for v in p['cells'].values() if v)} cells → {args.meta / 'synthetic_manifest.json'}")
+        return
     m = generate(args.raw, args.meta, args.seed)
     from collections import Counter
     counts = Counter((b["equip_id"], b["case"]) for b in m["bars"])

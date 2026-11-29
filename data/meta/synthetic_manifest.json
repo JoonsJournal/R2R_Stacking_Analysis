@@ -8082,5 +8082,3852 @@
    "waist_episode": false,
    "disturbances": []
   }
- ]
+ ],
+ "eqview": {
+  "version": 1,
+  "seed": 20261029,
+  "eqs": [
+   "EQ01",
+   "EQ02",
+   "EQ03",
+   "EQ04",
+   "EQ05",
+   "EQ06",
+   "EQ07",
+   "EQ08"
+  ],
+  "models": [
+   "M01",
+   "M02",
+   "M03",
+   "M04",
+   "M05",
+   "M06"
+  ],
+  "bars_per_roll": 12,
+  "effects": {
+   "base": 0.1,
+   "eq": {
+    "EQ01": {
+     "settle": 0.4
+    }
+   },
+   "model": {
+    "M02": {
+     "radius": 0.3
+    }
+   },
+   "combo": {
+    "EQ03|M04": {
+     "jig": 0.6
+    }
+   }
+  },
+  "cells": {
+   "EQ01|M01": 8,
+   "EQ01|M02": 8,
+   "EQ01|M03": 12,
+   "EQ01|M04": 12,
+   "EQ01|M05": 4,
+   "EQ01|M06": 12,
+   "EQ02|M01": 33,
+   "EQ02|M02": 8,
+   "EQ02|M03": 4,
+   "EQ02|M04": 8,
+   "EQ02|M05": 1,
+   "EQ02|M06": 3,
+   "EQ03|M01": 8,
+   "EQ03|M02": 1,
+   "EQ03|M03": 3,
+   "EQ03|M04": 8,
+   "EQ03|M05": 2,
+   "EQ03|M06": 2,
+   "EQ04|M01": 2,
+   "EQ04|M02": 3,
+   "EQ04|M03": 0,
+   "EQ04|M04": 4,
+   "EQ04|M05": 3,
+   "EQ04|M06": 0,
+   "EQ05|M01": 8,
+   "EQ05|M02": 8,
+   "EQ05|M03": 1,
+   "EQ05|M04": 4,
+   "EQ05|M05": 2,
+   "EQ05|M06": 12,
+   "EQ06|M01": 4,
+   "EQ06|M02": 4,
+   "EQ06|M03": 2,
+   "EQ06|M04": 0,
+   "EQ06|M05": 8,
+   "EQ06|M06": 4,
+   "EQ07|M01": 0,
+   "EQ07|M02": 2,
+   "EQ07|M03": 5,
+   "EQ07|M04": 1,
+   "EQ07|M05": 5,
+   "EQ07|M06": 3,
+   "EQ08|M01": 2,
+   "EQ08|M02": 4,
+   "EQ08|M03": 5,
+   "EQ08|M04": 5,
+   "EQ08|M05": 3,
+   "EQ08|M06": 3
+  },
+  "share": {
+   "EQ01|M01|settle": 0.5,
+   "EQ01|M01|radius": 0.1,
+   "EQ01|M01|sway": 0.1,
+   "EQ01|M01|cam_noise": 0.1,
+   "EQ01|M01|jig": 0.1,
+   "EQ01|M01|cam_flip": 0.1,
+   "EQ01|M01|cam_step": 0.1,
+   "EQ01|M02|settle": 0.5,
+   "EQ01|M02|radius": 0.4,
+   "EQ01|M02|sway": 0.1,
+   "EQ01|M02|cam_noise": 0.1,
+   "EQ01|M02|jig": 0.1,
+   "EQ01|M02|cam_flip": 0.1,
+   "EQ01|M02|cam_step": 0.1,
+   "EQ01|M03|settle": 0.5,
+   "EQ01|M03|radius": 0.1,
+   "EQ01|M03|sway": 0.1,
+   "EQ01|M03|cam_noise": 0.1,
+   "EQ01|M03|jig": 0.1,
+   "EQ01|M03|cam_flip": 0.1,
+   "EQ01|M03|cam_step": 0.1,
+   "EQ01|M04|settle": 0.5,
+   "EQ01|M04|radius": 0.1,
+   "EQ01|M04|sway": 0.1,
+   "EQ01|M04|cam_noise": 0.1,
+   "EQ01|M04|jig": 0.1,
+   "EQ01|M04|cam_flip": 0.1,
+   "EQ01|M04|cam_step": 0.1,
+   "EQ01|M05|settle": 0.5,
+   "EQ01|M05|radius": 0.1,
+   "EQ01|M05|sway": 0.1,
+   "EQ01|M05|cam_noise": 0.1,
+   "EQ01|M05|jig": 0.1,
+   "EQ01|M05|cam_flip": 0.1,
+   "EQ01|M05|cam_step": 0.1,
+   "EQ01|M06|settle": 0.5,
+   "EQ01|M06|radius": 0.1,
+   "EQ01|M06|sway": 0.1,
+   "EQ01|M06|cam_noise": 0.1,
+   "EQ01|M06|jig": 0.1,
+   "EQ01|M06|cam_flip": 0.1,
+   "EQ01|M06|cam_step": 0.1,
+   "EQ02|M01|settle": 0.1,
+   "EQ02|M01|radius": 0.1,
+   "EQ02|M01|sway": 0.1,
+   "EQ02|M01|cam_noise": 0.1,
+   "EQ02|M01|jig": 0.1,
+   "EQ02|M01|cam_flip": 0.1,
+   "EQ02|M01|cam_step": 0.1,
+   "EQ02|M02|settle": 0.1,
+   "EQ02|M02|radius": 0.4,
+   "EQ02|M02|sway": 0.1,
+   "EQ02|M02|cam_noise": 0.1,
+   "EQ02|M02|jig": 0.1,
+   "EQ02|M02|cam_flip": 0.1,
+   "EQ02|M02|cam_step": 0.1,
+   "EQ02|M03|settle": 0.1,
+   "EQ02|M03|radius": 0.1,
+   "EQ02|M03|sway": 0.1,
+   "EQ02|M03|cam_noise": 0.1,
+   "EQ02|M03|jig": 0.1,
+   "EQ02|M03|cam_flip": 0.1,
+   "EQ02|M03|cam_step": 0.1,
+   "EQ02|M04|settle": 0.1,
+   "EQ02|M04|radius": 0.1,
+   "EQ02|M04|sway": 0.1,
+   "EQ02|M04|cam_noise": 0.1,
+   "EQ02|M04|jig": 0.1,
+   "EQ02|M04|cam_flip": 0.1,
+   "EQ02|M04|cam_step": 0.1,
+   "EQ02|M05|settle": 0.1,
+   "EQ02|M05|radius": 0.1,
+   "EQ02|M05|sway": 0.1,
+   "EQ02|M05|cam_noise": 0.1,
+   "EQ02|M05|jig": 0.1,
+   "EQ02|M05|cam_flip": 0.1,
+   "EQ02|M05|cam_step": 0.1,
+   "EQ02|M06|settle": 0.1,
+   "EQ02|M06|radius": 0.1,
+   "EQ02|M06|sway": 0.1,
+   "EQ02|M06|cam_noise": 0.1,
+   "EQ02|M06|jig": 0.1,
+   "EQ02|M06|cam_flip": 0.1,
+   "EQ02|M06|cam_step": 0.1,
+   "EQ03|M01|settle": 0.1,
+   "EQ03|M01|radius": 0.1,
+   "EQ03|M01|sway": 0.1,
+   "EQ03|M01|cam_noise": 0.1,
+   "EQ03|M01|jig": 0.1,
+   "EQ03|M01|cam_flip": 0.1,
+   "EQ03|M01|cam_step": 0.1,
+   "EQ03|M02|settle": 0.1,
+   "EQ03|M02|radius": 0.4,
+   "EQ03|M02|sway": 0.1,
+   "EQ03|M02|cam_noise": 0.1,
+   "EQ03|M02|jig": 0.1,
+   "EQ03|M02|cam_flip": 0.1,
+   "EQ03|M02|cam_step": 0.1,
+   "EQ03|M03|settle": 0.1,
+   "EQ03|M03|radius": 0.1,
+   "EQ03|M03|sway": 0.1,
+   "EQ03|M03|cam_noise": 0.1,
+   "EQ03|M03|jig": 0.1,
+   "EQ03|M03|cam_flip": 0.1,
+   "EQ03|M03|cam_step": 0.1,
+   "EQ03|M04|settle": 0.1,
+   "EQ03|M04|radius": 0.1,
+   "EQ03|M04|sway": 0.1,
+   "EQ03|M04|cam_noise": 0.1,
+   "EQ03|M04|jig": 0.7,
+   "EQ03|M04|cam_flip": 0.1,
+   "EQ03|M04|cam_step": 0.1,
+   "EQ03|M05|settle": 0.1,
+   "EQ03|M05|radius": 0.1,
+   "EQ03|M05|sway": 0.1,
+   "EQ03|M05|cam_noise": 0.1,
+   "EQ03|M05|jig": 0.1,
+   "EQ03|M05|cam_flip": 0.1,
+   "EQ03|M05|cam_step": 0.1,
+   "EQ03|M06|settle": 0.1,
+   "EQ03|M06|radius": 0.1,
+   "EQ03|M06|sway": 0.1,
+   "EQ03|M06|cam_noise": 0.1,
+   "EQ03|M06|jig": 0.1,
+   "EQ03|M06|cam_flip": 0.1,
+   "EQ03|M06|cam_step": 0.1,
+   "EQ04|M01|settle": 0.1,
+   "EQ04|M01|radius": 0.1,
+   "EQ04|M01|sway": 0.1,
+   "EQ04|M01|cam_noise": 0.1,
+   "EQ04|M01|jig": 0.1,
+   "EQ04|M01|cam_flip": 0.1,
+   "EQ04|M01|cam_step": 0.1,
+   "EQ04|M02|settle": 0.1,
+   "EQ04|M02|radius": 0.4,
+   "EQ04|M02|sway": 0.1,
+   "EQ04|M02|cam_noise": 0.1,
+   "EQ04|M02|jig": 0.1,
+   "EQ04|M02|cam_flip": 0.1,
+   "EQ04|M02|cam_step": 0.1,
+   "EQ04|M03|settle": 0.1,
+   "EQ04|M03|radius": 0.1,
+   "EQ04|M03|sway": 0.1,
+   "EQ04|M03|cam_noise": 0.1,
+   "EQ04|M03|jig": 0.1,
+   "EQ04|M03|cam_flip": 0.1,
+   "EQ04|M03|cam_step": 0.1,
+   "EQ04|M04|settle": 0.1,
+   "EQ04|M04|radius": 0.1,
+   "EQ04|M04|sway": 0.1,
+   "EQ04|M04|cam_noise": 0.1,
+   "EQ04|M04|jig": 0.1,
+   "EQ04|M04|cam_flip": 0.1,
+   "EQ04|M04|cam_step": 0.1,
+   "EQ04|M05|settle": 0.1,
+   "EQ04|M05|radius": 0.1,
+   "EQ04|M05|sway": 0.1,
+   "EQ04|M05|cam_noise": 0.1,
+   "EQ04|M05|jig": 0.1,
+   "EQ04|M05|cam_flip": 0.1,
+   "EQ04|M05|cam_step": 0.1,
+   "EQ04|M06|settle": 0.1,
+   "EQ04|M06|radius": 0.1,
+   "EQ04|M06|sway": 0.1,
+   "EQ04|M06|cam_noise": 0.1,
+   "EQ04|M06|jig": 0.1,
+   "EQ04|M06|cam_flip": 0.1,
+   "EQ04|M06|cam_step": 0.1,
+   "EQ05|M01|settle": 0.1,
+   "EQ05|M01|radius": 0.1,
+   "EQ05|M01|sway": 0.1,
+   "EQ05|M01|cam_noise": 0.1,
+   "EQ05|M01|jig": 0.1,
+   "EQ05|M01|cam_flip": 0.1,
+   "EQ05|M01|cam_step": 0.1,
+   "EQ05|M02|settle": 0.1,
+   "EQ05|M02|radius": 0.4,
+   "EQ05|M02|sway": 0.1,
+   "EQ05|M02|cam_noise": 0.1,
+   "EQ05|M02|jig": 0.1,
+   "EQ05|M02|cam_flip": 0.1,
+   "EQ05|M02|cam_step": 0.1,
+   "EQ05|M03|settle": 0.1,
+   "EQ05|M03|radius": 0.1,
+   "EQ05|M03|sway": 0.1,
+   "EQ05|M03|cam_noise": 0.1,
+   "EQ05|M03|jig": 0.1,
+   "EQ05|M03|cam_flip": 0.1,
+   "EQ05|M03|cam_step": 0.1,
+   "EQ05|M04|settle": 0.1,
+   "EQ05|M04|radius": 0.1,
+   "EQ05|M04|sway": 0.1,
+   "EQ05|M04|cam_noise": 0.1,
+   "EQ05|M04|jig": 0.1,
+   "EQ05|M04|cam_flip": 0.1,
+   "EQ05|M04|cam_step": 0.1,
+   "EQ05|M05|settle": 0.1,
+   "EQ05|M05|radius": 0.1,
+   "EQ05|M05|sway": 0.1,
+   "EQ05|M05|cam_noise": 0.1,
+   "EQ05|M05|jig": 0.1,
+   "EQ05|M05|cam_flip": 0.1,
+   "EQ05|M05|cam_step": 0.1,
+   "EQ05|M06|settle": 0.1,
+   "EQ05|M06|radius": 0.1,
+   "EQ05|M06|sway": 0.1,
+   "EQ05|M06|cam_noise": 0.1,
+   "EQ05|M06|jig": 0.1,
+   "EQ05|M06|cam_flip": 0.1,
+   "EQ05|M06|cam_step": 0.1,
+   "EQ06|M01|settle": 0.1,
+   "EQ06|M01|radius": 0.1,
+   "EQ06|M01|sway": 0.1,
+   "EQ06|M01|cam_noise": 0.1,
+   "EQ06|M01|jig": 0.1,
+   "EQ06|M01|cam_flip": 0.1,
+   "EQ06|M01|cam_step": 0.1,
+   "EQ06|M02|settle": 0.1,
+   "EQ06|M02|radius": 0.4,
+   "EQ06|M02|sway": 0.1,
+   "EQ06|M02|cam_noise": 0.1,
+   "EQ06|M02|jig": 0.1,
+   "EQ06|M02|cam_flip": 0.1,
+   "EQ06|M02|cam_step": 0.1,
+   "EQ06|M03|settle": 0.1,
+   "EQ06|M03|radius": 0.1,
+   "EQ06|M03|sway": 0.1,
+   "EQ06|M03|cam_noise": 0.1,
+   "EQ06|M03|jig": 0.1,
+   "EQ06|M03|cam_flip": 0.1,
+   "EQ06|M03|cam_step": 0.1,
+   "EQ06|M04|settle": 0.1,
+   "EQ06|M04|radius": 0.1,
+   "EQ06|M04|sway": 0.1,
+   "EQ06|M04|cam_noise": 0.1,
+   "EQ06|M04|jig": 0.1,
+   "EQ06|M04|cam_flip": 0.1,
+   "EQ06|M04|cam_step": 0.1,
+   "EQ06|M05|settle": 0.1,
+   "EQ06|M05|radius": 0.1,
+   "EQ06|M05|sway": 0.1,
+   "EQ06|M05|cam_noise": 0.1,
+   "EQ06|M05|jig": 0.1,
+   "EQ06|M05|cam_flip": 0.1,
+   "EQ06|M05|cam_step": 0.1,
+   "EQ06|M06|settle": 0.1,
+   "EQ06|M06|radius": 0.1,
+   "EQ06|M06|sway": 0.1,
+   "EQ06|M06|cam_noise": 0.1,
+   "EQ06|M06|jig": 0.1,
+   "EQ06|M06|cam_flip": 0.1,
+   "EQ06|M06|cam_step": 0.1,
+   "EQ07|M01|settle": 0.1,
+   "EQ07|M01|radius": 0.1,
+   "EQ07|M01|sway": 0.1,
+   "EQ07|M01|cam_noise": 0.1,
+   "EQ07|M01|jig": 0.1,
+   "EQ07|M01|cam_flip": 0.1,
+   "EQ07|M01|cam_step": 0.1,
+   "EQ07|M02|settle": 0.1,
+   "EQ07|M02|radius": 0.4,
+   "EQ07|M02|sway": 0.1,
+   "EQ07|M02|cam_noise": 0.1,
+   "EQ07|M02|jig": 0.1,
+   "EQ07|M02|cam_flip": 0.1,
+   "EQ07|M02|cam_step": 0.1,
+   "EQ07|M03|settle": 0.1,
+   "EQ07|M03|radius": 0.1,
+   "EQ07|M03|sway": 0.1,
+   "EQ07|M03|cam_noise": 0.1,
+   "EQ07|M03|jig": 0.1,
+   "EQ07|M03|cam_flip": 0.1,
+   "EQ07|M03|cam_step": 0.1,
+   "EQ07|M04|settle": 0.1,
+   "EQ07|M04|radius": 0.1,
+   "EQ07|M04|sway": 0.1,
+   "EQ07|M04|cam_noise": 0.1,
+   "EQ07|M04|jig": 0.1,
+   "EQ07|M04|cam_flip": 0.1,
+   "EQ07|M04|cam_step": 0.1,
+   "EQ07|M05|settle": 0.1,
+   "EQ07|M05|radius": 0.1,
+   "EQ07|M05|sway": 0.1,
+   "EQ07|M05|cam_noise": 0.1,
+   "EQ07|M05|jig": 0.1,
+   "EQ07|M05|cam_flip": 0.1,
+   "EQ07|M05|cam_step": 0.1,
+   "EQ07|M06|settle": 0.1,
+   "EQ07|M06|radius": 0.1,
+   "EQ07|M06|sway": 0.1,
+   "EQ07|M06|cam_noise": 0.1,
+   "EQ07|M06|jig": 0.1,
+   "EQ07|M06|cam_flip": 0.1,
+   "EQ07|M06|cam_step": 0.1,
+   "EQ08|M01|settle": 0.1,
+   "EQ08|M01|radius": 0.1,
+   "EQ08|M01|sway": 0.1,
+   "EQ08|M01|cam_noise": 0.1,
+   "EQ08|M01|jig": 0.1,
+   "EQ08|M01|cam_flip": 0.1,
+   "EQ08|M01|cam_step": 0.1,
+   "EQ08|M02|settle": 0.1,
+   "EQ08|M02|radius": 0.4,
+   "EQ08|M02|sway": 0.1,
+   "EQ08|M02|cam_noise": 0.1,
+   "EQ08|M02|jig": 0.1,
+   "EQ08|M02|cam_flip": 0.1,
+   "EQ08|M02|cam_step": 0.1,
+   "EQ08|M03|settle": 0.1,
+   "EQ08|M03|radius": 0.1,
+   "EQ08|M03|sway": 0.1,
+   "EQ08|M03|cam_noise": 0.1,
+   "EQ08|M03|jig": 0.1,
+   "EQ08|M03|cam_flip": 0.1,
+   "EQ08|M03|cam_step": 0.1,
+   "EQ08|M04|settle": 0.1,
+   "EQ08|M04|radius": 0.1,
+   "EQ08|M04|sway": 0.1,
+   "EQ08|M04|cam_noise": 0.1,
+   "EQ08|M04|jig": 0.1,
+   "EQ08|M04|cam_flip": 0.1,
+   "EQ08|M04|cam_step": 0.1,
+   "EQ08|M05|settle": 0.1,
+   "EQ08|M05|radius": 0.1,
+   "EQ08|M05|sway": 0.1,
+   "EQ08|M05|cam_noise": 0.1,
+   "EQ08|M05|jig": 0.1,
+   "EQ08|M05|cam_flip": 0.1,
+   "EQ08|M05|cam_step": 0.1,
+   "EQ08|M06|settle": 0.1,
+   "EQ08|M06|radius": 0.1,
+   "EQ08|M06|sway": 0.1,
+   "EQ08|M06|cam_noise": 0.1,
+   "EQ08|M06|jig": 0.1,
+   "EQ08|M06|cam_flip": 0.1,
+   "EQ08|M06|cam_step": 0.1
+  },
+  "rolls": [
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101001",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101002",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101003",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101005",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M01",
+    "roll": "R0101007",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102000",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102001",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102002",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102003",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102005",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102006",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M02",
+    "roll": "R0102007",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103000",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103001",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103002",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103004",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103005",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103006",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103008",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103009",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103010",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M03",
+    "roll": "R0103011",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104005",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104006",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104007",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104008",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104009",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104010",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M04",
+    "roll": "R0104011",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M05",
+    "roll": "R0105000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M05",
+    "roll": "R0105001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M05",
+    "roll": "R0105002",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M05",
+    "roll": "R0105003",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106000",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106001",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106004",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106005",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106006",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106008",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106009",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106010",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ01",
+    "model": "M06",
+    "roll": "R0106011",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201003",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201005",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201008",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201009",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201010",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201011",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201012",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201013",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201014",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201015",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201016",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201017",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201018",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201019",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201020",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201021",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201022",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201023",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201024",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201025",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201026",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201027",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201028",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201029",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201030",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201031",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M01",
+    "roll": "R0201032",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202000",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202002",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202003",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202004",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202005",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202006",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M02",
+    "roll": "R0202007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M03",
+    "roll": "R0203000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M03",
+    "roll": "R0203001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M03",
+    "roll": "R0203002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M03",
+    "roll": "R0203003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204000",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204003",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204005",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M04",
+    "roll": "R0204007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M05",
+    "roll": "R0205000",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M06",
+    "roll": "R0206000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M06",
+    "roll": "R0206001",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ02",
+    "model": "M06",
+    "roll": "R0206002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301005",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M01",
+    "roll": "R0301007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M02",
+    "roll": "R0302000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M03",
+    "roll": "R0303000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M03",
+    "roll": "R0303001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M03",
+    "roll": "R0303002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304005",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M04",
+    "roll": "R0304007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M05",
+    "roll": "R0305000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M05",
+    "roll": "R0305001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M06",
+    "roll": "R0306000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ03",
+    "model": "M06",
+    "roll": "R0306001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M01",
+    "roll": "R0401000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M01",
+    "roll": "R0401001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M02",
+    "roll": "R0402000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M02",
+    "roll": "R0402001",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M02",
+    "roll": "R0402002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M04",
+    "roll": "R0404000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M04",
+    "roll": "R0404001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M04",
+    "roll": "R0404002",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M04",
+    "roll": "R0404003",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M05",
+    "roll": "R0405000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M05",
+    "roll": "R0405001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ04",
+    "model": "M05",
+    "roll": "R0405002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501005",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M01",
+    "roll": "R0501007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502000",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502003",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502005",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M02",
+    "roll": "R0502007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M03",
+    "roll": "R0503000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M04",
+    "roll": "R0504000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M04",
+    "roll": "R0504001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M04",
+    "roll": "R0504002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M04",
+    "roll": "R0504003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M05",
+    "roll": "R0505000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M05",
+    "roll": "R0505001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506005",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506007",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506008",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506009",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506010",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ05",
+    "model": "M06",
+    "roll": "R0506011",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M01",
+    "roll": "R0601000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M01",
+    "roll": "R0601001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M01",
+    "roll": "R0601002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M01",
+    "roll": "R0601003",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M02",
+    "roll": "R0602000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M02",
+    "roll": "R0602001",
+    "truth": {
+     "settle": true,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M02",
+    "roll": "R0602002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M02",
+    "roll": "R0602003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M03",
+    "roll": "R0603000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M03",
+    "roll": "R0603001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605002",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605004",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605005",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605006",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M05",
+    "roll": "R0605007",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M06",
+    "roll": "R0606000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M06",
+    "roll": "R0606001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M06",
+    "roll": "R0606002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ06",
+    "model": "M06",
+    "roll": "R0606003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M02",
+    "roll": "R0702000",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M02",
+    "roll": "R0702001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M03",
+    "roll": "R0703000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M03",
+    "roll": "R0703001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M03",
+    "roll": "R0703002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M03",
+    "roll": "R0703003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M03",
+    "roll": "R0703004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M04",
+    "roll": "R0704000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M05",
+    "roll": "R0705000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M05",
+    "roll": "R0705001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M05",
+    "roll": "R0705002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M05",
+    "roll": "R0705003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M05",
+    "roll": "R0705004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M06",
+    "roll": "R0706000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M06",
+    "roll": "R0706001",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ07",
+    "model": "M06",
+    "roll": "R0706002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M01",
+    "roll": "R0801000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M01",
+    "roll": "R0801001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M02",
+    "roll": "R0802000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": true,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M02",
+    "roll": "R0802001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M02",
+    "roll": "R0802002",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M02",
+    "roll": "R0802003",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": true,
+     "cam_flip": false,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M03",
+    "roll": "R0803000",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M03",
+    "roll": "R0803001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M03",
+    "roll": "R0803002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M03",
+    "roll": "R0803003",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M03",
+    "roll": "R0803004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M04",
+    "roll": "R0804000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M04",
+    "roll": "R0804001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M04",
+    "roll": "R0804002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M04",
+    "roll": "R0804003",
+    "truth": {
+     "settle": false,
+     "radius": true,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M04",
+    "roll": "R0804004",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M05",
+    "roll": "R0805000",
+    "truth": {
+     "settle": true,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": true
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M05",
+    "roll": "R0805001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": true,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M05",
+    "roll": "R0805002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M06",
+    "roll": "R0806000",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M06",
+    "roll": "R0806001",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": true,
+     "cam_step": false
+    }
+   },
+   {
+    "eq": "EQ08",
+    "model": "M06",
+    "roll": "R0806002",
+    "truth": {
+     "settle": false,
+     "radius": false,
+     "sway": false,
+     "cam_noise": false,
+     "jig": false,
+     "cam_flip": false,
+     "cam_step": false
+    }
+   }
+  ]
+ }
 }
