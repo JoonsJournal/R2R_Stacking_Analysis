@@ -3,6 +3,7 @@
 // the frame's words), its colours as rc8 drew them (the old settings for now — they become the window's options at step 7),
 // and the values that moved to the window's host (barStore.MOVED — `selectedLayer` = the group's selection of this bar's
 // layer). The old frame is as it was (no host there: the old store).
+import { shownLayer } from '../lib/layerName';
 import { useMemo, useRef, useState } from 'react';
 import { oddArray } from '../lib/parity';
 import { visibleIdx } from '../lib/parityView';
@@ -42,7 +43,7 @@ export function Bar3DBody(p: BodyProps) {
 }
 
 function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층` }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r: rBar } = useBarDetail(resolved, win);
   // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)

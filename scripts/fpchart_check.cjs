@@ -3,6 +3,7 @@
 // one at a time (i / n), the chart fills the window, the camera from the tool row · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
@@ -124,7 +125,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       // (the value axis zoomed too — the zoom key + the wheel over its numbers; 자동 값 맞춤 off from the quick menu first:
       //  with it on, the range alone fits the values again — Home's own part is the value axis)
       await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5, { button: 'right' }); await p.waitForTimeout(300);
-      await p.locator('[data-testid=quick-menu] [data-cmd="opt.fpchart.autoFit"]').click(); await p.waitForTimeout(400);
+      await (await menuLine(p, 'opt.fpchart.autoFit')).click(); await p.waitForTimeout(400);
       await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height - 8);
       for (const k of ['Meta', 'Control']) { await p.keyboard.down(k); await p.mouse.wheel(0, -300); await p.keyboard.up(k); await p.waitForTimeout(200); }
       const vz1 = await chart.getAttribute('data-vzoom');
@@ -132,7 +133,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const h2 = await ticks2(), vz2 = await chart.getAttribute('data-vzoom');
       check(`step 10: Home — the whole bar again (${h1} → ${h2}) · the value axis too (zoomed ${vz1} → ${vz2})`, h1 !== h0 && h2 === h0 && vz1 === '1' && vz2 === '0', { h0, h1, h2, vz1, vz2 });
       await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5, { button: 'right' }); await p.waitForTimeout(300);
-      await p.locator('[data-testid=quick-menu] [data-cmd="opt.fpchart.autoFit"]').click(); await p.waitForTimeout(400); // (back on)
+      await (await menuLine(p, 'opt.fpchart.autoFit')).click(); await p.waitForTimeout(400); // (back on)
       // (the chart takes keys under the mouse or holding the focus — the menu line just clicked may lie below the chart once
       // the menu grows: 733dc8f's new kind pushed 'autoFit' 25 px past it, and the step failed with the product unchanged)
       await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5); await p.waitForTimeout(100);

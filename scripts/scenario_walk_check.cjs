@@ -6,6 +6,7 @@
 // The walk is seeded (printed) — a run can be walked again.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/scenario_walk_check.cjs <base url> [minutes] [seed] [server log]
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 const fs = require('fs');
 
 const BASE = process.argv[2];
@@ -56,7 +57,7 @@ const SKIP = /delete|remove|baro\.hide|load|db\.|dataset\.|export|xlsx|png|video
         const bx = await bodies.nth(Math.floor(rnd() * n)).boundingBox().catch(() => null); if (!bx) return;
         await p.mouse.click(bx.x + bx.width * (0.1 + rnd() * 0.8), bx.y + bx.height * (0.1 + rnd() * 0.8), { button: 'right' }); await p.waitForTimeout(200);
         const rows = await enabledCmds('[data-testid=quick-menu]');
-        if (rows.length && rnd() < 0.8) await p.locator(`[data-testid=quick-menu] [data-cmd="${pick(rows)}"]`).first().click({ timeout: 2000 }).catch(() => {}); else await p.keyboard.press('Escape');
+        if (rows.length && rnd() < 0.8) await (await menuLine(p, `${pick(rows)}`)).click({ timeout: 2000 }).catch(() => {}); else await p.keyboard.press('Escape');
       },
       canvas: async () => { const c = p.locator('.core-win canvas'); const n = await c.count(); if (!n) return; const bx = await c.nth(Math.floor(rnd() * n)).boundingBox().catch(() => null); if (!bx || bx.width < 5) return; const x = bx.x + bx.width * rnd(), y = bx.y + bx.height * rnd(); if (rnd() < 0.3) await p.mouse.dblclick(x, y); else await p.mouse.click(x, y, rnd() < 0.2 ? { modifiers: ['Shift'] } : {}); },
       drag: async () => { const c = p.locator('.core-win canvas'); const n = await c.count(); if (!n) return; const bx = await c.nth(Math.floor(rnd() * n)).boundingBox().catch(() => null); if (!bx || bx.width < 5) return; await p.mouse.move(bx.x + bx.width * rnd(), bx.y + bx.height / 2); await p.mouse.down(); await p.mouse.move(bx.x + bx.width * rnd(), bx.y + bx.height / 2, { steps: 4 }); await p.mouse.up(); },

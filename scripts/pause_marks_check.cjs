@@ -3,6 +3,7 @@
 // itself has its gate: backend/tests/test_stacktime.py) · the option '멈춤 표시' (the kind's, first on) turns them off.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/pause_marks_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -32,7 +33,7 @@ const BASE = process.argv[2];
     check(`the pause ▼ on every row (${on.join(' · ')}) · asked ${asked}`, asked > 0 && on.length > 1 && on.every((x) => x === 1), on);
     const cv = body.locator('[data-testid=fprun-chart] canvas').first(); const bx = await cv.boundingBox();
     await p.mouse.click(bx.x + bx.width * 0.5, bx.y + bx.height * 0.5, { button: 'right' }); await p.waitForTimeout(300);
-    const row = p.locator('[data-testid=quick-menu] [data-cmd="opt.fprun.pauses"]');
+    const row = await menuLine(p, 'opt.fprun.pauses'); // (걸음 2-5 ②: under '이 창의 표시' when the menu is over twelve)
     const hasRow = await row.count();
     if (hasRow) await row.first().click(); else await p.keyboard.press('Escape');
     await p.waitForTimeout(2500);

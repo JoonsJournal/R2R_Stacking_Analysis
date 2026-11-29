@@ -4,6 +4,7 @@
 // (The canvas's own words are drawn — counted by the measuring script, not here.)
 // Usage: NODE_PATH=frontend/node_modules node scripts/matrix_words_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -61,7 +62,7 @@ const BASE = process.argv[2];
     const parent = p.locator('[data-testid=quick-menu] [aria-haspopup=menu]').first();
     if (await parent.count()) { await parent.hover(); await p.waitForTimeout(300); }
     await scan('quick menu', '[data-testid=quick-menu]');
-    await p.locator('[data-testid=quick-menu] [data-cmd="win.options"]').click(); await p.waitForTimeout(500);
+    await (await menuLine(p, 'win.options')).click(); await p.waitForTimeout(500);
     await scan('detail · options', '[data-testid=detail]');
     await p.locator('[data-testid=detail] [data-tab=result]').click(); await p.waitForTimeout(400);
     await scan('detail · result', '[data-testid=detail]');

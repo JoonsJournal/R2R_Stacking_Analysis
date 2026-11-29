@@ -7,7 +7,7 @@ import { ref } from '../testkit/process';
 import { t } from '../terms';
 import { testApp } from '../testkit/app';
 import { defineKinds } from '../windows/kind';
-import { frameCommands, menuGroups, type Deps } from './commands';
+import { frameCommands, MENU_MAX, menuGroups, type Deps } from './commands';
 import { emptiedModel, ensureSet, offForState } from './selection';
 
 let n = 0;
@@ -161,6 +161,47 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     d.run({ ...c0, members: [ref('item', 'A1')], hit: ref('item', 'A1') });
     d.run({ ...c0, members: [ref('shelf', 'A')], hit: ref('shelf', 'A') });
     expect(opened).toEqual(['two', 'one']);
+  });
+  it('걸음 2-5 ② (U-129): a menu over twelve — the window kind\'s own lines one line (more than two of them) · then the pick lines one line; under twelve: as before', () => {
+    const base = testApp(), kind = base.kinds.list[0].id;
+    const own = (i: number) => ({ id: `opt.${kind}.o${i}`, term: 'test.win.tiles', scope: 'window' as const, of: kind, run: () => {}, place: { menu: 'other' as const } });
+    const cmdOfKind = { id: 'act.x', term: 'test.win.table', scope: 'window' as const, of: kind, run: () => {}, place: { menu: 'other' as const } }; // (a command of the kind — an action, not a way of showing: never folded)
+    // (two of them a value list — one line, its values under it: its head is no command of the kind; it is one of the own lines too)
+    const val = (v: string) => ({ ...own(9), id: `opt.${kind}.v.${v}`, parent: { id: `opt.${kind}.v`, term: 'test.win.table' } });
+    const edit = { id: 'edit.x', term: 'test.win.table', scope: 'app' as const, run: () => {}, place: { menu: 'edit' as const } }; // (a second edit line — beside the name copy)
+    const big = defineCommands([...frameCommands(deps({ def: base, isMember: (r) => r.id === 'A1' })), ...[0, 1, 2, 3, 4].map(own), val('a'), val('b'), edit, cmdOfKind]);
+    const ids = (extra: number) => menuGroups(big, { ...c0, kind }, ref('item', 'A1'), () => {}, undefined, undefined, undefined, undefined, undefined, extra).map((g) => g.map((l) => [l.id, (l.sub ?? []).length]));
+    const g = ids(0), flat = g.flat();
+    expect(g[4][0]).toEqual(['own', 6]); // (five own lines and a value list → one)
+    expect(flat.filter(([id]) => String(id).startsWith(`opt.${kind}.`)).length).toBe(0); // (none of them left at the top)
+    expect(flat.some(([id]) => id === 'act.x')).toBe(true); // (the kind's command stays at the top)
+    expect(flat.length).toBeLessThanOrEqual(MENU_MAX);
+    // (the frame's lines after them push it over: the pick lines go under one line too)
+    const g2 = ids(MENU_MAX);
+    expect(g2[2]).toEqual([['pick', 4]]);
+    // (still over: the edit lines too — one line each step, and only while it is over)
+    const g3 = ids(MENU_MAX + 5);
+    expect([g3[2], g3[3]]).toEqual([[['pick', 4]], [['edit', 2]]]);
+    // (far over: the kind's own commands too — one line '이 창에서'; the options line stays its own)
+    const far = defineCommands([...frameCommands(deps({ def: base, isMember: (r) => r.id === 'A1' })), ...[0, 1, 2, 3, 4].map(own), edit, cmdOfKind, { ...cmdOfKind, id: 'act.y' }]);
+    const gf = menuGroups(far, { ...c0, kind }, ref('item', 'A1'), () => {}, undefined, undefined, undefined, undefined, undefined, MENU_MAX + 8)[4].map((l) => [l.id, (l.sub ?? []).length]);
+    expect(gf.slice(0, 2)).toEqual([['ownCmd', 2], ['own', 5]]);
+    // (one line over: folding the picks is enough — the edit lines stay as they are)
+    // (the top before any pick · edit folding: a folded line counts as its lines)
+    const top0 = ids(0).flat().reduce((n, [id, k]) => n + (id === 'pick' || id === 'edit' ? Number(k) : 1), 0), justOver = ids(MENU_MAX - top0 + 1);
+    expect([justOver[2].map(([id]) => id), justOver[3].map(([id]) => id)]).toEqual([['pick'], ['copy.name', 'edit.x']]);
+    // (two own lines and a small menu: as they are)
+    const small = defineCommands([...frameCommands(deps({ def: base, isMember: (r) => r.id === 'A1' })), own(0), own(1)]);
+    const s2 = menuGroups(small, { ...c0, kind }, ref('item', 'A1'), () => {});
+    expect(s2[4].map((l) => l.id).sort()).toEqual(['detail.props', `opt.${kind}.o0`, `opt.${kind}.o1`].sort()); // (two option lines: not folded)
+    // (the pick lines are folded only when it is over twelve — the invented process's menu with no frame lines after it)
+    const unfolded = s2.reduce((n, g2) => n + g2.length, 0) - 1 + (s2[2][0]?.id === 'pick' ? s2[2][0].sub!.length : 0);
+    expect(s2[2][0]?.id === 'pick').toBe(unfolded > MENU_MAX);
+  });
+  it('걸음 2-5 (review S7-10 §1 1): the tree\'s own lines (pick what is below …) are not in a window\'s menu of the same thing', () => {
+    const c = defineCommands(frameCommands(deps({ isMember: (r) => r.id === 'A1' })));
+    const ids = (inWindow: boolean) => menuGroups(c, { ...c0, win: inWindow ? 'w1' : null, inWindow }, ref('box', 'A1'), () => {}).flat().flatMap((l) => [l.id, ...(l.sub ?? []).map((x) => x.id)]);
+    expect([ids(false).includes('pick.below'), ids(true).includes('pick.below'), ids(true).includes('pick.this')]).toEqual([true, false, true]);
   });
   it('걸음 2-5: Shift + F10 is the frame\'s — the menu of the window in use (off with no window) · run: the frame opens it', () => {
     let asked = 0;

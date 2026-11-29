@@ -4,6 +4,7 @@
 // model the matrix is asked once.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/matrix_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -144,7 +145,7 @@ const BASE = process.argv[2];
       await p.mouse.move(g.x + 10, g.y + 10); await p.mouse.down(); await p.mouse.move(g.x + 120, g.y + 60, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400);
       await p.mouse.click(g.x + 40, g.y + 30, { button: 'right' }); await p.waitForTimeout(400);
       const hadRegion = await p.locator('[data-testid=quick-menu] [data-cmd="matrix.regionClear"]').count();
-      if (hadRegion) await p.locator('[data-testid=quick-menu] [data-cmd="matrix.regionClear"]').click(); else await p.keyboard.press('Escape');
+      if (hadRegion) await (await menuLine(p, 'matrix.regionClear')).click(); else await p.keyboard.press('Escape');
       await p.waitForTimeout(400);
       const regionLeft = Number(await b0.getAttribute('data-region'));
       check(`step 9: 영역을 놓음 from the region's menu (${hadRegion}) — the region let go (${regionLeft})`, hadRegion === 1 && regionLeft === 0, { hadRegion, regionLeft });
@@ -158,7 +159,7 @@ const BASE = process.argv[2];
         /FP 차트/.test(firstOpen) && reg.l.some((x) => x.id === 'pick.these') && reg.l.some((x) => x.id === 'matrix.regionClear') && empty.l.some((x) => x.id === 'matrix.periodClear' && x.off) && col.l.some((x) => x.id === 'pick.these'), { cell: cell.l, reg: reg.l, empty: empty.l, col: col.l });
       // 이것들을 고름 → the region's bars are the set
       await p.mouse.click(g.x + 40, g.y + 30, { button: 'right' }); await p.waitForTimeout(400);
-      await p.locator('[data-testid=quick-menu] [data-cmd="pick.these"]').click(); await p.waitForTimeout(800);
+      await (await menuLine(p, 'pick.these')).click(); await p.waitForTimeout(800);
       const foot = (await p.getByTestId('explorer-foot').innerText()).replace(/\s+/g, ' ');
       check(`step 9: 이것들을 고름 — the region's bars are the set ("${foot.slice(0, 40)}")`, /^(\d+)개 선택|bar \d+/.test(foot) && !/^롤 1 /.test(foot), foot);
     }

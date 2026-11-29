@@ -154,8 +154,13 @@ export function baroApp(): AppDef {
     oldBadge: 'baro.badge.old',
     commands: [
       ...ribbonCommands(tree, (kind) => KINDS.get(kind)?.unit),
-      { id: 'baro.hide', term: 'baro.menu.hide', scope: 'app', later: 'baro.off.u46', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit' } },
-      { id: 'baro.delete', term: 'baro.menu.delete', scope: 'app', when: () => 'baro.off.u45', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit' } },
+      // 걸음 2-5 ② (review S7-10 §1): a Bar window's menu on a layer — the window does them (baro/barShared useBarMenu)
+      { id: 'baro.layer.pick', term: 'baro.barmenu.layer.pick', scope: 'window', needs: 'view', place: { menu: 'pick', placeOnly: true, at: ['layer'] } },
+      { id: 'baro.layer.clear', term: 'baro.barmenu.layer.clear', scope: 'window', needs: 'view', when: (c) => (c.can?.('baro.layer.clear') ? null : 'baro.barmenu.noLayer'), place: { menu: 'pick', placeOnly: true, at: ['layer'] } },
+      { id: 'baro.factor.focus', term: 'baro.barmenu.factor.focus', scope: 'window', needs: 'view', place: { menu: 'pick', placeOnly: true, at: ['factor'] } },
+      { id: 'baro.cell.copy', term: 'baro.barmenu.cell.copy', scope: 'window', needs: 'view', place: { menu: 'edit', placeOnly: true, at: ['cell'] } },
+      { id: 'baro.hide', term: 'baro.menu.hide', scope: 'app', later: 'baro.off.u46', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit', treeOnly: true } },
+      { id: 'baro.delete', term: 'baro.menu.delete', scope: 'app', when: () => 'baro.off.u45', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit', treeOnly: true } },
     ],
     // E-18: no data received — both ways go to ① 데이터, in the frame that has it until it moves (ARCH_요약 #8)
     emptyRoots: { term: 'baro.empty', actions: [

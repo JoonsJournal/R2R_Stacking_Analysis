@@ -11,6 +11,8 @@ import { initialSetting } from '../lib/analysisSettings';
 import type { BarHost } from '../lib/barHost';
 import type { useUI } from '../store';
 import type { Pointer, Selection } from '../lib/link';
+import { useWindowHandlers } from '../core/app/handlers';
+import { copyText } from '../core/platform';
 
 export function useBarDetail(resolved: BodyProps['resolved'], win: string) {
   const ref = resolved.units[0]?.ref;
@@ -108,16 +110,40 @@ export function useGroupHover(view: BodyProps['view'], uid: string | null): numb
 /** 7단계 차례 0 걸음 2-5 (G6 조건 ⑥ — the Bar windows had no quick menu at all): a right press in the window's body that was
  *  not a drag opens the frame's menu of the bar it draws — its other windows by analysis · 넘기기 ▸ · the frame's window lines
  *  ('새 탭으로' · 옵션). On the button's release, not the browser's contextmenu: that comes with the press on some systems,
- *  before a right drag (the 3D's pan) can be told from a press. The places (a layer · a factor · a cell) come after. */
-export function useBarMenu(menu: BodyProps['menu'], ref: TargetRef | null | undefined) {
-  const down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+ *  before a right drag (the 3D's pan) can be told from a press. ② (review S7-10 §1): on a layer — the group's pointer is on a
+ *  layer of this bar when pressed — the menu of that place: 이 층을 고름 · (고른 층 놓기) · the layer's windows; the window
+ *  does those two (its handlers — `baro.layer.pick` · `baro.layer.clear`). `name`: the layer as a person reads it (U-133). */
+/** A place of a window's own (the waterfall's factor · the index table's row): what the press was on, by the element pressed. */
+export type BarPlaceAt = { place: 'factor' | 'cell'; key: string; head: string; value?: string };
+export function useBarMenu(menu: BodyProps['menu'], ref: TargetRef | null | undefined, o: { win?: string; view?: BodyProps['view']; uid?: string | null; name?: (layer: number) => string;
+  /** The body's places (② — review S7-10 §1): the element pressed → its place, or null. */ placeOf?: (el: Element) => BarPlaceAt | null;
+  /** 이 요인을 강조 (the waterfall's factor — the group's focus). */ focus?: (key: string) => void } = {}) {
+  const atPlace = useRef<BarPlaceAt | null>(null); // (the place of the last place menu — what its lines act on)
+  const down = useRef<{ x: number; y: number; moved: boolean; layer: number | null; el: Element | null } | null>(null);
+  const at = useRef<number | null>(null); // (the layer of the last place menu — what 이 층을 고름 picks)
   const r = useRef(ref); r.current = ref;
   const m = useRef(menu); m.current = menu;
+  const oR = useRef(o); oR.current = o;
+  const layerNow = () => { const { view, uid } = oR.current; const p = (view?.get('ptr') as Pointer | undefined) ?? null; return p && uid && p.uid === uid ? p.layer : null; };
+  useWindowHandlers(o.win ?? '', useMemo(() => ({ current: {
+    'baro.layer.pick': () => { const { view, uid, win } = oR.current; if (!view || !uid || at.current == null) return false;
+      const was = (view.get('sel') as Selection | undefined) ?? null;
+      view.set('sel', { ...(was ?? {}), uid, layer: at.current, span: null, from: win ?? '', at: Date.now(), n: ((was as { n?: number } | null)?.n ?? 0) + 1 } as Selection); },
+    'baro.factor.focus': () => { const a = atPlace.current; if (!a || a.place !== 'factor' || !oR.current.focus) return false; oR.current.focus(a.key); },
+    'baro.cell.copy': () => { const a = atPlace.current; if (!a || a.place !== 'cell' || a.value == null) return false; void copyText(`${a.head}\t${a.value}`); },
+    'baro.layer.clear': () => { const { view, uid, win } = oR.current; const was = (view?.get('sel') as Selection | undefined) ?? null;
+      if (!view || !was || was.uid !== uid || was.layer == null) return false;
+      view.set('sel', { ...was, layer: null, span: null, from: win ?? '', at: Date.now(), n: ((was as { n?: number }).n ?? 0) + 1 } as Selection); },
+  } }), []), (id) => (id === 'baro.layer.clear' ? (() => { const { view, uid } = oR.current; const s = (view?.get('sel') as Selection | undefined) ?? null; return !!s && s.uid === uid && s.layer != null; })() : true));
   return useMemo(() => ({
-    onPointerDownCapture: (e: { button: number; clientX: number; clientY: number }) => { if (e.button === 2) down.current = { x: e.clientX, y: e.clientY, moved: false }; },
+    onPointerDownCapture: (e: { button: number; clientX: number; clientY: number; target: EventTarget }) => { if (e.button === 2) down.current = { x: e.clientX, y: e.clientY, moved: false, layer: layerNow(), el: e.target instanceof Element ? e.target : null }; },
     onPointerMoveCapture: (e: { clientX: number; clientY: number }) => { const d = down.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > BAR_MENU_DRAG_PX) d.moved = true; },
     onPointerUpCapture: (e: { button: number; clientX: number; clientY: number }) => { const d = down.current; if (e.button !== 2 || !d) return; down.current = null;
-      if (!d.moved && r.current) m.current(r.current, e.clientX, e.clientY); },
+      if (d.moved || !r.current) return;
+      const pl = d.el && oR.current.placeOf ? oR.current.placeOf(d.el) : null;
+      if (pl && oR.current.win) { atPlace.current = pl; m.current({ place: pl.place, ref: r.current, head: pl.head }, e.clientX, e.clientY); return; }
+      if (d.layer != null && oR.current.win) { at.current = d.layer; m.current({ place: 'layer', ref: r.current, head: oR.current.name?.(d.layer) ?? `${d.layer}층` }, e.clientX, e.clientY); }
+      else m.current(r.current, e.clientX, e.clientY); },
     onContextMenu: (e: { preventDefault(): void }) => { e.preventDefault(); },
   }), []);
 }

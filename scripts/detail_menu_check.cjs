@@ -3,6 +3,7 @@
 // Headless Chrome against a built app (`?shell=v07`). Exit code 0 only when every check holds.
 // Usage: NODE_PATH=frontend/node_modules node scripts/detail_menu_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 // (S4-61: a roll's NG bars are said apart — "롤 1 · bar 42 · NG 3")
 const ngOf = (r) => (r.n_all > r.n_bars ? ` · NG ${r.n_all - r.n_bars}` : '');
 
@@ -25,7 +26,13 @@ const BASE = process.argv[2];
   const detail = (p) => p.locator('[data-testid=detail]');
   const head = (p) => p.locator('[data-testid=detail-head]').textContent();
   const menuIds = (p) => p.locator('[data-testid=quick-menu] [role=menuitem]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-cmd')));
-  const line = (p, id) => p.locator(`[data-testid=quick-menu] [data-cmd="${id}"]`);
+  // (걸음 2-5 ②: a menu over twelve lines has its pick lines under one line '선택' — opened first when a pick line is asked for)
+  const line = (p, id) => { const at = p.locator(`[data-testid=quick-menu] [data-cmd="${id}"]`); return {
+    async open() { const fold = /^pick\./.test(id) ? 'pick' : /^(copy\.|baro\.)/.test(id) ? 'edit' : null; if (!(await at.count()) && fold && (await p.locator(`[data-testid=quick-menu] [data-cmd="${fold}"]`).count())) { await (await menuLine(p, `${fold}`)).dispatchEvent('click'); await p.waitForTimeout(300); } return at; },
+    async textContent() { return (await this.open()).first().textContent(); },
+    async getAttribute(n) { return (await this.open()).first().getAttribute(n); },
+    async click(o) { return (await this.open()).first().click(o); },
+    async count() { return (await this.open()).count(); } }; };
   const windows = (p) => p.locator('.core-win:not(.core-win-empty)').count();
   try {
     const a = await page();
@@ -85,7 +92,7 @@ const BASE = process.argv[2];
     check('E-61: the head is the row\'s whole name (roll · equipment · model)', mh === `${r0.roll.split('@')[0]} · ${e0.equip} · ${p0.product}`, mh);
     const ids = await menuIds(a);
     // (걸음 2-2 · 2-3: the other analyses one line each — open.in.<tab> — and 넘기기 ▸ ('pass') after the open lines, before the pick lines)
-    const groupOf = (id) => (id.startsWith('open.') || id.startsWith('side.') || id === 'detail.show' ? 0 : id === 'pass' ? 0.5 : id.startsWith('pick.') ? 1 : id === 'copy.name' || id.startsWith('baro.') ? 2 : 3);
+    const groupOf = (id) => (id.startsWith('open.') || id.startsWith('side.') || id === 'detail.show' ? 0 : id === 'pass' ? 0.5 : id.startsWith('pick.') || id === 'pick' ? 1 : id === 'copy.name' || id.startsWith('baro.') || id === 'edit' ? 2 : 3);
     check('E-72: groups in order — open → 넘기기 → pick → edit → other', ids.length >= 8 && ids.includes('pass') && ids.every((id, i) => i === 0 || groupOf(ids[i - 1]) <= groupOf(id)), ids);
     check('E-62: "FP 연속 차트 열기" with Enter beside it · "상세 보기" with "두 번 클릭"',
       (await line(a, 'open.fprun').textContent()) === 'FP 연속 차트 열기Enter' && (await line(a, 'detail.show').textContent()) === '상세 보기두 번 클릭', [await line(a, 'open.fprun').textContent(), await line(a, 'detail.show').textContent()]);

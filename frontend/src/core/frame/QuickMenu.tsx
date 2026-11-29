@@ -18,9 +18,11 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
   const [at, setAt] = useState({ x, y });
   const [openAt, setOpenAt] = useState<{ id: string; x: number; y: number } | null>(null); // (the line whose values are shown beside it — S4-52)
   const open = openAt?.id ?? null;
+  // (걸음 2-5 ②: a folded line — 이 창의 표시 — may hold a thing's values in turn: one more level, beside it)
+  const [open2, setOpen2] = useState<{ id: string; x: number; y: number } | null>(null);
   // (5단계 차례 1: the lines scroll when the menu is taller than the screen — U-100's 1366 × 768 — so a values list is
   //  placed on the screen beside its line, not inside the scrolled box that would cut it)
-  const setOpen = (id: string | null) => { const r = id ? box.current?.querySelector(`[data-cmd="${id}"]`)?.getBoundingClientRect() : null; setOpenAt(id && r ? { id, x: r.right, y: r.top - 4 } : null); };
+  const setOpen = (id: string | null) => { setOpen2(null); const r = id ? box.current?.querySelector(`[data-cmd="${id}"]`)?.getBoundingClientRect() : null; setOpenAt(id && r ? { id, x: r.right, y: r.top - 4 } : null); };
   useOnTop(true, close);
   useLayoutEffect(() => { // inside the window
     const r = box.current?.getBoundingClientRect();
@@ -61,14 +63,32 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
               {open === l.id && (
                 <div className="core-menu core-submenu" role="menu" aria-label={l.text} data-sub={l.id} style={openAt ? { left: openAt.x, top: Math.max(4, Math.min(openAt.y, window.innerHeight - 4 - 30 * l.sub.length)) } : undefined}
                   onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setOpen(null); (box.current?.querySelector(`[data-cmd="${l.id}"]`) as HTMLElement | null)?.focus(); } }}>
-                  {l.sub.map((v) => (
+                  {l.sub.map((v) => (v.sub ? (
+                    <div key={v.id} role="menuitem" tabIndex={-1} aria-haspopup="menu" aria-expanded={open2?.id === v.id} data-cmd={v.id}
+                      className={`core-menu-line core-menu-parent t-body${open2?.id === v.id ? ' open' : ''}`}
+                      onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setOpen2({ id: v.id, x: r.right, y: r.top - 4 }); }}
+                      onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setOpen2(open2?.id === v.id ? null : { id: v.id, x: r.right, y: r.top - 4 }); }}>
+                      <LineIcon name={v.icon} /><span className="core-grow">{v.text}</span><span className="t-tick core-menu-hint" aria-hidden="true">▸</span>
+                      {open2?.id === v.id && (
+                        <div className="core-menu core-submenu" role="menu" aria-label={v.text} data-sub={v.id} style={{ left: open2.x, top: Math.max(4, Math.min(open2.y, window.innerHeight - 4 - 30 * v.sub.length)) }}>
+                          {v.sub.map((w) => (
+                            <div key={w.id} role="menuitemradio" aria-checked={!!w.on} tabIndex={-1} aria-disabled={w.off ? true : undefined} data-cmd={w.id}
+                              className={`core-menu-line t-body${w.off ? ' off' : ''}`} {...(w.off ? tip({ name: w.text, off: w.off }) : {})}
+                              onClick={(e) => { e.stopPropagation(); if (w.off) return; close(); w.run(); }}>
+                              <span className="core-menu-mark" aria-hidden="true">{w.on ? '✓' : ''}</span><LineIcon name={w.icon} /><span className="core-grow">{w.text}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
                     <div key={v.id} role="menuitemradio" aria-checked={!!v.on} tabIndex={-1} aria-disabled={v.off ? true : undefined} data-cmd={v.id}
                       className={`core-menu-line t-body${v.off ? ' off' : ''}`} {...(v.off ? tip({ name: v.text, off: v.off }) : {})}
                       onClick={(e) => { e.stopPropagation(); if (v.off) return; close(); v.run(); }}
                       onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !v.off) { e.preventDefault(); e.stopPropagation(); close(); v.run(); } }}>
                       <span className="core-menu-mark" aria-hidden="true">{v.on ? '✓' : ''}</span><LineIcon name={v.icon} /><span className="core-grow">{v.text}</span>
                     </div>
-                  ))}
+                  )))}
                 </div>
               )}
             </div>

@@ -28,7 +28,8 @@ const zText = (z: number | null) => (z == null ? '—' : z >= 100 ? '≫ +100' :
 const wash = (z: number | null) => (z == null ? undefined : `color-mix(in srgb, var(--${z < 0 ? 'chart-neg' : 'chart-pos'}) ${Math.round(Math.min(1, Math.abs(z) / 4) * 55)}%, transparent)`);
 
 export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, placeOf: (el) => { const tr = el.closest('tr[data-key]'); if (!tr) return null; const td = tr.querySelectorAll('td');
+    return { place: 'cell', key: tr.getAttribute('data-key') ?? '', head: (td[0]?.textContent ?? '').trim(), value: (td[1]?.textContent ?? '').trim() }; } }); // (② a row of the bar's table — 이 값 복사) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const g = (opt.cols as string) ?? 'all'; // (걸음 7: the group of columns shown — the window's option)
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;

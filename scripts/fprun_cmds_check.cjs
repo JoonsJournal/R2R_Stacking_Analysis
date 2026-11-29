@@ -5,6 +5,7 @@
 // shows it) · no request fails · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_cmds_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine, menuTexts } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -59,15 +60,18 @@ const BASE = process.argv[2];
     check(`전체 보기 (the window does it): zoomed ${z1 ? 'yes' : 'no'} → ${z2 || 'the whole run'}`, !!z1 && !z2, { z1, z2 });
     // the quick menu on a bar: the window's rows
     await p.mouse.click(plot.x + plot.width * 0.45, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const items = await p.locator('[data-testid=quick-menu] [role=menuitem]').allTextContents();
+    const items = await menuTexts(p); // (걸음 2-5 ②: a menu over twelve has lines one level down — every line read)
     check('the quick menu on a bar: Bar 보기에서 열기 · 이 bar 를 분석에서 빼기', items.some((x) => x.includes('Bar 보기에서 열기')) && items.some((x) => x.includes('이 bar 를 분석에서 빼기')), items);
     // S4-52: a pick's values under its name — "이상 bar ▸" opens 포함 · 제외 · 이상만 (the one in use marked); no bare value line
-    const parent = p.locator('[data-testid=quick-menu] [aria-haspopup=menu]', { hasText: '이상 bar' }).first();
+    // (걸음 2-5 ②: over twelve — the window's option lines under '이 창의 표시': opened first)
+    const ownFold = p.locator('[data-testid=quick-menu] [data-cmd="own"]'); if (await ownFold.count()) { await ownFold.first().dispatchEvent('click'); await p.waitForTimeout(300); }
+    const parent = p.locator('[data-testid=quick-menu] [aria-haspopup=menu][data-cmd^="opt.fprun."]', { hasText: '이상 bar' }).first(); // (the option's own line — a folded line holds its words too)
     await parent.hover(); await p.waitForTimeout(300);
-    const vals = await p.locator('[data-testid=quick-menu] [data-sub] [role=menuitemradio]').evaluateAll((e) => e.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
+    const pid = await parent.getAttribute('data-cmd'); // (its own list — beside it, wherever it sits: the top or under 이 창의 표시)
+    const vals = await p.locator(`[data-testid=quick-menu] [data-sub="${pid}"] > [role=menuitemradio]`).evaluateAll((e) => e.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
     const bare = await p.locator('[data-testid=quick-menu] > .core-menu-scroll > .core-menu-group > [role=menuitem]').evaluateAll((e) => e.map((x) => x.textContent.trim()));
     check(`S4-52: "이상 bar ▸" holds its values (${vals.join(' · ')}) · no bare value line at the top`, vals.length === 3 && vals[0].endsWith('*') && !bare.some((x) => ['포함', '제외', '이상만', '점', '선'].includes(x)), { vals, bare });
-    await p.locator('[data-testid=quick-menu] [role=menuitem]', { hasText: '이 bar 를 분석에서 빼기' }).first().click(); await p.waitForTimeout(1200);
+    await (await menuLine(p, 'fprun.dropBar')).click(); await p.waitForTimeout(1200);
     const cond = await wf.locator('[data-note=cond]').textContent({ timeout: 1000 }).catch(() => null);
     check(`이 bar 를 분석에서 빼기 → the group's analysis condition — the chart says it ("${(cond ?? '').slice(0, 40)}")`, !!cond, cond);
     // the window closed: its tab goes

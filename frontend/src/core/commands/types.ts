@@ -7,6 +7,9 @@ export type RibbonPlace = { tab: string; group: string; big?: boolean };
 
 /** Where a command is shown — data, not code (ARCH_05 6.4 `place`). */
 export type Place = {
+  /** The explorer's rows only (걸음 2-5 · review S7-10 §1 1): a line that works on the tree (pick what is below · hide · delete)
+   *  — not in a window's menu of the same thing. */
+  treeOnly?: boolean;
   /** The ribbon: its tab and group (term keys); `big` = the large button. Groups come in the order first registered.
    *  A list: the same command in more than one place (DB 연결 on 파일 and 홈 — UI_08 R-17 · R-18). */
   ribbon?: RibbonPlace | RibbonPlace[];
@@ -58,6 +61,8 @@ export type CmdCtx = {
   can?(id: string): boolean;
   /** 걸음 2-3 — a command that carries what is picked elsewhere: make these the set · open a window of a kind (on the
    *  set) · the kinds of the windows there are now (to open one only when none of its sort is there). */
+  /** The menu is a window's (opened from its body — not the explorer's row): the tree's own lines are left out. */
+  inWindow?: boolean;
   pickAll?(refs: TargetRef[]): void;
   /** What is picked *now* (the context's `members` are of the moment it was made) — for a command that finishes later:
    *  it looks before it acts, and drops what came late (review S7-7 §1 1). */

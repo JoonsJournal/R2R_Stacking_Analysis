@@ -2,6 +2,7 @@
 // window — one bar of the group at a time · the chosen layer through the window's host (the group's NUMBER) · asked of the
 // window's data set · a column's title opens the group's FP chart window (rc8 opened its floating one) · its options (the value
 // kind · the tool · overlay / split · centred) the window's own for now (not kept — its options at step 7).
+import { shownLayer } from '../lib/layerName';
 import { useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { CellSay } from '../core/frame';
@@ -17,7 +18,7 @@ import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import './oldParts.css';
 
 export function BarFpAllBody({ resolved, win, view, open, opt, setOpt, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층` }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings(); // (rc8's words — its tool row's labels — come with the old settings, as the 3D's)
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);

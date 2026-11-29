@@ -119,7 +119,7 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'pick.toggle', term: 'core.menu.add', scope: 'app', label: (c) => t(c.hit && d.isMember(c.hit) ? 'core.menu.remove' : 'core.menu.add'),
       run: (c) => { if (c.hit) d.pick(c.hit, { ctrl: true }); }, place: { menu: 'pick', at: ['cell', 'row'] } },
     { id: 'pick.below', term: 'core.menu.below', scope: 'app', when: (c) => (c.hit && d.isLeaf(c.hit) ? 'core.menu.noBelow' : null),
-      run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick', at: ['row'] } },
+      run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick', at: ['row'], treeOnly: true } },
     { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
     { id: 'win.pageNext', term: 'core.cmd.pageNext', scope: 'window', run: () => d.page(1), place: { key: 'PageDown' } },
     // (a part that has its own menu key — the explorer's rows · a chart — takes the key first: the frame's is for the rest)
@@ -157,14 +157,14 @@ export function frameCommands(d: Deps): Command[] {
  *  off lines stay with their reason. Running a line goes through `run` (the list is read when it runs). */
 export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run: (id: string, hit?: TargetRef, more?: { place?: string; hits?: TargetRef[] }) => void, place?: string, hits?: TargetRef[],
   kinds: { get(id: string): { optionsAt?: string[]; ribbon?: { tab: string }[] } | undefined } = { get: () => undefined }, firstKind: (c: CmdCtx) => string = () => '',
-  tabs: { id: string; term: string }[] = []): MenuLine[][] {
+  tabs: { id: string; term: string }[] = [], extra = 0): MenuLine[][] {
   // (a place's menu — NOTE_1125 8.5: the lines that name the place, and a target's lines when one is under the pointer)
   const at: CmdCtx = { ...c, hit: ref ?? undefined, place, hits };
   // (a place's menu: the lines that name it · the kind's options where the kind shows them — 12 lines at most; a target's
   //  menu as before, without the place-only lines)
   const optsAt = c.kind ? kinds.get(c.kind)?.optionsAt : undefined;
   const shows = (y: Command) => (place ? !!y.place?.at?.includes(place) || (!!y.of && !y.place?.at && (!optsAt || optsAt.includes(place)))
-    : !!ref && !y.place?.placeOnly && (!y.targets || y.targets.includes(ref.kind)));
+    : !!ref && !y.place?.placeOnly && !(y.place?.treeOnly && c.inWindow) && (!y.targets || y.targets.includes(ref.kind))); // (a window's menu — c.inWindow: the tree's lines left out)
   // (U-142 ①: the default open carries the icon of the kind it opens — that kind's ribbon icon)
   const iconOf = (x: Command) => x.icon ?? (x.id === 'open.default' ? cmds.get(`open.${firstKind(at)}`)?.icon : undefined);
   const line = (x: Command): MenuLine => ({ id: x.id, icon: iconOf(x), text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
@@ -181,7 +181,7 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
     return out;
   };
   const isOpen = (y: Command) => y.scope === 'kind' && y.id.startsWith('open.');
-  return (['open', 'pass', 'pick', 'edit', 'other'] as const).map((g) => {
+  const groups = (['open', 'pass', 'pick', 'edit', 'other'] as const).map((g) => {
     const out: MenuLine[] = [];
     for (const x of cmds.all.filter((y) => y.place?.menu === g && shows(y) && (!y.of || y.of === c.kind) && (!y.menuWhenOn || !y.when?.(c)) && !y.hide?.(at))) {
       // review S4-52: the values of one thing under its name — one line with its values beside it
@@ -202,6 +202,23 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
     }
     // (걸음 2-3: the lines that carry what is picked elsewhere — one line, they under it; off ones are not listed)
     if (g === 'pass' && out.length) { const sub = out.filter((l) => !l.off); out.length = 0; if (sub.length) out.push({ id: 'pass', text: t('core.menu.pass'), run: () => {}, sub }); }
+    // (걸음 2-5 ② — U-129's twelve lines: the window kind's option lines one line, they under it, when there are more than
+    //  two — the frame's rule, the same in every window. Its commands stay: an action at the place pressed — 영역을 놓음 ·
+    //  기간 풀기 — is the place's work, not a way of showing)
+    if (g === 'other') { const ofKind = (id: string) => !!c.kind && cmds.get(id)?.of === c.kind && id.startsWith(`opt.${c.kind}.`); // (an option's command — core/windows/optionCommands) // (a value list's head is no command — its values are)
+      const own = out.filter((l) => ofKind(l.id) || (l.sub ?? []).some((x) => ofKind(x.id)));
+      if (own.length > 2) { const rest = out.filter((l) => !own.includes(l)); out.length = 0; out.push({ id: 'own', text: t('core.menu.own'), run: () => {}, sub: own }, ...rest); } }
     return out;
   });
+  // (… then, while it is still over twelve, the pick lines one line ('선택') · then the edit lines ('편집') — what stays at the
+  //  top is the target's work: open · the analyses · 넘기기)
+  const total = () => groups.reduce((n, g) => n + g.length, 0) + extra;
+  for (const [i, id, term] of [[2, 'pick', 'core.menu.pick'], [3, 'edit', 'core.menu.edit']] as const)
+    if (total() > MENU_MAX && groups[i].length > 1) groups[i] = [{ id, text: t(term), run: () => {}, sub: groups[i] }];
+  // (… and last, the window kind's own commands (값 맞춤 · 그림으로 …) one line '이 창에서' — a window with many of its own)
+  if (total() > MENU_MAX) { const mine = groups[4].filter((l) => l.id !== 'own' && !!c.kind && cmds.get(l.id)?.of === c.kind);
+    if (mine.length > 1) groups[4] = [{ id: 'ownCmd', text: t('core.menu.ownCmd'), run: () => {}, sub: mine }, ...groups[4].filter((l) => !mine.includes(l))]; }
+  return groups;
 }
+/** The most lines a quick menu shows at its top (U-129). */
+export const MENU_MAX = 12;

@@ -1046,6 +1046,7 @@ registerTerms({
   'baro.barmenu.layer.detail': '층 상세에서 열기',
   'baro.barmenu.layer.fp': 'FP 차트에서 열기',
   'baro.barmenu.layer.clear': '층 고름 풀기',
+  'baro.barmenu.noLayer': '고른 층이 없습니다',
   'baro.barmenu.factor.focus': '이 요인을 다른 창에서도 봄',
   'baro.barmenu.factor.prof': '층 성분에서 열기',
   'baro.barmenu.cell.bar': '이 bar 로 넘김',

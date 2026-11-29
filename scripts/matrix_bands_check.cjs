@@ -6,6 +6,7 @@
 // rolls (gshare — the same numbers); opening one band asks one matrix. One model: the 3-가 body (no band).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/matrix_bands_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -83,7 +84,7 @@ const BASE = process.argv[2];
       const h2 = body.locator('[data-testid=mx-band-head]').nth(1);
       await h2.click({ button: 'right' }); await p.waitForTimeout(400);
       const items = await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
-      await p.locator('[data-testid=quick-menu] [data-cmd="matrix.bandFold"]').click(); await p.waitForTimeout(600);
+      await (await menuLine(p, 'matrix.bandFold')).click(); await p.waitForTimeout(600);
       const after = await body.evaluate((e) => [...e.querySelectorAll('[data-testid=mx-band]')].map((x) => x.dataset.open).join(''));
       check(`step 4: the head's menu has 이것들을 고름 · 접기 / 펼치기 (${items.filter((x) => /pick.these|bandFold/.test(x)).join(' · ')}) · folding from it (${after})`,
         items.includes('pick.these') && items.includes('matrix.bandFold') && after === '10', items);

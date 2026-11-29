@@ -5,6 +5,7 @@
 // ④ back to 이어 붙이기: the bars where they were.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/xmode_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -31,7 +32,7 @@ const BASE = process.argv[2];
     const tool = w.locator('.core-win-tools [data-cmd="opt.fprun.xmode"]');
     const pl = await row.boundingBox();
     await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const inMenu = await p.locator('[data-testid=quick-menu] [data-cmd^="opt.fprun.xmode"]').count();
+    const inMenu = await (await menuLine(p, 'opt.fprun.xmode')).count(); // (걸음 2-5 ②: under '이 창의 표시' when the menu is over twelve)
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     check(`① 가로축 on the tool row (${await tool.count()}) and in the quick menu (${inMenu})`, (await tool.count()) === 1 && inMenu > 0, { inMenu });
     // ② 실제 시각

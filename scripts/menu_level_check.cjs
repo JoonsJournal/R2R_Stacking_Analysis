@@ -29,7 +29,7 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
       const q = '[data-testid=quick-menu]';
       const top = await p.locator(`${q} > * [data-cmd], ${q} [data-cmd]`).evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim().slice(0, 40) })));
       const sub = {};
-      for (const h of top.filter((x) => /^open\.in\.|^open\.other$|^pass$/.test(x.id))) {
+      for (const h of top.filter((x) => /^open\.in\.|^open\.other$|^pass$|^own$|^pick$|^edit$/.test(x.id))) {
         await p.locator(`${q} [data-cmd="${h.id}"]`).first().dispatchEvent('click'); await p.waitForTimeout(350);
         sub[h.id] = await p.locator(`${q} .core-submenu [data-cmd]`).evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim().slice(0, 40) })));
       }
@@ -42,8 +42,8 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     const judge = (name, m, o) => {
       const bars = m.opens.filter((x) => BAR.test(x.id)).length, rolls = m.opens.filter((x) => ROLL.test(x.id)).map((x) => x.id), offOpen = m.opens.filter((x) => x.off).map((x) => x.id);
       sizes.push(`${name} ${m.top.length}${Object.entries(m.sub).map(([k, v]) => ` · ${k.replace('open.in.tab.', '').replace('open.', '')} ${v.length}`).join('')}`);
-      check(`${name}: Bar 분석 windows ${bars ? 'listed' : 'not listed'} (${bars}) · 롤 분석 windows ${rolls.length} · no open line listed off (${offOpen.length}) · 넘기기 — ${m.pass.join(' · ') || 'none'}`,
-        (o.bars ? bars >= 5 : bars === 0) && o.rolls(rolls) && offOpen.length === 0 && o.pass.every((x) => m.pass.includes(x)) && (o.noPass ?? []).every((x) => !m.pass.includes(x)), { bars, rolls, offOpen, pass: m.pass, top: m.top.map((x) => x.id) });
+      check(`${name}: Bar 분석 windows ${bars ? 'listed' : 'not listed'} (${bars}) · 롤 분석 windows ${rolls.length} · no open line listed off (${offOpen.length}) · 넘기기 — ${m.pass.join(' · ') || 'none'} · ${m.top.length} lines (≤ 12)`,
+        m.top.length <= 12 && (o.bars ? bars >= 5 : bars === 0) && o.rolls(rolls) && offOpen.length === 0 && o.pass.every((x) => m.pass.includes(x)) && (o.noPass ?? []).every((x) => !m.pass.includes(x)), { bars, rolls, offOpen, pass: m.pass, top: m.top.map((x) => x.id) });
     };
     // E (several models): the roll matrix alone of 롤 분석 · E1 (one model): the roll windows · neither: a Bar window
     if (many) { await rowOf(2, many.equip).click(); await p.waitForTimeout(400);

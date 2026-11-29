@@ -1,3 +1,4 @@
+import { shownLayer } from '../lib/layerName';
 import { useMemo, useRef } from 'react';
 // 6단계 층 상세 — first light (PRECHECK_6 §1): rc8's LayerDetail in a 2판 window — one bar of the group at a time, the layer
 // the group chose (its number → this bar's place — barShared.useBarHost): the four corners' moves at that layer, its cameras,
@@ -14,7 +15,7 @@ import { useBarDetail, useBarHost, type WinOpts, useBarMenu } from './barShared'
 import './oldParts.css';
 
 export function BarLayerBody({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층` }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   // (걸음 7: box / split · the coordinates · a camera off — this window's options; rc8's session key ld.split → 'view')

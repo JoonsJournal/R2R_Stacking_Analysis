@@ -4,6 +4,7 @@
 // edge — barShared.useBarHost) · the others (a segment · a panel · the roll · the equipment) wait for their windows.
 // U-140 (PRECHECK_6 §4 ① (나)): the sentences stay the server's; the rules that judge by the engine's own usual or class
 // (R0 · R3 · R4 · R8's ratio) are marked "엔진 기준" and the window says so — changed at step 7 with the field's k.
+import { shownLayer } from '../lib/layerName';
 import { useEffect, useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ConclusionFragment } from '../api';
@@ -30,7 +31,7 @@ const ENGINE_RULES = new Set(['R0', 'R3', 'R4']);
 const byEngine = (f: ConclusionFragment) => ENGINE_RULES.has(f.rule) || (f.rule === 'R8' && /배$/.test(f.text));
 
 export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층` }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
   const target = ref?.kind === 'bar' ? `ok|whole|${keyOf(ref)}[]` : '';

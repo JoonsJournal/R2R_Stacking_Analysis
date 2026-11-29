@@ -1,3 +1,4 @@
+import { shownLayer } from '../lib/layerName';
 import { useMemo, useRef } from 'react';
 // 6단계 층 성분 — first light: rc8's LayerProfiles (y = layer · t_x · t_y · spacing · rotation · margin — narrow columns) in a 2판
 // window — one bar of the group at a time · the chosen layer through the window's host (the group's NUMBER ↔ this bar's place —
@@ -17,7 +18,7 @@ import { useBarDetail, useBarHost, useGroupHover, type WinOpts, useBarMenu } fro
 import './oldParts.css';
 
 export function BarProfBody({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층` }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   // (걸음 7: the coordinates · the moving average — this window's options)

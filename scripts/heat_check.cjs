@@ -3,6 +3,7 @@
 // asks that value (roll_layers?param=…) and the body says it · the group's parity (the FP run chart's very option) reaches it.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/heat_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -67,8 +68,8 @@ const BASE = process.argv[2];
       { // (the window's quick menu: 색 범위 ▸ 고정 — the option's place: menu)
         const c0 = body.locator('canvas[data-bar-x]').first(), b0 = await c0.boundingBox();
         await p.mouse.click(b0.x + b0.width * 0.3, b0.y + b0.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-        await p.locator('[data-testid=quick-menu] [data-cmd="opt.rollheat.range"]').hover(); await p.waitForTimeout(300);
-        await p.locator('[data-testid=quick-menu] [data-cmd="opt.rollheat.range.fixed"]').click();
+        await (await menuLine(p, 'opt.rollheat.range')).hover(); await p.waitForTimeout(300);
+        await (await menuLine(p, 'opt.rollheat.range.fixed')).click();
       }
       await p.waitForTimeout(1500);
       const after = await rng.getAttribute('data-hi');
