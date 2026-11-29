@@ -1,3 +1,9 @@
+**rc3 ZIP — 흔적 검사가 막음(02:43 · 그대로 적음 · 태그 안 함)**: `make_bundle.py --ref f412a33f --version 0.7.0-rc3 --offline`(`~/r2r_v070/e2ewt` @ f412a33f) → exit 1 · ZIP 지워짐 — `묶음 검사 실패 — frontend/dist/assets/FpAll-iuw8B5gE.js:4262 [D code host] …out of the box. See: https://github.com/react-spring/react-use-me…`(맞은 곳 **하나뿐**).
+- **까닭(검사의 허락 줄 — 제품 아님)**: 3D 라이브러리(react-use-measure — react-three-fiber 가 씀)의 오류 안내 주소. `config/trace_words.json` 에 이 글을 받는 줄이 이미 있음 — `frontend/dist/assets/BarView-*.js` · 'github' · '3D 라이브러리(react-use-measure)가 남긴 오류 안내 주소 — 바깥 글'. rc2 에는 3D 가 옛 틀(BarView 조각)에만 있었고, rc3 는 6단계를 켜 새 틀의 3D 가 **`FpAll-*.js` 조각에 함께 묶임** → 같은 글이 다른 조각 이름에서 걸림. 밤 시험에 ZIP 을 미리 만들어 보는 걸음이 없어 이제 드러남(내 빠뜨림 — 다음 rc 부터 rc 커밋 날 낮에 ZIP 을 한 번 만들어 봄).
+- **안(검토자 판정 부탁 — 문 하나를 넓히는 일이라 내가 정하지 않음)**: 허락 줄 하나 더 — `{"path": "frontend/dist/assets/FpAll-*.js", "text": "github", "around": "react-spring/react-use-measure", "why": "3D 라이브러리(react-use-measure)의 오류 안내 주소 — rc3 에서 새 틀 3D 가 이 조각에 묶임 · 바깥 글"}`(`around` 로 그 주소에서만). 이 파일은 ZIP 에 안 들어감(묶음 목록에 없음) → feat/v0.7 에 커밋하고 **본 폴더의 스크립트로 `--ref f412a33f`** 를 묶음(f412a33f 뒤 본 가지는 문서뿐 — 스크립트 같음) → ZIP 의 내용 = f412a33f · 태그도 f412a33f 그대로. 다른 안: 기존 줄의 path 를 `frontend/dist/assets/*.js` 로 넓힘(around 를 붙여).
+- 기다림: 검토자 판정(03:30 확인 때) — 기한 06:00.
+- U-번호와 부딪치는 줄: 없음.
+
 **점검 요청(01:44): rc3 밤 시험 다 됨 — `f412a33f` 판정 부탁드림** (ZIP · 태그는 '내도 됨' 뒤 · `v0.7.0-rc3` 한 번)
 | 단계 | 때 | 수 |
 |---|---|---|
