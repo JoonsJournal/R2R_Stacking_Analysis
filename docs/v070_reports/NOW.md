@@ -1,3 +1,7 @@
+**rc3 밤 ② rc3_extra 끝(01:06) — 하나 짐 · 그대로 적음(S7-26 §2)**: `end 01:06 · exit0 10 · not0 1` — 지남 열: dummy3d 4 · dummy_fprun 7 · dummy_layers 4 · dummy_matrix 5 · datumband 8 · camoff 10 · mock_app 6 · ui_tip 10 · field_insecure 7 · bus 7. **짐: `rebuild_check exit=1 ok=0 fail=1`** — `TimeoutError: locator.waitFor: Timeout 15000ms exceeded`.
+- **까닭 한 줄(검사 — 내 `~/r2r_v070/tools/rc3_extra.sh` · 제품 아님)**: 낡은 복사본을 쓰는 중으로 두는 줄이 `> /registry.json` 으로 씀(`$RB/` 가 빠짐 — 데이터 세트 폴더의 `registry.json` 이어야 함 · 루트는 쓸 수 없어 쓰이지 않음) → 서버가 낡은 `0ccb9893d0` 대신 다른 세트(`081fdc4b3d` — 서버 기록 `srv_8064.log`)를 열어 '다시 만들기' 화면이 안 나옴 → 15 초 기다림이 끝남. 언제 빠졌는지는 모름(파일의 때 22:51 = ws_check 를 넣은 때 — 그 고침에서일 수 있음).
+- 다음: 그 줄만 고침(`$RB/registry.json`) · **rebuild 하나만 ④ 뒤에 다시**(③ e2e 와 겹치지 않게 · 빌드 없음 — 있는 dist) → 수를 여기에. ③ 옛 틀 e2e 다시 01:06 시작.
+
 **rc3 밤 ① 2판 검사 끝(00:59)**: `checks 00:59 · exit0 91 · not0 0 · skipped 11` — 건너뛴 11 은 모두 `skipped(setup)`(② rc3_extra 가 맡는 것 · 11/28 밤의 12 에서 load_guard 하나가 2판으로 옮겨 빠짐 — 나머지 이름 같음). ② `rc3_extra.sh` 00:59 시작(ws_check ok).
 
 **사용자 22:51 — rc3**: 06:00 까지 올라와 있으면 됨 · 차례 그대로(① 2판 검사 → ② rc3_extra → ③ 옛 틀 e2e 다시 → ④ rc8_span 20 번) · **단계마다 끝난 때를 여기에** · 04:30 에 ③ 이나 ④ 가 안 끝날 것 같으면 그때 바로 여기에 · **rc8_span 이 하나라도 지면 고치지 않고 그대로 적고 검토자 판정을 기다림** · 검토자 '내도 됨'(③ ④ 지난 뒤)이면 곧 ZIP · 태그(`v0.7.0-rc3` 한 번 · `f412a33f`).
