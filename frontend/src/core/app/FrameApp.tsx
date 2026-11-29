@@ -23,7 +23,7 @@ import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
 import { useBoards } from './boards';
-import { firstOfKind, frameCommands, menuGroups, tabsOf } from './commands';
+import { firstOfKind, frameCommands, MENU_MAX, menuGroups, tabsOf } from './commands';
 import type { AppDef } from './def';
 import { DetailArea } from './detail';
 import { useDetail } from './detailState';
@@ -232,7 +232,11 @@ export function FrameApp({ def }: { def: AppDef }) {
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
       {menu && <QuickMenu x={menu.x} y={menu.y} head={[menu.head ?? (menu.ref ? nameOf(menu.ref) : ''), def.menuHead?.({ ...(menu.win ? ctxOf(menu.win) : ctx()), hit: menu.ref ?? undefined, hits: menu.refs })].filter(Boolean).join(' · ')} groups={(() => { const frameLines = [...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win)] : []), ...winOptionsLine(menu.win)]; // (걸음 2-5 ②: the frame's window lines count toward the twelve)
-          return [...menuGroups(cmds, menu.win ? { ...ctxOf(menu.win), inWindow: true } : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind, def.tabs, frameLines.reduce((n, g) => n + g.length, 0)), ...frameLines]; })()} close={closeMenu} />}
+          const nFrame = frameLines.reduce((n, g) => n + g.length, 0);
+          const own = menuGroups(cmds, menu.win ? { ...ctxOf(menu.win), inWindow: true } : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind, def.tabs, nFrame);
+          // (… and last, still over twelve: the frame's window lines one line '창' — U-129)
+          const over = own.reduce((n, g) => n + g.length, 0) + nFrame > MENU_MAX && nFrame > 1;
+          return [...own, ...(over ? [[{ id: 'win', text: t('core.menu.win'), run: () => {}, sub: frameLines.flat() }]] : frameLines)]; })()} close={closeMenu} />}
       <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (

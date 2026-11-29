@@ -228,6 +228,7 @@ registerTerms({
   'core.menu.pick': '선택',
   'core.menu.edit': '편집',
   'core.menu.ownCmd': '이 창에서',
+  'core.menu.win': '창',
   'core.cmd.pageNext': '다음 것',
   'core.cmd.winMenu': '이 창의 메뉴',
   'core.cmd.pagePrev': '앞의 것',

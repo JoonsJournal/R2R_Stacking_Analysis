@@ -203,6 +203,13 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     const ids = (inWindow: boolean) => menuGroups(c, { ...c0, win: inWindow ? 'w1' : null, inWindow }, ref('box', 'A1'), () => {}).flat().flatMap((l) => [l.id, ...(l.sub ?? []).map((x) => x.id)]);
     expect([ids(false).includes('pick.below'), ids(true).includes('pick.below'), ids(true).includes('pick.this')]).toEqual([true, false, true]);
   });
+  it('걸음 2-5: a paged window\'s menu has 넘겨 보기 ▸ 앞의 것 · 다음 것 · a window that does not page, and the explorer\'s menu: none', () => {
+    const base = testApp(), k0 = base.kinds.list[0];
+    const kinds = defineKinds([{ ...k0, id: 'paged', takes: { ...k0.takes, over: 'page' } }, { ...k0, id: 'whole', takes: { ...k0.takes, over: 'refuse' } }]);
+    const c = defineCommands(frameCommands(deps({ def: { ...base, kinds } })));
+    const page = (kind: string, inWindow: boolean) => menuGroups(c, { ...c0, win: 'w', kind, inWindow }, ref('box', 'A1'), () => {}).flat().find((l) => l.id === 'page')?.sub?.map((x) => x.id) ?? [];
+    expect([page('paged', true), page('whole', true), page('paged', false)]).toEqual([['win.pagePrev', 'win.pageNext'], [], []]);
+  });
   it('걸음 2-5: Shift + F10 is the frame\'s — the menu of the window in use (off with no window) · run: the frame opens it', () => {
     let asked = 0;
     const c = defineCommands(frameCommands(deps({ winMenu: () => { asked++; } })));

@@ -4,6 +4,7 @@
 // 3D; the new tab closed — what the first tab has then (said, not judged: the frame's rule for a closed tab's windows).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/bar_tab_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
@@ -36,9 +37,11 @@ const BASE = process.argv[2];
     // the 3D window → a new tab: its quick menu's '새 탭으로 보내기' (win.toTab — 걸음 2-5: the Bar windows have the frame's
     // menu now; before, the line could not be reached from one and the tab was opened by its address)
     const w3 = p.locator('.core-win:has([data-testid=bar3d-body])').first();
-    const hb = await w3.locator('[data-testid=bar3d-body] canvas').first().boundingBox();
-    await p.mouse.click(hb.x + hb.width * 0.5, hb.y + hb.height * 0.5, { button: 'right' }); await p.waitForTimeout(500);
-    const line = p.locator('[data-testid=quick-menu] [data-cmd="win.toTab"]');
+    // (an empty place of the window — its middle is on a layer: that place's menu has no window lines)
+    const hb = await w3.locator('[data-testid=bar3d-body]').first().boundingBox();
+    await p.mouse.move(hb.x + 8, hb.y + hb.height - 8); await p.waitForTimeout(300);
+    await p.mouse.click(hb.x + 8, hb.y + hb.height - 8, { button: 'right' }); await p.waitForTimeout(500);
+    const line = await menuLine(p, 'win.toTab'); // (걸음 2-5 ②: under '창' when the menu is over twelve)
     check(`the 3D window's quick menu has '새 탭으로 보내기' (${await line.count()})`, (await line.count()) === 1, await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd'))));
     const [t2] = await Promise.all([ctx.waitForEvent('page'), line.first().click()]);
     await t2.waitForLoadState('domcontentloaded');

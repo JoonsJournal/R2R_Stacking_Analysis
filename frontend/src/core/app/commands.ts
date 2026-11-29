@@ -80,6 +80,9 @@ export function frameCommands(d: Deps): Command[] {
   const firstFor = (c: CmdCtx) => firstOfKind(def, c);
   // (S-1 · UI_07 E-60: a pressed row that is one of the set — the menu is the set's; another row — that row alone)
   const inSet = (c: CmdCtx) => !!c.hit && c.members.some((m) => sameRef(m, c.hit!));
+  const PAGE = { id: 'page', term: 'core.cmd.page' };
+    // (걸음 2-5: a paged window's menu — 넘겨 보기 ▸ 앞의 것 · 다음 것; only in a window that pages its units: its kind's `over: 'page'`)
+  const paged = (c: CmdCtx) => !!c.inWindow && !!c.kind && def.kinds.get(c.kind)?.takes.over === 'page';
   const subject = (c: CmdCtx) => (c.hit && !inSet(c) ? [c.hit] : c.members);
   /** Open a kind on what was pressed (a menu row — the set becomes it, said when 2+ were replaced), else on the set. */
   const openOn = (kind: string, c: CmdCtx) => {
@@ -121,10 +124,10 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'pick.below', term: 'core.menu.below', scope: 'app', when: (c) => (c.hit && d.isLeaf(c.hit) ? 'core.menu.noBelow' : null),
       run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick', at: ['row'], treeOnly: true } },
     { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
-    { id: 'win.pageNext', term: 'core.cmd.pageNext', scope: 'window', run: () => d.page(1), place: { key: 'PageDown' } },
+    { id: 'win.pagePrev', term: 'core.cmd.pagePrev', scope: 'window', run: () => d.page(-1), place: { key: 'PageUp', menu: 'open' }, parent: PAGE, hide: (c) => !paged(c) },
+    { id: 'win.pageNext', term: 'core.cmd.pageNext', scope: 'window', run: () => d.page(1), place: { key: 'PageDown', menu: 'open' }, parent: PAGE, hide: (c) => !paged(c) },
     // (a part that has its own menu key — the explorer's rows · a chart — takes the key first: the frame's is for the rest)
     { id: 'win.menu', term: 'core.cmd.winMenu', scope: 'window', when: (c) => (c.win ? null : 'core.detail.noWindow'), run: () => d.winMenu?.(), place: { key: 'Shift+F10' } },
-    { id: 'win.pagePrev', term: 'core.cmd.pagePrev', scope: 'window', run: () => d.page(-1), place: { key: 'PageUp' } },
     // (a place's targets — a region's · a column's: they become the set — NOTE_1125 8.5)
     { id: 'pick.these', term: 'core.cmd.pickThese', scope: 'app', when: (c) => (c.hits?.length ? null : 'core.explorer.nothing'), run: (c) => { if (c.hits?.length) d.pickAll(c.hits); }, place: { menu: 'pick', at: ['col', 'region', 'band'], placeOnly: true } },
     { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit', at: ['row'] } },

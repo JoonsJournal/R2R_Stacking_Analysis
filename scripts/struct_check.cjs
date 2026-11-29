@@ -4,6 +4,7 @@
 // (④ the workspace to text and back: core/ws/board.test.ts "structure tests ② · ④".)
 // Usage: NODE_PATH=frontend/node_modules node scripts/struct_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const [BASE, OUT] = process.argv.slice(2);
 (async () => {
@@ -34,7 +35,7 @@ const [BASE, OUT] = process.argv.slice(2);
     // ② the second to a new tab (its quick menu) — the new tab takes it
     const cv = await wins.nth(1).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(cv.x + cv.width * 0.5, cv.y + cv.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const line = p.locator('[data-testid=quick-menu] [data-cmd="win.toTab"]');
+    const line = await menuLine(p, 'win.toTab'); // (걸음 2-5 ②: under '창' when the menu is over twelve)
     const [t2] = await Promise.all([ctx.waitForEvent('page'), line.click()]);
     t2.on('pageerror', (x) => errors.push(`tab 2: ${String(x).slice(0, 200)}`));
     await t2.waitForLoadState('networkidle');

@@ -2,6 +2,7 @@
 // onto another board's tab: the window goes there (that board shown, the slot it left empty) · a click on the head is no drag.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/board_place_check.cjs <base url>
 const { chromium } = require('playwright');
+const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -49,7 +50,7 @@ const BASE = process.argv[2];
       const o2 = await order();
       const body = await p.locator(`.core-win[data-win="${o2[0]}"] [data-testid=anim-canvas]`).boundingBox();
       await p.mouse.click(body.x + body.width / 2, body.y + body.height / 2, { button: 'right' }); await p.waitForTimeout(400);
-      const row = p.locator('[data-testid=quick-menu] [data-cmd="win.swapNext"]');
+      const row = await menuLine(p, 'win.swapNext'); // (걸음 2-5 ②: under '창' when the menu is over twelve)
       const has = await row.count();
       if (has) { await row.click(); await p.waitForTimeout(500); } else await p.keyboard.press('Escape');
       const o3 = await order();

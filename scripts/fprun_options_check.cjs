@@ -44,7 +44,10 @@ const BASE = process.argv[2];
     // S4-55: the quick menu's last line 표시 옵션… opens the option tab (the frame's rule)
     const pl0 = await w(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(pl0.x + pl0.width * 0.5, pl0.y + pl0.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const lastLine = await p.locator('[data-testid=quick-menu] .core-menu-group').last().locator('[role=menuitem]').last().getAttribute('data-cmd');
+    let lastLine = await p.locator('[data-testid=quick-menu] .core-menu-group').last().locator('[role=menuitem]').last().getAttribute('data-cmd');
+    if (lastLine === 'win') { // (걸음 2-5 ②: over twelve — the frame's window lines under '창': its last line)
+      await p.locator('[data-testid=quick-menu] [data-cmd="win"]').first().dispatchEvent('click'); await p.waitForTimeout(300);
+      lastLine = await p.locator('[data-testid=quick-menu] [data-sub="win"] [data-cmd]').last().getAttribute('data-cmd'); }
     if (lastLine === 'win.options') await (await menuLine(p, 'win.options')).click(); else { await p.keyboard.press('Escape'); await pressTool(p, wf(0), 'fprun.options'); } // (missing: the check says so; the rest goes on)
     await p.waitForTimeout(500);
     const viaMenu = lastLine === 'win.options' ? await p.locator('[data-testid=detail-options]').count() : 0;

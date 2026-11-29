@@ -28,7 +28,7 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     const read = async () => {
       const top = await p.locator(`${Q} [data-cmd]`).evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true' })));
       const sub = {};
-      for (const h of top.filter((x) => /^open\.in\.|^pass$|^own$|^pick$|^edit$/.test(x.id))) {
+      for (const h of top.filter((x) => /^open\.in\.|^pass$|^own$|^pick$|^edit$|^win$|^page$/.test(x.id))) {
         await p.locator(`${Q} [data-cmd="${h.id}"]`).first().dispatchEvent('click'); await p.waitForTimeout(300);
         sub[h.id] = await p.locator(`${Q} .core-submenu [data-cmd]`).evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim().slice(0, 30) })));
       }
@@ -73,7 +73,7 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     await shut(); await p.waitForTimeout(200);
     const f1 = await where();
     check(`Shift + F10 in the 층 상세 window: the bar's menu ("${kHead.slice(0, 30)}" · 새 탭으로 ${kIds.includes('win.toTab')}) · closed — the focus where it was ("${f0}" → "${f1}")`,
-      kShown === 1 && /Bar\s*\d+/.test(kHead) && kIds.includes('win.toTab') && kIds.includes('pass') && f1 === f0, { kShown, kHead, f0, f1 });
+      kShown === 1 && /Bar\s*\d+/.test(kHead) && (kIds.includes('win.toTab') || kIds.includes('win')) && kIds.includes('pass') && f1 === f0, { kShown, kHead, f0, f1 });
     // (the focus that matters: a chart that takes keys — the FP 차트. Its own menu opened by the pointer and closed: the
     //  chart has the focus again, so ← → go on — before, it went to the page's body: review S6-17 §2)
     await p.locator('.core-ribbon [data-cmd="open.fpchart"]').first().click();
@@ -116,6 +116,17 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     const clr = p.locator(`${Q} [data-cmd="baro.layer.clear"]`).first(); const clrOff = await clr.getAttribute('aria-disabled');
     await clr.click(); await p.waitForTimeout(600);
     check(`층 고름 풀기 on once a layer is picked (${clrOff}) — pressed: none picked (${await pb.getAttribute('data-layer')})`, clrOff !== 'true' && (await pb.getAttribute('data-layer')) == null, clrOff);
+    // ── 넘겨 보기 ▸ 다음 것 in a paged window's menu: the next bar of the group (as PageDown) ──
+    while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); }
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barconcl"]').first().click();
+    const bc = p.getByTestId('barconcl-body').first(); await bc.waitFor({ timeout: 60000 }); await p.waitForTimeout(2000);
+    const headOf = async () => ((await p.locator('.core-win:has([data-testid=barconcl-body]) .core-win-head').first().textContent()) ?? '').replace(/\s+/g, ' ');
+    const h0 = await headOf(); const bcb = await bc.boundingBox();
+    await p.mouse.click(bcb.x + 8, bcb.y + bcb.height - 8, { button: 'right' }); await p.waitForTimeout(500);
+    const pg = p.locator(`${Q} [data-cmd="page"]`); const hasPage = await pg.count();
+    if (hasPage) { await pg.first().dispatchEvent('click'); await p.waitForTimeout(300); await p.locator(`${Q} [data-cmd="win.pageNext"]`).first().click(); await p.waitForTimeout(1500); } else await shut();
+    const h1 = await headOf();
+    check(`넘겨 보기 ▸ 다음 것 (${hasPage}): the next bar ("${h0.slice(-8)}" → "${h1.slice(-8)}")`, hasPage === 1 && /1\s*\/\s*\d+/.test(h0) && /2\s*\/\s*\d+/.test(h1), { h0, h1 });
     // ── a thing's values two levels down: 이 창의 표시 ▸ 층 색 ▸ 등급 — reached and pressed (the menu draws a second level) ──
     while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); }
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').first().click();
