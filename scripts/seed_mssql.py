@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -313,8 +314,10 @@ def reader_password() -> str | None:
     return _env("R2R_READER_PASSWORD")
 
 
-def ensure_reader(host: str = HOST, port: int = PORT) -> bool:
-    """Login r2r_reader with SELECT on log.BarsData only (password from docker/.env; skipped without it)."""
+def ensure_reader(host: str = HOST, port: int = PORT, tables: tuple[str, ...] = (TABLE,)) -> bool:
+    """Login r2r_reader with SELECT on the given tables only — log.BarsData by default (password from docker/.env;
+    skipped without it). A grant belongs to the table object: a table made again loses it (review S7-6b §1 — the 2019
+    server's log.BarsData_scale refused the reader with 229 after it was re-created; `--grant-reader` gives it back)."""
     pw = reader_password()
     if not pw:
         return False
@@ -326,7 +329,10 @@ def ensure_reader(host: str = HOST, port: int = PORT) -> bool:
     with _connect(host, port, autocommit=True) as c:
         cur = c.cursor()
         cur.execute(f"IF USER_ID('{READER}') IS NULL CREATE USER [{READER}] FOR LOGIN [{READER}]")
-        cur.execute(f"GRANT SELECT ON OBJECT::log.BarsData TO [{READER}]")
+        for tb in tables:
+            if not re.fullmatch(r"log\.BarsData(_[A-Za-z0-9]+)?", tb):
+                raise SystemExit(f"--grant-reader: {tb} 는 시험 표가 아님 (log.BarsData · log.BarsData_<이름> 만)")
+            cur.execute(f"IF OBJECT_ID('{tb}') IS NOT NULL GRANT SELECT ON OBJECT::{tb} TO [{READER}]")
     return True
 
 
@@ -533,6 +539,8 @@ def seed_scale(rows: list[tuple], container: str = CONTAINER, host: str = HOST, 
                     "FIELDTERMINATOR = ',', ROWTERMINATOR = '0x0a', KEEPIDENTITY, TABLOCK)")
         cur.execute(f"SELECT COUNT(*) FROM {SCALE_TABLE} WITH (NOLOCK)")
         print(f"{SCALE_TABLE}: {cur.fetchone()[0]:,}행 (BULK INSERT)")
+    if ensure_reader(host, port, (SCALE_TABLE,)):  # (the table was made again — its grant with it; else the reader is refused: 229)
+        print(f"{READER}: {SCALE_TABLE} SELECT")
 
 
 C874_TABLE = "log.BarsData_c874"
@@ -713,12 +721,18 @@ def main() -> None:
     ap.add_argument("--dummy", action="store_true", help=f"{DUMMY_TABLE}: dummy bars (U-133 — n 0 · 2 · 5 · odd · NULL · restarts)")
     ap.add_argument("--dummy-null", action="store_true", help=f"{DUMMY_NULL_TABLE}: the same with the column NULL (U-135 — guessed)")
     ap.add_argument("--null", action="store_true", help=f"{NULL_TABLE}: the seed with the column there and NULL (U-135)")
+    ap.add_argument("--grant-reader", metavar="TABLE", nargs="+",
+                    help=f"only: {READER} gets SELECT on these test tables again (no data touched) — e.g. {SCALE_TABLE}")
     ap.add_argument("--e2e-reset", action="store_true", help=f"{E2E_TABLE} = fresh copy of the seed")
     ap.add_argument("--e2e-append", action="store_true", help=f"{E2E_TABLE}: finish the still-stacking bar")
     ap.add_argument("--scale", choices=["3h", "1d"], help=f"{SCALE_TABLE}: company-scale window (3 hours or one day)")
     ap.add_argument("--company874", metavar="DIR", help=f"{C874_TABLE}: the company's 874 rolls in shape (RC8); CSV · manifest in DIR (outside the repo)")
     ap.add_argument("--company874-insert", metavar="DIR", help="only the BULK INSERT of DIR/c874.csv (made before)")
     a = ap.parse_args()
+    if a.grant_reader:
+        ok = ensure_reader(HOST, PORT, tuple(a.grant_reader))
+        print(f"{READER}: SELECT on {' · '.join(a.grant_reader)} ({DATABASE} @ {HOST}:{PORT})" if ok else f"{READER}: 건너뜀 — docker/.env 에 읽기 계정의 비밀번호가 없음")
+        return
     if a.company874_insert:
         seed_c874(Path(a.company874_insert) / "c874.csv")
         return

@@ -47,7 +47,9 @@ const BASE = process.argv[2];
     { // F11 (라): a target carried over (the kept form's) that is too big to add to becomes a new data set — said
       const q = await (await b.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
       q.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
-      await q.addInitScript((ds) => { try { localStorage.setItem('r2r.db.form.test', JSON.stringify({ from: '2026-11-06 07:00:00', to: '2026-11-06 07:59:00', equips: [], typed: '', models: '', boundary: 'time', target: ds })); } catch { /* */ } }, firstDs);
+      // (the kept form is the site's — its id from the server: 'test' on the e2e fixture, 'home' on this PC's gate)
+      const site = await p.evaluate(async () => (await (await fetch('/api/sites')).json()).default);
+      await q.addInitScript(([ds, st]) => { try { localStorage.setItem(`r2r.db.form.${st}`, JSON.stringify({ from: '2026-11-06 07:00:00', to: '2026-11-06 07:59:00', equips: [], typed: '', models: '', boundary: 'time', target: ds })); } catch { /* */ } }, [firstDs, site]);
       await q.route(/\/api\/preview_jobs\/[^/?]+$/, async (route) => {
         const r = await route.fetch(); const j = await r.json();
         if (j.result) j.result.memory = { ...(j.result.memory ?? {}), est_bytes: 9 * 2 ** 30, avail_bytes: 4 * 2 ** 30, total_bytes: 16 * 2 ** 30, warn: true, parts: 3, new_rows: 789, add_rows: 123456, add_warn: true };
