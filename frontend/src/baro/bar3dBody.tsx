@@ -73,6 +73,8 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   // (S7 몸짓의 표 ①: rc8's ↑ ↓ — LayerControl, not drawn in a 2판 window — the layer in use one up · down, Shift ten; with the
   //  window pressed (its body takes the keys — the frame's keys stay the frame's))
   const layerKeys = (e: React.KeyboardEvent) => {
+    // (S7-16 §2 ②: rc8's Q · E — a 90° turn about the layer axis (the 조작 대조표: no other window uses them))
+    if (/^[qe]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); useUI.getState().set({ rotate: { step: e.key.toLowerCase() === 'e' ? 1 : -1, nonce: Date.now() } }); return; }
     if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !detail) return;
     e.preventDefault();
     const to = stepVisible(vis, k >= 0 ? k : null, (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1), detail.layers.layer_idx);

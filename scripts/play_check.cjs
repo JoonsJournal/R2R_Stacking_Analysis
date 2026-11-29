@@ -48,6 +48,10 @@ const BASE = process.argv[2];
     await p.keyboard.press('Shift+ArrowUp'); await p.waitForTimeout(400); const k2 = Number(await prof.getAttribute('data-layer'));
     await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); const k3 = Number(await prof.getAttribute('data-layer'));
     check(`↑ ↓ in the 3D: ${k0} → ↑ ${k1} → Shift+↑ ${k2} → ↓ ${k3}`, k0 > 0 && k1 === k0 + 1 && k2 === k1 + 10 && k3 === k2 - 1, { k0, k1, k2, k3 });
+    // ── S7-16 §2 ②: Q · E — a 90° turn (the view's front corners change · E then Q: back) ──
+    const fr = () => p.getByTestId('bar3d-body').first().getAttribute('data-front');
+    const f0 = await fr(); await p.keyboard.press('e'); await p.waitForTimeout(1500); const f1 = await fr(); await p.keyboard.press('q'); await p.waitForTimeout(1500); const f2 = await fr();
+    check(`Q · E in the 3D: front ${f0} → E ${f1} → Q ${f2}`, !!f0 && f1 !== f0 && f2 === f0, { f0, f1, f2 });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
