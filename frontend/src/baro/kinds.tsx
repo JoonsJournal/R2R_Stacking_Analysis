@@ -31,6 +31,7 @@ import { BarOverlapBody } from './barOverlapBody';
 import { BarProfBody } from './barProfBody';
 import { BARPROF_OPTIONS } from './barprofOptions';
 import { BARPROF_COMMANDS } from './barprofCommands';
+import { BAR3D_COMMANDS } from './bar3dCommands';
 import { BarLayerBody } from './barLayerBody';
 import { BARLAYER_OPTIONS } from './barlayerOptions';
 import { AnimBody } from './animBody';
@@ -239,7 +240,7 @@ export const KINDS = defineKinds([
     id: 'bar3d', term: 'baro.kind.bar3d', one: 'baro.kind.bar3d.one', icon: 'a-3d',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }, { tab: 'tab.home', group: 'baro.g.often', big: true }], unit: 'baro-unit-bar',
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
-    options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 },
+    options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 }, commands: BAR3D_COMMANDS, // (S7-14 §2 — 층 재생)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
     Body: Bar3DBody,

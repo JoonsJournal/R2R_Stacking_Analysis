@@ -4,7 +4,7 @@
 // and the values that moved to the window's host (barStore.MOVED — `selectedLayer` = the group's selection of this bar's
 // layer). The old frame is as it was (no host there: the old store).
 import { shownLayer } from '../lib/layerName';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { oddArray } from '../lib/parity';
 import { visibleIdx } from '../lib/parityView';
 import type { Parity } from '../lib/visibleValues';
@@ -24,7 +24,7 @@ import { cornerArms } from '../lib/geometry';
 import { camsOf } from '../lib/cameraLines';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import { Legend } from '../views/bar/ColorLegend';
-import type { LayerColor } from '../store';
+import { useUI, type LayerColor } from '../store';
 import Bar3D, { type ViewState } from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
@@ -43,7 +43,11 @@ export function Bar3DBody(p: BodyProps) {
 }
 
 function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층` }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
+    // (S7-14 §2: 층 재생 — rc8's ▶: from the layer in use · pressed again: stopped)
+    more: { 'bar3d.play': () => { const n = detail?.layers.layer_idx.length ?? 0; if (!n) return false; const s = useUI.getState();
+      if (s.playing) s.set({ playing: false }); else s.set({ playing: true, playLayer: k >= 0 && k < n - 1 ? k : 0 }); } },
+    canMore: (id) => (id === 'bar3d.play' ? !!detail?.layers.layer_idx.length : true) }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r: rBar } = useBarDetail(resolved, win);
   // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)
@@ -55,6 +59,14 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   const optKey = JSON.stringify(opt);
   const opts = useMemo<WinOpts>(() => ({ get: (k) => opt[k], set: (k, v) => setO.current(k, v) }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset, opts);
+  // (S7-14 §2: the play head → the group's pointer — the other windows follow it; the 3D itself plays from the old store)
+  const liR = useRef<number[] | null>(null); liR.current = detail?.layers.layer_idx ?? null;
+  useEffect(() => useUI.subscribe((s, p) => {
+    if (!s.playing && !p.playing) return;
+    if (s.playLayer === p.playLayer && s.playing === p.playing) return;
+    const n = s.playing && s.playLayer != null ? liR.current?.[s.playLayer] ?? null : null;
+    view.live('ptr', { uid: n == null ? null : uid, layer: n, from: win, play: n }, 'ptr');
+  }), [view, uid, win]);
   // (the parity — the group's: rc8's shown layers · the others faint when 홀짝 흐리게 — as BarView did)
   const parity = ((opt.parity as string) ?? 'all') as Parity;
   const vis = useMemo(() => (detail ? visibleIdx(oddArray(detail.layers), parity) : []), [detail, parity]);

@@ -227,7 +227,7 @@ function Player({ n, vis }: { n: number; vis?: number[] }) {
     const order = vis && vis.length ? vis : null; // parity view: only the shown layers, layers/s counts them
     const last = order ? order[order.length - 1] : n - 1;
     const head = s.playLayer ?? (order ? order[0] : 0);
-    acc.current += dt * s.playSpeed;
+    acc.current += Math.min(dt, 0.1) * s.playSpeed; // (S7-14 §2: drawn on demand — the first frame after a still spell carries seconds; it jumped to the end)
     const step = Math.floor(acc.current);
     if (step < 1) return;
     acc.current -= step;

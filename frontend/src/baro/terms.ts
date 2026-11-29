@@ -449,6 +449,9 @@ registerTerms({
   'baro.off.noPeriod': '고른 기간이 없습니다',
   'baro.off.noRange': '고른 층 범위가 없습니다',
   'baro.cmd.barprof.full': '전체 보기',
+  'baro.cmd.bar3d.play': '층 재생',
+  'baro.cmd.bar3d.playOne': '지금 층부터 한 층씩 쌓아 보임 — 다시 누르면 멈춤',
+  'baro.off.bar3d.play': '그릴 bar 가 없습니다',
   // 걸음 3-2: the filter slice
   'baro.slice.eq': '설비',
   'baro.slice.model': '모델',
