@@ -49,18 +49,18 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     const sum = st.none + st.pending + st.short + st.zero + st.some;
     check(`② the states add up to rows × cols (${rows} × ${cols} = ${sum}) · some ${st.some} · zero ${st.zero} · short ${st.short}`, sum === rows * cols && st.some > 0 && st.zero > 0 && st.short > 0, st);
     // ③ a row picked in the map is the map's · a drag marks a region
-    const left = await p.locator('[data-testid=eqgrid-rows]').boundingBox(), k = Number(await g.getAttribute('data-k'));
+    const left = await p.locator('[data-testid=eqgrid-rows]').boundingBox(), [kx, ky] = (await g.getAttribute('data-k')).split('x').map(Number);
     const body = await g.boundingBox();
-    await p.mouse.click(left.x + 20, left.y + k / 2); await p.waitForTimeout(150);
-    await p.keyboard.down(MOD); await p.mouse.click(left.x + 20, left.y + k * 1.5); await p.keyboard.up(MOD); await p.waitForTimeout(150);
+    await p.mouse.click(left.x + 20, left.y + ky / 2); await p.waitForTimeout(150);
+    await p.keyboard.down(MOD); await p.mouse.click(left.x + 20, left.y + ky * 1.5); await p.keyboard.up(MOD); await p.waitForTimeout(150);
     const still = await picked();
     check(`③ two rows picked in the map (data-picked ${await g.getAttribute('data-picked')}) — the explorer's pick unchanged (${still} / ${nEq})`, (await g.getAttribute('data-picked')) === '2' && still === nEq);
-    await p.mouse.move(body.x + k / 2, body.y + k / 2); await p.mouse.down();
-    await p.mouse.move(body.x + k * 2.5, body.y + k * 3.5, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+    await p.mouse.move(body.x + kx / 2, body.y + ky / 2); await p.mouse.down();
+    await p.mouse.move(body.x + kx * 2.5, body.y + ky * 3.5, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
     const reg = await g.getAttribute('data-region');
     check(`③ a drag marks a region (data-region ${reg})`, reg === '4x3', reg);
     // ④ the region's menu · narrowing to it
-    await p.mouse.click(body.x + k * 1.5, body.y + k * 1.5, { button: 'right' }); await p.waitForTimeout(300);
+    await p.mouse.click(body.x + kx * 1.5, body.y + ky * 1.5, { button: 'right' }); await p.waitForTimeout(300);
     await p.locator('[role=menu] [data-cmd="baro.filter"]').first().hover(); await p.waitForTimeout(250);
     const lines = await p.evaluate(() => [...document.querySelectorAll('[data-sub="baro.filter"] [data-cmd]')].map((e) => e.getAttribute('data-cmd')));
     check(`④ the region's menu: 거르기 ▸ ${lines.join(' · ')}`, lines.includes('baro.filter.eq') && lines.includes('baro.filter.eqOut'), lines);
@@ -68,9 +68,9 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     const narrow = [];
     let slice = '';
     for (let i = 0; i < 3; i++) {
-      await p.mouse.move(body.x + k / 2, body.y + k / 2); await p.mouse.down();
-      await p.mouse.move(body.x + k * 1.5, body.y + k * 2.5, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150);
-      await p.mouse.click(body.x + k / 2, body.y + k * 1.5, { button: 'right' }); await p.waitForTimeout(250);
+      await p.mouse.move(body.x + kx / 2, body.y + ky / 2); await p.mouse.down();
+      await p.mouse.move(body.x + kx * 1.5, body.y + ky * 2.5, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150);
+      await p.mouse.click(body.x + kx / 2, body.y + ky * 1.5, { button: 'right' }); await p.waitForTimeout(250);
       await p.locator('[role=menu] [data-cmd="baro.filter"]').first().hover(); await p.waitForTimeout(250);
       const before = await g.getAttribute('data-rows');
       const t0 = Date.now();

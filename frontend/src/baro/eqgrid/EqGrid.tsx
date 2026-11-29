@@ -1,7 +1,7 @@
 // 7단계 차례 1 걸음 3-2 (S7_차례1_걸음3_걸음0 §2 · §3): the equipment × model grid — three canvases (the body · the top
 // head · the left head — rc8 CompareGrid's frame) drawing the five cell states (ramp.look), the lines in the order the view
 // gives (order.arrange). It speaks only in rows · columns · cells: what a pick or a menu means (the fence, the detail pane)
-// is the window's (3-3) — never core's. The gestures are GRID_MAP's: Ctrl + wheel zooms both axes (square cells) · a drag
+// is the window's (3-3) — never core's. The gestures are GRID_MAP's: Ctrl + wheel zooms both axes (the cells keep their shape) · a drag
 // marks a region (a click lets it go — Esc is the frame's one place, ARCH_05 6.7) · ↑ ↓ a row, ← → a cell · + − zoom; a plain wheel scrolls. Canvas: the check reads data-* (rows · cols ·
 // the states' counts · the picked · the region · ready) — like rc8's cmp-grid.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -45,8 +45,8 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
     return () => ro.disconnect();
   }, []);
   const [z, setZ] = useState(1);
-  const k = cellPx(size.w, size.h, rows.length, cols.length, z);
-  const W = cols.length * k, H = rows.length * k;
+  const k = cellPx(size.w, size.h, rows.length, cols.length, z), { kx, ky } = k;
+  const W = cols.length * kx, H = rows.length * ky;
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const [cursor, setCursor] = useState<At | null>(null);
   const [reg, setReg] = useState<Region | null>(null);
@@ -66,58 +66,59 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       if (!x) return null;
       x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); return x;
     };
-    const gap = k > 6 ? 1 : 0, text = ink('#1C1F24'), soft = ink('#8A929C');
+    const gx = kx > 6 ? 1 : 0, gy = ky > 6 ? 1 : 0, small = Math.min(kx, ky), text = ink('#1C1F24'), soft = ink('#8A929C');
     const g = prep(cv.current, W, H);
     if (g) {
-      g.font = `${Math.min(11, Math.max(8, Math.floor(k / 3)))}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `${Math.min(11, Math.max(8, Math.floor(ky / 2)))}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
       rows.forEach((r, i) => cols.forEach((c, j) => {
-        const x = j * k, y = i * k, w = k - gap, cell = data.cells[cellKey(r.id, c.id)], lk = look(cell, 0, hi, k);
-        if (lk.fill) { g.globalAlpha = lk.alpha; g.fillStyle = lk.fill; g.fillRect(x, y, w, w); g.globalAlpha = 1; }
+        // (the words need room both ways: as wide as LABEL_MIN_PX and 14 px tall)
+        const x = j * kx, y = i * ky, w = kx - gx, h = ky - gy, cell = data.cells[cellKey(r.id, c.id)], lk = look(cell, 0, hi, ky >= 14 ? kx : 0);
+        if (lk.fill) { g.globalAlpha = lk.alpha; g.fillStyle = lk.fill; g.fillRect(x, y, w, h); g.globalAlpha = 1; }
         if (lk.hatch) {
-          g.save(); g.beginPath(); g.rect(x, y, w, w); g.clip(); g.strokeStyle = soft; g.lineWidth = 1;
-          for (let d = -w; d < w; d += 4) { g.beginPath(); g.moveTo(x + d, y + w); g.lineTo(x + d + w, y); g.stroke(); }
+          g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.strokeStyle = soft; g.lineWidth = 1;
+          for (let d = -h; d < w; d += 4) { g.beginPath(); g.moveTo(x + d, y + h); g.lineTo(x + d + h, y); g.stroke(); }
           g.restore();
         }
-        if (lk.dashed && k >= 6) { g.save(); g.setLineDash([2, 2]); g.strokeStyle = soft; g.strokeRect(x + 0.5, y + 0.5, w - 1, w - 1); g.restore(); }
-        if (lk.label && (lk.hatch ? k >= 14 : true)) { g.fillStyle = lk.hatch ? text : labelOn(lk.fill, text); g.fillText(lk.label, x + w / 2, y + w / 2); }
-        if (pc.has(cellKey(r.id, c.id))) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, w - 2); }
+        if (lk.dashed && small >= 6) { g.save(); g.setLineDash([2, 2]); g.strokeStyle = soft; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); g.restore(); }
+        if (lk.label && small >= 14) { g.fillStyle = lk.hatch ? text : labelOn(lk.fill, text); g.fillText(lk.label, x + w / 2, y + h / 2); }
+        if (pc.has(cellKey(r.id, c.id))) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2); }
       }));
-      rows.forEach((r, i) => { if (pr.has(r.id)) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(1, i * k + 1, W - 2, k - 2); } });
-      cols.forEach((c, j) => { if (pk.has(c.id)) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(j * k + 1, 1, k - 2, H - 2); } });
+      rows.forEach((r, i) => { if (pr.has(r.id)) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(1, i * ky + 1, W - 2, Math.max(1, ky - 2)); } });
+      cols.forEach((c, j) => { if (pk.has(c.id)) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(j * kx + 1, 1, Math.max(1, kx - 2), H - 2); } });
       if (reg) {
         g.save(); g.setLineDash([4, 3]); g.strokeStyle = PICK; g.lineWidth = 1.5;
-        g.strokeRect(reg.j0 * k + 0.75, reg.i0 * k + 0.75, (reg.j1 - reg.j0 + 1) * k - 1.5, (reg.i1 - reg.i0 + 1) * k - 1.5); g.restore();
+        g.strokeRect(reg.j0 * kx + 0.75, reg.i0 * ky + 0.75, (reg.j1 - reg.j0 + 1) * kx - 1.5, (reg.i1 - reg.i0 + 1) * ky - 1.5); g.restore();
       }
-      if (cursor) { g.strokeStyle = text; g.lineWidth = 1; g.strokeRect(cursor.j * k + 0.5, cursor.i * k + 0.5, k - 1, k - 1); }
+      if (cursor) { g.strokeStyle = text; g.lineWidth = 1; g.strokeRect(cursor.j * kx + 0.5, cursor.i * ky + 0.5, kx - 1, ky - 1); }
     }
     const t = prep(top.current, W, HEAD_H);
     if (t) {
-      t.font = `${Math.min(11, Math.max(8, k - 2))}px system-ui`;
-      const every = Math.ceil(9 / k);
+      t.font = `${Math.min(11, Math.max(8, kx - 2))}px system-ui`;
+      const every = Math.ceil(9 / kx);
       cols.forEach((c, j) => {
-        if (k < 9 && j % every !== 0 && !pk.has(c.id)) return;
+        if (kx < 9 && j % every !== 0 && !pk.has(c.id)) return;
         t.fillStyle = pk.has(c.id) ? PICK : ink('#5B6470');
-        t.save(); t.translate(j * k + k / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.label ?? c.id, 0, 0); t.restore();
+        t.save(); t.translate(j * kx + kx / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.label ?? c.id, 0, 0); t.restore();
       });
     }
     const l = prep(left.current, NAME_W, H);
     if (l) {
-      l.font = `${Math.min(11, Math.max(8, k - 2))}px system-ui`; l.textBaseline = 'middle';
-      const every = Math.ceil(9 / k);
+      l.font = `${Math.min(11, Math.max(8, ky - 2))}px system-ui`; l.textBaseline = 'middle';
+      const every = Math.ceil(9 / ky);
       rows.forEach((r, i) => {
-        if (k < 9 && i % every !== 0 && !pr.has(r.id)) return;
-        l.fillStyle = pr.has(r.id) ? PICK : text; l.fillText(r.label ?? r.id, 4, i * k + k / 2);
+        if (ky < 9 && i % every !== 0 && !pr.has(r.id)) return;
+        l.fillStyle = pr.has(r.id) ? PICK : text; l.fillText(r.label ?? r.id, 4, i * ky + ky / 2);
       });
     }
     setReady((x) => x + 1);
-  }, [data, rows, cols, hi, k, W, H, pc, pr, pk, reg, cursor]);
+  }, [data, rows, cols, hi, kx, ky, W, H, pc, pr, pk, reg, cursor]);
 
   const zoomTo = (nz: number, ax = (size.w - NAME_W) / 2, ay = (size.h - HEAD_H) / 2) => { // (the point under (ax, ay) stays)
     const el = body.current, z2 = Math.max(1, Math.min(MAX_Z, nz)), k2 = cellPx(size.w, size.h, rows.length, cols.length, z2);
     if (!el) { setZ(z2); return; }
-    const cx = (el.scrollLeft + ax) / k, cy = (el.scrollTop + ay) / k;
+    const cx = (el.scrollLeft + ax) / kx, cy = (el.scrollTop + ay) / ky;
     setZ(z2);
-    requestAnimationFrame(() => { el.scrollLeft = cx * k2 - ax; el.scrollTop = cy * k2 - ay; });
+    requestAnimationFrame(() => { el.scrollLeft = cx * k2.kx - ax; el.scrollTop = cy * k2.ky - ay; });
   };
   useEffect(() => {
     const el = body.current;
@@ -148,7 +149,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
   const shown = W > size.w - NAME_W || H > size.h - HEAD_H;
   const lineAt = (e: React.MouseEvent<HTMLCanvasElement>, axis: 'row' | 'col') => {
     const rr = e.currentTarget.getBoundingClientRect(), v = axis === 'row' ? e.clientY - rr.top : e.clientX - rr.left;
-    const idx = Math.floor(v / k);
+    const idx = Math.floor(v / (axis === 'row' ? ky : kx));
     return axis === 'row' ? rows[idx]?.id : cols[idx]?.id;
   };
   const headPick = (axis: 'row' | 'col') => (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -187,10 +188,10 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
           if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && cursor) {
             e.preventDefault();
             const rr = cv.current?.getBoundingClientRect();
-            menuAt(cursor, (rr?.left ?? 0) + cursor.j * k + k / 2, (rr?.top ?? 0) + cursor.i * k + k / 2);
+            menuAt(cursor, (rr?.left ?? 0) + cursor.j * kx + kx / 2, (rr?.top ?? 0) + cursor.i * ky + ky / 2);
           }
         }}>
-        <canvas ref={cv} data-testid="eqgrid" data-rows={rows.length} data-cols={cols.length} data-k={k} data-z={z.toFixed(2)}
+        <canvas ref={cv} data-testid="eqgrid" data-rows={rows.length} data-cols={cols.length} data-k={`${kx}x${ky}`} data-z={z.toFixed(2)}
           data-states={JSON.stringify(n)} data-first-row={rows[0]?.id ?? ''} data-first-col={cols[0]?.id ?? ''}
           data-picked={(picked?.cells?.length ?? 0) + (picked?.rows?.length ?? 0) + (picked?.cols?.length ?? 0)}
           data-region={reg ? `${reg.i1 - reg.i0 + 1}x${reg.j1 - reg.j0 + 1}` : ''} data-cursor={cursor ? `${cursor.i},${cursor.j}` : ''}

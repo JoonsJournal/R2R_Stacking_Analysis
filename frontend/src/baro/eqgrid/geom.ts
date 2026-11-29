@@ -1,6 +1,7 @@
 // 7단계 차례 1 걸음 3-2 (S7_차례1_걸음3_걸음0 §2 · §3): the grid's geometry — pure, so the canvas part only draws.
-// Cells are square (Ctrl + wheel zooms both axes together — core.map.grid.ctrlWheel); 'fit' = the whole grid on one
-// screen, clamped so a cell is never under MIN_K px or over MAX_K px. A drag on the body marks a region on both axes
+// 'Fit' = the whole grid on one screen: the columns fill the width and the rows the height, each clamped to MIN_K ~ MAX_K
+// px (rc8 CompareGrid — a cell need not be square: map A's 7 columns × 149 rows would be a 4 px sliver); Ctrl + wheel
+// zooms both axes together from there (core.map.grid.ctrlWheel — the cells keep their shape). A drag on the body marks a region on both axes
 // (core.map.grid.drag); ↑ ↓ move a row, ← → a cell (core.map.grid.updown).
 import { cellKey, type CellState, type GridData, type Line } from './types';
 
@@ -9,16 +10,18 @@ export const NAME_W = 96, HEAD_H = 72, MIN_K = 4, MAX_K = 48, MAX_Z = 12;
 export type At = { i: number; j: number };
 export type Region = { i0: number; i1: number; j0: number; j1: number };
 
-/** The cell size (px) at zoom z (1 = fit). */
-export function cellPx(boxW: number, boxH: number, nRows: number, nCols: number, z = 1): number {
-  const fx = (boxW - NAME_W - 4) / Math.max(1, nCols), fy = (boxH - HEAD_H - 4) / Math.max(1, nRows);
-  const fit = Math.max(MIN_K, Math.min(MAX_K, Math.min(fx, fy)));
-  return Math.max(MIN_K, Math.floor(fit * Math.max(1, Math.min(MAX_Z, z))));
+export type K = { kx: number; ky: number };
+
+/** A cell's width (a column) and height (a row) in px at zoom z (1 = fit). */
+export function cellPx(boxW: number, boxH: number, nRows: number, nCols: number, z = 1): K {
+  const clamp = (v: number) => Math.max(MIN_K, Math.min(MAX_K, v)), zz = Math.max(1, Math.min(MAX_Z, z));
+  const fx = clamp((boxW - NAME_W - 4) / Math.max(1, nCols)), fy = clamp((boxH - HEAD_H - 4) / Math.max(1, nRows));
+  return { kx: Math.max(MIN_K, Math.floor(fx * zz)), ky: Math.max(MIN_K, Math.floor(fy * zz)) };
 }
 
 /** The cell under a point of the body (px from its top-left), or null outside the grid. */
-export function cellAt(x: number, y: number, k: number, nRows: number, nCols: number): At | null {
-  const i = Math.floor(y / k), j = Math.floor(x / k);
+export function cellAt(x: number, y: number, k: K, nRows: number, nCols: number): At | null {
+  const i = Math.floor(y / k.ky), j = Math.floor(x / k.kx);
   return x >= 0 && y >= 0 && i < nRows && j < nCols ? { i, j } : null;
 }
 

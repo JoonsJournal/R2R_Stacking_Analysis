@@ -21,17 +21,20 @@ const D: GridData = {
 };
 
 describe('the grid geometry', () => {
-  it('square cells: fit on one screen, clamped, zoomed both ways together', () => {
-    expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10)).toBe(10); // (the smaller axis decides — square)
-    expect(cellPx(5000, 5000, 2, 2)).toBe(MAX_K);
-    expect(cellPx(300, 200, 500, 500)).toBe(MIN_K);
-    expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10, 2)).toBe(20);
-    expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10, 0.5)).toBe(10); // (never under fit)
+  it('fit: columns fill the width, rows the height (not square — 7 × 149 is no sliver) · clamped · zoomed both ways together', () => {
+    expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10)).toEqual({ kx: 20, ky: 10 });
+    expect(cellPx(NAME_W + 4 + 1400, HEAD_H + 4 + 745, 149, 7)).toEqual({ kx: MAX_K, ky: 5 }); // (map A at 1920)
+    expect(cellPx(5000, 5000, 2, 2)).toEqual({ kx: MAX_K, ky: MAX_K });
+    expect(cellPx(300, 200, 500, 500)).toEqual({ kx: MIN_K, ky: MIN_K });
+    expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10, 2)).toEqual({ kx: 40, ky: 20 }); // (the shape kept)
+    expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10, 0.5)).toEqual({ kx: 20, ky: 10 }); // (never under fit)
   });
   it('the cell under a point · a region and its lines', () => {
-    expect(cellAt(25, 5, 10, 3, 2)).toBeNull(); // (column 2 of 2 — outside)
-    expect(cellAt(15, 25, 10, 3, 2)).toEqual({ i: 2, j: 1 });
-    expect(cellAt(-1, 5, 10, 3, 2)).toBeNull();
+    const k = { kx: 10, ky: 10 };
+    expect(cellAt(25, 5, k, 3, 2)).toBeNull(); // (column 2 of 2 — outside)
+    expect(cellAt(15, 25, k, 3, 2)).toEqual({ i: 2, j: 1 });
+    expect(cellAt(-1, 5, k, 3, 2)).toBeNull();
+    expect(cellAt(45, 7, { kx: 48, ky: 5 }, 3, 2)).toEqual({ i: 1, j: 0 }); // (wide · low cells)
     const r = region({ i: 2, j: 1 }, { i: 0, j: 0 });
     expect(r).toEqual({ i0: 0, i1: 2, j0: 0, j1: 1 });
     expect(inRegion(r, { i: 1, j: 1 })).toBe(true);
