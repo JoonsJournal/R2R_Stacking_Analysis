@@ -10,14 +10,15 @@ import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 /** (a 2판 window — rc8's part draws as hosted; it keeps no options of its own) */
 const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import { OverlapBody } from '../views/bar/OverlapView';
-import { useBarDetail, useBarHost } from './barShared';
+import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import './oldParts.css';
 
-export function BarOverlapBody({ resolved, win, view }: BodyProps) {
+export function BarOverlapBody({ resolved, win, view, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
   return (
-    <div className="baro-overlap-body baro-old" data-testid="baroverlap-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-overlap-body baro-old" data-testid="baroverlap-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>

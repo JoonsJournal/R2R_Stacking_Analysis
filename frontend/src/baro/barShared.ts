@@ -5,7 +5,7 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { BarDetail } from '../api';
 import { useResult, type Question } from '../core/results';
-import { keyOf } from '../core/targets/types';
+import { keyOf, type TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { initialSetting } from '../lib/analysisSettings';
 import type { BarHost } from '../lib/barHost';
@@ -104,3 +104,22 @@ export function useGroupHover(view: BodyProps['view'], uid: string | null): numb
   const subscribe = useCallback((fn: () => void) => view.sub('ptr', fn), [view]);
   return useSyncExternalStore(subscribe, () => { const p = (view.get('ptr') as Pointer | undefined) ?? null; return p && p.uid === uid ? p.layer : null; });
 }
+
+/** 7단계 차례 0 걸음 2-5 (G6 조건 ⑥ — the Bar windows had no quick menu at all): a right press in the window's body that was
+ *  not a drag opens the frame's menu of the bar it draws — its other windows by analysis · 넘기기 ▸ · the frame's window lines
+ *  ('새 탭으로' · 옵션). On the button's release, not the browser's contextmenu: that comes with the press on some systems,
+ *  before a right drag (the 3D's pan) can be told from a press. The places (a layer · a factor · a cell) come after. */
+export function useBarMenu(menu: BodyProps['menu'], ref: TargetRef | null | undefined) {
+  const down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const r = useRef(ref); r.current = ref;
+  const m = useRef(menu); m.current = menu;
+  return useMemo(() => ({
+    onPointerDownCapture: (e: { button: number; clientX: number; clientY: number }) => { if (e.button === 2) down.current = { x: e.clientX, y: e.clientY, moved: false }; },
+    onPointerMoveCapture: (e: { clientX: number; clientY: number }) => { const d = down.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > BAR_MENU_DRAG_PX) d.moved = true; },
+    onPointerUpCapture: (e: { button: number; clientX: number; clientY: number }) => { const d = down.current; if (e.button !== 2 || !d) return; down.current = null;
+      if (!d.moved && r.current) m.current(r.current, e.clientX, e.clientY); },
+    onContextMenu: (e: { preventDefault(): void }) => { e.preventDefault(); },
+  }), []);
+}
+/** A right press that moved more than this is a drag (the 3D's pan), not a menu. */
+export const BAR_MENU_DRAG_PX = 4;

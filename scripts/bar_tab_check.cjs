@@ -33,19 +33,15 @@ const BASE = process.argv[2];
     await live(p); await p.waitForTimeout(1200);
     const info = (pg) => pg.evaluate(() => { const e = document.querySelector('[data-testid=bar3d-body]'); if (!e) return null; return { uid: e.dataset.uid, layers: Number(e.dataset.layers), layer: e.dataset.layer ?? null, gl: [...e.querySelectorAll('canvas')].map((c) => { const g = c.getContext('webgl2') || c.getContext('webgl'); return !!g && !g.isContextLost(); }) }; });
     const i1 = await info(p);
-    // the 3D window → a new tab. Bar windows have no quick menu yet (their bodies do not take the frame's menu hook — found
-    // here, G6 조건 ②), so '새 탭으로' (win.toTab) cannot be reached from one: the tab is opened with the address that line
-    // builds (`?take=<window>` — FrameApp winTabLine), which is what the line does.
+    // the 3D window → a new tab: its quick menu's '새 탭으로 보내기' (win.toTab — 걸음 2-5: the Bar windows have the frame's
+    // menu now; before, the line could not be reached from one and the tab was opened by its address)
     const w3 = p.locator('.core-win:has([data-testid=bar3d-body])').first();
     const hb = await w3.locator('[data-testid=bar3d-body] canvas').first().boundingBox();
-    await p.mouse.click(hb.x + hb.width * 0.5, hb.y + hb.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const menuRows = await p.locator('[data-testid=quick-menu] [data-cmd]').count();
-    console.log(`(said: the 3D window's quick menu rows on a right-click: ${menuRows})`);
-    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-    const winId = await w3.getAttribute('data-win');
-    const u = new URL(p.url()); u.searchParams.set('take', winId);
-    const t2 = await ctx.newPage();
-    await t2.goto(u.toString(), { waitUntil: 'domcontentloaded' });
+    await p.mouse.click(hb.x + hb.width * 0.5, hb.y + hb.height * 0.5, { button: 'right' }); await p.waitForTimeout(500);
+    const line = p.locator('[data-testid=quick-menu] [data-cmd="win.toTab"]');
+    check(`the 3D window's quick menu has '새 탭으로 보내기' (${await line.count()})`, (await line.count()) === 1, await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd'))));
+    const [t2] = await Promise.all([ctx.waitForEvent('page'), line.first().click()]);
+    await t2.waitForLoadState('domcontentloaded');
     watch(t2, 'tab 2');
     await t2.waitForLoadState('networkidle'); await live(t2); await t2.waitForTimeout(1500);
     const i2 = await info(t2);
@@ -73,5 +69,5 @@ const BASE = process.argv[2];
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got)}`}`);
   console.log(`after the new tab closed (said, not judged): ${JSON.stringify(after)}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 4))}` : ''}`);
-  process.exit(res.length === 2 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 3 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

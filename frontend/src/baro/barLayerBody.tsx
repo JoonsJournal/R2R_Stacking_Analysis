@@ -10,10 +10,11 @@ import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import { LayerDetail } from '../views/bar/Panels';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost, type WinOpts } from './barShared';
+import { useBarDetail, useBarHost, type WinOpts, useBarMenu } from './barShared';
 import './oldParts.css';
 
-export function BarLayerBody({ resolved, win, view, opt, setOpt }: BodyProps) {
+export function BarLayerBody({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   // (걸음 7: box / split · the coordinates · a camera off — this window's options; rc8's session key ld.split → 'view')
@@ -24,7 +25,7 @@ export function BarLayerBody({ resolved, win, view, opt, setOpt }: BodyProps) {
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset, opts);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-layer-body baro-old" data-testid="barlayer-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-layer-body baro-old" data-testid="barlayer-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && k < 0 && <div className="t-label" data-testid="barlayer-pick">{t('baro.bl.pick')}</div>}
       {detail && (

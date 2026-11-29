@@ -17,7 +17,7 @@ import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import type { Selection } from '../lib/link';
 import { useUI } from '../store';
 import { ChainPanel } from '../views/bar/ChainPanel';
-import { useBarDetail, useBarHost } from './barShared';
+import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import './oldParts.css';
 
 /** (a 2판 window — rc8's part draws as hosted) */
@@ -29,7 +29,8 @@ type Concl = { fragments: ConclusionFragment[]; text: string };
 const ENGINE_RULES = new Set(['R0', 'R3', 'R4']);
 const byEngine = (f: ConclusionFragment) => ENGINE_RULES.has(f.rule) || (f.rule === 'R8' && /배$/.test(f.text));
 
-export function BarConclBody({ resolved, win, view, open }: BodyProps) {
+export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
   const target = ref?.kind === 'bar' ? `ok|whole|${keyOf(ref)}[]` : '';
@@ -65,7 +66,7 @@ export function BarConclBody({ resolved, win, view, open }: BodyProps) {
   }, [d, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const anyEngine = !!d?.fragments.some(byEngine);
   return (
-    <div className="baro-concl-body baro-old" data-testid="barconcl-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined}
+    <div className="baro-concl-body baro-old" data-testid="barconcl-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {d && (
         <>

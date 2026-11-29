@@ -13,10 +13,11 @@ const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import LayerProfiles from '../views/bar/LayerProfiles';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost, useGroupHover, type WinOpts } from './barShared';
+import { useBarDetail, useBarHost, useGroupHover, type WinOpts, useBarMenu } from './barShared';
 import './oldParts.css';
 
-export function BarProfBody({ resolved, win, view, opt, setOpt }: BodyProps) {
+export function BarProfBody({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   // (걸음 7: the coordinates · the moving average — this window's options)
@@ -27,7 +28,7 @@ export function BarProfBody({ resolved, win, view, opt, setOpt }: BodyProps) {
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-prof-body baro-old" data-testid="barprof-body" data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-prof-body baro-old" data-testid="barprof-body" {...barMenu} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>

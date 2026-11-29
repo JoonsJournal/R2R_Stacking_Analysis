@@ -13,10 +13,11 @@ import { FPALL_KEYS } from './fpallOptions';
 import { FpAll } from '../views/bar/FpAll';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost } from './barShared';
+import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import './oldParts.css';
 
-export function BarFpAllBody({ resolved, win, view, open, opt, setOpt }: BodyProps) {
+export function BarFpAllBody({ resolved, win, view, open, opt, setOpt, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings(); // (rc8's words — its tool row's labels — come with the old settings, as the 3D's)
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
@@ -34,7 +35,7 @@ export function BarFpAllBody({ resolved, win, view, open, opt, setOpt }: BodyPro
   }), [optKey, dataset]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-fpall-body baro-old" data-testid="barfpall-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-fpall-body baro-old" data-testid="barfpall-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <WinOptContext.Provider value={opts}><WinViewContext.Provider value={winView}>

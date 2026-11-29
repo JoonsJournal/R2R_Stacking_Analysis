@@ -13,17 +13,18 @@ const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import { CausePanel } from '../views/bar/CausePanel';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost } from './barShared';
+import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import './oldParts.css';
 
 
-export function BarCauseBody({ resolved, win, view }: BodyProps) {
+export function BarCauseBody({ resolved, win, view, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   const { layer, host } = useBarHost(view, uid, detail, win, dataset); // (the focus · the what-if: the group's — review S6-5 §3)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-cause-body baro-old" data-testid="barcause-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined}
+    <div className="baro-cause-body baro-old" data-testid="barcause-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>

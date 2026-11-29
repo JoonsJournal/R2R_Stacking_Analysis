@@ -27,7 +27,7 @@ import type { LayerColor } from '../store';
 import Bar3D, { type ViewState } from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
-import { useBarDetail, useBarHost, useGroupHover, type WinOpts } from './barShared';
+import { useBarDetail, useBarHost, useGroupHover, type WinOpts, useBarMenu } from './barShared';
 import { closeSplit, engineSplit, splitDraws } from './paritySplit';
 import { dummyNote } from './dummyNote';
 import './oldParts.css';
@@ -41,7 +41,8 @@ export function Bar3DBody(p: BodyProps) {
   return <Bar3DInner {...p} />;
 }
 
-function Bar3DInner({ resolved, win, view, opt, setOpt }: BodyProps) {
+function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r: rBar } = useBarDetail(resolved, win);
   // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)
@@ -89,7 +90,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt }: BodyProps) {
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (

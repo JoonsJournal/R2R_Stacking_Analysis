@@ -4,6 +4,7 @@
 // group used (widened under 20 — said). No judgement words (weak · clear) until the user sets k and the percentiles (U-140).
 // Several bars (the window pages them): one table — a row per bar, a column per index (MADs from the usual, coloured), the
 // current bar's row marked, a last row of the median and the range of each column (PRECHECK_6 §2 ②).
+import { useBarMenu } from './barShared';
 import { useMemo } from 'react';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
@@ -26,7 +27,8 @@ const zText = (z: number | null) => (z == null ? '—' : z >= 100 ? '≫ +100' :
 /** The colour of a distance from the usual: below (chart-neg) · above (chart-pos), stronger as it goes — 4 MADs full. */
 const wash = (z: number | null) => (z == null ? undefined : `color-mix(in srgb, var(--${z < 0 ? 'chart-neg' : 'chart-pos'}) ${Math.round(Math.min(1, Math.abs(z) / 4) * 55)}%, transparent)`);
 
-export function BarIndexBody({ resolved, win, opt }: BodyProps) {
+export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref); // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const g = (opt.cols as string) ?? 'all'; // (걸음 7: the group of columns shown — the window's option)
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
@@ -41,7 +43,7 @@ export function BarIndexBody({ resolved, win, opt }: BodyProps) {
   const d = (r.cell?.state === 'ready' ? r.cell.data : null) as Norm | null;
   const groupWords = (x: NormIndex) => (x.level === 'model' ? t('baro.bi.levelModel', { n: x.n }) : x.level === 'equip' ? t('baro.bi.levelEquip', { n: x.n, min: d?.min_group ?? 20 }) : x.level === 'all' ? t('baro.bi.levelAll', { n: x.n, min: d?.min_group ?? 20 }) : t('baro.bi.levelNone'));
   return (
-    <div className="baro-index-body" data-testid="barindex-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-cols={g} data-n={d?.indices.length ?? undefined} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div className="baro-index-body" data-testid="barindex-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-cols={g} data-n={d?.indices.length ?? undefined} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {many && all && (() => { // (several bars: one table — a row per bar)
         const keys = (all.bars[0]?.indices.map((x) => x.key) ?? []).filter((k) => inGroup(k, g));
         const head = (all.bars[0]?.indices ?? []).filter((x) => inGroup(x.key, g));
