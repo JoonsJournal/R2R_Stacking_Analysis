@@ -109,3 +109,13 @@ def test_the_target_changes_the_order_not_a_label(tmp_path):
     # the equipment pass: every measured roll of the equipment, whatever was asked first
     last = {e: rolls for e, rolls in fa.passes}
     assert len(last["EQ01"]) == 7 and len(last["EQ02"]) == 4
+
+
+def test_a_roll_not_computed_is_said(tmp_path):
+    """Review S7-20 ①: the file row names the families not computed; such a roll is not 'seen'."""
+    class Broken(Fake):
+        def labels(self, eq, prod, roll):
+            self.calls.append(roll)
+            return {"jig": {"seen": False, "hit": False, "err": True}}
+    out = go(tmp_path, bars({("EQ01", "M1"): 3}), Broken())
+    assert (out["err"] == "jig").all() and not out["jig_seen"].any()

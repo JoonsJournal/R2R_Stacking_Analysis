@@ -1,0 +1,123 @@
+"""L1 — the data set's one labelling job (S7_차례1_걸음0 §1-3 · §1-5).
+
+The job belongs to the data set, not to a window: its key has no target in it, and it never puts an answer anywhere — the
+windows read the file (their own question's answer). `ensure` starts it when rows are missing (a window's question —
+U-126 — always answered at once: the window does not wait), unless the user stopped it (held: no restart by itself;
+[이어 하기] = `start`). A job that gave way (yielded), failed or went with the server is taken up again by the next ensure.
+The roll's input (main.py's heavy step · light step · layers) is given by the route — this module does no request work.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Callable
+
+import pandas as pd
+
+from .. import compjobs
+from ..store import store
+from . import phenom
+
+KIND = "phenom"
+STAGES = [("list", "셈할 롤 찾기"), ("rolls", "롤마다 현상 표지")]
+_hold: set[str] = set()  # data sets whose job the user stopped (server memory — §1-3)
+_last: dict[str, str] = {}  # data set → its last job id
+
+
+def ds_id() -> str | None:
+    d = store.data
+    return d.info.get("id") if d is not None else None
+
+
+def ds_path() -> Path | None:
+    i = ds_id()
+    return store.registry.path(i) if i else None
+
+
+def stamp() -> str:
+    from ..causeanalysis.analyze import settings as csettings
+    from ..rolltrend.settings import digest
+    p = ds_path()
+    try:
+        ck = json.loads((p / "dataset.json").read_text(encoding="utf-8")).get("cache_key") or "" if p else ""
+    except (OSError, ValueError):
+        ck = ""
+    return phenom.file_stamp(ck, digest(), csettings())
+
+
+def rolls() -> pd.DataFrame:
+    return phenom.roll_table(store.bf)
+
+
+def _job() -> compjobs.CJob | None:
+    i = _last.get(ds_id() or "")
+    return compjobs.get(i) if i else None
+
+
+def status() -> dict:
+    """The data set's whole (the window's a / b comes with its map's answer — step 2): done / total of the rolls in reach
+    (each cell's latest CAP), the state, the job."""
+    p, st = ds_path(), stamp()
+    r = rolls()
+    kept = phenom.read(p, st) if p is not None else pd.DataFrame()
+    have = {} if kept.empty else dict(zip(kept["roll"].astype(str), kept["row_fp"].astype(str), strict=True))
+    reach = phenom.todo(r, {})
+    fp = dict(zip(r["roll"], r["row_fp"], strict=True)) if not r.empty else {}
+    done = sum(1 for _, _, roll in reach if have.get(roll) == fp.get(roll))
+    j = _job()
+    if j is not None and j.status == "cancelled" and j.why == "stopped":  # (the user's stop — held, said at once)
+        _hold.add(ds_id() or "")
+    running = j is not None and j.status in ("running", "queued")
+    state = "running" if running else "held" if ds_id() in _hold and done < len(reach) else "done" if done >= len(reach) else "none"
+    failed = 0 if kept.empty or "err" not in kept else int(kept["err"].notna().sum())  # (review S7-20 ①: '셈 못 한 롤 n')
+    return {"state": state, "done": done, "total": len(reach), "rows": len(kept), "failed": failed, "job": j.snapshot() if j is not None else None}
+
+
+def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list[str] | None, all_: bool) -> None:
+    p, st = ds_path(), stamp()
+    job.enter("list", 1)
+    r = rolls()
+    job.step(1)
+    plan_n = len(phenom.todo(r, {} if p is None else _have(p, st), front, None, all_))
+    job.enter("rolls", max(1, plan_n))
+
+    def step(i: int, n: int, roll: str) -> None:
+        job.note = roll
+        job.step(i, roll)
+    phenom.run(p, st, r, labels_of, eq_pass, step=step, check=job.check, front=front, all_=all_)
+
+
+def _have(p: Path, st: str) -> dict[str, str]:
+    k = phenom.read(p, st)
+    return {} if k.empty else dict(zip(k["roll"].astype(str), k["row_fp"].astype(str), strict=True))
+
+
+def _start(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[str] | None, waiter: str | None, all_: bool) -> dict:
+    i = ds_id()
+    key = f"{KIND}|{i}|{stamp()}|{'all' if all_ else 'cap'}"
+    job = compjobs.start(KIND, key, STAGES, lambda jb: _run(jb, labels_of, eq_pass, front, all_), ctx, [0.02, 0.98],
+                         reuse_done=False, root=i, place=waiter[:80] if waiter else None)
+    if waiter:
+        compjobs.attach(job, waiter[:80])
+    _last[i or ""] = job.id
+    return status()
+
+
+def ensure(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[str] | None = None, waiter: str | None = None) -> dict:
+    """A window's question: start when rows are missing — not when the user stopped it (held), not twice."""
+    j = _job()
+    s = status()  # (it marks a user's stop as held)
+    if s["state"] in ("running", "held", "done"):
+        if s["state"] == "running" and waiter and j is not None:
+            compjobs.attach(j, waiter[:80])
+        return {"ready": True, **s}
+    return {"ready": True, **_start(labels_of, eq_pass, ctx, front, waiter, False)}
+
+
+def start(labels_of: Callable, eq_pass: Callable, ctx: Callable, waiter: str | None = None, all_: bool = False) -> dict:
+    """[이어 하기] · [모두]: the hold let go — the rolls with no row or another row_fp."""
+    _hold.discard(ds_id() or "")
+    j = _job()
+    if j is not None and j.status in ("running", "queued") and not all_:
+        return status()
+    return _start(labels_of, eq_pass, ctx, None, waiter, all_)

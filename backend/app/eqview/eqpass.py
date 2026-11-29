@@ -4,12 +4,14 @@ set (time order) — never over a window's target, so a roll's label does not ch
 """
 from __future__ import annotations
 
+import logging
 import warnings
 
 import numpy as np
 
 from ..causeanalysis import analyze as ca
 
+log = logging.getLogger("r2r.eqview")
 MIN_ROLLS_STEP = 4  # rc8 analyze.py _cam_step: `len(rolls) < 4` (S7_차례1_문턱_출처 §1)
 
 
@@ -22,8 +24,11 @@ def eqpass(rolls: list[dict], s: dict, cfg: dict) -> dict[str, dict]:
         warnings.simplefilter("ignore", RuntimeWarning)
         try:
             rd = ca._cam_reads(rolls, s, cfg)
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001 — not 'seen and none' (review S7-20 ①): err, never seen
             rd = None
+            log.warning("L1 cam_flip failed on %d rolls: %s", len(rolls), f"{type(e).__name__}: {e}"[:200])
+            for o in out.values():
+                o["cam_flip"]["err"] = True
         if rd is not None:
             keep = {f"{rd['names'][c]} {'XY'[ax]}" for c, ax in rd["flips"]}
             for pr in rd["per_roll"]:
@@ -35,8 +40,11 @@ def eqpass(rolls: list[dict], s: dict, cfg: dict) -> dict[str, dict]:
         if len(rolls) >= MIN_ROLLS_STEP:
             try:
                 st = ca._cam_step(rolls, s, cfg)
-            except Exception:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 — as above
                 st = None
+                log.warning("L1 cam_step failed on %d rolls: %s", len(rolls), f"{type(e).__name__}: {e}"[:200])
+                for o in out.values():
+                    o["cam_step"]["seen"], o["cam_step"]["err"] = False, True
         if st is not None:
             at = st["tests"]["step"]["at_roll"]
             sig = st["tests"]["step"]["signal"]

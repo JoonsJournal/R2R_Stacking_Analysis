@@ -1412,6 +1412,71 @@ def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, excl
     return job.snapshot()
 
 
+def _l1_bars(eq: str, roll: str):
+    b = store.bf
+    return b[(b["equip_id"].astype(str) == eq) & (b["roll_id"].astype(str) == roll)]
+
+
+def _l1_labels(eq: str, prod: str, roll: str) -> dict:
+    """7단계 차례 1 (L1): one roll's labels — the bars that are not clean left out (barnorm's filter — §7b-6), its heavy
+    step · light step · layers as ⑤'s _cause builds them, measured alone (eqview.measure)."""
+    from . import barnorm, fprun
+    from .eqview.measure import measure
+    from .rolltrend import heavy
+    from .rolltrend.settings import settings
+    rb = _l1_bars(eq, roll)
+    ex = frozenset(set(rb["uid"].astype(str)) - set(barnorm.clean(rb)["uid"].astype(str)))
+    cfg, _ = _cause_cfg(eq, [roll])
+    f = heavy.features(eq, prod, roll)
+    f = {**f, "bars": [b for b in f["bars"] if b.get("uid") not in ex]}
+    a = _rt_one(eq, prod, roll, ex, None)
+    lay = fprun.fp_layers(eq, prod, [roll], store.key)
+    names = [c["name"] for c in lay["cams"]]
+    idx = [names.index(ch) for ch in (f.get("channels") or []) if ch in names]
+    layers = [{"layer": b["layer"], "odd": b["odd"], "v": np.asarray(b["actual"], dtype=float)[:, idx, :] if len(idx) == 4 else np.asarray(b["actual"], dtype=float)}
+              for b in lay["bars"] if b["uid"] not in ex]
+    return measure({"roll": roll, "model": prod, "feat": f, "analysis": a, "layers": layers}, settings(), cfg)
+
+
+def _l1_eq_pass(eq: str, rolls: list[str]) -> dict:
+    """7단계 차례 1 (L1): the equipment's measured rolls (time order) → cam_flip · cam_step per roll (eqview.eqpass)."""
+    from . import barnorm
+    from .causeanalysis.analyze import settings as csettings
+    from .eqview.eqpass import eqpass
+    from .rolltrend import heavy
+    from .rolltrend.settings import settings
+    out = []
+    for r in rolls:
+        rb = _l1_bars(eq, r)
+        if rb.empty:
+            continue
+        ex = set(rb["uid"].astype(str)) - set(barnorm.clean(rb)["uid"].astype(str))
+        f = heavy.features(eq, str(rb["product"].iloc[0]), r)
+        out.append({"roll": r, "model": str(rb["product"].iloc[0]), "feat": {**f, "bars": [b for b in f["bars"] if b.get("uid") not in ex]}})
+    return eqpass(out, settings(), csettings())
+
+
+@data.post("/eqview/phenom/ensure")
+def l1_ensure(waiter: str | None = None, front: str = ""):
+    """7단계 차례 1 (U-126 · S7_차례1_걸음0 §1-3): a map window's question — the data set's L1 job started when rows are
+    missing (not when the user stopped it) · answered at once; `front` = the window's equipment first (the order only)."""
+    from .eqview import job
+    return job.ensure(_l1_labels, _l1_eq_pass, _job_ctx(), [x for x in front.split(",") if x], waiter)
+
+
+@data.post("/eqview/phenom/start")
+def l1_start(waiter: str | None = None, all: bool = False):  # noqa: A002 — the query word
+    """[이어 하기] (the hold let go) · [모두] (past each cell's latest 30)."""
+    from .eqview import job
+    return job.start(_l1_labels, _l1_eq_pass, _job_ctx(), waiter, all)
+
+
+@data.get("/eqview/phenom/status")
+def l1_status():
+    from .eqview import job
+    return job.status()
+
+
 @data.post("/jobs/rows")
 def job_rows():
     """RC8 R6-1: the tuning summary's rows missing for these thresholds (a new version · a changed threshold) as one job."""

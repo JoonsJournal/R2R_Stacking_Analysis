@@ -83,7 +83,8 @@ def todo(rolls: pd.DataFrame, done: dict[str, str], front: list[str] | None = No
 
 def flat(eq: str, product: str, roll: str, fp: str, t0: str, n_bars: int, lab: dict, ms: float) -> dict:
     """One roll's labels → a file row (per family `<k>_seen` · `_hit` · `_v` · `_x`)."""
-    row = {"eq": eq, "product": product, "roll": roll, "row_fp": fp, "t0": t0, "n_bars": n_bars, "ms": round(ms, 1)}
+    row = {"eq": eq, "product": product, "roll": roll, "row_fp": fp, "t0": t0, "n_bars": n_bars, "ms": round(ms, 1),
+           "err": ",".join(k for k in FAMILIES if (lab.get(k) or {}).get("err")) or None}  # (review S7-20 ①: the families not computed)
     for k in FAMILIES:
         d = lab.get(k) or {}
         row[f"{k}_seen"], row[f"{k}_hit"] = bool(d.get("seen")), bool(d.get("hit"))
@@ -146,7 +147,10 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
                 lab = got.get(str(r["roll"]), {})
                 for k in ("cam_flip", "cam_step"):
                     d = lab.get(k) or {}
-                    r[f"{k}_seen"], r[f"{k}_hit"], r[f"{k}_v"], r[f"{k}_x"] = bool(d.get("seen")), bool(d.get("hit")), None, (None if d.get("x") is None else str(d.get("x")))
+                    r[f"{k}_seen"], r[f"{k}_hit"], r[f"{k}_v"], r[f"{k}_x"] = bool(d.get("seen")) and not d.get("err"), bool(d.get("hit")), None, (None if d.get("x") is None else str(d.get("x")))
+                errs = [x for x in str(r.get("err") or "").split(",") if x and x not in ("cam_flip", "cam_step")]
+                errs += [k for k in ("cam_flip", "cam_step") if (lab.get(k) or {}).get("err")]
+                r["err"] = ",".join(errs) or None
         touched.clear()
 
     try:

@@ -8,12 +8,14 @@ own reading, not the cause analysis' verdict (that one weighs the rolls together
 """
 from __future__ import annotations
 
+import logging
 import warnings
 
 import numpy as np
 
 from ..causeanalysis import analyze as ca
 
+log = logging.getLogger("r2r.eqview")
 ROLL_FAMILIES = ("settle", "radius", "sway", "cam_noise", "jig")
 EQ_FAMILIES = ("cam_flip", "cam_step")
 FAMILIES = ROLL_FAMILIES + EQ_FAMILIES
@@ -36,20 +38,22 @@ def seen(roll: dict, cfg: dict) -> dict[str, bool]:
 
 
 def measure(roll: dict, s: dict, cfg: dict) -> dict:
-    """roll = {roll, model, feat (heavy step), analysis (light step), layers ([{layer, odd, v}])} → {family: {seen, hit, v, x}}."""
+    """roll = {roll, model, feat (heavy step), analysis (light step), layers ([{layer, odd, v}])} → {family: {seen, hit, v, x}}.
+    A family whose measurement fails is NOT 'seen and none' (review S7-20 ①): seen false · `err` true · one log line."""
     sn = seen(roll, cfg)
     one = [roll]
     out: dict[str, dict] = {}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         for key, fn in (("settle", ca._settle), ("radius", ca._radius), ("sway", ca._sway), ("cam_noise", ca._cam_noise), ("jig", ca._jig)):
-            r = None
+            r, err = None, False
             if sn[key]:
                 try:
                     r = fn(one, s, cfg)
-                except Exception:  # noqa: BLE001 — one family failing never stops the others (as analyze())
-                    r = None
-            out[key] = {"seen": sn[key], **_read(key, r)}
+                except Exception as e:  # noqa: BLE001 — one family failing never stops the others (as analyze())
+                    err = True
+                    log.warning("L1 %s failed on roll %s: %s", key, roll.get("roll"), f"{type(e).__name__}: {e}"[:200])
+            out[key] = {"seen": sn[key] and not err, "err": err, **_read(key, r)}
     return out
 
 

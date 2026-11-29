@@ -68,3 +68,16 @@ def test_rc8_helpers_keep_their_shape():
     want = {"_bars": 1, "_noise_ratio": 1, "_settle": 3, "_radius": 3, "_sway": 3, "_cam_noise": 3, "_jig": 3, "_cam_reads": 3, "_cam_step": 3}
     got = {k: len(inspect.signature(getattr(ca, k)).parameters) for k in want if hasattr(ca, k)}
     assert got == want, got
+
+
+def test_a_family_that_fails_is_not_seen_and_none(monkeypatch):
+    """Review S7-20 ①: a broken measurement must not read as 'seen, nothing found' (the map's palest colour)."""
+    warnings.simplefilter("ignore")
+
+    def boom(*a, **k):
+        raise ValueError("broken")
+    monkeypatch.setattr(ca, "_jig", boom)
+    f = sy.scene_rolls("X13", size=10, seed=0, n_rolls=1)[0]
+    m = measure({"roll": f["roll"], "model": None, "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]}, S, C)
+    assert m["jig"]["err"] and not m["jig"]["seen"] and not m["jig"]["hit"]
+    assert m["settle"]["seen"] and not m["settle"]["err"]  # (the others go on)
