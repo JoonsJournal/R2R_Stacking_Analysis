@@ -32,7 +32,16 @@ import { closeSplit, engineSplit, splitDraws } from './paritySplit';
 import { dummyNote } from './dummyNote';
 import './oldParts.css';
 
-export function Bar3DBody({ resolved, win, view, opt, setOpt }: BodyProps) {
+/** The 3D window. The old settings first (review S7-7 뒤 — found by a check on a late /api/settings): rc8's Bar3D and the
+ *  colours read them the moment the bar's answer is there — the answer before the settings threw ('분석 설정을 아직 불러오지
+ *  않았습니다') and took the whole frame down. Nothing inside runs before they are ready: said, with a retry, as the others. */
+export function Bar3DBody(p: BodyProps) {
+  const settings = useOldSettings();
+  if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
+  return <Bar3DInner {...p} />;
+}
+
+function Bar3DInner({ resolved, win, view, opt, setOpt }: BodyProps) {
   const settings = useOldSettings();
   const { uid, dataset, detail, r: rBar } = useBarDetail(resolved, win);
   // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)
