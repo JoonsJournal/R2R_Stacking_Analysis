@@ -210,9 +210,9 @@ function Kick() {
   // (6단계: the chosen layer · the pointer's — the window's host in a 2판 window, the old store otherwise — a frame when they change)
   const sel = useBarUI('selectedLayer'), hov = useBarUI('hoverLayer');
   useEffect(() => { invalidate(); }, [sel, hov, invalidate]);
-  useEffect(() => useUI.subscribe((s, p) => {
-    if (s.playLayer !== p.playLayer || s.playing !== p.playing || s.sectionMode !== p.sectionMode || s.layerRange !== p.layerRange) invalidate();
-  }), [invalidate]);
+  const lr = useBarUI('layerRange'), sm = useBarUI('sectionMode'); // (S7-13 §2: the range through the host — the group's)
+  useEffect(() => { invalidate(); }, [lr, sm, invalidate]);
+  useEffect(() => useUI.subscribe((s, p) => { if (s.playLayer !== p.playLayer || s.playing !== p.playing) invalidate(); }), [invalidate]);
   return null;
 }
 
@@ -377,8 +377,8 @@ const CORNER_POS: CamPos[] = ['TL', 'TR', 'BR', 'BL']; // engine corner order l1
 function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, shown, ghost, cams, midPts, onView }: Props & { plan: Pt[][]; h: number }) {
   const L = detail.layers;
   const n = L.layer_idx.length;
-  const layerRange = useUI((s) => s.layerRange);
-  const sectionMode = useUI((s) => s.sectionMode);
+  const layerRange = useBarUI('layerRange'); // (S7-13 §2: the group's range in a 2판 window)
+  const sectionMode = useBarUI('sectionMode');
   const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
   const now = useBarNow();
   const selected = useBarUI('selectedLayer'); // (6단계 걸음 1 나: the first value through the window's host — the group's selection there)
@@ -623,7 +623,7 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   const plan = useMemo(() => planCorners(L, arms, exaggeration, parity), [L, arms, exaggeration, parity]);
   const h = layerPitchMm(L, detail.nominal, zScale);
   const H = stackHeight(L, h);
-  const sectionMode = useUI((s) => s.sectionMode);
+  const sectionMode = useBarUI('sectionMode');
   const preset = useBarUI('preset').name; // (6단계: the window's preset in a 2판 window)
   const persp = useBarUI('perspective') && preset === 'iso'; // front / side / top stay orthographic
   // fit set: every layer's corners (bottom + top of the slab) ∪ the design frame — the same points as fitExaggeration

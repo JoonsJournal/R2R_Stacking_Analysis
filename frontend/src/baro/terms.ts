@@ -447,6 +447,8 @@ registerTerms({
   'baro.cmd.matrix.periodClearOne': '고른 기간을 풀고 모든 때의 롤을 봅니다 — 카드도 함께',
   'baro.cmd.matrix.regionClear': '영역을 놓음',
   'baro.off.noPeriod': '고른 기간이 없습니다',
+  'baro.off.noRange': '고른 층 범위가 없습니다',
+  'baro.cmd.barprof.full': '전체 보기',
   // 걸음 3-2: the filter slice
   'baro.slice.eq': '설비',
   'baro.slice.model': '모델',

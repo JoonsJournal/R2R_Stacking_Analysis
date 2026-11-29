@@ -91,7 +91,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (

@@ -30,6 +30,7 @@ import { BARINDEX_OPTIONS } from './barindexOptions';
 import { BarOverlapBody } from './barOverlapBody';
 import { BarProfBody } from './barProfBody';
 import { BARPROF_OPTIONS } from './barprofOptions';
+import { BARPROF_COMMANDS } from './barprofCommands';
 import { BarLayerBody } from './barLayerBody';
 import { BARLAYER_OPTIONS } from './barlayerOptions';
 import { AnimBody } from './animBody';
@@ -197,7 +198,7 @@ export const KINDS = defineKinds([
     id: 'barprof', term: 'baro.kind.barprof', one: 'baro.kind.barprof.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar',
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
-    options: BARPROF_OPTIONS, /* (6단계 걸음 7) */ min: { w: 420, h: 320 },
+    options: BARPROF_OPTIONS, /* (6단계 걸음 7) */ min: { w: 420, h: 320 }, commands: BARPROF_COMMANDS, // (2-5 — rc8's own menu's lines)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
     Body: BarProfBody,

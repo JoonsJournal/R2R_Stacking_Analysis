@@ -18,7 +18,6 @@ import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 import { datumBandName, shownLayer } from '../../lib/layerName';
 import { useWinHosted, useWinOpt } from '../../lib/winOpt';
 import { useWinView } from '../../lib/winView';
-import { useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
 
 export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP 모두: a 2판 window opens its FP chart window — rc8 its floating one) */ onCam?: (cam: string) => void }) {
@@ -26,7 +25,8 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
   const num = (layer: number) => (hosted ? shownLayer(layer, detail.dummy) : layer); // (review S7-3 §2: a 2판 window says the machine's layer numbers)
   // (6단계 FP 모두: the old store value by value — rc8 took all of it (useUI()), the chosen layer and the setter through the window's host)
   const ui = {
-    coord: useBarUI('coord'), selectedLayer: useBarUI('selectedLayer'), sectionMode: useUI((s) => s.sectionMode), layerRange: useUI((s) => s.layerRange),
+    coord: useBarUI('coord'), selectedLayer: useBarUI('selectedLayer'), sectionMode: useBarUI('sectionMode'), layerRange: useBarUI('layerRange'), // (S7-13 §2: the group's range)
+   
     parity: V.parity, ghost: useBarUI('ghost'), fpMark: V.fpMark, fpJoinAll: V.fpJoinAll, set: useBarSet(), // (6단계 걸음 7: parity · mark · join the window view's — ChartTools' own path)
   };
   const ds = useBarDataset();

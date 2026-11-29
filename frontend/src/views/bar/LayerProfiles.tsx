@@ -26,7 +26,6 @@ import { Lko } from '../../lib/labels';
 import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
 import { datumBandName, shownLayer } from '../../lib/layerName';
 import { useWinHosted } from '../../lib/winOpt';
-import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
 const BAR_H = 22, HEAD = 34, FOOT = 18;
@@ -204,8 +203,9 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   // RC5 2.5 the layer axis' controls: the zoom key + wheel = the 3D range about the mouse, Shift + drag = a range,
   // a drag (when a range is shown) moves it, Home = the whole bar; a click = the layer, a double click = its detail
   const li = L.layer_idx;
-  const secMode = useUI((s) => s.sectionMode), secRange = useUI((s) => s.layerRange);
-  const range3d = useMemo(() => (secMode === 'range' ? rangeOf(li) : null), [secMode, secRange, li]); // eslint-disable-line react-hooks/exhaustive-deps
+  const secMode = useBarUI('sectionMode'), secRange = useBarUI('layerRange'); // (S7-13 §2: the group's range in a 2판 window — the 3D's · FP 차트's)
+  const range3d = useMemo(() => (secMode === 'range' ? rangeOf(li, { sectionMode: secMode, layerRange: secRange }) : null), [secMode, secRange, li]);
+  const setR = (r: [number, number] | null) => setRange3d(li, r, set);
   // RC7 3-7: the same set as the run chart, on a vertical layer axis — [선택] a drag = a layer range (④'s range, the one
   // selection's span), [이동] · [확대·축소]; right click = the menu, Esc = the range goes; Ctrl + wheel = layers (the zoom key)
   const [tool, setTool] = useState<Tool>('select');
@@ -214,30 +214,30 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const menuAt = (u: number, x: number, y: number) => {
     const at = Math.round(u);
     if (range3d) {
-      if (at < range3d[0] || at > range3d[1]) { setRange3d(li, null); return true; } // (a range and a click outside it: let go)
+      if (at < range3d[0] || at > range3d[1]) { setR(null); return true; } // (a range and a click outside it: let go)
       openMenu({ x, y, head: `${num(range3d[0])} ~ ${num(range3d[1])}층`, kind: 'span', name: 'profile', items: [
         { key: 'one', group: 'open', label: '이 층으로', run: () => set({ selectedLayer: nearest(at) }), testid: 'cm-open' },
-        { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setRange3d(li, null), testid: 'cm-full' },
-        { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => setRange3d(li, null), testid: 'cm-clear' }] });
+        { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setR(null), testid: 'cm-full' },
+        { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => setR(null), testid: 'cm-clear' }] });
       return true;
     }
     openMenu({ x, y, head: `${num(at)}층`, kind: 'point', name: 'profile', items: [
       { key: 'one', group: 'open', label: '이 층으로', run: () => set({ selectedLayer: nearest(at) }), testid: 'cm-open' },
-      { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setRange3d(li, null), testid: 'cm-full' }] });
+      { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setR(null), testid: 'cm-full' }] });
     return true;
   };
   const { ref: navRef } = useChartNav({
     axis: 'y', full: [l1, lN], range: range3d, minSpan: 3, name: 'profile',
-    setRange: (r) => setRange3d(li, r ? [Math.round(r[0]), Math.round(r[1])] : null),
+    setRange: (r) => setR(r ? [Math.round(r[0]), Math.round(r[1])] : null),
     unitAt: (_cx, cy) => layerAt(cy - ((box.current?.getBoundingClientRect().top ?? 0) + HEAD)),
     tool, setTool,
     onPoint: (u) => {  // RC8 묶음 B (U-7): with a range chosen, a click outside it chooses nothing; inside, the layer moves and the range stays
       if (range3d && (u < Math.min(range3d[0], range3d[1]) - 0.5 || u > Math.max(range3d[0], range3d[1]) + 0.5)) return;
       set({ selectedLayer: nearest(u) });
     }, onOpen: (u) => set({ selectedLayer: nearest(u) }),
-    onSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]), onOpenSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]),
+    onSpan: (a, b) => setR([Math.round(a), Math.round(b)]), onOpenSpan: (a, b) => setR([Math.round(a), Math.round(b)]),
     onContext: (u, x, y) => menuAt(u, x, y), hasSelection: () => !!range3d || !!now('selSeg'),
-    onClear: () => { const cur = now('selSeg'); if (cur) set(releaseSeg(cur)); else setRange3d(li, null); }, // (a chosen segment first — RC7 묶음 5 · 6단계: the group's, the rest the old store's)
+    onClear: () => { const cur = now('selSeg'); if (cur) set(releaseSeg(cur)); else setR(null); }, // (a chosen segment first — RC7 묶음 5 · 6단계: the group's, the rest the old store's)
     valueAt: (cx) => {  // the column under the mouse and its value there (Shift + wheel zooms that column about it)
       const r = box.current?.getBoundingClientRect(), i = r ? Math.floor((cx - r.left - AXIS_W) / colW) : -1, col = cols[i];
       overCol.current = col?.key ?? null;
@@ -271,7 +271,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
           {([['select', '선택', '끌기 = 층 구간'], ['pan', '이동', '끌기 = 층 방향 이동'], ['zoom', '확대·축소', '끌기 = 그 층들로 확대']] as const).map(([t, l, tip]) => (
             <button key={t} type="button" className={`btn sm${tool === t ? ' primary' : ''}`} aria-pressed={tool === t} data-testid={`profile-tool-${t}`} title={tip} onClick={() => setTool(t)}>{l}</button>))}
         </span>
-        <button type="button" className="btn sm" data-testid="profile-full" title="층 전체 — Home" onClick={() => setRange3d(li, null)}>전체 보기</button>
+        <button type="button" className="btn sm" data-testid="profile-full" title="층 전체 — Home" onClick={() => setR(null)}>전체 보기</button>
         <button type="button" className="btn sm" data-testid="profile-fit" title="칸마다 보이는 층의 값이 값 축의 80 % — Shift + 휠로 바꾼 칸도 자동으로" onClick={() => setVdom({})}>값 맞춤</button>
         <label className="small row" style={{ gap: 4 }}><input type="checkbox" checked={ma} onChange={(e) => setMa(e.target.checked)} /> {win}층 이동평균</label>
         {act && coord === 'both' && (

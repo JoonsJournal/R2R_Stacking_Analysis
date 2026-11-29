@@ -120,7 +120,7 @@ export function FpchartBody({ resolved, opt, setOpt, view, win, tip, look, menu 
   const cam = (opt.cam as string) ?? 'FP1';
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-fpchart-body" data-testid="fpchart-body" data-renders={renders.current} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} ref={box} style={{ position: 'absolute', inset: 0 }}>
+    <div className="baro-fpchart-body" data-testid="fpchart-body" data-renders={renders.current} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} ref={box} style={{ position: 'absolute', inset: 0 }}>
       {detail && (
         <WinOptContext.Provider value={optHost}>
           <WinStoreContext.Provider value={store}>

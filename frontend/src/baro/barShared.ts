@@ -42,6 +42,7 @@ const GROUP_LIVE = { focusCol: 'bar.focusCol', focusCam: 'bar.focusCam', whatIf:
 const WIN_KEYS = ['coord', 'ma', 'offMode', 'preset', 'perspective', 'fpMode', 'fpOff', 'hiddenDash', 'gfx', 'axesMode', 'ghost'] as const;
 type WinKey = (typeof WIN_KEYS)[number];
 const isWin = (k: string): k is WinKey => (WIN_KEYS as readonly string[]).includes(k);
+const FULL_RANGE: [number, number] = [0, 100000]; // (no range — rc8's first value · one array: a stable snapshot)
 const WIN_FIRST: Record<WinKey, () => unknown> = { // (rc8's first values — store.ts — never the old frame's live choice)
   coord: () => initialSetting('coord'), ma: () => 31, offMode: () => initialSetting('off'), preset: () => 'iso', perspective: () => false,
   fpMode: () => initialSetting('fpmode'), fpOff: () => initialSetting('fpoff'), hiddenDash: () => initialSetting('hidden') === '1', gfx: () => 'auto', axesMode: () => 'auto',
@@ -71,6 +72,9 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
         const i = v as unknown as number | null, n = i == null ? null : c.detail.layers.layer_idx[i] ?? null;
         const was = (c.view.get('sel') as Selection | undefined) ?? NO_SEL;
         c.view.set('sel', { ...was, uid: c.uid, layer: n, span: null, from: c.win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
+      } else if (key === 'layerRange') { // (S7-13 §2: the layer range — the group's, as the FP 차트's: one range for the group's windows)
+        c.view.set('layerRange', v ?? null);
+      } else if (key === 'sectionMode') { if (v !== 'range') c.view.set('layerRange', null); // ('range' comes with its layerRange)
       } else if (isWin(key)) {
         c.opts?.set(key, key === 'preset' ? (v as unknown as { name: string }).name : v); // (rc8's preset carries a nonce — the option keeps its name)
       } else if (isLive(key)) {
@@ -94,6 +98,8 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
   const presetOf = (name: string) => { if (presetR.current.name !== name) presetR.current = { name, nonce: presetR.current.nonce + 1 }; return presetR.current; };
   const host = useMemo<BarHost>(() => ({
     get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : key === 'hoverLayer' ? (hoverNow() as never)
+      : key === 'layerRange' ? (((cur.current.view.get('layerRange') as [number, number] | null | undefined) ?? FULL_RANGE) as never)
+      : key === 'sectionMode' ? ((cur.current.view.get('layerRange') ? 'range' : 'full') as never)
       : isLive(key) ? ((cur.current.view.get(GROUP_LIVE[key]) ?? null) as never)
       : isWin(key) ? ((key === 'preset' ? presetOf((opts?.get('preset') as string | undefined) ?? 'iso') : opts?.get(key) ?? winDefault(key)) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
     set, dataset, sub,
@@ -117,7 +123,9 @@ export function useGroupHover(view: BodyProps['view'], uid: string | null): numb
 export type BarPlaceAt = { place: 'factor' | 'cell'; key: string; head: string; value?: string };
 export function useBarMenu(menu: BodyProps['menu'], ref: TargetRef | null | undefined, o: { win?: string; view?: BodyProps['view']; uid?: string | null; name?: (layer: number) => string;
   /** The body's places (② — review S7-10 §1): the element pressed → its place, or null. */ placeOf?: (el: Element) => BarPlaceAt | null;
-  /** 이 요인을 강조 (the waterfall's factor — the group's focus). */ focus?: (key: string) => void } = {}) {
+  /** 이 요인을 강조 (the waterfall's factor — the group's focus). */ focus?: (key: string) => void;
+  /** A body's own window commands (2-5 — rc8's own menu lines as the frame's: one window, one set of handlers) and whether
+   *  each can be done now. */ more?: Record<string, () => boolean | void>; canMore?: (id: string) => boolean } = {}) {
   const atPlace = useRef<BarPlaceAt | null>(null); // (the place of the last place menu — what its lines act on)
   const down = useRef<{ x: number; y: number; moved: boolean; layer: number | null; el: Element | null } | null>(null);
   const at = useRef<number | null>(null); // (the layer of the last place menu — what 이 층을 고름 picks)
@@ -125,7 +133,8 @@ export function useBarMenu(menu: BodyProps['menu'], ref: TargetRef | null | unde
   const m = useRef(menu); m.current = menu;
   const oR = useRef(o); oR.current = o;
   const layerNow = () => { const { view, uid } = oR.current; const p = (view?.get('ptr') as Pointer | undefined) ?? null; return p && uid && p.uid === uid ? p.layer : null; };
-  useWindowHandlers(o.win ?? '', useMemo(() => ({ current: {
+  // (the bar windows' own lines — the same in every Bar window) · the body's own (`more`)
+  const base: Record<string, () => boolean | void> = {
     'baro.layer.pick': () => { const { view, uid, win } = oR.current; if (!view || !uid || at.current == null) return false;
       const was = (view.get('sel') as Selection | undefined) ?? null;
       view.set('sel', { ...(was ?? {}), uid, layer: at.current, span: null, from: win ?? '', at: Date.now(), n: ((was as { n?: number } | null)?.n ?? 0) + 1 } as Selection); },
@@ -134,7 +143,9 @@ export function useBarMenu(menu: BodyProps['menu'], ref: TargetRef | null | unde
     'baro.layer.clear': () => { const { view, uid, win } = oR.current; const was = (view?.get('sel') as Selection | undefined) ?? null;
       if (!view || !was || was.uid !== uid || was.layer == null) return false;
       view.set('sel', { ...was, layer: null, span: null, from: win ?? '', at: Date.now(), n: ((was as { n?: number }).n ?? 0) + 1 } as Selection); },
-  } }), []), (id) => (id === 'baro.layer.clear' ? (() => { const { view, uid } = oR.current; const s = (view?.get('sel') as Selection | undefined) ?? null; return !!s && s.uid === uid && s.layer != null; })() : true));
+  };
+  const baseR = useRef(base); baseR.current = base;
+  useWindowHandlers(o.win ?? '', useMemo(() => ({ get current() { return { ...oR.current.more, ...baseR.current }; } }), []), (id) => (id === 'baro.layer.clear' ? (() => { const { view, uid } = oR.current; const s = (view?.get('sel') as Selection | undefined) ?? null; return !!s && s.uid === uid && s.layer != null; })() : oR.current.canMore?.(id) ?? true));
   return useMemo(() => ({
     onPointerDownCapture: (e: { button: number; clientX: number; clientY: number; target: EventTarget }) => { if (e.button === 2) down.current = { x: e.clientX, y: e.clientY, moved: false, layer: layerNow(), el: e.target instanceof Element ? e.target : null }; },
     onPointerMoveCapture: (e: { clientX: number; clientY: number }) => { const d = down.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > BAR_MENU_DRAG_PX) d.moved = true; },
