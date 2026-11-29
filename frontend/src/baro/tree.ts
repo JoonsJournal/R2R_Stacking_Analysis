@@ -18,13 +18,13 @@ export const BARO_KINDS: Kind[] = [
   { id: 'bar', parent: 'roll', term: 'baro.k.bar', stable: true, positional: false, pick: true },
 ];
 
-type Roll = { roll: string; n_bars: number; n_all: number; worst: string | null; start: string | null; gshare?: number[] | null };
+type Roll = { roll: string; n_bars: number; n_all: number; worst: string | null; start: string | null; end?: string | null; gshare?: number[] | null };
 type RawTree = { equipments: { equip: string; n_bars: number; products: { product: string; n_bars: number; rolls: Roll[] }[] }[]; n_rolls: number };
 type RawBar = { uid: string; label: string; grade: string | null; n_layers: number; status: string; start: string | null };
 
 /** What the explorer shows of a node. */
 /** `ng`: a roll's NG bars — not in `count` (the valid ones), but in its bar list (S4-61). */
-export type NodeInfo = { label: string; full?: string; count?: number; ng?: number; unit?: 'roll' | 'bar' | 'layer'; mark?: string | null; start?: string | null;
+export type NodeInfo = { label: string; full?: string; count?: number; ng?: number; unit?: 'roll' | 'bar' | 'layer'; mark?: string | null; start?: string | null; end?: string | null;
   /** A roll's layer-grade shares [A … E] (the explorer's — 3-나 걸음 2: a folded band of the roll matrix draws them). */
   gshare?: number[] | null };
 type Load = { state: 'loading' } | { state: 'failed'; why: string } | { state: 'ready' }
@@ -137,7 +137,7 @@ export class BaroTree implements TreeView {
           this.info.set(BaroTree.key(pr), { label: p.product, count: p.rolls.length, unit: 'roll' });
           const rs = [...p.rolls].sort((a, b) => naturally(a.roll, b.roll));
           this.setKids(pr, rs.map((x) => ({ root, kind: 'roll', id: `${e.equip}|${p.product}|${x.roll}` })));
-          for (const x of rs) this.info.set(BaroTree.key({ root, kind: 'roll', id: `${e.equip}|${p.product}|${x.roll}` }), { label: x.roll.replace(ROLL_CODE, ''), full: x.roll, count: x.n_bars, ng: Math.max(0, (x.n_all ?? x.n_bars) - x.n_bars), unit: 'bar', mark: x.worst, start: x.start, gshare: x.gshare ?? null });
+          for (const x of rs) this.info.set(BaroTree.key({ root, kind: 'roll', id: `${e.equip}|${p.product}|${x.roll}` }), { label: x.roll.replace(ROLL_CODE, ''), full: x.roll, count: x.n_bars, ng: Math.max(0, (x.n_all ?? x.n_bars) - x.n_bars), unit: 'bar', mark: x.worst, start: x.start, end: x.end ?? x.start, gshare: x.gshare ?? null });
         }
       }
       this.rerank();
@@ -278,10 +278,13 @@ export class BaroTree implements TreeView {
     if (!at) return undefined;
     const [eq, model] = at.id.split('|');
     const keep = (k: string, v: string | undefined) => { const l = fence.only?.[k]; return !l?.length || v === undefined || l.includes(v); };
-    // (걸음 3-5: a roll — a bar: its roll — whose start's date is in the period · dates, both ends in)
+    // (걸음 3-5 · review S7-23 §3: a roll — a bar: its roll — that OVERLAPS the period: its start ≤ the period's end and its
+    //  end ≥ the period's start — the roll matrix (by its bars' times) and the map show the same rolls · an end given as a
+    //  date: the whole day · the same text form both sides ('YYYY-MM-DDTHH:mm:ss'))
     const roll = at.kind === 'roll' ? at : ref.kind === 'bar' ? this.path(ref)?.find((r) => r.kind === 'roll') : undefined;
-    const at0 = roll ? this.describe(roll).start ?? undefined : undefined, to = fence.period?.[1] ?? '';
-    const inPeriod = !fence.period || !roll || !at0 || (at0 >= fence.period[0] && at0 <= (to.length === 10 ? `${to}T23:59:59` : to)); // (an end given as a date: the whole day)
+    const d = roll ? this.describe(roll) : undefined;
+    const at0 = d?.start ?? undefined, at1 = d?.end ?? at0, to = fence.period?.[1] ?? '';
+    const inPeriod = !fence.period || !roll || !at0 || (at0 <= (to.length === 10 ? `${to}T23:59:59` : to) && (at1 ?? at0) >= fence.period[0]);
     return keep('eq', eq) && keep('model', model) && inPeriod;
   }
   between(a: TargetRef, b: TargetRef, fence: Fence): TargetRef[] | undefined {

@@ -16,9 +16,9 @@ const TREE = { n_rolls: 4, equipments: [
 ] };
 afterEach(() => { vi.unstubAllGlobals(); });
 
-async function ready() {
+async function ready(tree: unknown = TREE) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200,
-    json: async () => (url.includes('/q/roots/') ? { state: 'ready' } : url.includes('/explorer?') ? TREE : null) }) as Response));
+    json: async () => (url.includes('/q/roots/') ? { state: 'ready' } : url.includes('/explorer?') ? tree : null) }) as Response));
   const t = new BaroTree('/api', () => 'w1', 1000);
   t.loadOf(t.rootRef('ds1'));
   await vi.waitFor(() => expect(t.loadOf(t.rootRef('ds1')).state).toBe('ready'));
@@ -63,6 +63,15 @@ describe('the fence narrows the tree (걸음 3-1)', () => {
     expect([rolls({ period: ['2026-11-12', '2026-11-15'] }), rolls({ period: ['2026-11-13', '2026-11-14'] }), rolls({ period: ['2026-11-12', '2026-11-20'], only: { eq: ['EQ001'] } })]).toEqual([2, 0, 2]);
     const src = baroSource({ tree: t, root: 'ds1', rootName: 'ds', others: [], filter: '', go: () => {}, fence: { period: ['2026-11-09', '2026-11-12'] } });
     expect([ids(src.children(root)), ids(src.children({ root: 'ds1', kind: 'eq', id: 'EQ001' }))]).toEqual([['EQ001'], ['EQ001|CM03']]);
+  });
+  it('S7-23 §3 the period keeps the rolls that OVERLAP it — begun before and running in · not begun after its end · not ended before its start', async () => {
+    const ends: Record<string, string> = { R1: '2026-11-10T04:00:00', R2: '2026-11-13T06:00:00', R3: '2026-11-15T20:00:00', R4: '2026-11-20T09:00:00' };
+    const withEnds = { ...TREE, equipments: TREE.equipments.map((e) => ({ ...e, products: e.products.map((p) => ({ ...p, rolls: p.rolls.map((r) => ({ ...r, end: ends[r.roll] })) })) })) };
+    const t = await ready(withEnds);
+    const rolls = (f: Parameters<typeof sliceLists>[2]) => sliceLists(t, 'ds1', f)!.rolls;
+    // R2 (11/12 23:00 → 11/13 06:00) runs into 11/13 ~ 11/14; R1 (11/09 → 11/10 04:00) runs into 11/10 10:00-; R3 begins after 11/14
+    expect([rolls({ period: ['2026-11-13', '2026-11-14'] }), rolls({ period: ['2026-11-10T03:00:00', '2026-11-11'] }), rolls({ period: ['2026-11-10T05:00:00', '2026-11-11'] }), rolls({ period: ['2026-11-16', '2026-11-19'] })])
+      .toEqual([1, 1, 0, 0]);
   });
   it('걸음 3-5 the period\'s quick choices count back from the data\'s last day (its first day the floor) · all = none', async () => {
     const L = sliceLists(await ready(), 'ds1', {})!;
