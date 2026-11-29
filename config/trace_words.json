@@ -12,6 +12,7 @@
   "allow": [
     {"path": "frontend/dist/fonts/*-OFL.txt", "text": "github", "why": "글꼴의 라이선스 원문(SIL OFL) — 바깥 글, 고치지 않음"},
     {"path": "frontend/dist/assets/BarView-*.js", "text": "github", "why": "3D 라이브러리(react-use-measure)가 남긴 오류 안내 주소 — 바깥 글"},
+    {"path": "frontend/dist/assets/FpAll-*.js", "text": "github", "around": "github\\.com/react-spring/", "why": "3D 라이브러리(react-use-measure)의 오류 안내 주소 — rc3 에서 새 틀 3D 가 이 조각에 묶임 · 바깥 글 (검토 S7-28)"},
     {"path": "frontend/dist/assets/*.js", "text": "company", "around": "\\.company\\b", "why": "엔진이 내는 만약 분석 결과의 자료 열쇠를 읽는 곳(src/views/bar/CausePanel.tsx 의 rb.<열쇠>) — REVIEW_S1_1 3장 ②: 2단계 2-5 에서 결과의 꼴과 함께 이름을 다시 정함"},
     {"path": "backend/barshape/whatif.py", "text": "company", "around": "\\{\"company\": \\{", "why": "그 자료 열쇠를 만드는 줄 하나(whatif.py:226, 계산 옆 — U-93) — 같은 까닭"}
   ]
