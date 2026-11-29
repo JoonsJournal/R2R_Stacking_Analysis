@@ -105,3 +105,16 @@ def test_the_period_as_times_not_text():
     assert list(target.select(r, frm="2026-11-09T10:00", to="2026-11-20")["roll"]) == ["r1", "r2"]
     assert list(target.select(r, to="2026-11-20T23:30:00")["roll"]) == ["r0", "r1", "r2"]
     assert len(target.select(r, frm="NaN")) == 4 and len(target.select(r, frm="")) == 4
+
+
+def test_a_period_with_a_zone_is_refused_not_shifted():
+    """Review S7-22 ④: the screen sends the wall clock without a zone (lib/brush formatLocal); a zoned value (…Z — a
+    browser's toISOString — or …+09:00) would shift by 9 hours if converted, so it is refused (the route says 422)."""
+    r = pd.DataFrame([{"eq": "E", "product": "M", "roll": "r1", "t0": "2026-11-09 10:00:00", "n_bars": 1, "row_fp": "x"}])
+    assert list(target.select(r, frm="2026-11-09T10:00:00")["roll"]) == ["r1"]  # (formatLocal's form)
+    for bad in ("2026-11-09T01:00:00Z", "2026-11-09T10:00:00+09:00"):
+        try:
+            target.select(r, frm=bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"{bad} not refused")

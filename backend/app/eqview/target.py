@@ -28,14 +28,15 @@ def select(rolls: pd.DataFrame, eqs: list[str] | None = None, models: list[str] 
 
 def _when(x: str | None, end: bool = False) -> pd.Timestamp | None:
     """A period's end: an empty or unreadable one is open (the 11/29 NaN start — not a filter); an end given as a date
-    covers that day."""
+    covers that day. The data's times are the site's wall clock with no zone, and the screen sends the same (lib/brush
+    formatLocal — 'YYYY-MM-DDTHH:mm:ss'); a value WITH a zone (…Z · …+09:00) is refused rather than shifted (review S7-22 ④)."""
     if not x:
         return None
     t = pd.to_datetime(x, errors="coerce")
     if pd.isna(t):
         return None
     if t.tzinfo is not None:
-        t = t.tz_convert(None)
+        raise ValueError(f"period {x!r}: give the site's wall clock without a time zone (YYYY-MM-DDTHH:mm:ss)")
     if end and len(x.strip()) == 10:
         t = t + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1)
     return t
