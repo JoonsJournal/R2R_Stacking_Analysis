@@ -99,7 +99,7 @@ def test_the_target():
 def test_the_period_as_times_not_text():
     """Review S7-20 ③: a roll at the period's very start ('2026-11-09 10:00:00' in the file, '2026-11-09T10:00' from the
     filter) is inside; an end given as a date covers that day; a NaN start (the 11/29 bug) is no filter."""
-    r = pd.DataFrame([{"eq": "E", "product": "M", "roll": f"r{i}", "t0": t, "n_bars": 1, "row_fp": "x"} for i, t in
+    r = pd.DataFrame([{"eq": "E", "product": "M", "roll": f"r{i}", "t0": t, "t1": t, "n_bars": 1, "row_fp": "x"} for i, t in
                       enumerate(["2026-11-09 09:59:00", "2026-11-09 10:00:00", "2026-11-20 23:30:00", "2026-11-21 00:00:00"])])
     assert list(target.select(r, frm="2026-11-09T10:00")["roll"]) == ["r1", "r2", "r3"]
     assert list(target.select(r, frm="2026-11-09T10:00", to="2026-11-20")["roll"]) == ["r1", "r2"]
@@ -118,3 +118,13 @@ def test_a_period_with_a_zone_is_refused_not_shifted():
         except ValueError:
             continue
         raise AssertionError(f"{bad} not refused")
+
+
+def test_the_period_keeps_the_rolls_that_overlap_it():
+    """Review S7-23: a roll begun before the period and running into it is in (as the roll matrix shows its bars there);
+    a roll begun after the period's end, or ended before its start, is out."""
+    r = pd.DataFrame([{"eq": "E", "product": "M", "roll": k, "t0": a, "t1": b, "n_bars": 2, "row_fp": "x"} for k, a, b in [
+        ("into", "2026-11-08 20:00:00", "2026-11-09 12:00:00"), ("inside", "2026-11-10 08:00:00", "2026-11-10 18:00:00"),
+        ("before", "2026-11-07 08:00:00", "2026-11-08 09:00:00"), ("after", "2026-11-21 00:10:00", "2026-11-21 09:00:00"),
+        ("out_of", "2026-11-20 22:00:00", "2026-11-21 04:00:00")]])
+    assert list(target.select(r, frm="2026-11-09T10:00:00", to="2026-11-20")["roll"]) == ["into", "inside", "out_of"]

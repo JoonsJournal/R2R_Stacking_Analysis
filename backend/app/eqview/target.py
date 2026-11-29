@@ -13,15 +13,19 @@ def select(rolls: pd.DataFrame, eqs: list[str] | None = None, models: list[str] 
         r = r[r["eq"].isin(eqs)]
     if models:
         r = r[r["product"].isin(models)]
-    if frm or to:  # (review S7-20 ③: as times, not text — '2026-11-09 10:00:00' against '2026-11-09T10:00' compared as text dropped the boundary)
-        t = pd.to_datetime(r["t0"], errors="coerce")
+    if frm or to:  # (review S7-20 ③: as times, not text · review S7-23: the rolls that OVERLAP the period — a roll is kept when
+        # its start ≤ the period's end and its end ≥ the period's start: the roll matrix (rc8, by its bars' times) shows the
+        # same rolls; a roll's labels stay the whole roll's (the roll is the unit))
+        t0 = pd.to_datetime(r["t0"], errors="coerce")
+        t1 = pd.to_datetime(r["t1"], errors="coerce") if "t1" in r else t0
+        t1 = t1.fillna(t0)
         a = _when(frm)
         b = _when(to, end=True)
-        keep = t.notna()
+        keep = t0.notna()
         if a is not None:
-            keep &= t >= a
+            keep &= t1 >= a
         if b is not None:
-            keep &= t <= b
+            keep &= t0 <= b
         r = r[keep]
     return r
 

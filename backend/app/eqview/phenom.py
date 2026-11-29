@@ -44,13 +44,14 @@ def row_fp(bars: pd.DataFrame) -> str:
 def roll_table(bf: pd.DataFrame) -> pd.DataFrame:
     """The data set's bars → one row per roll: eq · product · roll · t0 · n_bars · row_fp (time order within an equipment)."""
     if bf is None or bf.empty:
-        return pd.DataFrame(columns=["eq", "product", "roll", "t0", "n_bars", "row_fp"])
+        return pd.DataFrame(columns=["eq", "product", "roll", "t0", "t1", "n_bars", "row_fp"])
     b = bf[bf["status"].isin(["valid", "ng"])].copy()
     b["roll_id"] = b["roll_id"].astype(str)
     rows = []
     for (eq, prod, roll), g in b.groupby(["equip_id", "product", "roll_id"], sort=False):
         t0 = str(g["start_time"].min()) if "start_time" in g else ""
-        rows.append({"eq": str(eq), "product": str(prod), "roll": str(roll), "t0": t0, "n_bars": len(g), "row_fp": row_fp(g)})
+        t1 = str(g["start_time"].max()) if "start_time" in g else ""  # (its last bar's time — review S7-23: the period by overlap)
+        rows.append({"eq": str(eq), "product": str(prod), "roll": str(roll), "t0": t0, "t1": t1, "n_bars": len(g), "row_fp": row_fp(g)})
     return pd.DataFrame(rows).sort_values(["eq", "t0", "roll"], ignore_index=True)
 
 
