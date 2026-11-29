@@ -18,7 +18,7 @@ import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText, newId } from '../platform';
-import { moveWindow, openBoard, SHOWN } from '../ws/board';
+import { moveWindow, openBoard, pinWindow, SHOWN } from '../ws/board';
 import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
@@ -172,7 +172,9 @@ export function FrameApp({ def }: { def: AppDef }) {
   const winPlaceLine = (id?: string) => {
     if (!id || !W.w.windows[id]) return [];
     const n = SHOWN[B.layout], i = B.board.slots.indexOf(id), k = B.boards.list.findIndex((x) => x.id === B.board.id);
+    const pinned = W.w.sets[W.w.windows[id].binding?.set ?? '']?.origin.how === 'pin', cur = SNow.current.set; // (걸음 3-4 📌)
     const rows = [
+      ...(pinned || cur ? [{ id: 'win.pin', text: t(pinned ? 'core.cmd.winUnpin' : 'core.cmd.winPin'), run: () => W.act(pinWindow(W.w, { win: id, set: pinned || !cur ? null : { ...cur, id: newId(), origin: { how: 'pin' }, kept: true } })) }] : []),
       ...(n > 1 && i >= 0 ? [{ id: 'win.swapNext', text: t('core.cmd.winSwapNext'), run: () => B.place(id, { slot: (i + 1) % n }) }] : []),
       ...(B.boards.list.length > 1 ? [{ id: 'win.toNextBoard', text: t('core.cmd.winToNextBoard'), run: () => B.place(id, { board: B.boards.list[(k + 1) % B.boards.list.length].id }) }] : []),
     ];

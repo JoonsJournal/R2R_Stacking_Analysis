@@ -9,7 +9,7 @@ import type { MenuAt, WinReport } from '../windows/kind';
 import { Board, BoardTabs, Icon, SayLine, tipAt, WindowBox, type WinState } from '../frame';
 import { resolve, type Resolved, type TargetRef } from '../targets';
 import { t } from '../terms';
-import { closeWindow, SHOWN } from '../ws/board';
+import { closeWindow, pinWindow, SHOWN } from '../ws/board';
 import { view } from '../ws/view';
 import { forOf, optionsOf, setOption, setView, toKept, viewKey, viewOf } from '../windows/options';
 import type { Boards } from './boards';
@@ -40,7 +40,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
   const sideOf = (id: string): string | null => {
     const h = W.w.windows[id];
     if (!h || !h.binding || h.binding.set === 'follow') return null;
-    const all = B.board.slots.filter((x): x is string => !!x && W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow');
+    const all = B.board.slots.filter((x): x is string => !!x && W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow' && W.w.sets[W.w.windows[x]!.binding!.set]?.origin.how !== 'pin'); // (📌 is not 견줌)
     return all.length > 1 ? t('core.win.side', { i: all.indexOf(id) + 1, k: all.length }) : null;
   };
   const speaker = empty && anyWindow ? (shown.find((x) => x && x === W.focused) ?? shown.find(Boolean)) : null;
@@ -78,7 +78,8 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
               lineClear={r && !empty && reports[id]?.lineClear ? { tip: t(reports[id]!.lineClear!.term), run: () => { runHandler(id, reports[id]!.lineClear!.cmd); } } : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
               onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => W.act(closeWindow(view(W.ws.model), { host: W.host, win: id }))} moreOff={t('core.win.moreLater')}
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}
-              under={r && !empty ? def.headLine?.({ win: id, kind: kind.id, units: r.units.map((u) => u.ref), members: set?.members ?? [], root: S.root, fence: set?.fence ?? {}, setFence: S.setFence }) : undefined}>
+              under={r && !empty ? def.headLine?.({ win: id, kind: kind.id, units: r.units.map((u) => u.ref), members: set?.members ?? [], root: S.root, fence: set?.fence ?? {}, setFence: S.setFence,
+                pinned: set?.origin.how === 'pin', unpin: () => W.act(pinWindow(W.w, { win: id, set: null })) }) : undefined}>
               {r && <kind.Body resolved={r} fence={set?.fence ?? {}} setFence={S.setFence} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
                 view={{
                   // step 12 (`keep`): a kept value carries what it was for — another target does not use it

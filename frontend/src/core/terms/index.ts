@@ -229,6 +229,7 @@ registerTerms({
   'core.menu.edit': '편집',
   'core.menu.ownCmd': '이 창에서',
   'core.menu.win': '창',
+  'core.cmd.winPin': '이 창 고정', 'core.cmd.winUnpin': '고정 풀기',
   'core.cmd.pageNext': '다음 것',
   'core.cmd.winMenu': '이 창의 메뉴',
   'core.cmd.pagePrev': '앞의 것',

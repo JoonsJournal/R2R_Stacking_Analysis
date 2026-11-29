@@ -120,3 +120,18 @@ function PeriodList({ L, fence, close }: { L: SliceLists; fence: Fence; close: (
       <label className="baro-slice-item t-body">{t('baro.slice.to')}<input type="date" className="core-input t-body" data-testid="period-to" min={lo} max={hi} value={b} onChange={(e) => setP([a, e.target.value])} /></label>
     </div>, document.body)}</span>;
 }
+
+/** 걸음 3-4 (§5): a pinned window's line — '📌 고정됨 · 설비 2 · 기간 …' (read only — let go to change it) · [풀기]. */
+export function PinLine({ fence, unpin, tight }: { fence: Fence; unpin: () => void; tight?: boolean }) {
+  const parts = [
+    ...(fence.only?.eq?.length ? [t('baro.slice.n', { what: t('baro.slice.eq'), n: fence.only.eq.length })] : []),
+    ...(fence.only?.model?.length ? [t('baro.slice.n', { what: t('baro.slice.model'), n: fence.only.model.length })] : []),
+    ...(fence.period ? [t('baro.slice.periodOn', { a: fence.period[0] ? fence.period[0].slice(5, 10).replace('-', '/') : '…', b: fence.period[1] !== '~' ? fence.period[1].slice(5, 10).replace('-', '/') : '…' })] : []),
+  ];
+  return (
+    <span className="core-chip t-body baro-slice-chip" data-testid="pin-line" data-on={1}>
+      {t('baro.pin.on')}{!tight && ` · ${parts.length ? parts.join(' · ') : t('baro.pin.all')}`}
+      <button type="button" className="core-link t-body" data-cmd="pin.off" style={{ marginLeft: 6 }} onClick={unpin}>{t('baro.pin.off')}</button>
+    </span>
+  );
+}

@@ -1,6 +1,6 @@
 // The process's registration (review S4-4): the only thing this app gives the frame (core/app).
 import { createElement } from 'react';
-import { FilterSlice } from '../FilterSlice';
+import { FilterSlice, PinLine } from '../FilterSlice';
 import { filterCommands } from '../filterCommands';
 
 const RANK: Record<string, number> = { dataset: 0, eq: 1, product: 2, roll: 3, bar: 4 }; // (걸음 3-3: above the window's unit)
@@ -116,7 +116,7 @@ export function baroApp(): AppDef {
     Slice: (p) => createElement(FilterSlice, { ...p, tree }), // (걸음 3-2 — the filter slice: the fence's meaning is baro's)
     // 걸음 3-3 (§3): the slice under a window's head only when the filter narrows its target — what is picked is above its
     // unit (a data set · an equipment · a model); a roll · a bar picked as it is: none (its '밖 n' note only)
-    headLine: (o) => (o.root && fenced(o.fence) && (!o.units.length || o.members.some((m) => RANK[m.kind] < o.units.reduce((n, u) => Math.min(n, RANK[u.kind] ?? 4), 4)))
+    headLine: (o) => o.pinned ? [{ id: 'baro.pin', order: 5, node: (tight: boolean) => createElement(PinLine, { fence: o.fence, unpin: o.unpin, tight }) }] : (o.root && fenced(o.fence) && (!o.units.length || o.members.some((m) => RANK[m.kind] < o.units.reduce((n, u) => Math.min(n, RANK[u.kind] ?? 4), 4)))
       ? [{ id: 'slice', order: 20, node: (tight: boolean) => createElement(FilterSlice, { tree, root: o.root as string, fence: o.fence, setFence: o.setFence, where: 'window', tight }) }] : []),
     filters: FILTERS,
     sorts: SORTS,

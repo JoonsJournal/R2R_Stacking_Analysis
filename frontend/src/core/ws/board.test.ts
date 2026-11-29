@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, placeWindow, renameBoard, setLayout, setRatio, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pinWindow, pickBoard, placeWindow, renameBoard, setLayout, setRatio, slotOf } from './board';
 import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -335,5 +335,23 @@ describe('a window put elsewhere (5단계 차례 8 걸음 3)', () => {
     for (let i = 0; i < 3; i++) f.ws.apply(openWindow(f.w(), { host: H, kind: 'chart', group: 'g1', win: `x${i}`, newBoard: `nb${i}` }).changes);
     expect(f.boards().list.find((x) => x.id === 'b9')!.layout).toBe('four');
     expect(placeWindow(f.w(), { host: H, win: b2, board: 'b9' })).toEqual({ changes: [], full: true });
+  });
+});
+
+describe('걸음 3-4 📌: a window pinned to a kept copy · let go: it follows again', () => {
+  it('pinned: bound to the copy (its fence kept) · the rest of the head as it was · let go: follow · no window: nothing', () => {
+    const f = frame();
+    f.open();
+    const c0 = openBoard(f.w(), { host: H, board: 'bp', kind: 'chart', group: 'gp', sets: [{ id: 'S', origin: { how: 'side' as const }, members: [ref('shelf', 'A')], cur: null, span: null, fence: {}, kept: true, at: 0, by: 'w' }], wins: ['p1'] });
+    f.ws.apply(c0);
+    const copy = { id: 'P', origin: { how: 'pin' as const }, members: [ref('shelf', 'B')], cur: null, span: null, fence: { only: { k: ['x'] } }, kept: true, at: 0, by: 'w' };
+    f.ws.apply(pinWindow(f.w(), { win: 'p1', set: copy }));
+    const w1 = f.w();
+    expect([w1.windows.p1.binding.set, w1.sets.P?.fence, w1.windows.p1.group, w1.windows.p1.kind]).toEqual(['P', { only: { k: ['x'] } }, 'gp', 'chart']);
+    f.ws.apply(pinWindow(f.w(), { win: 'p1', set: null }));
+    expect([f.w().windows.p1.binding.set, 'P' in f.w().sets, pinWindow(f.w(), { win: 'none', set: null })]).toEqual(['follow', false, []]); // (let go: the copy goes)
+    f.ws.apply(pinWindow(f.w(), { win: 'p1', set: { ...copy, id: 'P2' } }));
+    f.ws.apply(closeWindow(f.w(), { host: H, win: 'p1' }));
+    expect('P2' in f.w().sets).toBe(false); // (the window closed: its copy goes)
   });
 });

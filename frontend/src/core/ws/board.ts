@@ -123,6 +123,7 @@ export function closeWindow(w: Workspace, o: { host: string; win: string }): Cha
   const at = slotOf(b, o.win);
   const out: Change[] = [{ key: K.win(o.win), gone: true }, { key: K.winOpt(o.win), gone: true }, { key: K.winView(o.win), gone: true }];
   for (const k of Object.keys(w.windows[o.win]?.own ?? {})) out.push({ key: K.winOwn(o.win, k), gone: true }); // (F2 ②)
+  if (pinOf(w, o.win)) out.push({ key: K.set(pinOf(w, o.win)!), gone: true }); // (걸음 3-4: its pin copy — no one else uses it)
   if (at) {
     const slots = [...at.board.slots];
     slots[at.i] = null;
@@ -288,3 +289,10 @@ export function cloneFrame(w: Workspace, o: { from: string; to: string; newId: (
   out.push(put(o.to, { list, active: b.active }));
   return out;
 }
+
+/** 걸음 3-4 (U-152): a window pinned — bound to a kept copy of the set (its members · current one · fence) · `null`: let go. */
+export function pinWindow(w: Workspace, o: { win: string; set: TargetSet | null }): Change[] {
+  const h = w.windows[o.win]; if (!h) return [];
+  return [...(o.set ? [{ key: K.set(o.set.id), value: o.set }] : pinOf(w, o.win) ? [{ key: K.set(pinOf(w, o.win)!), gone: true as const }] : []), { key: K.win(o.win), value: { kind: h.kind, group: h.group, binding: { set: o.set?.id ?? 'follow', pick: 'all' }, ...(h.link ? { link: h.link } : {}), place: h.place } }];
+}
+const pinOf = (w: Workspace, win: string): string | null => { const s = w.windows[win]?.binding?.set; return s && w.sets[s]?.origin.how === 'pin' ? s : null; };
