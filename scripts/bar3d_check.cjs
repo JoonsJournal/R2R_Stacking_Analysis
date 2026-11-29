@@ -5,6 +5,7 @@
 // the 3D's paper follows (a corner pixel dark ↔ light).
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/bar3d_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars, openDetail } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -23,6 +24,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).click(); await p.waitForTimeout(400); // (a roll: its bars paged one at a time)
+    await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     const body = p.getByTestId('bar3d-body').first();
     const drawn = () => p.waitForFunction(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); return !!c && c.width > 10; }, null, { timeout: 60000 });
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
@@ -51,7 +53,7 @@ const BASE = process.argv[2];
       const W = '.core-win:has([data-testid=bar3d-body])';
       await p.locator(`${W} [data-cmd="opt.bar3d.color"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.bar3d.color.grade"]').last().click(); await p.waitForTimeout(800);
       const grade = await body.getByTestId('legend-grade').count();
-      await row(4, 0).dblclick(); await p.waitForTimeout(600); // (the detail pane — its option tab: the focused window's options)
+      await openDetail(p); // (the detail pane — its option tab: the focused window's options)
       await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
       const auto = p.locator('[data-testid=detail-options] input[data-opt="auto"]').first(); if (await auto.isChecked()) await auto.click(); await p.waitForTimeout(300);
       const f = p.locator('[data-testid=detail-options] input[data-opt="factor"]').first(); await f.fill('50'); await f.press('Enter'); await p.waitForTimeout(800);
@@ -76,7 +78,7 @@ const BASE = process.argv[2];
       await p.mouse.move(5, 5); await p.waitForTimeout(400); const face0 = await pix();
       await pick('preset', 'side'); await p.mouse.move(5, 5); await p.waitForTimeout(1500); const face1 = await pix();
       await pick('parity', 'odd'); await p.waitForTimeout(800); const par = { p: await body.getAttribute('data-parity'), n: Number(await body.getAttribute('data-shown')), all: Number(await body.getAttribute('data-layers')) };
-      await row(4, 0).dblclick(); await p.waitForTimeout(600); await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
+      await openDetail(p); await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
       const fm = p.locator('[data-testid=detail-options] [data-opt="fpMode.none"]').first();
       if (await fm.count()) await fm.click(); else { const sel = p.locator('[data-testid=detail-options] select[data-opt="fpMode"]').first(); if (await sel.count()) await sel.selectOption('none'); }
       await p.waitForTimeout(1000); const drawnNone = await body.getAttribute('data-drawn');

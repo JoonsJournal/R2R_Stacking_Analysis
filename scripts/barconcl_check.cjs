@@ -4,6 +4,7 @@
 // (its NUMBER) → the layer detail window says that very number (it converts to its place itself) · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barconcl_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' && /배$/.test(f.text));
@@ -21,6 +22,7 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).click(); await p.waitForTimeout(300);
+    await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barconcl"]');
     const body = p.getByTestId('barconcl-body').first(); await body.getByTestId('barconcl-list').waitFor({ timeout: 60000 }); await p.waitForTimeout(300);
     const shownOf = () => body.locator('li[data-rule]').evaluateAll((l) => l.map((x) => ({ rule: x.dataset.rule, text: x.querySelector('button')?.textContent, engine: x.dataset.engine === '1', layer: x.querySelector('button')?.dataset.layer ?? null })));
@@ -102,7 +104,7 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
       if (await p2.locator('[data-testid=start]').count()) await p2.click('[data-testid=start] [data-cmd="dialog.close"]');
       if ((await p2.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') await p2.click('[data-cmd="theme"]');
       const r2 = (l, n) => p2.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
-      await r2(2, 0).locator('.core-fold').click(); await p2.waitForTimeout(500); await r2(3, 0).locator('.core-fold').click(); await p2.waitForTimeout(500); await r2(4, 0).click(); await p2.waitForTimeout(300);
+      await r2(2, 0).locator('.core-fold').click(); await p2.waitForTimeout(500); await r2(3, 0).locator('.core-fold').click(); await p2.waitForTimeout(500); await r2(4, 0).click(); await p2.waitForTimeout(300); await rollToBars(p2); /* (걸음 2-4: bars through 넘기기) */
       await p2.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p2.click('.core-ribbon [data-cmd="open.barconcl"]');
       const bd = p2.getByTestId('barconcl-body').first(); await bd.getByTestId('barconcl-list').waitFor({ timeout: 60000 });
       await p2.locator('.core-win:has([data-testid=barconcl-body]) .core-win-head').click();

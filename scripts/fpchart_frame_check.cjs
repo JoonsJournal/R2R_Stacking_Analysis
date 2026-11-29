@@ -5,6 +5,7 @@
 // at least the kind's smallest size (280 × 220) · no 4xx · 5xx asked · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const [BASE, OUT] = process.argv.slice(2);
 const SCENES = [
@@ -30,7 +31,7 @@ const TOOLS = ['opt.fpchart.cam', 'opt.fpchart.value', 'fpchart.full', 'fpchart.
       if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== sc.theme) { await p.click('.core-merged-right [data-cmd="theme"]'); await p.waitForTimeout(300); }
       const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
-      await row(4, 0).click(); await p.click('.core-ribbon-tabs [data-tab="tab.home"]');
+      await row(4, 0).click(); await p.waitForTimeout(300); await rollToBars(p); /* (걸음 2-4: bars through 넘기기) */ await p.click('.core-ribbon-tabs [data-tab="tab.home"]');
       await p.click(`[data-cmd="layout.${sc.n === 4 ? 'four' : sc.n === 2 ? 'two' : 'one'}"]`).catch(() => {});
       await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
       for (let i = 0; i < sc.n; i++) { await p.click('.core-rbtn[data-cmd="open.fpchart"]'); await p.waitForTimeout(500); }

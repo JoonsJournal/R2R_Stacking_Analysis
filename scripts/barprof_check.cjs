@@ -4,6 +4,7 @@
 // host's set: place → number; sending the place would give one less) · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barprof_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars, openDetail } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -20,6 +21,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).click(); await p.waitForTimeout(300);
+    await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barprof"]');
     const body = p.getByTestId('barprof-body').first(); await body.getByTestId('layer-profiles').waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
     const cols = await body.locator('[data-testid^=profile-][data-points]').count();
@@ -36,7 +38,7 @@ const BASE = process.argv[2];
       const n0 = await absNote();
       await p.locator(`${W} [data-cmd="opt.barprof.coord"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.barprof.coord.abs"]').last().click(); await p.waitForTimeout(800);
       const n1 = await absNote();
-      await row(4, 0).dblclick(); await p.waitForTimeout(600); // (the detail pane opens — U-43 — its option tab: the focused window's options)
+      await openDetail(p); // (the detail pane opens — U-43 — its option tab: the focused window's options)
       await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
       const ma = p.locator('[data-testid=detail-options] input[data-opt="ma"]').first(); await ma.fill('51'); await ma.press('Enter'); await p.waitForTimeout(800);
       const maText = ((await body.innerText().catch(() => '')) ?? '').match(/(\d+)층 이동평균/)?.[1];

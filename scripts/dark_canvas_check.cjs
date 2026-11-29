@@ -3,10 +3,11 @@
 // are far less). The picture is decoded in the page (no PNG module): a screenshot → an image → a canvas → its pixels.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/dark_canvas_check.cjs <base url> [kind …]
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 const KINDS = process.argv.slice(3).length ? process.argv.slice(3)
-  : ['fprun', 'fpchart', 'rollmatrix', 'rolldatum', 'rollheat', 'rollanim', 'rolltrend', 'rollchain', 'rollpooled', 'rollmargin', 'rollstats'];
+  : ['fprun', 'rollmatrix', 'rolldatum', 'rollheat', 'rollanim', 'rolltrend', 'rollchain', 'rollpooled', 'rollmargin', 'rollstats', 'fpchart']; // (the FP 차트 last — it takes bars: the first roll's, through 넘기기)
 const LIMIT = 0.03;
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -23,6 +24,9 @@ const LIMIT = 0.03;
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(400); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(300);
     for (const kind of KINDS) {
+      if (kind === 'fpchart') { // (걸음 2-4: bars through 넘기기 — the two rolls let go first: a click inside the picked pair only moves the current one)
+        await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(200);
+        await row(4, 0).click(); await p.waitForTimeout(300); await rollToBars(p); }
       while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(200); }
       const tab = await p.locator(`.core-ribbon-tabs [data-tab]`).evaluateAll((l) => l.map((e) => e.getAttribute('data-tab')));
       let opened = false;

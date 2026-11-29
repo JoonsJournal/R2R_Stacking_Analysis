@@ -4,6 +4,7 @@
 // 3D; the new tab closed — what the first tab has then (said, not judged: the frame's rule for a closed tab's windows).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/bar_tab_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -25,6 +26,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).click(); await p.waitForTimeout(400);
+    await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').click();
     const live = (pg) => pg.waitForFunction(() => { const e = document.querySelector('[data-testid=bar3d-body]'); const c = e?.querySelector('canvas'); return !!c && c.width > 10 && Number(e.getAttribute('data-layers') ?? 0) > 0; }, null, { timeout: 60000 });

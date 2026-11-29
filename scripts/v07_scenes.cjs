@@ -17,6 +17,8 @@ module.exports = async (p, q) => {
   }
   if (kind) {
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    // (7단계 차례 0 걸음 2-4 — U-153: a Bar 분석 kind takes bars; the roll picked goes down through 넘기기 first)
+    if (q.get('pick') === '1' && /^(bar|fpchart$)/.test(kind)) await require('./lib/pickBars.cjs').rollToBars(p);
     if (q.get('ktab')) await p.click(`.core-ribbon-tabs [data-tab="${q.get('ktab')}"]`);
     for (let i = 0; i < n; i++) { await p.click(`.core-rbtn[data-cmd="open.${kind}"]`); await p.waitForTimeout(400); }
     await p.waitForTimeout(2500); // (the windows' answers)

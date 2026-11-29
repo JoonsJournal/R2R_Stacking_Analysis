@@ -5,6 +5,7 @@
 // ±150 µm odd · even over a small wiggle, the engine's G 300 µm · 95 % low end 250 — no data file made.)
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barsplit_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 const UID = 'EQ001|CM03|20261109T113153|Bar2|S1'; // (filled from the tree at run time if it differs)
@@ -32,11 +33,12 @@ const UID = 'EQ001|CM03|20261109T113153|Bar2|S1'; // (filled from the tree at ru
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(800);
     // Bar1 first (no split), then the split bar's roll
     await row(4, 0).click(); await p.waitForTimeout(300);
+    await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.bar3d"]');
     const body = p.getByTestId('bar3d-body').first(); await p.waitForFunction(() => Number(document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-layers') ?? 0) > 0, null, { timeout: 60000 }); await p.waitForTimeout(800);
     const plain = { draws: await body.getAttribute('data-split-draws'), note: await body.getByTestId('split-note').count() };
     check(`a bar without the split (${(await body.getAttribute('data-uid'))?.split('|')[3]} · G ${await body.getAttribute('data-split-g')} · D′ ${await body.getAttribute('data-split-dprime')} µm) → no note`, plain.draws === '0' && plain.note === 0, plain);
-    await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(1500);
+    if ((await row(4, 0).getAttribute('aria-expanded')) !== 'true') { await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(1500); } // (넘기기 opened the roll's row already)
     const bar2 = p.locator('[role=treeitem][aria-level="5"]').nth(1); splitUid = (await bar2.getAttribute('data-key')).split('/bar:')[1];
     await bar2.click(); await p.waitForTimeout(400);
     await p.waitForFunction((u) => document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-uid') === u, splitUid, { timeout: 60000 });

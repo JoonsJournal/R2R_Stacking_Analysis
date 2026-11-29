@@ -12,4 +12,11 @@ async function rollToBars(p, o = {}) {
   if (!o.keep) { while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); } }
   return n;
 }
-module.exports = { rollToBars };
+/** The detail pane opened without touching the pick (보기 › 상세 창) — a double click on the roll's row would make the roll the
+ *  pick again, and the Bar windows take bars. */
+async function openDetail(p) {
+  if (await p.locator('[role=tab][data-tab=option]').count()) return;
+  await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150);
+  await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(500);
+}
+module.exports = { rollToBars, openDetail };
