@@ -40,6 +40,14 @@ const BASE = process.argv[2];
     const l = await menuLine(p, 'bar3d.play'); const inMenu = await l.count();
     await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
     check(`the 3D's menu has 층 재생 (${inMenu})`, inMenu === 1, inMenu);
+    // ── the gesture table ①: ↑ ↓ in the 3D (rc8's LayerControl keys) — the layer in use one up · Shift ten (층 성분 shows it) ──
+    const b3 = await p.getByTestId('bar3d-body').first().boundingBox();
+    await p.mouse.click(b3.x + b3.width * 0.5, b3.y + b3.height * 0.45); await p.waitForTimeout(500); await p.mouse.move(5, 1060);
+    const k0 = Number(await prof.getAttribute('data-layer'));
+    await p.keyboard.press('ArrowUp'); await p.waitForTimeout(400); const k1 = Number(await prof.getAttribute('data-layer'));
+    await p.keyboard.press('Shift+ArrowUp'); await p.waitForTimeout(400); const k2 = Number(await prof.getAttribute('data-layer'));
+    await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); const k3 = Number(await prof.getAttribute('data-layer'));
+    check(`↑ ↓ in the 3D: ${k0} → ↑ ${k1} → Shift+↑ ${k2} → ↓ ${k3}`, k0 > 0 && k1 === k0 + 1 && k2 === k1 + 10 && k3 === k2 - 1, { k0, k1, k2, k3 });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

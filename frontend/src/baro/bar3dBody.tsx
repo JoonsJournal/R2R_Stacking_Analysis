@@ -6,7 +6,7 @@
 import { shownLayer } from '../lib/layerName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { oddArray } from '../lib/parity';
-import { visibleIdx } from '../lib/parityView';
+import { stepVisible, visibleIdx } from '../lib/parityView';
 import type { Parity } from '../lib/visibleValues';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
@@ -70,6 +70,14 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   // (the parity — the group's: rc8's shown layers · the others faint when 홀짝 흐리게 — as BarView did)
   const parity = ((opt.parity as string) ?? 'all') as Parity;
   const vis = useMemo(() => (detail ? visibleIdx(oddArray(detail.layers), parity) : []), [detail, parity]);
+  // (S7 몸짓의 표 ①: rc8's ↑ ↓ — LayerControl, not drawn in a 2판 window — the layer in use one up · down, Shift ten; with the
+  //  window pressed (its body takes the keys — the frame's keys stay the frame's))
+  const layerKeys = (e: React.KeyboardEvent) => {
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !detail) return;
+    e.preventDefault();
+    const to = stepVisible(vis, k >= 0 ? k : null, (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1), detail.layers.layer_idx);
+    if (to != null) host.set?.({ selectedLayer: to });
+  };
   const shownMask = useMemo(() => { if (!detail || parity === 'all') return null; const m = new Array<boolean>(detail.layers.layer_idx.length).fill(false); vis.forEach((i) => { m[i] = true; }); return m; }, [detail, parity, vis]);
   const ghost = !!opt.ghost && parity !== 'all';
   // (the camera lines — rc8's BarView gave them; the first light did not: none were drawn · the middle cameras at this factor)
@@ -103,7 +111,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} tabIndex={-1} onKeyDown={layerKeys} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
