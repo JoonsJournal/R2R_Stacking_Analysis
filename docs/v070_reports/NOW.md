@@ -1,3 +1,8 @@
+**rc3 밤 시험 ① 옛 틀 e2e — 진 그대로 적음(22:42 · S7-24 §2)**: `e2e exit=1 22:40 · 92 failed · 1 flaky · 4 skipped · 391 passed · 392 did not run (40.0 분)` — `~/r2r_v070/rc3_night/e2e_full.log`.
+- **까닭 하나(제품 아님 — 내 작업 폴더)**: 다시 켠 뒤 새로 만든 `~/r2r_v070/e2ewt` 에 git 이 무시하는 설정 파일 일곱이 없었음(`docker/.env` · `config/sites.yaml` · `config/site_columns.json` · `config/site_stats.json` · `docker/tls/` 셋) → ① `seed_mssql.py --e2e-reset` 이 'docker/.env 에 MSSQL_SA_PASSWORD 가 없습니다'로 멈춤(시험 밖의 오류 둘 → 392 가 못 돎) ② e2e 백엔드의 시험 DB 사이트 `test` 에 비밀번호가 없음 → 모든 화면이 `/api/sites/test/ping` 422 를 콘솔 오류로 받아 '페이지 오류 0'을 보는 spec(audit · v070_shell · trend · status …)이 짐. 92 개를 하나씩 본 것은 넷(v070_shell · status · audit · trend — 모두 이 422) · 나머지는 같은 꼴로 읽음.
+- 고침: 일곱을 본 폴더의 것에 **심볼릭 링크**(읽지 않음 · 찍지 않음 · 커밋 없음 — 어젯밤의 /tmp/e2ewt 가 지난 까닭). 흔들림 1(rc8_span U-7 — 다시 돌려 지남)은 FLAKY.md 에.
+- 다음: 지금 도는 2판 검사 → rc3_extra(열하나)를 그대로 끝까지 → 그 뒤 **옛 틀 e2e 880 을 처음부터 다시**(겹치지 않게) → CHECK_rc3 · 점검 요청. 검토자 판정(01:05 쯤)이 e2e 다시 돎보다 앞이면 '내도 됨'을 미룸 — 02:00 ZIP · 태그는 e2e 가 지난 뒤에만.
+
 **점검 요청(22:13): 지도 B 의 가름 조각** `81f7f8ed`(가지 · core 0): `GET /eqview/map?kind=B&ph&piece=split` — 대상의 읽힌 롤로 split · 뽑기의 씨앗 = 그 답의 도장(같은 답 같은 구간) · 지도 A 는 거절(422). 시험 5 지남.
 - **검토 앞 제품 코드 넷(한도)**: e9631bcf · 59dc61db · f8f1ea46 · 81f7f8ed → 검토 전까지 새 제품 코드 없음. 밤 시험(22:00 ~) 도는 중 — 끝나면 server_quiet · CHECK_rc3 · 점검 요청. 그 뒤(빌드): 탐색기 나무의 겹침(패치 `~/r2r_v070/wip/tree_overlap.patch` — 시험 하나 더함 · 아직 안 돌림) · 3-1 의 산 서버 때 · 3-2 ~.
 - U-번호와 부딪치는 줄: 없음.
