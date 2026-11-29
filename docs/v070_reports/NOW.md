@@ -1,3 +1,5 @@
+**rc3 밤 ④ rc8_span U-7 끝(01:41)**: `rc8_span U-7 x10 x2tz exit=0 01:41 · 60 passed (3.2m)` — `--retries 0` · `-g "U-7"` 이 U-7 셋(:32 · :54 · :69)을 고름 → 3 × 10 × 2 = **60 지남 · 0 짐**(흔들렸던 :32 는 seoul 10 · utc 10 모두 지남). FLAKY.md 의 두 번째 줄에 적음(지켜봄). **③ ④ 모두 지남 → 검토자 판정 기다림**. rebuild 혼자 다시 01:41 시작(고친 줄).
+
 **rc3 밤 ③ 옛 틀 e2e 다시 끝(01:37)**: `e2e rerun exit=0 01:37 · 8 skipped 872 passed (31.2m)` — **872 지남 · 짐 0 · 건너뜀 8 · 흔들림 0**(고친 작업 폴더 `~/r2r_v070/e2ewt` @ `f412a33f` · R2R_REQUIRE_DB=1) — 11/28 밤(`4630a693`)과 같은 수. ④ rc8_span U-7 10 × 2 시간대 01:37 시작 → 그 뒤 rebuild 혼자 다시.
 
 **rc3 밤 ② rc3_extra 끝(01:06) — 하나 짐 · 그대로 적음(S7-26 §2)**: `end 01:06 · exit0 10 · not0 1` — 지남 열: dummy3d 4 · dummy_fprun 7 · dummy_layers 4 · dummy_matrix 5 · datumband 8 · camoff 10 · mock_app 6 · ui_tip 10 · field_insecure 7 · bus 7. **짐: `rebuild_check exit=1 ok=0 fail=1`** — `TimeoutError: locator.waitFor: Timeout 15000ms exceeded`.
