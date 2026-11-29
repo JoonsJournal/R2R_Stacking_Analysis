@@ -1,3 +1,10 @@
+**점검 요청(22:44): 격자의 순수한 것 · 나무의 겹침** (가지 · core 0 · 파일 하나짜리 단위 시험만 — S7-24 §4 ①)
+- `0ffec28c` `baro/eqgrid/ramp` · `order` · `types`: 칸의 상태 다섯의 꼴(short = 빗금 + 롤 수 · 회색 칠 아님 · trend 옅게 · 큰 칸만 'k / n') · 눈금은 앱의 것(`colorAt` + `seqStops` — 밝게 · 어둡게) · 정렬(이름 · 나쁜 순 · 롤 수) · 빈 줄 숨김(처음 켬) · 모자란 줄 숨김(옵션) · 찾기. 시험 3.
+- `7a510711` 탐색기 나무의 기간 = 겹치는 롤(S7-23 §3 — 탐색기 길이 이미 보내는 롤의 `end` 를 씀) · 시험 9(+1 — 앞 판에서 짐). 브라우저 · tsc 는 밤 시험 뒤.
+- **검토 앞 제품 코드 넷(한도)**: f8f1ea46 · 81f7f8ed · 0ffec28c · 7a510711.
+- 밤: 2판 검사 도는 중 → rc3_extra → **옛 틀 e2e 880 다시**(고친 작업 폴더) → rc8_span U-7 혼자 10 × 2 시간대(FLAKY 두 번째) — 줄 세워 둠(`~/r2r_v070/rc3_night/after.sh`).
+- U-번호와 부딪치는 줄: 없음.
+
 **rc3 밤 시험 ① 옛 틀 e2e — 진 그대로 적음(22:42 · S7-24 §2)**: `e2e exit=1 22:40 · 92 failed · 1 flaky · 4 skipped · 391 passed · 392 did not run (40.0 분)` — `~/r2r_v070/rc3_night/e2e_full.log`.
 - **까닭 하나(제품 아님 — 내 작업 폴더)**: 다시 켠 뒤 새로 만든 `~/r2r_v070/e2ewt` 에 git 이 무시하는 설정 파일 일곱이 없었음(`docker/.env` · `config/sites.yaml` · `config/site_columns.json` · `config/site_stats.json` · `docker/tls/` 셋) → ① `seed_mssql.py --e2e-reset` 이 'docker/.env 에 MSSQL_SA_PASSWORD 가 없습니다'로 멈춤(시험 밖의 오류 둘 → 392 가 못 돎) ② e2e 백엔드의 시험 DB 사이트 `test` 에 비밀번호가 없음 → 모든 화면이 `/api/sites/test/ping` 422 를 콘솔 오류로 받아 '페이지 오류 0'을 보는 spec(audit · v070_shell · trend · status …)이 짐. 92 개를 하나씩 본 것은 넷(v070_shell · status · audit · trend — 모두 이 422) · 나머지는 같은 꼴로 읽음.
 - 고침: 일곱을 본 폴더의 것에 **심볼릭 링크**(읽지 않음 · 찍지 않음 · 커밋 없음 — 어젯밤의 /tmp/e2ewt 가 지난 까닭). 흔들림 1(rc8_span U-7 — 다시 돌려 지남)은 FLAKY.md 에.
