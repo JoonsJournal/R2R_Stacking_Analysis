@@ -40,8 +40,13 @@ const BASE = process.argv[2];
       await row(4, 0).click(); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
       const cell = p.locator('[data-testid=matrix-body] canvas').first(); await cell.waitFor({ timeout: 60000 }); await p.waitForTimeout(2000);
       const cellLines = async () => { // (the open.other sub-menu opened too — its lines the analyses' openers)
-        const top = await lines(); const oth = p.locator('[data-testid=quick-menu] [data-cmd="open.other"]'); if (await oth.count()) { await oth.first().dispatchEvent('click'); await p.waitForTimeout(500); }
-        const sub = await p.locator('[data-testid=quick-menu] .core-submenu .core-menu-line').evaluateAll((l) => l.map((e) => ({ cmd: e.dataset.cmd, icon: e.querySelector('.core-menu-icon')?.getAttribute('data-icon') ?? null, x: -1 })));
+        // (걸음 2-2: the other analyses one line each — open.in.<tab> · a kind without a tab under open.other; each opened in turn)
+        const top = await lines(); const heads = p.locator('[data-testid=quick-menu] [data-cmd^="open.in."], [data-testid=quick-menu] [data-cmd="open.other"]');
+        const sub = [];
+        for (let i = 0, n = await heads.count(); i < n; i++) {
+          await heads.nth(i).dispatchEvent('click'); await p.waitForTimeout(500);
+          for (const x of await p.locator('[data-testid=quick-menu] .core-submenu .core-menu-line').evaluateAll((l) => l.map((e) => ({ cmd: e.dataset.cmd, icon: e.querySelector('.core-menu-icon')?.getAttribute('data-icon') ?? null, x: -1 })))) if (!sub.some((y) => y.cmd === x.cmd)) sub.push(x);
+        }
         const def = await p.locator('[data-testid=quick-menu] [data-cmd="open.default"]').first().evaluate((e) => ({ icon: e.querySelector('.core-menu-icon')?.getAttribute('data-icon') ?? '', words: e.querySelector('.core-grow')?.textContent ?? '' })).catch(() => null);
         return { top, sub, def }; };
       const cb = await p.locator('[data-testid=matrix-body] canvas').evaluateAll((l) => { const r = l.map((c) => c.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height)[0]; return { x: r.x, y: r.y, width: r.width, height: r.height }; }); // (the cells' canvas — the largest)

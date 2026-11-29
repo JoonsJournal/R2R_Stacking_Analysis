@@ -3,6 +3,7 @@
 // the edge drawn thick is exactly that layer's (number → place → rc8's z[sel]) · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/baroverlap_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -20,6 +21,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).click(); await p.waitForTimeout(300);
+    await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.baroverlap"]');
     const body = p.getByTestId('baroverlap-body').first(); await body.getByTestId('overlap-body').waitFor({ timeout: 60000 }); await p.waitForTimeout(300);
     const ds = await body.getAttribute('data-ds'), edges = await body.getByTestId('overlap-edge').count();

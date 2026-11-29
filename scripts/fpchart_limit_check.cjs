@@ -25,7 +25,12 @@ const BASE = process.argv[2];
     await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400); await row(4, 0).click(); await p.waitForTimeout(400);
     await p.waitForTimeout(2500);
     const rw = (await cmd.getAttribute('data-tip-off')) ?? '';
-    check(`a roll picked: FP 차트 on (${await cmd.getAttribute('aria-disabled')} · "${rw}")`, (await cmd.getAttribute('aria-disabled')) !== 'true', rw);
+    // (7단계 차례 0 — U-142: the FP 차트 takes bars only; a roll goes down through 넘기기 › Bar 분석으로 — its bars, then on)
+    check(`a roll picked: FP 차트 off — "bar 를 고르세요" (${await cmd.getAttribute('aria-disabled')} · "${rw}")`, (await cmd.getAttribute('aria-disabled')) === 'true' && /bar 를 고르세요/.test(rw), rw);
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
+    await p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first().click(); await p.waitForTimeout(2500);
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.waitForTimeout(300);
+    check(`its bars picked through 넘기기: FP 차트 on (${await cmd.getAttribute('aria-disabled')})`, (await cmd.getAttribute('aria-disabled')) !== 'true', await cmd.getAttribute('data-tip-off'));
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 300)}`}`);

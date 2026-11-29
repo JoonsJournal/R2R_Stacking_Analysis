@@ -4,6 +4,7 @@
 // option and result tabs, the [?] dialog, the kind's ribbon tab — listed where Hangul is not inside ⟦ ⟧.
 // Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_words_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -20,7 +21,7 @@ const BASE = process.argv[2];
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
-    await row(4, 0).click(); await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-rbtn[data-cmd="open.fpchart"]');
+    await row(4, 0).click(); await p.waitForTimeout(300); await rollToBars(p); /* (걸음 2-4: the FP 차트 takes bars — the roll's bars through 넘기기) */ await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-rbtn[data-cmd="open.fpchart"]');
     const w = p.locator('[data-testid=fpchart-body]').first();
     await w.locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     const scan = async (where, sel) => {
