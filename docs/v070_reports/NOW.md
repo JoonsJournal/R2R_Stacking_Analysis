@@ -1,3 +1,10 @@
+**점검 요청(21:06): 차례 1 걸음 2 앞 반 — stats · maps · target** (가지 · core 0 · rc8 0 줄)
+- `677e6784` `eqview/stats`: Wilson(손으로 셈한 0/5 · 3/5 · 9/12 와 견줌 — 정규 근사로 바꾸면 셋 다 **짐**) · BH = 엔진의 `barshape.compare._bh` 를 부름(⑪ · NaN 따로) · 롤 단위 다시 뽑기(씨앗 = 답의 도장 — 같은 답 같은 구간).
+- `a12249a1` `eqview/maps` · `target`: 지도 A(설비 × 현상) · B(설비 × 모델 · 현상 하나) · 칸의 상태 다섯(none · pending · short — 값 없음 · 회색 아님 · zero · some — 3 ~ 4 는 trend) · 줄 · 열의 합은 롤을 모아(short 칸의 롤도 — 빼면 **짐**) · 대상 · 열쇠는 서버가(`all` · sha1). 시험 ① ②: gen_synthetic eqview 계획의 참값을 시험 안에서 dict 로 셈.
+- **검토 앞 제품 코드 넷(한도 — U-137)**: 51113c2e · 481f4d43 · 677e6784 · a12249a1 → 검토 전까지 새 제품 코드 없음 · 밤 시험 준비와 문서만. 걸음 2 의 남은 것: 결과의 이름 · 길 `GET /eqview/map` · `set` 도장(낡음 → 다시 물음).
+- 22:00 rc3: 본 가지 HEAD 를 rc3 커밋으로 → `night.sh <commit> ~/r2r_v070/rc3_night`(옛 틀 e2e 전부 · 2판 검사 전부 — e2ewt 는 이제 ~/r2r_v070/e2ewt) → 이어 `rc3_extra.sh ~/r2r_v070/e2ewt /tmp/dist_night …`(열하나) → server_quiet · CHECK_rc3 · 점검 요청.
+- U-번호와 부딪치는 줄: 없음.
+
 **점검 요청(21:04): 차례 1 걸음 1 끝 — gen_synthetic --eqview** `481f4d43`(가지 · 스크립트 + 매니페스트 · core 0): `eqview_plan(seed …)` 순수 · 파일 0(raw CSV 그대로) · 칸 크기 다섯 갈래(빈 칸 · 1 ~ 2 · 3 ~ 4 · 5+ · 30 넘음) · 심은 효과(EQ01 settle +40 %p · M02 radius +30 %p · EQ03|M04 jig +60 %p) · 롤 244 의 참값 → `data/meta/synthetic_manifest.json` 의 `eqview`(+3,848 줄 — 다른 칸 그대로). 시험 4(같은 씨앗 · 칸 크기 · 효과가 참값에 · 매니페스트만 씀) + 옛 생성 시험 4 = 8 지남.
 - **걸음 1 끝**: 3472dc7f · c00ccd6b · 51113c2e · 481f4d43 — core 0 · rc8 0 줄. 검토 앞 제품 코드: 51113c2e · 481f4d43 — 둘. 다음: 걸음 2(stats — Wilson · BH 부터 · 22:00 앞까지) → 22:00 rc3 커밋 · 밤 시험.
 - U-번호와 부딪치는 줄: 없음.
