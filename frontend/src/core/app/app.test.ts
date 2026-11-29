@@ -108,6 +108,14 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     const cf = defineCommands(frameCommands(deps({ def: { ...base, kinds: few, tabs } })));
     expect(menuGroups(cf, c0, ref('box', 'A1'), () => {}, undefined, undefined, few, () => 'a1', tabs)[0].filter((l) => l.id.startsWith('open.') && l.id !== 'open.default' && l.id !== 'open.newBoard').map((l) => l.id)).toEqual(['open.a1', 'open.a2', 'open.b1']);
   });
+  it('review S7-12 §1: a place\'s menu — the lines of that place first (right under the head), then open · 넘기기; a line of another place not listed', () => {
+    const base = testApp();
+    const at = (id: string, menu: 'pick' | 'edit', where: string) => ({ id, term: 'test.win.tiles', scope: 'window' as const, run: () => {}, place: { menu, placeOnly: true, at: [where] } });
+    const c = defineCommands([...frameCommands(deps({ def: base })), at('spot.pick', 'pick', 'spot'), at('spot.copy', 'edit', 'spot'), at('cell.copy', 'edit', 'cell'),
+      { id: 'whole', term: 'test.win.tiles', scope: 'window' as const, run: () => {}, place: { menu: 'other' as const, placeOnly: true, at: ['spot', 'empty'] } }]);
+    const g = menuGroups(c, { ...c0, win: 'w', inWindow: true }, ref('box', 'A1'), () => {}, 'spot');
+    expect([g[0].map((l) => l.id), g.flat().some((l) => l.id === 'cell.copy'), g.slice(1).flat().some((l) => l.id === 'whole')]).toEqual([['spot.pick', 'spot.copy'], false, true]); // (a line also on the empty place: the window's — not lifted)
+  });
   it('걸음 2-3: the lines that carry the pick elsewhere (menu: pass) — one 넘기기 line after the open lines, they under it; an off one is not listed; none on: no line', () => {
     const base = testApp();
     const pass = (id: string, off: string | null) => ({ id, term: 'test.win.tiles', scope: 'app' as const, when: () => off, run: () => {}, place: { menu: 'pass' as const } });

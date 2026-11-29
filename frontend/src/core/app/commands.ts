@@ -213,15 +213,21 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
       if (own.length > 2) { const rest = out.filter((l) => !own.includes(l)); out.length = 0; out.push({ id: 'own', text: t('core.menu.own'), run: () => {}, sub: own }, ...rest); } }
     return out;
   });
+  // (review S7-12 §1: a place's menu — what was pressed first: the lines that act on that place (the pick · edit lines that
+  //  name it — pick this one · let the area go · fold this · copy the value), right under the head; then open → 넘기기 → … They are
+  //  never folded — they are the menu's reason.)
+  const placeGroup: MenuLine[] = [];
+  const own = (y?: Command) => !!y?.place?.placeOnly && !!y.place.at?.includes(place ?? '') && !y.place.at.includes('empty'); // (a line also on the empty place is the window's)
+  if (place) for (const i of [2, 3, 4]) { const mine = groups[i].filter((l) => own(cmds.get(l.id))); if (mine.length) { for (const l of mine) placeGroup.push(l); groups[i] = groups[i].filter((l) => !mine.includes(l)); } }
   // (… then, while it is still over twelve, the pick lines one line ('선택') · then the edit lines ('편집') — what stays at the
   //  top is the target's work: open · the analyses · 넘기기)
-  const total = () => groups.reduce((n, g) => n + g.length, 0) + extra;
+  const total = () => groups.reduce((n, g) => n + g.length, 0) + placeGroup.length + extra;
   for (const [i, id, term] of [[2, 'pick', 'core.menu.pick'], [3, 'edit', 'core.menu.edit']] as const)
     if (total() > MENU_MAX && groups[i].length > 1) groups[i] = [{ id, text: t(term), run: () => {}, sub: groups[i] }];
   // (… and last, the window kind's own commands (값 맞춤 · 그림으로 …) one line '이 창에서' — a window with many of its own)
   if (total() > MENU_MAX) { const mine = groups[4].filter((l) => l.id !== 'own' && !!c.kind && cmds.get(l.id)?.of === c.kind);
     if (mine.length > 1) groups[4] = [{ id: 'ownCmd', text: t('core.menu.ownCmd'), run: () => {}, sub: mine }, ...groups[4].filter((l) => !mine.includes(l))]; }
-  return groups;
+  return placeGroup.length ? [placeGroup, ...groups] : groups;
 }
 /** The most lines a quick menu shows at its top (U-129). */
 export const MENU_MAX = 12;

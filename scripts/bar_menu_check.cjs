@@ -108,8 +108,8 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     if (OUT) await p.screenshot({ path: `${OUT}/S7_0_barmenu_layer_barprof_d1920.png` });
     await p.locator(`${Q} [data-cmd="baro.layer.pick"]`).first().click(); await p.waitForTimeout(700);
     const picked = await pb.getAttribute('data-layer');
-    check(`a layer pressed (${hv}): the place's menu "${lHead}" — 이 층을 고름 · 층 고름 풀기 · pressed: the group's layer ${picked}`,
-      hv != null && new RegExp(`${hv}층`).test(lHead) && lIds.includes('baro.layer.pick') && lIds.some((x) => x.startsWith('baro.layer.clear')) && picked === hv, { hv, lHead, lIds, picked }); // (풀기 on or off — a layer may be picked already by the FP 차트 step above)
+    check(`a layer pressed (${hv}): the place's menu "${lHead}" — 이 층을 고름 · 층 고름 풀기 first (${lIds.slice(0, 2).join(' · ')}) · pressed: the group's layer ${picked}`,
+      hv != null && new RegExp(`${hv}층`).test(lHead) && lIds[0] === 'baro.layer.pick' && (lIds[1] ?? '').startsWith('baro.layer.clear') && picked === hv, { hv, lHead, lIds, picked }); // (풀기 on or off — a layer may be picked already by the FP 차트 step above)
     // (now one is picked: 층 고름 풀기 on — pressed: none)
     await p.mouse.move(ex, ey); await p.waitForTimeout(200); await p.mouse.move(ex + 2, ey + 1); await p.waitForTimeout(400);
     await p.mouse.click(ex + 2, ey + 1, { button: 'right' }); await p.waitForTimeout(500);
@@ -161,10 +161,10 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     const before = await p.getByTestId('barcause-body').first().getAttribute('data-focus').catch(() => null);
     if (fac.ids.includes('baro.factor.focus')) { await p.locator(`${Q} [data-cmd="baro.factor.focus"]`).first().click(); await p.waitForTimeout(600); } else await shut();
     const focused = await p.locator('[data-testid=cause-factor][data-col]').evaluateAll((l) => l.filter((e) => getComputedStyle(e).opacity !== '0').map((e) => e.getAttribute('data-col'))).catch(() => []);
-    check(`a waterfall factor pressed: its menu ("${fac.head}") — 이 요인을 다른 창에서도 봄 · no '새 탭으로' (the place's, not the window's)`, fac.head === facName && fac.ids.includes('baro.factor.focus') && !fac.ids.includes('win.toTab'), { fac, facName, before, focused: focused.length });
+    check(`a waterfall factor pressed: its menu ("${fac.head}") — 이 요인을 다른 창에서도 봄 first (${fac.ids[0]}) · no '새 탭으로' (the place's, not the window's)`, fac.head === facName && fac.ids[0] === 'baro.factor.focus' && !fac.ids.includes('win.toTab'), { fac, facName, before, focused: focused.length });
     const cell = await placeMenu('barindex', 'tbody tr[data-key]');
     const rowWords = ((await cell.el.locator('td').first().textContent()) ?? '').trim();
-    check(`an index row pressed: its menu ("${cell.head}") — 값 복사`, cell.head === rowWords && cell.ids.includes('baro.cell.copy'), cell);
+    check(`an index row pressed: its menu ("${cell.head}") — 값 복사 first (${cell.ids[0]})`, cell.head === rowWords && cell.ids[0] === 'baro.cell.copy', cell);
     await shut();
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
