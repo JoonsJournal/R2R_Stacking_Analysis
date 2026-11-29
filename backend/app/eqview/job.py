@@ -58,8 +58,20 @@ def stamp() -> str:
     return phenom.file_stamp(ck, digest(), csettings())
 
 
+_memo: dict[tuple, object] = {}  # (step 3-1 — S7_차례1_걸음3_걸음0 §1: measured 0.66 s + 0.88 s a question before)
+
+
+def _kept(key: tuple, make):
+    if key not in _memo:
+        if len(_memo) > 64:
+            _memo.clear()
+        _memo[key] = make()
+    return _memo[key]
+
+
 def rolls() -> pd.DataFrame:
-    return phenom.roll_table(store.bf)
+    """The data set's roll table — kept per data set version (store.key)."""
+    return _kept(("rolls", ds_id(), store.key), lambda: phenom.roll_table(store.bf))
 
 
 def _job() -> compjobs.CJob | None:
@@ -71,19 +83,35 @@ def status() -> dict:
     """The data set's whole (the window's a / b comes with its map's answer — step 2): done / total of the rolls in reach
     (each cell's latest CAP), the state, the job."""
     p, st = ds_path(), stamp()
-    r = rolls()
-    kept = phenom.read(p, st) if p is not None else pd.DataFrame()
-    have = {} if kept.empty else dict(zip(kept["roll"].astype(str), kept["row_fp"].astype(str), strict=True))
-    reach = phenom.todo(r, {})
-    fp = dict(zip(r["roll"], r["row_fp"], strict=True)) if not r.empty else {}
-    done = sum(1 for _, _, roll in reach if have.get(roll) == fp.get(roll))
+    done, reach_n, rows_n, failed = _counts(p, st)
     j = _job()
     if j is not None and j.status == "cancelled" and j.why == "stopped":  # (the user's stop — held, said at once)
         _hold.add(ds_id() or "")
     running = j is not None and j.status in ("running", "queued")
-    state = "running" if running else "held" if ds_id() in _hold and done < len(reach) else "done" if done >= len(reach) else "none"
-    failed = 0 if kept.empty or "err" not in kept else int(kept["err"].notna().sum())  # (review S7-20 ①: '셈 못 한 롤 n')
-    return {"state": state, "done": done, "total": len(reach), "rows": len(kept), "failed": failed, "job": j.snapshot() if j is not None else None}
+    state = "running" if running else "held" if ds_id() in _hold and done < reach_n else "done" if done >= reach_n else "none"
+    return {"state": state, "done": done, "total": reach_n, "rows": rows_n, "failed": failed, "job": j.snapshot() if j is not None else None}
+
+
+def _counts(p: Path | None, st: str) -> tuple[int, int, int, int]:
+    """done (rolls in reach with a current row) · in reach · rows · not computed (review S7-20 ①) — kept per data set version,
+    file stamp and moved() (the file is written only between moves · at a job's end)."""
+    def make():
+        r = rolls()
+        kept = phenom.read(p, st) if p is not None else pd.DataFrame()
+        have = {} if kept.empty else dict(zip(kept["roll"].astype(str), kept["row_fp"].astype(str), strict=True))
+        reach = phenom.todo(r, {})
+        fp = dict(zip(r["roll"], r["row_fp"], strict=True)) if not r.empty else {}
+        done = sum(1 for _, _, roll in reach if have.get(roll) == fp.get(roll))
+        failed = 0 if kept.empty or "err" not in kept else int(kept["err"].notna().sum())
+        return done, len(reach), len(kept), failed
+    return _kept(("counts", ds_id(), store.key, st, moved(), _file_mtime(p)), make)
+
+
+def _file_mtime(p: Path | None) -> float:
+    try:
+        return (p / phenom.FILE).stat().st_mtime if p is not None else 0.0
+    except OSError:
+        return 0.0
 
 
 def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list[str] | None, all_: bool) -> None:

@@ -41,3 +41,35 @@ def test_the_set_stamp_moves_by_twenty_or_at_the_end():
     assert job.moved() == 1
     job._wrote(27, end=True)
     assert job.moved() == 2
+
+
+def test_the_roll_table_and_counts_are_kept_until_something_moves(tmp_path, monkeypatch):
+    """Step 3-1: the roll table (0.66 s) and the counts (0.88 s) are made once per data set version · file stamp · moved()
+    · file time — not on every question."""
+    import types
+
+    from app.eqview import phenom
+    rolls, rows = tables()
+    made = {"rolls": 0, "read": 0}
+
+    def fake_table(bf):
+        made["rolls"] += 1
+        return rolls
+
+    def fake_read(p, st):
+        made["read"] += 1
+        return rows
+    monkeypatch.setattr(job, "store", types.SimpleNamespace(key="v1", bf=None))
+    monkeypatch.setattr(job, "ds_id", lambda: "ds")
+    monkeypatch.setattr(phenom, "roll_table", fake_table)
+    monkeypatch.setattr(phenom, "read", fake_read)
+    job._memo.clear()
+    job._moved.update(n=0, at=0)
+    a = job._counts(tmp_path, "S")
+    assert job._counts(tmp_path, "S") == a and made == {"rolls": 1, "read": 1}
+    job._wrote(0, end=True)  # (rows came — the stamp moved)
+    job._counts(tmp_path, "S")
+    assert made == {"rolls": 1, "read": 2}
+    job.store.key = "v2"  # (a new data set version)
+    job._counts(tmp_path, "S")
+    assert made == {"rolls": 2, "read": 3}
