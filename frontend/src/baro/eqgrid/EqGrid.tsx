@@ -23,6 +23,8 @@ type Props = {
   picked?: { cells?: string[]; rows?: string[]; cols?: string[] };
   onPick?: (hit: GridHit, mods: GridMods) => void;
   onDouble?: (hit: GridHit) => void;
+  /** Enter on the cursor's cell (none: as a click). */
+  onEnter?: (hit: GridHit) => void;
   onMenu?: (at: GridMenu, x: number, y: number) => void;
   /** The frame's tooltip (BodyProps.tip). */
   tip?: (lines: string[] | null, x: number, y: number) => void;
@@ -36,7 +38,7 @@ type Props = {
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipLines, label, band, scale }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, scale }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
   const sc = useMemo(() => scale ?? { lo: 0, hi: scaleTop(data, rows, cols), flip: false }, [scale, data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
@@ -200,7 +202,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
           if (e.key.startsWith('Arrow')) { e.preventDefault(); setCursor(step(cursor, e.key, rows.length, cols.length)); return; }
           if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(z * 1.25); return; }
           if (e.key === '-') { e.preventDefault(); zoomTo(z * 0.8); return; }
-          if (e.key === 'Enter' && cursor && onPick) { e.preventDefault(); onPick(hitOf(cursor), mods(e)); return; } // (prevented: not a frame command too)
+          if (e.key === 'Enter' && cursor && (onEnter || onPick)) { e.preventDefault(); if (onEnter) onEnter(hitOf(cursor)); else onPick?.(hitOf(cursor), mods(e)); return; } // (prevented: not a frame command too)
           if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && cursor) {
             e.preventDefault();
             const rr = cv.current?.getBoundingClientRect();

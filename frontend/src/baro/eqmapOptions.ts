@@ -14,6 +14,12 @@ export const EQMAP_OPTIONS: OptionDef[] = [
   { key: 'hideShort', term: T('hideShort'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
 ];
 
+/** 걸음 4-3 (설계 §8 'A 의 칸 Enter → 그 현상으로 지도 B'): the phenomenon a cell was entered on (the detail pane); 현상 지도 B
+ *  carries it (kind.carry) when it opens from this window. The frame opens a kind without options; this is the way. */
+export const PH7 = ['settle', 'radius', 'sway', 'cam_noise', 'jig', 'cam_flip', 'cam_step'];
+export const EQMAP_CARRY: OptionDef = { key: 'colour', term: 'baro.opt.eqmap.carry', scope: 'window', type: 'pick', initial: 'settle', calc: false, onTarget: 'keep', place: { detail: true }, // (the detail pane — set by a cell entered, or by hand)
+  values: PH7.map((id) => ({ id, term: `baro.eqmap.ph.${id}` })) };
+
 /** The window's options → the grid's view (an unknown value → the first). */
 export function viewOf(opt: Record<string, unknown>): View {
   const o = String(opt.order ?? 'name');

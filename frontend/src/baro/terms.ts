@@ -620,6 +620,7 @@ registerTerms({
   'baro.eqmap.band': '현상이 나온 롤',
   'baro.kind.eqmapb': '현상 지도 B', 'baro.kind.eqmapb.one': '설비 × 모델 — 한 현상이 롤 몇 개에서 나왔나(모델을 타나 · 설비를 타나)',
   'baro.kind.eqcompare': '설비 × 모델 비교', 'baro.kind.eqcompare.one': '설비 × 모델의 품질 — 모델 섞임을 뺀 MARGIN · C 이하 · B 이하의 비율(옛 틀 설비 비교와 같은 수)',
+  'baro.opt.eqmap.carry': '지도 B 로 열 현상',
   'baro.opt.eqgrid.colour': '색', 'baro.opt.eqgrid.colour.q.mid': 'MARGIN 가운데(모델 섞임을 뺀 것)', 'baro.opt.eqgrid.colour.q.c': 'C 이하 비율', 'baro.opt.eqgrid.colour.q.b': 'B 이하 비율',
   'baro.eqgrid.tip.none': '이 설비에서 그 모델을 돌리지 않음',
   'baro.eqgrid.tip.qshort': '표본 모자람 — bar {n}개 · 롤 {r}개(15 bar · 2 롤부터 색)',

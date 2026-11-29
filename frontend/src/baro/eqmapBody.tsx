@@ -15,7 +15,7 @@ import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
 import { seq } from './eqgrid/ramp';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion } from './eqview/question';
-import { viewOf } from './eqmapOptions';
+import { PH7, viewOf } from './eqmapOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 
@@ -35,7 +35,7 @@ export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
-export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, look }: BodyProps) {
+export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open }: BodyProps) {
   const root = resolved.units[0]?.ref.root ?? '';
   const q = useMemo<Question | null>(() => (root ? mapQuestion(root, resolved.key, fence, { kind: 'A' }) : null), [root, resolved.key, fence]);
   const r = useResult(win, q, 'grid');
@@ -52,6 +52,8 @@ export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, look }
   const whole = resolved.units.length > 0 && resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset')) ? t('baro.eqmap.line.whole', { n: resolved.units.length }) : null;
   useEffect(() => { report?.({ line: [whole, own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [whole, own, p]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
+  // (걸음 4-3 · 설계 §8: a cell entered → 현상 지도 B of that phenomenon for the same target — one step at a time: A → B → the matrix)
+  const enterB = (ph: string) => { if (!PH7.includes(ph) || !open) return; setOpt('colour', ph); setTimeout(() => open('eqmapb'), 0); };
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
   //  equipment there would shrink the map to it. Ctrl adds · a plain click picks one · the menu on a picked row acts on all)
   const [sel, setSel] = useState<string[]>([]);
@@ -75,7 +77,7 @@ export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, look }
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
         {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
-          onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
+          onDouble={(h) => { if (h.kind === 'cell') enterB(h.col); else if (h.kind === 'row') look(eqRef(h.row)); }} onEnter={(h) => { if (h.kind === 'cell') enterB(h.col); }} />}
       </div>
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
     </div>
