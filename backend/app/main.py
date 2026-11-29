@@ -1491,6 +1491,26 @@ def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: st
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/eqview/quality")
+def eqview_quality(metric: str = Query("mid", pattern="^(c|b|mid)$"), eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"),
+                   to: str | None = None):
+    """7단계 차례 1 걸음 4 (S7_차례1_걸음4_걸음0 §2): the grid's quality colour — rc8 설비 비교's rows (clean bars with a final
+    MARGIN · DB data sets) → equipment × model of the target: C · B or worse, or the model-adjusted MARGIN's middle."""
+    from . import compare
+    from .eqview import quality
+    sp = lambda x: [v for v in x.split(",") if v]  # noqa: E731
+    lv = compare.levels()
+
+    def make():
+        bf = store.bf
+        starts = pd.Series(pd.to_datetime(bf["start_time"]).to_numpy(), index=bf["uid"].to_numpy()) if "start_time" in bf else None
+        return quality.answer(compare.frame(), starts, lv, metric, sp(eqs), sp(models), frm, to, _set_stamps()["eqview.quality"])
+    try:
+        return store.memo(("eqview.quality", metric, eqs, models, frm, to, tuple(lv.values()), store.key), make)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 @data.get("/eqview/phenom/status")
 def l1_status():
     from .eqview import job
@@ -2140,7 +2160,9 @@ def _set_stamps() -> dict[str, str]:
     from .rolltrend.settings import digest
     d = digest()
     from .eqview import job as l1job
-    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}"}  # (7단계 차례 1: L1 rows came — the maps ask again)
+    from . import compare as _cmp
+    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}",  # (7단계 차례 1: L1 rows came — the maps ask again)
+            "eqview.quality": "|".join(str(v) for v in _cmp.levels().values())}  # (걸음 4: rc8's two sample levels — the screen's overrides)
 
 
 app.include_router(qapi.router(_data_stamps, _set_stamps, _BOOT))
