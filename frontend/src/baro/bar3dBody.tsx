@@ -74,7 +74,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   //  window pressed (its body takes the keys — the frame's keys stay the frame's))
   const layerKeys = (e: React.KeyboardEvent) => {
     // (S7-16 §2 ②: rc8's Q · E — a 90° turn about the layer axis (the 조작 대조표: no other window uses them))
-    if (/^[qe]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); useUI.getState().set({ rotate: { step: e.key.toLowerCase() === 'e' ? 1 : -1, nonce: Date.now() } }); return; }
+    if (/^[qe]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); useUI.getState().set({ rotate: { step: e.key.toLowerCase() === 'e' ? 1 : -1, nonce: Date.now(), win } }); return; } // (S7-17 §1: this window's alone)
     if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !detail) return;
     e.preventDefault();
     const to = stepVisible(vis, k >= 0 ? k : null, (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1), detail.layers.layer_idx);
@@ -118,7 +118,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
-          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
+          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} turnFor={win} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)

@@ -41,6 +41,7 @@ interface Props {
   cams?: Cam[]; // camera lines (D2 2.9): the bar's cameras (corners and 5 · 6 camera middle ones)
   midPts?: Partial<Record<CamPos, Pt[]>>; // middle cameras: design-plane point per layer (µm, after exaggeration / OFF mode)
   onView?: (v: ViewState) => void; // the azimuth step, free rotation, front cameras and the camera lines drawn
+  turnFor?: string; // (S7-17 §1: a 2판 window's id — it turns on that window's Q · E alone; the old frame: every request)
 }
 
 /** What the 3D view shows now (D2 2.9): reported when it changes. */
@@ -276,7 +277,7 @@ const CAM_START: [number, number, number] = [30, 24, 34];
 
 /** ⟲ ⟳ / Q E: turns the camera about the bar's vertical axis to the next 90° step (a free angle snaps first), keeping the
  *  target, distance, elevation and zoom; smooth over ROTATE_MS (frames are requested while it turns, no hover). */
-function Rotator({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
+function Rotator({ controls, turnFor }: { controls: React.RefObject<OrbitControlsImpl | null>; turnFor?: string }) {
   const { camera, invalidate } = useThree();
   const anim = useRef<{ t0: number; from: number; delta: number; to: Az } | null>(null);
   // every request, even two in one React render (two quick key presses): a store subscription, not a state value
@@ -284,7 +285,7 @@ function Rotator({ controls }: { controls: React.RefObject<OrbitControlsImpl | n
   useEffect(() => useUI.subscribe((s, p) => {
     const req = s.rotate;
     const ctl = controls.current;
-    if (!req || req === p.rotate || !ctl) return;
+    if (!req || req === p.rotate || !ctl || (req.win !== undefined && req.win !== turnFor)) return;
     const off = camera.position.clone().sub(ctl.target);
     const cur = azOf(nowR('preset').name, [off.x, off.y, off.z]);
     // a press while turning steps on from where that turn is going (two quick ⟳ = 180°)
@@ -294,7 +295,7 @@ function Rotator({ controls }: { controls: React.RefObject<OrbitControlsImpl | n
     anim.current = { t0: performance.now(), from: Math.atan2(off.x, off.z), delta: (delta * Math.PI) / 180, to };
     drag.on = true;
     invalidate();
-  }), [camera, controls, invalidate, nowR]);
+  }), [camera, controls, invalidate, nowR, turnFor]);
   useFrame(() => {
     const a = anim.current, ctl = controls.current;
     if (!a || !ctl) return;
@@ -656,7 +657,7 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
       <OrbitControls key={persp ? 'ctl-p' : 'ctl-o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
       {!props.mini && <Player n={n} vis={props.shown ? props.vis : undefined} />}
-      {!props.mini && <Rotator controls={controls} />}
+      {!props.mini && <Rotator controls={controls} turnFor={props.turnFor} />}
       <DragWatch controls={controls} light={light} onHoverXY={props.onHoverXY} />
       <Kick />
     </Canvas>

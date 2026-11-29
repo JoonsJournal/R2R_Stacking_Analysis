@@ -52,6 +52,16 @@ const BASE = process.argv[2];
     const fr = () => p.getByTestId('bar3d-body').first().getAttribute('data-front');
     const f0 = await fr(); await p.keyboard.press('e'); await p.waitForTimeout(1500); const f1 = await fr(); await p.keyboard.press('q'); await p.waitForTimeout(1500); const f2 = await fr();
     check(`Q · E in the 3D: front ${f0} → E ${f1} → Q ${f2}`, !!f0 && f1 !== f0 && f2 === f0, { f0, f1, f2 });
+    // ── S7-17 §1: two 3D windows — Q · E turn the pressed window alone (rc8 had one 3D; the request now names its window) ──
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').first().click(); await p.waitForTimeout(4000);
+    const bodies = p.getByTestId('bar3d-body'); const n3 = await bodies.count();
+    const frs = async () => { const out = []; for (let i = 0; i < n3; i++) out.push(await bodies.nth(i).getAttribute('data-front')); return out; };
+    const bA = await bodies.nth(0).boundingBox();
+    await p.mouse.click(bA.x + bA.width * 0.5, bA.y + bA.height * 0.45); await p.waitForTimeout(500); await p.mouse.move(5, 1060);
+    const g0 = await frs(); await p.keyboard.press('e'); await p.waitForTimeout(1500); const g1 = await frs(); await p.keyboard.press('q'); await p.waitForTimeout(1500); const g2 = await frs();
+    check(`two 3D windows (${n3}): E in the first turns it alone — first ${g0[0]} → ${g1[0]} · second ${g0[1]} → ${g1[1]} · Q back (${g2.join(' | ')})`,
+      n3 === 2 && !!g0[0] && !!g0[1] && g1[0] !== g0[0] && g1[1] === g0[1] && g2[0] === g0[0] && g2[1] === g0[1], { n3, g0, g1, g2 });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

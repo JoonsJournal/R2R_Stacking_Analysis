@@ -70,7 +70,7 @@ interface UIState {
   parity: Parity; // ③ ④ parity view: that parity's indices and only its layers shown (D2 2.8)
   ghost: boolean; // ④ 3D and profiles: the other parity faint ([나머지 층 흐리게 겹치기])
   az: Az; // ④ 3D azimuth step about the layer axis (D2 2.9): 0 앞면 · 90 오른쪽면 · 180 뒷면 · 270 왼쪽면
-  rotate: { step: 1 | -1; nonce: number } | null; // ⟲ ⟳ / Q E request for the 3D (animated there)
+  rotate: { step: 1 | -1; nonce: number; win?: string } | null; // ⟲ ⟳ / Q E request for the 3D (animated there) — `win`: a 2판 window's alone
   fpMode: CamMode; // camera lines [앞쪽만 | 모두 | 없음]
   fpOff: string; // camera line chips switched off: positions "TL,BR"
   hiddenDash: boolean; // camera line parts hidden behind the layers drawn dashed
