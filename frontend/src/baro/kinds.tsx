@@ -10,6 +10,8 @@ import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
+import { EqmapBody } from './eqmapBody';
+import { EQMAP_OPTIONS } from './eqmapOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
 import { CHAIN_OPTIONS, DIAG_OPTIONS, TREND_OPTIONS } from './order5Options';
@@ -277,5 +279,14 @@ export const KINDS = defineKinds([
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (걸음 15 켬 — rc3 에 듦 (S6-25a · G6): a build given out opens the window; toOld stays for 옛 틀로)
     Body: AnimBody,
+  },
+  // 7단계 차례 1 걸음 3-3 (S7_차례1_걸음0 §8): 현상 지도 A — equipment × phenomenon. Its level row is the stage's `s7.A`
+  // (levels KIND_LEVEL — D · F · E+ · P, equipment 2 or more); a data set picked goes down to its equipment (inside the
+  // fence), a model up to its equipment. Not done (G7): a work build opens it, marked as being made.
+  {
+    id: 'eqmap', term: 'baro.kind.eqmap', one: 'baro.kind.eqmap.one', icon: 'a-matrix',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree' },
+    options: EQMAP_OPTIONS, Body: EqmapBody, min: { w: 480, h: 320 }, map: GRID_MAP,
   },
 ]);

@@ -196,9 +196,15 @@ const UNIT: Record<string, Analysis> = { 'baro-unit-roll': 'roll', 'baro-unit-ba
 /** The rows of the window kinds there are (by their unit — never counted by hand): the kind whose `takes` draws many models
  *  whole on one sheet is the 롤 분석's "many on one sheet" row. */
 export function kindRows(kinds: { id: string; unit?: string; takes: { unit: string; way: string; max?: number } }[]): KindRow[] {
-  return kinds.flatMap((k) => { const of = k.unit ? UNIT[k.unit] : undefined;
+  return kinds.flatMap((k) => {
+    const s7 = KIND_LEVEL[k.id] ? STAGE7.find((r) => r.id === KIND_LEVEL[k.id]) : undefined;
+    if (s7) return [{ ...s7, id: k.id }]; // (7단계: the kind's own row of the stage's table)
+    const of = k.unit ? UNIT[k.unit] : undefined;
     return of === 'bar' ? [barRow(k.id)] : of === 'roll' ? [rollRow(k.id, k.takes.unit === 'product' && k.takes.way === 'one' && (k.takes.max ?? 1) > 1)] : []; });
 }
+
+/** 7단계 차례 1 걸음 3-3: a 7단계 window kind → its row of STAGE7 (§7c — the map A: equipment 2 or more). */
+export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A' };
 
 /** A kind's line at what is picked. */
 export function cellOf(row: KindRow, p: Picked): Seen {

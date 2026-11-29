@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ink } from '../../lib/theme';
 import { wheelZooms } from '../../lib/interaction';
 import { arrange, type View } from './order';
-import { look } from './ramp';
+import { labelOn, look } from './ramp';
 import { cellAt, cellPx, counts, HEAD_H, inRegion, MAX_Z, NAME_W, region, regionLines, scaleTop, step, type At, type Region } from './geom';
 import { cellKey, type Cell, type GridData, type Line } from './types';
 
@@ -79,7 +79,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
           g.restore();
         }
         if (lk.dashed && k >= 6) { g.save(); g.setLineDash([2, 2]); g.strokeStyle = soft; g.strokeRect(x + 0.5, y + 0.5, w - 1, w - 1); g.restore(); }
-        if (lk.label && (lk.hatch ? k >= 14 : true)) { g.fillStyle = text; g.fillText(lk.label, x + w / 2, y + w / 2); }
+        if (lk.label && (lk.hatch ? k >= 14 : true)) { g.fillStyle = lk.hatch ? text : labelOn(lk.fill, text); g.fillText(lk.label, x + w / 2, y + w / 2); }
         if (pc.has(cellKey(r.id, c.id))) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, w - 2); }
       }));
       rows.forEach((r, i) => { if (pr.has(r.id)) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(1, i * k + 1, W - 2, k - 2); } });
@@ -97,7 +97,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       cols.forEach((c, j) => {
         if (k < 9 && j % every !== 0 && !pk.has(c.id)) return;
         t.fillStyle = pk.has(c.id) ? PICK : ink('#5B6470');
-        t.save(); t.translate(j * k + k / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.id, 0, 0); t.restore();
+        t.save(); t.translate(j * k + k / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.label ?? c.id, 0, 0); t.restore();
       });
     }
     const l = prep(left.current, NAME_W, H);
@@ -106,7 +106,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       const every = Math.ceil(9 / k);
       rows.forEach((r, i) => {
         if (k < 9 && i % every !== 0 && !pr.has(r.id)) return;
-        l.fillStyle = pr.has(r.id) ? PICK : text; l.fillText(r.id, 4, i * k + k / 2);
+        l.fillStyle = pr.has(r.id) ? PICK : text; l.fillText(r.label ?? r.id, 4, i * k + k / 2);
       });
     }
     setReady((x) => x + 1);

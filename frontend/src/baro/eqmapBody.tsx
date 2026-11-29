@@ -1,0 +1,94 @@
+// 7단계 차례 1 걸음 3-3 (S7_차례1_걸음0 §5 · §8 · S7_차례1_걸음3_걸음0 §2): 현상 지도 A — equipment × phenomenon, a cell the
+// share of the rolls it came out in (of the rolls it could be seen in). The question is the one place's (eqview/question
+// mapQuestion — the same target · fence give the same question, asked once); the answer is drawn by the grid part as it
+// comes (backend eqview/maps — rows · cols · cells). Above the grid the legend (U-155): what the colour is, a cell, the
+// scale strip, the states, '함께 나온다 ≠ 때문이다' and what the period counts (S7-23 §3 — the rolls overlapping it).
+// The head's line: '계산 a / b' while the data set's L1 job runs (§1-5). Narrowing (3-4) and Enter → map B (걸음 4) follow.
+import { useEffect, useMemo } from 'react';
+import { CellSay } from '../core/frame';
+import { useResult, type Question } from '../core/results';
+import { t } from '../core/terms';
+import type { BodyProps } from '../core/windows/kind';
+import type { TargetRef } from '../core/targets/types';
+import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
+import { seq } from './eqgrid/ramp';
+import type { Cell, GridData, Line } from './eqgrid/types';
+import { mapQuestion } from './eqview/question';
+import { viewOf } from './eqmapOptions';
+import { periodOf } from './period';
+import { periodLine, PERIOD_CLEAR } from './periodLine';
+
+/** The phenomena (the columns — the server's order): their short head and their full name. */
+export const PHENOMENA = ['settle', 'radius', 'sway', 'cam_noise', 'jig', 'cam_flip', 'cam_step', 'other'];
+type Answer = { map: GridData; l1: { done: number; total: number; state: string; capped?: boolean } };
+
+const pct = (v: number | undefined) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
+
+/** The tooltip's lines for a cell (§5: value · rolls · seen · Wilson interval). */
+export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
+  const head = `${row.label ?? row.id} · ${t(`baro.eqmap.ph.${col.id}`)}`;
+  if (!c || c.state === 'none') return [head, t('baro.eqmap.tip.none')];
+  if (c.state === 'pending') return [head, t('baro.eqmap.tip.pending', { n: c.n })];
+  if (c.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: c.seen ?? 0, n: c.n })];
+  return [head, t('baro.eqmap.tip.share', { hit: c.hit ?? 0, seen: c.seen ?? 0, v: pct(c.v) }), t('baro.eqmap.tip.ci', { lo: pct(c.lo), hi: pct(c.hi), n: c.n }),
+    ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
+}
+
+export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, pick, look }: BodyProps) {
+  const root = resolved.units[0]?.ref.root ?? '';
+  const q = useMemo<Question | null>(() => (root ? mapQuestion(root, resolved.key, fence, { kind: 'A' }) : null), [root, resolved.key, fence]);
+  const r = useResult(win, q, 'grid');
+  const ans = (r.cell?.data ?? null) as Answer | null;
+  const data = useMemo<GridData | null>(() => (ans ? {
+    rows: ans.map.rows, cols: ans.map.cols.map((c) => ({ ...c, label: t(`baro.eqmap.head.${c.id}`) })), cells: ans.map.cells,
+  } : null), [ans]);
+  const view = useMemo(() => viewOf(opt), [opt]);
+  // the head: '계산 a / b' while the L1 job runs · the period with its ×
+  const p = periodLine(periodOf(fence));
+  const l1 = ans?.l1;
+  const own = l1 && l1.done < l1.total ? t('baro.eqmap.line.l1', { a: l1.done.toLocaleString(), b: l1.total.toLocaleString() }) : null;
+  useEffect(() => { report?.({ line: [own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [own, p]); // eslint-disable-line react-hooks/exhaustive-deps
+  const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
+  const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
+    if (h.kind === 'col') return; // (a phenomenon is not a target — its column's menu narrows: 3-4)
+    pick(eqRef(h.row), { ctrl: m.ctrl, shift: m.shift });
+  };
+  const onMenu = (at: GridMenu, x: number, y: number) => {
+    const refs = at.rows.map(eqRef);
+    menu({ place: `eqmap.${at.place}`, ref: refs[0] ?? null, refs }, x, y);
+  };
+  const hi = useMemo(() => {
+    let m = 0;
+    if (data) for (const k of Object.keys(data.cells)) { const v = data.cells[k].v; if (v != null && v > m) m = v; }
+    return Math.max(0.1, m);
+  }, [data]);
+  return (
+    <div className="baro-eqmap-body" data-testid="eqmap-body" data-ds={root} data-l1={l1 ? `${l1.done}/${l1.total}` : ''}
+      style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
+      {data && <Legend hi={hi} />}
+      <div style={{ flex: 1, minHeight: 0 }}>
+        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf}
+          onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
+      </div>
+      <CellSay cell={r.cell} start={r.start} leave={r.leave} />
+    </div>
+  );
+}
+
+/** The legend (U-155 — under the head; S7_차례1_걸음0 §5): the colour · a cell · the scale · the states · the two warnings. */
+function Legend({ hi }: { hi: number }) {
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${seq(f * hi, 0, hi)} ${f * 100}%`).join(', ');
+  return (
+    <div className="small baro-eqmap-legend" data-testid="eqmap-legend" data-hi={hi.toFixed(3)} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px' }}>
+      <span>{t('baro.eqmap.legend.colour')}</span>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        0 %<span aria-hidden style={{ display: 'inline-block', width: 96, height: 10, background: `linear-gradient(to right, ${stops})` }} />{pct(hi)}
+      </span>
+      <span className="muted">{t('baro.eqmap.legend.cell')}</span>
+      <span className="muted">{t('baro.eqmap.legend.states')}</span>
+      <span className="muted" title={t('baro.eqmap.legend.help')}>[?]</span>
+      <span className="muted">{t('baro.eqmap.legend.period')}</span>
+      <span className="muted">{t('baro.eqmap.legend.cause')}</span>
+    </div>
+  );
+}

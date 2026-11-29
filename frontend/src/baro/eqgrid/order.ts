@@ -4,7 +4,7 @@
 import { cellKey, type Cell, type GridData, type Line } from './types';
 
 export type Order = 'name' | 'bad' | 'n';
-export type View = { order: Order; hideEmpty: boolean; hideShort: boolean; find: string };
+export type View = { order: Order; hideEmpty: boolean; hideShort: boolean; find: string; keepCols?: boolean }; // (keepCols: the columns in the answer's order — map A's phenomena)
 export const VIEW0: View = { order: 'name', hideEmpty: true, hideShort: false, find: '' };
 
 const valued = (c: Cell | undefined) => !!c && (c.state === 'zero' || c.state === 'some');
@@ -33,5 +33,5 @@ export function arrange(d: GridData, view: View): { rows: Line[]; cols: Line[] }
     if (rows.some(hit)) rows = rows.filter(hit);
     else if (cols.some(hit)) cols = cols.filter(hit);
   }
-  return { rows: sortLines(rows, view.order), cols: sortLines(cols, view.order) };
+  return { rows: sortLines(rows, view.order), cols: view.keepCols ? cols : sortLines(cols, view.order) };
 }

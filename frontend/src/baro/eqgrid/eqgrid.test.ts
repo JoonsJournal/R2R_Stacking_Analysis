@@ -1,7 +1,7 @@
 // 7단계 차례 1 걸음 3-2 — the grid's pure parts (S7_차례1_걸음3_걸음0 §2): the five states' looks (short is hatched with its
 // count — never a grey fill; trend paler; 'k / n' only on a big cell) and the order · hiding · finding of lines.
 import { describe, expect, it } from 'vitest';
-import { look, seq, TREND_ALPHA } from './ramp';
+import { labelOn, look, seq, TREND_ALPHA } from './ramp';
 import { arrange, VIEW0 } from './order';
 import type { GridData } from './types';
 
@@ -17,6 +17,9 @@ describe('the cell looks', () => {
     expect(look({ state: 'some', n: 12, seen: 12, hit: 9, v: 0.75 }, 0, 1, 20).label).toBeNull(); // (a small cell: no words)
     expect(look({ state: 'some', n: 4, seen: 4, hit: 2, v: 0.5, trend: true }, 0, 1, 40).alpha).toBe(TREND_ALPHA);
     expect(seq(0, 0, 1)).not.toBe(seq(1, 0, 1));
+    expect(labelOn('rgb(250,220,180)', 'x')).toBe('#1C1F24'); // (a light fill: dark words)
+    expect(labelOn('rgb(40,20,10)', 'x')).toBe('#E8EBEF');
+    expect(labelOn(null, 'x')).toBe('x');
   });
 });
 
@@ -28,6 +31,8 @@ describe('the lines', () => {
       'EQ02|M2': { state: 'zero', n: 5, seen: 5, hit: 0, v: 0 }, 'EQ04|M2': { state: 'short', n: 2, seen: 2, hit: 0 } },
   };
   it('order by name · bad first · roll count', () => {
+    expect(arrange(d, { ...VIEW0, keepCols: true }).cols.map((c) => c.id)).toEqual(['M2', 'M1']); // (keepCols: the answer's order — map A)
+    expect(arrange(d, VIEW0).cols.map((c) => c.id)).toEqual(['M1', 'M2']);
     expect(arrange(d, VIEW0).rows.map((r) => r.id)).toEqual(['EQ01', 'EQ02', 'EQ04']); // (EQ03 — no cell — hidden at first)
     expect(arrange(d, { ...VIEW0, order: 'bad' }).rows.map((r) => r.id)).toEqual(['EQ01', 'EQ02', 'EQ04']);
     expect(arrange(d, { ...VIEW0, order: 'n' }).rows.map((r) => r.id)).toEqual(['EQ02', 'EQ01', 'EQ04']);

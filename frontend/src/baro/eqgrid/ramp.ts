@@ -24,3 +24,11 @@ export function look(c: Cell | undefined, lo: number, hi: number, px: number): L
   return { fill: seq(v, lo, hi), alpha: c.trend ? TREND_ALPHA : 1, hatch: false, dashed: false,
     label: px >= LABEL_MIN_PX && c.seen != null ? `${c.hit ?? 0} / ${c.seen}` : null };
 }
+
+/** A cell label's ink on its fill (`rgb(r,g,b)` from `seq`): dark on a light fill, light on a dark one — in either theme. */
+export function labelOn(fill: string | null, fallback: string): string {
+  const m = fill ? /rgb\((\d+),(\d+),(\d+)\)/.exec(fill.replace(/\s/g, '')) : null;
+  if (!m) return fallback;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => Number(x) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? '#1C1F24' : '#E8EBEF';
+}
