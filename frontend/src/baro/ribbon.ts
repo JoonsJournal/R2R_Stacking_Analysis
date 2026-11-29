@@ -4,13 +4,14 @@
 // own (windows · boards · explorer · detail pane · theme · 발표 보기) are core's; the FP run chart is the first model
 // window's (`open.fprun`). A chart's tool row (value kinds · layers · zoom — R-23) comes with that window.
 import type { Command } from '../core/commands';
+import { pickedLevel } from './pickedLevel';
 import { sameRef } from '../core/targets/types';
 import { t } from '../core/terms';
 import { createElement } from 'react';
 import { toLegacy, type OldScreen } from './legacy/bridge';
 import { About, Changes } from './panels';
 import type { BaroTree } from './tree';
-import { levelOf, oldRowOff, type OldLevel } from './levels';
+import { oldRowOff, type OldLevel } from './levels';
 import { goBars, goRoll } from './pass';
 
 type P = { tab: string; group: string; big?: boolean };
@@ -111,7 +112,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
     } : {
       badge: 'baro.badge.old',
       // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)
-      when: (cx) => oldRowOff(x.level, levelOf(cx.hit && !cx.members.some((m) => sameRef(m, cx.hit)) ? [cx.hit] : cx.members, tree)),
+      when: (cx) => oldRowOff(x.level, pickedLevel(cx.hit && !cx.members.some((m) => sameRef(m, cx.hit)) ? [cx.hit] : cx.members, tree, cx)),
       run: (cx) => { toLegacy({ tree, screen: x.old, root: cx.root ?? null, members: cx.members, params: x.params, say: (s) => cx.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     }),
   }));

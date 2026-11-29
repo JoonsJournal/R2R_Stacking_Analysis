@@ -2,6 +2,7 @@
 import { createElement } from 'react';
 import { FilterSlice, PinLine } from '../FilterSlice';
 import { filterCommands } from '../filterCommands';
+import { pickedLevel } from '../pickedLevel';
 
 const RANK: Record<string, number> = { dataset: 0, eq: 1, product: 2, roll: 3, bar: 4 }; // (걸음 3-3: above the window's unit)
 import { xlsxActions, xlsxReady } from '../exportJob';
@@ -14,7 +15,7 @@ import { toLegacy } from '../legacy/bridge';
 import { ribbonCommands, TABS as RIBBON_TABS, unfinishedOf } from '../ribbon';
 import { search } from '../search';
 import { KINDS } from '../kinds';
-import { kindGate, kindRows, levelOf, raisedLine } from '../levels';
+import { kindGate, kindRows, raisedLine } from '../levels';
 import { pickedOf } from '../pass';
 import { sameRef } from '../../core/targets/types';
 import { readDatasets, realServer } from '../server';
@@ -158,8 +159,8 @@ export function baroApp(): AppDef {
     // 7단계 차례 0 걸음 2-1: the level table (baro/levels) says over every kind's open line — what is picked is the set, or the
     // row pressed outside it (as the frame's open lines read it)
     // 걸음 2-2: a mixed pick read as its highest kind — said after the menu's head
-    menuHead: (c) => raisedLine(levelOf(pickedOf(c), tree)),
-    gate: (kind, c) => kindGate(LEVEL_ROWS.get(kind), levelOf(c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members, tree)),
+    menuHead: (c) => raisedLine(pickedLevel(pickedOf(c), tree, c)),
+    gate: (kind, c) => kindGate(LEVEL_ROWS.get(kind), pickedLevel(c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members, tree, c)),
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [

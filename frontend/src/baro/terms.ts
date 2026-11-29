@@ -465,6 +465,8 @@ registerTerms({
   'baro.slice.none': '비움',
   'baro.slice.tight': '거름 {e} · {m}',
   'baro.slice.allShort': '전부',
+  'baro.slice.stale': '지난 거르개가 켜져 있습니다',
+  'baro.slice.staleKeep': '그대로 둠',
   'baro.pin.on': '📌 고정됨',
   'baro.pin.all': '전체',
   'baro.pin.off': '풀기',

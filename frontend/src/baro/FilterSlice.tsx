@@ -19,6 +19,10 @@ export function FilterSlice({ tree, root, fence, setFence, where, pickRoot, tigh
   useEffect(() => tree.subscribe(() => setV((x) => x + 1)), [tree]);
   const [open, setOpen] = useState<SliceKey | 'period' | null>(null);
   const L = sliceLists(tree, root, fence);
+  // (S7-15 §2: the filter is kept in the workspace — opened with one on, the explorer's slice says so once, until let go or kept)
+  const [stale, setStale] = useState<boolean | null>(null);
+  const ready = !!L, onNow = !!fence.period || KEYS.some((k) => (fence.only?.[k]?.length ?? 0) > 0);
+  useEffect(() => { if (ready && stale === null) setStale(where === 'explorer' && onNow); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!L) return null;
   const on = (k: SliceKey) => (fence.only?.[k]?.length ?? 0) > 0;
   const any = KEYS.some(on) || !!fence.period;
@@ -51,6 +55,8 @@ export function FilterSlice({ tree, root, fence, setFence, where, pickRoot, tigh
       </span>
       <span className="t-label baro-slice-n" data-testid="slice-count" data-rolls={L.rolls} data-bars={L.bars}>{t('baro.slice.count', { r: L.rolls, b: L.bars.toLocaleString() })}</span>
       {any && <button type="button" className="core-link t-body" data-cmd="slice.clearAll" onClick={() => setFence({})}>{t('baro.slice.clearAll')}</button>}
+      {stale && any && <span className="t-label baro-slice-stale" data-testid="slice-stale">{t('baro.slice.stale')}
+        <button type="button" className="core-link t-body" data-cmd="slice.staleKeep" onClick={() => setStale(false)}>{t('baro.slice.staleKeep')}</button></span>}
       {any && where === 'explorer' && pickRoot && <button type="button" className="core-link t-body" data-cmd="slice.pickAll" onClick={pickRoot}>{t('baro.slice.pickAll')}</button>}
     </div>
   );

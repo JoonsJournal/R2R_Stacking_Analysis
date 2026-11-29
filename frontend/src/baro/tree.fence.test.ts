@@ -6,6 +6,7 @@ import { BaroTree, fenced } from './tree';
 import { baroSource } from './explorer';
 import { lastDays, sliceLists, withOnly } from './sliceLists';
 import { filterCommands } from './filterCommands';
+import { pickedLevel } from './pickedLevel';
 
 const DAY: Record<string, string> = { R1: '2026-11-09T10:00:00', R2: '2026-11-12T23:00:00', R3: '2026-11-15T08:00:00', R4: '2026-11-20T01:00:00' };
 const roll = (r: string) => ({ roll: r, n_bars: 3, n_all: 3, worst: 'B', start: DAY[r] });
@@ -75,5 +76,11 @@ describe('the fence narrows the tree (걸음 3-1)', () => {
     run('baro.filter.period', { members: [r('EQ001|CM03|R1'), r('EQ001|CM05|R3')], hit: r('EQ002|CM05|R4') });
     run('baro.filter.eq', { members: [{ root: 'ds1', kind: 'eq', id: 'EQ002' }] });
     expect(got).toEqual([{ only: { model: ['CM03'] }, period: ['2026-11-09', '2026-11-15'] }, { only: { model: ['CM03'] }, period: ['2026-11-20', '2026-11-20'] }, { only: { model: ['CM03'], eq: ['EQ002'] } }]);
+  });
+  it('걸음 3-6 pickedLevel: nothing picked — no filter D · filtered F with the counts inside · one equipment E1 · one × one model EP (S7-12 물음 4)', async () => {
+    const t = await ready(), lv = (fence: Parameters<typeof pickedLevel>[2]['fence']) => { const p = pickedLevel([], t, { fence, root: 'ds1' }); return `${p.level} ${p.n.eq}·${p.n.model}·${p.n.ep}·${p.n.roll}`; };
+    expect([lv({}), lv({ only: { model: ['CM05'] } }), lv({ only: { eq: ['EQ001'] } }), lv({ only: { eq: ['EQ001'], model: ['CM03'] } }), lv({ period: ['2026-11-19', '2026-11-21'] })])
+      .toEqual(['D 0·0·0·0', 'F 2·1·2·2', 'E1 1·2·2·3', 'EP 1·1·1·2', 'EP 1·1·1·1']);
+    expect(pickedLevel([{ root: 'ds1', kind: 'roll', id: 'EQ001|CM03|R1' }], t, { fence: { only: { eq: ['EQ002'] } }, root: 'ds1' }).level).toBe('R1'); // (a pick: its own level)
   });
 });

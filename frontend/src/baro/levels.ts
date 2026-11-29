@@ -50,8 +50,10 @@ const distinct = (xs: (string | null)[]): number => new Set(xs.filter((x): x is 
  *  `filtered`: the explorer's filter is on (the data set's row = the filtered ones — level F; its counts, when known). */
 export function levelOf(hits: TargetRef[], tree: LevelTree | null = null, o: { filtered?: boolean | Partial<Counts> } = {}): Picked {
   const known = hits.filter((h) => rankOf(h.kind) >= 0);
-  const whole: Level = o.filtered ? 'F' : 'D';
   const wholeN: Counts = typeof o.filtered === 'object' ? { ...ZERO, ...o.filtered } : ZERO;
+  // (S7-12 §3 물음 4 — U-143: filtered down to one equipment → read as E1 · one equipment × one model → EP; what is picked
+  //  stays, the filter is the target's range)
+  const whole: Level = !o.filtered ? 'D' : wholeN.eq === 1 ? (wholeN.ep === 1 ? 'EP' : 'E1') : 'F';
   if (!known.length) return { level: whole, raised: false, to: null, empty: true, mixed: false, n: wholeN, unknown: 0 };
   const top = ORDER[known.reduce((m, h) => Math.min(m, rankOf(h.kind)), ORDER.length - 1)];
   // (a mixed pick only: each one read as the highest kind picked — a bar → its roll · a roll → its model; once, no higher)

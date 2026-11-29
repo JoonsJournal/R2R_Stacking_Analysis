@@ -4,10 +4,11 @@
 // ribbon's 넘기기 group, a quick menu's 넘기기 ▸, and (걸음 2-4) the button of a Bar window that meets a roll. Named by where
 // they go, no arrows (review S7-2 §3 4).
 import type { CmdCtx, Command, Off } from '../core/commands/types';
+import { pickedLevel } from './pickedLevel';
 import type { TreeView } from '../core/targets/tree';
 import { sameRef, type TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
-import { levelOf, oldRowOff } from './levels';
+import { oldRowOff } from './levels';
 
 /** A Bar window pages a hundred bars at most (the kinds' `pageMax`). */
 export const BARS_MAX = 100;
@@ -27,7 +28,7 @@ const ensure = (c: CmdCtx, unitOf: (kind: string) => string | undefined, unit: s
  *  wait for a read (found by the checks: the ribbon is not drawn again when the tree has read — it stayed '불러오는 중').
  *  Pressed before they are read: the roll's row is opened, they are asked for, and picked when they come. */
 export function goBars(tree: PassTree, unitOf: (kind: string) => string | undefined): Part {
-  const at = (c: CmdCtx) => { const refs = pickedOf(c), p = levelOf(refs, tree);
+  const at = (c: CmdCtx) => { const refs = pickedOf(c), p = pickedLevel(refs, tree, c);
     const roll = !p.empty && !p.mixed && p.level === 'R1' ? refs.find((r) => r.kind === 'roll') ?? null : null;
     const bars = roll ? tree.children(roll, {}) : undefined, d = roll ? tree.describe?.(roll) : undefined;
     const n = bars ? bars.length : d?.count != null ? d.count + (d.ng ?? 0) : null;
@@ -63,8 +64,8 @@ export function goBars(tree: PassTree, unitOf: (kind: string) => string | undefi
 /** Back up: bars → their rolls (the roll they came from, when they are one roll's). At a roll level already: on (the
  *  first roll window when none is there); above it: off by the level table, as before. */
 export function goRoll(tree: PassTree, unitOf: (kind: string) => string | undefined): Part {
-  const bars = (c: CmdCtx) => { const refs = pickedOf(c), p = levelOf(refs, tree); return !p.empty && !p.raised && p.level === 'B' ? refs.filter((r) => r.kind === 'bar') : null; };
-  const off = (c: CmdCtx): Off | null => (bars(c) ? null : oldRowOff({ of: 'roll', pass: true }, levelOf(pickedOf(c), tree)));
+  const bars = (c: CmdCtx) => { const refs = pickedOf(c), p = pickedLevel(refs, tree, c); return !p.empty && !p.raised && p.level === 'B' ? refs.filter((r) => r.kind === 'bar') : null; };
+  const off = (c: CmdCtx): Off | null => (bars(c) ? null : oldRowOff({ of: 'roll', pass: true }, pickedLevel(pickedOf(c), tree, c)));
   return {
     when: off,
     hide: (c) => !bars(c), // (a quick menu: only where it goes back up)

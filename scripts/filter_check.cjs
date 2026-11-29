@@ -84,6 +84,24 @@ const BASE = process.argv[2], OUT = process.argv[3];
     check(`기간 2주 → ${per} (own ${from}|${last}) · '${(await chip('period').innerText()).trim()}' · 롤 ${cP.r} (own ${ownP})`, per === `${from}|${last}` && cP.r === ownP, { per, cP, ownP });
     await slice.locator('[data-cmd="slice.clear.period"]').click(); await p.waitForTimeout(400);
     check(`기간 ✕ → '${(await chip('period').innerText()).trim()}' · 롤 ${(await count()).r}`, /기간 전부/.test(await chip('period').innerText()) && (await count()).r === all0.r, {});
+    // ── 걸음 3-6: the data set picked — unfiltered a roll window is off · filtered to one equipment of one model (EP): on ──
+    const oneEq = api.tree.equipments.find((e) => e.products.length === 1).equip;
+    const fprunOff = async () => { await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200); return p.locator('.core-ribbon [data-cmd="open.fprun"]').first().getAttribute('aria-disabled'); };
+    await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
+    const off0 = await fprunOff();
+    await chip('eq').locator('.baro-slice-open').click(); await p.waitForTimeout(300);
+    await p.locator(`[data-testid=slice-list-eq] [data-item="${oneEq}"] input`).check(); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+    const off1 = await fprunOff();
+    check(`the data set picked: FP 연속 차트 off unfiltered (${off0}) · filtered to ${oneEq} (one model — EP) on (${off1})`, off0 === 'true' && off1 == null, { off0, off1 });
+    // ── S7-15 §2: opened again with the filter on — the slice says so once · 그대로 둠 hides it ──
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    const s2 = p.getByTestId('slice-explorer'); await s2.waitFor({ timeout: 30000 }); await p.waitForTimeout(800);
+    const st0 = await s2.getByTestId('slice-stale').count();
+    await s2.locator('[data-cmd="slice.staleKeep"]').click().catch(() => {}); await p.waitForTimeout(300);
+    const st1 = await s2.getByTestId('slice-stale').count();
+    check(`opened again with the filter on: '지난 거르개가 켜져 있습니다' (${st0}) · 그대로 둠 → gone (${st1}) · the filter kept ('${(await s2.locator('[data-slice=eq]').innerText()).trim()}')`, st0 === 1 && st1 === 0 && /설비 1/.test(await s2.locator('[data-slice=eq]').innerText()), { st0, st1 });
+    await s2.locator('[data-cmd="slice.clearAll"]').click(); await p.waitForTimeout(400);
     // ── another data set: the filter goes (its ids are that data set's) · back again ──
     if (api.others.length) {
       await chip('eq').locator('.baro-slice-open').click(); await p.waitForTimeout(300);

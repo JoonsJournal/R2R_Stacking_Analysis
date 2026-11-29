@@ -5,6 +5,7 @@
 .baro-slice-chip[data-on="0"] { opacity: .7; border-style: dashed; }
 .baro-slice-open { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .baro-slice-n { color: var(--text-3); }
+.baro-slice-stale { flex-basis: 100%; color: var(--warn, var(--text-2)); } /* (S7-15 §2: one line of its own) */
 .baro-slice-pop { position: fixed; z-index: 1000; width: 240px; max-height: 340px; display: flex; flex-direction: column; gap: 6px;
   padding: 8px; background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; box-shadow: var(--shadow-pop, 0 8px 24px rgba(0,0,0,.35)); }
 .baro-slice-items { overflow: auto; display: flex; flex-direction: column; min-height: 0; }
