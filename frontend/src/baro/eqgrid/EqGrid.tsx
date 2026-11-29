@@ -178,6 +178,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       <div ref={body} tabIndex={0} role="grid" aria-label={label} aria-rowcount={rows.length} aria-colcount={cols.length}
         style={{ overflow: shown ? 'auto' : 'hidden', outline: 'none' }}
         onScroll={(e) => setScroll({ x: e.currentTarget.scrollLeft, y: e.currentTarget.scrollTop })}
+        onContextMenu={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onMenu?.({ place: 'empty', rows: [], cols: [] }, e.clientX, e.clientY); }} // (outside the cells: the window's empty place — 📌 · its options)
         onKeyDown={(e) => {
           if (e.key.startsWith('Arrow')) { e.preventDefault(); setCursor(step(cursor, e.key, rows.length, cols.length)); return; }
           if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(z * 1.25); return; }
