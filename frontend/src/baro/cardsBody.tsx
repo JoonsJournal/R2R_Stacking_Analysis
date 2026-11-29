@@ -4,6 +4,7 @@
 // and the frame's store asks them (once for windows that ask the same); their waiting · failing are the frame's words.
 // A model picked = no roll chosen (rc8: the rolls shown); rolls or bars picked = those rolls.
 import { useEffect, useMemo, useRef } from 'react';
+import { periodOf, withPeriod } from './period';
 import { t } from '../core/terms';
 import { MemoryRouter } from 'react-router-dom';
 import type { BarSummary, RollMatrix } from '../api';
@@ -37,7 +38,7 @@ export function cardsTarget(units: { ref: TargetRef; from: TargetRef[] }[]): { m
 }
 
 export function makeCardsBody(card: Card) {
-  return function CardsBody({ resolved, opt, win, report, tip, menu, view }: BodyProps) {
+  return function CardsBody({ resolved, opt, win, report, tip, menu, fence, setFence }: BodyProps) {
     // 걸음 12 (as the FP bodies — S4-24 §2): colours by name and the frame's text sizes in both themes
     const th = theme();
     const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -46,7 +47,7 @@ export function makeCardsBody(card: Card) {
     const metric = (opt.metric as string) ?? 'final_grade';
     const target = model ? `ok|whole|${keyOf(model)}[]` : '';
     // (3-가 걸음 7: the group's period and columns — the matrix's very question when they are the same)
-    const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+    const period = periodOf(fence);
     const col = (opt.col as string) ?? 'bar';
     const qM = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col, ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, metric, col, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
     const qB = useMemo<Question | null>(() => (model && card === 'sum' ? { what: 'bars', root: model.root, target } : null), [target]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,7 +62,7 @@ export function makeCardsBody(card: Card) {
     const own = card === 'stats' && nRows != null ? t('baro.rollstats.line', { n: nRows }) : null;
     useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
     const handlers = useRef<Record<string, () => boolean | void>>({});
-    handlers.current = period ? { 'period.clear': () => { view.set('period', null); } } : {};
+    handlers.current = period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {};
     useWindowHandlers(win, handlers);
     // 걸음 8: what the pointer is over — the frame's tooltip (Recharts' own box is not drawn in a 2판 window)
     const tipR = useRef(tip); tipR.current = tip;

@@ -5,6 +5,7 @@
 // The part reads the group's zoom through the window's store (lib/winStore) and its channels through the FP run chart's
 // adapter (baro/fprunLink — the pointer · the span · the quick menu · the detail pane · the tooltip).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import type { QualityChain } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -39,11 +40,11 @@ function ChainAsk({ win, q, roll, say }: { win: string; q: Question | null; roll
   return null;
 }
 
-export function ChainBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say }: BodyProps) {
+export function ChainBody({ resolved, opt, setOpt, win, view, fence, setFence, pick, menu, look, tip, report, say }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, eq, product, target, picked: picked0, selUid, period, rM, rolls, rollOfUid, rollRefs } = useModelRolls(resolved, view, win);
+  const { model, eq, product, target, picked: picked0, selUid, period, rM, rolls, rollOfUid, rollRefs } = useModelRolls(resolved, view, win, fence);
   const selRoll = rollOfUid(selUid);
   const curRoll = selRoll && rolls.includes(selRoll) ? selRoll : rolls[0] ?? null; // (Q1)
   const metric = String(opt.metric ?? 'auto') === 'auto' ? '' : String(opt.metric);
@@ -86,7 +87,7 @@ export function ChainBody({ resolved, opt, setOpt, win, view, pick, menu, look, 
   const pLine = periodLine(period);
   const own = !curRoll ? null : !picked0.length ? t('baro.chain.head.firstRoll') : t(selRoll === curRoll ? 'baro.chain.head.cur' : 'baro.chain.head.firstPicked', { roll: rollLabel(curRoll, rolls) });
   useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
-  ownH.current = { ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
+  ownH.current = { ...(period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}) };
   useWindowHandlers(win, handlers);
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true, dataset: model?.root ?? null }), [model?.root]);

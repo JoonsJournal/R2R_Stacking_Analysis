@@ -30,11 +30,11 @@ function animAddress(eq: string, product: string | null, rolls: string[]): strin
   return `/roll-anim?${q.toString()}`;
 }
 
-export function AnimBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, say }: BodyProps) {
+export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, look, tip, say }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, eq, product, rolls, rollRefs, selUid } = useModelRolls(resolved, view, win);
+  const { model, eq, product, rolls, rollRefs, selUid } = useModelRolls(resolved, view, win, fence);
   const partH = useRef<Record<string, () => boolean | void>>({}); // (걸음 3: rc8's doings for the window's commands — the keys)
   const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers: partH });
   useWindowHandlers(win, partH, () => true);

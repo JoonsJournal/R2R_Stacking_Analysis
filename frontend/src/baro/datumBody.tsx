@@ -7,6 +7,7 @@
 // group's (set from the span's menu — no trend asked here); the group's zoom · the kind's tool through the window's store;
 // the channels through the FP run chart's adapter.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import type { DatumMap, DatumTrend } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -36,11 +37,11 @@ import './oldParts.css';
 const ACK_MS = 400;
 const ready = <T,>(c: { state: string; data?: unknown } | null | undefined): T | null => (c && (c.state === 'ready' || c.state === 'stale') ? (c.data as T) : null);
 
-export function DatumBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say, open }: BodyProps) {
+export function DatumBody({ resolved, opt, setOpt, win, view, fence, setFence, pick, menu, look, tip, report, say, open }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, eq, product, picked, selUid, period, rM, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win);
+  const { model, eq, product, picked, selUid, period, rM, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win, fence);
   const qR = useMemo<Pick<Question, 'root' | 'target'> | null>(() => (model && rollRefs.length ? { root: model.root, target: `ok|whole|${rollRefs.map((x) => `${keyOf(x)}[]`).join(',')}` } : null), [rollRefs, model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const setO = useRef(setOpt); setO.current = setOpt;
   const rt = useRtHost({ win, q: qR, o: opt, setOpt: (k, v) => setO.current(k, v), ask: false });
@@ -95,7 +96,7 @@ export function DatumBody({ resolved, opt, setOpt, win, view, pick, menu, look, 
     'datum.play': () => { if (!d?.bars.length) return false; setPlay((p) => (p == null ? 0 : null)); },
     'datum.toFp': toFp,
     ...(pair ? { 'datum.pairClear': () => { setPair(null); } } : {}),
-    ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}),
+    ...(period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}),
   };
   useWindowHandlers(win, handlers, (id) => (id === 'datum.play' ? !!d?.bars.length : id === 'datum.toFp' ? selOn : true));
   const tipR = useRef(tip); tipR.current = tip;

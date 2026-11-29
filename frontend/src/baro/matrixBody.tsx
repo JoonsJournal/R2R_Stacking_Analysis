@@ -4,6 +4,7 @@
 // overlay · cell display · colour range · dim from the options. A row head or a cell picks that roll · bar (the frame's
 // pick — the window does not decide what a click does); modifiers · the region · the pointer are step 6.
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { periodOf, withPeriod } from './period';
 import type { RollMatrix } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay, onTopCount } from '../core/frame';
@@ -46,7 +47,7 @@ const NARROW_PX = 720; // (review S5-6: 1366 with two windows = 565 inside · 19
 type BandApi = { fit: () => void; clearRegion: () => void; enter: (dir: 1 | -1, x: number) => void };
 
 /** One model's matrix: the window's body (3-가), or a band of a mixed pick (3-나 — `band`). */
-function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, band }: BodyProps & { band?: BandCtx }) {
+function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip, look, report, band }: BodyProps & { band?: BandCtx }) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
@@ -72,7 +73,7 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
   const metric = (opt.metric as string) ?? 'final_grade', col = (opt.col as string) ?? 'bar';
   const target = model ? `ok|whole|${keyOf(model)}[]` : '';
   // 걸음 7 (review S5-3 · NOTE_1125 6): the period is the group's view — the cards · this matrix (later 풀링) ask in it
-  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+  const period = periodOf(fence);
   const q = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col, ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, metric, col, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = useResult(band ? `${win}~${band.model.id}` : win, q, 'sum'); // (a band: its own question — 3-나)
   const m = (r.cell?.data ?? null) as RollMatrix | null;
@@ -112,7 +113,7 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
   const api = useRef<{ fit: () => void; clearRegion: () => void } | null>(null);
   const handlers = useRef<Record<string, () => boolean | void>>({});
   handlers.current = { 'matrix.full': () => { api.current?.fit(); }, 'matrix.regionClear': () => { api.current?.clearRegion(); },
-    ...(period ? { 'matrix.periodClear': () => { view.set('period', null); }, 'period.clear': () => { view.set('period', null); } } : {}) };
+    ...(period ? { 'matrix.periodClear': () => { setFence(withPeriod(fence, null)); }, 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}) };
   // (review S5-4 ④: the period on the head · × lets it go)
   const pLine = periodLine(period);
   useEffect(() => { if (!band) report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -151,7 +152,7 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
         <PaintProvider value={paint}><WinHostContext.Provider value={wordsHost}>{/* (걸음 13: the words from the terms) */}
           {/* (rc8's period bar — the bars per hour, dragged to choose: the group's period · a plain press does not clear it) */}
           {!band && <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
-            onChange={(f, t) => view.set('period', f || t ? { from: f, to: t } : null)} />}
+            onChange={(f, t) => setFence(withPeriod(fence, f || t ? { from: f, to: t } : null))} />}
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={band ? band.maxH : h} selUid={selUid}
             axisMax={band?.axisMax} rowPx={band?.rowPx} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
@@ -198,7 +199,7 @@ const span = (xs: ([number, number] | null)[]): [number, number] | null => {
 };
 
 function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
-  const { b, opt, win, view, report, resolved, tv } = props;
+  const { b, opt, win, report, resolved, tv, fence, setFence } = props;
   const openAll = b.total <= BAND_OPEN_ALL;
   const [open, setOpen] = useState<Set<string>>(() => new Set(openAll ? b.bands.map((x) => x.model.id) : []));
   // (the open bands start again only when the bands change — not when the current one moves inside them: the resolve's key
@@ -243,10 +244,10 @@ function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
     if (all) frozen.current = { key: skey, s: scale };
   }
   // the window's commands for the drawing — every band's · the period on the head (one for the window)
-  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+  const period = periodOf(fence);
   const handlers = useRef<Record<string, () => boolean | void>>({});
   handlers.current = { 'matrix.full': () => { apis.forEach((a) => a.fit()); }, 'matrix.regionClear': () => { apis.forEach((a) => a.clearRegion()); },
-    ...(period ? { 'matrix.periodClear': () => { view.set('period', null); }, 'period.clear': () => { view.set('period', null); } } : {}) };
+    ...(period ? { 'matrix.periodClear': () => { setFence(withPeriod(fence, null)); }, 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}) };
   useWindowHandlers(win, handlers);
   const pLine = periodLine(period);
   useEffect(() => { report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -279,7 +280,7 @@ function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
       {joined && (
         <PaintProvider value={paint}><WinHostContext.Provider value={wordsHost}>
           <PeriodFilter m={joined} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
-            onChange={(f, tt) => view.set('period', f || tt ? { from: f, to: tt } : null)} />
+            onChange={(f, tt) => setFence(withPeriod(fence, f || tt ? { from: f, to: tt } : null))} />
         </WinHostContext.Provider></PaintProvider>
       )}
       {/* (review S5-6b ④ ③: the two grade numbers on one sheet — named once) */}

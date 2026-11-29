@@ -4,6 +4,7 @@
 // cards): its first · last bar from the model's ribbon (the bars' order and start times), as rc8's BottomTab did. The rolls
 // picked are not its question (its head says so — as 롤 비교).
 import { useEffect, useMemo, useRef } from 'react';
+import { periodOf, withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import type { Pooled, Ribbon } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -21,7 +22,7 @@ import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
 
-export function PooledBody({ resolved, opt, win, view, report, tip, menu }: BodyProps) {
+export function PooledBody({ resolved, opt, win, fence, setFence, report, tip, menu }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
@@ -35,7 +36,7 @@ export function PooledBody({ resolved, opt, win, view, report, tip, menu }: Body
   const rR = useResult(`${win}:r`, qR, 'sum'), rP = useResult(win, qP, 'sum');
   const ribbon = (rR.cell?.data ?? null) as Ribbon | null;
   const pooled = (rP.cell?.data ?? null) as Pooled | null;
-  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+  const period = periodOf(fence);
   // the period's first · last bar (rc8's BottomTab — the ribbon's bars in their order, their start times)
   const vw = useMemo(() => {
     if (!ribbon) return null;
@@ -54,7 +55,7 @@ export function PooledBody({ resolved, opt, win, view, report, tip, menu }: Body
   const own = vw ? t('baro.pooled.line', { n: vw.rolls }) : null;
   useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
   const handlers = useRef<Record<string, () => boolean | void>>({});
-  handlers.current = period ? { 'period.clear': () => { view.set('period', null); } } : {};
+  handlers.current = period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {};
   useWindowHandlers(win, handlers);
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true }), []);

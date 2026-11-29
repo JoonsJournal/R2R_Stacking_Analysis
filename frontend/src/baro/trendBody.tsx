@@ -5,6 +5,7 @@
 // FP run chart's, so the store asks once). The group's zoom and the diagnosis' stress (`focus` — Q3) through the window's
 // store; the channels through the FP run chart's adapter.
 import { useEffect, useMemo, useRef } from 'react';
+import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
@@ -29,11 +30,11 @@ import { SettingsSay } from './SettingsSay';
 import { baroTree } from './treeRef';
 import './oldParts.css';
 
-export function TrendBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say }: BodyProps) {
+export function TrendBody({ resolved, opt, setOpt, win, view, fence, setFence, pick, menu, look, tip, report, say }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, eq, product, picked, selUid, period, rM, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win);
+  const { model, eq, product, picked, selUid, period, rM, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win, fence);
   // the trend · the condition · the diagnosis — the FP run chart's very questions over these rolls
   const qR = useMemo<Pick<Question, 'root' | 'target'> | null>(() => (model && rollRefs.length ? { root: model.root, target: `ok|whole|${rollRefs.map((x) => `${keyOf(x)}[]`).join(',')}` } : null), [rollRefs, model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const setO = useRef(setOpt); setO.current = setOpt;
@@ -64,7 +65,7 @@ export function TrendBody({ resolved, opt, setOpt, win, view, pick, menu, look, 
   const pLine = periodLine(period);
   const own = rolls.length && !picked.length ? t('baro.chain.head.firstRoll') : null;
   useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
-  ownH.current = { ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
+  ownH.current = { ...(period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}) };
   useWindowHandlers(win, handlers);
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true, dataset: model?.root ?? null }), [model?.root]);

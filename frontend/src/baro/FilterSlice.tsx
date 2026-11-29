@@ -43,7 +43,7 @@ export function FilterSlice({ tree, root, fence, setFence, where, pickRoot, tigh
       ))}
       <span className="core-chip t-body baro-slice-chip" data-slice="period" data-on={fence.period ? 1 : 0} data-period={fence.period?.join("|")}>
         <button type="button" className="baro-slice-open" aria-haspopup="dialog" aria-expanded={open === 'period'} onClick={() => setOpen(open === 'period' ? null : 'period')}>
-          {fence.period ? t('baro.slice.periodOn', { a: fence.period[0].slice(5).replace('-', '/'), b: fence.period[1].slice(5).replace('-', '/') }) : t('baro.slice.all', { what: t('baro.slice.period') })}
+          {fence.period ? t('baro.slice.periodOn', { a: fence.period[0] ? fence.period[0].slice(5, 10).replace('-', '/') : '…', b: fence.period[1] !== '~' ? fence.period[1].slice(5, 10).replace('-', '/') : '…' }) : t('baro.slice.all', { what: t('baro.slice.period') })}
         </button>
         {fence.period && <button type="button" className="core-chip-x" data-cmd="slice.clear.period" aria-label={t('core.explorer.chipClear', { what: t('baro.slice.period') })}
           onClick={() => setFence({ ...fence, period: undefined })}><Icon name="x" size={16} /></button>}
@@ -107,6 +107,7 @@ function PeriodList({ L, fence, close }: { L: SliceLists; fence: Fence; close: (
     return () => document.removeEventListener('pointerdown', out, true);
   }, []);
   const lo = L.days?.[0] ?? '', hi = L.days?.[1] ?? '';
+  const a = p?.[0] ? p[0].slice(0, 10) : lo, b = p?.[1] && p[1] !== '~' ? p[1].slice(0, 10) : hi; // (a time from the matrix · an open end: the date input's day)
   return <span ref={anchor}>{at && createPortal(
     <div ref={box} className="baro-slice-pop" role="dialog" aria-label={t('baro.slice.period')} data-testid="slice-list-period" style={{ left: at.x, top: at.y }}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); done.current(); } }}>
@@ -115,7 +116,7 @@ function PeriodList({ L, fence, close }: { L: SliceLists; fence: Fence; close: (
           <button key={d ?? 'all'} type="button" className="core-link t-body" data-period={d ?? 'all'} onClick={() => setP(lastDays(L, d))}>{t(d ? 'baro.slice.weeks' : 'baro.slice.allShort', { n: (d ?? 0) / 7 })}</button>
         ))}
       </div>
-      <label className="baro-slice-item t-body">{t('baro.slice.from')}<input type="date" className="core-input t-body" data-testid="period-from" min={lo} max={hi} value={p?.[0] ?? lo} onChange={(e) => setP([e.target.value, p?.[1] ?? hi])} /></label>
-      <label className="baro-slice-item t-body">{t('baro.slice.to')}<input type="date" className="core-input t-body" data-testid="period-to" min={lo} max={hi} value={p?.[1] ?? hi} onChange={(e) => setP([p?.[0] ?? lo, e.target.value])} /></label>
+      <label className="baro-slice-item t-body">{t('baro.slice.from')}<input type="date" className="core-input t-body" data-testid="period-from" min={lo} max={hi} value={a} onChange={(e) => setP([e.target.value, b])} /></label>
+      <label className="baro-slice-item t-body">{t('baro.slice.to')}<input type="date" className="core-input t-body" data-testid="period-to" min={lo} max={hi} value={b} onChange={(e) => setP([a, e.target.value])} /></label>
     </div>, document.body)}</span>;
 }

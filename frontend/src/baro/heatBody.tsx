@@ -6,6 +6,7 @@
 // (The answers — roll_layers · fp-layers · recurring — are still asked by rc8's own calls (the API's data set); the frame's
 //  questions come with step 7, as the FP run chart's did.)
 import { useEffect, useMemo, useRef } from 'react';
+import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import { useWindowHandlers } from '../core/app/handlers';
 import { color, theme } from '../core/style/theme';
@@ -32,7 +33,7 @@ import './oldParts.css';
 const KEYS: Record<string, string> = { 'heat.param': 'param', 'heat.view': 'view', 'heat.tx': 'tx', 'heat.yAxis': 'yAxis', 'heat.colour': 'colour',
   'heat.sub': 'sub', 'heat.range': 'range', 'heat.fitVis': 'fitVis', 'heat.speed': 'speed' };
 
-export function HeatBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say }: BodyProps) {
+export function HeatBody({ resolved, opt, setOpt, win, view, fence, setFence, pick, menu, look, tip, report, say }: BodyProps) {
   const th = theme();
   // (S5-31 §3 ①: rc8's empty cells (#F4F5F7) · the gaps between bars (#FFFFFF) · the cells' colour stops — light as rc8's,
   //  dark: the frame's paper and a faint rule, rc8's own dark stops (palette *_DARK) — not a bright band)
@@ -41,7 +42,7 @@ export function HeatBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
   const ownColor = (n: string) => { const [l, d] = OWN[n]; return theme() === 'dark' ? (d.startsWith('#') ? d : color(d)) : l; };
   const paint = useMemo<Paint>(() => ({ color: (n) => (OWN[n] ? ownColor(n) : color(n)), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, eq, product, picked, selUid, period, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win);
+  const { model, eq, product, picked, selUid, period, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win, fence);
   const setO = useRef(setOpt); setO.current = setOpt;
   const optKey = JSON.stringify(opt);
   const optHost = useMemo<WinOptHost>(() => ({
@@ -70,7 +71,7 @@ export function HeatBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
   const pLine = periodLine(period);
   const own = rolls.length && !picked.length ? t('baro.chain.head.firstRoll') : null;
   useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
-  ownH.current = { ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
+  ownH.current = { ...(period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}) };
   useWindowHandlers(win, handlers, () => true);
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true, dataset: model?.root ?? null }), [model?.root]);

@@ -280,8 +280,8 @@ export class BaroTree implements TreeView {
     const keep = (k: string, v: string | undefined) => { const l = fence.only?.[k]; return !l?.length || v === undefined || l.includes(v); };
     // (걸음 3-5: a roll — a bar: its roll — whose start's date is in the period · dates, both ends in)
     const roll = at.kind === 'roll' ? at : ref.kind === 'bar' ? this.path(ref)?.find((r) => r.kind === 'roll') : undefined;
-    const day = roll ? this.describe(roll).start?.slice(0, 10) : undefined;
-    const inPeriod = !fence.period || !roll || !day || (day >= fence.period[0] && day <= fence.period[1]);
+    const at0 = roll ? this.describe(roll).start ?? undefined : undefined, to = fence.period?.[1] ?? '';
+    const inPeriod = !fence.period || !roll || !at0 || (at0 >= fence.period[0] && at0 <= (to.length === 10 ? `${to}T23:59:59` : to)); // (an end given as a date: the whole day)
     return keep('eq', eq) && keep('model', model) && inPeriod;
   }
   between(a: TargetRef, b: TargetRef, fence: Fence): TargetRef[] | undefined {

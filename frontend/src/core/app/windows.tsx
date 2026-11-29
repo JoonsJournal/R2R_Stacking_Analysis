@@ -79,7 +79,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
               onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => W.act(closeWindow(view(W.ws.model), { host: W.host, win: id }))} moreOff={t('core.win.moreLater')}
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}
               under={r && !empty ? def.headLine?.({ win: id, kind: kind.id, units: r.units.map((u) => u.ref), members: set?.members ?? [], root: S.root, fence: set?.fence ?? {}, setFence: S.setFence }) : undefined}>
-              {r && <kind.Body resolved={r} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
+              {r && <kind.Body resolved={r} fence={set?.fence ?? {}} setFence={S.setFence} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
                 view={{
                   // step 12 (`keep`): a kept value carries what it was for — another target does not use it
                   get: (key) => { const k = viewKey(W.w, id, key); const l = k ? W.live.get(k) : undefined; return l !== undefined ? l : forOf(kind, r, viewOf(W.w, id, key), key); },

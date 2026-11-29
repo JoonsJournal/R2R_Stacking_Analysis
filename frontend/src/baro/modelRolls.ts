@@ -3,12 +3,13 @@
 // rc8's `heatRolls`). The matrix's answer (the cards' very question — final grade · bar order · the group's period) gives the
 // order, the first roll and a bar's roll.
 import { useMemo } from 'react';
+import { periodOf } from './period';
 import type { RollMatrix } from '../api';
 import { useResult, type Question } from '../core/results';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 
-export function useModelRolls(resolved: BodyProps['resolved'], view: BodyProps['view'], win: string) {
+export function useModelRolls(resolved: BodyProps['resolved'], _view: BodyProps['view'], win: string, fence: BodyProps['fence']) {
   const u = resolved.units[0];
   const model = u?.ref.kind === 'product' ? u.ref : null;
   const [eq, product] = model ? model.id.split('|') : ['', ''];
@@ -17,7 +18,7 @@ export function useModelRolls(resolved: BodyProps['resolved'], view: BodyProps['
   const cur0 = resolved.cur.ref;
   const picked = useMemo(() => marks.filter((x) => x.kind === 'roll').map((x) => x.id.split('|').slice(2).join('|')), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const selUid = marks.find((x) => x.kind === 'bar')?.id ?? (cur0?.kind === 'bar' ? cur0.id : null);
-  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+  const period = periodOf(fence);
   const qM = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric: 'final_grade', col_mode: 'bar', ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const rM = useResult(`${win}:m`, qM, 'sum');
   const m = (rM.cell?.data ?? null) as RollMatrix | null;

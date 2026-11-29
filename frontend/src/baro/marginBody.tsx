@@ -3,6 +3,7 @@
 // the rolls the model shows in the group's period, from the matrix's answer — the cards' very question) and its answers (the
 // frame's store). The rolls' what-if is the window's command (pressed: asked; 1 ~ 4 rolls picked — else off with why).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { periodOf, withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import type { CompareEquip, MarginGrade, RollMatrix, WhatIfShare } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -22,7 +23,7 @@ import './oldParts.css';
 
 const WI_MAX = 4; // (rc8's — the what-if for at most four rolls)
 
-export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }: BodyProps) {
+export function MarginBody({ resolved, opt, win, fence, setFence, report, tip, menu, look }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
@@ -31,7 +32,7 @@ export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }
   const [eq, product] = model ? model.id.split('|') : ['', ''];
   const target = model ? `ok|whole|${keyOf(model)}[]` : '';
   const picked = useMemo(() => (u?.marks ?? []).filter((x) => x.kind === 'roll').map((x) => x.id.split('|').slice(2).join('|')), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+  const period = periodOf(fence);
   // the rolls shown (none picked): the matrix's rows in the period — the cards' question (final grade · bar order)
   const qM = useMemo<Question | null>(() => (model && !picked.length ? { what: 'matrix', root: model.root, target, opt: { metric: 'final_grade', col_mode: 'bar', ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, picked.length, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const rM = useResult(`${win}:m`, qM, 'sum');
@@ -54,7 +55,7 @@ export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }
   const qW = useMemo<Question | null>(() => (model && on ? { what: 'whatifrolls', root: model.root, target, opt: { rolls: picked } } : null), [on, wkey]); // eslint-disable-line react-hooks/exhaustive-deps
   const rW = useResult(`${win}:w`, qW, 'sum');
   const handlers = useRef<Record<string, () => boolean | void>>({});
-  handlers.current = { ...(can && !on ? { 'margin.whatif': () => { setAsked(wkey); } } : {}), ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
+  handlers.current = { ...(can && !on ? { 'margin.whatif': () => { setAsked(wkey); } } : {}), ...(period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}) };
   useWindowHandlers(win, handlers);
   // its head: whose rolls · the group's period with its ×
   const pLine = periodLine(period);

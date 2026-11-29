@@ -5,6 +5,7 @@
 // head says "강조: …" and its × lets it go. An evidence line: its bar → the group's current bar (here); a tab only → that
 // window when the tab is a 2판 window now (the frame's open.<kind> — review S5-11 (다)), else the old roll screen's tab.
 import { useEffect, useMemo, useRef } from 'react';
+import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
@@ -43,11 +44,11 @@ const focusWords = (f: Focus): string | null => {
 /** The roll screen's tabs that are 2판 windows now (an evidence line naming one opens it here — review S5-11 (다)). */
 const KIND_OF_TAB: Record<string, string> = { trend: 'rolltrend', chain: 'rollchain', fprun: 'fprun', margin: 'rollmargin', pooled: 'rollpooled' };
 
-export function DiagBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say, open }: BodyProps) {
+export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pick, menu, look, tip, report, say, open }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, picked, period, rM, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win);
+  const { model, picked, period, rM, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win, fence);
   const qR = useMemo<Pick<Question, 'root' | 'target'> | null>(() => (model && rollRefs.length ? { root: model.root, target: `ok|whole|${rollRefs.map((x) => `${keyOf(x)}[]`).join(',')}` } : null), [rollRefs, model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const setO = useRef(setOpt); setO.current = setOpt;
   const rt = useRtHost({ win, q: qR, o: opt, setOpt: (k, v) => setO.current(k, v) });
@@ -71,7 +72,7 @@ export function DiagBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
   useEffect(() => { report?.({ line: [own, fLine, pLine].filter(Boolean).join(' · ') || null, lineClear: fLine ? FOCUS_CLEAR : pLine ? PERIOD_CLEAR : null }); }, [own, fLine, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
   const diag = rt.diag;
   ownH.current = {
-    ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}),
+    ...(period ? { 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}),
     ...(focus ? { 'focus.clear': () => { view.set('focus', null); } } : {}),
     ...(diag ? { 'export.md': () => { saveMarkdown(diagMarkdown(diag, (id) => t(`baro.lbl.hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`); } } : {}),
   };

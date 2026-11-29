@@ -4,11 +4,12 @@
 import type { CmdCtx, CommandDef, RibbonPlace } from '../commands/types';
 import type { ReactNode } from 'react';
 import type { Mods } from '../targets/act';
-import type { Resolved, Takes, TargetRef } from '../targets/types';
+import type { Fence, Resolved, Takes, TargetRef } from '../targets/types';
 import { hasTerm } from '../terms';
 
 /** What a window body is given (ARCH_05 6.3): the resolve's answer and its own options — nothing else. */
 export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setOpt: (key: string, value: unknown) => void; win: string;
+  fence: Fence; setFence: (f: Fence) => void; // (걸음 3-5: the set's filter — the window reads its period there)
   /** The sync group's view values that are not options (the zoom — UI_05 2.2): read and set, the group's windows together. */
   view: { get: (key: string) => unknown; set: (key: string, value: unknown) => void;
     /** While it changes (a wheel, a drag): shown in the group's windows and sent, not kept — `set` the last one (S4-36).

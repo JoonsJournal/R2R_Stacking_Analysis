@@ -73,6 +73,13 @@ const Q = '[data-testid=quick-menu]';
     if (hasP) { await pl.click(); await p.waitForTimeout(700); } else { await p.keyboard.press('Escape'); }
     const per4 = await slice.locator('[data-slice=period]').getAttribute('data-period');
     check(`the matrix's region → 거르기 ▸ 이 기간으로 (${hasP}) → period ${per4} · the region's menu ${top4.length} lines (≤ 12)`, hasP === 1 && /^\d{4}-\d\d-\d\d\|\d{4}-\d\d-\d\d$/.test(per4 ?? '') && top4.length <= 12, { top4, per4 });
+    // ── 걸음 3-5 나: one period — the matrix's 기간 shows the filter's · the matrix's 끝 typed → the slice's chip ──
+    const brushFrom = await mx.getByTestId('brush-range').first().getAttribute('data-from').catch(() => null);
+    const toIn = mx.locator('input[type=datetime-local]').nth(1);
+    await toIn.fill('2026-11-12T12:00'); await toIn.press('Tab'); await p.waitForTimeout(800);
+    const per5 = await slice.locator('[data-slice=period]').getAttribute('data-period');
+    check(`one period: the matrix shows the filter's start (${brushFrom} — ${per4?.split('|')[0]}) · the matrix's 끝 typed → the slice's period ${per5}`,
+      !!brushFrom && brushFrom.startsWith(per4.split('|')[0]) && /\|2026-11-12T12:00/.test(per5 ?? ''), { brushFrom, per4, per5 });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
