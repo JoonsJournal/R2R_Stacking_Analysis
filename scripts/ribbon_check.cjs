@@ -53,25 +53,28 @@ const BASE = process.argv[2];
     await row(a, 2, 0).locator('.core-fold').click(); await row(a, 3, 0).locator('.core-fold').click(); await a.waitForTimeout(300);
     await row(a, 4, 0).click(); await row(a, 4, 1).click({ modifiers: ['Meta'] }); await a.waitForTimeout(200);
     await tab(a, 'tab.roll'); await a.waitForTimeout(150);
-    // (5단계 차례 5: 롤 경향 is a 2판 window now; 차례 6: Datum 추세 is a kind not done yet — in a build given out its command goes
-    //  to the old frame's tab, marked: the example)
-    const trend = a.locator('.core-ribbon [data-cmd="open.rolldatum"]');
+    // (G6 켬 — 2026-11-29: every 롤 분석 · Bar 분석 kind is a 2판 window now; the example of a line that goes to the old frame,
+    //  marked, is the ribbon's own 넘기기 › 롤 분석으로 — on the Bar 분석 tab)
+    await a.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await a.waitForTimeout(150);
+    const trend = a.locator('.core-ribbon [data-cmd="baro.go.roll"]');
     check('ARCH_07 6.2 · S4-21: an analysis not moved yet is on; its mark is a small icon (no words) and the tooltip\'s line says it',
       (await trend.getAttribute('aria-disabled')) === null && (await trend.locator('[data-badge] svg').count()) === 1 && (await trend.locator('[data-badge]').textContent()) === ''
       && (await trend.getAttribute('data-tip-note')) === '옛 틀에서 엽니다');
+    await a.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await a.waitForTimeout(150);
     // S4-22: the moved one (the model window's FP 연속 차트) on the 롤 분석 tab too — first in 층 흐름, no mark; the tab's groups in the 1판 order
     const groups = await a.locator('.core-ribbon-panel .core-group').evaluateAll((gs) => gs.map((g) => [g.querySelector('.core-group-name')?.textContent, [...g.querySelectorAll('[data-cmd]')].map((x) => [x.getAttribute('data-cmd'), !!x.querySelector('[data-badge]')])]));
     const flow = groups.find((g) => g[0] === '층 흐름');
     // (5단계 차례 5: 롤 경향 joins 층 흐름 as a kind — the moved ones first without a mark, then the old ones with it)
     const marks = flow ? flow[1].map((x) => x[1]) : [];
-    check('S4-22: 롤 분석 — 개요 then 층 흐름; FP 연속 차트 first in 층 흐름 without a mark, the moved ones before the old ones (with the mark)',
-      groups[0][0] === '개요' && groups[1][0] === '층 흐름' && flow && flow[1][0][0] === 'open.fprun' && flow[1][0][1] === false && marks.every((m, i) => !i || m || !marks[i - 1]) && marks.some((m) => m), groups.map((g) => g[0]).concat(flow ? JSON.stringify(flow[1]) : []));
+    check('S4-22: 롤 분석 — 개요 then 층 흐름; FP 연속 차트 first in 층 흐름 · none of them marked (all are 2판 windows — G6 켬)',
+      groups[0][0] === '개요' && groups[1][0] === '층 흐름' && flow && flow[1][0][0] === 'open.fprun' && flow[1].length >= 3 && marks.every((m) => !m), groups.map((g) => g[0]).concat(flow ? JSON.stringify(flow[1]) : []));
+    await a.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await a.waitForTimeout(150);
     await Promise.all([a.waitForURL(/\/roll\//, { timeout: 15000 }), trend.click()]);
     await a.waitForTimeout(800);
     const u = new URL(a.url());
     const want = r0.slice(0, 2).map((r) => r.roll).join(',');
-    check('6.1 새 → 옛: the old roll screen with the data set, the equipment · model · rolls and its tab',
-      u.pathname === `/roll/${e0.equip}` && u.searchParams.get('product') === ps[0].product && u.searchParams.get('only') === want && u.searchParams.get('dataset') === api.ds && u.searchParams.get('tab') === 'datum',
+    check('6.1 새 → 옛: the old roll screen with the data set, the equipment · model · rolls',
+      u.pathname === `/roll/${e0.equip}` && u.searchParams.get('product') === ps[0].product && u.searchParams.get('only') === want && u.searchParams.get('dataset') === api.ds,
       { path: u.pathname, q: u.search });
     const sel = await a.evaluate(() => JSON.parse(sessionStorage.getItem('r2r.sel') ?? 'null'));
     check('6.1: the old selection written (r2r.sel — data set · equipment · rolls)', sel && sel.ds === api.ds && sel.eq === e0.equip && (sel.rolls ?? []).join(',') === want, sel);
@@ -110,8 +113,8 @@ const BASE = process.argv[2];
       await d.evaluate(() => { document.querySelector('[role=tree]').scrollTop = 0; }); await d.waitForTimeout(100);
       await row(d, 2, 0).locator('.core-fold').click(); await row(d, 3, 0).locator('.core-fold').click(); await d.waitForTimeout(400);
       await row(d, 4, 0).click(); await d.waitForTimeout(150);
-      await d.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await d.waitForTimeout(100);
-      await Promise.all([d.waitForURL(/\/roll\//, { timeout: 15000 }), d.click('.core-ribbon [data-cmd="open.rolldatum"]')]);
+      await d.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await d.waitForTimeout(100);
+      await Promise.all([d.waitForURL(/\/roll\//, { timeout: 15000 }), d.click('.core-ribbon [data-cmd="baro.go.roll"]')]);
       await d.waitForTimeout(1000);
       check('6.1: the data set in use goes with it (not the old app\'s default)', new URL(d.url()).searchParams.get('dataset') === other.id, d.url());
     }
