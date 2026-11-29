@@ -121,7 +121,7 @@ def write(ds: Path, rows: pd.DataFrame, stamp: str) -> None:
 def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str, str], dict],
         eq_pass: Callable[[str, list[str]], dict[str, dict]], step: Callable[[int, int, str], None] | None = None,
         check: Callable[[], None] | None = None, front: list[str] | None = None, bad_share: dict[str, float] | None = None,
-        all_: bool = False) -> pd.DataFrame:
+        all_: bool = False, on_write: Callable[[int], None] | None = None) -> pd.DataFrame:
     """The job's body (job.py gives the I/O): measure the rolls to do (labels_of → measure's dict), then each touched
     equipment's pass over its measured rolls (eq_pass(eq, rolls in time order) → {roll: {cam_flip, cam_step}}); written
     every WRITE_ROLLS rolls / WRITE_S s and at the end. check() raises to stop (between rolls) — the rows so far are kept."""
@@ -138,6 +138,8 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
     def flush() -> None:
         _pass(touched)
         write(ds, pd.DataFrame(list(rows.values())), stamp)
+        if on_write:
+            on_write(len(rows))
 
     def _pass(eqs: list[str]) -> None:
         for e in dict.fromkeys(eqs):

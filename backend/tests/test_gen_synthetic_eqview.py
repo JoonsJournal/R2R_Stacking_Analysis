@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import sys
 
 from conftest import ROOT
@@ -47,3 +48,14 @@ def test_eqview_writes_the_manifest_only(tmp_path, monkeypatch):
     gs.main()
     m = json.loads((meta / "synthetic_manifest.json").read_text(encoding="utf-8"))
     assert m["seed"] == 1 and m["bars"] == [] and m["eqview"]["rolls"] and not raw.exists() and sorted(p.name for p in meta.iterdir()) == ["synthetic_manifest.json"]
+
+
+def test_generate_keeps_the_eqview_plan(tmp_path, monkeypatch):
+    """Review S7-21: making the bars again must not drop the manifest's eqview field."""
+    raw, meta = tmp_path / "raw", tmp_path / "meta"
+    monkeypatch.setattr(sys, "argv", ["gen_synthetic.py", "--raw", str(raw), "--meta", str(meta), "--eqview"])
+    gs.main()
+    plan = json.loads((meta / "synthetic_manifest.json").read_text(encoding="utf-8"))["eqview"]
+    shutil.copytree(ROOT / "data" / "meta" / "pattern_nominal", meta / "pattern_nominal")
+    m = gs.generate(raw, meta, seed=3)
+    assert m["eqview"] == plan and json.loads((meta / "synthetic_manifest.json").read_text(encoding="utf-8"))["eqview"] == plan

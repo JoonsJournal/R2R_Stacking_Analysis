@@ -1471,6 +1471,25 @@ def l1_start(waiter: str | None = None, all: bool = False):  # noqa: A002 — th
     return job.start(_l1_labels, _l1_eq_pass, _job_ctx(), waiter, all)
 
 
+@data.get("/eqview/map")
+def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """7단계 차례 1 (S7_차례1_걸음0 §4): map A (equipment × phenomenon) · B (equipment × model, one phenomenon) of the target
+    — its name (analysis · target key · stamp) and the L1 progress inside the target. Kept per question and L1 stamp."""
+    from .eqview import api, job, phenom
+    from .rolltrend.settings import digest
+    sp = lambda x: [v for v in x.split(",") if v]  # noqa: E731
+    st, p = job.stamp(), job.ds_path()
+
+    def make():
+        rows = phenom.read(p, st) if p is not None else pd.DataFrame()
+        s = job.status()
+        return api.answer(job.rolls(), rows, kind, ph, sp(eqs), sp(models), frm, to, st, digest(), s["state"])
+    try:
+        return store.memo(("eqview.map", kind, ph, eqs, models, frm, to, st, job.moved(), store.key), make)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 @data.get("/eqview/phenom/status")
 def l1_status():
     from .eqview import job
@@ -2119,7 +2138,8 @@ def _set_stamps() -> dict[str, str]:
     """The settings each analysis reads (ARCH_04 6.7 ③ — anyone may change them)."""
     from .rolltrend.settings import digest
     d = digest()
-    return {"rolltrend": d, "diagnosis": d, "cause": d}
+    from .eqview import job as l1job
+    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}"}  # (7단계 차례 1: L1 rows came — the maps ask again)
 
 
 app.include_router(qapi.router(_data_stamps, _set_stamps, _BOOT))

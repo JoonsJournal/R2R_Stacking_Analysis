@@ -13,11 +13,32 @@ def select(rolls: pd.DataFrame, eqs: list[str] | None = None, models: list[str] 
         r = r[r["eq"].isin(eqs)]
     if models:
         r = r[r["product"].isin(models)]
-    if frm:
-        r = r[r["t0"].astype(str) >= frm]
-    if to:  # (an end given as a date covers that day — as the filter's period)
-        r = r[r["t0"].astype(str) <= (to + "T23:59:59" if len(to) == 10 else to)]
+    if frm or to:  # (review S7-20 ③: as times, not text — '2026-11-09 10:00:00' against '2026-11-09T10:00' compared as text dropped the boundary)
+        t = pd.to_datetime(r["t0"], errors="coerce")
+        a = _when(frm)
+        b = _when(to, end=True)
+        keep = t.notna()
+        if a is not None:
+            keep &= t >= a
+        if b is not None:
+            keep &= t <= b
+        r = r[keep]
     return r
+
+
+def _when(x: str | None, end: bool = False) -> pd.Timestamp | None:
+    """A period's end: an empty or unreadable one is open (the 11/29 NaN start — not a filter); an end given as a date
+    covers that day."""
+    if not x:
+        return None
+    t = pd.to_datetime(x, errors="coerce")
+    if pd.isna(t):
+        return None
+    if t.tzinfo is not None:
+        t = t.tz_convert(None)
+    if end and len(x.strip()) == 10:
+        t = t + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1)
+    return t
 
 
 def key(eqs: list[str] | None, models: list[str] | None, frm: str | None, to: str | None) -> str:

@@ -22,6 +22,19 @@ KIND = "phenom"
 STAGES = [("list", "셈할 롤 찾기"), ("rolls", "롤마다 현상 표지")]
 _hold: set[str] = set()  # data sets whose job the user stopped (server memory — §1-3)
 _last: dict[str, str] = {}  # data set → its last job id
+_moved = {"n": 0, "at": 0}  # the set stamp's counter (S7_차례1_걸음0 §1-5 · §6 ①): moves every BUMP new rows or at a job's end
+BUMP = 20
+
+
+def moved() -> int:
+    """For main._set_stamps' "eqview.map": the maps' answers go stale (and visible windows ask again) only when it moves."""
+    return _moved["n"]
+
+
+def _wrote(rows: int, end: bool = False) -> None:
+    if end or rows - _moved["at"] >= BUMP:
+        _moved["n"] += 1
+        _moved["at"] = rows
 
 
 def ds_id() -> str | None:
@@ -84,7 +97,11 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
     def step(i: int, n: int, roll: str) -> None:
         job.note = roll
         job.step(i, roll)
-    phenom.run(p, st, r, labels_of, eq_pass, step=step, check=job.check, front=front, all_=all_)
+    try:
+        out = phenom.run(p, st, r, labels_of, eq_pass, step=step, check=job.check, front=front, all_=all_, on_write=_wrote)
+        _wrote(len(out), end=True)
+    finally:
+        _moved["at"] = 0
 
 
 def _have(p: Path, st: str) -> dict[str, str]:

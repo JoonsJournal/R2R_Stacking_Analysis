@@ -303,7 +303,15 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
         "equipments": eq_meta,
         "bars": bars,
     }
-    (meta_dir / "synthetic_manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
+    old = meta_dir / "synthetic_manifest.json"
+    if old.exists():  # (review S7-21: the equipment-view plan (--eqview) is kept when the bars are made again)
+        try:
+            kept = json.loads(old.read_text(encoding="utf-8")).get("eqview")
+        except ValueError:
+            kept = None
+        if kept is not None:
+            manifest["eqview"] = kept
+    old.write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return manifest
 
 
