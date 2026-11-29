@@ -53,6 +53,10 @@ import './terms';
 
 // 7단계 차례 0 걸음 1 (걸음 0 §4 · §10 물음 1): the nine Bar 분석 kinds take a bar picked, nothing above it — no way down from a
 // roll (`fit: 'none'`; leaving out `downFrom` alone would open every bar under an equipment — F3). Bars picked are paged (100).
+// (걸음 2 — the level table's small rule, wired: a 롤 분석 window of one equipment × model opens from an equipment too when it has
+//  one model — it reads down to that one (`fit: 'both'` · `downFrom: ['eq']`); several models: the table's gate says
+//  '제품 모델을 고르세요' before the resolve, so no window pages an equipment's models by itself — found by menu_level_check:
+//  nine such lines were listed off at a one-model equipment.)
 /** 걸음 2-4 (review S7-2 §2 ① 2): a Bar window that meets a roll says what it takes — and offers the way down (the 넘기기
  *  command: the roll's bars become the pick) as a button, while that can run (one roll · 1 ~ 100 bars). */
 const BAR_OFFER = { cmd: 'baro.go.bar', term: 'baro.pass.bars.short' };
@@ -114,7 +118,7 @@ export const KINDS = defineKinds([
     // 롤 비교: every roll of the model — not the rolls chosen (V070_13b2 O ②: rc8 drew it beside the chosen rolls' card): a
     // roll or a bar picked goes up to its model (fit up)
     id: 'rollstats', term: 'baro.kind.rollstats', one: 'baro.kind.rollstats.one', icon: 'a-pool', ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
-    takes: { unit: 'product', way: 'one', fit: 'up', picks: ['product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
+    takes: { unit: 'product', way: 'one', fit: 'both', downFrom: ['eq'], picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
     options: CARDS_OPTIONS, Body: makeCardsBody('stats'), min: { w: 320, h: 220 }, done: true, // (15 켬)
   },
   {
@@ -134,7 +138,7 @@ export const KINDS = defineKinds([
   ...(['rollpooled', 'rollmargin'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollpooled' ? 'a-pool' : 'a-margin',
     ribbon: id === 'rollpooled' ? [{ tab: 'tab.roll', group: 'baro.g.dist' }] : [{ tab: 'tab.roll', group: 'baro.g.quality' }, { tab: 'tab.eq', group: 'baro.g.quality' }], unit: 'baro-unit-roll',
-    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: id === 'rollpooled' ? POOLED_OPTIONS : MARGIN_OPTIONS, min: { w: 360, h: 240 },
     // (걸음 4 — rc8's panels, given their model · options · answers — they took the ribbon's old-frame rows' places)
     done: true, // (걸음 15 켬 — opened here in a build given out; toOld stays for 옛 틀로)
@@ -149,7 +153,7 @@ export const KINDS = defineKinds([
     // (rc8's rows' places and sizes — 품질 사슬 · 롤 경향 big, 진단 small; a big one goes before the small ones of its group)
     ribbon: id === 'rollchain' ? [{ tab: 'tab.roll', group: 'baro.g.quality', big: true }] : id === 'rolltrend' ? [{ tab: 'tab.home', group: 'baro.g.often', big: true }, { tab: 'tab.roll', group: 'baro.g.flow', big: true }] : [{ tab: 'tab.roll', group: 'baro.g.rview' }],
     unit: 'baro-unit-roll',
-    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: id === 'rollchain' ? CHAIN_OPTIONS : id === 'rolltrend' ? TREND_OPTIONS : DIAG_OPTIONS, min: { w: 360, h: 240 },
     // (걸음 4 — rc8's parts, given their rolls · options · answers; 품질 사슬 first. Not done — a build given out sends them to
     //  the old roll screen's tab, the model chosen)
@@ -244,7 +248,7 @@ export const KINDS = defineKinds([
   {
     id: 'rolldatum', term: 'baro.kind.rolldatum', one: 'baro.kind.rolldatum.one', icon: 'a-datum',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.flow', big: true }], unit: 'baro-unit-roll',
-    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: DATUM_OPTIONS, commands: DATUM_COMMANDS, min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'datum' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (걸음 15 켬 — rc3 에 듦 (S6-25a · G6): a build given out opens the window; toOld stays for 옛 틀로)
@@ -255,7 +259,7 @@ export const KINDS = defineKinds([
   {
     id: 'rollheat', term: 'baro.kind.rollheat', one: 'baro.kind.rollheat.one', icon: 'a-heat',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.dist', big: true }], unit: 'baro-unit-roll',
-    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: HEAT_OPTIONS, min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'layers' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (걸음 15 켬 — rc3 에 듦 (S6-25a · G6): a build given out opens the window; toOld stays for 옛 틀로)
@@ -265,7 +269,7 @@ export const KINDS = defineKinds([
   {
     id: 'rollanim', term: 'baro.kind.rollanim', one: 'baro.kind.rollanim.one', icon: 'a-anim',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.play', big: true }], unit: 'baro-unit-roll',
-    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: ANIM_OPTIONS, min: { w: 420, h: 320 },
     commands: ANIM_COMMANDS, map: ANIM_MAP, // (걸음 3 — rc8's keys through the frame's one place)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },

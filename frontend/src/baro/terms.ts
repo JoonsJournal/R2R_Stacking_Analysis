@@ -326,6 +326,8 @@ registerTerms({
   'baro.c.go.bar': 'Bar 분석으로',
   'baro.c1.go.bar': '고른 bar 의 Bar 분석',
   'baro.c.go.cause': '원인 분석으로',
+  'baro.c.go.eq': '설비 분석으로',
+  'baro.c1.go.eq': '고른 것의 설비 분석',
   'baro.c1.go.cause': '고른 설비 · 롤의 원인 분석',
   'baro.c.bar.3d': '3D 보기',
   'baro.c1.bar.3d': 'bar 의 층을 쌓은 모양',

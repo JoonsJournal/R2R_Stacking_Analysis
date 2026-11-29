@@ -1,0 +1,86 @@
+// 7단계 차례 0 걸음 2 (S7_차례0_걸음2_걸음0 §5 · review S7-2 §2 ② · U-153): the quick menu of an explorer row at each level, as the
+// level table says — a line that cannot be had from what is picked is not listed (✕ · no off open line) · the other analyses
+// one line each · 넘기기 ▸ carries the ways on: down from one roll (Bar 분석 — its bars), up from bars (롤 분석 — their roll),
+// and to an analysis that is ↑ there (설비 분석 from a model · a roll; 원인 분석 from a bar) · a roll window opens from a bar
+// (read one level up) · a mixed pick is said in the head. How many lines each menu has is said (not judged here).
+// Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/menu_level_check.cjs <base url>
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2];
+const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$/;
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [];
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    // (the data: an equipment with one model · one with several — the app's own answer)
+    const api = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id; return (await (await fetch(`/api/explorer?dataset=${ds}`)).json()); });
+    const one = api.equipments.find((e) => e.products.length === 1), many = api.equipments.find((e) => e.products.length >= 2);
+    const rowOf = (l, text) => p.locator(`[role=treeitem][aria-level="${l}"]`, { hasText: text }).first();
+    const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+    /** The menu of a row: its top lines, and the lines under each line that has some (one line per analysis · 넘기기). */
+    const menuOf = async (loc) => {
+      await loc.scrollIntoViewIfNeeded(); await loc.click({ button: 'right' }); await p.waitForTimeout(400);
+      const q = '[data-testid=quick-menu]';
+      const top = await p.locator(`${q} > * [data-cmd], ${q} [data-cmd]`).evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim().slice(0, 40) })));
+      const sub = {};
+      for (const h of top.filter((x) => /^open\.in\.|^open\.other$|^pass$/.test(x.id))) {
+        await p.locator(`${q} [data-cmd="${h.id}"]`).first().dispatchEvent('click'); await p.waitForTimeout(350);
+        sub[h.id] = await p.locator(`${q} .core-submenu [data-cmd]`).evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim().slice(0, 40) })));
+      }
+      const head = ((await p.locator('.core-menu-head').textContent().catch(() => '')) ?? '').trim();
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200); if (await p.locator(q).count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(200); }
+      const all = [...top, ...Object.values(sub).flat()];
+      return { head, top, sub, all, opens: all.filter((x) => BAR.test(x.id) || ROLL.test(x.id)), pass: (sub.pass ?? []).map((x) => x.id) };
+    };
+    const sizes = [];
+    const judge = (name, m, o) => {
+      const bars = m.opens.filter((x) => BAR.test(x.id)).length, rolls = m.opens.filter((x) => ROLL.test(x.id)).map((x) => x.id), offOpen = m.opens.filter((x) => x.off).map((x) => x.id);
+      sizes.push(`${name} ${m.top.length}${Object.entries(m.sub).map(([k, v]) => ` · ${k.replace('open.in.tab.', '').replace('open.', '')} ${v.length}`).join('')}`);
+      check(`${name}: Bar 분석 windows ${bars ? 'listed' : 'not listed'} (${bars}) · 롤 분석 windows ${rolls.length} · no open line listed off (${offOpen.length}) · 넘기기 — ${m.pass.join(' · ') || 'none'}`,
+        (o.bars ? bars >= 5 : bars === 0) && o.rolls(rolls) && offOpen.length === 0 && o.pass.every((x) => m.pass.includes(x)) && (o.noPass ?? []).every((x) => !m.pass.includes(x)), { bars, rolls, offOpen, pass: m.pass, top: m.top.map((x) => x.id) });
+    };
+    // E (several models): the roll matrix alone of 롤 분석 · E1 (one model): the roll windows · neither: a Bar window
+    if (many) { await rowOf(2, many.equip).click(); await p.waitForTimeout(400);
+      judge(`an equipment of ${many.products.length} models`, await menuOf(rowOf(2, many.equip)), { bars: false, rolls: (r) => r.length === 1 && r[0] === 'open.rollmatrix', pass: [], noPass: ['baro.go.bar', 'baro.go.roll'] }); }
+    if (one) { await rowOf(2, one.equip).click(); await p.waitForTimeout(400);
+      judge('an equipment of one model', await menuOf(rowOf(2, one.equip)), { bars: false, rolls: (r) => r.length >= 5, pass: [], noPass: ['baro.go.bar'] }); }
+    // EP · R1 · R+ : under the first equipment (the pick let go first — a click inside a picked equipment only moves the current one)
+    const unpick = async () => { await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250); };
+    await unpick();
+    await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+    await row(3, 0).click(); await p.waitForTimeout(400);
+    judge('a model', await menuOf(row(3, 0)), { bars: false, rolls: (r) => r.length >= 5, pass: ['baro.go.eq'], noPass: ['baro.go.bar', 'baro.go.roll'] });
+    await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+    await unpick(); await row(4, 0).click(); await p.waitForTimeout(400);
+    const m1 = await menuOf(row(4, 0));
+    judge('one roll', m1, { bars: false, rolls: (r) => r.length >= 5, pass: ['baro.go.bar', 'baro.go.eq'], noPass: ['baro.go.roll'] });
+    check(`one roll: the other analyses one line each (${m1.top.filter((x) => /^open\.in\./.test(x.id)).map((x) => x.text).join(' · ')}) — none of an analysis with no line`,
+      m1.top.some((x) => x.id === 'open.in.tab.roll') && !m1.top.some((x) => x.id === 'open.in.tab.bar') && Object.entries(m1.sub).every(([, v]) => v.length > 0), m1.top.map((x) => x.id));
+    await unpick(); await row(4, 0).click(); await p.waitForTimeout(300); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(400);
+    const two = await p.locator('[role=treeitem][aria-selected=true]').count();
+    check(`two rolls are picked (${two})`, two === 2, two);
+    judge('two rolls of one model', await menuOf(row(4, 0)), { bars: false, rolls: (r) => r.length >= 5, pass: ['baro.go.eq'], noPass: ['baro.go.bar', 'baro.go.roll'] });
+    // mixed: the second roll + a bar of the first — read as rolls, said in the head (the second roll picked before the first
+    //  roll's bars are opened: its row is out of view after)
+    await unpick(); await row(4, 1).click(); await p.waitForTimeout(300); await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(1200);
+    const bar0 = p.locator('[role=treeitem][aria-level="5"]').first();
+    await bar0.click({ modifiers: ['Meta'] }); await p.waitForTimeout(400);
+    const mx = await menuOf(bar0);
+    // B: a bar — the Bar windows · the roll windows too (U-153) · up through 넘기기
+    await unpick(); await bar0.click(); await p.waitForTimeout(400);
+    const mb = await menuOf(bar0);
+    judge('a bar', mb, { bars: true, rolls: (r) => r.length >= 5, pass: ['baro.go.roll', 'baro.go.cause'], noPass: ['baro.go.bar', 'baro.go.eq'] });
+    check(`a bar and another roll picked: the head says how it is read ("${mx.head.slice(0, 70)}")`, /섞여/.test(mx.head), mx.head);
+    console.log(`(said: the lines of each menu — top · under each line: ${sizes.join(' / ')})`);
+    check('no page error', errors.length === 0, errors);
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 500)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

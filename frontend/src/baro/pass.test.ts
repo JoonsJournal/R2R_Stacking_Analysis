@@ -125,7 +125,7 @@ describe('the two lines in the ribbon and the menus (baro/ribbon)', () => {
     const cmds = ribbonCommands(tree as never, unitOf), get = (id: string) => cmds.find((c) => c.id === id)!;
     expect(['baro.go.bar', 'baro.go.roll', 'baro.go.cause'].map((id) => [get(id).place?.menu, get(id).badge ?? null])).toEqual([['pass', null], ['pass', null], ['pass', 'baro.badge.old']]);
     expect([get('baro.go.bar').label?.(ctx([R1]).c), get('baro.go.roll').label?.(ctx([bar('b1')]).c)]).toEqual(['Bar 분석 — 이 롤의 bar 2 개로', '롤 분석 — 이 bar 의 롤로']);
-    expect(cmds.filter((c) => c.place?.menu === 'pass').map((c) => c.id).sort()).toEqual(['baro.go.bar', 'baro.go.cause', 'baro.go.roll']);
+    expect(cmds.filter((c) => c.place?.menu === 'pass').map((c) => c.id).sort()).toEqual(['baro.go.bar', 'baro.go.cause', 'baro.go.eq', 'baro.go.roll']);
   });
 });
 

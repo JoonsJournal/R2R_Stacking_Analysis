@@ -6,7 +6,7 @@ import type { CmdCtx } from '../core/commands/types';
 import { resolve } from '../core/targets';
 import type { TargetRef, TargetSet } from '../core/targets/types';
 import { KINDS } from './kinds';
-import { kindGate, kindRows, levelOf, oldRowOff } from './levels';
+import { analysisCell, kindGate, kindRows, levelOf, oldRowOff } from './levels';
 import { R1, R2, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
 import { ROWS, ribbonCommands } from './ribbon';
 import type { BaroTree } from './tree';
@@ -17,7 +17,7 @@ describe('the lines that go to the old frame — their level (baro/ribbon)', () 
   const old = ROWS.filter((r) => 'old' in r);
   it('every line of 설비 분석 · 원인 분석 · 넘기기 has its level; the data lines have none (any level)', () => {
     const leveled = old.filter((r) => 'level' in r && r.level).map((r) => r.id);
-    expect(leveled).toEqual(['eq.timeline', 'eq.compare', 'eq.report', 'roll.side', 'go.cause', 'cause.verdict', 'cause.cand', 'cause.table', 'cause.data', 'cause.copy']); // (걸음 2-3: go.roll · go.bar are the 2판's own now — baro/pass)
+    expect(leveled).toEqual(['eq.timeline', 'eq.compare', 'eq.report', 'roll.side', 'go.cause', 'go.eq', 'cause.verdict', 'cause.cand', 'cause.table', 'cause.data', 'cause.copy']); // (걸음 2-3: go.roll · go.bar are the 2판's own now — baro/pass)
     expect(old.filter((r) => !leveled.includes(r.id)).map((r) => ('old' in r ? r.old : ''))).toEqual(old.filter((r) => !leveled.includes(r.id)).map(() => 'data'));
     expect(ROWS.filter((r) => r.places.some((p) => p.group === 'baro.g.next')).every((r) => 'level' in r && r.level?.pass)).toBe(true);
   });
@@ -48,6 +48,14 @@ describe('what the kinds take after the table (걸음 0 §4)', () => {
       expect([k.id, state(k.id, [bar('b1')]).state.k, state(k.id, [bar('b1'), bar('b2')]).pages?.length]).toEqual([k.id, 'ok', 2]);
       for (const up of [R1, model('EQ1|CM01'), eq('EQ1')]) { const r = state(k.id, [up]); expect([k.id, up.kind, r.state.k, r.units.length]).toEqual([k.id, up.kind, 'unfit', 0]); }
       expect([k.id, say(offForState(state(k.id, [R1]).state, k.words))]).toEqual([k.id, expect.stringMatching(/bar 를 고르세요$/)]);
+    }
+  });
+  it('걸음 2: the one-model windows of 롤 분석 — an equipment of one model reads down to it (the table\'s small rule, wired) · of two: the gate says "제품 모델을 고르세요" before the resolve · a bar still reads up', () => {
+    const rows = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
+    for (const id of ['rollstats', 'rollpooled', 'rollmargin', 'rollchain', 'rolltrend', 'rolldiag', 'rolldatum', 'rollheat', 'rollanim']) {
+      const one = state(id, [eq('EQ2')]), up = state(id, [bar('b1')]);
+      expect([id, one.state.k, one.units.map((u) => u.ref.id), up.state.k, up.units.map((u) => u.ref.id)]).toEqual([id, 'ok', ['EQ2|CM01'], 'ok', ['EQ1|CM01']]);
+      expect([id, kindGate(rows.get(id), levelOf([eq('EQ2')], tree)), say(kindGate(rows.get(id), levelOf([eq('EQ1')], tree))?.off ?? null)]).toEqual([id, null, '제품 모델을 고르세요']);
     }
   });
   it('the roll matrix: an equipment → its models as bands (down from an equipment only) · rolls · bars go up as before', () => {
@@ -109,5 +117,18 @@ describe('U-153: a window that reads one level up says so in its head (baro/app/
     const plain = app.targetName!([r]);
     expect([app.targetName!([r], [b1]), app.targetName!([r], [b1, b2]), app.targetName!([r], [])]).toEqual([`${plain} · 이 bar 의 롤`, `${plain} · 고른 bar 2 개의 롤`, plain]);
     expect(app.targetName!([b1], [])).not.toMatch(/의 롤$/);
+  });
+});
+
+describe('걸음 2 (review S7-2 §2 ②): every analysis that is ↑ at a level has its 넘기기 line there', () => {
+  it('설비 분석 from a roll · a model (↑): 설비 분석으로 is on · from a bar (✕ — two levels up): off · 원인 분석 from a bar (↑): 원인 분석으로 on', () => {
+    const cmds = ribbonCommands(tree as unknown as BaroTree), off = (id: string, members: TargetRef[]) => say(cmds.find((c) => c.id === `baro.${id}`)!.when?.({ win: null, members }) ?? null);
+    expect([off('go.eq', [R1]), off('go.eq', [model('EQ1|CM01')]), off('go.eq', [bar('b1')]), off('go.cause', [bar('b1')])]).toEqual(['', '', '설비를 고르세요', '']);
+    // (the table itself: wherever an analysis is ↑ there is a 넘기기 line of that analysis that is on)
+    const passOf: Record<string, string> = { eq: 'go.eq', cause: 'go.cause', roll: 'go.roll', bar: 'go.bar' };
+    const at: [string, TargetRef[]][] = [['EP', [model('EQ1|CM01')]], ['R1', [R1]], ['R+', [R1, R2]], ['B', [bar('b1')]]];
+    for (const [lv, members] of at) for (const a of ['eq', 'cause', 'roll', 'bar'] as const) {
+      if (analysisCell(a, levelOf(members, tree)).cell === 'up') expect([lv, a, off(passOf[a], members)]).toEqual([lv, a, '']);
+    }
   });
 });

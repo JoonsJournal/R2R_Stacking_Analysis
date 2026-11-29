@@ -15,7 +15,7 @@ describe('풀링 추세 · 마진·Grade — steps 1 ~ 3', () => {
       if (id === 'rollmargin') expect([k.ribbon?.[1]?.tab, k.commands?.map((c) => c.id)]).toEqual(['tab.eq', ['margin.whatif']]); // (rc8's row was on 설비 분석 too · the what-if is its command)
     });
     it(`${id}: one model at a time — several paged (Q4) · the rolls · bar picked are marks`, () => {
-      expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'up', 'whole', ['roll', 'bar'], 1, 'page']);
+      expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.downFrom, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'both', ['eq'], 'whole', ['roll', 'bar'], 1, 'page']); // (7단계 차례 0 걸음 2: 'both' · downFrom ['eq'] — an equipment of one model reads down to it; several: the level table's gate)
     });
   }
   it('their options the window\'s, rc8\'s values, every word from a term', () => {

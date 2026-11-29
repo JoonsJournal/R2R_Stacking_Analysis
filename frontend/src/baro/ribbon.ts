@@ -57,6 +57,9 @@ export const ROWS: Row[] = [
   // (5단계 차례 7 · 애니메이션 걸음 2: 애니메이션 is a kind now — rollanim; its old row is gone)
   { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.pass.bars.one', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], go: 'bars', level: { of: 'bar', pass: true } },
   { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], old: 'cause', level: { of: 'cause', pass: true } },
+  // (걸음 2 — review S7-2 §2 ②: 설비 분석 is ↑ at a model · a roll — its 넘기기 line: the old frame's 설비 분석 with what is picked,
+  //  until those windows come — 차례 1 ~ 3)
+  { id: 'go.eq', term: 'baro.c.go.eq', one: 'baro.c1.go.eq', icon: 'o-eq', places: [r('baro.g.next'), c('baro.g.next')], old: 'equipment', level: { of: 'eq', pass: true } },
   // Bar 분석
   // (6단계 걸음 3: 3D 보기 is a kind now — bar3d; its old row is gone)
   // (bar.layers → the kind barprof — 6단계 층 성분)

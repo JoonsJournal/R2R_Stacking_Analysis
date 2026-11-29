@@ -17,7 +17,7 @@ describe('Datum 추세 — steps 1 ~ 4', () => {
     expect(t(k.term)).toBe('Datum 추세');
   });
   it('one model at a time — several paged · the rolls · bar picked are marks', () => {
-    expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'up', 'whole', ['roll', 'bar'], 1, 'page']);
+    expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.downFrom, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'both', ['eq'], 'whole', ['roll', 'bar'], 1, 'page']); // (7단계 차례 0 걸음 2: 'both' · downFrom ['eq'] — an equipment of one model reads down to it; several: the level table's gate)
   });
   it("its options: the scatter's two (the window's — rc8's values) · the tool (the kind's) · the condition (the group's)", () => {
     expect(DATUM_OPTIONS.map((o) => [o.key, o.scope, o.initial, o.values?.length])).toEqual([

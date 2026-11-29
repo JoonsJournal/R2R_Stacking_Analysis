@@ -19,7 +19,7 @@ describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
     });
     it(`${id}: one model at a time — several paged · the rolls · bar picked are marks`, () => {
       if (id !== 'rolldiag') expect(k.commands?.map((c) => c.id)).toEqual([`${id === 'rollchain' ? 'chain' : 'trend'}.full`, `${id === 'rollchain' ? 'chain' : 'trend'}.valueFit`]); // (걸음 7: 전체 범위 · 값 맞춤 — the part answers them)
-      expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'up', 'whole', ['roll', 'bar'], 1, 'page']);
+      expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.downFrom, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'both', ['eq'], 'whole', ['roll', 'bar'], 1, 'page']); // (7단계 차례 0 걸음 2: 'both' · downFrom ['eq'] — an equipment of one model reads down to it; several: the level table's gate)
     });
   }
   it("their options: rc8's choices · the window's — the analysis condition the group's, the FP run chart's very two", () => {
