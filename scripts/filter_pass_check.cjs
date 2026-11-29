@@ -80,6 +80,7 @@ const Q = '[data-testid=quick-menu]';
     const per5 = await slice.locator('[data-slice=period]').getAttribute('data-period');
     check(`one period: the matrix shows the filter's start (${brushFrom} — ${per4?.split('|')[0]}) · the matrix's 끝 typed → the slice's period ${per5}`,
       !!brushFrom && brushFrom.startsWith(per4.split('|')[0]) && /\|2026-11-12T12:00/.test(per5 ?? ''), { brushFrom, per4, per5 });
+    await slice.locator('[data-cmd="slice.clearAll"]').click().catch(() => {}); await p.waitForTimeout(400); // (the filter is kept in the workspace — let it go for the checks after)
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

@@ -26,10 +26,10 @@ export function filterCommands(tree: BaroTree): CommandDef[] {
       run: (c) => { const ids = subject(c).map((r) => r.id.split('|'));
         set(c, { ...c.fence, only: { ...c.fence?.only, model: uniq(ids.map((x) => x[1])), eq: uniq(ids.map((x) => x[0])) } }); } },
     { id: 'baro.filter.period', term: 'baro.cmd.filter.period', scope: 'app', place: { menu: 'open', search: true, at: ['region', 'col'] }, parent: FILTER, // (the roll matrix's region · column too)
-      hide: (c) => !(all(c, 'roll') || all(c, 'bar')), when: (c) => (subject(c).some((r) => !!startOf(r)) ? null : 'baro.off.noStart'),
+      hide: (c) => !(all(c, 'roll') || (all(c, 'bar') && !!c.hits?.length)), // (bars only as a place's targets — the matrix's cells; not a Bar window's bar) when: (c) => (subject(c).some((r) => !!startOf(r)) ? null : 'baro.off.noStart'),
       run: (c) => { const d = subject(c).map(startOf).filter((x): x is string => !!x).sort();
         if (d.length) set(c, { ...c.fence, period: [d[0], d[d.length - 1]] }); } },
     { id: 'baro.filter.clear', term: 'baro.cmd.filter.clear', scope: 'app', place: { menu: 'open', search: true, at: ['region', 'col', 'empty'] }, parent: FILTER,
-      hide: (c) => !c.fence || !fenced(c.fence), run: (c) => set(c, {}) },
+      hide: (c) => !!c.inWindow || !c.fence || !fenced(c.fence), run: (c) => set(c, {}) }, // (a window's menu: its head line has the slice's ✕)
   ];
 }
