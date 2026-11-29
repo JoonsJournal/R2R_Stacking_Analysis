@@ -11,7 +11,9 @@ import { levelOf, oldRowOff } from './levels';
 
 /** A Bar window pages a hundred bars at most (the kinds' `pageMax`). */
 export const BARS_MAX = 100;
-export type PassTree = Pick<TreeView, 'parent' | 'children'>;
+/** `describe`: a roll's own numbers (the explorer's — its NG bars; none known: not said). */
+/** `loadOf`: asks the tree to read a row's children when it never has (the explorer's own way — BaroTree.loadOf). */
+export type PassTree = Pick<TreeView, 'parent' | 'children'> & { describe?(ref: TargetRef): { count?: number; ng?: number }; loadOf?(ref: TargetRef): unknown; subscribe?(fn: () => void): () => void };
 type Part = Pick<Command, 'when' | 'run' | 'label' | 'hide'>;
 /** What a line reads as picked: the set, or the row pressed outside it (as the frame's open lines). */
 export const pickedOf = (c: CmdCtx): TargetRef[] => (c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members);
@@ -19,23 +21,34 @@ const uniq = (refs: TargetRef[]): TargetRef[] => refs.filter((r, i) => refs.find
 /** A window of that unit is there already (the pick changed — it follows); else the first one is opened. */
 const ensure = (c: CmdCtx, unitOf: (kind: string) => string | undefined, unit: string, kind: string) => { if (!(c.kinds?.() ?? []).some((k) => unitOf(k) === unit)) c.open?.(kind); };
 
-/** Down: one roll → its bars (1 ~ 100). Bars picked already: on (it opens the first Bar window when none is there). */
+/** Down: one roll → its bars (1 ~ 100). Bars picked already: on (it opens the first Bar window when none is there).
+ *  How many: the roll's bars when they are read, else the roll's own numbers (the explorer's — bars + NG): the line does not
+ *  wait for a read (found by the checks: the ribbon is not drawn again when the tree has read — it stayed '불러오는 중').
+ *  Pressed before they are read: the roll's row is opened, they are asked for, and picked when they come. */
 export function goBars(tree: PassTree, unitOf: (kind: string) => string | undefined): Part {
   const at = (c: CmdCtx) => { const refs = pickedOf(c), p = levelOf(refs, tree);
     const roll = !p.empty && !p.mixed && p.level === 'R1' ? refs.find((r) => r.kind === 'roll') ?? null : null;
-    return { p, roll, bars: roll ? tree.children(roll, {}) : undefined }; };
-  const off = (c: CmdCtx): Off | null => { const { p, roll, bars } = at(c);
+    const bars = roll ? tree.children(roll, {}) : undefined, d = roll ? tree.describe?.(roll) : undefined;
+    const n = bars ? bars.length : d?.count != null ? d.count + (d.ng ?? 0) : null;
+    return { p, roll, bars, n, ng: d?.ng ?? 0 }; };
+  const off = (c: CmdCtx): Off | null => { const { p, roll, n } = at(c);
     if (!p.empty && !p.raised && p.level === 'B') return null;
     if (!roll) return 'baro.pass.bars.pickOne';
-    if (!bars) return 'core.state.loading';
-    return bars.length === 0 ? 'baro.pass.bars.none' : bars.length > BARS_MAX ? { term: 'baro.pass.bars.max', slots: { max: BARS_MAX, n: bars.length } } : null; };
+    if (n == null) { tree.loadOf?.(roll); return 'core.state.loading'; } // (no number known at all: asked for)
+    return n === 0 ? 'baro.pass.bars.none' : n > BARS_MAX ? { term: 'baro.pass.bars.max', slots: { max: BARS_MAX, n } } : null; };
+  const go = (c: CmdCtx, bars: TargetRef[]) => { c.pickAll?.(bars); c.say?.(t('baro.pass.bars.said', { n: bars.length })); ensure(c, unitOf, 'baro-unit-bar', 'bar3d'); };
   return {
     when: off,
     hide: (c) => !at(c).roll, // (a quick menu: only where it goes down — bars picked already: the Bar windows' own open lines)
-    label: (c) => { const { roll, bars } = at(c); return roll && bars?.length ? t('baro.pass.bars', { n: bars.length }) : t('baro.c.go.bar'); },
+    // (review S7-4 물음 ①: every row under the roll is picked — the NG bars too; the roll's row says its bars without them
+    //  ('bar 42' beside 45 picked), so the line says how many of them are NG)
+    label: (c) => { const { roll, n, ng } = at(c); return roll && n ? t(ng > 0 ? 'baro.pass.bars.ng' : 'baro.pass.bars', { n, ng }) : t('baro.c.go.bar'); },
     run: (c) => { if (off(c)) return; const { roll, bars } = at(c);
-      if (roll && bars) { c.reveal?.(roll); c.pickAll?.(bars); c.say?.(t('baro.pass.bars.said', { n: bars.length })); } // (the roll's row opened: the new pick shows in the explorer)
-      ensure(c, unitOf, 'baro-unit-bar', 'bar3d'); },
+      if (!roll) { ensure(c, unitOf, 'baro-unit-bar', 'bar3d'); return; } // (bars picked already)
+      c.reveal?.(roll); // (the roll's row opened: the new pick shows in the explorer)
+      if (bars) { go(c, bars); return; }
+      tree.loadOf?.(roll);
+      const stop = tree.subscribe?.(() => { const b = tree.children(roll, {}); if (b) { stop?.(); if (b.length && b.length <= BARS_MAX) go(c, b); } }); },
   };
 }
 

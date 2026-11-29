@@ -1007,6 +1007,7 @@ registerTerms({
   'baro.level.unfit.bar': 'bar 를 고르세요',
   // 걸음 2-3: 넘기기 — 고름을 바꾸어 다른 분석으로(내려감 · 올라감 — 가는 곳의 이름으로)
   'baro.pass.bars': 'Bar 분석 — 이 롤의 bar {n} 개로',
+  'baro.pass.bars.ng': 'Bar 분석 — 이 롤의 bar {n} 개로(NG {ng})',
   'baro.pass.bars.short': '이 롤의 bar 들로',
   'baro.pass.bars.one': '고름이 이 롤의 bar 들로 바뀝니다 · 3D 보기로 엽니다 — 다른 창은 Bar 분석 탭에서',
   'baro.pass.bars.pickOne': '롤을 하나 또는 bar 를 고르세요',

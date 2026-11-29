@@ -37,7 +37,10 @@ const BASE = process.argv[2];
     const line = p.locator('[data-testid=quick-menu] [data-cmd="baro.go.bar"]');
     const text = ((await line.first().textContent().catch(() => '')) ?? '').trim();
     const nBars = Number((/bar (\d+) 개로/.exec(text) ?? [])[1]);
-    check(`the roll's menu: 넘기기 ▸ — "${text}" (the roll's row: "${label}") · no Bar window's open line listed off`, top.includes('pass') && /^Bar 분석 — 이 롤의 bar \d+ 개로$/.test(text) && nBars > 0 && !top.some((x) => /^open\.bar/.test(x)), { top, text, label });
+    // (review S7-4 ①: the roll's row counts its bars without the NG ones; the line picks every row and says the NG ones — the two add up)
+    const ng = Number((/\(NG (\d+)\)/.exec(text) ?? [0, 0])[1]), rowBars = Number((/bar (\d+)/.exec(label) ?? [])[1]);
+    check(`the roll's menu: 넘기기 ▸ — "${text}" (the roll's row: "${label}" — ${nBars} − NG ${ng} = ${rowBars}) · no Bar window's open line listed off`,
+      top.includes('pass') && /^Bar 분석 — 이 롤의 bar \d+ 개로(\(NG \d+\))?$/.test(text) && nBars > 0 && nBars - ng === rowBars && !top.some((x) => /^open\.bar/.test(x)), { top, text, label });
     await line.first().click(); await drawn(); await p.waitForTimeout(800);
     const pk = await picked(), h1 = await head3d();
     check(`pressed: the pick is the roll's bars (the explorer: the roll opened — ${pk.length} bar rows picked in view, none else) · the 3D on the first of as many as the line said ("${h1.replace(/\s+/g, ' ').slice(0, 50)}")`,

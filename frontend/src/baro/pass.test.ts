@@ -28,6 +28,13 @@ describe('down — Bar 분석: 이 롤의 bar n 개로 (goBars)', () => {
   it('in a quick menu only where it goes down (a roll) — bars picked already · an equipment: not listed', () => {
     expect([[R1], [bar('b1')], [eq('EQ1')], [R1, R2]].map((m) => g.hide!(ctx(m).c))).toEqual([false, true, true, true]);
   });
+  it('a roll with NG bars (review S7-4 ①): all its rows are picked, the line says how many are NG — "bar 2 개로(NG 1)"', () => {
+    const withNg: PassTree = { parent: tree.parent, children: tree.children, describe: () => ({ ng: 1 }) };
+    const n = goBars(withNg, unitOf), { c, did } = ctx([R1]);
+    expect(n.label!(c)).toBe('Bar 분석 — 이 롤의 bar 2 개로(NG 1)'); n.run(c);
+    expect(ids(did.picked)).toEqual(['bar:b1', 'bar:b2']);
+    expect(goBars({ parent: tree.parent, children: tree.children, describe: () => ({ ng: 0 }) }, unitOf).label!(ctx([R1]).c)).toBe('Bar 분석 — 이 롤의 bar 2 개로');
+  });
   it('a Bar window there already: the pick changes, no window is opened (it follows)', () => {
     const { c, did } = ctx([R1], ['fprun', 'barlayer']); g.run(c);
     expect([ids(did.picked), did.opened]).toEqual([['bar:b1', 'bar:b2'], []]);
@@ -47,6 +54,27 @@ describe('down — Bar 분석: 이 롤의 bar n 개로 (goBars)', () => {
   it('a roll whose bars are not read yet: 불러오는 중 (on once they are)', () => {
     const unread: PassTree = { parent: tree.parent, children: (r) => (r.kind === 'roll' ? undefined : tree.children(r, {})) };
     expect(say(goBars(unread, unitOf).when!(ctx([R1]).c))).toBe('불러오는 중');
+    // (and it asks the tree to read them — else, from the ribbon alone, nothing does and it stays so)
+    const asked: string[] = [];
+    goBars({ ...unread, loadOf: (r) => { asked.push(r.id); } }, unitOf).when!(ctx([R1]).c);
+    expect(asked).toEqual([R1.id]);
+    const read: string[] = [];
+    goBars({ parent: tree.parent, children: tree.children, loadOf: (r) => { read.push(r.id); } }, unitOf).when!(ctx([R1]).c);
+    expect(read).toEqual([]); // (read already: not asked again)
+  });
+  it('bars not read yet but the roll\'s own numbers known (the explorer\'s): on at once, named with them — pressed: the row opened, the bars asked for, and picked when they come', () => {
+    let have = false; const subs: (() => void)[] = []; const asked: string[] = [];
+    const lazy: PassTree = { parent: tree.parent, children: (r) => (r.kind === 'roll' ? (have ? tree.children(r, {}) : undefined) : tree.children(r, {})),
+      describe: () => ({ count: 1, ng: 1 }), loadOf: (r) => { asked.push(r.id); }, subscribe: (fn) => { subs.push(fn); return () => { subs.splice(subs.indexOf(fn), 1); }; } };
+    const g2 = goBars(lazy, unitOf), { c, did } = ctx([R1]);
+    expect([say(g2.when!(c)), g2.label!(c)]).toEqual(['', 'Bar 분석 — 이 롤의 bar 2 개로(NG 1)']);
+    g2.run(c);
+    expect([did.shown, asked, did.picked, did.opened]).toEqual([[R1.id], [R1.id], null, []]); // (opened and asked — nothing picked before they are read)
+    have = true; subs.slice().forEach((fn) => fn());
+    expect([ids(did.picked), did.opened, did.said, subs.length]).toEqual([['bar:b1', 'bar:b2'], ['bar3d'], ['고름을 이 롤의 bar 2 개로 바꿈'], 0]); // (picked once — it stops listening)
+    // (too many by the roll's own numbers: off without a read)
+    have = false;
+    expect(say(goBars({ ...lazy, describe: () => ({ count: 99, ng: 2 }) }, unitOf).when!(ctx([R1]).c))).toBe('bar 를 100 개까지 고르세요 — 이 롤은 101 개');
   });
   it('bars picked already: on — it opens the 3D when no Bar window is there, the pick as it is', () => {
     const { c, did } = ctx([bar('b1')]); expect(say(g.when!(c))).toBe(''); g.run(c);
