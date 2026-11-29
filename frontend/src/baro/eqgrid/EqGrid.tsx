@@ -6,10 +6,11 @@
 // the states' counts · the picked · the region · ready) — like rc8's cmp-grid.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ink } from '../../lib/theme';
-import { wheelZooms } from '../../lib/interaction';
+import { keyName, wheelZooms } from '../../lib/interaction';
+import { t as term } from '../../core/terms';
 import { arrange, type View } from './order';
-import { labelOn, look } from './ramp';
-import { cellAt, cellPx, counts, HEAD_H, inRegion, MAX_Z, NAME_W, region, regionLines, scaleTop, step, type At, type Region } from './geom';
+import { FLOOR, labelOn, look, seq } from './ramp';
+import { BAND_W, cellAt, cellPx, counts, HEAD_H, inRegion, MAX_Z, NAME_W, region, regionLines, scaleTop, step, type At, type Region } from './geom';
 import { cellKey, type Cell, type GridData, type Line } from './types';
 
 export type GridHit = { kind: 'cell'; row: string; col: string } | { kind: 'row'; row: string } | { kind: 'col'; col: string };
@@ -27,11 +28,13 @@ type Props = {
   tip?: (lines: string[] | null, x: number, y: number) => void;
   tipLines?: (row: Line, col: Line, cell: Cell | undefined) => string[];
   label?: string;
+  /** A band at the rows' right (S7-30 §2 ①): one share per row (0 ~ 1 · null = none) — e.g. map A's 'rolls with any phenomenon'. */
+  band?: { title: string; of: (l: Line) => number | null; tip?: (l: Line) => string[] };
 };
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipLines, label }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipLines, label, band }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
   const hi = useMemo(() => scaleTop(data, rows, cols), [data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
@@ -45,8 +48,9 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
     return () => ro.disconnect();
   }, []);
   const [z, setZ] = useState(1);
-  const k = cellPx(size.w, size.h, rows.length, cols.length, z), { kx, ky } = k;
-  const W = cols.length * kx, H = rows.length * ky;
+  const bw = band ? BAND_W : 0;
+  const k = cellPx(size.w, size.h, rows.length, cols.length, z, bw), { kx, ky } = k;
+  const W = cols.length * kx, H = rows.length * ky, WC = W + bw; // (WC: the body canvas — the cells and the band)
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const [cursor, setCursor] = useState<At | null>(null);
   const [reg, setReg] = useState<Region | null>(null);
@@ -67,7 +71,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); return x;
     };
     const gx = kx > 6 ? 1 : 0, gy = ky > 6 ? 1 : 0, small = Math.min(kx, ky), text = ink('#1C1F24'), soft = ink('#8A929C');
-    const g = prep(cv.current, W, H);
+    const g = prep(cv.current, WC, H);
     if (g) {
       g.font = `${Math.min(11, Math.max(8, Math.floor(ky / 2)))}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
       rows.forEach((r, i) => cols.forEach((c, j) => {
@@ -90,8 +94,15 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
         g.strokeRect(reg.j0 * kx + 0.75, reg.i0 * ky + 0.75, (reg.j1 - reg.j0 + 1) * kx - 1.5, (reg.i1 - reg.i0 + 1) * ky - 1.5); g.restore();
       }
       if (cursor) { g.strokeStyle = text; g.lineWidth = 1; g.strokeRect(cursor.j * kx + 0.5, cursor.i * ky + 0.5, kx - 1, ky - 1); }
+      if (band) { // (each row's share as a bar — the ramp's colour · the number when the row is tall enough)
+        const x0 = W + 8, len = bw - 48;
+        g.textAlign = 'left';
+        rows.forEach((r, i) => { const v = band.of(r); if (v == null) return;
+          g.fillStyle = seq(FLOOR + (1 - FLOOR) * Math.max(0, Math.min(1, v)), 0, 1); g.fillRect(x0, i * ky + (ky > 6 ? 1 : 0), Math.max(1, len * v), ky - (ky > 6 ? 2 : 0));
+          if (ky >= 10) { g.fillStyle = text; g.fillText(`${Math.round(v * 100)} %`, x0 + len + 4, i * ky + ky / 2); } });
+      }
     }
-    const t = prep(top.current, W, HEAD_H);
+    const t = prep(top.current, WC, HEAD_H);
     if (t) {
       t.font = `${Math.min(11, Math.max(8, kx - 2))}px system-ui`;
       const every = Math.ceil(9 / kx);
@@ -100,6 +111,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
         t.fillStyle = pk.has(c.id) ? PICK : ink('#5B6470');
         t.save(); t.translate(j * kx + kx / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.label ?? c.id, 0, 0); t.restore();
       });
+      if (band) { t.fillStyle = ink('#5B6470'); t.textBaseline = 'bottom'; t.fillText(band.title, W + 8, HEAD_H - 4); }
     }
     const l = prep(left.current, NAME_W, H);
     if (l) {
@@ -111,7 +123,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
       });
     }
     setReady((x) => x + 1);
-  }, [data, rows, cols, hi, kx, ky, W, H, pc, pr, pk, reg, cursor]);
+  }, [data, rows, cols, hi, kx, ky, W, WC, H, pc, pr, pk, reg, cursor, band]);
 
   const zoomTo = (nz: number, ax = (size.w - NAME_W) / 2, ay = (size.h - HEAD_H) / 2) => { // (the point under (ax, ay) stays)
     const el = body.current, z2 = Math.max(1, Math.min(MAX_Z, nz)), k2 = cellPx(size.w, size.h, rows.length, cols.length, z2);
@@ -146,7 +158,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
     else onMenu({ place: 'empty', rows: [], cols: [] }, x, y);
   };
   const drag = useRef<{ from: At; x: number; y: number; moved: boolean } | null>(null);
-  const shown = W > size.w - NAME_W || H > size.h - HEAD_H;
+  const shown = WC > size.w - NAME_W || H > size.h - HEAD_H;
   const lineAt = (e: React.MouseEvent<HTMLCanvasElement>, axis: 'row' | 'col') => {
     const rr = e.currentTarget.getBoundingClientRect(), v = axis === 'row' ? e.clientY - rr.top : e.clientX - rr.left;
     const idx = Math.floor(v / (axis === 'row' ? ky : kx));
@@ -167,7 +179,9 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
   return (
     <div ref={box} className="eqgrid" data-testid="eqgrid-box" style={{ position: 'relative', width: '100%', height: '100%', minHeight: 200,
       display: 'grid', gridTemplateColumns: `${NAME_W}px minmax(0, 1fr)`, gridTemplateRows: `${HEAD_H}px minmax(0, 1fr)` }}>
-      <div />
+      <div className="small muted" data-testid="eqgrid-hint" style={{ alignSelf: 'end', padding: '0 4px 4px' }}>
+        {ky < 9 ? term('baro.eqgrid.hint.zoom', { key: keyName() }) : null}{/* (S7-30 §2 ③: rows too low for their names) */}
+      </div>
       <div style={{ overflow: 'hidden' }}>
         <canvas ref={top} data-testid="eqgrid-cols" style={{ display: 'block', transform: `translateX(${-scroll.x}px)`, cursor: 'pointer' }}
           onClick={headPick('col')} onContextMenu={headMenu('col')} />
@@ -209,6 +223,8 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onMenu, tip, tipL
               if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) d.moved = true;
               if (d.moved && a) { setReg(region(d.from, a)); tip?.(null, 0, 0); return; }
             }
+            if (!a && band?.tip && tip) { const rr = cv.current?.getBoundingClientRect(), x = e.clientX - (rr?.left ?? 0), i = Math.floor((e.clientY - (rr?.top ?? 0)) / ky);
+              if (x >= W && rows[i]) { tip(band.tip(rows[i]), e.clientX, e.clientY); return; } }
             if (!a || !tip) { tip?.(null, 0, 0); return; }
             const r = rows[a.i], c = cols[a.j], cell = data.cells[cellKey(r.id, c.id)];
             tip(tipLines ? tipLines(r, c, cell) : [`${r.id} · ${c.id}`], e.clientX, e.clientY);

@@ -3,11 +3,15 @@
 // some: the scale's colour (+ 'k / n' when the cell is big) · trend (3 ~ 4 read): paler. One sequential ramp — the app's
 // own (lib/palette seqStops · lib/colors colorAt — light and dark); the diverging one comes with the split's strips.
 import { colorAt, cssColor, type ColorSpec } from '../../lib/colors';
+import { ink } from '../../lib/theme';
 import type { Cell } from './types';
 
 export type Look = { fill: string | null; alpha: number; hatch: boolean; dashed: boolean; label: string | null };
 export const TREND_ALPHA = 0.55;
 export const LABEL_MIN_PX = 34; // (a cell this wide or more says 'k / n')
+export const FLOOR = 0.2; // (the ramp's start for a value above zero)
+/** 'Seen, none found': a neutral tint of the ink over the paper — ≥ 1.5 : 1 against it in both themes (measured: S7-30 §2 ②). */
+export const ZERO = () => ink('rgba(28,31,36,0.2)');
 
 const spec = (hi: number): ColorSpec => ({ label: '', unit: '', diverging: false, values: new Float64Array(0), vmax: hi > 0 ? hi : 1, note: '' });
 
@@ -20,8 +24,11 @@ export function look(c: Cell | undefined, lo: number, hi: number, px: number): L
   if (!c || c.state === 'none') return { fill: null, alpha: 0, hatch: false, dashed: false, label: null };
   if (c.state === 'pending') return { fill: null, alpha: 0, hatch: false, dashed: true, label: null };
   if (c.state === 'short') return { fill: null, alpha: 0, hatch: true, dashed: false, label: String(c.n) };
-  const v = c.state === 'zero' ? lo : c.v ?? lo;
-  return { fill: seq(v, lo, hi), alpha: c.trend ? TREND_ALPHA : 1, hatch: false, dashed: false,
+  // (S7-30 §2 ②: zero is a neutral fill that stands off the paper — not the ramp's palest, which sinks into the dark
+  //  paper; a value above zero starts a fifth of the way up the ramp, so 10 % is never zero's twin)
+  if (c.state === 'zero') return { fill: ZERO(), alpha: 1, hatch: false, dashed: false, label: px >= LABEL_MIN_PX && c.seen != null ? `0 / ${c.seen}` : null };
+  const f = hi > lo ? Math.max(0, Math.min(1, ((c.v ?? lo) - lo) / (hi - lo))) : 1;
+  return { fill: seq(lo + (FLOOR + (1 - FLOOR) * f) * (hi - lo), lo, hi), alpha: c.trend ? TREND_ALPHA : 1, hatch: false, dashed: false,
     label: px >= LABEL_MIN_PX && c.seen != null ? `${c.hit ?? 0} / ${c.seen}` : null };
 }
 

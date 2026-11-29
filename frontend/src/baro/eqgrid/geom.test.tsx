@@ -3,7 +3,7 @@
 // keys inside the grid · the scale's top (a floor so a lone 3 % is not the darkest) — and the grid's markup says them.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { cellAt, cellPx, counts, inRegion, MAX_K, MIN_K, NAME_W, HEAD_H, region, regionLines, scaleTop, step } from './geom';
+import { BAND_W, cellAt, cellPx, counts, inRegion, MAX_K, MAX_KX, MIN_K, NAME_W, HEAD_H, region, regionLines, scaleTop, step } from './geom';
 import { EqGrid } from './EqGrid';
 import { VIEW0 } from './order';
 import type { GridData } from './types';
@@ -23,8 +23,9 @@ const D: GridData = {
 describe('the grid geometry', () => {
   it('fit: columns fill the width, rows the height (not square — 7 × 149 is no sliver) · clamped · zoomed both ways together', () => {
     expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10)).toEqual({ kx: 20, ky: 10 });
-    expect(cellPx(NAME_W + 4 + 1400, HEAD_H + 4 + 745, 149, 7)).toEqual({ kx: MAX_K, ky: 5 }); // (map A at 1920)
-    expect(cellPx(5000, 5000, 2, 2)).toEqual({ kx: MAX_K, ky: MAX_K });
+    expect(cellPx(NAME_W + 4 + 1400, HEAD_H + 4 + 745, 149, 7)).toEqual({ kx: MAX_KX, ky: 5 }); // (map A at 1920 — columns widen to 160 · S7-30 §2 ①)
+    expect(cellPx(NAME_W + 4 + 700 + BAND_W, HEAD_H + 4 + 745, 149, 7, 1, BAND_W)).toEqual({ kx: 100, ky: 5 }); // (the row band's room kept)
+    expect(cellPx(5000, 5000, 2, 2)).toEqual({ kx: MAX_KX, ky: MAX_K });
     expect(cellPx(300, 200, 500, 500)).toEqual({ kx: MIN_K, ky: MIN_K });
     expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10, 2)).toEqual({ kx: 40, ky: 20 }); // (the shape kept)
     expect(cellPx(NAME_W + 4 + 200, HEAD_H + 4 + 100, 10, 10, 0.5)).toEqual({ kx: 20, ky: 10 }); // (never under fit)

@@ -74,7 +74,7 @@ export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, look }
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf}
+        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
           onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
       </div>
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
@@ -82,7 +82,12 @@ export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, look }
   );
 }
 
-/** The legend (U-155 — under the head; S7_차례1_걸음0 §5): the colour · a cell · the scale · the states · the two warnings. */
+/** The rows' band (S7-30 §2 ①): the share of an equipment's rolls read in which any phenomenon came out. */
+const BAND = { title: t('baro.eqmap.band'), of: (l: Line) => (l.rows ? (l.any ?? 0) / l.rows : null),
+  tip: (l: Line) => [`${l.id} · ${t('baro.eqmap.band')}`, t('baro.eqmap.band.tip', { any: l.any ?? 0, rows: l.rows ?? 0 })] };
+
+/** The legend (U-155 — under the head; S7_차례1_걸음0 §5 · S7-30 §2 ③): the colour and its scale bright; a cell · the states ·
+ *  what the period counts · '함께 나온다 ≠ 때문이다' in its [?]. */
 function Legend({ hi }: { hi: number }) {
   const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${seq(f * hi, 0, hi)} ${f * 100}%`).join(', ');
   return (
@@ -91,11 +96,8 @@ function Legend({ hi }: { hi: number }) {
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
         0 %<span aria-hidden style={{ display: 'inline-block', width: 96, height: 10, background: `linear-gradient(to right, ${stops})` }} />{pct(hi)}
       </span>
-      <span className="muted">{t('baro.eqmap.legend.cell')}</span>
-      <span className="muted">{t('baro.eqmap.legend.states')}</span>
-      <span className="muted" title={t('baro.eqmap.legend.help')}>[?]</span>
-      <span className="muted">{t('baro.eqmap.legend.period')}</span>
-      <span className="muted">{t('baro.eqmap.legend.cause')}</span>
+      <span className="muted" data-testid="eqmap-legend-help" style={{ cursor: 'help' }}
+        title={[t('baro.eqmap.legend.cell'), t('baro.eqmap.legend.states'), t('baro.eqmap.legend.period'), t('baro.eqmap.legend.help'), t('baro.eqmap.legend.cause')].join('\n')}>[?]</span>
     </div>
   );
 }

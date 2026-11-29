@@ -5,7 +5,8 @@
 // (core.map.grid.drag); ↑ ↓ move a row, ← → a cell (core.map.grid.updown).
 import { cellKey, type CellState, type GridData, type Line } from './types';
 
-export const NAME_W = 96, HEAD_H = 72, MIN_K = 4, MAX_K = 48, MAX_Z = 12;
+export const NAME_W = 96, HEAD_H = 72, MIN_K = 4, MAX_K = 48, MAX_KX = 160, MAX_Z = 12, BAND_W = 120;
+// (S7-30 §2 ①: a column may widen to 160 px — 7 columns no longer leave three quarters of the window empty)
 
 export type At = { i: number; j: number };
 export type Region = { i0: number; i1: number; j0: number; j1: number };
@@ -13,9 +14,9 @@ export type Region = { i0: number; i1: number; j0: number; j1: number };
 export type K = { kx: number; ky: number };
 
 /** A cell's width (a column) and height (a row) in px at zoom z (1 = fit). */
-export function cellPx(boxW: number, boxH: number, nRows: number, nCols: number, z = 1): K {
-  const clamp = (v: number) => Math.max(MIN_K, Math.min(MAX_K, v)), zz = Math.max(1, Math.min(MAX_Z, z));
-  const fx = clamp((boxW - NAME_W - 4) / Math.max(1, nCols)), fy = clamp((boxH - HEAD_H - 4) / Math.max(1, nRows));
+export function cellPx(boxW: number, boxH: number, nRows: number, nCols: number, z = 1, extraW = 0): K {
+  const clamp = (v: number, hi: number) => Math.max(MIN_K, Math.min(hi, v)), zz = Math.max(1, Math.min(MAX_Z, z));
+  const fx = clamp((boxW - NAME_W - 4 - extraW) / Math.max(1, nCols), MAX_KX), fy = clamp((boxH - HEAD_H - 4) / Math.max(1, nRows), MAX_K);
   return { kx: Math.max(MIN_K, Math.floor(fx * zz)), ky: Math.max(MIN_K, Math.floor(fy * zz)) };
 }
 

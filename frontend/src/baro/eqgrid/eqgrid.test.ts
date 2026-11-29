@@ -1,7 +1,7 @@
 // 7단계 차례 1 걸음 3-2 — the grid's pure parts (S7_차례1_걸음3_걸음0 §2): the five states' looks (short is hatched with its
 // count — never a grey fill; trend paler; 'k / n' only on a big cell) and the order · hiding · finding of lines.
 import { describe, expect, it } from 'vitest';
-import { labelOn, look, seq, TREND_ALPHA } from './ramp';
+import { FLOOR, labelOn, look, seq, TREND_ALPHA, ZERO } from './ramp';
 import { arrange, VIEW0 } from './order';
 import type { GridData } from './types';
 
@@ -11,9 +11,11 @@ describe('the cell looks', () => {
     expect(look({ state: 'pending', n: 4 }, 0, 1, 40)).toMatchObject({ fill: null, dashed: true });
     const s = look({ state: 'short', n: 2, seen: 2, hit: 1 }, 0, 1, 40);
     expect(s).toMatchObject({ fill: null, hatch: true, label: '2' }); // (no grey fill — hatched with the count)
-    expect(look({ state: 'zero', n: 5, seen: 5, hit: 0, v: 0 }, 0, 1, 40).fill).toBe(seq(0, 0, 1)); // (the palest)
+    expect(look({ state: 'zero', n: 5, seen: 5, hit: 0, v: 0 }, 0, 1, 40).fill).toBe(ZERO()); // (a neutral tint off the paper — S7-30 §2 ②)
+    expect(ZERO()).not.toBe(seq(0, 0, 1));
+    expect(look({ state: 'some', n: 10, seen: 10, hit: 1, v: 0.1 }, 0, 1, 40).fill).toBe(seq(FLOOR + (1 - FLOOR) * 0.1, 0, 1)); // (10 % starts up the ramp)
     const big = look({ state: 'some', n: 12, seen: 12, hit: 9, v: 0.75 }, 0, 1, 40);
-    expect(big).toMatchObject({ fill: seq(0.75, 0, 1), alpha: 1, label: '9 / 12' });
+    expect(big).toMatchObject({ fill: seq(FLOOR + (1 - FLOOR) * 0.75, 0, 1), alpha: 1, label: '9 / 12' });
     expect(look({ state: 'some', n: 12, seen: 12, hit: 9, v: 0.75 }, 0, 1, 20).label).toBeNull(); // (a small cell: no words)
     expect(look({ state: 'some', n: 4, seen: 4, hit: 2, v: 0.5, trend: true }, 0, 1, 40).alpha).toBe(TREND_ALPHA);
     expect(seq(0, 0, 1)).not.toBe(seq(1, 0, 1));
