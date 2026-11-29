@@ -1,3 +1,5 @@
+**rc3 밤 ③ 옛 틀 e2e 다시 끝(01:37)**: `e2e rerun exit=0 01:37 · 8 skipped 872 passed (31.2m)` — **872 지남 · 짐 0 · 건너뜀 8 · 흔들림 0**(고친 작업 폴더 `~/r2r_v070/e2ewt` @ `f412a33f` · R2R_REQUIRE_DB=1) — 11/28 밤(`4630a693`)과 같은 수. ④ rc8_span U-7 10 × 2 시간대 01:37 시작 → 그 뒤 rebuild 혼자 다시.
+
 **rc3 밤 ② rc3_extra 끝(01:06) — 하나 짐 · 그대로 적음(S7-26 §2)**: `end 01:06 · exit0 10 · not0 1` — 지남 열: dummy3d 4 · dummy_fprun 7 · dummy_layers 4 · dummy_matrix 5 · datumband 8 · camoff 10 · mock_app 6 · ui_tip 10 · field_insecure 7 · bus 7. **짐: `rebuild_check exit=1 ok=0 fail=1`** — `TimeoutError: locator.waitFor: Timeout 15000ms exceeded`.
 - **까닭 한 줄(검사 — 내 `~/r2r_v070/tools/rc3_extra.sh` · 제품 아님)**: 낡은 복사본을 쓰는 중으로 두는 줄이 `> /registry.json` 으로 씀(`$RB/` 가 빠짐 — 데이터 세트 폴더의 `registry.json` 이어야 함 · 루트는 쓸 수 없어 쓰이지 않음) → 서버가 낡은 `0ccb9893d0` 대신 다른 세트(`081fdc4b3d` — 서버 기록 `srv_8064.log`)를 열어 '다시 만들기' 화면이 안 나옴 → 15 초 기다림이 끝남. 언제 빠졌는지는 모름(파일의 때 22:51 = ws_check 를 넣은 때 — 그 고침에서일 수 있음).
 - 다음: 그 줄만 고침(`$RB/registry.json`) · **rebuild 하나만 ④ 뒤에 다시**(③ e2e 와 겹치지 않게 · 빌드 없음 — 있는 dist) → 수를 여기에. ③ 옛 틀 e2e 다시 01:06 시작.
