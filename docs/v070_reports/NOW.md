@@ -1,3 +1,7 @@
+**점검 요청(21:04): 차례 1 걸음 1 끝 — gen_synthetic --eqview** `481f4d43`(가지 · 스크립트 + 매니페스트 · core 0): `eqview_plan(seed …)` 순수 · 파일 0(raw CSV 그대로) · 칸 크기 다섯 갈래(빈 칸 · 1 ~ 2 · 3 ~ 4 · 5+ · 30 넘음) · 심은 효과(EQ01 settle +40 %p · M02 radius +30 %p · EQ03|M04 jig +60 %p) · 롤 244 의 참값 → `data/meta/synthetic_manifest.json` 의 `eqview`(+3,848 줄 — 다른 칸 그대로). 시험 4(같은 씨앗 · 칸 크기 · 효과가 참값에 · 매니페스트만 씀) + 옛 생성 시험 4 = 8 지남.
+- **걸음 1 끝**: 3472dc7f · c00ccd6b · 51113c2e · 481f4d43 — core 0 · rc8 0 줄. 검토 앞 제품 코드: 51113c2e · 481f4d43 — 둘. 다음: 걸음 2(stats — Wilson · BH 부터 · 22:00 앞까지) → 22:00 rc3 커밋 · 밤 시험.
+- U-번호와 부딪치는 줄: 없음.
+
 **점검 요청(21:03): 차례 1 걸음 1 — L1 의 일 · 길 셋 · 고칠 것 ① · gate_srv.sh(고칠 것 ②)** `51113c2e`(가지 · core 0 · rc8 0 줄)
 - **고칠 것 ①**(S7-20 §2): 가문의 셈이 던지면 seen 거짓 · `err` · 서버 로그 한 줄 · 파일 줄의 `err` · status 의 `failed`(셈 못 한 롤 n). 시험: 가문 하나가 던지게 → '보았고 없음'이 아님(앞 판의 measure.py 로는 **짐** — 확인) · 파일 줄이 err 를 말함.
 - `eqview/job.py` + 길 셋(`POST /eqview/phenom/ensure?front` · `POST …/start?all` · `GET …/status`): 일은 데이터 세트의 것(열쇠에 대상 없음) · ensure 는 늘 바로 답 · 사용자의 멈춤(`/q/jobs/{id}/stop`)은 held — ensure 가 다시 안 시작 · [이어 하기] = start. 롤의 입력은 ⑤ `_cause` 와 같은 꼴(깨끗하지 않은 bar 뺌).
