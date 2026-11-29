@@ -63,7 +63,9 @@ export type AppDef = {
   /** The explorer's foot: what the set holds, in the process's words (UI_07 E-78). */
   summary?(members: TargetRef[]): { left: string; right?: string };
   /** A window head's target: the name of what it draws, in the process's words (review S4-12 — not the root's name). */
-  targetName?(units: TargetRef[]): string;
+  /** `from`: what was picked that these were read from, when it is not the units themselves (a window that reads one level
+   *  up — U-153): the app may say so in the name. */
+  targetName?(units: TargetRef[], from?: TargetRef[]): string;
   /** A node's whole name for a menu's head and a list (UI_07 E-61 — with its parents' names). */
   who?(ref: TargetRef): string;
   /** The detail pane's target tab: names and values of these (UI_08 D-13 · D-22 · D-23 — one, or a sum and each). */

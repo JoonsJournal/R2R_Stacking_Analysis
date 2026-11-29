@@ -111,7 +111,10 @@ export function baroApp(): AppDef {
     filters: FILTERS,
     sorts: SORTS,
     // S4-12: "EQ001 · CM03" — the same words as the foot's right; one bar drawn (a paged window — S4-27): its whole name first
-    targetName: (units: TargetRef[]) => (units.length === 1 && units[0].kind === 'bar' ? `${who(tree, units[0])} · ${where(units)}` : where(units)),
+    // (U-153 · review S7-6b §3: a 롤 분석 window opened from bars reads their roll — one level up; its head says so, the pick as it is)
+    targetName: (units: TargetRef[], from: TargetRef[] = []) => { const name = units.length === 1 && units[0].kind === 'bar' ? `${who(tree, units[0])} · ${where(units)}` : where(units);
+      const bars = from.filter((f) => f.kind === 'bar').length;
+      return bars && units[0]?.kind !== 'bar' ? `${name} · ${bars === 1 ? t('baro.read.up.bar') : t('baro.read.up.bars', { n: bars })}` : name; },
     summary: (m: TargetRef[]) => { // UI_07 E-78: "선택 bar n" / "롤 n · bar N" · right: "설비 · 모델" or "설비 n"
       const right = where(m);
       if (m.every((r) => r.kind === 'bar')) return { left: t('baro.sum.bars', { n: m.length }), right };

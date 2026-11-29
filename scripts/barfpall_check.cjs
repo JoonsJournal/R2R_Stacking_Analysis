@@ -4,6 +4,7 @@
 // column's title → the group's FP chart window · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barfpall_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -21,6 +22,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).click(); await p.waitForTimeout(300);
+    await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barfpall"]');
     const body = p.getByTestId('barfpall-body').first(); await body.getByTestId('fp-all-col').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
     const ds = await body.getAttribute('data-ds'), cols = await body.getByTestId('fp-all-col').count();
@@ -111,7 +113,7 @@ const BASE = process.argv[2];
       await q.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await q.waitForTimeout(800);
       if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
       const rw = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
-      await rw(2, 0).locator('.core-fold').click(); await q.waitForTimeout(500); await rw(3, 0).locator('.core-fold').click(); await q.waitForTimeout(500); await rw(4, 0).click(); await q.waitForTimeout(300);
+      await rw(2, 0).locator('.core-fold').click(); await q.waitForTimeout(500); await rw(3, 0).locator('.core-fold').click(); await q.waitForTimeout(500); await rw(4, 0).click(); await q.waitForTimeout(300); await rollToBars(q); /* (걸음 2-4: bars through 넘기기) */
       await q.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await q.click('.core-ribbon [data-cmd="open.barfpall"]');
       const bq = q.getByTestId('barfpall-body').first(); await bq.getByTestId('fp-all-col').first().waitFor({ timeout: 60000 }); await q.waitForTimeout(1200);
       const on = ((await bq.locator('.small.muted.row').first().textContent().catch(() => '')) ?? '').match(/가로 폭 [0-9.]+ µm 공통/)?.[0] ?? '';

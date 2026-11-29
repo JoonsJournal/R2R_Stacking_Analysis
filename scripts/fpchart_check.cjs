@@ -3,6 +3,7 @@
 // one at a time (i / n), the chart fills the window, the camera from the tool row · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_check.cjs <base url>
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
 (async () => {
@@ -23,7 +24,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
     // step 4: a roll chosen → the window draws rc8's FP window for its bars one at a time (the frame says i / n)
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
-    await row(4, 0).click(); await p.waitForTimeout(300);
+    await row(4, 0).click(); await p.waitForTimeout(300); await rollToBars(p); /* (걸음 2-4: bars through 넘기기) */
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.waitForTimeout(150);
     await open.click();
     const body = p.locator('[data-testid=fpchart-body]').first();
@@ -197,8 +198,12 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       await q.locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.raw"]').click(); await q.waitForTimeout(800);
       const frValue = (await fr.locator('.core-win-tools [data-cmd="opt.fprun.value"]').textContent())?.trim();
       // (the FP 연속 차트 in use) → FP 차트 from the ribbon: it takes the value kind looked at
+      // (걸음 2-4 — U-153: the FP 차트 takes bars — the roll's, through 넘기기; the FP 연속 차트 stays (it reads the bars' roll). The
+      //  3D that line opens is closed again; it asked for the bar — the one ask counted)
+      const asked0 = { ...asked }; // (counted from here: the 3D asks for the bar — the FP 차트 windows after it take the store's answer)
+      await rollToBars(q, { keep: true });
+      await q.locator('.core-win:has([data-testid=bar3d-body]) [data-cmd="win.close"]').click(); await q.waitForTimeout(800);
       await fr.locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await q.waitForTimeout(150);
-      const asked0 = { ...asked };
       await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('.core-rbtn[data-cmd="open.fpchart"]');
       const fcs = q.locator('.core-win', { has: q.locator('[data-testid=fpchart-body]') });
       await fcs.first().locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 });
@@ -213,7 +218,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       await c2.locator('.core-win-tools [data-cmd="opt.fpchart.cam"]').click(); await q.waitForTimeout(200);
       await q.locator('[data-list="opt.fpchart.cam"] [data-cmd="opt.fpchart.cam.FP2"]').click(); await q.waitForTimeout(1500);
       // 5단계 차례 1 걸음 7: the asks are the frame's store's — two FP 차트 of one bar (the same value kind) ask once
-      check(`step 7: two FP 차트 of one bar — the bar asked ${asked.bar - asked0.bar} · its FP series ${asked.series - asked0.series} (once each — the frame's store)`,
+      check(`step 7: the 3D and two FP 차트 of one bar — the bar asked ${asked.bar - asked0.bar} · its FP series ${asked.series - asked0.series} (once each — the frame's store)`,
         asked.bar - asked0.bar === 1 && asked.series - asked0.series === 1, { asked, asked0 });
       // a layer chosen in the first → marked in the second · named in the FP 연속 차트
       const x1 = c1.locator('[data-testid=fp-chart-x]'), x2 = c2.locator('[data-testid=fp-chart-x]');
@@ -253,7 +258,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
       const row = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await q.waitForTimeout(400);
-      await row(4, 0).click(); await q.waitForTimeout(200);
+      await row(4, 0).click(); await q.waitForTimeout(200); await rollToBars(q); /* (걸음 2-4: bars through 넘기기) */
       await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.waitForTimeout(150);
       const fc = q.locator('.core-rbtn[data-cmd="open.fpchart"]'), fr = q.locator('.core-rbtn[data-cmd="open.fprun"]');
       const marks = [await fc.locator('[data-badge]').getAttribute('data-badge').catch(() => null), await fr.locator('[data-badge]').count()];

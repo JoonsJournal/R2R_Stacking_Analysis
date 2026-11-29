@@ -1016,6 +1016,9 @@ registerTerms({
   'baro.pass.bars.said': '고름을 이 롤의 bar {n} 개로 바꿈',
   'baro.pass.roll': '롤 분석 — 이 bar 의 롤로',
   'baro.pass.roll.said': '고름을 그 롤 {n} 개로 바꿈',
+  // U-153: 한 단계 위로 읽은 창의 머리(고름은 bar 그대로)
+  'baro.read.up.bar': '이 bar 의 롤',
+  'baro.read.up.bars': '고른 bar {n} 개의 롤',
   // 7단계의 분석 열둘 (PRECHECK_7 §5a — 창이 생기기 앞의 자리): 이름 · 한 점 · 안 될 때의 말
   'baro.level.s7.A': '현상 지도', 'baro.level.point.s7.A': '칸 = 설비 × 현상 / 설비 × 모델',
   'baro.level.s7.B': '행 · 열 가름', 'baro.level.point.s7.B': '설비 효과 · 모델 효과 · 칸',

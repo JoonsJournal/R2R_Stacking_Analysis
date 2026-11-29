@@ -7,8 +7,9 @@ async function rollToBars(p, o = {}) {
   const go = p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first();
   for (let i = 0; i < 100 && (await go.getAttribute('aria-disabled')) === 'true'; i++) await p.waitForTimeout(100); // (the roll's bars being read)
   await go.click();
-  await p.waitForFunction(() => !!document.querySelector('[data-testid=bar3d-body]'), null, { timeout: 30000 });
-  const n = Number((/\/\s*(\d+)/.exec((await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').first().textContent()) ?? '') ?? [])[1] ?? 1);
+  // (the window the line opened — by its head 'i / n': its body may still wait for the settings — late_settings_check)
+  await p.waitForFunction(() => [...document.querySelectorAll('.core-win:not(.core-win-empty) .core-win-head')].some((h) => /\/\s*\d+/.test(h.textContent ?? '') || /3D/.test(h.textContent ?? '')), null, { timeout: 30000 });
+  const n = Number((/\/\s*(\d+)/.exec((await p.locator('.core-win:not(.core-win-empty) .core-win-head').first().textContent()) ?? '') ?? [])[1] ?? 1);
   if (!o.keep) { while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); } }
   return n;
 }

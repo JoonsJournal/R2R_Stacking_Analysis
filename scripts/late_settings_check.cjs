@@ -5,11 +5,12 @@
 // rc8's parts that read the settings as well; three of them were switched on with rc3).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/late_settings_check.cjs <base url> [kind …]
 const { chromium } = require('playwright');
+const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
 const KINDS = process.argv.slice(3).length ? process.argv.slice(3) : ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof', 'baroverlap', 'barfpall', 'fpchart',
   'fprun', 'rollsum', 'rollcmp', 'rollstats', 'rollmatrix', 'rollpooled', 'rollmargin', 'rollchain', 'rolltrend', 'rolldiag', 'rolldatum', 'rollheat', 'rollanim'];
-const LATE_MS = 6000;
+const LATE_MS = 12000; // (rc4: a Bar kind is reached through 넘기기 first — two more presses before its window is opened)
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const res = [];
@@ -25,6 +26,7 @@ const LATE_MS = 6000;
       await p.locator('[role=treeitem][aria-level="2"]').nth(0).locator('.core-fold').click(); await p.waitForTimeout(300);
       await p.locator('[role=treeitem][aria-level="3"]').nth(0).locator('.core-fold').click(); await p.waitForTimeout(300);
       await p.locator('[role=treeitem][aria-level="4"]').nth(0).click(); await p.waitForTimeout(300);
+      if (/^(bar|fpchart$)/.test(kind)) await rollToBars(p); // (7단계 차례 0 — U-153: the Bar windows take bars; the 3D that line opens waits for the settings too, then is closed)
       await p.click(`.core-ribbon-tabs [data-tab="${/^(bar|fpchart$)/.test(kind) ? 'tab.bar' : 'tab.roll'}"]`); await p.locator(`.core-ribbon [data-cmd="open.${kind}"]`).first().click({ timeout: 5000 });
       const openedAt = Date.now() - t0;
       await p.waitForTimeout(1200);

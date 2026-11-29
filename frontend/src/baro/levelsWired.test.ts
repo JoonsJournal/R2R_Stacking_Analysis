@@ -101,3 +101,13 @@ describe('a mixed pick is said after the menu head (걸음 2-2 — baro/app/def 
     expect(baroApp().menuHead?.({ win: null, members: [] })).toBeNull();
   });
 });
+
+describe('U-153: a window that reads one level up says so in its head (baro/app/def targetName)', () => {
+  it('a roll read from a bar: "… · 이 bar 의 롤" · from several: their number · a bar window · a roll picked itself: as before', async () => {
+    const { baroApp } = await import('./app/def');
+    const app = baroApp(), r = ref('roll', 'EQ1|CM01|R1'), b1 = ref('bar', 'EQ1|CM01|R1|Bar1|S1'), b2 = ref('bar', 'EQ1|CM01|R1|Bar2|S1');
+    const plain = app.targetName!([r]);
+    expect([app.targetName!([r], [b1]), app.targetName!([r], [b1, b2]), app.targetName!([r], [])]).toEqual([`${plain} · 이 bar 의 롤`, `${plain} · 고른 bar 2 개의 롤`, plain]);
+    expect(app.targetName!([b1], [])).not.toMatch(/의 롤$/);
+  });
+});

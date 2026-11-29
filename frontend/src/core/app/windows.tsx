@@ -47,7 +47,8 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
   /** The head's target: what the window draws, named by the app (S4-12). */
   const targetOf = (r: Resolved | null): string => {
     const units = r?.units.map((u) => u.ref) ?? [];
-    return units.length ? def.targetName?.(units) ?? t('core.explorer.picked', { n: units.length }) : '';
+    const from = r?.units.flatMap((u) => u.from).filter((f) => !units.some((x) => x.kind === f.kind && x.id === f.id && x.root === f.root)) ?? [];
+    return units.length ? def.targetName?.(units, from) ?? t('core.explorer.picked', { n: units.length }) : '';
   };
   return (
     <div className="core-board-wrap" data-area="board">
