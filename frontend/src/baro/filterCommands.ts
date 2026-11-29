@@ -17,10 +17,22 @@ const uniq = (l: string[]) => l.filter((x, i) => l.indexOf(x) === i);
 export function filterCommands(tree: BaroTree): CommandDef[] {
   const set = (c: CmdCtx, f: NonNullable<CmdCtx['fence']>) => c.setFence?.(f);
   /** A roll's start date — a bar: its roll's (the matrix's cells are bars). */
+  /** The equipment kept now: the fence's, else every one of the data set (the tree's — its first level). */
+  const keptEqs = (c: CmdCtx): string[] => { const own = c.fence?.only?.eq ?? [];
+    if (own.length) return own;
+    const root = subject(c)[0]?.root;
+    return root ? (tree.children(tree.rootRef(root), {}) ?? []).map((e) => e.id) : []; };
   const startOf = (r: TargetRef) => { const roll = r.kind === 'roll' ? r : tree.path(r)?.find((x) => x.kind === 'roll'); return roll ? tree.describe(roll).start?.slice(0, 10) : undefined; };
   return [
-    { id: 'baro.filter.eq', term: 'baro.cmd.filter.eq', scope: 'app', place: { menu: 'open', search: true }, parent: FILTER, hide: (c) => !all(c, 'eq'),
+    // (7단계 차례 1 걸음 3-4: a grid's row · cell · region of equipment too — 현상 지도 · the equipment × model grid)
+    { id: 'baro.filter.eq', term: 'baro.cmd.filter.eq', scope: 'app', place: { menu: 'open', search: true, at: ['row', 'cell', 'region'] }, parent: FILTER, hide: (c) => !all(c, 'eq'),
       run: (c) => set(c, { ...c.fence, only: { ...c.fence?.only, eq: uniq(subject(c).map((r) => r.id)) } }) },
+    // (걸음 3-4 · S7_차례1_걸음3_걸음0 §3 '이것을 뺌': the equipment kept (all when none) without these — never all of them)
+    { id: 'baro.filter.eqOut', term: 'baro.cmd.filter.eqOut', scope: 'app', place: { menu: 'open', at: ['row', 'cell', 'region'], placeOnly: true }, parent: FILTER,
+      hide: (c) => !all(c, 'eq'),
+      when: (c) => (keptEqs(c).filter((e) => !subject(c).some((r) => r.id === e)).length ? null : 'baro.off.nothingLeft'),
+      run: (c) => { const out = new Set(subject(c).map((r) => r.id)), left = keptEqs(c).filter((e) => !out.has(e));
+        if (left.length) set(c, { ...c.fence, only: { ...c.fence?.only, eq: left } }); } },
     // (a model row is 'EQ|MODEL' — its model's name; its equipment too (EP — the row is under one equipment))
     { id: 'baro.filter.model', term: 'baro.cmd.filter.model', scope: 'app', place: { menu: 'open', search: true }, parent: FILTER, hide: (c) => !all(c, 'product'),
       run: (c) => { const ids = subject(c).map((r) => r.id.split('|'));

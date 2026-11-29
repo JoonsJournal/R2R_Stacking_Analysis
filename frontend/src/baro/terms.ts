@@ -473,6 +473,8 @@ registerTerms({
   'baro.slice.period': '기간',
   'baro.cmd.filter': '거르기',
   'baro.cmd.filter.eq': '이 설비들로 거르기',
+  'baro.cmd.filter.eqOut': '이 설비들을 빼고 거르기',
+  'baro.off.nothingLeft': '모두 빼면 남는 것이 없습니다',
   'baro.cmd.filter.model': '이 모델로 거르기',
   'baro.cmd.filter.period': '이 기간으로 거르기',
   'baro.cmd.filter.clear': '거르개 모두 풀기',

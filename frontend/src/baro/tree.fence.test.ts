@@ -86,6 +86,20 @@ describe('the fence narrows the tree (걸음 3-1)', () => {
     run('baro.filter.eq', { members: [{ root: 'ds1', kind: 'eq', id: 'EQ002' }] });
     expect(got).toEqual([{ only: { model: ['CM03'] }, period: ['2026-11-09', '2026-11-15'] }, { only: { model: ['CM03'] }, period: ['2026-11-20', '2026-11-20'] }, { only: { model: ['CM03'], eq: ['EQ002'] } }]);
   });
+  it('7단계 걸음 3-4 빼고 거르기: the equipment kept (all when none) without the place\'s — never all of them (off + why)', async () => {
+    const t = await ready(), cmds = filterCommands(t), got: unknown[] = [];
+    const e = (id: string) => ({ root: 'ds1', kind: 'eq', id });
+    const out = cmds.find((x) => x.id === 'baro.filter.eqOut')!;
+    const c = (fence: unknown, hits: unknown[]) => ({ win: 'w1', members: [], fence, setFence: (f: unknown) => got.push(f), hit: hits[0], hits, place: 'row' }) as never;
+    expect(out.place?.at).toEqual(['row', 'cell', 'region']);
+    expect(cmds.find((x) => x.id === 'baro.filter.eq')!.place?.at).toEqual(['row', 'cell', 'region']);
+    out.run!(c({}, [e('EQ001')]));
+    out.run!(c({ only: { eq: ['EQ001', 'EQ002'], model: ['CM05'] } }, [e('EQ002')]));
+    expect(got).toEqual([{ only: { eq: ['EQ002'] } }, { only: { eq: ['EQ001'], model: ['CM05'] } }]);
+    expect(out.when!(c({}, [e('EQ001'), e('EQ002')]))).toBe('baro.off.nothingLeft');
+    expect(out.when!(c({}, [e('EQ001')]))).toBeNull();
+    expect(out.hide!(c({}, [{ root: 'ds1', kind: 'roll', id: 'EQ001|CM03|R1' }]))).toBe(true);
+  });
   it('걸음 3-6 pickedLevel: nothing picked — no filter D · filtered F with the counts inside · one equipment E1 · one × one model EP (S7-12 물음 4)', async () => {
     const t = await ready(), lv = (fence: Parameters<typeof pickedLevel>[2]['fence']) => { const p = pickedLevel([], t, { fence, root: 'ds1' }); return `${p.level} ${p.n.eq}·${p.n.model}·${p.n.ep}·${p.n.roll}`; };
     expect([lv({}), lv({ only: { model: ['CM05'] } }), lv({ only: { eq: ['EQ001'] } }), lv({ only: { eq: ['EQ001'], model: ['CM03'] } }), lv({ period: ['2026-11-19', '2026-11-21'] })])

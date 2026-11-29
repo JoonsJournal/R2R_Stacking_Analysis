@@ -3,8 +3,9 @@
 // mapQuestion — the same target · fence give the same question, asked once); the answer is drawn by the grid part as it
 // comes (backend eqview/maps — rows · cols · cells). Above the grid the legend (U-155): what the colour is, a cell, the
 // scale strip, the states, '함께 나온다 ≠ 때문이다' and what the period counts (S7-23 §3 — the rolls overlapping it).
-// The head's line: '계산 a / b' while the data set's L1 job runs (§1-5). Narrowing (3-4) and Enter → map B (걸음 4) follow.
-import { useEffect, useMemo } from 'react';
+// The head's line: '계산 a / b' while the data set's L1 job runs (§1-5). A row picked in the map is the map's own (3-4 —
+// its menu narrows the fence: 이 설비들로 · 빼고); Enter → map B is 걸음 4.
+import { useEffect, useMemo, useState } from 'react';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
@@ -34,7 +35,7 @@ export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
-export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, pick, look }: BodyProps) {
+export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, look }: BodyProps) {
   const root = resolved.units[0]?.ref.root ?? '';
   const q = useMemo<Question | null>(() => (root ? mapQuestion(root, resolved.key, fence, { kind: 'A' }) : null), [root, resolved.key, fence]);
   const r = useResult(win, q, 'grid');
@@ -49,13 +50,17 @@ export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, pick, 
   const own = l1 && l1.done < l1.total ? t('baro.eqmap.line.l1', { a: l1.done.toLocaleString(), b: l1.total.toLocaleString() }) : null;
   useEffect(() => { report?.({ line: [own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [own, p]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
+  // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
+  //  equipment there would shrink the map to it. Ctrl adds · a plain click picks one · the menu on a picked row acts on all)
+  const [sel, setSel] = useState<string[]>([]);
   const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
-    if (h.kind === 'col') return; // (a phenomenon is not a target — its column's menu narrows: 3-4)
-    pick(eqRef(h.row), { ctrl: m.ctrl, shift: m.shift });
+    if (h.kind === 'col') return; // (a phenomenon is not a target)
+    setSel((s) => (m.ctrl ? (s.includes(h.row) ? s.filter((x) => x !== h.row) : s.concat(h.row)) : [h.row]));
   };
   const onMenu = (at: GridMenu, x: number, y: number) => {
-    const refs = at.rows.map(eqRef);
-    menu({ place: `eqmap.${at.place}`, ref: refs[0] ?? null, refs }, x, y);
+    const rows = at.place === 'cell' && sel.includes(at.rows[0]) ? sel : at.rows; // (a picked row's cell: the picked ones — as the head's menu)
+    const refs = rows.map(eqRef);
+    menu({ place: at.place, ref: refs[0] ?? null, refs }, x, y); // (the grid's places — the lines that name them: 거르기 ▸ 이 설비들로 · 빼고 (3-4))
   };
   const hi = useMemo(() => {
     let m = 0;
@@ -67,7 +72,7 @@ export function EqmapBody({ resolved, opt, win, fence, report, tip, menu, pick, 
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf}
+        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf}
           onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
       </div>
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
