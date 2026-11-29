@@ -92,7 +92,7 @@ const BASE = process.argv[2];
     check('E-61: the head is the row\'s whole name (roll · equipment · model)', mh === `${r0.roll.split('@')[0]} · ${e0.equip} · ${p0.product}`, mh);
     const ids = await menuIds(a);
     // (걸음 2-2 · 2-3: the other analyses one line each — open.in.<tab> — and 넘기기 ▸ ('pass') after the open lines, before the pick lines)
-    const groupOf = (id) => (id.startsWith('open.') || id.startsWith('side.') || id === 'detail.show' ? 0 : id === 'pass' ? 0.5 : id.startsWith('pick.') || id === 'pick' ? 1 : id === 'copy.name' || id.startsWith('baro.') || id === 'edit' ? 2 : 3);
+    const groupOf = (id) => (id.startsWith('open.') || id.startsWith('side.') || id === 'detail.show' || id === 'baro.filter' ? 0 : id === 'pass' ? 0.5 : id.startsWith('pick.') || id === 'pick' ? 1 : id === 'copy.name' || id.startsWith('baro.') || id === 'edit' ? 2 : 3);
     check('E-72: groups in order — open → 넘기기 → pick → edit → other', ids.length >= 8 && ids.includes('pass') && ids.every((id, i) => i === 0 || groupOf(ids[i - 1]) <= groupOf(id)), ids);
     check('E-62: "FP 연속 차트 열기" with Enter beside it · "상세 보기" with "두 번 클릭"',
       (await line(a, 'open.fprun').textContent()) === 'FP 연속 차트 열기Enter' && (await line(a, 'detail.show').textContent()) === '상세 보기두 번 클릭', [await line(a, 'open.fprun').textContent(), await line(a, 'detail.show').textContent()]);

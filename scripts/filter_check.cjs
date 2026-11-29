@@ -73,6 +73,17 @@ const BASE = process.argv[2], OUT = process.argv[3];
     const c5 = await count();
     check(`[모두 풀기]: both '… 전부' · 롤 ${c5.r} (all ${all0.r}) · no [모두 풀기] left (${await slice.locator('[data-cmd="slice.clearAll"]').count()})`,
       /설비 전부/.test(await chip('eq').innerText()) && /모델 전부/.test(await chip('model').innerText()) && c5.r === all0.r && (await slice.locator('[data-cmd="slice.clearAll"]').count()) === 0, c5);
+    // ── 걸음 3-5 the period chip: 2주 — the data's last 14 days (its last roll's day in) · the count inside ──
+    const days = api.tree.equipments.flatMap((e) => e.products.flatMap((x) => x.rolls.map((r) => (r.start ?? '').slice(0, 10)))).filter(Boolean).sort();
+    const last = days[days.length - 1], d14 = new Date(`${last}T00:00:00Z`); d14.setUTCDate(d14.getUTCDate() - 13);
+    const from = d14.toISOString().slice(0, 10) < days[0] ? days[0] : d14.toISOString().slice(0, 10);
+    await chip('period').locator('.baro-slice-open').click(); await p.waitForTimeout(300);
+    await p.locator('[data-testid=slice-list-period] [data-period="14"]').click(); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+    const per = await chip('period').getAttribute('data-period'), cP = await count();
+    const ownP = days.filter((d) => d >= from && d <= last).length;
+    check(`기간 2주 → ${per} (own ${from}|${last}) · '${(await chip('period').innerText()).trim()}' · 롤 ${cP.r} (own ${ownP})`, per === `${from}|${last}` && cP.r === ownP, { per, cP, ownP });
+    await slice.locator('[data-cmd="slice.clear.period"]').click(); await p.waitForTimeout(400);
+    check(`기간 ✕ → '${(await chip('period').innerText()).trim()}' · 롤 ${(await count()).r}`, /기간 전부/.test(await chip('period').innerText()) && (await count()).r === all0.r, {});
     // ── another data set: the filter goes (its ids are that data set's) · back again ──
     if (api.others.length) {
       await chip('eq').locator('.baro-slice-open').click(); await p.waitForTimeout(300);

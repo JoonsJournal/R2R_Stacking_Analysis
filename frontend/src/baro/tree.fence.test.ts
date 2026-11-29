@@ -4,9 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import './terms';
 import { BaroTree, fenced } from './tree';
 import { baroSource } from './explorer';
-import { sliceLists, withOnly } from './sliceLists';
+import { lastDays, sliceLists, withOnly } from './sliceLists';
+import { filterCommands } from './filterCommands';
 
-const roll = (r: string) => ({ roll: r, n_bars: 3, n_all: 3, worst: 'B', start: null });
+const DAY: Record<string, string> = { R1: '2026-11-09T10:00:00', R2: '2026-11-12T23:00:00', R3: '2026-11-15T08:00:00', R4: '2026-11-20T01:00:00' };
+const roll = (r: string) => ({ roll: r, n_bars: 3, n_all: 3, worst: 'B', start: DAY[r] });
 const TREE = { n_rolls: 4, equipments: [
   { equip: 'EQ001', n_bars: 9, products: [{ product: 'CM03', n_bars: 6, rolls: [roll('R1'), roll('R2')] }, { product: 'CM05', n_bars: 3, rolls: [roll('R3')] }] },
   { equip: 'EQ002', n_bars: 3, products: [{ product: 'CM05', n_bars: 3, rolls: [roll('R4')] }] },
@@ -53,5 +55,25 @@ describe('the fence narrows the tree (걸음 3-1)', () => {
     expect([c.rolls, c.bars]).toEqual([2, 6]);
     expect(withOnly({ only: { model: ['CM03'] } }, 'eq', ['EQ001', 'EQ002'], ['EQ001', 'EQ002'])).toEqual({ only: { model: ['CM03'], eq: [] } });
     expect(withOnly({}, 'eq', ['EQ002'], ['EQ001', 'EQ002'])).toEqual({ only: { eq: ['EQ002'] } });
+  });
+  it('걸음 3-5 the period: a roll whose start date is in it (both ends in) · and the other keys · the explorer hides an equipment left with none', async () => {
+    const t = await ready(), root = t.rootRef('ds1');
+    const rolls = (f: Parameters<typeof sliceLists>[2]) => sliceLists(t, 'ds1', f)!.rolls;
+    expect([rolls({ period: ['2026-11-12', '2026-11-15'] }), rolls({ period: ['2026-11-13', '2026-11-14'] }), rolls({ period: ['2026-11-12', '2026-11-20'], only: { eq: ['EQ001'] } })]).toEqual([2, 0, 2]);
+    const src = baroSource({ tree: t, root: 'ds1', rootName: 'ds', others: [], filter: '', go: () => {}, fence: { period: ['2026-11-09', '2026-11-12'] } });
+    expect([ids(src.children(root)), ids(src.children({ root: 'ds1', kind: 'eq', id: 'EQ001' }))]).toEqual([['EQ001'], ['EQ001|CM03']]);
+  });
+  it('걸음 3-5 the period\'s quick choices count back from the data\'s last day (its first day the floor) · all = none', async () => {
+    const L = sliceLists(await ready(), 'ds1', {})!;
+    expect([L.days, lastDays(L, 7), lastDays(L, 28), lastDays(L, null)]).toEqual([['2026-11-09', '2026-11-20'], ['2026-11-14', '2026-11-20'], ['2026-11-09', '2026-11-20'], undefined]);
+  });
+  it('걸음 3-5 거르기: a row in the set acts on the set · out of it on the row · a key replaced, the others kept', async () => {
+    const t = await ready(), cmds = filterCommands(t), got: unknown[] = [];
+    const r = (id: string) => ({ root: 'ds1', kind: 'roll', id });
+    const run = (id: string, c: Record<string, unknown>) => cmds.find((x) => x.id === id)!.run!({ win: null, members: [], fence: { only: { model: ['CM03'] } }, setFence: (f: unknown) => got.push(f), ...c } as never);
+    run('baro.filter.period', { members: [r('EQ001|CM03|R1'), r('EQ001|CM05|R3')], hit: r('EQ001|CM03|R1'), hits: [r('EQ001|CM03|R1')] });
+    run('baro.filter.period', { members: [r('EQ001|CM03|R1'), r('EQ001|CM05|R3')], hit: r('EQ002|CM05|R4') });
+    run('baro.filter.eq', { members: [{ root: 'ds1', kind: 'eq', id: 'EQ002' }] });
+    expect(got).toEqual([{ only: { model: ['CM03'] }, period: ['2026-11-09', '2026-11-15'] }, { only: { model: ['CM03'] }, period: ['2026-11-20', '2026-11-20'] }, { only: { model: ['CM03'], eq: ['EQ002'] } }]);
   });
 });

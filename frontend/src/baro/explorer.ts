@@ -78,7 +78,7 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
       const kids = tree.children(ref, fence);
       if (!kids) return [];
       const up = ref.kind !== 'dataset' && (hit(ref) || above(ref));
-      return ordered(ref, kids.filter((c) => keeps(c, up) && (!fenced(fence) || c.kind !== 'eq' || (tree.children(c, fence)?.length ?? 1) > 0))); // (an equipment with no model left: hidden — not read yet: shown)
+      return ordered(ref, kids.filter((c) => keeps(c, up) && (!fenced(fence) || (c.kind !== 'eq' && c.kind !== 'product') || !tree.children(c, fence) || rollsKept(c) > 0))); // (an equipment · a model with no roll left: hidden — not read yet: shown)
     },
     info: (ref): RowInfo => {
       if (ref.kind === 'dataset') {

@@ -6,7 +6,7 @@ const Q = '[data-testid=quick-menu]';
 async function menuLine(p, id) {
   const at = p.locator(`${Q} [data-cmd="${id}"]`);
   if (await at.count()) return at.first();
-  for (const fold of ['own', 'ownCmd', 'pick', 'edit', 'pass', 'win', 'page']) {
+  for (const fold of ['own', 'ownCmd', 'pick', 'edit', 'pass', 'win', 'page', 'baro.filter']) {
     const f = p.locator(`${Q} [data-cmd="${fold}"]`);
     if (!(await f.count())) continue;
     await f.first().dispatchEvent('click'); await p.waitForTimeout(300);
@@ -19,7 +19,7 @@ async function menuTexts(p) {
   const out = [];
   const add = async () => { for (const x of await p.locator(`${Q} [role=menuitem], ${Q} [role=menuitemradio], ${Q} [role=menuitemcheckbox]`).allTextContents()) if (!out.includes(x)) out.push(x); };
   await add();
-  for (const fold of ['own', 'ownCmd', 'pick', 'edit', 'pass', 'win', 'page']) { const f = p.locator(`${Q} [data-cmd="${fold}"]`); if (await f.count()) { await f.first().dispatchEvent('click'); await p.waitForTimeout(250); await add(); } }
+  for (const fold of ['own', 'ownCmd', 'pick', 'edit', 'pass', 'win', 'page', 'baro.filter']) { const f = p.locator(`${Q} [data-cmd="${fold}"]`); if (await f.count()) { await f.first().dispatchEvent('click'); await p.waitForTimeout(250); await add(); } }
   return out;
 }
 module.exports = { menuLine, menuTexts };

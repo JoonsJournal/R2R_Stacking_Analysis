@@ -47,7 +47,7 @@ const naturally = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: 
 const ROLL_CODE = /@.*$/;
 
 /** A fence that narrows (any filter key with ids) — 걸음 3-1. */
-export const fenced = (f: Fence): boolean => !!f.only && Object.values(f.only).some((l) => l.length > 0);
+export const fenced = (f: Fence): boolean => !!f.period || (!!f.only && Object.values(f.only).some((l) => l.length > 0));
 
 export class BaroTree implements TreeView {
   private trees = new Map<string, Load>(); // root → the /explorer read
@@ -278,7 +278,11 @@ export class BaroTree implements TreeView {
     if (!at) return undefined;
     const [eq, model] = at.id.split('|');
     const keep = (k: string, v: string | undefined) => { const l = fence.only?.[k]; return !l?.length || v === undefined || l.includes(v); };
-    return keep('eq', eq) && keep('model', model);
+    // (걸음 3-5: a roll — a bar: its roll — whose start's date is in the period · dates, both ends in)
+    const roll = at.kind === 'roll' ? at : ref.kind === 'bar' ? this.path(ref)?.find((r) => r.kind === 'roll') : undefined;
+    const day = roll ? this.describe(roll).start?.slice(0, 10) : undefined;
+    const inPeriod = !fence.period || !roll || !day || (day >= fence.period[0] && day <= fence.period[1]);
+    return keep('eq', eq) && keep('model', model) && inPeriod;
   }
   between(a: TargetRef, b: TargetRef, fence: Fence): TargetRef[] | undefined {
     void fence;

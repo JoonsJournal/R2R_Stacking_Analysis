@@ -1,6 +1,7 @@
 // The process's registration (review S4-4): the only thing this app gives the frame (core/app).
 import { createElement } from 'react';
 import { FilterSlice } from '../FilterSlice';
+import { filterCommands } from '../filterCommands';
 
 const RANK: Record<string, number> = { dataset: 0, eq: 1, product: 2, roll: 3, bar: 4 }; // (걸음 3-3: above the window's unit)
 import { xlsxActions, xlsxReady } from '../exportJob';
@@ -163,6 +164,7 @@ export function baroApp(): AppDef {
     oldBadge: 'baro.badge.old',
     commands: [
       ...ribbonCommands(tree, (kind) => KINDS.get(kind)?.unit),
+      ...filterCommands(tree), // (걸음 3-5 — '거르기 ▸')
       // 걸음 2-5 ② (review S7-10 §1): a Bar window's menu on a layer — the window does them (baro/barShared useBarMenu)
       { id: 'baro.layer.pick', term: 'baro.barmenu.layer.pick', scope: 'window', needs: 'view', place: { menu: 'pick', placeOnly: true, at: ['layer'] } },
       { id: 'baro.layer.clear', term: 'baro.barmenu.layer.clear', scope: 'window', needs: 'view', when: (c) => (c.can?.('baro.layer.clear') ? null : 'baro.barmenu.noLayer'), place: { menu: 'pick', placeOnly: true, at: ['layer'] } },
