@@ -49,6 +49,19 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     //    1280 words ≥ 11 px and no two candidate rows overlap · a candidate pressed → the staircase · the evidence column marked
     { const f0 = (api.families ?? [])[0];
       await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(300);
+      // S7-47 §1: at 1920 × 1080 and 1280 × 800 the picture (4 big bones · spine · head) is in the window without scrolling
+      //   and its pane starts in the window's upper half
+      const fit = {};
+      for (const [vw, vh] of [[1920, 1080], [1280, 800]]) {
+        await p.setViewportSize({ width: vw, height: vh }); await p.waitForTimeout(500);
+        fit[`${vw}`] = await body.evaluate((el) => { el.scrollTop = 0; const r = el.getBoundingClientRect(), f = el.querySelector('[data-testid=fish]').getBoundingClientRect(),
+          pane = el.querySelector('[data-testid=cause-tabpane-fishbone]').getBoundingClientRect();
+          const parts = ['fish-head', 'fish-spine'].map((k) => el.querySelector(`[data-testid=${k}]`)).concat([...el.querySelectorAll('[data-testid=fish-side]')]);
+          const inside = parts.every((x) => { const b = x.getBoundingClientRect(); return b.top >= r.top - 1 && b.bottom <= r.bottom + 1; });
+          return { inside, n: parts.length, upper: Math.round(pane.top - r.top) <= Math.round(r.height / 2), fishBottom: Math.round(f.bottom - r.top), winH: Math.round(r.height) }; });
+      }
+      await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(300);
+      for (const m of await body.locator('[data-testid=fish-more]').all()) { await m.click(); await p.waitForTimeout(100); }
       const fish = await body.locator('[data-testid=fish-cand]').evaluateAll((l) => l.map((b) => `${b.dataset.id}:${b.dataset.support}:${b.dataset.oppose}`));
       const want = f0 ? f0.candidates.map((c) => `${c.id}:${c.support.length}:${c.oppose.length}`) : [];
       const big = await body.locator('[data-testid=fish-side]').count();
@@ -63,8 +76,8 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
         await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(300);
         marked = await body.locator('[data-testid=evidence-table] th[data-picked="1"]').count(); }
       await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(300);
-      check(`④ 어골도: candidates ${JSON.stringify(fish)} = the server's ${JSON.stringify(want)} (✔ ✘ counts) · big bones ${big} · at 1280 overlaps ${geo.over} · words < 11 px ${geo.small} · pressed → staircase ${stair} · evidence column marked ${marked}`,
-        JSON.stringify([...fish].sort()) === JSON.stringify([...want].sort()) && big === 4 && geo.over === 0 && geo.small === 0 && (!fish.length || (stair === 1 && marked === 1)), { fish, want, geo, stair, marked });
+      check(`④ 어골도: candidates ${JSON.stringify(fish)} = the server's ${JSON.stringify(want)} (✔ ✘ counts) · big bones ${big} · at 1280 overlaps ${geo.over} · words < 11 px ${geo.small} · pressed → staircase ${stair} · evidence column marked ${marked} · fits ${JSON.stringify(fit)}`,
+        Object.values(fit).every((x) => x.inside && x.n === 6 && x.upper) && JSON.stringify([...fish].sort()) === JSON.stringify([...want].sort()) && big === 4 && geo.over === 0 && geo.small === 0 && (!fish.length || (stair === 1 && marked === 1)), { fish, want, geo, stair, marked });
       await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(300);
       if (OUT) await p.screenshot({ path: `${OUT}/S7_4_4_fishbone${EQ ? `_${EQ}` : ''}_d1920.png` });
       await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); }

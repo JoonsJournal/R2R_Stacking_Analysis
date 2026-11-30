@@ -90,6 +90,7 @@ export default function CauseView() {
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
   const [tab, setTab] = useState<string>(() => kept('tab') ?? (inWindow ? 'evidence' : 'eq_roll')); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
   const [stair, setStair] = useState<CauseCand | null>(null);
+  const [candOpen, setCandOpen] = useState(false);
   const stairWant = useRef<string | null>(kept('cand'));
   useEffect(() => { // the kept candidate, once the answer is there
     const want = stairWant.current; if (!want || !fam) return;
@@ -147,17 +148,36 @@ export default function CauseView() {
           </aside>
           <main style={{ minWidth: 0 }}>
             {fam ? <Verdict f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} prior={d.prior ?? PRIOR} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
-            {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} level={d.level} />}
-            {stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />}
-            <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
-              {(inWindow ? [['evidence', '증거의 표'] as const, ['fishbone', '어골도'] as const, ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
-            </div>
-            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : <TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
+            {(() => {
+              const cands = fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} level={d.level} />;
+              const stairs = stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />;
+              const tabs = (<>
+                <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
+                  {(inWindow ? [['evidence', '증거의 표'] as const, ['fishbone', '어골도'] as const, ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
+                </div>
+                <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : <TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
+              </>);
+              if (!inWindow) return <>{cands}{stairs}{tabs}</>; // (the old frame: as it was)
+              // (검토 S7-47 §1: in a window the tabs come right under the verdict — a picture tab (증거의 표 · 어골도) folds the
+              //  candidates to one line so the picture has the window; the 근거 풀이 under the picture)
+              const pic = tab === 'evidence' || tab === 'fishbone';
+              return <>{tabs}{stairs}{pic && fam ? <CandFold f={fam} open={candOpen} onOpen={setCandOpen}>{cands}</CandFold> : cands}</>;
+            })()}
           </main>
         </div>)}
     </div>
     </Shell>
   );
+}
+
+/** 검토 S7-47 §1: the candidates folded to one line under a picture tab (in a window). */
+function CandFold({ f, open, onOpen, children }: { f: CauseFamily; open: boolean; onOpen: (o: boolean) => void; children: React.ReactNode }) {
+  return (
+    <div data-testid="cause-cand-fold" style={{ marginTop: 8 }}>
+      <button type="button" className="core-link small" data-testid="cause-cand-fold-btn" aria-expanded={open} onClick={() => onOpen(!open)}>
+        {open ? '▾' : '▸'} 후보 {f.candidates.length} — {f.candidates.slice(0, 3).map((c) => `${c.id} ${c.pct}`).join(' · ')}{f.candidates.length > 3 ? ' …' : ''}</button>
+      {open && children}
+    </div>);
 }
 
 function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll, inWindow = false }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null; trend: number | null;
