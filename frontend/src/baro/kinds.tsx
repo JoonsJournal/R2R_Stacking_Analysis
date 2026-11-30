@@ -291,6 +291,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' }, // (D: nothing picked — the data set whole · S7-29 §3)
     options: [...EQMAP_OPTIONS, EQMAP_CARRY], Body: EqmapBody, min: { w: 480, h: 320 }, map: GRID_MAP, // (걸음 4-3: the entered cell's phenomenon — 현상 지도 B carries it)
+    done: true, // (차례 1 끝 — 검토 S7-34 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 1 걸음 4-2 (S7_차례1_걸음4_걸음0 §1 · S7-30 §3): the equipment × model grid — two ribbon lines, one body; they
   // differ only in the colour they open with (현상 지도 B: a phenomenon · 설비 비교: rc8's MARGIN middle). Level s7.A (the
@@ -301,6 +302,7 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), min: { w: 480, h: 320 }, map: GRID_MAP,
     ...(id === 'eqmapb' ? { carry: ['colour'] } : {}), // (걸음 4-3: opened from map A — the phenomenon of the cell entered)
+    done: true, // (차례 1 끝 — 검토 S7-34 §1: 켬 · rc4 에 듦)
   })),
   // 7단계 차례 3 걸음 1 (S7_차례3_걸음0_타임라인 §3): 설비 타임라인 — rc8's ② timeline in a window, the data set whole by
   // name at first (takes.empty). Not done (G7); the old row '타임라인' stays for the given builds.
@@ -309,5 +311,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: [], Body: EqtimelineBody, min: { w: 640, h: 360 },
+    // (not done: a build given out opens the old ② timeline — the old row's screen)
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
 ]);

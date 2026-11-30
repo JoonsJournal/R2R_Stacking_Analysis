@@ -48,7 +48,7 @@ describe('the grid window', () => {
     for (const id of ['eqmapb', 'eqcompare']) {
       const k = KINDS.list.find((x) => x.id === id)!;
       expect(k.takes).toMatchObject({ unit: 'eq', empty: 'root' });
-      expect(k.done).toBeFalsy();
+      expect(k.done).toBe(true); // (차례 1 끝 — S7-34 §1)
       const row = rows.find((x) => x.id === id)!;
       expect(cellOf(row, picked('E+')).cell).toBe('open');
       expect(cellOf(row, picked('E1')).cell).toBe('none');
