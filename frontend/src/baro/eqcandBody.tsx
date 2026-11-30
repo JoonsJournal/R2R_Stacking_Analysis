@@ -94,7 +94,7 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say }:
   return (
     <div className="small" data-testid="eqcand-body" data-n={rows.length} data-weak={weak ? 1 : 0} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div data-testid="eqcand-head" style={{ color: col('text-2') }}>{t('baro.eqcand.head', { a: d.rows.length, b: d.n_all, bars: d.n_bars.toLocaleString(), rolls: d.n_rolls.toLocaleString() })}</div>
-      <div style={{ color: col('text-3') }}>{t('baro.eqcand.notCause')}</div>
+      <div style={{ color: col('text-3') }}>{t('baro.eqcand.notCause')} · {t('baro.eqcand.emptyNext')}</div>
       {!d.available && <div className="warn-txt" data-testid="eqcand-off">{d.note}</div>}
       {d.available && d.rows.length > 0 && d.judged === 0 && <div className="warn-txt" data-testid="eqcand-few">{t('baro.eqcand.few', { b: d.levels.judge_min_bars ?? 50, r: d.levels.judge_min_rolls ?? 5 })}</div>}
       {pending && <div data-testid="eqcand-pending" style={{ color: col('text-3') }}>{t('baro.eqcand.pending', { a: d.l1?.done ?? 0, b: d.l1?.total ?? 0 })}</div>}
@@ -117,14 +117,14 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say }:
                     {k!.ci_lo != null && k!.ci_hi != null && <line x1={X(k!.ci_lo)} x2={X(k!.ci_hi)} y1={5} y2={5} stroke={CLS_COLOR[k!.cls]} strokeWidth={2} strokeDasharray={few ? '3 2' : undefined} />}
                     <circle cx={X(k!.effect!)} cy={5} r={3} fill={few ? 'none' : CLS_COLOR[k!.cls]} stroke={CLS_COLOR[k!.cls]} /></svg>
                   {`${k!.effect! >= 0 ? '+' : ''}${fmt(k!.effect!, 2)} (${fmt(k!.ci_lo ?? NaN, 2)} ~ ${fmt(k!.ci_hi ?? NaN, 2)})`}{k!.q != null ? ` · q ${fmt(k!.q, 3)}` : ''}</span>), off)}
-              {cell(off ? '' : k!.bad_ratio == null ? '—' : <span data-testid="eqcand-bad" data-v={k!.bad_ratio}>{`${fmt(k!.bad_ratio, 2)}배 · ${k!.bad_observed ?? 0}개`}</span>, off)} {/* (rc8's funnel ratio: observed ÷ the model mix's expected) */}
+              {cell(off ? '' : k!.bad_ratio == null ? <span title={t('baro.eqcand.badNone')} data-testid="eqcand-bad-none">—</span> : <span data-testid="eqcand-bad" data-v={k!.bad_ratio}>{`${fmt(k!.bad_ratio, 2)}배 · ${k!.bad_observed ?? 0}개`}</span>, off)} {/* (rc8's funnel ratio: observed ÷ the model mix's expected) */}
               {cell(off ? '' : k!.trend === '악화' ? '↘ 악화' : k!.trend === '개선' ? '↗ 개선' : '', off)}
               {cell(k ? `bar ${k.n_bars} · 롤 ${k.n_rolls}` : '—')}
               {cell(x.ph_state === 'pending' && !x.phen.length ? <span style={{ color: col('text-3') }}>계산 중</span>
                 : x.ph_state === 'short' ? `읽은 롤 ${x.read}` : x.phen.map((p) => `${t(`baro.eqmap.ph.${p.ph}`)} ${p.hit} / ${p.seen}`).join(' · ') || '—', x.ph_state === 'short', { maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' })}
               {!weak && <td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }} title={rowTip(x.equip, x.split ?? undefined).join('\n')} data-testid="eqcand-split" data-word={x.split?.word ?? ''}>{sm?.text ?? '—'}</td>}
               <td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }} title={nx.join('\n')} data-testid="eqcand-next" data-k={x.next.map((n) => n.k).join(',')}>
-                {nx.length ? <>{nx[0]}{nx.length > 1 && <span style={{ color: col('text-3') }}> 외 {nx.length - 1}</span>}</> : <span style={{ color: col('text-3') }}>{t('baro.eqcand.next.cause')}</span>}</td>
+                {nx.length ? <>{nx[0]}{nx.length > 1 && <span style={{ color: col('text-3') }}> 외 {nx.length - 1}</span>}</> : ''}</td>
             </tr>); })}
       </tbody></table>
       {!rows.length && <div data-testid="eqcand-none" style={{ marginTop: 8 }}>{t('baro.eqcand.none')}</div>}
