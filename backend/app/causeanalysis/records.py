@@ -104,6 +104,16 @@ def records(eq: str) -> list[dict]:
     return sorted([r for r in _read("equip_records.json", []) if r.get("eq") == eq], key=lambda r: r.get("at", ""))
 
 
+def records_of(eqs: list[str] | None) -> dict[str, list[dict]]:
+    """7단계 차례 3 걸음 3: the records of many equipment at once (the timeline's marks — one read, not one per row)."""
+    want = set(eqs) if eqs else None
+    out: dict[str, list[dict]] = {}
+    for r in sorted(_read("equip_records.json", []), key=lambda r: r.get("at", "")):
+        if want is None or r.get("eq") in want:
+            out.setdefault(str(r.get("eq")), []).append(r)
+    return out
+
+
 def add_record(eq: str, item: dict) -> dict:
     kind = item.get("kind")
     if kind not in KINDS:

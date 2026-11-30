@@ -83,7 +83,12 @@ export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlyS
    *  click handed to it (the old frame: none — its own 선택한 롤) */
   picked?: ReadonlySet<string>;
   onPick?: (key: string, mods: { ctrl: boolean; shift: boolean }) => void;
-  onMenu?: (key: string, x: number, y: number) => void; };
+  onMenu?: (key: string, x: number, y: number) => void;
+  /** 걸음 3 (S7-37 §2): one phenomenon's marks (a roll's state by its key) · a row's words · the equipment records */
+  markOf?: (key: string) => 'hit' | 'none' | 'unseen' | 'pending' | null;
+  rowMark?: (eq: string) => { text: string; reading: boolean } | null;
+  records?: Record<string, { id: string; at: string; kind: string; memo: string }[]>;
+  markPick?: { value: string; values: { id: string; label: string }[]; set: (v: string) => void } };
 export function scopeTimeline<T extends { equipments: { equip_id: string; rolls: { product: string; start: string | null; end: string | null }[] }[] }>(tl: T, s: TimelineScope | null): T {
   if (!s || (!s.eqs && !s.models && !s.from && !s.to)) return tl;
   const a = s.from ? ms(s.from) : -Infinity, b = s.to ? ms(s.to) : Infinity;

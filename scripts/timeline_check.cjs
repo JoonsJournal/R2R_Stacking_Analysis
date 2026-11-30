@@ -7,10 +7,14 @@
 //   ⑤ picks are the window's own (S7-33 §2): a click outlines one roll, Ctrl adds — the equipment stay (the app's pick not moved) ·
 //      a right click = the roll's quick menu (거르기 · 롤 분석) · the window's height: the body does not scroll, the rolls' box does
 //   ⑦ on Windows the wheel hint says Ctrl · no page error.
+//   ⑧ 걸음 3 (S7-37 §2): 현상 표지 끔 at first (no dots) → a phenomenon picked: each drawn row's dots = its rolls that came out
+//      (the server's rollmarks) · the row's end 'k / n' (or '계산 a / b')
+//   ⑨ (with a DB copy's address — a scratch data set): an equipment record added → a line in that row with its words; removed after
+// Usage: … <base url> [img dir] [scratch base url]
 // Usage: NODE_PATH=frontend/node_modules node scripts/timeline_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
 
-const BASE = process.argv[2], OUT = process.argv[3];
+const BASE = process.argv[2], OUT = process.argv[3], SCRATCH = process.argv[4] || null;
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -29,7 +33,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     await p.waitForSelector(`${body} [data-testid=tl-roll-fill]`, { timeout: 30000 });
     const first = (Date.now() - t0) / 1000;
     const count = async () => (await p.locator(`${body} [data-testid=tl-count]`).innerText().catch(() => '')).trim();
-    const sort = await p.locator(`${body} select`).first().inputValue().catch(() => '');
+    const sort = await p.locator(`${body} select:not([data-testid=tl-mark-pick])`).first().inputValue().catch(() => '');
     check(`① nothing picked: the data set whole ("${await count()}") · by name (${sort}) · drawn in ${first.toFixed(2)} s (≤ 1 s)`, /설비 \d+대/.test(await count()) && sort === 'name' && first <= 1, first);
     const measure = (mode) => p.evaluate(([sel, mode]) => {
       const rgb = (x) => (x.startsWith('#') ? [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)) : x.match(/[\d.]+/g).slice(0, 3).map(Number));
@@ -72,10 +76,42 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       const fit = await p.evaluate((sel) => { const bd = document.querySelector(sel), sc = bd.querySelector('.tl-scroll'); return { body: bd.scrollHeight - bd.clientHeight, box: sc.scrollHeight - sc.clientHeight }; }, body);
       check(`⑤ picks in the window: click → ${one} outlined · Ctrl → ${two} · equipment "${before}" → "${after1}" · menu 거르기 ${/거르기/.test(menu)} · 롤 분석 ${/롤 분석/.test(menu)} · body overflow ${fit.body} px · the rolls' box scrolls ${fit.box} px`,
         one === 1 && two === 2 && before === after1 && /거르기/.test(menu) && /롤 분석/.test(menu) && fit.body <= 1 && fit.box > 0, { one, two, before, after1, menu: menu.slice(0, 120), fit }); }
+    // ⑧ the phenomenon marks
+    { const dots0 = await p.locator(`${body} [data-testid=tl-mark]`).count();
+      await p.locator(`${body} [data-testid=tl-mark-pick]`).selectOption('settle');
+      await p.waitForSelector(`${body} [data-testid=tl-rowmark]`, { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
+      const got = await p.evaluate(async (sel) => { const ds = document.querySelector(sel).dataset.ds;
+        const m = await (await fetch(`/api/eqview/rollmarks?ph=settle&dataset=${ds}`)).json();
+        return [...document.querySelectorAll(`${sel} [data-testid=tl-row]`)].map((r) => { const e = m.eqs[r.dataset.equip] ?? { hit: 0, seen: 0, read: 0, n: 0 };
+          const want = e.read < e.n ? `계산 ${e.read} / ${e.n}` : `${e.hit} / ${e.seen}`;
+          return { eq: r.dataset.equip, dots: r.querySelectorAll('[data-testid=tl-mark]').length, hit: e.hit, text: r.querySelector('[data-testid=tl-rowmark]')?.textContent ?? '', want }; }); }, body);
+      const bad = got.filter((g) => g.dots !== g.hit || g.text !== g.want);
+      check(`⑧ 현상 표지: 끔 at first (${dots0} dots) → 초반 자리 잡기: ${got.length} rows drawn · dots ${got.reduce((a, g) => a + g.dots, 0)} = came out ${got.reduce((a, g) => a + g.hit, 0)} · row words like "${got.find((g) => g.hit)?.text ?? got[0]?.text}" · off ${bad.length}`,
+        dots0 === 0 && got.length > 0 && bad.length === 0, bad.slice(0, 3));
+      if (OUT) await p.screenshot({ path: `${OUT}/S7_3_3_timeline_marks_d1920.png` });
+      await p.locator(`${body} [data-testid=tl-mark-pick]`).selectOption('nomark'); await p.waitForTimeout(300); }
     const tr = (n) => p.locator('[role=treeitem][aria-level="2"]').nth(n);
     await tr(0).click(); await tr(1).click({ modifiers: [MOD] });
     await p.waitForFunction((sel) => /설비 2대/.test(document.querySelector(`${sel} [data-testid=tl-count]`)?.textContent ?? ''), body, { timeout: 15000 }).catch(() => {});
     check(`④ two equipment picked in the explorer → "${await count()}"`, /설비 2대/.test(await count()));
+    // ⑨ an equipment record on a scratch copy
+    if (SCRATCH) { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+      w.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+      await w.goto(`${SCRATCH}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await w.waitForTimeout(1200);
+      if (await w.locator('[data-testid=start]').count()) { await w.click('[data-testid=start] [data-cmd="dialog.close"]'); await w.waitForTimeout(200); }
+      const made = await w.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id;
+        const tl = await (await fetch(`/api/timeline?dataset=${ds}`)).json(); const e = tl.equipments.map((x) => x.equip_id).sort()[0], r0 = tl.equipments.find((x) => x.equip_id === e).rolls[0];
+        const at = r0.start.slice(0, 16);
+        const rec = await (await fetch(`/api/equipments/${e}/equip-records?dataset=${ds}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ at, kind: 'maintenance', memo: 'timeline_check 시험 기록' }) })).json();
+        return { ds, e, id: rec.id }; });
+      await w.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await w.waitForTimeout(200);
+      await w.locator('.core-ribbon [data-cmd="open.eqtimeline"]').first().click();
+      await w.waitForSelector(`${body} [data-testid=tl-record]`, { timeout: 20000 }).catch(() => {});
+      const line = await w.evaluate(([sel, e]) => { const g = document.querySelector(`${sel} [data-testid=tl-row][data-equip="${e}"] [data-testid=tl-record]`); return g ? { kind: g.dataset.kind, title: g.querySelector('title')?.textContent ?? '' } : null; }, [body, made.e]);
+      if (OUT) await w.screenshot({ path: `${OUT}/S7_3_3_timeline_record_d1920.png` });
+      await w.evaluate(async (m) => { await fetch(`/api/equipments/${m.e}/equip-records/${m.id}?dataset=${m.ds}`, { method: 'DELETE' }); }, made);
+      check(`⑨ an equipment record (scratch copy · ${made.e}) → its row's line: ${JSON.stringify(line)} · removed after`, !!line && line.kind === 'maintenance' && /유지보수 — timeline_check 시험 기록/.test(line.title), line);
+      await w.context().close(); }
     // ⑦ on Windows the wheel hint says Ctrl (S7-35 §3 — the key name helper)
     { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
       await w.addInitScript(() => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'Windows', brands: [], mobile: false }) }); Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0' }); });
@@ -92,5 +128,5 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 7 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (SCRATCH ? 9 : 8) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

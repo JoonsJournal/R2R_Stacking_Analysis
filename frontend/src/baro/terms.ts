@@ -619,6 +619,7 @@ registerTerms({
   'baro.eqmap.line.whole': '데이터 세트 전부 · 설비 {n}',
   'baro.eqgrid.line.shown': '설비 {a} / {b}(값 없는 줄 숨김)',
   'baro.eqmap.band': '현상이 나온 롤',
+  'baro.opt.eqtimeline.mark': '현상 표지', 'baro.opt.eqtimeline.mark.off': '끔', 'baro.opt.eqtimeline.records': '설비 기록',
   'baro.kind.eqtimeline': '설비 타임라인', 'baro.kind.eqtimeline.one': '공장의 설비 전부가 언제 어떻게 생산했는지 — 설비마다 롤의 등급 띠(처음 = 데이터 세트 전부 · 이름순)',
   'baro.kind.eqmapb': '현상 지도 B', 'baro.kind.eqmapb.one': '설비 × 모델 — 한 현상이 롤 몇 개에서 나왔나(모델을 타나 · 설비를 타나)',
   'baro.kind.eqcompare': '설비 × 모델 비교', 'baro.kind.eqcompare.one': '설비 × 모델의 품질 — 모델 섞임을 뺀 MARGIN · C 이하 · B 이하의 비율(옛 틀 설비 비교와 같은 수)',

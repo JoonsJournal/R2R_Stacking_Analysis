@@ -1503,6 +1503,26 @@ def eqview_cell(eq: str, ph: str, model: str | None = None, frm: str | None = Qu
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/eqview/rollmarks")
+def eqview_rollmarks(ph: str, eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """7단계 차례 3 걸음 3 (검토 S7-37 §2): one phenomenon's state per roll of the target — the timeline's marks."""
+    from .eqview import api, job, phenom
+    sp = lambda x: [v for v in x.split(",") if v]  # noqa: E731
+    st, p = job.stamp(), job.ds_path()
+    try:
+        return store.memo(("eqview.rollmarks", ph, eqs, models, frm, to, st, job.moved(), store.key),
+                          lambda: api.roll_marks(job.rolls(), phenom.read(p, st) if p is not None else pd.DataFrame(), ph, sp(eqs), sp(models), frm, to))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@data.get("/eqview/records")
+def eqview_records(eqs: str = ""):
+    """7단계 차례 3 걸음 3 (검토 S7-37 §2): the equipment records (read only — rc8's table) of many equipment at once."""
+    from .causeanalysis import records
+    return {"records": records.records_of([v for v in eqs.split(",") if v])}
+
+
 @data.get("/eqview/quality")
 def eqview_quality(metric: str = Query("mid", pattern="^(c|b|mid)$"), eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"),
                    to: str | None = None):

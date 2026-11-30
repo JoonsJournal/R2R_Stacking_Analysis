@@ -7,7 +7,10 @@ import { useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
-import type { BodyProps } from '../core/windows/kind';
+import type { BodyProps, OptionDef } from '../core/windows/kind';
+import { useResult } from '../core/results';
+import { PH_B } from './eqgridOptions';
+import { type EquipRecords, markIndex, marksQuestion, type RollMarks, recordsQuestion } from './eqview/timelineMarks';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinHostContext, type WinHost } from '../lib/winStore';
 import { currentDataset, setApiDataset } from '../api';
@@ -21,7 +24,16 @@ import './oldParts.css';
 /** The timeline's first address: the data set in use, by name (rc8's first sort is 'C 이하 비율' — the user asked for names). */
 export const timelineEntry = (root: string) => `/timeline?${new URLSearchParams({ dataset: root, sort: 'name' })}`;
 
-export function EqtimelineBody({ resolved, fence, tip, menu }: BodyProps) {
+/** 걸음 3 (검토 S7-37 §2): what is laid on rc8's timeline — a phenomenon's marks (끔 at first — a phenomenon picked turns
+ *  them on) · the equipment records (on — when there are any). In the window menu, and the mark's pick in rc8's tool row too
+ *  (one row — S7-35 §3). The colours and stripes stay rc8's. */
+export const EQTIMELINE_OPTIONS: OptionDef[] = [
+  { key: 'mark', term: 'baro.opt.eqtimeline.mark', scope: 'window', type: 'pick', initial: 'nomark', calc: false, onTarget: 'keep', place: { menu: true },
+    values: [{ id: 'nomark', term: 'baro.opt.eqtimeline.mark.off' }, ...PH_B.map((id) => ({ id, term: `baro.eqmap.ph.${id}` }))] },
+  { key: 'records', term: 'baro.opt.eqtimeline.records', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true } },
+];
+
+export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
@@ -39,11 +51,25 @@ export function EqtimelineBody({ resolved, fence, tip, menu }: BodyProps) {
   const pickedKey = mine.join('\n');
   const menuR = useRef(menu); menuR.current = menu;
   const onPickR = useRef((id: string, mods: { ctrl: boolean; shift: boolean }) => setMine((s) => (mods.ctrl ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : s.length === 1 && s[0] === id ? [] : [id])));
+  // (걸음 3: the marks' answers — asked for the target's equipment (none: the data set whole) · the fence)
+  const eqList = useMemo(() => (eqKey ? eqKey.split(',') : []), [eqKey]);
+  const ph = typeof opt.mark === 'string' && opt.mark !== 'nomark' ? opt.mark : null;
+  const mq = useMemo(() => (root && ph ? marksQuestion(root, resolved.key, fence, eqList, ph) : null), [root, ph, resolved.key, fence, eqList]);
+  const rq = useMemo(() => (root && opt.records !== false ? recordsQuestion(root, resolved.key, eqList) : null), [root, opt.records, resolved.key, eqList]);
+  const mr = useResult(`${win}:marks`, mq, 'sum'), rr = useResult(`${win}:records`, rq, 'sum');
+  const marks = ph ? ((mr.cell?.data ?? null) as RollMarks | null) : null;
+  const recs = opt.records !== false ? ((rr.cell?.data ?? null) as EquipRecords | null) : null;
+  const ix = useMemo(() => markIndex(marks), [marks]);
+  const setOptR = useRef(setOpt); setOptR.current = setOpt;
   const scope = useMemo<TimelineScope>(() => ({ eqs: eqKey ? new Set(eqKey.split(',')) : null, models: fence.only?.model?.length ? new Set(fence.only.model) : null,
     from: p?.from ?? null, to: p?.to ?? null,
     picked: new Set(pickedKey ? pickedKey.split('\n') : []),
     onPick: (id, mods) => onPickR.current(id, mods),
-    onMenu: (id, x, y) => menuR.current({ root, kind: 'roll', id }, x, y) }), [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root]); // eslint-disable-line react-hooks/exhaustive-deps
+    onMenu: (id, x, y) => menuR.current({ root, kind: 'roll', id }, x, y),
+    ...(ph ? { markOf: ix.state, rowMark: ix.row } : {}),
+    ...(recs ? { records: recs.records } : {}),
+    markPick: { value: ph ?? 'nomark', values: [{ id: 'nomark', label: t('baro.opt.eqtimeline.mark.off') }, ...PH_B.map((id) => ({ id, label: t(`baro.eqmap.ph.${id}`) }))], set: (v: string) => setOptR.current('mark', v) } }),
+  [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root, ph, ix, recs]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's parts read the server's analysis settings first — as the other old-part windows)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   // (rc8's screen asks the server with the viewer's data set (api — set by the old app's gate before its children render); in the

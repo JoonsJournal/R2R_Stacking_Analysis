@@ -38,3 +38,22 @@ def test_a_changed_roll_is_not_read_and_the_period_keeps_overlaps():
     assert inside["n"] >= 1 and all(r["t0"][:10] == day for r in inside["rolls"])
     with pytest.raises(ValueError):
         api.cell_rolls(rolls, rows, eq, None, "other", None, None)
+
+
+def test_roll_marks_agree_with_the_map_and_the_card():
+    """차례 3 걸음 3: the timeline's marks — per equipment the map A cell's counts · per roll the card's state."""
+    rolls, rows = tables()
+    eqs = sorted(rolls["eq"].unique())
+    for ph in ("settle", "radius"):
+        m = api.roll_marks(rolls, rows, ph, None, None, None, None)
+        assert len(m["rolls"]) == len(rolls)
+        for eq in eqs[:3]:
+            a = maps.map_a(rolls[rolls["eq"] == eq], rows, (ph,))["cells"][f"{eq}|{ph}"]
+            e = m["eqs"][eq]
+            assert (e["n"], e["seen"], e["hit"]) == (a["n"], a["seen"], a["hit"])
+            c = {x["roll"]: x for x in api.cell_rolls(rolls, rows, eq, None, ph, None, None)["rolls"]}
+            for x in (r for r in m["rolls"] if r["eq"] == eq):
+                y = c[x["roll"]]
+                assert (x["state"] == "hit") == y["hit"] and (x["state"] in ("hit", "none")) == y["seen"] and (x["state"] != "pending") == y["read"]
+    with pytest.raises(ValueError):
+        api.roll_marks(rolls, rows, "other", None, None, None, None)

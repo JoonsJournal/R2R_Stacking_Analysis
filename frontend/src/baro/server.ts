@@ -2,6 +2,7 @@ import { AskError, type Answer, type Job, type Question, type Server } from '../
 import { unitsOfKey } from '../core/targets';
 import { EQVIEW_MAP, EQVIEW_QUALITY } from './eqview/question';
 import { EQVIEW_CELL } from './eqview/CellCard';
+import { EQVIEW_RECORDS, EQVIEW_ROLLMARKS } from './eqview/timelineMarks';
 // The process side's reads from the server: the datasets for the explorer's roots (step 2 ①), and the result adapter
 // (core/results `Server` — step 3, ARCH_04 7 "물음 → 주소"): a registered analysis turns a question into the address of
 // the endpoint it is now (and, for a long one, the job that prepares it first). The answers' stamps come in headers
@@ -51,6 +52,7 @@ export const ANALYSES: Record<string, Analysis> = {
   'eqview.map': EQVIEW_MAP,
   'eqview.quality': EQVIEW_QUALITY, // (7단계 차례 1 걸음 4-2 — the grid's quality colour)
   'eqview.cell': EQVIEW_CELL, // (걸음 6 — a map cell's rolls)
+  'eqview.rollmarks': EQVIEW_ROLLMARKS, 'eqview.records': EQVIEW_RECORDS, // (차례 3 걸음 3 — the timeline's marks)
   // the FP run chart (step 4's first model window — its options: value · ma …)
   // (step 7: every option of the computation — the old endpoint's own names; the piece `pts:<n>` = the points a row draws)
   fprun: {

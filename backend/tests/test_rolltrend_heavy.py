@@ -416,6 +416,8 @@ def test_roll_history_and_equipment_records(client_heavy):
     c.post(rr, json={"at": "2026-11-04", "kind": "maintenance"})
     got = c.get(rr).json()["records"]
     assert [x["kind"] for x in got] == ["maintenance", "camera"]
+    many = c.get(f"/eqview/records?eqs=EQA,EQZ&dataset={ds}").json()["records"]  # (7단계 차례 3 걸음 3: many equipment at once)
+    assert list(many) == ["EQA"] and [x["kind"] for x in many["EQA"]] == ["maintenance", "camera"]
     assert c.get(f"/equipments/EQA/cause?rolls={roll}&dataset={ds}").json()["records"][-1]["memo"] == "FP2 조정"
     assert c.delete(f"/equipments/EQA/equip-records/{a['id']}?dataset={ds}").status_code == 200
     assert len(c.get(rr).json()["records"]) == 1

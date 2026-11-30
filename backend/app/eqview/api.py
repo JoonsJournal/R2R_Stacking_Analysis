@@ -69,3 +69,27 @@ def cell_rolls(rolls_all: pd.DataFrame, rows: pd.DataFrame, eq: str, model: str 
     seen = sum(1 for x in out if x["seen"])
     hit = sum(1 for x in out if x["hit"])
     return {"eq": eq, "model": model, "ph": ph, "rolls": out, "n": len(out), "seen": seen, "hit": hit}
+
+
+def roll_marks(rolls_all: pd.DataFrame, rows: pd.DataFrame, ph: str, eqs: list[str] | None, models: list[str] | None,
+               frm: str | None, to: str | None) -> dict:
+    """차례 3 걸음 3 (검토 S7-37 §2 — the timeline's phenomenon marks): every roll of the target with its state for one
+    phenomenon — 'hit' (seen and came out) · 'none' (seen, did not) · 'unseen' (read, could not be seen) · 'pending' (its
+    labels not read yet — the current row_fp only, as the map's cell) — and per equipment n · read · seen · hit (the row's
+    'k / n' and, while L1 runs, 'a / b'). The same rule as cell_rolls (the map's cell)."""
+    if ph not in FAMILIES:
+        raise ValueError(f"unknown phenomenon {ph!r}")
+    t = target.select(rolls_all, eqs, models, frm, to)
+    r = rows.merge(t[["roll", "row_fp"]], on=["roll", "row_fp"], how="inner") if len(rows) and len(t) else pd.DataFrame()
+    have = {x["roll"]: x for x in r.to_dict("records")} if len(r) else {}
+    out, per = [], {}
+    for x in t.to_dict("records"):
+        h = have.get(x["roll"])
+        state = "pending" if h is None else "unseen" if not h[f"{ph}_seen"] else "hit" if h[f"{ph}_hit"] else "none"
+        out.append({"eq": x["eq"], "product": x["product"], "roll": x["roll"], "state": state})
+        e = per.setdefault(str(x["eq"]), {"n": 0, "read": 0, "seen": 0, "hit": 0})
+        e["n"] += 1
+        e["read"] += state != "pending"
+        e["seen"] += state in ("hit", "none")
+        e["hit"] += state == "hit"
+    return {"ph": ph, "rolls": out, "eqs": per}

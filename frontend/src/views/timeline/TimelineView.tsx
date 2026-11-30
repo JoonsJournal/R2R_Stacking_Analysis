@@ -57,6 +57,8 @@ const MARK_CHUNK = 20; // equipments per bar-marks request
 const MARK_FLUSH_MS = 80; // bar marks that came meanwhile are drawn together
 
 interface Picked { equip: string; roll: TimelineRoll }
+/** 차례 3 걸음 3: the equipment record kinds in words (rc8's 설비 기록 — 원인 분석 ⑤). */
+const RECORD_KIND: Record<string, string> = { stop: '긴 정지 (사유)', maintenance: '유지보수', camera: '카메라 조정', consumable: '소모품 교체', other: '기타' }; // (CauseView's words)
 const same = (a: PickItem, b: PickItem) => a.equip === b.equip && a.product === b.product && a.roll === b.roll;
 
 /** ② [타임라인 | 설비 비교] (PLAN 3.3): the compare view reads only its own answer (the timeline's data is not loaded). */
@@ -383,6 +385,11 @@ export function TimelineScreen() {
                     {SHARE_STOPS.slice(1, -1).map(([v]) => <line key={v} x1={(v / 70) * 96} x2={(v / 70) * 96} y1={0} y2={12} stroke="var(--text-1, #111)" strokeWidth={1} />)}
                   </svg>70 %+</span>)}
               {fine && nMarked < nAll && <span className="chip small" data-testid="tl-progress">{inWindow ? `bar 표시 받는 중 · 설비 ${nMarked} / ${nAll}` : `설비 ${nMarked} / ${nAll}`}</span>}
+              {inWindow && scope?.markPick && ( /* (걸음 3 · S7-37 §2: a phenomenon's marks — 끔 at first; ● = came out · k / n at the row's end) */
+                <label className="small row" style={{ gap: 4, alignItems: 'center' }} title="고른 현상이 나온 롤에 ● · 줄 끝에 '나온 롤 / 볼 수 있던 롤' (읽는 중이면 '계산 a / b')">현상 표지
+                  <select className="input sm" data-testid="tl-mark-pick" value={scope.markPick.value} onChange={(e) => scope.markPick!.set(e.target.value)}>
+                    {scope.markPick.values.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                  </select>{scope.markOf && <span className="muted">● 나옴</span>}</label>)}
               {inWindow ? <span className="small muted" data-testid="tl-zoom-say">확대하면 bar 마다의 등급</span>/* (S7-35a §2-4: the stripes come in when a bar is 2 px or wider; rc8's 히트맵 (다음) not drawn — S7-35 §3) */
               : <span className="row" role="tablist" aria-label="보기" style={{ gap: 4 }}>
                 <button type="button" className="btn sm primary" role="tab" aria-selected="true">롤 막대</button>
@@ -485,6 +492,21 @@ export function TimelineScreen() {
                             onLeave={() => setHover(null)} onPick={(o, e) => (scope?.onPick ? scope.onPick(winKey(row.equip, o), { ctrl: !!(e && (e.ctrlKey || e.metaKey)), shift: !!e?.shiftKey }) : toggle({ equip: row.equip, roll: o }))}
                             onMenu={scope?.onMenu ? (o, e) => { setHover(null); scope.onMenu!(winKey(row.equip, o), e.clientX, e.clientY); } : undefined} />
                         ))}
+                        {scope?.records?.[row.equip]?.map((rec) => { // (차례 3 걸음 3 · S7-37 §2: the equipment's records — a line at its time · read only)
+                          const x = xOf(ms(rec.at));
+                          return Number.isFinite(x) && (
+                            <g key={rec.id} data-testid="tl-record" data-kind={rec.kind}>
+                              <line x1={x} x2={x} y1={0} y2={rowH} stroke="var(--text-2, #555)" strokeWidth={1.5} />
+                              <line x1={x} x2={x} y1={0} y2={rowH} stroke="transparent" strokeWidth={7} style={{ cursor: 'help' }}><title>{`${rec.at.replace('T', ' ').slice(0, 16)} · ${RECORD_KIND[rec.kind] ?? rec.kind}${rec.memo ? ` — ${rec.memo}` : ''}`}</title></line>
+                            </g>);
+                        })}
+                        {scope?.markOf && row.rolls.map((r, k) => { // (차례 3 걸음 3: the phenomenon came out in this roll — a dot on its bar)
+                          if (scope.markOf!(winKey(row.equip, r)) !== 'hit' || !r.start || !r.end) return null;
+                          return <circle key={`m${k}`} data-testid="tl-mark" cx={(xOf(ms(r.start)) + xOf(ms(r.end))) / 2} cy={rowH / 2} r={Math.min(4, rowH / 4)}
+                            fill="var(--text-1, #111)" stroke="var(--panel)" strokeWidth={1.5} pointerEvents="none" />;
+                        })}
+                        {scope?.rowMark && (() => { const w = scope.rowMark!(row.equip); const last = row.rolls.reduce((a, r) => (r.end ? Math.max(a, xOf(ms(r.end))) : a), 0);
+                          return w && <text data-testid="tl-rowmark" x={last + 6} y={rowH / 2} dominantBaseline="middle" fontSize={11} fill={w.reading ? 'var(--muted)' : 'var(--text-1, #111)'}>{w.text}</text>; })()}
                       </svg>
                     </div>
                   );

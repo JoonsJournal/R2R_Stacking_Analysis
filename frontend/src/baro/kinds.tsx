@@ -13,7 +13,7 @@ import { PooledBody } from './pooledBody';
 import { EqmapBody } from './eqmapBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody } from './eqgridBody';
-import { EqtimelineBody } from './eqtimelineBody';
+import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -310,7 +310,7 @@ export const KINDS = defineKinds([
     id: 'eqtimeline', term: 'baro.kind.eqtimeline', one: 'baro.kind.eqtimeline.one', icon: 'a-timeline',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: [], Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's way: zoomed out the roll's quality, zoomed in each bar's grade)
+    options: EQTIMELINE_OPTIONS, Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's colours; 걸음 3: the marks laid on it)
     min: { w: 640, h: 360 },
     done: true, // (차례 3 걸음 2 — 검토 S7-36 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
