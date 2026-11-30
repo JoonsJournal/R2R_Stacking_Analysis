@@ -385,6 +385,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict', big: true }],
     takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll'], part: 'marks', picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: [], Body: CauseBody, min: { w: 520, h: 360 },
+    done: true, // (차례 4 걸음 1 — 검토 S7-46 §2: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'cause', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
 ]);

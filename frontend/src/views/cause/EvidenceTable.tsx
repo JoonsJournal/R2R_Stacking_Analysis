@@ -5,6 +5,7 @@
 // rc8's answer holds no roll count per evidence — the head says the rolls the analysis read (n_ok) and the evidence level.
 import type { Cause, CauseFamily } from '../../api';
 import { Lko } from '../../lib/labels';
+import { usePaint } from '../../lib/chartPaint';
 
 /** The evidence words of rc8's candidates → the view's tab that shows that evidence (none: no link). */
 export const EVIDENCE_TAB: Record<string, string> = { '다시 시작': 'restart', '롤 경계': 'position', '롤 위치': 'position', '여러 롤': 'eq_roll', '사행': 'sway', '카메라': 'camera', '받침': 'jig', '설비 시간표': 'timeline', '비슷한 사례': 'similar' };
@@ -26,20 +27,22 @@ export function evidenceRows(f: CauseFamily): { cands: CauseFamily['candidates']
 
 const MARK = { support: '✔', oppose: '✘', unknown: '?' } as const;
 
-export function EvidenceTable({ d, f, onTab }: { d: Cause; f: CauseFamily | null; onTab: (tab: string) => void }) {
+export function EvidenceTable({ d, f, onTab, picked = null }: { d: Cause; f: CauseFamily | null; onTab: (tab: string) => void; picked?: string | null }) {
+  const { pc } = usePaint(); // (S7-46 §2: ✔ · ✘ in the good / bad colours — they read alike in white on dark)
+  const tone = { support: pc('rank-1', '#2E7D32'), oppose: pc('rank-5', '#C2410C') } as const;
   if (!f) return <div className="small muted" data-testid="evidence-none">찾은 것이 없어 증거의 표가 없음</div>;
   const { cands, rows } = evidenceRows(f);
   return (
     <div data-testid="evidence-table" data-rows={rows.length}>
       <div className="small muted" style={{ marginBottom: 4 }}>
-        {f.title} — 롤 {d.n_ok ?? d.rolls.length}개(판정할 만큼 bar 가 있는 롤) · 근거 수준 {d.level} · ✔ 받침 · ✘ 거스름 · ? 모름 · — 따지지 않음 · 줄을 누르면 그 증거의 탭
+        {f.title} — 롤 {d.n_ok ?? d.rolls.length}개(판정할 만큼 bar 가 있는 롤) · 근거 수준 {d.level} · <span style={{ color: tone.support, fontWeight: 700 }}>✔ 받침</span> · <span style={{ color: tone.oppose, fontWeight: 700 }}>✘ 거스름</span> · ? 모름 · — 따지지 않음 · 줄을 누르면 그 증거의 탭
       </div>
       <table className="tbl small">
-        <thead><tr><th>증거</th>{cands.map((c) => <th key={c.id} title={Lko(`hyp_${c.id}`)} style={{ textAlign: 'center' }}>{c.id}<br /><span className="muted">{c.pct}</span></th>)}</tr></thead>
+        <thead><tr><th>증거</th>{cands.map((c) => <th key={c.id} title={Lko(`hyp_${c.id}`)} data-picked={picked === c.id ? 1 : 0} style={{ textAlign: 'center', ...(picked === c.id ? { outline: '2px solid var(--accent, #1F5FBF)' } : {}) }}>{c.id}<br /><span className="muted">{c.pct}</span></th>)}</tr></thead>
         <tbody>{rows.map((r) => { const tab = EVIDENCE_TAB[r.name]; return (
           <tr key={r.name} data-testid="evidence-row" data-name={r.name} data-weighed={r.weighed ? 1 : 0} style={{ cursor: tab ? 'pointer' : undefined }} onClick={() => tab && onTab(tab)} title={tab ? '그 증거의 탭으로' : undefined}>
             <td>{r.name}{tab ? ' ▸' : ''}</td>
-            {cands.map((c) => { const v = r.cells[c.id]; return <td key={c.id} data-cell={v ?? ''} style={{ textAlign: 'center' }} className={v === 'support' ? 'ok' : v === 'oppose' ? 'bad' : 'muted'}>{v ? MARK[v] : '—'}</td>; })}
+            {cands.map((c) => { const v = r.cells[c.id]; return <td key={c.id} data-cell={v ?? ''} style={{ textAlign: 'center', ...(v === 'support' || v === 'oppose' ? { color: tone[v], fontWeight: 700 } : {}) }} className={v === 'support' ? 'ok' : v === 'oppose' ? 'bad' : 'muted'}>{v ? MARK[v] : '—'}</td>; })}
           </tr>); })}</tbody>
       </table>
     </div>

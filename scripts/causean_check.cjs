@@ -45,6 +45,29 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       check(`③ 증거의 표 first (${sel}) · rows ${JSON.stringify(names)} = the server's evidence ${JSON.stringify(want)} · a linked row → ${went}`,
         sel === 1 && JSON.stringify([...names].sort()) === JSON.stringify(want) && (went === 'none' || went !== 'cause-tab-evidence'), { names, want, went });
       await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); }
+    // ④ 걸음 4: the fishbone — its candidates = the server's (the first family) with the same ✔ ✘ counts · four big bones · at
+    //    1280 words ≥ 11 px and no two candidate rows overlap · a candidate pressed → the staircase · the evidence column marked
+    { const f0 = (api.families ?? [])[0];
+      await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(300);
+      const fish = await body.locator('[data-testid=fish-cand]').evaluateAll((l) => l.map((b) => `${b.dataset.id}:${b.dataset.support}:${b.dataset.oppose}`));
+      const want = f0 ? f0.candidates.map((c) => `${c.id}:${c.support.length}:${c.oppose.length}`) : [];
+      const big = await body.locator('[data-testid=fish-side]').count();
+      await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(400);
+      const geo = await body.evaluate((el) => { const rs = [...el.querySelectorAll('[data-testid=fish-cand]')].map((x) => x.getBoundingClientRect());
+        let over = 0; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b2 = rs[j]; if (a.left < b2.right && b2.left < a.right && a.top < b2.bottom && b2.top < a.bottom) over++; }
+        const small = [...el.querySelectorAll('[data-testid=fish] *')].filter((x) => x.childElementCount === 0 && x.textContent.trim() && parseFloat(getComputedStyle(x).fontSize) < 11).length;
+        return { over, small }; });
+      let stair = 0, marked = 0;
+      if (fish.length) { await body.locator('[data-testid=fish-cand]').first().click(); await p.waitForTimeout(400);
+        stair = await body.locator('[data-testid=cause-stair]').count();
+        await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(300);
+        marked = await body.locator('[data-testid=evidence-table] th[data-picked="1"]').count(); }
+      await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(300);
+      check(`④ 어골도: candidates ${JSON.stringify(fish)} = the server's ${JSON.stringify(want)} (✔ ✘ counts) · big bones ${big} · at 1280 overlaps ${geo.over} · words < 11 px ${geo.small} · pressed → staircase ${stair} · evidence column marked ${marked}`,
+        JSON.stringify([...fish].sort()) === JSON.stringify([...want].sort()) && big === 4 && geo.over === 0 && geo.small === 0 && (!fish.length || (stair === 1 && marked === 1)), { fish, want, geo, stair, marked });
+      await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(300);
+      if (OUT) await p.screenshot({ path: `${OUT}/S7_4_4_fishbone${EQ ? `_${EQ}` : ''}_d1920.png` });
+      await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); }
     if (OUT) await p.screenshot({ path: `${OUT}/S7_4_1_causean${EQ ? `_${EQ}` : ''}_d1920.png` });
     const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
     const picker = await body.locator('[data-testid=cause-rolls-open], [data-testid=cause-open-roll]').count();
@@ -53,5 +76,5 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 3 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();
