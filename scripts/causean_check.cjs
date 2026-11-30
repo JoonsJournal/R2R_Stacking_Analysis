@@ -159,6 +159,10 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
         const picked = await p.locator('[role=treeitem][aria-level="4"][aria-selected=true]').count();
         const run = await p.getByTestId('fprun-body').count();
         const said = ((await p.locator('body').textContent()) ?? '').includes(`근거 롤 ${want.length}개를 고르고 FP 연속 차트를 엶`);
+        if (OUT) await shot(p, { path: `${OUT}/S7_7_3_evidence_place${EQ ? `_${EQ}` : ''}_d1920.png` });
+        // (a narrow window — two side by side: the tab words stay on one line each — the row wraps)
+        const squeezed = await b5.locator('[role=tab][data-testid^=cause-tab-]').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().height > 40).length);
+        check(`⑨ the cause window beside another: tabs squeezed into a column ${squeezed} (0 — they wrap)`, squeezed === 0, squeezed);
         check(`⑧ 증거 → 그 자리: the button's rolls ${JSON.stringify(got)} = the family's measured ${JSON.stringify(want)} · pressed → picked ${picked} · FP 연속 차트 ${run} · said ${said}`,
           JSON.stringify(got) === JSON.stringify(want) && picked === want.length && run >= 1 && said, { got, want, picked, run, said });
       } else check('⑧ 증거 → 그 자리: no family (or a camera one — its data is made by gen_synthetic later)', true, null); }
@@ -166,5 +170,5 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 8 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length >= 8 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();
