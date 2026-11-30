@@ -26,3 +26,15 @@
 
 **어림과 다른 곳**: 걸음 2 는 어림 +62 ~ 66 의 세 배 남짓(S7-12 §1 에서 받음 — 두 겹 메뉴 · 12 줄 접기 · 알림 · 옵션 칸 · 늦은 읽기 · 머리 말 · 자판이 어림에 없었음). 걸음 3 은 걸음마다 어림 안(3-3 · 3-1 은 줄을 접어 맞춤 — 그 일 자체가 RETRO 의 재료: '줄 수를 맞추려 주석을 한 줄로 접은 것'은 기능의 크기가 아님).
 **공정 낱말**: 모두 없음(L-1 시험이 지킴 — 자리 줄 시험(49d4dd5e)의 낱말 'layer' 를 잡았음). id 겹침은 L-2 가 둘 잡음('filter' · 'pin' → baro.filter · baro.pin).
+
+
+## 차례 1 ~ 7 — core 는 차례 1 의 한 번뿐 (12/1 아침 · `git log bc592dab..HEAD -- frontend/src/core` 로 셈)
+
+| 차례 | core | 대신 쓴 것(전용 층 · 옛 부품의 창 쪽 자리) |
+|---|---|---|
+| 1(현상 지도) | **+8 −4**(+ 시험 7 — git 의 수로는 +15 −4) — `967c8b39` takes.empty: 'root'(고른 것이 없으면 데이터 세트 전부 — 검토 S7-29 §3 에서 받음) | — |
+| 2 ~ 3(순위 · 기여 · 타임라인 · 설비 요약 · 관리도) | 0 | `baro/` 의 창 · `baro/eqview/` · `lib/winStore` 의 WinHost 칸 |
+| 4(원인 분석 · 증거의 표 · 어골도 · 1b · 기록 앞뒤) | 0 | WinHost.keep · unfinished · 숨은 옵션 셋(R2 의 이름 붙인 예외) |
+| 5(Sankey 한 건 B · 집단) | 0 | `views/cause/sankeyLayout`(순수) |
+| 6(실험 후보 · 관계 보기 한눈표) | 0 | 창 둘 · `eqview/candidates` · `eqview/relation` |
+| 7(넘기기 → 새 창 · R6 · 증거 → 그 자리 · s7.R · cause.line) | **0** | `baro/pass.ts` goWindow · MatrixPanel 의 rowMarks(창 안일 때만) · WinHost.toRolls — 걸음 0 의 위험('sel' 이 FP 연속 차트에 닿는가)은 고름 + 창 열기 + 알림으로 비켜 감(core +6 ~ 8 의 둘째 안은 쓰지 않음) |
