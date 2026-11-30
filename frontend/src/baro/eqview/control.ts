@@ -20,7 +20,7 @@ export function changesQuestion(root: string, target: string, metric: string, eq
 }
 /** 걸음 3 (H · 검토 S7-45 §2-3): an equipment record's before / after — the 관리도's rolls, n a side, cut at the neighbouring records. */
 export type BeforeAfter = { eq: string; metric: string; unit: string; better: 'lower' | 'higher'; at: string; n: number | null; before: string[]; after: string[]; n_before: number; n_after: number;
-  t_before: [string, string] | null; t_after: [string, string] | null; judged: boolean; why?: 'few' | 'near'; mean_before?: number; mean_after?: number; diff?: number; p?: number | null; ci_lo?: number; ci_hi?: number };
+  t_before: [string, string] | null; t_after: [string, string] | null; straddle?: string[]; judged: boolean; why?: 'few' | 'near'; mean_before?: number; mean_after?: number; diff?: number; p?: number | null; ci_lo?: number; ci_hi?: number };
 export function beforeAfterQuestion(root: string, target: string, eq: string, metric: string, at: string, n: string): Question {
   return { what: 'eqview.beforeafter', root, target, cond: { eq, metric, at, n } };
 }

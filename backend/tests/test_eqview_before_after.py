@@ -34,3 +34,14 @@ def test_a_neighbouring_record_cuts_the_side_and_all_takes_every_roll_between():
     assert r["before"] == ["R3", "R4"] and not r["judged"] and r["why"] == "near"  # (the record of 11-03 12:00 stops the 'before')
     r2 = ba.before_after(pts(v), "2026-11-06T00:00:00", n=None, others=["2026-11-09T12:00:00"])
     assert r2["before"] == ["R0", "R1", "R2", "R3", "R4"] and r2["after"] == ["R5", "R6", "R7", "R8"] and r2["judged"]
+
+
+def test_times_as_datetimes_and_a_roll_across_the_record_is_left_out():
+    """검토 S7-46 §2: '…T09:00' (a record to the minute) and '…T09:00:30' (a roll with seconds) compare as times · a roll whose
+    start is before the record and end after it is in neither side (straddle)."""
+    p = [{"roll": f"R{i}", "t0": f"2026-11-0{1 + i}T08:00:00", "t1": f"2026-11-0{1 + i}T10:00:00", "v": float(i)} for i in range(8)]
+    r = ba.before_after(p, "2026-11-04T09:00", n=3)  # (R3 runs 11-04 08:00 ~ 10:00 — across the record)
+    assert r["straddle"] == ["R3"] and r["before"] == ["R0", "R1", "R2"] and r["after"] == ["R4", "R5", "R6"]
+    q = [{"roll": "A", "t0": "2026-11-04T09:00:30", "v": 1.0}] + [{"roll": f"B{i}", "t0": f"2026-11-0{i + 1}T00:00:00", "v": 0.0} for i in range(3)]
+    s = ba.before_after(q, "2026-11-04T09:00", n=4)
+    assert s["after"] == ["A"] and s["before"] == ["B0", "B1", "B2"]  # (09:00:30 is after the record of 09:00 — as times)

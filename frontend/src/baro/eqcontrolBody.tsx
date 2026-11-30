@@ -71,7 +71,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
       </div>
       {recAt && ( /* (걸음 3: the record's before / after — the words never say '효과 없음'; the caution always) */
         <div className="small" data-testid="eqcontrol-ba-line" data-judged={ba ? (ba.judged ? 1 : 0) : ''} style={{ height: 0, overflow: 'visible', position: 'relative', top: -2, padding: '0 8px', color: col('text-1'), zIndex: 1 }}>
-          <span style={{ background: col('surface-1'), padding: '1px 4px' }}>{when(recAt)} {t('baro.eqcontrol.ba.head')} — {ba ? (() => { const w = beforeAfterWords(ba, num); return t(w.key, w.slots); })() : t('baro.eqcontrol.loading')}
+          <span style={{ background: col('surface-1'), padding: '1px 4px' }}>{when(recAt)} {t('baro.eqcontrol.ba.head')} — {ba ? (() => { const w = beforeAfterWords(ba, num); return t(w.key, w.slots); })() : t('baro.eqcontrol.loading')}{ba?.straddle?.length ? ` · ${t('baro.eqcontrol.ba.straddle', { n: ba.straddle.length })}` : ''}
             {' '}· {t('baro.eqcontrol.ba.note')} <span className="muted" style={{ cursor: 'help' }} title={t('baro.eqcontrol.ba.help')}>[?]</span></span>
         </div>)}
       <svg width={size.w} height={size.h - 28} role="img" aria-label={t('baro.kind.eqcontrol')} data-testid="eqcontrol-svg">

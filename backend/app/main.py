@@ -1530,7 +1530,7 @@ def eqview_control(eq: str, metric: str = "le_c"):
 
 
 def _control_rolls(row: dict | None) -> list[dict]:
-    return [{"roll": r["roll_id"], "product": r["product"], "t0": r["start"], "v": r["mean"]} for r in (row or {}).get("rolls", [])]
+    return [{"roll": r["roll_id"], "product": r["product"], "t0": r["start"], "t1": r.get("end"), "v": r["mean"]} for r in (row or {}).get("rolls", [])]
 
 
 def _control_unit(metric: str) -> str:
