@@ -134,3 +134,23 @@ def test_the_draws_at_once_equal_ranking_each_drawn_set():
     pick = g.integers(0, len(units), (50, len(units)))
     slow = [spearman(x[np.concatenate([units[i] for i in row])], y[np.concatenate([units[i] for i in row])]) for row in pick]
     assert np.allclose(fast, slow, atol=1e-12)
+
+
+def test_the_margins_parts_have_no_state_and_stay_out_of_bh():
+    """S7-51 §3-1: Y = a margin index — a factor (its part) gets ρ only ('part'), no q, and is not in the BH family."""
+    p = _pts(30, 5, 14, lambda g, c, r: (lambda f: {"f": f, "x": g.normal(), "y": 2 * f + 0.1 * g.normal()})(g.normal()))
+    d = table(p, "y", [{"key": "f", "part_of": ["y"]}, {"key": "x"}], "t", "s")
+    f, x = _row(d, "f"), _row(d, "x")
+    assert f["part"] and f["views"]["all"]["state"] == "part" and f["views"]["all"]["q"] is None and f["views"]["all"]["rho"] > 0.9
+    alone = _row(table(p, "y", [{"key": "x"}], "t", "s"), "x")
+    assert x["views"]["all"]["q"] == alone["views"]["all"]["q"]  # (the part did not change the others' q)
+
+
+def test_opposite_directions_are_said():
+    """S7-51 §3-2: the whole and within cells both related, in opposite directions — 'opposite'."""
+    def mk(g, c, r):
+        cx = c / 10.0
+        w = g.normal()
+        return {"x": -3 * cx + w, "y": 3 * cx + w + 0.3 * g.normal()}
+    d = _row(table(_pts(30, 6, 15, mk), "y", [{"key": "x"}], "t", "s"))
+    assert d["views"]["all"]["rho"] < 0 < d["views"]["within"]["rho"] and d["note"] == "opposite"

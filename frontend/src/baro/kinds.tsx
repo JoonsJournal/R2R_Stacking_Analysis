@@ -369,6 +369,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: RELATION_OPTIONS, Body: RelationBody, min: { w: 720, h: 360 },
+    done: true, // (차례 6 — 검토 S7-51 §3: 셈 · 길 · 한눈표 켬 · rc4 에 듦; 점 그림 rc5)
   },
   // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
   // whole at first. New (rc8 had none) — not done yet.

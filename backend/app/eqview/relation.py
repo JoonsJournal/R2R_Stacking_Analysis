@@ -36,7 +36,7 @@ MIN_SPREAD = 0.05  # the within-cell share of X's rank spread
 MIN_FLAG = 5       # a phenomenon: rolls with it and without it, each
 MIN_UNITS = 5      # units drawn again
 VIEWS = ("all", "within", "layers")
-STATES = ("strong", "weak", "none", "cannot")
+STATES = ("strong", "weak", "none", "cannot", "part")  # (part: the margin's own part — no state, no BH)
 
 
 def _f(v) -> float | None:
@@ -194,7 +194,7 @@ def table(pts: pd.DataFrame, y: str, xs: list[dict], target: str, stamp: str, n_
         d = pts[list(dict.fromkeys(["cell", "t", "layers", y, k]))].dropna(subset=[y, k])  # (X = 층 수: the column once)
         x, yy = d[k].to_numpy(float), d[y].to_numpy(float)
         cell, t, lay = d["cell"].to_numpy(), d["t"].to_numpy(float), d["layers"].to_numpy(float)
-        row = {"x": k, "kind": spec.get("kind", "num"), "n": len(d), "cells": int(len(pd.unique(cell))), "views": {}}
+        row = {"x": k, "kind": spec.get("kind", "num"), "n": len(d), "cells": int(len(pd.unique(cell))), "views": {}, "part": y in spec.get("part_of", ())}
         if flag:
             a, b = int((x == 1).sum()), int((x == 0).sum())
             row["flag"] = {"with": a, "without": b}
@@ -212,17 +212,24 @@ def table(pts: pd.DataFrame, y: str, xs: list[dict], target: str, stamp: str, n_
         lx = pts[["layers", k]].dropna()
         row["layers_rho"] = _f(spearman(lx[k].to_numpy(float), lx["layers"].to_numpy(float))) if k != "layers" and len(lx) >= MIN_POINTS else None
         rows.append(row)
-    for v in VIEWS:  # BH over the table's one view (U-131 · rule 144)
-        ps = [r["views"][v].get("p") if r["views"][v].get("p") is not None else np.nan for r in rows]
-        qs = bh(ps)
-        for r, q in zip(rows, qs):
+    for v in VIEWS:  # BH over the table's one view (U-131 · rule 144) — the margin's parts left out (a relation by definition)
+        tested = [r for r in rows if not r["part"]]
+        ps = [r["views"][v].get("p") if r["views"][v].get("p") is not None else np.nan for r in tested]
+        for r, q in zip(tested, bh(ps)):
             vv = r["views"][v]
             vv["q"] = None if not np.isfinite(q) else float(q)
             vv["state"] = state(vv, vv["q"], vv.get("why")) if vv.get("rho") is not None or vv.get("why") else "cannot"
             vv["dir"] = None if vv.get("rho") is None or vv["state"] in ("cannot", "none") else ("together" if vv["rho"] > 0 else "against")
-    for r in rows:  # the words beside two views that differ
+        for r in rows:
+            if r["part"]:
+                vv = r["views"][v]
+                vv.update(q=None, state="part" if vv.get("rho") is not None else "cannot", dir=None)
+    for r in rows:  # the words beside two views that differ (S7-51 §3-2: opposite directions first)
         a, w, lay = (r["views"][v]["state"] for v in VIEWS)
-        r["note"] = "between_cells" if a in ("strong", "weak") and w == "none" else "layers_mixed" if a in ("strong", "weak") and lay == "none" else None
+        ra, rw = r["views"]["all"].get("rho"), r["views"]["within"].get("rho")
+        yes = ("strong", "weak")
+        r["note"] = ("opposite" if a in yes and w in yes and ra is not None and rw is not None and ra * rw < 0
+                     else "between_cells" if a in yes and w == "none" else "layers_mixed" if a in yes and lay == "none" else None)
     ly = pts[["layers", y]].dropna()
     return {"y": y, "rows": rows, "y_layers_rho": _f(spearman(ly[y].to_numpy(float), ly["layers"].to_numpy(float))) if len(ly) >= MIN_POINTS else None,
             "n_points": int(pts[y].notna().sum()), "n_cells": int(pts.loc[pts[y].notna(), "cell"].nunique()),
@@ -231,6 +238,7 @@ def table(pts: pd.DataFrame, y: str, xs: list[dict], target: str, stamp: str, n_
 
 # ── the points and the registry (U-87: the dedicated layer's table — names · columns · how a roll's value is made) ──
 GRADE_CUT = {"le_c": 3, "le_b": 2}
+MARGIN_YS = ("final_margin", "le_c", "le_b")  # (the indices made from the margin — the factors are their parts)
 # (the indices' words — the level window's (frontend baro/terms.ts 'baro.eqlevels.idx.*'); a test keeps them the same)
 INDEX_WORD = {"tilt_x_um_per_layer": "경사 MD", "tilt_y_um_per_layer": "경사 CD", "bow_um": "휨", "s_shape_um": "S 자", "twist_um_per_100": "비틀림",
               "zigzag_um_per_100": "지그재그", "scale_profile_um": "간격 프로파일", "scale_drift_um_per_100": "간격 추세", "envelope_rms_um": "이동 흔들림",
@@ -246,7 +254,8 @@ def registry(cols: set[str]) -> tuple[list[dict], list[dict]]:
     ys = [{"key": "final_margin", "name": "최종 마진"}, {"key": "le_c", "name": "C 이하 몫"}, {"key": "le_b", "name": "B 이하 몫"}]
     ys += [{"key": k, "name": INDEX_WORD.get(k) or labels.name(k)} for k in INDICES]
     xs = [{"key": "layers", "name": "층 수", "kind": "num"}, {"key": "order", "name": "때의 차례", "kind": "num"}]
-    xs += [{"key": k, "name": f"요인 {v}", "kind": "num"} for k, v in FACTOR_KO.items()]
+    # (검토 S7-51 §3-1: a factor's %p is the margin it used — a part of the margin indices: with those Y, a relation by definition)
+    xs += [{"key": k, "name": f"요인 {v}", "kind": "num", "part_of": list(MARGIN_YS)} for k, v in FACTOR_KO.items()]
     xs += [{"key": f"datum_dev_l{j}_{a}", "name": f"Datum 편차 L{j} {a.upper()}", "kind": "num"} for j in range(1, 5) for a in "xy"]
     xs += [{"key": f"ph:{k}", "name": f"현상 {w}", "kind": "flag"} for k, w in PH_WORD.items()]
     return [y for y in ys if y["key"] in cols], [x for x in xs if x["key"] in cols]

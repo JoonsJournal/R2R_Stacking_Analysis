@@ -19,8 +19,8 @@ const BASE = process.argv[2], OUT = process.argv[3];
     await body.locator('[data-testid=relation-row]').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(400);
     const api = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id;
       return (await fetch(`/api/eqview/relation?y=final_margin&dataset=${ds}`)).json(); });
-    const ORDER = { strong: 0, weak: 1, none: 2, cannot: 3 };
-    const want = [...api.rows].sort((a, c) => ORDER[a.views.all.state] - ORDER[c.views.all.state] || Math.abs(c.views.all.rho ?? 0) - Math.abs(a.views.all.rho ?? 0));
+    const ORDER = { strong: 0, weak: 1, none: 2, cannot: 3, part: 4 };
+    const want = [...api.rows].sort((a, c) => Number(!!a.part) - Number(!!c.part) || ORDER[a.views.all.state] - ORDER[c.views.all.state] || Math.abs(c.views.all.rho ?? 0) - Math.abs(a.views.all.rho ?? 0));
     const seen = await body.locator('[data-testid=relation-row]').evaluateAll((l) => l.map((e) => [e.dataset.x, ...[...e.querySelectorAll('[data-testid=relation-cell]')].map((c) => c.dataset.state)]));
     const wantCells = want.map((r) => [r.x, r.views.all.state, r.views.within.state, r.views.layers.state]);
     const counts = (k) => api.rows.reduce((m, r) => ({ ...m, [r.views[k].state]: (m[r.views[k].state] ?? 0) + 1 }), {});
@@ -30,10 +30,15 @@ const BASE = process.argv[2], OUT = process.argv[3];
     check(`② the head: "${head.slice(0, 70)}" · '함께 나온다 ≠ 때문이다' shown`, head.includes(`롤 ${api.n_points}`) && head.endsWith('true'), head);
     const hatched = await body.locator('[data-testid=relation-cell][data-state=cannot]').evaluateAll((l) => l.filter((e) => !getComputedStyle(e).backgroundImage.includes('gradient')).length);
     check(`③ every '판단 불가' cell is hatched (not hatched: ${hatched})`, hatched === 0, hatched);
+    // ④ S7-51 §3-1: Y = 최종 마진 — the factors (its parts) are the last group under their head, no state, out of BH (q none)
+    { const parts = api.rows.filter((r) => r.part), head = await body.locator('[data-testid=relation-parts-head]').count();
+      const lastStates = seen.slice(seen.length - parts.length).map((r) => r[1]);
+      check(`④ the margin's parts: ${parts.length} rows last under their head (${head}) · states ${JSON.stringify([...new Set(lastStates)])} · q ${JSON.stringify([...new Set(parts.map((r) => r.views.all.q))])}`,
+        parts.length > 0 && head === 1 && lastStates.every((x) => x === 'part' || x === 'cannot') && parts.every((r) => r.views.all.q == null), { parts: parts.length, head, lastStates }); }
     if (OUT) await shot(p, { path: `${OUT}/S7_6_2_relation_d1920.png` });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 3 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

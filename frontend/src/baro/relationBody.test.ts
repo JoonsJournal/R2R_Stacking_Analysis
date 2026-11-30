@@ -10,6 +10,10 @@ describe('관계 보기', () => {
   it('rows: strong → weak → none → cannot, the larger |ρ| first', () => {
     expect(relOrder([row('a', 'none', 0.1), row('b', 'strong', 0.4), row('c', 'cannot', null), row('d', 'strong', -0.7), row('e', 'weak', 0.2)]).map((r) => r.x)).toEqual(['d', 'b', 'e', 'a', 'c']);
   });
+  it('the margin\'s parts last, whatever their state (S7-51 §3-1)', () => {
+    const part = { ...row('f', 'part', 0.9), part: true };
+    expect(relOrder([part, row('a', 'none', 0.1), row('b', 'strong', 0.4)]).map((r) => r.x)).toEqual(['b', 'a', 'f']);
+  });
   it('the words of what is missing', () => {
     expect(whyWords(v('cannot', null, 'cells:2/40'))).toBe('롤 3 이상인 칸 2 / 40 — 기간을 넓히세요');
     expect(whyWords(v('cannot', null, 'flag:3/20'))).toBe('있음 3 · 없음 20 롤 — 저마다 5 부터');
