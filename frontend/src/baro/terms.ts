@@ -630,6 +630,7 @@ registerTerms({
   'baro.eqcontrol.line': '{what} {unit} · 가운데 {c} ± {s3} (앞 롤 {base}개로) · 한계 밖 {out}', 'baro.eqcontrol.change': '바뀐 점 {at} ({a} → {b})', 'baro.eqcontrol.nochange': '바뀐 점 없음',
   'baro.eqcontrol.base': '가운데선 · 한계는 여기까지의 롤 {n}개로', 'baro.eqcontrol.outside': '한계 밖',
   'baro.eqcontrol.help': '한계 = 이 설비의 앞 구간(롤 절반 · 적어도 8)의 롤 사이 움직임 기준(± 3σ) · 한계 밖 = 그 설비의 평소와 다름 — 나쁨이 아닐 수 있음 · 이웃 롤끼리 비슷하면(상태가 이어지면) 한계가 좁게 나올 수 있음',
+  'baro.kind.causean': '원인 분석', 'baro.kind.causean.one': '설비 × 제품 모델의 원인 — rc8 ⑤ 의 찾은 것 · 판정 · 후보 · 근거',
   'baro.kind.eqfactors': '설비 × 요인', 'baro.kind.eqfactors.one': '설비마다 요인 프로파일(설비 − 전체 · 모델 보정 %p) — 비슷한 문제를 가진 설비의 무리',
   'baro.opt.eqfactors.order': '줄 차례', 'baro.opt.eqfactors.order.rank': '설비 순위 차례', 'baro.opt.eqfactors.order.similar': '비슷한 것끼리',
   'baro.eqfactors.loading': '설비 × 요인을 세는 중…', 'baro.eqfactors.none': '요인 값이 없습니다 — 최종 MARGIN 이 있는 bar(DB 데이터셋)에서 셉니다',

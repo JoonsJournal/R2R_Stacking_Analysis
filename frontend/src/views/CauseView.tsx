@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId, useJob } from '../api';
 import { LoadState } from '../components/LoadState';
 import { Shell } from '../components/Shell';
+import { useWinHost } from '../lib/winStore';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { Lko } from '../lib/labels';
@@ -34,6 +35,7 @@ export default function CauseView() {
   const ctxAny = useUI((s) => s.fprunCtx), cond = useUI((s) => s.rtCond);
   // RC8 묶음 A (U-8): the set looked at (lib/link) is ⑤'s source and ⑤'s choice is the set — ③ shows what ⑤ chose
   const ds = useDatasetId();
+  const inWindow = !!useWinHost(); // (7단계 차례 4 걸음 1: in the 원인 분석 window its rolls are the explorer's — it never writes the app's pick)
   // (v0.7.0 B-24: what ③ showed in another dataset is not this one's — its equipment and rolls asked here went 404 again and again)
   const ctx = ctxAny && (!ctxAny.dataset || !ds || ctxAny.dataset === ds) ? ctxAny : null;
   const look = lookedAt(ds);
@@ -98,22 +100,22 @@ export default function CauseView() {
   const setRollList = (r: string[]) => {
     setRolls(r); const n = new URLSearchParams(sp); n.set('eq', eq); n.set('rolls', r.join(',')); setSp(n, { replace: true });
     const prod = allRolls.find((x) => x.roll === r[0])?.product;
-    choose({ eq, ...(prod ? { product: prod } : {}), rolls: r }); // (U-8: ③ follows — no [따로 두기])
+    if (!inWindow) choose({ eq, ...(prod ? { product: prod } : {}), rolls: r }); // (U-8: ③ follows — no [따로 두기])
   };
   useEffect(() => {  // a ⑤ opened by an address (a link, reload): its rolls are the set
-    if (!eq || !rolls.length || !list) return;
+    if (!eq || !rolls.length || !list || inWindow) return;
     const s = getSelection();
     if (s.eq === eq && (s.rolls ?? []).join(',') === rolls.join(',')) return;
     const prod = allRolls.find((x) => x.roll === rolls[0])?.product;
     choose({ eq, ...(prod ? { product: prod } : {}), rolls });
   }, [eq, rolls.join(','), !!list]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!eq) return <Shell><div className="empty" data-testid="cause-empty">원인 분석에 넣을 설비와 롤이 없습니다 — ③ 롤 보기에서 설비와 롤을 고른 뒤 오세요{' '}
-    <button type="button" className="btn sm" data-testid="cause-go-roll" onClick={() => nav('/roll')}>③ 롤 보기로</button></div></Shell>;
+    {!inWindow && <button type="button" className="btn sm" data-testid="cause-go-roll" onClick={() => nav('/roll')}>③ 롤 보기로</button>}</div></Shell>;
   return (
     <Shell>
     <div className="cause-view" data-testid="cause" data-level={d?.level ?? ''} style={{ padding: 12 }}>
       <TargetLine eq={eq} rolls={rolls} all={allRolls} level={d?.level ?? null} trend={d?.trend ? d.n_ok ?? null : null} cond={exclude.length ? `분석 조건: ${condText(cond, (u) => u.split('|')[3] ?? u, (trend?.rolls ?? []).reduce((k, r) => k + (r.outlier_bars?.length ?? 0), 0)) || `bar ${exclude.length}개 뺌`}` : '조건: 모든 bar'}
-        onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} />
+        onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} inWindow={inWindow} />
       {missing.length > 0 && <div className="small warn" role="status" data-testid="cause-missing">롤 {rolls.length}개 가운데 {missing.length}개는 설비 {eq} 의 롤이 아니어서 뺌: {missing.join(', ')}</div>}
       {d && busy && <div className="small muted" role="status" data-testid="cause-busy">고른 롤로 다시 계산하는 중… 아래는 이전 결과</div>}{/* (RF10: the head said "R1 외 5개" while the body kept "롤 1개" for seconds, unsaid) */}
       {!useRolls.length ? (  // RC7 1-3 N8: no roll — nothing is computed, and the screen says what to do (it said "계산하는 중" for ever)
@@ -145,22 +147,22 @@ export default function CauseView() {
   );
 }
 
-function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null; trend: number | null;
-  cond: string; onRolls: (r: string[]) => void; onOpenRoll: () => void }) {
+function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll, inWindow = false }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null; trend: number | null;
+  cond: string; onRolls: (r: string[]) => void; onOpenRoll: () => void; inWindow?: boolean }) {
   const [open, setOpen] = useState(false);
   const recent = (n: number) => all.slice(-n).map((r) => r.roll);
   return (
     <div className="row small cause-target" style={{ gap: 8, flexWrap: 'wrap' }} data-testid="cause-target">
       <b>설비 {eq}</b>
       <span className="chip" data-testid="cause-rolls" title={rolls.join(' · ')}>롤 {rolls[0] ?? '—'}{rolls.length > 1 ? ` 외 ${rolls.length - 1}개` : ''}</span>
-      <button type="button" className="btn sm" data-testid="cause-rolls-open" onClick={() => setOpen(!open)}>롤 고르기 ▾</button>
-      <button type="button" className="btn sm" data-testid="cause-recent" title="같은 설비의 최근 롤 10개 — 근거 수준 2(롤 3개 이상)" onClick={() => onRolls(recent(10))}>같은 설비의 최근 10개</button>
+      {!inWindow && <button type="button" className="btn sm" data-testid="cause-rolls-open" onClick={() => setOpen(!open)}>롤 고르기 ▾</button>}{/* (in a window the explorer picks the rolls) */}
+      {!inWindow && <button type="button" className="btn sm" data-testid="cause-recent" title="같은 설비의 최근 롤 10개 — 근거 수준 2(롤 3개 이상)" onClick={() => onRolls(recent(10))}>같은 설비의 최근 10개</button>}
       <span className="chip">{cond}</span>
       <span className="chip" data-testid="cause-level" title="근거 수준: 1 롤 1개 · 2 같은 설비의 롤 3개 이상 · 3 다른 제품 모델 · 설비 · 로트 · 4 정지 · 이력 · 5 바깥 기록">
         근거 수준 {'●'.repeat(level ?? 0)}{'○'.repeat(5 - (level ?? 0))}</span>
       {trend != null && <span className="chip warn" data-testid="cause-trend" title="롤 3 ~ 4개: 쪽과 후보를 70 % 까지만 — 판정은 같은 설비의 롤 5개부터">롤 {trend}개: 경향만</span>}
       <span style={{ marginLeft: 'auto' }} />
-      <button type="button" className="btn sm" data-testid="cause-open-roll" onClick={onOpenRoll}>롤 보기에서 열기</button>
+      {!inWindow && <button type="button" className="btn sm" data-testid="cause-open-roll" onClick={onOpenRoll}>롤 보기에서 열기</button>}
       {open && <div className="cause-roll-list" data-testid="cause-roll-list" style={{ flexBasis: '100%', maxHeight: 180, overflow: 'auto', border: '1px solid var(--border)', padding: 4 }}>
         {all.map((r) => (
           <label key={r.roll} className="row" style={{ gap: 6 }}><input type="checkbox" checked={rolls.includes(r.roll)}

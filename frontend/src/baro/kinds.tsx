@@ -20,6 +20,7 @@ import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EqlevelsBody } from './eqlevelsBody';
 import { EqparetoBody } from './eqparetoBody';
 import { EQFACTORS_OPTIONS, EqfactorsBody } from './eqfactorsBody';
+import { CauseBody } from './causeBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -376,5 +377,14 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: EQFACTORS_OPTIONS, Body: EqfactorsBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-44 §1: 켬 · rc4 에 듦)
+  },
+  // 7단계 차례 4 걸음 1 (S7_차례4_걸음0_원인분석): 원인 분석 — rc8's ⑤ in a window, one equipment × model at a time (paged; an
+  // equipment picked: its models in turn), the rolls marked are its rolls. Not done yet — a build given out: the old ⑤.
+  {
+    id: 'causean', term: 'baro.kind.causean', one: 'baro.kind.causean.one', icon: 'a-verdict', // (not 'cause' — core holds that word · L-2)
+    ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict', big: true }],
+    takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll'], part: 'marks', picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
+    options: [], Body: CauseBody, min: { w: 520, h: 360 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'cause', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
 ]);
