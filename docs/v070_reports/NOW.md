@@ -1,3 +1,8 @@
+**점검 요청(rc4 · `ea727bc0`): 차례 3 걸음 3 — 현상 표지 · 설비 기록의 세로선**(core +0 −0 · 백엔드 eqview · causeanalysis.records 읽기만 더함 — barshape 0)
+- 위 줄(f668b5c1)의 것 그대로 커밋. 확인: timeline_check 9 / 0 · pytest 1013 passed · 옛 틀 spec 36 432 passed · 0 failed · 단위 707. 사진 `S7_3_3_timeline_marks_d1920`(초반 자리 잡기 — ● · 줄 끝 '1 / 5') · `S7_3_3_timeline_record_d1920`(스크래치 복사본의 시험 기록 — 지움).
+- 첫 게이트에서 core 층 규칙 L-2 가 막음(옵션 값 id 'off' 가 core 의 낱말과 겹침) → 'nomark' 로 바꿔 다시 지남.
+- 다음: 설비 요약(지문 — rc8 설비 진단 다섯 칸 · 카메라 선행 · 만약 분석) 걸음 0 표 한 장 → 관리도. 검토 안 된 것: `ea727bc0` 하나. U-번호와 부딪치는 줄: 없음.
+
 **S7-37 받음 — 차례 3 걸음 3(검토자의 표를 걸음 0 으로) · 커밋 앞(백엔드 시험 · 옛 틀 spec 36 도는 중)**
 - 현상 표지: 백엔드 `/eqview/rollmarks`(eqview.api.roll_marks — 지도의 칸 · 카드와 같은 규칙: 롤마다 hit · none · unseen · pending · 설비마다 n · read · seen · hit — 시험: 지도 A 의 칸 · cell_rolls 와 같음) · 처음 값 끔 · rc8 도구 줄 안에 '현상 표지 ▾'(창 메뉴에도) → 나온 롤에 ● · 줄 끝 'k / n'(읽는 중이면 '계산 a / b') · 묻기 전에 지도와 같은 `phenom/ensure`.
 - 설비 기록: `/eqview/records`(rc8 equip_records 를 한 번에 — 설비마다 묻지 않음) · 처음 값 켬 · 그 설비 줄의 세로선 + 툴팁(rc8 원인 분석의 말 '유지보수' …) · 읽기만.
