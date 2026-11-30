@@ -4,7 +4,8 @@
 // interval and 'n · 유효 약 n_eff · 칸 G'; rows grouped by the whole view's state (강 → 약 → 없음 → 판단 불가), the largest |ρ|
 // first. What cannot be judged is hatched with what is missing (never a colour alone — rule 144). The head always says
 // '함께 나온다 ≠ 때문이다' and '층 수가 섞였을 수 있음'. The points' drawings are rc5.
-import { Fragment, useEffect, useMemo } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { RelationPoints } from './relationPoints';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -59,6 +60,8 @@ export function RelationBody({ resolved, win, opt, report }: BodyProps) {
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Relation | null;
   const rows = useMemo(() => (d ? relOrder(d.rows) : []), [d]);
+  const [px, setPx] = useState<string | null>(null); // (차례 6 걸음 3: the row pressed — its points' drawing above the table)
+  useEffect(() => { setPx(null); }, [y, resolved.key]);
   useEffect(() => { report?.({ line: d ? t('baro.relation.line', { n: d.n_points, g: d.n_cells }) : null }); }, [d?.n_points, d?.n_cells, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <div className="small muted" data-testid="relation-body" style={{ padding: 12 }}>{t('baro.relation.loading')}</div>;
   const name = (k: string) => d.xs.find((x) => x.key === k)?.name ?? k;
@@ -77,13 +80,15 @@ export function RelationBody({ resolved, win, opt, report }: BodyProps) {
     <div className="small" data-testid="relation-body" data-n={rows.length} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div data-testid="relation-head" style={{ color: col('text-2') }}>{t('baro.relation.head', { y: t(yTerm(y)), n: d.n_points, g: d.n_cells, a: d.cells_big })}</div>
       <div style={{ color: col('text-2') }}><b>{t('baro.relation.notCause')}</b> · <span data-testid="relation-layers-word" style={{ fontWeight: mixedY ? 700 : 400 }}>{t('baro.relation.layersMixed')}{d.y_layers_rho != null ? ` (${t(yTerm(y))} ~ 층 수 ρ ${fmt(d.y_layers_rho, 2)})` : ''}</span></div>
+      {px && <RelationPoints win={win} root={root} target={resolved.key} eqs={eqKey ? eqKey.split(',') : []} y={y} x={px} xName={name(px)} yName={t(yTerm(y))} onClose={() => setPx(null)} />}
       <table style={{ borderCollapse: 'collapse', marginTop: 6 }} data-testid="relation-table"><thead><tr style={{ color: col('text-2') }}>
         <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.col.x')}</th><th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.all')}</th>
         <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.within')}</th><th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.layers')}</th>
         <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.col.layers')}</th></tr></thead><tbody>
         {rows.map((row, i) => (<Fragment key={row.x}>
           {row.part && !rows[i - 1]?.part && <tr key={`${row.x}-head`} data-testid="relation-parts-head"><td colSpan={5} style={{ padding: '8px 8px 2px', color: col('text-2'), fontWeight: 700 }}>{t('baro.relation.partsHead', { y: t(yTerm(y)) })}</td></tr>}
-          <tr key={row.x} data-testid="relation-row" data-x={row.x} data-state={row.views.all.state} style={{ borderTop: `1px solid ${col('stroke-1')}` }}>
+          <tr key={row.x} data-testid="relation-row" data-x={row.x} data-state={row.views.all.state} data-picked={px === row.x ? 1 : 0} onClick={() => setPx((p) => (p === row.x ? null : row.x))}
+            style={{ borderTop: `1px solid ${col('stroke-1')}`, cursor: 'pointer', background: px === row.x ? col('surface-2') : undefined }}>
             <td style={{ padding: '3px 8px', verticalAlign: 'top', whiteSpace: 'nowrap' }}><b>{name(row.x)}</b>
               {row.note && <div data-testid="relation-note" style={{ color: col('text-2') }}>{t(`baro.relation.note.${row.note}`)}</div>}
               {row.flag && <div style={{ color: col('text-3') }}>{t('baro.relation.flag', { a: row.flag.with, b: row.flag.without })}</div>}</td>

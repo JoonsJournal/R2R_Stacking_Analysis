@@ -36,9 +36,21 @@ const BASE = process.argv[2], OUT = process.argv[3];
       check(`④ the margin's parts: ${parts.length} rows last under their head (${head}) · states ${JSON.stringify([...new Set(lastStates)])} · q ${JSON.stringify([...new Set(parts.map((r) => r.views.all.q))])}`,
         parts.length > 0 && head === 1 && lastStates.every((x) => x === 'part' || x === 'cannot') && parts.every((r) => r.views.all.q == null), { parts: parts.length, head, lastStates }); }
     if (OUT) await shot(p, { path: `${OUT}/S7_6_2_relation_d1920.png` });
+    // ⑤ 걸음 3 (점 그림): a row pressed → its points' drawing above the table — 전체 = every roll the server gives · 칸 안 = the
+    //    rolls of cells with 3 or more · the bins' line · the row's state words as the table's
+    { const x0 = await body.locator('[data-testid=relation-row]').first().getAttribute('data-x');
+      await body.locator('[data-testid=relation-row]').first().click();
+      await body.locator('[data-testid=relation-points]').waitFor({ timeout: 60000 }); await body.locator('[data-testid=relation-plot]').first().waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(400);
+      const sc = await p.evaluate(async ([x, d]) => (await (await fetch(`/api/eqview/relation/points?y=final_margin&x=${encodeURIComponent(x)}&dataset=${d}`)).json()), [x0, await p.evaluate(async () => (await (await fetch('/api/datasets')).json()).find((d) => d.default).id)]);
+      const plots = await body.locator('[data-testid=relation-plot]').evaluateAll((l) => l.map((e) => Number(e.dataset.n)));
+      const groups = await body.locator('[data-testid=relation-groups]').count();
+      const within = sc.points.filter((q) => q.wx != null && q.wy != null).length;
+      check(`⑤ 점 그림(${x0}): ${sc.groups ? `groups ${groups}` : `전체 ${plots[0]} = ${sc.n} · 칸 안 ${plots[1]} = ${within} · bins ${(sc.bins ?? []).length}`}`,
+        sc.groups ? groups === 1 : plots[0] === sc.n && plots[1] === within && (await body.locator('[data-testid=relation-bins]').count()) === 1, { plots, n: sc.n, within });
+      if (OUT) await shot(p, { path: `${OUT}/S7_6_3_relation_points_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

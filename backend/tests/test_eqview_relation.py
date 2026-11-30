@@ -154,3 +154,22 @@ def test_opposite_directions_are_said():
         return {"x": -3 * cx + w, "y": 3 * cx + w + 0.3 * g.normal()}
     d = _row(table(_pts(30, 6, 15, mk), "y", [{"key": "x"}], "t", "s"))
     assert d["views"]["all"]["rho"] < 0 < d["views"]["within"]["rho"] and d["note"] == "opposite"
+
+
+def test_the_points_drawing():
+    """차례 6 걸음 3: every roll with both values · the bins' counts add to n · within a cell of 3 rolls or more the middle is
+    taken off (a cell of 2: none) · a phenomenon: two groups' quartiles instead of bins."""
+    from app.eqview.relation import scatter
+    p = _pts(10, 4, 16, lambda g, c, r: {"x": g.normal(), "y": g.normal(), "ph:x": float(r % 2)})
+    p.loc[p.index[:2], "cell"] = "EQ999|M1"  # (a cell of 2)
+    sc = scatter(p, "y", "x")
+    assert sc["n"] == 40 and sum(b["n"] for b in sc["bins"]) == 40 and len(sc["bins"]) == 5
+    two = [q for q in sc["points"] if q["cell"] == "EQ999|M1"]
+    assert all(q["wx"] is None for q in two)
+    import statistics
+    sizes = p["cell"].value_counts()
+    assert all(q["wx"] is None for q in sc["points"] if sizes[q["cell"]] < 3)  # (EQ000 kept 2 after two moved: none too)
+    for c in [c for c in sizes.index if sizes[c] >= 3]:
+        assert abs(statistics.median(q["wx"] for q in sc["points"] if q["cell"] == c)) < 1e-9
+    fl = scatter(p, "y", "ph:x")
+    assert set(fl["groups"]) == {"0", "1"} and "bins" not in fl

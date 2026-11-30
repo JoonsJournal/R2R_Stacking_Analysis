@@ -294,3 +294,26 @@ def points(bf: pd.DataFrame, cf: pd.DataFrame, rows: pd.DataFrame, l1_rolls: pd.
             s = pd.Series(np.where(r[f"{ph}_seen"].astype(bool), r[f"{ph}_hit"].astype(bool).astype(float), np.nan), index=rk.to_numpy())
             out[f"ph:{ph}"] = s[~s.index.duplicated()].reindex(out.index)
     return out
+
+
+def scatter(pts: pd.DataFrame, y: str, x: str, bins: int = 5) -> dict:
+    """The points' drawing of one pair (차례 6 걸음 3): every roll with both values — its cell, the values, and the values with
+    its cell's middle taken off (같은 설비 × 모델 안 — cells of 3 rolls or more only, else none) · the medians of y in five bins
+    of x (equal counts) · a phenomenon (0 / 1): the two groups' quartiles instead of bins."""
+    d = pts[list(dict.fromkeys(["cell", y, x]))].dropna(subset=[y, x])
+    xv, yv, cell = d[x].to_numpy(float), d[y].to_numpy(float), d["cell"].to_numpy()
+    ks, cnt = np.unique(cell, return_counts=True)
+    big = set(ks[cnt >= MIN_CELL_ROLLS])
+    keep = np.array([c in big for c in cell])
+    wx, wy = np.full(len(d), np.nan), np.full(len(d), np.nan)
+    if keep.any():
+        wx[keep], wy[keep] = _demean(xv[keep], cell[keep]), _demean(yv[keep], cell[keep])
+    out = {"points": [{"roll": str(i), "cell": str(c), "x": float(a), "y": float(b), "wx": _f(e), "wy": _f(f)}
+                      for i, c, a, b, e, f in zip(d.index, cell, xv, yv, wx, wy)], "n": int(len(d))}
+    flag = set(np.unique(xv)) <= {0.0, 1.0}
+    if flag:
+        out["groups"] = {str(int(g)): [_f(q) for q in np.quantile(yv[xv == g], [0.25, 0.5, 0.75])] if (xv == g).any() else None for g in (0.0, 1.0)}
+    elif len(d) >= bins:
+        order = np.argsort(xv, kind="stable")
+        out["bins"] = [{"x": float(np.median(xv[c])), "y": float(np.median(yv[c])), "n": int(len(c))} for c in np.array_split(order, bins) if len(c)]
+    return out

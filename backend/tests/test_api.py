@@ -422,3 +422,12 @@ def test_eqview_warm_makes_the_first_answers_once(client, monkeypatch):
     client.get("/eqview/candidates?cut=C&ph=settle")
     assert made <= 1 and len(calls) == made  # (the window's first ask after the warm job: the kept answer — nothing computed)
     assert client.post("/eqview/warm").json()["job_id"] == j["job_id"]  # (the same data set and stamp: the same job)
+
+
+def test_eqview_relation_points_route(client):
+    """차례 6 걸음 3: the pair's row is the table's (the same q · state) · an unknown x: 422."""
+    t = client.get("/eqview/relation?y=bow_um").json()
+    x = t["rows"][0]["x"]
+    d = client.get(f"/eqview/relation/points?y=bow_um&x={x}").json()
+    assert d["row"] == t["rows"][0] and d["n"] == len(d["points"]) and d["n"] > 0
+    assert client.get("/eqview/relation/points?y=bow_um&x=nope").status_code == 422

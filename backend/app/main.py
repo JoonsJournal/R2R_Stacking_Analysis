@@ -1636,11 +1636,8 @@ def eqview_flow(eq: str, model: str, rolls: str = "", exclude: str = ""):
     return store.memo(("eqview.flow", eq, model, rolls, exclude, st, job.moved(), store.key), make)
 
 
-@data.get("/eqview/relation")
-def eqview_relation(y: str = "final_margin", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
-    """7단계 차례 6 (S7_차례6_걸음0_관계보기 · D2 §8.7): 관계 보기의 한눈표 — one index Y against every parameter over the target's
-    rolls: Spearman ρ in three views (전체 · 같은 설비 × 모델 안 · 층 수 맞춤) with its interval (cells drawn again), n_eff,
-    q (BH per view) and the state (eqview.relation). Kept per question, data set and L1 stamp (the phenomena are L1's)."""
+def _relation_pts(eqs: str, models: str, frm: str | None, to: str | None) -> pd.DataFrame:
+    """The target's roll points for 관계 보기 (the table and the points' drawing read the same — kept per target and stamps)."""
     from . import compare
     from .eqview import job, phenom, relation, target
     sp = lambda x: [v for v in x.split(",") if v] or None  # noqa: E731
@@ -1652,7 +1649,35 @@ def eqview_relation(y: str = "final_margin", eqs: str = "", models: str = "", fr
         keys = set(t["eq"].astype(str) + "|" + t["roll"].astype(str)) if len(t) else set()
         b = bf[(bf["equip_id"].astype(str) + "|" + bf["roll_id"].astype(str)).isin(keys)]
         rows = phenom.read(p, st) if p is not None else pd.DataFrame()
-        pts = relation.points(b, compare.frame(), rows, t)
+        return relation.points(b, compare.frame(), rows, t)
+    return store.memo(("eqview.relation.pts", eqs, models, frm, to, st, job.moved(), store.key), make)
+
+
+@data.get("/eqview/relation/points")
+def eqview_relation_points(x: str, y: str = "final_margin", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """차례 6 걸음 3 (점 그림 · rc5): one pair's points — every roll (cell · the value · the value with its cell's middle taken off),
+    five bins' medians, and the pair's row as the table has it (the same q and state — the table is read, not counted again)."""
+    from .eqview import job, relation
+    tbl = eqview_relation(y, eqs, models, frm, to)
+    row = next((r for r in tbl["rows"] if r["x"] == x), None)
+    if row is None:
+        raise HTTPException(422, f"x must be one of {[r['x'] for r in tbl['rows']]}")
+    return store.memo(("eqview.relation.points", x, y, eqs, models, frm, to, job.stamp(), job.moved(), store.key),
+                      lambda: {"x": x, "y": y, "row": row, **relation.scatter(_relation_pts(eqs, models, frm, to), y, x)})
+
+
+@data.get("/eqview/relation")
+def eqview_relation(y: str = "final_margin", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """7단계 차례 6 (S7_차례6_걸음0_관계보기 · D2 §8.7): 관계 보기의 한눈표 — one index Y against every parameter over the target's
+    rolls: Spearman ρ in three views (전체 · 같은 설비 × 모델 안 · 층 수 맞춤) with its interval (cells drawn again), n_eff,
+    q (BH per view) and the state (eqview.relation). Kept per question, data set and L1 stamp (the phenomena are L1's)."""
+    from . import compare
+    from .eqview import job, phenom, relation, target
+    sp = lambda x: [v for v in x.split(",") if v] or None  # noqa: E731
+    st, p = job.stamp(), job.ds_path()
+
+    def make():
+        pts = _relation_pts(eqs, models, frm, to)
         ys, xs = relation.registry(set(pts.columns))
         if y not in {k["key"] for k in ys}:
             raise LookupError(f"y must be one of {[k['key'] for k in ys]}")
