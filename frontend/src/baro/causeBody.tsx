@@ -25,7 +25,7 @@ export function causeEntry(ref: { kind: string; id: string } | null, marks: { ki
   return { eq, rolls, url: `/cause?${q}` };
 }
 
-export function CauseBody({ resolved, tip, opt, setOpt }: BodyProps) {
+export function CauseBody({ resolved, tip, opt, setOpt, pick, open, say }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const u = resolved.units[0];
@@ -34,9 +34,13 @@ export function CauseBody({ resolved, tip, opt, setOpt }: BodyProps) {
   const tipR = useRef(tip); tipR.current = tip;
   const optR = useRef(opt); optR.current = opt;
   const setR = useRef(setOpt); setR.current = setOpt;
+  const goR = useRef({ pick, open, say, ref: u?.ref ?? null }); goR.current = { pick, open, say, ref: u?.ref ?? null };
   // (1b: the family · tab · candidate chosen kept as the window's values — hidden options, reset on another target)
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true,
     keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } },
+    toRolls: (rolls, words) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (차례 7 걸음 3: the evidence rolls → the pick → the FP run chart)
+      rolls.forEach((r, i) => g.pick({ root: g.ref!.root, kind: 'roll', id: `${g.ref!.id}|${r}` }, i ? { ctrl: true } : {}));
+      g.open?.('fprun'); g.say?.(words); },
     unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);
   const settings = useOldSettings();
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;

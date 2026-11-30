@@ -29,6 +29,9 @@ export type WinHost = {
   keep?: { get: (key: string) => unknown; set: (key: string, value: unknown) => void };
   /** A part not yet accepted shows only in a work build (the frame's `unfinished` — e.g. a new tab before its review). */
   unfinished?: boolean;
+  /** 7단계 차례 7 걸음 3 (증거 → 그 자리): these rolls (of the window's equipment × model) become the pick, the FP run chart
+   *  opens on them, and the frame's line says `words`. The old frame: none. */
+  toRolls?: (rolls: string[], words: string) => void;
   dataset?: string | null; pointer?: WinPointer;
   /** What the chart does for the window's commands that need its drawing (by command id — 차례 1 걸음 9); the old frame:
    *  none (its own buttons). */

@@ -147,9 +147,24 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       check(`⑦ Sankey 집단: read ${fl.n_read} of ${fl.n_rolls} · enough ${fl.enough} → ${fl.enough ? `nodes ${nodes.length} = the answer's ${fl.nodes.length} · bands ${bands} · middle in = out ${mid}` : `'판단 불가' (${short}) "${shortTxt.slice(0, 40)}" · bands ${bands}`}`,
         fl.enough ? JSON.stringify([...nodes].sort()) === JSON.stringify(fl.nodes.map((n) => n.id).sort()) && bands === fl.links.length && mid : short === 1 && bands === 0 && shortTxt.includes(`읽은 롤 ${fl.n_read}개`), { fl, nodes, short });
       if (OUT) await shot(p, { path: `${OUT}/S7_5_1_sankey_group${EQ ? `_${EQ}` : ''}_d1920.png` }); }
+    // ⑧ 차례 7 걸음 3 (증거 → 그 자리): the evidence table's button — its rolls = the family's measured rolls of the answer (a
+    //    camera family: its camera) · pressed → those rolls are the explorer's pick · the FP run chart opens · the line says it
+    { const b5 = p.getByTestId('cause-body').first(), f0 = (api.families ?? [])[0];
+      if (f0 && !String(f0.key).startsWith('cam_')) {
+        await b5.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(300);
+        const want = api.rolls.map((r) => r.roll).filter((_, i) => f0.per_roll?.[i] != null);
+        const btn = b5.locator('[data-testid=evidence-go]');
+        const got = ((await btn.getAttribute('data-rolls')) ?? '').split(',').filter(Boolean);
+        await btn.click(); await p.waitForTimeout(1500);
+        const picked = await p.locator('[role=treeitem][aria-level="4"][aria-selected=true]').count();
+        const run = await p.getByTestId('fprun-body').count();
+        const said = ((await p.locator('body').textContent()) ?? '').includes(`근거 롤 ${want.length}개를 고르고 FP 연속 차트를 엶`);
+        check(`⑧ 증거 → 그 자리: the button's rolls ${JSON.stringify(got)} = the family's measured ${JSON.stringify(want)} · pressed → picked ${picked} · FP 연속 차트 ${run} · said ${said}`,
+          JSON.stringify(got) === JSON.stringify(want) && picked === want.length && run >= 1 && said, { got, want, picked, run, said });
+      } else check('⑧ 증거 → 그 자리: no family (or a camera one — its data is made by gen_synthetic later)', true, null); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 7 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 8 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();
