@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline, TimelineRoll } from '../../api';
-import { buildRows, equipOrder, scopeTimeline, shareColor, stripes, windowRows } from './rows';
+import { buildRows, equipOrder, niceTicks, timeTicks, scopeTimeline, shareColor, stripes, windowRows } from './rows';
 
 const roll = (product: string): TimelineRoll => ({
   roll_id: `R@${product}`, product, start: '2026-11-05T08:00:00', end: '2026-11-05T09:00:00', n_bars: 1, n_ng: 0, bar_from: 1, bar_to: 1,
@@ -78,5 +78,23 @@ describe('shareColor', () => {
     expect(shareColor(100, c)).toBe('#EF5350');
     expect(shareColor(10, c)).toBe('rgb(210,215,88)'); // (half-way B → C)
     expect(shareColor(null, c)).toBeNull();
+  });
+});
+
+// S7-40 §2: the time axis rule shared by the timeline and the 관리도 · the 관리도's value ticks.
+describe('timeTicks · niceTicks', () => {
+  it('days at local midnights; hours only when a day is wide enough, on the step from midnight', () => {
+    const t0 = new Date(2026, 10, 9, 10, 0).getTime(), t1 = new Date(2026, 10, 12, 8, 0).getTime();
+    const narrow = timeTicks(t0, t1, 300);
+    expect(narrow.days).toEqual([new Date(2026, 10, 10).getTime(), new Date(2026, 10, 11).getTime(), new Date(2026, 10, 12).getTime()]);
+    expect(narrow.hours).toEqual([]);
+    const wide = timeTicks(t0, t1, 4000);
+    expect(wide.hours.length).toBeGreaterThan(0);
+    expect(wide.hours.every((t) => { const x = new Date(t); return (x.getHours() * 60 + x.getMinutes()) % 180 === 0 || (x.getHours() * 60 + x.getMinutes()) % 60 === 0; })).toBe(true);
+  });
+  it('round steps inside the span', () => {
+    expect(niceTicks(0, 10)).toEqual([0, 2, 4, 6, 8, 10]);
+    expect(niceTicks(-0.075, 0.837)).toEqual([0, 0.2, 0.4, 0.6, 0.8]);
+    expect(niceTicks(3, 3)).toEqual([3]);
   });
 });

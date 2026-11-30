@@ -3,7 +3,7 @@
 // frame: components/Shell draws nothing of its own inside a window host). It opens on the data set whole, by name (the
 // user's way — §3a-2: '설비가 이름순 · 등급의 띠'); rc8's own tool row works inside (its address is the MemoryRouter's).
 // Step 2: the options to the window's tool row · the fence (U-152) · the clicks as the window's own picks · the menu.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -36,7 +36,7 @@ export const EQTIMELINE_OPTIONS: OptionDef[] = [
   { key: 'changes', term: 'baro.opt.eqtimeline.changes', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true } },
 ];
 
-export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }: BodyProps) {
+export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, report }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
@@ -66,6 +66,9 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }:
   const recs = opt.records !== false ? ((rr.cell?.data ?? null) as EquipRecords | null) : null;
   const ix = useMemo(() => markIndex(marks), [marks]);
   const setOptR = useRef(setOpt); setOptR.current = setOpt;
+  // (S7-36 §3: the head says what is seen of the data set — '설비 n / N' when fewer; said again when the target changes)
+  const [count, setCount] = useState({ shown: 0, all: 0 });
+  useEffect(() => { report?.({ line: count.all && count.shown < count.all ? t('baro.eqtimeline.line.shown', { a: count.shown, b: count.all }) : null }); }, [count.shown, count.all, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const scope = useMemo<TimelineScope>(() => ({ eqs: eqKey ? new Set(eqKey.split(',')) : null, models: fence.only?.model?.length ? new Set(fence.only.model) : null,
     from: p?.from ?? null, to: p?.to ?? null,
     picked: new Set(pickedKey ? pickedKey.split('\n') : []),
@@ -74,6 +77,7 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }:
     ...(ph ? { markOf: ix.state, rowMark: ix.row } : {}),
     ...(recs ? { records: recs.records } : {}),
     ...(changes ? { changes } : {}),
+    onCount: (shown, all) => setCount((c) => (c.shown === shown && c.all === all ? c : { shown, all })),
     markPick: { value: ph ?? 'nomark', values: [{ id: 'nomark', label: t('baro.opt.eqtimeline.mark.off') }, ...PH_B.map((id) => ({ id, label: t(`baro.eqmap.ph.${id}`) }))], set: (v: string) => setOptR.current('mark', v) } }),
   [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root, ph, ix, recs, changes]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's parts read the server's analysis settings first — as the other old-part windows)
@@ -82,7 +86,7 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }:
   //  2판 frame the window's root is that data set — set the same way, before the screen renders)
   if (root && currentDataset() !== root) setApiDataset(root);
   return (
-    <div className="baro-eqtimeline-body baro-old" data-testid="eqtimeline-body" data-ds={root} data-scope={whole ? 'all' : resolved.units.length} data-picked={mine.length} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div className="baro-eqtimeline-body baro-old" data-testid="eqtimeline-body" data-ds={root} data-scope={whole ? 'all' : resolved.units.length} data-picked={mine.length} data-count={`${count.shown}/${count.all}`} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {root && (
         <MemoryRouter key={root} initialEntries={[timelineEntry(root)]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><TimelineScopeContext.Provider value={scope}><TimelineScreen /></TimelineScopeContext.Provider></WinHostContext.Provider></PaintProvider>

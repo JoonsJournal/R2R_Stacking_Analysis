@@ -90,7 +90,9 @@ export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlyS
   records?: Record<string, { id: string; at: string; kind: string; memo: string }[]>;
   markPick?: { value: string; values: { id: string; label: string }[]; set: (v: string) => void };
   /** 걸음 5: each equipment's change point (C-or-worse share — the 관리도's answer) */
-  changes?: Record<string, { t0: string; before: number; after: number }> };
+  changes?: Record<string, { t0: string; before: number; after: number }>;
+  /** the rows drawn and the data set's equipment (the window's head: '설비 n / N' when fewer) */
+  onCount?: (shown: number, all: number) => void };
 export function scopeTimeline<T extends { equipments: { equip_id: string; rolls: { product: string; start: string | null; end: string | null }[] }[] }>(tl: T, s: TimelineScope | null): T {
   if (!s || (!s.eqs && !s.models && !s.from && !s.to)) return tl;
   const a = s.from ? ms(s.from) : -Infinity, b = s.to ? ms(s.to) : Infinity;
@@ -115,4 +117,34 @@ export function shareColor(share: number | null, colorOf: (name: string) => stri
   const [a, ca] = SHARE_STOPS[i], [b, cb] = SHARE_STOPS[i + 1], f = (v - a) / (b - a);
   const x = rgb(colorOf(ca)), y = rgb(colorOf(cb));
   return `rgb(${x.map((u, k) => Math.round(u + (y[k] - u) * f)).join(',')})`;
+}
+
+/** The time axis (rc8 ② — moved here from TimelineView so the 관리도 uses the same rule, 7단계 차례 3 · S7-40 §2): days always;
+ *  then the finest step of 10 min … 12 h whose labels are ≥ 48 px apart, from local midnight (03:00, 06:00 … line up). */
+export const MINUTE_STEPS = [10, 15, 30, 60, 120, 180, 360, 720];
+export function timeTicks(t0: number, t1: number, width: number): { days: number[]; hours: number[] } {
+  const days: number[] = [];
+  const d = new Date(t0); d.setHours(0, 0, 0, 0);
+  for (let t = d.getTime() + 86400_000; t < t1; t += 86400_000) days.push(t);
+  const pxMin = (60_000 / (t1 - t0)) * width;
+  const step = MINUTE_STEPS.find((m) => m * pxMin >= 48);
+  const hours: number[] = [];
+  if (step && pxMin * 1440 > 120) {
+    for (let t = d.getTime(); t < t1; t += step * 60_000) {
+      const x = new Date(t);
+      if (t > t0 && (x.getHours() * 60 + x.getMinutes()) % step === 0 && (x.getHours() || x.getMinutes())) hours.push(t);
+    }
+  }
+  return { days, hours };
+}
+
+/** A few round values over [lo, hi] (the 관리도's value axis — 1 · 2 · 5 × 10ⁿ steps, about n of them). */
+export function niceTicks(lo: number, hi: number, n = 5): number[] {
+  if (!(hi > lo)) return [lo];
+  const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
+  const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+  const out: number[] = [];
+  const dp = Math.max(0, -Math.floor(Math.log10(step)) + 1);
+  for (let k = Math.ceil(lo / step); k * step <= hi + step * 1e-9; k++) out.push(Number((k * step).toFixed(dp)) + 0); // (+ 0: no −0)
+  return out;
 }

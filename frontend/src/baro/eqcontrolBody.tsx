@@ -8,6 +8,7 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
+import { niceTicks, timeTicks } from '../views/timeline/rows';
 import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
 
 export const EQCONTROL_OPTIONS: OptionDef[] = [
@@ -47,7 +48,10 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
   const s = scales(c, size.w, size.h - 28);
   const rollKey = (p: { roll: string; product: string }) => `${eq}|${p.product}|${p.roll}`;
   const out = new Set(c.out ?? []);
-  const ticks = [c.lcl, c.centre, c.ucl].filter((v): v is number => v != null);
+  const plotH = size.h - 28, x0 = s.pad.l, x1 = size.w - s.pad.r, yTop = s.pad.t, yBot = plotH - s.pad.b;
+  const tt = timeTicks(s.tmin, s.tmax, x1 - x0), yt = niceTicks(s.lo, s.hi, 6); // (S7-40 §2: the timeline's time rule · round values with a faint grid)
+  const md = (t: number) => { const d = new Date(t); return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return (
     <div ref={box} className="baro-eqcontrol" data-testid="eqcontrol-body" data-eq={eq} data-metric={metric} data-n={c.n} data-out={out.size} data-change={c.change?.roll ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       <div className="small" data-testid="eqcontrol-line" style={{ height: 24, padding: '4px 8px', color: col('text-2') }}>
@@ -56,7 +60,13 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
       </div>
       <svg width={size.w} height={size.h - 28} role="img" aria-label={t('baro.kind.eqcontrol')} data-testid="eqcontrol-svg">
         <rect x={s.pad.l} y={s.pad.t} width={Math.max(0, size.w - s.pad.l - s.pad.r)} height={Math.max(0, size.h - 28 - s.pad.t - s.pad.b)} fill="none" stroke={col('stroke-1')} />
-        {ticks.map((v, i) => <text key={i} x={s.pad.l - 4} y={s.y(v)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={col('text-3')}>{num(v)}</text>)}
+        {yt.map((v) => <g key={`y${v}`} data-testid="eqcontrol-ytick"><line x1={x0} x2={x1} y1={s.y(v)} y2={s.y(v)} stroke={col('stroke-1')} />
+          <text x={x0 - 4} y={s.y(v)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={col('text-3')}>{num(v)}</text></g>)}
+        {tt.days.map((t) => <g key={`d${t}`} data-testid="eqcontrol-day"><line x1={s.x(t)} x2={s.x(t)} y1={yTop} y2={yBot} stroke={col('stroke-2')} />
+          <text x={s.x(t) + 3} y={yBot + 14} fontSize={11} fill={col('text-2')}>{md(t)}</text></g>)}
+        {tt.hours.map((t) => <g key={`h${t}`}><line x1={s.x(t)} x2={s.x(t)} y1={yTop} y2={yBot} stroke={col('stroke-1')} strokeDasharray="1 3" />
+          <text x={s.x(t) + 3} y={yBot + 14} fontSize={10} fill={col('text-3')}>{hm(t)}</text></g>)}
+        {([['ucl', c.ucl], ['centre', c.centre], ['lcl', c.lcl]] as const).map(([k, v]) => v != null && <text key={k} x={x1 - 2} y={s.y(v) - 3} textAnchor="end" fontSize={10} fill={k === 'centre' ? col('text-2') : col('rank-5')}>{num(v)}</text>)}
         {c.ucl != null && <line data-testid="eqcontrol-ucl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.ucl)} y2={s.y(c.ucl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
         {c.lcl != null && <line data-testid="eqcontrol-lcl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.lcl)} y2={s.y(c.lcl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
         {c.centre != null && <line data-testid="eqcontrol-centre" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.centre)} y2={s.y(c.centre)} stroke={col('text-2')} />}
@@ -81,8 +91,6 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
             onClick={(e) => setPicked((s0) => (e.ctrlKey || e.metaKey ? (s0.includes(k) ? s0.filter((x) => x !== k) : s0.concat(k)) : s0.length === 1 && s0[0] === k ? [] : [k]))}
             onContextMenu={(e) => { e.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'roll', id: k }, e.clientX, e.clientY); }} />;
         })}
-        <text x={s.pad.l} y={size.h - 28 - 6} fontSize={11} fill={col('text-3')}>{when(c.points[0].t0)}</text>
-        <text x={size.w - s.pad.r} y={size.h - 28 - 6} fontSize={11} textAnchor="end" fill={col('text-3')}>{when(c.points[c.points.length - 1].t0)}</text>
       </svg>
     </div>
   );

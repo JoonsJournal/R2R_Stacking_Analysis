@@ -36,11 +36,11 @@ const BASE = process.argv[2], OUT = process.argv[3];
     const sec = (Date.now() - t0) / 1000;
     const server = async (m) => p.evaluate(async ([e, m0, d]) => (await (await fetch(`/api/eqview/control?eq=${e}&metric=${m0}&dataset=${d}`)).json()), [many, m, ds]);
     const drawn = () => p.evaluate(() => ({ rolls: [...document.querySelectorAll('[data-testid=eqcontrol-pt]')].map((c) => c.dataset.roll), out: document.querySelectorAll('[data-testid=eqcontrol-pt][data-out="1"]').length,
-      centre: !!document.querySelector('[data-testid=eqcontrol-centre]'), ucl: !!document.querySelector('[data-testid=eqcontrol-ucl]'), cp: !!document.querySelector('[data-testid=eqcontrol-cp]'),
+      centre: !!document.querySelector('[data-testid=eqcontrol-centre]'), days: document.querySelectorAll('[data-testid=eqcontrol-day]').length, yt: document.querySelectorAll('[data-testid=eqcontrol-ytick]').length, ucl: !!document.querySelector('[data-testid=eqcontrol-ucl]'), cp: !!document.querySelector('[data-testid=eqcontrol-cp]'),
       line: document.querySelector('[data-testid=eqcontrol-line]')?.textContent ?? '' }));
     const s1 = await server('le_c'), d1 = await drawn();
-    check(`① ${many} (${counts[many]} rolls): drawn in ${sec.toFixed(2)} s · points ${d1.rolls.length} = the server's ${s1.points.length} (same rolls, order) · centre ${d1.centre} · limits ${d1.ucl} · outside ${d1.out} = ${s1.out.length}`,
-      sec <= 1 && JSON.stringify(d1.rolls) === JSON.stringify(s1.points.map((x) => x.roll)) && d1.centre && d1.ucl && d1.out === s1.out.length, { d1, n: s1.points.length });
+    check(`① ${many} (${counts[many]} rolls): drawn in ${sec.toFixed(2)} s · points ${d1.rolls.length} = the server's ${s1.points.length} (same rolls, order) · centre ${d1.centre} · limits ${d1.ucl} · outside ${d1.out} = ${s1.out.length} · date ticks ${d1.days} · value ticks ${d1.yt} (S7-40 §2)`,
+      sec <= 1 && JSON.stringify(d1.rolls) === JSON.stringify(s1.points.map((x) => x.roll)) && d1.centre && d1.ucl && d1.out === s1.out.length && d1.days >= 1 && d1.yt >= 3, { d1, n: s1.points.length });
     await p.locator('.core-win button:has-text("C 이하 비율")').first().click(); await p.waitForTimeout(200);
     await p.locator('[role=menuitemradio]:has-text("휨 (Bow)"), [role=menuitem]:has-text("휨 (Bow)"), [role=option]:has-text("휨 (Bow)"), .core-win button:has-text("휨 (Bow)")').first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid=eqcontrol-body]')?.getAttribute('data-metric') === 'Bow', null, { timeout: 10000 }).catch(() => {});

@@ -15,7 +15,7 @@ describe('control chart', () => {
     expect(s.lo).toBeLessThan(2); expect(s.hi).toBeGreaterThan(9);
     expect(s.x(Date.parse('2026-11-01T00:00:00'))).toBeGreaterThan(48);
     expect(s.x(Date.parse('2026-11-02T00:00:00'))).toBeLessThan(400 - 12);
-    expect(s.y(s.hi)).toBeCloseTo(10); expect(s.y(s.lo)).toBeCloseTo(200 - 22);
+    expect(s.y(s.hi)).toBeCloseTo(10); expect(s.y(s.lo)).toBeCloseTo(200 - 26);
     const flat = scales({ ...c, centre: 3, ucl: 3, lcl: 3, points: c.points.map((p) => ({ ...p, v: 3 })) }, 400, 200);
     expect(flat.hi - flat.lo).toBeGreaterThan(0.9);
   });

@@ -93,7 +93,9 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const tr = (n) => p.locator('[role=treeitem][aria-level="2"]').nth(n);
     await tr(0).click(); await tr(1).click({ modifiers: [MOD] });
     await p.waitForFunction((sel) => /설비 2대/.test(document.querySelector(`${sel} [data-testid=tl-count]`)?.textContent ?? ''), body, { timeout: 15000 }).catch(() => {});
-    check(`④ two equipment picked in the explorer → "${await count()}"`, /설비 2대/.test(await count()));
+    await p.waitForFunction(() => /설비 2 \/ \d+/.test(document.querySelector('.core-win')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+    const headLine = (await p.locator('.core-win').first().innerText().catch(() => '')).split('\n').slice(0, 4).join(' · ');
+    check(`④ two equipment picked in the explorer → "${await count()}" · the window's head "${(headLine.match(/설비 \d+ \/ \d+/) ?? [''])[0]}" (S7-36 §3)`, /설비 2대/.test(await count()) && /설비 2 \/ \d+/.test(headLine), headLine);
     // ⑨ an equipment record on a scratch copy
     if (SCRATCH) { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
       w.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));

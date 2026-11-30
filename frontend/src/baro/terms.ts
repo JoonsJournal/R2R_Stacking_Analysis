@@ -619,7 +619,7 @@ registerTerms({
   'baro.eqmap.line.whole': '데이터 세트 전부 · 설비 {n}',
   'baro.eqgrid.line.shown': '설비 {a} / {b}(값 없는 줄 숨김)',
   'baro.eqmap.band': '현상이 나온 롤',
-  'baro.opt.eqtimeline.mark': '현상 표지', 'baro.opt.eqtimeline.mark.off': '끔', 'baro.opt.eqtimeline.records': '설비 기록', 'baro.opt.eqtimeline.changes': '바뀐 점(관리도)',
+  'baro.opt.eqtimeline.mark': '현상 표지', 'baro.opt.eqtimeline.mark.off': '끔', 'baro.eqtimeline.line.shown': '설비 {a} / {b}', 'baro.opt.eqtimeline.records': '설비 기록', 'baro.opt.eqtimeline.changes': '바뀐 점(관리도)',
   'baro.kind.eqtimeline': '설비 타임라인',
   'baro.kind.eqcontrol': '관리도', 'baro.kind.eqcontrol.one': '설비 하나의 롤을 시각 순으로 — 가운데선 ± 한계(그 설비의 앞 롤) · 바뀐 점 · 설비 기록',
   'baro.opt.eqcontrol.metric': '지표', 'baro.opt.eqcontrol.ewma': 'EWMA',

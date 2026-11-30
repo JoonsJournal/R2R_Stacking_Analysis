@@ -324,6 +324,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: EQSUMMARY_OPTIONS, Body: EqsummaryBody, min: { w: 360, h: 320 },
+    done: true, // (차례 3 걸음 4 — 검토 S7-40 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
   // 7단계 차례 3 걸음 5 (S7_차례3_걸음5_걸음0_관리도): 관리도 — one equipment's rolls (rc8's timeline roll values) with its

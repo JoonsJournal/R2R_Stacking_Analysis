@@ -21,7 +21,7 @@ export function changesQuestion(root: string, target: string, metric: string, eq
 export const EQVIEW_CHANGES: Analysis = { url: (q) => { const u = new URLSearchParams({ metric: String(q.cond?.metric ?? 'le_c') }); if (Array.isArray(q.cond?.eqs)) u.set('eqs', (q.cond!.eqs as string[]).join(',')); return `/eqview/changes?${u}`; } };
 
 /** The chart's scales: x by time over the rolls (a small margin), y over the points · limits · EWMA (never a zero span). */
-export function scales(c: Control, w: number, h: number, pad = { l: 48, r: 12, t: 10, b: 22 }) {
+export function scales(c: Control, w: number, h: number, pad = { l: 48, r: 12, t: 10, b: 26 }) {
   const ts = c.points.map((p) => Date.parse(p.t0));
   let lo = Infinity, hi = -Infinity, tmin = Infinity, tmax = -Infinity;
   for (const t of ts) { if (t < tmin) tmin = t; if (t > tmax) tmax = t; }

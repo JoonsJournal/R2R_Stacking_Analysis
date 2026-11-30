@@ -27,7 +27,7 @@ import { useUI } from '../../store';
 import { Minimap } from './Minimap';
 import { CompareView } from './CompareView';
 import { RollBar } from './RollBar';
-import { barAt, buildRows, DEFAULT_SORT, type Density, ms, ROW_PX, scopeTimeline, SHARE_STOPS, shareColor, SORTS, type SortKey, TICK_PX, type TimelineScope, windowRows } from './rows';
+import { barAt, buildRows, timeTicks, DEFAULT_SORT, type Density, ms, ROW_PX, scopeTimeline, SHARE_STOPS, shareColor, SORTS, type SortKey, TICK_PX, type TimelineScope, windowRows } from './rows';
 import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
 import { GradeNotice } from '../../components/GradeNotice';
 import { enabledKeys, pickMetric, QUALITY_DEFAULT, TL_GROUPS, TL_LOWER } from '../../lib/qualityMetrics';
@@ -51,7 +51,6 @@ const hhmm = (s: string | number | null) => (s == null ? '-' : typeof s === 'num
 /** H15: the direction of a signed tilt component in words. */
 const tiltDir = (metric: string, v: number | null) => (/_(MD|CD)$/.test(metric) && v != null && v !== 0
   ? ` (${v > 0 ? '+' : '−'}${metric.endsWith('MD') ? 'MD' : 'CD'} 방향)` : '');
-const MINUTE_STEPS = [10, 15, 30, 60, 120, 180, 360, 720];
 const MARK_MIN_PX = 2; // PLAN P3: below this per bar, roll colours only
 const MARK_CHUNK = 20; // equipments per bar-marks request
 const MARK_FLUSH_MS = 80; // bar marks that came meanwhile are drawn together
@@ -183,6 +182,8 @@ export function TimelineScreen() {
   }, [tl]);
   const rows = useMemo(() => (tl ? buildRows(tl, { q, sort, group, collapsed, model }) : []), [tl, q, sort, group, collapsed, model]);
   const nEquips = rows.filter((r) => r.kind === 'equip').length;
+  const nBase = base?.equipments.length ?? 0;
+  useEffect(() => { scope?.onCount?.(nEquips, nBase); }, [nEquips, nBase]); // eslint-disable-line react-hooks/exhaustive-deps -- (S7-36 §3: the window's head says what is seen of the data set)
   useEffect(() => {  // ③ [◀ 이전 설비 | 다음 설비 ▶] follow this order (search, sort, groups)
     if (tl) setUI({ equipOrder: { dataset: ds, list: buildRows(tl, { q, sort, group, collapsed: new Set(), model }).flatMap((r) => (r.kind === 'equip' ? [r.equip] : [])) } });
   }, [tl, ds, q, sort, group, model]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -255,22 +256,7 @@ export function TimelineScreen() {
   const openRoll = () => { const to = rollHref(items); if (to) nav(QUALITY.has(metric) || metric === 'main_factor' || metric === 'first_drop' ? `${to}&tab=${ROLL_QUALITY_TAB}` : to); };
 
   // the time axis: days always; then the finest step of 10 min … 12 h whose labels are ≥ 48 px apart
-  const axis = useMemo(() => {
-    if (!view) return { days: [] as number[], hours: [] as number[] };
-    const days: number[] = [];
-    const d = new Date(view.t0); d.setHours(0, 0, 0, 0);
-    for (let t = d.getTime() + 86400_000; t < view.t1; t += 86400_000) days.push(t);
-    const pxMin = (60_000 / (view.t1 - view.t0)) * width;
-    const step = MINUTE_STEPS.find((m) => m * pxMin >= 48);
-    const hours: number[] = [];
-    if (step && pxMin * 1440 > 120) {
-      for (let t = d.getTime(); t < view.t1; t += step * 60_000) {  // from local midnight: 03:00, 06:00 … line up
-        const x = new Date(t);
-        if (t > view.t0 && (x.getHours() * 60 + x.getMinutes()) % step === 0 && (x.getHours() || x.getMinutes())) hours.push(t);
-      }
-    }
-    return { days, hours };
-  }, [view, width]);
+  const axis = useMemo(() => (view ? timeTicks(view.t0, view.t1, width) : { days: [] as number[], hours: [] as number[] }), [view, width]); // (rows.timeTicks — the 관리도's too)
 
   const [i0, i1] = windowRows(vp.top, Math.max(0, vp.h - AXIS_H), rowH, rows.length);
   // S2: the scroll position kept while away, restored once the rows are drawn
@@ -506,7 +492,7 @@ export function TimelineScreen() {
                         {scope?.markOf && row.rolls.map((r, k) => { // (차례 3 걸음 3: the phenomenon came out in this roll — a dot on its bar)
                           if (scope.markOf!(winKey(row.equip, r)) !== 'hit' || !r.start || !r.end) return null;
                           return <circle key={`m${k}`} data-testid="tl-mark" cx={(xOf(ms(r.start)) + xOf(ms(r.end))) / 2} cy={rowH / 2} r={Math.min(4, rowH / 4)}
-                            fill="var(--text-1, #111)" stroke="var(--panel)" strokeWidth={1.5} pointerEvents="none" />;
+                            fill="var(--text-1, #111)" stroke="var(--panel)" strokeWidth={2.5} pointerEvents="none" />; // (S7-38 §2: a wider ring of the paper — seen on a light stripe too)
                         })}
                         {scope?.rowMark && (() => { const w = scope.rowMark!(row.equip); const last = row.rolls.reduce((a, r) => (r.end ? Math.max(a, xOf(ms(r.end))) : a), 0);
                           return w && <text data-testid="tl-rowmark" x={last + 6} y={rowH / 2} dominantBaseline="middle" fontSize={11} fill={w.reading ? 'var(--muted)' : 'var(--text-1, #111)'}>{w.text}</text>; })()}
@@ -534,16 +520,18 @@ export function TimelineScreen() {
                 {hover.p.roll.gaps.length ? ` · 빈 시간 ${hover.p.roll.gaps.length}곳` : ''}
               </div>
             )}
-            <div className="small muted" data-testid="tl-legend">
-              막대 = 롤(첫 bar 시작 ~ 마지막 bar 끝) · {metric === 'final_grade'
+            {(() => { // (S7-36 §3: in a window the long explanation goes into [?] — the line keeps its gist; the old frame as it was)
+              const colour = metric === 'final_grade'
                 ? `색 = bar 마다 ${cell === 'band' ? '층 등급 띠(등급이 바뀐 지점부터 다음 등급 색)' : '최종 등급'}(줄무늬, 옅은 칸 = 미완 bar — 분포 제외) — 축소해 bar 가 2 px 보다 좁으면 롤의 ${cut} 이하 bar 비율 색`
                 : quality ? `색 = ${metricLabel} (0 → 100 ${tl.unit})`
                 : metric === 'main_factor' ? `색 = 롤의 B 이하 bar 에서 가장 많은 주 요인 갈래 — ${['group_trend', 'group_jitter', 'group_datum'].map((g) => L(g)).join(' · ')} · 회색 = 없음`
                 : /_(MD|CD)$/.test(metric) ? `색 = ${metricLabel} (발산: + ${metric.endsWith('MD') ? 'MD' : 'CD'} 방향 · − 반대 방향, ${tl.unit})`
-                : `색 = 롤 평균 ${metric} (0 → ${lim ? `주의 ${lim.caution} · 경고 ${lim.warning}` : ''} ${tl.unit})`}
-              {' '}· ◁ 점선 = 앞 잘림 · ▷ 점선 = 진행 중 · 옅은 빗금 = bar 사이 빈 시간(15분 초과) · ▲ = 재시작 · 확대하면 bar 경계 눈금
-              {' '}· 시간 = 사이트 현지 시각 · 로드되지 않은 기간은 비어 있음 (① 에서 로드)
-            </div>
+                : `색 = 롤 평균 ${metric} (0 → ${lim ? `주의 ${lim.caution} · 경고 ${lim.warning}` : ''} ${tl.unit})`;
+              const full = `막대 = 롤(첫 bar 시작 ~ 마지막 bar 끝) · ${colour} · ◁ 점선 = 앞 잘림 · ▷ 점선 = 진행 중 · 옅은 빗금 = bar 사이 빈 시간(15분 초과) · ▲ = 재시작 · 확대하면 bar 경계 눈금 · 시간 = 사이트 현지 시각 · 로드되지 않은 기간은 비어 있음 (① 에서 로드)`;
+              return inWindow
+                ? <div className="small muted" data-testid="tl-legend" data-folded="1">막대 = 롤 · 점선 = 앞 잘림 / 진행 중 · 빗금 = 빈 시간 · ▲ = 재시작 <span style={{ cursor: 'help' }} title={full} data-testid="tl-legend-help">[?]</span></div>
+                : <div className="small muted" data-testid="tl-legend">{full}</div>;
+            })()}
           </section>
           {!inWindow && ( /* (7단계 차례 3 · S7-33 §2 ③: rc8's side panel — in a window the picks are the window's and its menu leads on) */
           <aside className="panel tl-side" aria-label="선택한 롤">
