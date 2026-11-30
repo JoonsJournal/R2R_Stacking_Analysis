@@ -85,6 +85,7 @@ export const START_CARDS = [
 
 /** The level table's rows of the window kinds there are (baro/levels — by their unit). */
 const LEVEL_ROWS = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
+const MENU_QUIET = new Set(['eqmapb', 'eqcompare', 'eqtimeline']); // (their open lines: the ribbon's only — eqtimeline until it is done: its row-menu place is decided then)
 
 export function baroApp(): AppDef {
   const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)
@@ -160,7 +161,10 @@ export function baroApp(): AppDef {
     // row pressed outside it (as the frame's open lines read it)
     // 걸음 2-2: a mixed pick read as its highest kind — said after the menu's head
     menuHead: (c) => raisedLine(pickedLevel(pickedOf(c), tree, c)),
-    gate: (kind, c) => kindGate(LEVEL_ROWS.get(kind), pickedLevel(c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members, tree, c)),
+    // (7단계 차례 1 · filter_pass_check: a row's menu holds twelve lines — 현상 지도 B is entered from map A's cell (one step at
+    //  a time — 설계 §8) and 설비 × 모델 비교 from the ribbon: their open lines leave a target's menu; the ribbon keeps them)
+    gate: (kind, c) => (MENU_QUIET.has(kind) && c.hit ? { off: null, hide: true }
+      : kindGate(LEVEL_ROWS.get(kind), pickedLevel(c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members, tree, c))),
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [

@@ -66,9 +66,10 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     const e1Off = await mapOff(), e1 = await menuOf(row(2, 0));
     await row(2, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(300);
     const e2Off = await mapOff(), e2 = await menuOf(row(2, 0));
-    for (const k of MAPS) {
-      check(`${k} by the level table (s7.A) — D: ribbon ${dOff[k] ? 'off' : 'on'} · E1: ribbon ${e1Off[k] ? 'off' : 'on'}, ${mapIn(e1, k) ? 'in' : 'not in'} the menu · E+: ribbon ${e2Off[k] ? 'off' : 'on'}, ${mapIn(e2, k) ? 'in' : 'not in'} the menu`,
-        !dOff[k] && e1Off[k] && !mapIn(e1, k) && !e2Off[k] && mapIn(e2, k), { dOff, e1Off, e2Off });
+    for (const k of MAPS) { // (map B · the comparison: the ribbon only — not in a row's menu (twelve lines · map B from map A's cell))
+      const inMenu = k === 'eqmap';
+      check(`${k} by the level table (s7.A) — D: ribbon ${dOff[k] ? 'off' : 'on'} · E1: ribbon ${e1Off[k] ? 'off' : 'on'}, ${mapIn(e1, k) ? 'in' : 'not in'} the menu · E+: ribbon ${e2Off[k] ? 'off' : 'on'}, ${mapIn(e2, k) ? 'in' : 'not in'} the menu${inMenu ? '' : ' (ribbon only)'}`,
+        !dOff[k] && e1Off[k] && !mapIn(e1, k) && !e2Off[k] && mapIn(e2, k) === inMenu, { dOff, e1Off, e2Off });
     }
     await unpick();
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
