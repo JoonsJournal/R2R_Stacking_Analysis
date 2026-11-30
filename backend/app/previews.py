@@ -102,8 +102,10 @@ class Previews:
         with job.lock:
             if job.status != "running":
                 return job
-            job.token.cancel()  # driver cancel of the running statement (dbsource.cancel)
             job.status = "cancelling"
+        # (S7-31a: the driver's cancel outside the job's lock — it may wait on a DB that does not answer, and the
+        #  snapshot · its async route must never wait for it)
+        job.token.cancel()  # driver cancel of the running statement (dbsource.cancel)
         threading.Thread(target=self._watch, args=(job,), daemon=True).start()
         return job
 

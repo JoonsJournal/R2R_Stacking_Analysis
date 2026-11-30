@@ -1,5 +1,4 @@
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -1991,7 +1990,6 @@ async def load_events(job_id: str, request: Request, since: int = 0):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-_CANCEL_POOL = ThreadPoolExecutor(4, thread_name_prefix="load-cancel")  # (S7-31a — its own threads)
 
 
 @app.get("/loads/running")
@@ -2007,11 +2005,7 @@ async def load_abandon(job_id: str):
     """S7-31a ④ (나): give the load up now — ended as cancelled (abandoned), the queue free for a new one, the data sets
     as they were. Answered within 2 s (its own pool)."""
     job = _job(job_id)
-    fut = asyncio.get_running_loop().run_in_executor(_CANCEL_POOL, jobmod.jobs.abandon, job)
-    try:
-        refused = await asyncio.wait_for(asyncio.shield(fut), 2.0)
-    except asyncio.TimeoutError:
-        refused = None
+    refused = await jobmod.answer_soon(jobmod.jobs.abandon, job)
     return {"job_id": job_id, "status": job.status, **({"not_cancellable": refused} if refused else {})}
 
 
@@ -2020,11 +2014,7 @@ async def load_cancel(job_id: str):  # (S7-31a ②: the cancel never queues behi
     job = _job(job_id)
     # E4: running SQL is stopped at once, the job ends within ABANDON_S. On its own small pool, answered within 2 s
     # whatever the driver does (an interrupt on a DB that does not answer may wait — the flag is set first, it goes on)
-    fut = asyncio.get_running_loop().run_in_executor(_CANCEL_POOL, jobmod.jobs.cancel, job)
-    try:
-        refused = await asyncio.wait_for(asyncio.shield(fut), 2.0)
-    except asyncio.TimeoutError:
-        refused = None
+    refused = await jobmod.answer_soon(jobmod.jobs.cancel, job)
     return {"job_id": job_id, "status": job.status, **({"not_cancellable": refused, "stage": job.stage} if refused else {})}  # F10 (가)
 
 

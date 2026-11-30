@@ -32,6 +32,7 @@ export function LoadModal() {
   const loc = useLocation();
   const [snap, setSnap] = useState<JobSnapshot | null>(null);
   const askNow = useRef<() => void>(() => {});
+  const cut = useUI((s) => s.loadCut);
   const [logs, setLogs] = useState<JobLog[]>([]);
   const logBox = useRef<HTMLDivElement>(null);
   const finished = snap != null && ['done', 'failed', 'cancelled'].includes(snap.status);
@@ -50,6 +51,7 @@ export function LoadModal() {
     const take = (s: JobSnapshot) => {
       if (stopped) return;
       last = Date.now();
+      if (useUI.getState().loadCut != null) set({ loadCut: null }); // (heard again)
       if (s.log_count < seen) return; // (an older answer than one already taken)
       const fresh = s.log_count - seen; // (the stream and a question may both bring the same lines — only the new ones)
       seen = s.log_count;
@@ -80,10 +82,10 @@ export function LoadModal() {
     };
     const watch = setInterval(() => { // (a stream can also go quiet without an error — a proxy holding it)
       if (stopped || Date.now() - last < 3000) return;
-      api.loadSnap(job.id, seen).then(take).catch(() => {});
+      api.loadSnap(job.id, seen).then(take).catch(() => { if (!stopped && useUI.getState().loadCut == null) set({ loadCut: last }); }); // (S7-31a ④: nothing heard — said, not counted as a wait)
     }, 1000);
     open();
-    return () => { stopped = true; es?.close(); clearInterval(watch); if (again) clearTimeout(again); };
+    return () => { stopped = true; es?.close(); clearInterval(watch); if (again) clearTimeout(again); set({ loadCut: null }); };
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight }); }, [logs.length]);
@@ -109,6 +111,7 @@ export function LoadModal() {
 
   // S7-31a ③: no word from the server 5 s after the click (the request failed, or the job has not said it) — said so, with a resend
   const unanswered = cancelling && !snap?.cancel && (ack === 'failed' || cancelAge >= 5);
+  const giveUp = unanswered && cancelAge >= 30; // (S7-32 §1 ③: [버리고 닫기] only when the window has not heard for 30 s)
   const sendCancel = (id: string) => {
     setAsked((a) => a ?? Date.now()); setAck('sending');
     api.cancelLoad(id).then((r) => {
@@ -146,7 +149,8 @@ export function LoadModal() {
         <div className="row small muted">
           <span>전체 {pct}%</span>
           {snap?.expected_s != null && <span data-testid="expected">예상 {dur(snap.expected_s)}</span>}
-          {stall >= STALL_S && <span className="warn-txt" data-testid="stall">{stallWord(snap?.stage)} (경과 {Math.floor(stall)}초)</span>}
+          {cut != null ? <span className="warn-txt" data-testid="load-cut" role="status">서버와 연결이 끊겼습니다 — 다시 잇는 중({Math.floor((Date.now() - cut) / 1000)}초) · 로드는 서버에서 계속될 수 있음</span>
+            : stall >= STALL_S && <span className="warn-txt" data-testid="stall">{stallWord(snap?.stage)} (경과 {Math.floor(stall)}초)</span>}
           <span>경과 {dur(snap?.elapsed_s)}</span>
           {snap?.split && <span data-testid="time-split">다운로드 {dur(snap.split.download_s)} / 분석 {dur(snap.split.analysis_s)}</span>}
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
@@ -200,8 +204,8 @@ export function LoadModal() {
               ? <span className="small warn-txt" data-testid="cancelling" role="status">
                   {snap?.cancel ? `취소 중…(경과 ${Math.floor(cancelAge)}초) — ${snap.cancel.waiting_for ?? '서버가 멈추는 중'}`
                     : unanswered ? <>서버가 답하지 않습니다(경과 {Math.floor(cancelAge)}초) — 연결을 다시 잇는 중 <button type="button" className="btn sm" data-testid="cancel-resend" onClick={() => sendCancel(job.id)}>다시 보내기</button>
-                      {' '}<button type="button" className="btn sm" data-testid="cancel-abandon" title="서버에 이 로드를 버리라고 보내고 이 창을 닫음 — 기존 데이터셋은 그대로 · 새 로드를 곧 시작할 수 있음"
-                        onClick={() => { api.abandonLoad(job.id).catch(() => {}); set({ loadJob: null }); }}>버리고 닫기</button></>
+                      {giveUp && <>{' '}<button type="button" className="btn sm" data-testid="cancel-abandon" title="서버에 이 로드를 버리라고 보내고 이 창을 닫음 — 기존 데이터셋은 그대로 · 새 로드를 곧 시작할 수 있음"
+                        onClick={() => { api.abandonLoad(job.id).catch(() => {}); set({ loadJob: null }); }}>버리고 닫기</button></>}</>
                     : `취소 요청 보내는 중…(경과 ${Math.floor(cancelAge)}초)`}
                 </span>
               : <span className="small muted">취소해도 이전 데이터셋은 그대로 유지됩니다.</span>}

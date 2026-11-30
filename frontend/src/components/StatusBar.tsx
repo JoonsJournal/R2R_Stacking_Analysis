@@ -38,6 +38,7 @@ export function StatusBar() {
   const noCancel = loadRunning && job!.not_cancellable === 'saving'; // (F10 (가): refused — the data set is being written)
   const progressKey = loadRunning ? `${job!.stage}|${job!.n}|${job!.transfer?.rows ?? ''}` : pRunning ? `${pj!.stage}|${pj!.progress}` : null;
   const stall = useStall(progressKey, loadRunning || !!pRunning);
+  const loadCut = useUI((s) => s.loadCut);
   if (!site) return null;
   const stage = loadRunning ? job!.stages.find((x) => x.key === job!.stage)?.title : pRunning ? pj!.stages.find((x) => x.key === pj!.stage)?.title : null;
   const tr = loadRunning ? job!.transfer : null;
@@ -71,7 +72,8 @@ export function StatusBar() {
           {pRunning ? ` · ${pj!.elapsed_s.toFixed(1)}s` : ''}
         </span>
       )}
-      {stall >= STALL_S && <span className="warn-txt" data-testid="sb-stall">{stallWord(loadRunning ? job!.stage : pRunning ? 'preview' : null)} (경과 {Math.floor(stall)}초)</span>}
+      {loadRunning && loadCut != null ? <span className="warn-txt" data-testid="sb-cut">서버와 연결이 끊김 — 다시 잇는 중</span> /* (S7-31a ④: not counted as a DB wait on the screen's clock) */
+        : stall >= STALL_S && <span className="warn-txt" data-testid="sb-stall">{stallWord(loadRunning ? job!.stage : pRunning ? 'preview' : null)} (경과 {Math.floor(stall)}초)</span>}
     </div>
   );
 }
