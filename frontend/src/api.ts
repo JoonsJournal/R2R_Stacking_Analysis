@@ -1006,6 +1006,8 @@ export const api = {
   /** U-130 적층 시간 (5단계 차례 7): the rolls' bars — cycle · pauses · late layers ([layer, s, ×, pause]). */
   stacktime: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[] }) =>
     get<StackTime>(`/equipments/${encodeURIComponent(eq)}/stacktime${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
+  runningLoads: () => send<{ job_id: string; status: string; stage: string; source: string }[]>('GET', '/loads/running'), // (S7-31a ④ (가): a page opened again finds the running load)
+  abandonLoad: (job: string) => send<{ status: string; not_cancellable?: 'saving' }>('POST', `/load/${job}/abandon`), // (S7-31a ④ (나))
   cancelLoad: (job: string) => send<{ status: string; not_cancellable?: 'saving'; stage?: string }>('POST', `/load/${job}/cancel`),
   resolve: async (job: string, choices: Record<string, string>) => {
     const r = await send<{ changed: number; conflicts: Conflict[] }>('POST', `/load/${job}/resolve`, { choices });

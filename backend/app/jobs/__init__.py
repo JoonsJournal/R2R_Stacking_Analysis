@@ -253,6 +253,18 @@ class JobManager:
             self.cond.notify_all()  # a queued job leaves the queue now
         threading.Thread(target=self._watch, args=(job,), daemon=True, name=f"cancel-{job.id}").start()
 
+    def abandon(self, job: Job) -> str | None:
+        """S7-31a ④ (나): '이 로드를 버리고 새로 시작' — the job ends now as cancelled (abandoned: its statement is cut, its
+        process ended by the runner, the queue moves on, the data sets as they were). Refused only while it writes the
+        data set (the same rule as a cancel)."""
+        refused = self.cancel(job)
+        if refused:
+            return refused
+        job.token.force()
+        self._cancelled(job, abandoned=True)
+        job.done_event.set()
+        return None
+
     def _watch(self, job: Job) -> None:
         if job.done_event.wait(self.FORCE_S):
             return

@@ -27,3 +27,22 @@ def test_the_job_is_asked_from_the_logs_the_window_has():
 def test_the_cancel_and_the_jobs_snapshot_never_wait_for_a_pool_thread():
     for f in (main.load_cancel, main.load_status, main.load_events):
         assert inspect.iscoroutinefunction(f), f.__name__
+
+
+def test_a_page_opened_again_finds_the_running_load_and_can_give_it_up():
+    """S7-31a ④: (가) GET /loads/running lists the loads not finished — a reloaded page comes back to it · (나) abandon ends it now
+    (cancelled · abandoned · out of the queue) — a new load can start."""
+    c = TestClient(app)
+    job = jobmod.jobs.create([], source="db")
+    job.status = "running"
+    ids = [x["job_id"] for x in c.get("/loads/running").json()]
+    assert job.id in ids
+    r = c.post(f"/load/{job.id}/abandon").json()
+    assert r["status"] == "cancelled" and "not_cancellable" not in r
+    assert job.abandoned is True and job.summary.get("cancelled") is True
+    assert job.id not in [x["job_id"] for x in c.get("/loads/running").json()]
+    assert job.id not in jobmod.jobs.queue
+    saving = jobmod.jobs.create([], source="db")
+    saving.status, saving.saving = "running", True
+    assert c.post(f"/load/{saving.id}/abandon").json().get("not_cancellable") == "saving"  # (never cut while it writes)
+    saving.status = "done"
