@@ -29,8 +29,9 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const sec = (Date.now() - t0) / 1000;
     const rows = () => p.evaluate(() => [...document.querySelectorAll('[data-testid=eqrank-body] [data-testid=cmp-row]')].map((g) => `${g.dataset.equip}:${g.dataset.cls}`));
     const s1 = await server('C'), d1 = await rows();
-    check(`① the data set whole: ${d1.length} rows = rc8's /compare ${s1.effects.length} (same equipment · order · calls) · ${sec.toFixed(2)} s`,
-      sec <= 1 && JSON.stringify(d1) === JSON.stringify(s1.effects.map((e) => `${e.equip}:${e.cls}`)), { n: d1.length, sec });
+    const fw = await p.evaluate(() => { const svg = document.querySelector('[data-testid=eqrank-body] [data-testid=cmp-ranking]'), bd = document.querySelector('[data-testid=eqrank-body]'); return { w: svg?.getBoundingClientRect().width ?? 0, box: bd.clientWidth, ticks: document.querySelectorAll('[data-testid=eqrank-tick]').length, zero: !!document.querySelector('[data-testid=eqrank-zero]'), vals: document.querySelectorAll('[data-testid=eqrank-value]').length }; });
+    check(`① the data set whole: ${d1.length} rows = rc8's /compare ${s1.effects.length} (same equipment · order · calls) · ${sec.toFixed(2)} s · the forest ${Math.round(fw.w)} / ${fw.box} px wide · ticks ${fw.ticks} · '0 = 전체와 같음' ${fw.zero} · values at row ends ${fw.vals} (S7-42 §2)`,
+      sec <= 1 && JSON.stringify(d1) === JSON.stringify(s1.effects.map((e) => `${e.equip}:${e.cls}`)) && fw.w >= fw.box * 0.9 && fw.ticks >= 3 && fw.zero && fw.vals === d1.length, { n: d1.length, sec, fw });
     if (OUT) await p.screenshot({ path: `${OUT}/S7_2_1_eqrank_d1920.png` });
     await p.locator('.core-win button:has-text("순위")').first().click(); await p.waitForTimeout(200);
     await p.locator('[role=menuitemradio]:has-text("깔때기"), [role=menuitem]:has-text("깔때기"), [role=option]:has-text("깔때기"), .core-win button:has-text("깔때기")').first().click();

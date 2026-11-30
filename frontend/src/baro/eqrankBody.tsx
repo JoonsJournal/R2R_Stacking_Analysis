@@ -13,7 +13,9 @@ import { WinHostContext, type WinHost } from '../lib/winStore';
 import { api, currentDataset, setApiDataset } from '../api';
 import { useAsync } from '../hooks';
 import { LoadState } from '../components/LoadState';
-import { CLS_COLOR, Funnel, JUDGED, type Ok, Ranking } from '../views/timeline/CompareView';
+import { CLS_COLOR, Funnel, JUDGED, type Ok } from '../views/timeline/CompareView';
+import { niceTicks } from '../views/timeline/rows';
+import { fmt } from '../lib/format';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
@@ -25,13 +27,45 @@ export const EQRANK_OPTIONS: OptionDef[] = [
     values: [{ id: 'B', term: 'baro.opt.eqsummary.cut.B' }, { id: 'C', term: 'baro.opt.eqsummary.cut.C' }] },
 ];
 
+/** 검토 S7-42 §2: the forest in the window's width — rc8's numbers and colours (CompareView.Ranking's), with an axis of round
+ *  %p ticks, the 0 line named '전체와 같음', each row's value and interval at its end and the trend arrow beside it (said in
+ *  the legend). Rows keep rc8's test ids (cmp-row · data-equip · data-cls). */
+function Forest({ r, sel, onPick, width }: { r: Ok; sel: string | null; onPick: (e: string) => void; width: number }) {
+  const rows = r.effects, ROW = 18, NAME = 84, END = 210, TOP = 36;
+  let lim = 0.5;
+  for (const x of rows) for (const v of [x.ci_lo, x.ci_hi]) if (v != null && Math.abs(v) > lim) lim = Math.abs(v);
+  const W = Math.max(360, width), x0 = NAME + 6, x1 = W - END;
+  const X = (v: number) => x0 + ((v + lim) / (2 * lim)) * (x1 - x0);
+  const ticks = niceTicks(-lim, lim, 8);
+  const H = TOP + rows.length * ROW + 6;
+  return (
+    <svg width={W} height={H} role="img" aria-label="설비 효과 순위" data-testid="cmp-ranking" data-width={W}>
+      {ticks.map((v) => <g key={v} data-testid="eqrank-tick"><line x1={X(v)} x2={X(v)} y1={TOP - 4} y2={H} stroke="var(--border)" strokeOpacity={v === 0 ? 1 : 0.4} />
+        <text x={X(v)} y={TOP - 8} fontSize={10} textAnchor="middle" fill="var(--muted)">{v > 0 ? `+${v}` : v}</text></g>)}
+      <text x={X(0) + 4} y={H - 2} fontSize={10} fill="var(--muted)" data-testid="eqrank-zero">0 = 전체와 같음</text>
+      <text x={x0} y={11} fontSize={10} fill="var(--muted)" data-testid="eqrank-unit">%p — 제품 모델 구성 보정 MARGIN 의 설비 효과(낮을수록 나쁨) · 선 = 95 % 구간</text>
+      {rows.map((x, i) => (
+        <g key={x.equip} transform={`translate(0,${TOP + i * ROW + ROW / 2})`} style={{ cursor: 'pointer' }} onClick={() => onPick(x.equip)} data-testid="cmp-row" data-equip={x.equip} data-cls={x.cls}>
+          <text x={NAME} y={4} fontSize={11} textAnchor="end" fontWeight={x.equip === sel ? 700 : 400} fill="var(--text)">{x.equip}</text>
+          <g opacity={x.cls === '표본 적음' ? 0.45 : 1}>
+            {x.ci_lo != null && x.ci_hi != null && <line x1={X(x.ci_lo)} x2={X(x.ci_hi)} y1={0} y2={0} stroke={CLS_COLOR[x.cls]} strokeWidth={2} strokeDasharray={x.cls === '표본 적음' ? '3 2' : undefined} />}
+            {x.effect != null && <circle cx={X(x.effect)} cy={0} r={x.equip === sel ? 5.5 : 4} fill={x.cls === '표본 적음' ? 'none' : CLS_COLOR[x.cls]} stroke={x.equip === sel ? 'var(--text)' : CLS_COLOR[x.cls]} strokeWidth={x.equip === sel ? 2 : 1} />}
+          </g>
+          <text x={x1 + 8} y={4} fontSize={10} fill="var(--muted)" data-testid="eqrank-value">{x.cls === '자료 부족' ? `자료 부족 · bar ${x.n_bars}` : x.effect == null ? '' : `${x.effect >= 0 ? '+' : ''}${fmt(x.effect, 2)} (${fmt(x.ci_lo ?? NaN, 2)} ~ ${fmt(x.ci_hi ?? NaN, 2)}) · ${x.cls}`}
+            {x.trend === '악화' ? ' ↘' : x.trend === '개선' ? ' ↗' : ''}</text>
+          <title>{x.cls === '자료 부족' ? `${x.equip} · 자료 부족 · bar ${x.n_bars} · 롤 ${x.n_rolls}` : `${x.equip} · ${x.cls} · 효과 ${fmt(x.effect ?? NaN, 2)} %p (보정 전 ${fmt(x.raw ?? NaN, 2)}) · bar ${x.n_bars} · 롤 ${x.n_rolls}${x.q != null ? ` · q ${fmt(x.q, 3)}` : ''}${x.trend === '악화' || x.trend === '개선' ? ` · 날짜 추세 ${x.trend}` : ''}`}</title>
+        </g>))}
+    </svg>
+  );
+}
+
 /** rc8's answer narrowed to the equipment drawn (the effects and the funnel's points; the funnel's limits stay the data set's). */
 export function narrow(r: Ok, keep: ReadonlySet<string> | null): Ok {
   if (!keep) return r;
   return { ...r, effects: r.effects.filter((e) => keep.has(e.equip)), funnel: { ...r.funnel, points: r.funnel.points.filter((p) => keep.has(p.equip)) } };
 }
 
-function Rank({ cut, view, keep, picked, onPick, onMenu, onCount }: { cut: 'B' | 'C'; view: 'rank' | 'funnel'; keep: ReadonlySet<string> | null; picked: string | null;
+function Rank({ cut, view, keep, picked, onPick, onMenu, onCount, width }: { cut: 'B' | 'C'; view: 'rank' | 'funnel'; keep: ReadonlySet<string> | null; picked: string | null; width: number;
   onPick: (e: string) => void; onMenu: (e: string, x: number, y: number) => void; onCount: (shown: number, all: number) => void }) {
   const [r, err, , retry] = useAsync(() => api.compare(cut), [cut]);
   const ok = r && r.available ? (r as Ok) : null;
@@ -48,9 +82,10 @@ function Rank({ cut, view, keep, picked, onPick, onMenu, onCount }: { cut: 'B' |
         <div className="small warn-txt" data-testid="cmp-few">판정한 설비 없음 — 판정은 설비마다 bar {ok!.levels?.judge_min_bars ?? 50}개·롤 {ok!.levels?.judge_min_rolls ?? 5}개 이상(대개 1~2주치 데이터)에서 합니다.
           {s.effects.some((e) => e.cls === '표본 적음') ? ' 흐린 점은 표본 적음 — 값과 CI 만 보이고 판정하지 않습니다.' : ''}</div>)}
       {ok!.levels && <div className="small muted" data-testid="cmp-levels">{['문제', '보통', '우수', '표본 적음', '자료 부족'].map((k) => `${k} ${ok!.levels!.counts[k] ?? 0}`).join(' · ')}</div>}
-      {view === 'rank' ? <Ranking r={s} sel={picked} onPick={onPick} /> : <Funnel r={s} sel={picked} onPick={onPick} cut={cut} />}
+      {view === 'rank' ? <Forest r={s} sel={picked} onPick={onPick} width={width} /> : <Funnel r={s} sel={picked} onPick={onPick} cut={cut} />}
       <div className="row small muted" style={{ gap: 8 }}>
         {Object.entries(CLS_COLOR).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 2 }} /> {k}</span>)}
+        {view === 'rank' && <span data-testid="eqrank-trend-legend">↘ 날짜 추세 악화 · ↗ 개선(설비 요약의 날짜 추세)</span>}
       </div>
     </div>
   );
@@ -67,18 +102,21 @@ export function EqrankBody({ resolved, opt, tip, menu, report }: BodyProps) {
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true }), []);
   const [picked, setPicked] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(800);
   const [count, setCount] = useState({ shown: 0, all: 0 });
   useEffect(() => { report?.({ line: count.all && count.shown < count.all ? t('baro.eqtimeline.line.shown', { a: count.shown, b: count.all }) : null }); }, [count.shown, count.all, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setWidth(el.clientWidth - 24)); ro.observe(el); return () => ro.disconnect(); }, [settings.k]); // (the box exists once the settings are ready)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (root && currentDataset() !== root) setApiDataset(root);
   return (
-    <div className="baro-eqrank-body baro-old" data-testid="eqrank-body" data-ds={root} data-cut={cut} data-picked={picked ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div ref={box} className="baro-eqrank-body baro-old" data-testid="eqrank-body" data-ds={root} data-cut={cut} data-picked={picked ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {root && (
         <MemoryRouter key={root} initialEntries={['/equipment?view=compare']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}>
             <Rank cut={cut} view={view} keep={keep} picked={picked} onPick={(e) => setPicked((p) => (p === e ? null : e))}
-              onMenu={(e, x, y) => menu({ root, kind: 'eq', id: e }, x, y)} onCount={(shown, all) => setCount((c) => (c.shown === shown && c.all === all ? c : { shown, all }))} />
+              width={width} onMenu={(e, x, y) => menu({ root, kind: 'eq', id: e }, x, y)} onCount={(shown, all) => setCount((c) => (c.shown === shown && c.all === all ? c : { shown, all }))} />
           </WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}
