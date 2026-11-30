@@ -511,6 +511,8 @@ export type CauseCand = { id: string; side: 'roll' | 'equip' | 'camera'; score: 
   /** 차례 5 걸음 2: the range as numbers (the Sankey's whiskers). */
   range_p?: [number, number];
   p: number; pct: string; range: [string, string]; strength: string; lean?: string | null };
+export type CauseFlow = { eq: string; model: string; nodes: { id: string; col: number; n?: number }[]; links: { from: string; to: string; value: number }[]; words: Record<string, string>;
+  n_rolls: number; n_read: number; enough: boolean };
 export type CauseFamily = { key: string; title: string; mode?: string; per_roll: (number | null)[]; share: { common?: number | null; spread?: number | null; share: number | null; n?: number };
   facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string; undecided: string | null; p_other?: number; p_undecided?: number; /* (차례 5 걸음 2 — the shares as numbers) */ curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[]; note?: string;
@@ -636,7 +638,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors', '/ops/rolltrend', '/jobs', '/explorer']; // (RC8 묶음 C: the server jobs work on the viewer's dataset)
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors', '/ops/rolltrend', '/jobs', '/explorer', '/eqview']; // (7단계 차례 5: the group Sankey's /eqview/flow · RC8 묶음 C: the server jobs work on the viewer's dataset)
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -878,6 +880,9 @@ export const api = {
       `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  /** 7단계 차례 5 걸음 1: the group Sankey of one equipment × model (backend eqview/flow — counts only). */
+  eqviewFlow: (eq: string, model: string, rolls: string[], exclude: string[] = []) =>
+    get<CauseFlow>(`/eqview/flow${q({ eq, model, rolls: rolls.join(','), exclude: exclude.join(',') })}`),
   cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
     viaJob('cause', eq, p, () => get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
   rollHistory: (eq: string, rolls: string[]) => get<{ equip_id: string; history: Record<string, RollHistory> }>(`/equipments/${encodeURIComponent(eq)}/roll-history${q({ rolls: rolls.join(',') })}`),

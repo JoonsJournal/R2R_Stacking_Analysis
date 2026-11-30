@@ -1607,6 +1607,30 @@ def eqview_candidates(cut: str = "C", ph: str = "settle", eqs: str = "", models:
     return store.memo(("eqview.candidates", cut, ph, eqs, models, frm, to, job.stamp(), job.moved(), store.key), make)
 
 
+@data.get("/eqview/flow")
+def eqview_flow(eq: str, model: str, rolls: str = "", exclude: str = ""):
+    """7단계 차례 5 걸음 1 (S7_차례5_걸음0_Sankey (a)): the group Sankey of one equipment × model inside the 원인 분석 window —
+    its rolls (`rolls`: the window's; none: all the EP's) → the phenomenon types (the L1 marks — map A's counts) → the side of
+    the window's own cause answer (the same `_cause` memo — not asked again). Counts only (eqview.flow)."""
+    from .eqview import flow, job, phenom
+    rl = _roll_list(rolls)
+    ex = frozenset(x for x in exclude.split(",") if x)
+    st, p = job.stamp(), job.ds_path()
+
+    def make():
+        t = job.rolls()
+        t = t[(t["eq"] == eq) & (t["product"] == model)] if len(t) else t
+        if rl and len(t):
+            t = t[t["roll"].isin(set(rl))]
+        rows = phenom.read(p, st) if p is not None else pd.DataFrame()
+        verdicts = None
+        if rl:
+            res = _cause(eq, rl, ex)
+            verdicts = {f"{eq}|{model}": {f["key"]: f["verdict"] for f in res.get("families", [])}}
+        return {"eq": eq, "model": model, **flow.flow(t, rows, verdicts)}
+    return store.memo(("eqview.flow", eq, model, rolls, exclude, st, job.moved(), store.key), make)
+
+
 @data.get("/eqview/candidates.xlsx")
 def eqview_candidates_xlsx(cut: str = "C", ph: str = "settle", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
     """걸음 3: the same rows as a file (sheets 후보 · 조건) — the window's ribbon 'Excel 로'. Small: given at once (no job)."""

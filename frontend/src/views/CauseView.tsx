@@ -89,7 +89,7 @@ export default function CauseView() {
   const kept = (k: string) => { const v = host?.keep?.get(k); return typeof v === 'string' && v ? v : null; };
   const [famKey, setFamKey] = useState<string | null>(() => kept('fam') ?? sp.get('focus'));
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
-  const [tab, setTab] = useState<string>(() => { const k = kept('tab'); return k && !(k === 'sankey' && !host?.unfinished) ? k : inWindow ? 'evidence' : 'eq_roll'; }); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
+  const [tab, setTab] = useState<string>(() => { const k = kept('tab'); return k ? k : inWindow ? 'evidence' : 'eq_roll'; }); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
   const [stair, setStair] = useState<CauseCand | null>(null);
   const [candOpen, setCandOpen] = useState(false);
   const stairWant = useRef<string | null>(kept('cand'));
@@ -152,12 +152,12 @@ export default function CauseView() {
             {(() => {
               const cands = fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} level={d.level} />;
               const stairs = stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />;
-              // (어골도: 받음 — S7-48; Sankey: 받기 전까지 일하는 빌드에서만 — host.unfinished)
+              // (어골도: 받음 — S7-48 · Sankey 한 건 B: 받음 — S7-49)
               const tabs = (<>
                 <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
-                  {(inWindow ? [['evidence', '증거의 표'] as const, ['fishbone', '어골도'] as const, ...(host?.unfinished ? [['sankey', 'Sankey'] as const] : []), ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
+                  {(inWindow ? [['evidence', '증거의 표'] as const, ['fishbone', '어골도'] as const, ['sankey', 'Sankey'] as const, ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
                 </div>
-                <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : tab === 'sankey' ? <SankeyTab f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} picked={stair?.id ?? null} onPick={setStair} onTab={setTab} /> : <TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
+                <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : tab === 'sankey' ? <SankeyTab f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} picked={stair?.id ?? null} onPick={setStair} onTab={setTab} eq={eq} model={d.rolls[0]?.model ?? ''} rolls={useRolls} exclude={exclude} fams={d.families.map((x) => x.key)} onFam={(k) => { setFamKey(k); setStair(null); }} /> : <TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
               </>);
               if (!inWindow) return <>{cands}{stairs}{tabs}</>; // (the old frame: as it was)
               // (검토 S7-47 §1: in a window the tabs come right under the verdict — a picture tab (증거의 표 · 어골도) folds the

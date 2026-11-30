@@ -21,7 +21,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     if (EQ) { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(500); }
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
-    const nr = Math.min(3, await p.locator('[role=treeitem][aria-level="4"]').count());
+    const nr = Math.min(Number(process.env.ROLLS || 3), await p.locator('[role=treeitem][aria-level="4"]').count());
     await row(4, 0).click(); for (let i = 1; i < nr; i++) await row(4, i).click({ modifiers: [MOD] }); await p.waitForTimeout(400);
     const sel0 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
     await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200);
@@ -49,6 +49,10 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     //    1280 words ≥ 11 px and no two candidate rows overlap · a candidate pressed → the staircase · the evidence column marked
     { const f0 = (api.families ?? [])[0];
       await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(300);
+      if (!f0) { const none = await body.locator('[data-testid=fish-none]').count(); // (nothing found — the tab says so, no picture)
+        check(`④ 어골도: nothing found — the tab says so (${none})`, none === 1, { none });
+        await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); }
+      else {
       // S7-47 §1: at 1920 × 1080 and 1280 × 800 the picture (4 big bones · spine · head) is in the window without scrolling
       //   and its pane starts in the window's upper half
       const fit = {};
@@ -80,7 +84,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
         Object.values(fit).every((x) => x.inside && x.n === 6 && x.upper) && JSON.stringify([...fish].sort()) === JSON.stringify([...want].sort()) && big === 4 && geo.over === 0 && geo.small === 0 && (!fish.length || (stair === 1 && marked === 1)), { fish, want, geo, stair, marked });
       await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(300);
       if (OUT) await p.screenshot({ path: `${OUT}/S7_4_4_fishbone${EQ ? `_${EQ}` : ''}_d1920.png` });
-      await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); }
+      await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); } }
     if (OUT) await p.screenshot({ path: `${OUT}/S7_4_1_causean${EQ ? `_${EQ}` : ''}_d1920.png` });
     const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
     const picker = await body.locator('[data-testid=cause-rolls-open], [data-testid=cause-open-roll]').count();
@@ -117,14 +121,34 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
           ...['equip', 'roll', 'camera'].flatMap((k) => f0.candidates.filter((c) => c.side === k).sort((a, b) => b.p - a.p).map((c) => `c:${c.id}`))];
         const c0 = f0.candidates[0];
         if (OUT) await p.screenshot({ path: `${OUT}/S7_5_2_sankey${EQ ? `_${EQ}` : ''}_d1920.png` });
+        // (S7-49 §1: the whisker on the bands' scale (≥ 2 px drawn) · at 1280 the note's lines are inside the window)
+        await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(500);
+        const fit1280 = await b3.evaluate((el) => { const r = el.getBoundingClientRect(), n = el.querySelector('[data-testid=sankey-note]').getBoundingClientRect(); return n.right <= r.right + 1 && n.left >= r.left - 1; });
+        await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(300);
+        const whisk = await b3.locator('[data-testid=sankey-whisker]').evaluateAll((l) => l.map((e) => Math.abs(Number(e.getAttribute('y2')) - Number(e.getAttribute('y1')))));
         await b3.locator(`[data-testid=sankey-node][data-id="c:${c0.id}"]`).click(); await p.waitForTimeout(400);
         const onFish = await b3.locator('[data-testid=cause-tab-fishbone]').getAttribute('aria-selected'), head = ((await b3.locator('[data-testid=cause-stair] b').first().textContent().catch(() => '')) ?? '').split(' ')[0];
-        check(`⑥ Sankey B: nodes ${JSON.stringify(nodes)} = the answer's · the family's bands Σ ${famOut.toFixed(6)} = 1 · ${c0.id} pressed → 어골도 ${onFish} · 근거 풀이 ${head}`,
-          JSON.stringify(nodes) === JSON.stringify(want) && Math.abs(famOut - 1) < 1e-6 && onFish === 'true' && head === c0.id, { nodes, want, famOut, onFish, head });
+        check(`⑥ Sankey B: nodes ${JSON.stringify(nodes)} = the answer's · the family's bands Σ ${famOut.toFixed(6)} = 1 · ${c0.id} pressed → 어골도 ${onFish} · 근거 풀이 ${head} · whiskers ${JSON.stringify(whisk.map(Math.round))} px · note inside at 1280 ${fit1280}`,
+          JSON.stringify(nodes) === JSON.stringify(want) && Math.abs(famOut - 1) < 1e-6 && onFish === 'true' && head === c0.id && fit1280 && whisk.length === f0.candidates.length && whisk.every((x) => x >= 2), { nodes, want, famOut, onFish, head, fit1280, whisk });
       } else check('⑥ Sankey B: no family — nothing to draw', true, null); }
+    // ⑦ 차례 5 걸음 1: [집단] = /eqview/flow of the window's EP and rolls — fewer than 5 read: '판단 불가' with the count, no
+    //    band · else the nodes are the answer's, the EP gives out at least its rolls, a middle node takes in what it gives out
+    { const b4 = p.getByTestId('cause-body').first(), eq = await b4.getAttribute('data-eq'), rolls = (await b4.getAttribute('data-rolls')).split(',').filter(Boolean), ds = await b4.getAttribute('data-ds');
+      await b4.locator('[data-testid=cause-tab-sankey]').click(); await p.waitForTimeout(300);
+      await b4.locator('[data-testid=sankey-view-group]').click(); await b4.locator('[data-testid=sankey][data-kind=group][data-enough]').waitFor({ timeout: 60000 }); await p.waitForTimeout(300);
+      const model = (api.rolls ?? [])[0]?.model ?? '';
+      const fl = await p.evaluate(async ([e, m, r, d]) => (await (await fetch(`/api/eqview/flow?eq=${encodeURIComponent(e)}&model=${encodeURIComponent(m)}&rolls=${encodeURIComponent(r.join(','))}&dataset=${d}`)).json()), [eq, model, rolls, ds]);
+      const short = await b4.locator('[data-testid=sankey-group-short]').count(), bands = await b4.locator('[data-testid=sankey-band]').count();
+      const nodes = await b4.locator('[data-testid=sankey-node]').evaluateAll((l) => l.map((e) => e.dataset.id));
+      const into = {}, out = {}; for (const l of fl.links ?? []) { out[l.from] = (out[l.from] ?? 0) + l.value; into[l.to] = (into[l.to] ?? 0) + l.value; }
+      const mid = (fl.nodes ?? []).filter((n) => n.col === 1 && !['k:none', 'k:unread'].includes(n.id) && out[n.id] != null).every((n) => into[n.id] === out[n.id]);
+      const shortTxt = short ? ((await b4.locator('[data-testid=sankey-group-short]').textContent()) ?? '') : '';
+      check(`⑦ Sankey 집단: read ${fl.n_read} of ${fl.n_rolls} · enough ${fl.enough} → ${fl.enough ? `nodes ${nodes.length} = the answer's ${fl.nodes.length} · bands ${bands} · middle in = out ${mid}` : `'판단 불가' (${short}) "${shortTxt.slice(0, 40)}" · bands ${bands}`}`,
+        fl.enough ? JSON.stringify([...nodes].sort()) === JSON.stringify(fl.nodes.map((n) => n.id).sort()) && bands === fl.links.length && mid : short === 1 && bands === 0 && shortTxt.includes(`읽은 롤 ${fl.n_read}개`), { fl, nodes, short });
+      if (OUT) await p.screenshot({ path: `${OUT}/S7_5_1_sankey_group${EQ ? `_${EQ}` : ''}_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 6 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

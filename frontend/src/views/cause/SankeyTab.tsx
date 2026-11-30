@@ -3,9 +3,12 @@
 // (the answer's sides.p · candidates[].p · p_other · p_undecided — nothing reckoned here). Drawn as an estimate: hatched with a
 // faint fill, each candidate's range as a whisker, the head '추정', rc8's words under it. The share not told apart is always
 // drawn (a thin band and its words). A candidate · a side pressed → that candidate on the fishbone; 그 밖 · 아직 가르지 못한
-// 몫 → '먼저 확인할 것'. A (어디서) · A′ (어떤 꼴) come in step 3; the group's Sankey in step 1.
+// 몫 → '먼저 확인할 것'. A (어디서) · A′ (어떤 꼴) come in step 3.
+// 걸음 1 ((a) 집단): [집단 | 한 건] — the EP's rolls → the phenomenon types (L1 marks — map A's counts) → the side of this
+// window's cause answer, as wide as the rolls (counts — solid); fewer than 5 rolls read: no bands, '판단 불가'.
 import { useEffect, useRef, useState } from 'react';
-import type { CauseCand, CauseFamily } from '../../api';
+import { api, type CauseCand, type CauseFamily, type CauseFlow } from '../../api';
+import { useAsync } from '../../hooks';
 import { usePaint } from '../../lib/chartPaint';
 import { Lko } from '../../lib/labels';
 import { layout, type SLink, type SNode } from './sankeyLayout';
@@ -29,7 +32,7 @@ export function sankeyB(f: CauseFamily): { nodes: (SNode & { label: string; kind
   return { nodes, links };
 }
 
-export function SankeyTab({ f, level, n, picked, onPick, onTab }: { f: CauseFamily | null; level: number; n: number; picked: string | null; onPick: (c: CauseCand) => void; onTab: (tab: string) => void }) {
+function CaseSankey({ f, level, n, picked, onPick, onTab }: { f: CauseFamily | null; level: number; n: number; picked: string | null; onPick: (c: CauseCand) => void; onTab: (tab: string) => void }) {
   const { pc } = usePaint();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
@@ -54,7 +57,7 @@ export function SankeyTab({ f, level, n, picked, onPick, onTab }: { f: CauseFami
     <div ref={box} data-testid="sankey" data-kind="case" style={{ fontSize: 11 }}>
       <div className="row" style={{ gap: 8, alignItems: 'baseline', marginBottom: 4 }}>
         <b style={{ fontSize: 13 }}>한 건의 기여 — {f.title}</b><span style={{ color: soft }}>{f.verdict}{one ? ` · 롤 ${n}개 — 쪽을 가를 수 없어 범위만 굳음` : ''}</span>
-        <span style={{ marginLeft: 'auto', color: soft }} data-testid="sankey-layers">B 추정(쪽 › 후보) · A 어디서 · A′ 어떤 꼴은 다음 걸음</span>
+        <span style={{ marginLeft: 'auto', color: soft }} data-testid="sankey-layers">추정의 겹만 보임</span>
       </div>
       <svg width={L0 + L.nodes.reduce((m, x) => Math.max(m, x.x), 0) + 10 + R0} height={L.height + 24} role="img" aria-label="한 건의 기여 Sankey" data-testid="sankey-svg">
         <defs>{Object.entries(color).map(([k, c]) => (
@@ -72,14 +75,69 @@ export function SankeyTab({ f, level, n, picked, onPick, onTab }: { f: CauseFami
               <rect x={x} y={p.y} width={10} height={p.h} fill={nd.kind === 'fam' ? ink : `url(#sk-h-${nd.side ?? nd.kind})`} stroke={c} strokeWidth={picked && nd.c?.id === picked ? 2.5 : 1} />
               {nd.col === 0 && <text x={x - 6} y={cy + 4} textAnchor="end" fill={ink} fontWeight={700}>{nd.label}</text>}
               {nd.col === 1 && <text x={x + 14} y={cy + 4} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke" data-testid="sankey-side-word">{nd.label} {words(nd)}{nd.kind === 'undecided' ? ' ▸ 먼저 확인할 것' : ''}</text>}
-              {nd.col === 2 && nd.c && (() => { const r = nd.c.range_p ?? [nd.c.p, nd.c.p], X = (v: number) => x + 16 + v * 60; return (<>
-                <line x1={x + 16} x2={x + 76} y1={cy} y2={cy} stroke={soft} strokeOpacity={0.35} />
-                <line data-testid="sankey-whisker" x1={X(r[0])} x2={X(r[1])} y1={cy} y2={cy} stroke={c} strokeWidth={2} /><circle cx={X(nd.c.p)} cy={cy} r={2.5} fill={c} />
-                <text x={x + 82} y={cy + 4} fill={ink} fontWeight={picked === nd.c.id ? 700 : 400}>{nd.c.id} {nd.c.pct} ({nd.c.range[0]} ~ {nd.c.range[1]}) {short(Lko(`hyp_${nd.c.id}`))}{nd.c.lean ? ' ※' : ''}<title>{`${nd.c.id} ${Lko(`hyp_${nd.c.id}`)} — ${nd.c.pct} (${nd.c.range[0]} ~ ${nd.c.range[1]}) · 추정`}</title></text></>); })()}
+              {nd.col === 2 && nd.c && (() => { const r = nd.c.range_p ?? [nd.c.p, nd.c.p]; return (<>
+                {/* (S7-49 §1-2: the range on the bands' own scale — the node could be as tall as hi · as short as lo) */}
+                <line data-testid="sankey-whisker" data-px={Math.round((r[1] - r[0]) * L.k)} x1={x + 16} x2={x + 16} y1={cy - (r[1] * L.k) / 2} y2={cy + (r[1] * L.k) / 2} stroke={c} strokeWidth={2} />
+                <line x1={x + 13} x2={x + 19} y1={cy - (r[1] * L.k) / 2} y2={cy - (r[1] * L.k) / 2} stroke={c} strokeWidth={2} /><line x1={x + 13} x2={x + 19} y1={cy + (r[1] * L.k) / 2} y2={cy + (r[1] * L.k) / 2} stroke={c} strokeWidth={2} />
+                <line x1={x + 12} x2={x + 20} y1={cy - (r[0] * L.k) / 2} y2={cy - (r[0] * L.k) / 2} stroke={c} strokeWidth={1} /><line x1={x + 12} x2={x + 20} y1={cy + (r[0] * L.k) / 2} y2={cy + (r[0] * L.k) / 2} stroke={c} strokeWidth={1} />
+                <text x={x + 26} y={cy + 4} fill={ink} fontWeight={picked === nd.c.id ? 700 : 400}>{nd.c.id} {nd.c.pct} ({nd.c.range[0]} ~ {nd.c.range[1]}) {short(Lko(`hyp_${nd.c.id}`))}{nd.c.lean ? ' ※' : ''}<title>{`${nd.c.id} ${Lko(`hyp_${nd.c.id}`)} — ${nd.c.pct} (${nd.c.range[0]} ~ ${nd.c.range[1]}) · 추정`}</title></text></>); })()}
             </g>); })}
         </g>
       </svg>
-      <div style={{ color: soft, marginTop: 4 }}>빗금 · 흐린 채움 = 추정 · 띠의 굵기 = 추정 확률 · 수염 = 범위(근거 하나씩 빼 보고 사전 몫을 바꿔 본 것) · ※ 근거 하나에 크게 기댐 · 추정 확률 = 근거를 센 점수의 가능성 — 확정된 원인의 비율이 아님 · 함께 나온다 ≠ 때문이다 · 후보 · 쪽을 누르면 어골도 · 아직 가르지 못한 몫 › 먼저 확인할 것</div>
+      <div style={{ color: soft, marginTop: 4 }} data-testid="sankey-note">빗금 · 흐린 채움 = 추정 · 띠의 굵기 = 추정 확률 · 수염 = 범위(띠와 같은 눈금 — 근거 하나씩 빼 보고 사전 몫을 바꿔 본 것) · ※ 근거 하나에 크게 기댐<br />
+        추정 확률 = 근거를 센 점수의 가능성 — 확정된 원인의 비율이 아님 · 함께 나온다 ≠ 때문이다 · 후보 · 쪽을 누르면 어골도 · 아직 가르지 못한 몫 › 먼저 확인할 것</div>
+    </div>
+  );
+}
+
+/** 걸음 1: the group Sankey of the window's equipment × model (backend eqview/flow — counts, not probabilities). */
+function GroupSankey({ eq, model, rolls, exclude, onFam, fams }: { eq: string; model: string; rolls: string[]; exclude: string[]; onFam: (k: string) => void; fams: Set<string> }) {
+  const { pc } = usePaint();
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(900);
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(560, el.clientWidth))); ro.observe(el); return () => ro.disconnect(); }, []);
+  const [d, err] = useAsync<CauseFlow | null>(() => (eq && model ? api.eqviewFlow(eq, model, rolls, exclude) : Promise.resolve(null)), [eq, model, rolls.join(','), exclude.join(',')]);
+  const ink = pc('text-1', 'currentColor'), soft = pc('text-3', '#888');
+  const sideColor: Record<string, string> = { 's:equip': pc('accent', '#1F5FBF'), 's:roll': pc('rank-4', '#C2410C'), 's:camera': pc('rank-2', '#7CB342') };
+  const hatched = (id: string) => id === 'k:unread' || id === 's:short' || id === 's:noverdict' || id === 's:cannot';
+  if (err) return <div className="small warn-txt" data-testid="sankey-group-err">{String(err)}</div>;
+  return (
+    <div ref={box} data-testid="sankey" data-kind="group" data-enough={d ? (d.enough ? 1 : 0) : ''} style={{ fontSize: 11 }}>
+      {!d ? <div className="small muted">모으는 중…</div> : !d.enough ? (
+        <div data-testid="sankey-group-short" style={{ padding: 14, border: `1px dashed ${soft}`, background: `repeating-linear-gradient(45deg, color-mix(in srgb, ${soft} 18%, transparent) 0 3px, transparent 3px 9px)` }}>
+          <b>판단 불가 — 읽은 롤 {d.n_read}개(5개부터)</b> · 기간을 넓히세요 · 이 설비 × 모델의 롤 {d.n_rolls}개{d.n_rolls > d.n_read ? ` 가운데 ${d.n_rolls - d.n_read}개는 아직 읽지 않음` : ''}</div>
+      ) : (() => {
+        const H = Math.max(180, Math.min(380, 26 * d.nodes.filter((x) => x.col === 1).length + 60)), L0 = 170, R0 = 190;
+        const L = layout(d.nodes, d.links, { width: Math.max(240, w - L0 - R0), height: H, nodeW: 10, gap: 10, minPx: 2 });
+        const word = (id: string) => (id.startsWith('ep:') ? `${eq} · ${model}` : d.words[id] ?? id);
+        return (<>
+          <div style={{ color: soft, marginBottom: 4 }}>롤 {d.n_rolls}개(읽은 롤 {d.n_read}) · 폭 = 롤 수(한 롤이 유형 여럿에 잡히면 유형마다 셈 — 띠의 합 ≥ 롤 수) · 판정의 쪽 = 이 창의 원인 답</div>
+          <svg width={L0 + L.nodes.reduce((m, x) => Math.max(m, x.x), 0) + 10 + R0} height={L.height + 6} role="img" aria-label="집단의 Sankey" data-testid="sankey-svg">
+            <defs><pattern id="skg-h" patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)"><rect width={6} height={6} fill={soft} opacity={0.15} /><line x1={0} y1={0} x2={0} y2={6} stroke={soft} strokeWidth={2} opacity={0.6} /></pattern></defs>
+            {L.links.map((l) => <path key={`${l.from}>${l.to}`} d={l.path} transform={`translate(${L0},0)`} fill="none" stroke={hatched(l.to) ? 'url(#skg-h)' : (sideColor[l.to] ?? soft)} strokeOpacity={hatched(l.to) ? 1 : 0.45} strokeWidth={l.w}
+              data-testid="sankey-band" data-from={l.from} data-to={l.to} data-v={l.value}><title>{`${word(l.from)} → ${word(l.to)} · 롤 ${l.value}`}</title></path>)}
+            {L.nodes.map((nd) => { const x = L0 + nd.x, cy = nd.y + nd.h / 2, k = nd.id.slice(2), can = nd.id.startsWith('k:') && fams.has(k); return (
+              <g key={nd.id} data-testid="sankey-node" data-id={nd.id} data-v={nd.v} style={{ cursor: can ? 'pointer' : undefined }} onClick={() => { if (can) onFam(k); }}>
+                <rect x={x} y={nd.y} width={10} height={nd.h} fill={hatched(nd.id) ? 'url(#skg-h)' : (sideColor[nd.id] ?? ink)} stroke={sideColor[nd.id] ?? soft} />
+                <text x={nd.col === 0 ? x - 6 : x + 14} y={cy + 4} textAnchor={nd.col === 0 ? 'end' : 'start'} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke" fontWeight={nd.col === 0 ? 700 : 400}>
+                  {word(nd.id)} {nd.id.startsWith('ep:') ? `롤 ${d.nodes.find((x) => x.id === nd.id)?.n ?? nd.v}` : nd.v}{can ? ' ▸' : ''}</text>
+              </g>); })}
+          </svg>
+          <div style={{ color: soft, marginTop: 4 }}>빗금 = 아직 읽지 않음 · 판정 못 함 · 판정 없음 · 가를 수 없음 · 유형(▸)을 누르면 그 찾은 것의 한 건 그림 · 함께 나온다 ≠ 때문이다</div>
+        </>); })()}
+    </div>
+  );
+}
+
+export function SankeyTab(p: { f: CauseFamily | null; level: number; n: number; picked: string | null; onPick: (c: CauseCand) => void; onTab: (tab: string) => void;
+  eq: string; model: string; rolls: string[]; exclude: string[]; fams: string[]; onFam: (k: string) => void }) {
+  const [view, setView] = useState<'case' | 'group'>('case');
+  const btn = (v: 'case' | 'group', label: string) => <button type="button" className={`btn sm${view === v ? ' on' : ''}`} aria-pressed={view === v} data-testid={`sankey-view-${v}`} onClick={() => setView(v)}>{label}</button>;
+  return (
+    <div>
+      <div className="row" style={{ gap: 4, marginBottom: 6 }}>{btn('group', '집단')}{btn('case', '한 건')}</div>
+      {view === 'group' ? <GroupSankey eq={p.eq} model={p.model} rolls={p.rolls} exclude={p.exclude} fams={new Set(p.fams)} onFam={(k) => { p.onFam(k); setView('case'); }} />
+        : <CaseSankey f={p.f} level={p.level} n={p.n} picked={p.picked} onPick={p.onPick} onTab={p.onTab} />}
     </div>
   );
 }
