@@ -20,6 +20,10 @@ import pandas as pd
 
 CACHE = "barnorm.parquet"
 MIN_GROUP = 20
+K = 3.0  # (U-140 · 검토 S7-41a §2-1: off the usual = |z| ≥ 3 MADs — the field's numbers, fixed)
+# (a bar's labels: the off indices with the largest |z|, one per family — tilt · its X · Y are one; the zigzags · the envelopes too)
+FAMILY = {"tilt_x_um_per_layer": "tilt_um_per_layer", "tilt_y_um_per_layer": "tilt_um_per_layer", "zigzag_alt_rms_um": "zigzag_um_per_100", "envelope_p99_um": "envelope_rms_um"}
+LABEL_WORDS = {"parity_offset_error_um": "엇갈림 변동"}  # (U-140 ③: the stagger judged against its usual only — the recipe's offset is a value)
 
 # the field survey's indices (docs/v070_review/tools/field_bar_survey.py INDICES — B1): key · words · shown scale
 INDICES: list[tuple[str, str, float]] = [
@@ -123,6 +127,8 @@ class Ctx:
         self.bf = bf.set_index(bf["uid"].astype(str), drop=False)
         self.cols = {k: np.sort(c[k].dropna().to_numpy(dtype=float)) for k, _, _ in INDICES if k in c.columns}
         self.usual = {(r.level, r.equip_id, r.product, r.index): r for r in tab.itertuples(index=False)}
+        # (U-140: the data set's percentiles shown beside — the clean bars' p50 · p90 · p95, counted per data set, never fixed)
+        self.pcts = {k: tuple(float(x) for x in np.percentile(v, (50, 90, 95))) if v.size else (None, None, None) for k, v in self.cols.items()}
 
 
 def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = None, mixed: bool = False) -> dict:
@@ -154,10 +160,28 @@ def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = No
         pct = float((np.searchsorted(col, x, "left") + np.searchsorted(col, x, "right")) / 2 / col.size * 100) if col.size else None
         mad = float(g.mad) if g is not None else None
         z = (x - float(g.median)) / mad if g is not None and mad and mad > 0 else None  # (review S6-2 §2a ①: plain MADs — U-140's k is in MADs)
+        p50, p90, p95 = cx.pcts.get(key, (None, None, None))
         out.append({"key": key, "words": words, "scale": scale, "value": x, "signed": bool(col.size and col[0] < 0),
                     "level": g.level if g is not None else None, "n": int(g.n) if g is not None else 0,
-                    "median": float(g.median) if g is not None else None, "mad": mad, "z_mad": z, "pct": pct})
-    return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "clean": why is None, "why": why, "indices": out}
+                    "median": float(g.median) if g is not None else None, "mad": mad, "z_mad": z, "pct": pct,
+                    "p50": p50, "p90": p90, "p95": p95, "out": bool(z is not None and abs(z) >= K)})
+    return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "k": K, "clean": why is None, "why": why,
+            "indices": out, "labels": labels(out)}
+
+
+def labels(indices: list[dict]) -> list[dict]:
+    """U-140 ②: the bar's largest one or two kinds — the off indices by |z|, one per family, in the words of the table
+    (the stagger as '엇갈림 변동'). None off → [] (the screen says '평소 범위')."""
+    seen, out = set(), []
+    for x in sorted((i for i in indices if i.get("out")), key=lambda i: -abs(i["z_mad"])):
+        fam = FAMILY.get(x["key"], x["key"])
+        if fam in seen:
+            continue
+        seen.add(fam)
+        out.append({"key": x["key"], "words": LABEL_WORDS.get(x["key"], x["words"]), "z_mad": x["z_mad"]})
+        if len(out) == 2:
+            break
+    return out
 
 
 def bars_norm(bf: pd.DataFrame, tab: pd.DataFrame, uids: list[str], mixed: bool = False) -> dict:

@@ -14,8 +14,10 @@ import type { BodyProps } from '../core/windows/kind';
 import { baroTree } from './treeRef';
 import { INDEX_GROUP, inGroup } from './barindexOptions';
 
-type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z_mad: number | null; pct: number | null };
-type Norm = { uid: string; equip_id: string; product: string; min_group: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | 'dummy_mixed' | null; indices: NormIndex[] };
+type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z_mad: number | null; pct: number | null;
+  p50?: number | null; p90?: number | null; p95?: number | null; out?: boolean }; // (U-140: the data set's percentiles · off = |z| ≥ k)
+type Norm = { uid: string; equip_id: string; product: string; min_group: number; k?: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | 'dummy_mixed' | null; indices: NormIndex[];
+  labels?: { key: string; words: string; z_mad: number }[] };
 type Norms = { bars: Norm[]; missing: string[]; min_group: number };
 /** A row's name: the bar and, after its first, its segment (Bar13 · S2 — an NG piece; two rows were both 'Bar13'). */
 const labelOf = (uid: string) => { const p = uid.split('|'); return p[3] ? (p[4] && p[4] !== 'S1' ? `${p[3]} · ${p[4]}` : p[3]) : uid; };
@@ -26,6 +28,10 @@ const fmt = (v: number, d = 3) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(
 const zText = (z: number | null) => (z == null ? '—' : z >= 100 ? '≫ +100' : z <= -100 ? '≪ −100' : `${z > 0 ? '+' : ''}${z.toFixed(1)}`);
 /** The colour of a distance from the usual: below (chart-neg) · above (chart-pos), stronger as it goes — 4 MADs full. */
 const wash = (z: number | null) => (z == null ? undefined : `color-mix(in srgb, var(--${z < 0 ? 'chart-neg' : 'chart-pos'}) ${Math.round(Math.min(1, Math.abs(z) / 4) * 55)}%, transparent)`);
+/** U-140 (검토 S7-41b §2-2): off the usual (|z| ≥ k) — an outline and bold, said in the cell's title. */
+const offStyle = (x: { out?: boolean } | null | undefined) => (x?.out ? { outline: '2px solid var(--text-1, currentColor)', outlineOffset: -2, fontWeight: 700 } : {});
+/** The data set's percentiles of the index (shown beside — counted per data set). */
+const pctWords = (x: NormIndex) => (x.p50 == null ? '' : ` · ${t('baro.bi.pcts', { a: fmt(x.p50 * x.scale), b: fmt((x.p90 ?? NaN) * x.scale), c: fmt((x.p95 ?? NaN) * x.scale) })}`);
 
 export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, placeOf: (el) => { const tr = el.closest('tr[data-key]'); if (!tr) return null; const td = tr.querySelectorAll('td');
@@ -67,8 +73,8 @@ export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
                   <td className={b.uid === uid ? 't-value' : undefined} style={{ whiteSpace: 'nowrap' }}>{names.get(b.uid)}
                     {!b.clean && <span data-testid="barindex-warn" title={t(`baro.bi.unclean.${b.why}`)} style={{ color: 'var(--status-warn)', marginLeft: 4 }}>⚠</span>}</td>
                   {keys.map((k) => { const x = zOf(b, k); return (
-                    <td key={k} data-key={k} data-z={x?.z_mad ?? ''} style={{ textAlign: 'right', background: wash(x?.z_mad ?? null) }}
-                      title={x ? t('baro.bi.cellTip', { v: fmt(x.value * x.scale), p: x.pct == null ? '—' : x.pct.toFixed(0) }) + (x.z_mad != null && Math.abs(x.z_mad) >= 100 ? ` · ${x.z_mad.toFixed(1)} MAD` : '') : undefined}>{zText(x?.z_mad ?? null)}</td>); })}
+                    <td key={k} data-key={k} data-z={x?.z_mad ?? ''} data-out={x?.out ? 1 : 0} style={{ textAlign: 'right', background: wash(x?.z_mad ?? null), ...offStyle(x) }}
+                      title={x ? t('baro.bi.cellTip', { v: fmt(x.value * x.scale), p: x.pct == null ? '—' : x.pct.toFixed(0) }) + (x.z_mad != null && Math.abs(x.z_mad) >= 100 ? ` · ${x.z_mad.toFixed(1)} MAD` : '') + (x.out ? ` · ${t('baro.bi.off')}` : '') + pctWords(x) : undefined}>{zText(x?.z_mad ?? null)}</td>); })}
                 </tr>))}
               <tr className="t-label baro-index-sum" data-testid="barindex-sum">
                 <td>{cleanBars.length === all.bars.length ? t('baro.bi.sum', { n: all.bars.length }) : t('baro.bi.sumClean', { n: cleanBars.length, out: all.bars.length - cleanBars.length })}</td>
@@ -79,6 +85,10 @@ export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
           </table>);
       })()}
       {d && !d.clean && <div className="t-label" data-testid="barindex-unclean" data-why={d.why ?? ''} style={{ color: 'var(--status-warn)', marginBottom: 6 }}>{t(`baro.bi.unclean.${d.why}`)}</div>}
+      {d && ( /* (U-140 ②: the bar's largest one or two kinds against its usual — or '평소 범위') */
+        <div className="t-body" data-testid="barindex-labels" data-n={d.labels?.length ?? 0} style={{ margin: '4px 0 6px', fontWeight: 600 }}>
+          {d.labels?.length ? t('baro.bi.labels', { w: d.labels.map((l) => `${l.words} ${l.z_mad > 0 ? t('baro.bi.more') : t('baro.bi.less')}`).join(' · '), k: d.k ?? 3 }) : t('baro.bi.usualRange', { k: d.k ?? 3 })}
+        </div>)}
       {d && (
         <table className="core-table t-body baro-index-table" data-testid="barindex-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr className="t-label">
@@ -87,17 +97,17 @@ export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
             <th style={{ textAlign: 'left' }}>{t('baro.bi.group')}</th>
           </tr></thead>
           <tbody>{d.indices.filter((x) => inGroup(x.key, g)).map((x) => (
-            <tr key={x.key} data-key={x.key} data-z={x.z_mad ?? ''} data-pct={x.pct ?? ''} data-level={x.level ?? ''}>
+            <tr key={x.key} data-key={x.key} data-z={x.z_mad ?? ''} data-pct={x.pct ?? ''} data-level={x.level ?? ''} data-out={x.out ? 1 : 0}>
               <td>{x.words}</td>
               <td style={{ textAlign: 'right' }} className="t-value">{fmt(x.value * x.scale)}</td>
-              <td style={{ textAlign: 'right', background: wash(x.z_mad) }} title={x.median != null && x.mad != null ? t('baro.bi.usual', { m: fmt(x.median * x.scale), mad: fmt(x.mad * x.scale) }) : undefined}>
-                {zText(x.z_mad)}</td>
-              <td style={{ textAlign: 'right' }}>{x.pct == null ? '—' : `${x.pct.toFixed(0)} %`}</td>
+              <td style={{ textAlign: 'right', background: wash(x.z_mad), ...offStyle(x) }} title={(x.median != null && x.mad != null ? t('baro.bi.usual', { m: fmt(x.median * x.scale), mad: fmt(x.mad * x.scale) }) : '') + (x.out ? ` · ${t('baro.bi.off')}` : '')}>
+                {zText(x.z_mad)}{x.out ? ` ${t('baro.bi.offShort')}` : ''}</td>
+              <td style={{ textAlign: 'right' }} title={pctWords(x).replace(/^ · /, '') || undefined}>{x.pct == null ? '—' : `${x.pct.toFixed(0)} %`}</td>
               <td className="t-label">{groupWords(x)}</td>
             </tr>))}</tbody>
         </table>
       )}
-      {d && <div className="t-label" style={{ marginTop: 6 }} data-testid="barindex-note">{t('baro.bi.note')}</div>}
+      {d && <div className="t-label" style={{ marginTop: 6 }} data-testid="barindex-note">{t('baro.bi.note')} · {t('baro.bi.kNote', { k: d.k ?? 3 })}</div>}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
       {many && <CellSay cell={rAll.cell} start={rAll.start} leave={rAll.leave} />}
     </div>

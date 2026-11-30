@@ -38,6 +38,10 @@ export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
   const q = useMemo<Question | null>(() => (uid && dataset ? { what: 'barconcl', root: dataset, target } : null), [uid, dataset, target]);
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Concl | null;
+  // (U-140 · 검토 S7-41b §2-2: the field criteria first — the bar's largest one or two kinds against its equipment x model's usual)
+  const qn = useMemo<Question | null>(() => (uid && dataset ? { what: 'barnorm', root: dataset, target } : null), [uid, dataset, target]);
+  const rn = useResult(`${win}:u140`, qn, 'sum');
+  const nm = (rn.cell?.data ?? null) as { k?: number; labels?: { key: string; words: string; z_mad: number }[] } | null;
   const sel = (view.get('sel') as Selection | undefined) ?? null;
   // (6단계 설명 사슬 — S6_설명사슬_설계: the chain under the conclusion explains the fragment pressed — the group's, live)
   const { detail } = useBarDetail(resolved, `${win}:bar`);
@@ -69,6 +73,10 @@ export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
   return (
     <div className="baro-concl-body baro-old" data-testid="barconcl-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      {nm && ( /* (U-140: one line, the field's criteria — the engine's sentences below keep their '엔진 기준' tag) */
+        <div className="t-body" data-testid="barconcl-u140" data-n={nm.labels?.length ?? 0} style={{ fontWeight: 600, marginBottom: 6 }}>
+          {nm.labels?.length ? t('baro.bi.labels', { w: nm.labels.map((l) => `${l.words} ${l.z_mad > 0 ? t('baro.bi.more') : t('baro.bi.less')}`).join(' · '), k: nm.k ?? 3 }) : t('baro.bi.usualRange', { k: nm.k ?? 3 })}
+        </div>)}
       {d && (
         <>
           <ul className="t-body" data-testid="barconcl-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>

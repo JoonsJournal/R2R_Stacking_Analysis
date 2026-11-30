@@ -130,3 +130,32 @@ def test_a_data_set_loaded_before_the_dummy_split_says_every_bar_may_carry_dummi
     assert barnorm.bar_norm(bf, tab, "E|M|3")["clean"] is True  # (not mixed: as before)
     many = barnorm.bars_norm(bf, tab, ["E|M|1", "E|M|2"], mixed=True)
     assert [b["why"] for b in many["bars"]] == ["dummy_mixed", "dummy_mixed"]
+
+
+def test_u140_off_by_k3_the_percentiles_and_the_labels():
+    """검토 S7-41a §2-1 · S7-41b: off = |z| ≥ 3 · p50 · p90 · p95 of the data set's clean bars · the labels = the off indices
+    with the largest |z|, one per family (tilt X is tilt's), the stagger as '엇갈림 변동' · none off → no label."""
+    bf = frame()
+    bf["parity_offset_error_um"] = 180.0 + np.random.default_rng(1).normal(0, 2, len(bf))
+    far = bf.index[bf.uid == "E1|M1|5"][0]
+    bf.loc[far, "tilt_x_um_per_layer"] = 40.0   # (far out: tilt X)
+    bf.loc[far, "parity_offset_error_um"] = 260.0  # (the stagger far out of its usual — not of the recipe)
+    tab = barnorm.table(bf)
+    one = barnorm.bar_norm(bf, tab, "E1|M1|5")
+    by = {i["key"]: i for i in one["indices"]}
+    assert one["k"] == 3.0 and by["tilt_x_um_per_layer"]["out"] and by["parity_offset_error_um"]["out"] and not by["bow_um"]["out"]
+    allc = barnorm.clean(bf)["bow_um"].to_numpy()
+    assert np.allclose([by["bow_um"]["p50"], by["bow_um"]["p90"], by["bow_um"]["p95"]], np.percentile(np.sort(allc), (50, 90, 95)))
+    assert [x["words"] for x in one["labels"]][:2] and len(one["labels"]) <= 2
+    assert {x["key"] for x in one["labels"]} == {"tilt_x_um_per_layer", "parity_offset_error_um"}
+    assert next(x for x in one["labels"] if x["key"] == "parity_offset_error_um")["words"] == "엇갈림 변동"
+    calm = barnorm.bar_norm(bf, tab, "E2|M1|3")
+    assert calm["labels"] == [] or all(abs(x["z_mad"]) >= 3 for x in calm["labels"])
+
+
+def test_one_label_per_family():
+    ind = [{"key": "tilt_um_per_layer", "words": "기울기", "z_mad": 5.0, "out": True},
+           {"key": "tilt_x_um_per_layer", "words": "기울기 X", "z_mad": -9.0, "out": True},
+           {"key": "bow_um", "words": "휨", "z_mad": 4.0, "out": True},
+           {"key": "twist_um_per_100", "words": "비틀림", "z_mad": 2.0, "out": False}]
+    assert [x["key"] for x in barnorm.labels(ind)] == ["tilt_x_um_per_layer", "bow_um"]
