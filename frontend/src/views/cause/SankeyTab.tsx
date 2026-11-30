@@ -107,7 +107,9 @@ function GroupSankey({ eq, model, rolls, exclude, onFam, fams }: { eq: string; m
         <div data-testid="sankey-group-short" style={{ padding: 14, border: `1px dashed ${soft}`, background: `repeating-linear-gradient(45deg, color-mix(in srgb, ${soft} 18%, transparent) 0 3px, transparent 3px 9px)` }}>
           <b>판단 불가 — 읽은 롤 {d.n_read}개(5개부터)</b> · 기간을 넓히세요 · 이 설비 × 모델의 롤 {d.n_rolls}개{d.n_rolls > d.n_read ? ` 가운데 ${d.n_rolls - d.n_read}개는 아직 읽지 않음` : ''}</div>
       ) : (() => {
-        const H = Math.max(180, Math.min(380, 26 * d.nodes.filter((x) => x.col === 1).length + 60)), L0 = 170, R0 = 190;
+        // (S7-50 §2: as tall as its busiest column — one band is a short strip, not a 180 px block · the counts in a larger type)
+        const most = [0, 1, 2].reduce((m, c) => Math.max(m, d.nodes.filter((x) => x.col === c).length), 1);
+        const H = Math.max(56, Math.min(380, 34 * most + 20)), L0 = 170, R0 = 190;
         const L = layout(d.nodes, d.links, { width: Math.max(240, w - L0 - R0), height: H, nodeW: 10, gap: 10, minPx: 2 });
         const word = (id: string) => (id.startsWith('ep:') ? `${eq} · ${model}` : d.words[id] ?? id);
         return (<>
@@ -120,7 +122,7 @@ function GroupSankey({ eq, model, rolls, exclude, onFam, fams }: { eq: string; m
               <g key={nd.id} data-testid="sankey-node" data-id={nd.id} data-v={nd.v} style={{ cursor: can ? 'pointer' : undefined }} onClick={() => { if (can) onFam(k); }}>
                 <rect x={x} y={nd.y} width={10} height={nd.h} fill={hatched(nd.id) ? 'url(#skg-h)' : (sideColor[nd.id] ?? ink)} stroke={sideColor[nd.id] ?? soft} />
                 <text x={nd.col === 0 ? x - 6 : x + 14} y={cy + 4} textAnchor={nd.col === 0 ? 'end' : 'start'} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke" fontWeight={nd.col === 0 ? 700 : 400}>
-                  {word(nd.id)} {nd.id.startsWith('ep:') ? `롤 ${d.nodes.find((x) => x.id === nd.id)?.n ?? nd.v}` : nd.v}{can ? ' ▸' : ''}</text>
+                  {word(nd.id)} <tspan fontSize={14} fontWeight={700} data-testid="sankey-count">{nd.id.startsWith('ep:') ? `롤 ${d.nodes.find((x) => x.id === nd.id)?.n ?? nd.v}` : nd.v}</tspan>{can ? ' ▸' : ''}</text>
               </g>); })}
           </svg>
           <div style={{ color: soft, marginTop: 4 }}>빗금 = 아직 읽지 않음 · 판정 못 함 · 판정 없음 · 가를 수 없음 · 유형(▸)을 누르면 그 찾은 것의 한 건 그림 · 함께 나온다 ≠ 때문이다</div>
