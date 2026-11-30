@@ -113,7 +113,7 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     // ⑤b 걸음 5: map B's split — its answer came (data-split) and the head says what can be told apart, or why nothing
     await p.waitForFunction(() => !!document.querySelector('[data-testid=eqgrid-body]')?.getAttribute('data-split'), null, { timeout: 30000 }).catch(() => {});
     const sp = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-split').catch(() => ''), headB = await p.locator('.core-win').nth(1).innerText().catch(() => '');
-    check(`⑤b 현상 지도 B's split (${sp}) — the head says it: "${(headB.match(/가를 수[^\n]*/) ?? [''])[0].slice(0, 60)}"`, !!sp && /가를 수 (있는 설비 \d+ \/ \d+|없음)/.test(headB), { sp, headB: headB.slice(0, 200) });
+    check(`⑤b 현상 지도 B's split (${sp}) — the head says it: "${(headB.match(/가를 수[^\n]*/) ?? [''])[0].slice(0, 60)}"`, !!sp && /가를 수 (있는 설비 \d+ \/ \d+|없습니다)/.test(headB), { sp, headB: headB.slice(0, 200) });
     // ⑦ the hint on Windows (the platform's key name)
     { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
       await w.addInitScript(() => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'Windows', brands: [], mobile: false }) }); /* (lib/interaction isMac reads userAgentData first) */ Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0' }); });

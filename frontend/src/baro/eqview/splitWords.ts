@@ -44,3 +44,13 @@ export function canCount(s: Split): { eq: [number, number]; model: [number, numb
 export function canKeep(s: Split): { rows: Set<string>; cols: Set<string> } {
   return { rows: new Set(Object.keys(s.rows).filter((k) => s.rows[k].word !== 'cannot')), cols: new Set(Object.keys(s.cols).filter((k) => s.cols[k].word !== 'cannot')) };
 }
+
+/** The split's head line (검토 S7-40a §2): nothing told apart → why (the equipment and the models overlap) and what helps
+ *  (a longer period — about two weeks); under 5 % of the equipment told apart → the counts with the same words; else the
+ *  counts. 5 % is a display choice. */
+export function splitLine(split: Pick<Split, 'groups'> | null | undefined, cc: { eq: [number, number]; model: [number, number] } | null): string | null {
+  if (!split || !cc) return null;
+  if (split.groups === 0 || cc.eq[0] === 0) return t('baro.split.none');
+  const sl = { a: cc.eq[0], b: cc.eq[1], c: cc.model[0], d: cc.model[1] };
+  return cc.eq[0] * 20 < cc.eq[1] ? t('baro.split.few', sl) : t('baro.split.line', sl);
+}

@@ -16,7 +16,7 @@ import { ink } from '../lib/theme';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion, qualityQuestion } from './eqview/question';
 import { CellCard } from './eqview/CellCard';
-import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split } from './eqview/splitWords';
+import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split, splitLine } from './eqview/splitWords';
 import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
@@ -92,7 +92,7 @@ export function makeGridBody(initial: string) {
     const name = colourName(colour);
     const models = fence.only?.model?.length ? t('baro.eqgrid.line.models', { n: fence.only.model.length }) : null; // (S7-31 ②: the targets are equipment — the model filter said here)
     const cc = split ? canCount(split) : null; // (U-125: what the split can tell apart — or why nothing)
-    const can = !cc ? null : split!.groups === 0 ? t('baro.split.none') : t('baro.split.line', { a: cc.eq[0], b: cc.eq[1], c: cc.model[0], d: cc.model[1] });
+    const can = splitLine(split, cc); // (검토 S7-40a §2: near nothing told apart — why, and that a longer period helps)
     useEffect(() => { report?.({ line: [name, shown ?? whole, models, can, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, shown, models, can, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
     const [selR, setSelR] = useState<string[]>([]);
     const [selC, setSelC] = useState<string[]>([]);
