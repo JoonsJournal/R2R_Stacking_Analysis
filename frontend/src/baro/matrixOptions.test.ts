@@ -22,7 +22,7 @@ describe('the roll matrix — steps 1 ~ 3', () => {
     expect(MATRIX_OPTIONS).toContain(METRIC);
     expect([COL.scope, COL.initial, COL.values?.map((x) => x.id)]).toEqual(['group', 'bar', ['bar', 'cum', 'norm', 'time']]); // (+ 경과 시간 — S5-21b)
     const by = Object.fromEntries(MATRIX_OPTIONS.map((o) => [o.key, o.scope]));
-    expect(by).toEqual({ metric: 'group', col: 'group', overlay: 'window', cell: 'app', range: 'app', dim: 'kind', sort: 'window', group: 'window', onlySel: 'window' }); // (group — 3-나 걸음 3)
+    expect(by).toEqual({ metric: 'group', col: 'group', overlay: 'window', markPh: 'window', cell: 'app', range: 'app', dim: 'kind', sort: 'window', group: 'window', onlySel: 'window' }); // (group — 3-나 걸음 3 · markPh — 7단계 차례 7 걸음 2)
     for (const o of MATRIX_OPTIONS) { expect(t(o.term)).not.toBe(o.term); for (const x of o.values ?? []) expect(t(x.term)).not.toBe(x.term); }
   });
 });

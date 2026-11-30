@@ -6,6 +6,7 @@
 // view, kept per target), the legend (the detail pane), the stop rule and the edit mode (the old frame until stage 8 — U-128).
 import type { OptionDef } from '../core/windows/kind';
 import { COL, METRIC } from './cardsOptions';
+import { PH_B } from './eqgridOptions';
 
 const T = (key: string) => `baro.opt.matrix.${key}`;
 const v = (key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.matrix.${key}.${id}` }));
@@ -14,7 +15,9 @@ export { COL }; // (the columns — the group's: kept with the index in cardsOpt
 
 export const MATRIX_OPTIONS: OptionDef[] = [
   METRIC, COL,
-  { key: 'overlay', term: T('overlay'), scope: 'window', type: 'pick', toolsOne: true, values: v('overlay', ['none', 'factor']), initial: 'factor', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'overlay', term: T('overlay'), scope: 'window', type: 'pick', toolsOne: true, values: v('overlay', ['none', 'factor', 'ph']), initial: 'factor', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  // (7단계 차례 7 걸음 2 · R6: 겹치기 '현상' — which one (the timeline's values · words); the cells' colours stay as they are)
+  { key: 'markPh', term: T('markPh'), scope: 'window', type: 'pick', values: PH_B.map((id) => ({ id, term: `baro.eqmap.ph.${id}` })), initial: 'settle', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'cell', term: T('cell'), scope: 'app', type: 'pick', values: v('cell', ['final', 'band']), initial: 'final', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'range', term: T('range'), scope: 'app', type: 'pick', values: v('range', ['auto', 'fixed', 'all']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'dim', term: T('dim'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },

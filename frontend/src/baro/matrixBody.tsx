@@ -11,6 +11,8 @@ import { CellSay, onTopCount } from '../core/frame';
 import { t } from '../core/terms';
 import { color, theme } from '../core/style/theme';
 import { useResult, type Question } from '../core/results';
+import { marksQuestion, type RollMarks } from './eqview/timelineMarks';
+import { PH_B } from './eqgridOptions';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import type { Pointer } from '../lib/link';
@@ -76,6 +78,17 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
   const period = periodOf(fence);
   const q = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col, ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, metric, col, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = useResult(band ? `${win}~${band.model.id}` : win, q, 'sum'); // (a band: its own question — 3-나)
+  // (7단계 차례 7 걸음 2 · R6 — 겹치기 '현상': the phenomenon's roll marks (the timeline's question · the map's rule) — a ● at a
+  //  row's head where it came out · 'k / n' (or 'a / b' while the labels are read) on the head's notes; none seen: no mark)
+  const ph = opt.overlay === 'ph' ? (PH_B.includes(String(opt.markPh)) ? String(opt.markPh) : 'settle') : null;
+  const [eq0, prod0] = model ? model.id.split('|') : ['', ''];
+  const mq = useMemo(() => (model && ph ? marksQuestion(model.root, `${target}|${ph}`, fence, [eq0], ph) : null), [target, ph, fence, eq0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mr = useResult(`${band ? `${win}~${band.model.id}` : win}~marks`, mq, 'sum');
+  const rm = ph ? ((mr.cell?.data ?? null) as RollMarks | null) : null;
+  const rowMarks = useMemo(() => (rm ? Object.fromEntries(rm.rolls.filter((x) => x.eq === eq0 && x.product === prod0).map((x) => [x.roll, x.state])) : undefined), [rm, eq0, prod0]);
+  const markLine = useMemo(() => { if (!ph || !rowMarks) return null; const v = Object.values(rowMarks), read = v.filter((s) => s !== 'pending').length;
+    return read < v.length ? t('baro.matrix.ph.reading', { ph: t(`baro.eqmap.ph.${ph}`), a: read, b: v.length })
+      : t('baro.matrix.ph.line', { ph: t(`baro.eqmap.ph.${ph}`), k: v.filter((s) => s === 'hit').length, n: v.filter((s) => s === 'hit' || s === 'none').length }); }, [ph, rowMarks]);
   const m = (r.cell?.data ?? null) as RollMatrix | null;
   const own = useMemo(() => (m ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range]);
   const scale = band?.scale ?? own; // (3-나: the bands' one scale)
@@ -116,7 +129,7 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
     ...(period ? { 'matrix.periodClear': () => { setFence(withPeriod(fence, null)); }, 'period.clear': () => { setFence(withPeriod(fence, null)); } } : {}) };
   // (review S5-4 ④: the period on the head · × lets it go)
   const pLine = periodLine(period);
-  useEffect(() => { if (!band) report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!band) report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null, notes: markLine ? [{ id: 'ph', text: markLine }] : [] }); }, [pLine, markLine]); // eslint-disable-line react-hooks/exhaustive-deps
   useWindowHandlers(band ? `${win}~${band.model.id}` : win, handlers); // (a band: the window's handlers are the bands' — MatrixBody)
   // (걸음 4: ↑ ↓ coming from the band above · below — the cell at the same column of this band's first · last row)
   const enterR = useRef((dir: 1 | -1, x: number) => { void dir; void x; });
@@ -154,7 +167,7 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
           {!band && <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
             onChange={(f, t) => setFence(withPeriod(fence, f || t ? { from: f, to: t } : null))} />}
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
-            cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={band ? band.maxH : h} selUid={selUid}
+            cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} rowMarks={rowMarks} maxH={band ? band.maxH : h} selUid={selUid}
             axisMax={band?.axisMax} rowPx={band?.rowPx} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
             onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onCell={(i, k) => { if (model) pick(barAt(m, i), { ctrl: k?.ctrl, shift: k?.shift }); }}

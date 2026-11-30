@@ -70,7 +70,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false, rowPx }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, rowMarks, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false, rowPx }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -109,6 +109,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
   causeOverlay?: boolean; // H8 원인 겹치기: a B-or-worse cell gets its main factor group's colour as an underline
+  /** 7단계 차례 7 걸음 2 (a 2판 window — R6): a phenomenon's state per roll id — a ● at the head of a row where it came out (the
+   *  old frame: none — nothing drawn, the head as it was). */
+  rowMarks?: Record<string, string>;
   selUid?: string | null; // S3: the bar seen on ④ — outlined (and brought into view once)
 }) {
   // (걸음 12: a 2판 window's colours · fonts by name — none given: rc8's, exactly)
@@ -356,10 +359,12 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         hctx.fillStyle = on ? rawP('#174A97') : inkP('#1C1F24');
         hctx.font = fontP(`${on ? 'bold ' : ''}${CODE_FONT}`);
         if (hctx.measureText(text).width > HW - COUNT_W - 4) fits = false;
+        const MK = rowMarks ? 10 : 0; // (R6: the mark's room — only when marks are drawn)
         hctx.save();
-        hctx.beginPath(); hctx.rect(0, top, HW - COUNT_W - 2, ky); hctx.clip();
+        hctx.beginPath(); hctx.rect(0, top, HW - COUNT_W - 2 - MK, ky); hctx.clip();
         hctx.fillText(text, 0, y1);
         hctx.restore();
+        if (rowMarks?.[row.roll_id] === 'hit') { hctx.fillStyle = rawP('#C2410C'); hctx.beginPath(); hctx.arc(HW - COUNT_W - 6, y1 - 3.5, 3.5, 0, Math.PI * 2); hctx.fill(); }
         hctx.fillStyle = inkP('#5B6470');
         if (two) {
           hctx.font = fontP('9px system-ui');
@@ -369,7 +374,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         hctx.textAlign = 'right';
         hctx.fillText(String(row.n_valid) + (row.n_ng ? `+${row.n_ng}` : ''), HW - 2, y1);
       }
-      if (head.current) head.current.dataset.fit = fits ? '1' : '0';
+      if (head.current) { head.current.dataset.fit = fits ? '1' : '0'; if (rowMarks) head.current.dataset.marks = String(order.filter((r) => rowMarks[m.rows[r].roll_id] === 'hit').length); }
       if (ky < 10) {
         for (let d = d0; d <= d1; d++) {
           if (!selSet.has(m.rows[order[d]].roll_id)) continue;
@@ -540,7 +545,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       }
     }
     if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); main.current.dataset.dummyMarks = String(dummyMarks); }
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, selUid, idx]);
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, rowMarks, selUid, idx]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);
