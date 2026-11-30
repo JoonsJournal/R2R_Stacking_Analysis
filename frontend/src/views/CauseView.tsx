@@ -88,7 +88,7 @@ export default function CauseView() {
   const kept = (k: string) => { const v = host?.keep?.get(k); return typeof v === 'string' && v ? v : null; };
   const [famKey, setFamKey] = useState<string | null>(() => kept('fam') ?? sp.get('focus'));
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
-  const [tab, setTab] = useState<string>(() => kept('tab') ?? (inWindow ? 'evidence' : 'eq_roll')); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
+  const [tab, setTab] = useState<string>(() => { const k = kept('tab'); return k && !(k === 'fishbone' && !host?.unfinished) ? k : inWindow ? 'evidence' : 'eq_roll'; }); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
   const [stair, setStair] = useState<CauseCand | null>(null);
   const [candOpen, setCandOpen] = useState(false);
   const stairWant = useRef<string | null>(kept('cand'));
@@ -153,7 +153,7 @@ export default function CauseView() {
               const stairs = stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />;
               const tabs = (<>
                 <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
-                  {(inWindow ? [['evidence', '증거의 표'] as const, ['fishbone', '어골도'] as const, ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
+                  {(inWindow ? [['evidence', '증거의 표'] as const, ...(host?.unfinished ? [['fishbone', '어골도'] as const] : []), ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
                 </div>
                 <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : <TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
               </>);

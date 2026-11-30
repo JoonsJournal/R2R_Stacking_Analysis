@@ -13,6 +13,7 @@ import { currentDataset, setApiDataset } from '../api';
 import CauseView from '../views/CauseView';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
+import { unfinishedOf } from './ribbon';
 import './oldParts.css';
 
 /** The window's target → rc8's address (equipment · the rolls marked, in the target's order). */
@@ -35,7 +36,8 @@ export function CauseBody({ resolved, tip, opt, setOpt }: BodyProps) {
   const setR = useRef(setOpt); setR.current = setOpt;
   // (1b: the family · tab · candidate chosen kept as the window's values — hidden options, reset on another target)
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true,
-    keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } } }), []);
+    keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } },
+    unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);
   const settings = useOldSettings();
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!e) return null; // (the frame says what to pick)
