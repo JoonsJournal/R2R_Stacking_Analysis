@@ -17,6 +17,7 @@ import { fmt } from '../../lib/format';
 import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
 import { CompareGrid } from './CompareGrid';
+import { useWinHost } from '../../lib/winStore';
 
 type Ok = Extract<CompareResult, { available: true }>;
 const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
@@ -117,17 +118,18 @@ function Funnel({ r, sel, onPick, cut }: { r: Ok; sel: string | null; onPick: (e
   );
 }
 
-function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: () => void }) {
+export function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: () => void }) { // (7단계 차례 3 걸음 4: also the 설비 요약 window's body)
   const [d, err, , retry] = useAsync(() => api.compareEquip(eq, cut), [eq, cut]);
   const nav = useAppNav();
-  useEffect(() => { visit('equip', `② ${eq} 진단`, `/equipment?view=compare`); }, [eq]); // S4
+  const inWindow = !!useWinHost(); // (7단계 차례 3 걸음 4: in the 설비 요약 window its head · ✕ · ③ are the window's)
+  useEffect(() => { if (!inWindow) visit('equip', `② ${eq} 진단`, `/equipment?view=compare`); }, [eq]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="panel cmp-diag" data-testid="cmp-diag" data-equip={eq}>
-      <div className="row">
+      {!inWindow && <div className="row">
         <span className="panel-title">설비 진단 — {eq}</span>
         <button type="button" className="btn sm primary" style={{ marginLeft: 'auto' }} data-testid="cmp-to-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}?tab=margin`)}>③ 에서 이 설비 보기 (마진·Grade)</button>
         <button type="button" className="btn sm" aria-label="진단 닫기" onClick={onClose}>✕</button>
-      </div>
+      </div>}
       {!d ? <LoadState err={err} onRetry={retry} compact /> : !d.available ? <div className="small muted">{d.note}</div> : (
         <>
           {d.fragments ? <FragmentLine frags={d.fragments} testid="cmp-diag-conclusion" onLink={(l) => {

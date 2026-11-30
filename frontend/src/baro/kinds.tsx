@@ -14,6 +14,7 @@ import { EqmapBody } from './eqmapBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
+import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -314,5 +315,14 @@ export const KINDS = defineKinds([
     min: { w: 640, h: 360 },
     done: true, // (차례 3 걸음 2 — 검토 S7-36 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+  },
+  // 7단계 차례 3 걸음 4 (S7_차례3_걸음4_걸음0_설비요약): 설비 요약 — rc8's ② 설비 진단 in a window, one equipment at a time
+  // (paged); a roll · model picked reads up to its equipment. Not done yet — a build given out: the old ② 설비 비교.
+  {
+    id: 'eqsummary', term: 'baro.kind.eqsummary', one: 'baro.kind.eqsummary.one', icon: 'info',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
+    options: EQSUMMARY_OPTIONS, Body: EqsummaryBody, min: { w: 360, h: 320 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
 ]);
