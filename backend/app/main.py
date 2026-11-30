@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -1965,16 +1966,18 @@ def _job(job_id: str) -> jobmod.Job:
 
 
 @app.get("/load/{job_id}")
-def load_status(job_id: str):
-    return _job(job_id).snapshot()
+async def load_status(job_id: str, since: int = 0):
+    """The job's snapshot (logs after `since`) — the load window asks this when its event stream is cut (S7-31a: the
+    window closed the stream on one error and never heard of the job again). async: never waits for a pool thread."""
+    return _job(job_id).snapshot(since=max(0, since))
 
 
 @app.get("/load/{job_id}/events")
-async def load_events(job_id: str, request: Request):
+async def load_events(job_id: str, request: Request, since: int = 0):
     job = _job(job_id)
 
     async def gen():
-        sent = 0
+        sent = max(0, since)  # (S7-31a: a stream opened again goes on from the logs the window has)
         while True:
             snap = job.snapshot(since=sent)
             sent = snap["log_count"]
@@ -1988,10 +1991,19 @@ async def load_events(job_id: str, request: Request):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+_CANCEL_POOL = ThreadPoolExecutor(4, thread_name_prefix="load-cancel")  # (S7-31a — its own threads)
+
+
 @app.post("/load/{job_id}/cancel")
-def load_cancel(job_id: str):
+async def load_cancel(job_id: str):  # (S7-31a ②: the cancel never queues behind the pool's threads — the DB-bound sync paths hold them)
     job = _job(job_id)
-    refused = jobmod.jobs.cancel(job)  # E4: running SQL is stopped at once, the job ends within ABANDON_S
+    # E4: running SQL is stopped at once, the job ends within ABANDON_S. On its own small pool, answered within 2 s
+    # whatever the driver does (an interrupt on a DB that does not answer may wait — the flag is set first, it goes on)
+    fut = asyncio.get_running_loop().run_in_executor(_CANCEL_POOL, jobmod.jobs.cancel, job)
+    try:
+        refused = await asyncio.wait_for(asyncio.shield(fut), 2.0)
+    except asyncio.TimeoutError:
+        refused = None
     return {"job_id": job_id, "status": job.status, **({"not_cancellable": refused, "stage": job.stage} if refused else {})}  # F10 (가)
 
 

@@ -32,7 +32,8 @@ test('the click shows 취소 중… at once and locks the button', async ({ page
   await expect(btn).toBeEnabled();
   const t0 = Date.now();
   await btn.click();
-  await expect(page.getByTestId('cancelling')).toContainText(/^취소 중…\(경과 \d+초\) — DB 조회를 멈추는 중$/);
+  // (S7-31a ③: before the server has it, the window says it is sending — not a stage word the server never said)
+  await expect(page.getByTestId('cancelling')).toContainText(/^취소 요청 보내는 중…\(경과 \d+초\)$/);
   expect(Date.now() - t0).toBeLessThan(400); // the click itself, not the server's answer (held 1.5 s here)
   await expect(btn).toBeDisabled();
   await btn.click({ force: true });
@@ -95,4 +96,41 @@ test('E5a: the summary of a finished load counts the waits', async ({ page }) =>
   await startFake(page, [snap('cancelled', { summary: { cancelled: true, waits: { n: 2, total_s: 31, main: 'DB 처리 중' } },
     cancel: { elapsed_s: 0.1, waiting_for: null, cancel_s: 0.1, forced: false } })]);
   await expect(page.getByTestId('wait-summary')).toHaveText('대기 2회 · 총 31초 · 주된 원인 DB 처리 중');
+});
+
+// S7-31a (현장 rc3): the event stream cut once — rc3 closed it for good and showed '취소 중…' for ever while the server had
+// cancelled in a second. Now (a) the stream is opened again and says what the job is now, (b) while it does not come back
+// the job is asked (GET /load/{id}) — either way '취소됨' within 3 s.
+for (const way of ['the stream comes back', 'the stream stays down']) {
+  test(`S7-31a: the stream cut, ${way} — 취소됨 within 3 s`, async ({ page }) => {
+    let cancelled = false, streams = 0;
+    const now = () => (cancelled ? snap('cancelled', { cancel: { elapsed_s: 0.4, waiting_for: null, cancel_s: 0.4, forced: false } }) : snap('running'));
+    await page.route('**/api/load', (r) => r.fulfill({ json: { job_id: 'fake' } }));
+    await page.route(/\/api\/load\/fake\/events/, (r) => { streams++;
+      if (streams > 1 && way === 'the stream stays down') return r.abort('connectionrefused');
+      return r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(now())}\n\n` }); }); // (one snapshot, then the stream ends — cut)
+    await page.route('**/api/load/fake/cancel', (r) => { cancelled = true; return r.fulfill({ json: { status: 'cancelling' } }); });
+    await page.route(/\/api\/load\/fake\?since=/, (r) => r.fulfill({ json: now() }));
+    await page.goto('/data');
+    await page.getByTestId('file-load').locator('summary').click();
+    await page.locator('input[type=file]').first().setInputFiles({ name: 'EQ01_BAR0001.csv', mimeType: 'text/csv', buffer: Buffer.from('x') });
+    await page.getByRole('button', { name: '로드 시작' }).click();
+    await page.waitForTimeout(2500); // (cut: the stream has ended — and, the second way, cannot come back)
+    const t0 = Date.now();
+    await page.getByTestId('load-cancel').click();
+    await expect(page.getByTestId('cancelled-note')).toBeVisible({ timeout: 3000 });
+    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(streams).toBeGreaterThan(1); // (it tried to open the stream again — rc3 never did)
+  });
+}
+
+test('S7-31a: no answer to the cancel for 5 s — said so, with [다시 보내기]', async ({ page }) => {
+  let asked = 0;
+  await page.route('**/api/load/fake/cancel', async (r) => { asked++; if (asked === 1) { await new Promise((ok) => setTimeout(ok, 60_000)); } await r.fulfill({ json: { status: 'cancelling' } }).catch(() => {}); });
+  await startFake(page, [snap('running')]);
+  await page.getByTestId('load-cancel').click();
+  await expect(page.getByTestId('cancelling')).toContainText('취소 요청 보내는 중');
+  await expect(page.getByTestId('cancelling')).toContainText(/서버가 답하지 않습니다\(경과 [5-9]초\)/, { timeout: 8000 });
+  await page.getByTestId('cancel-resend').click();
+  await expect.poll(() => asked).toBe(2);
 });

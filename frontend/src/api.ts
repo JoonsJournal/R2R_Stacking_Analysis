@@ -1001,7 +1001,8 @@ export const api = {
     const r = await request('POST', '/load', { body: fd }, null);
     return r.json() as Promise<{ job_id: string; n_files: number }>;
   },
-  loadEvents: (job: string) => new EventSource(`${BASE}/load/${job}/events`),
+  loadEvents: (job: string, since = 0) => new EventSource(`${BASE}/load/${job}/events${since ? `?since=${since}` : ''}`), // (S7-31a: opened again from the logs the window has)
+  loadSnap: (job: string, since = 0) => send<JobSnapshot>('GET', `/load/${job}?since=${since}`), // (S7-31a: asked while the stream is cut)
   /** U-130 적층 시간 (5단계 차례 7): the rolls' bars — cycle · pauses · late layers ([layer, s, ×, pause]). */
   stacktime: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[] }) =>
     get<StackTime>(`/equipments/${encodeURIComponent(eq)}/stacktime${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
