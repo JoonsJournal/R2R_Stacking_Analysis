@@ -1526,11 +1526,16 @@ def eqview_control(eq: str, metric: str = "le_c"):
     tl = agg.timeline(metric, detail="roll", eqs=[eq])
     rows = next((e for e in tl["equipments"] if e["equip_id"] == eq), None)
     unit = _control_unit(metric)
-    return {"eq": eq, "metric": metric, "unit": unit, **control.chart(_control_rolls(rows), bounded=unit == "%")}
+    return {"eq": eq, "metric": metric, "unit": unit, **control.chart(_control_rolls(rows), bounded=unit == "%", nonneg=metric in _NONNEG)}
 
 
 def _control_rolls(row: dict | None) -> list[dict]:
     return [{"roll": r["roll_id"], "product": r["product"], "t0": r["start"], "t1": r.get("end"), "v": r["mean"]} for r in (row or {}).get("rolls", [])]
+
+
+# (the indices that cannot be below 0 — D2 6: Tilt ‖g‖ · Bow ‖h‖ · Zigzag (with its own direction) · the periodic amplitude ·
+#  Envelope RMS · BSI (Σ |f|) · Placement (a norm). Overlap loss: [확인필요] — not cut until the spec says it cannot be negative)
+_NONNEG = {"Tilt", "Bow", "Zigzag", "Periodicity", "Envelope", "BSI", "Placement"}
 
 
 def _control_unit(metric: str) -> str:
@@ -1550,7 +1555,7 @@ def eqview_changes(metric: str = "le_c", eqs: str = ""):
     def make():
         out = {}
         for row in agg.timeline(metric, detail="roll", eqs=want)["equipments"]:
-            c = control.chart(_control_rolls(row), bounded=unit == "%")
+            c = control.chart(_control_rolls(row), bounded=unit == "%", nonneg=metric in _NONNEG)
             if not c["few"] and c["change"]:
                 out[row["equip_id"]] = {k: c["change"][k] for k in ("t0", "roll", "before", "after", "size")}
         return {"metric": metric, "unit": unit, "changes": out}

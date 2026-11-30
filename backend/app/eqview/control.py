@@ -16,8 +16,10 @@ D2 = 1.128     # (the moving range of two: E|x1 − x2| = 1.128 σ)
 LAMBDA = 0.2   # (EWMA weight)
 
 
-def chart(rolls: list[dict], bounded: bool = False) -> dict:
-    """rolls: [{roll, product, t0, v}] (any order; v may be None) → the chart. bounded: a share in % (limits cut to 0 ~ 100)."""
+def chart(rolls: list[dict], bounded: bool = False, nonneg: bool = False) -> dict:
+    """rolls: [{roll, product, t0, v}] (any order; v may be None) → the chart. bounded: a share in % (limits cut to 0 ~ 100).
+    nonneg: an index that cannot be below 0 (a norm · an amplitude · an RMS — D2 6) — the lower limits cut at 0 (G7 앞의 작은 것:
+    a lower limit below 0 says nothing a roll could reach)."""
     pts = sorted((r for r in rolls if r.get("t0")), key=lambda r: r["t0"])
     pts = [r for r in pts if r.get("v") is not None and math.isfinite(r["v"])]
     n = len(pts)
@@ -33,6 +35,8 @@ def chart(rolls: list[dict], bounded: bool = False) -> dict:
     ucl, lcl = centre + 3 * sigma, centre - 3 * sigma
     if bounded:
         ucl, lcl = min(100.0, ucl), max(0.0, lcl)
+    elif nonneg:
+        lcl = max(0.0, lcl)
     z = np.empty(n)
     acc = centre
     for i, v in enumerate(y):
@@ -41,6 +45,6 @@ def chart(rolls: list[dict], bounded: bool = False) -> dict:
     w = 3 * sigma * math.sqrt(LAMBDA / (2 - LAMBDA))
     cp = change_point(y, 4, 3.0)
     return {**out, "few": False, "base_n": nb, "centre": centre, "sigma": sigma, "ucl": ucl, "lcl": lcl,
-            "ewma": [float(v) for v in z], "ewma_ucl": centre + w, "ewma_lcl": centre - w,
+            "ewma": [float(v) for v in z], "ewma_ucl": centre + w, "ewma_lcl": max(0.0, centre - w) if (bounded or nonneg) else centre - w,
             "out": [i for i, v in enumerate(y) if v > ucl or v < lcl],
             "change": None if cp is None else {**cp, "roll": out["points"][cp["at"]]["roll"], "t0": out["points"][cp["at"]]["t0"]}}

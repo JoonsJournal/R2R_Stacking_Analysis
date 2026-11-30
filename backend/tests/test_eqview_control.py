@@ -39,3 +39,11 @@ def test_a_share_is_cut_to_0_100_and_a_flat_line_has_no_change():
     assert c["lcl"] >= 0.0 and c["ucl"] <= 100.0
     flat = control.chart(rolls([5.0] * 10))
     assert flat["change"] is None and flat["sigma"] == 0.0 and flat["out"] == []
+
+
+def test_an_index_that_cannot_be_below_zero_has_no_limit_below_zero():
+    """G7 앞의 작은 것: a non-negative index (a norm · an RMS) — the lower limits cut at 0; a signed one as it was."""
+    from app.eqview.control import chart
+    rolls = [{"roll": f"r{i}", "product": "M", "t0": f"2026-11-{i + 1:02d}", "v": v} for i, v in enumerate([0.2, 1.5, 0.1, 1.8, 0.3, 1.6, 0.2, 1.7, 0.4, 1.5])]
+    a, b = chart(rolls, nonneg=True), chart(rolls)
+    assert b["lcl"] < 0 and a["lcl"] == 0.0 and a["ucl"] == b["ucl"] and a["ewma_lcl"] >= 0.0 and b["ewma_lcl"] < 0
