@@ -19,9 +19,9 @@ import { useSessionState } from '../../lib/viewState';
 import { CompareGrid } from './CompareGrid';
 import { useWinHost } from '../../lib/winStore';
 
-type Ok = Extract<CompareResult, { available: true }>;
-const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
-const JUDGED = new Set(['문제', '보통', '우수']);
+export type Ok = Extract<CompareResult, { available: true }>;
+export const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
+export const JUDGED = new Set(['문제', '보통', '우수']);
 
 export function CompareView({ cut }: { cut: 'B' | 'C' }) {
   const [r, err, , retry] = useAsync(() => api.compare(cut), [cut]);
@@ -67,7 +67,7 @@ export function CompareView({ cut }: { cut: 'B' | 'C' }) {
   );
 }
 
-function Ranking({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: string) => void }) {
+export function Ranking({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: string) => void }) {
   const rows = r.effects;
   const lim = Math.max(0.5, ...rows.flatMap((x) => [Math.abs(x.ci_lo ?? 0), Math.abs(x.ci_hi ?? 0)]));
   const W = 360, X = (v: number) => 90 + ((v + lim) / (2 * lim)) * (W - 100);
@@ -95,7 +95,7 @@ function Ranking({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: st
   );
 }
 
-function Funnel({ r, sel, onPick, cut }: { r: Ok; sel: string | null; onPick: (e: string) => void; cut: string }) {
+export function Funnel({ r, sel, onPick, cut }: { r: Ok; sel: string | null; onPick: (e: string) => void; cut: string }) {
   const W = 380, H = 260, P = 34;
   const nmax = Math.max(...r.funnel.n, 1);
   const ymax = Math.max(2, ...r.funnel.points.map((p) => p.ratio ?? 0)) * 1.05;

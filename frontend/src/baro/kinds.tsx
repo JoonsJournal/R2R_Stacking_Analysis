@@ -16,6 +16,7 @@ import { makeGridBody } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
+import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -335,5 +336,14 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: EQCONTROL_OPTIONS, Body: EqcontrolBody, min: { w: 420, h: 280 },
     done: true, // (차례 3 걸음 5 — 검토 S7-41 §1: 켬 · rc4 에 듦; no old row — rc8 had no 관리도)
+  },
+  // 7단계 차례 2 걸음 1 (S7_차례2_걸음0_순위_기여): 설비 순위 — rc8 ②'s equipment effects [순위 | 깔때기] in a window; the data
+  // set whole at first (the computation is the data set's — a pick · the fence narrow the rows drawn). Not done yet.
+  {
+    id: 'eqrank', term: 'baro.kind.eqrank', one: 'baro.kind.eqrank.one', icon: 'a-index',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
+    options: EQRANK_OPTIONS, Body: EqrankBody, min: { w: 400, h: 320 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
 ]);

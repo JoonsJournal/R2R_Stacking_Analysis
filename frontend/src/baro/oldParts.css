@@ -107,3 +107,6 @@
 .baro-eqtimeline-body > .tl-page.one > .tl-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; } /* (min-width 0: as rc8's grid minmax(0, 1fr) — zoomed in, the drawing must not widen the page) */
 .baro-eqtimeline-body > .tl-page.one > .tl-main > * { flex: none; min-width: 0; }
 .baro-eqtimeline-body > .tl-page.one > .tl-main > .tl-scroll { flex: 1 1 auto; height: auto; min-height: 160px; }
+
+/* 7단계 차례 2 걸음 1: rc8's equipment ranking in a window — the window's height, not rc8's 520 px box (the body scrolls) */
+.baro-eqrank-body .cmp-rank { max-height: none !important; overflow: visible !important; }
