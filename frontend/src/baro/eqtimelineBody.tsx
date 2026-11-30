@@ -11,7 +11,9 @@ import type { BodyProps } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinHostContext, type WinHost } from '../lib/winStore';
 import { currentDataset, setApiDataset } from '../api';
-import { TimelineScreen } from '../views/timeline/TimelineView';
+import { TimelineScopeContext, TimelineScreen } from '../views/timeline/TimelineView';
+import type { TimelineScope } from '../views/timeline/rows';
+import { periodOf } from './period';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
@@ -19,22 +21,28 @@ import './oldParts.css';
 /** The timeline's first address: the data set in use, by name (rc8's first sort is 'C 이하 비율' — the user asked for names). */
 export const timelineEntry = (root: string) => `/timeline?${new URLSearchParams({ dataset: root, sort: 'name' })}`;
 
-export function EqtimelineBody({ resolved, tip }: BodyProps) {
+export function EqtimelineBody({ resolved, fence, tip }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true }), []);
+  // (걸음 2 · U-152: the target's equipment — none when it is the data set whole — and the fence's models · period)
+  const whole = resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
+  const eqKey = whole ? '' : resolved.units.map((u) => u.ref.id).join(',');
+  const p = periodOf(fence);
+  const scope = useMemo<TimelineScope>(() => ({ eqs: eqKey ? new Set(eqKey.split(',')) : null, models: fence.only?.model?.length ? new Set(fence.only.model) : null,
+    from: p?.from ?? null, to: p?.to ?? null }), [eqKey, fence.only?.model?.join(','), p?.from, p?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's parts read the server's analysis settings first — as the other old-part windows)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   // (rc8's screen asks the server with the viewer's data set (api — set by the old app's gate before its children render); in the
   //  2판 frame the window's root is that data set — set the same way, before the screen renders)
   if (root && currentDataset() !== root) setApiDataset(root);
   return (
-    <div className="baro-eqtimeline-body baro-old" data-testid="eqtimeline-body" data-ds={root} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div className="baro-eqtimeline-body baro-old" data-testid="eqtimeline-body" data-ds={root} data-scope={whole ? 'all' : resolved.units.length} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {root && (
         <MemoryRouter key={root} initialEntries={[timelineEntry(root)]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <PaintProvider value={paint}><WinHostContext.Provider value={host}><TimelineScreen /></WinHostContext.Provider></PaintProvider>
+          <PaintProvider value={paint}><WinHostContext.Provider value={host}><TimelineScopeContext.Provider value={scope}><TimelineScreen /></TimelineScopeContext.Provider></WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}
     </div>

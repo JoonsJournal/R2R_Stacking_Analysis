@@ -7,7 +7,7 @@ import { useShellMode } from '../../lib/shellMode';
 import { useWinHost } from '../../lib/winStore';
 import { lookedAt, useSelection } from '../../lib/link';
 import { XlsxButton } from '../../components/ChartTools';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { countUse, keyName, wheelZooms } from '../../lib/interaction';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { forgetScreen, loadScroll, saveScreen, saveScroll, saveTarget, useSessionState } from '../../lib/viewState';
@@ -26,7 +26,7 @@ import { useUI } from '../../store';
 import { Minimap } from './Minimap';
 import { CompareView } from './CompareView';
 import { RollBar } from './RollBar';
-import { barAt, buildRows, DEFAULT_SORT, type Density, ms, ROW_PX, SORTS, type SortKey, TICK_PX, windowRows } from './rows';
+import { barAt, buildRows, DEFAULT_SORT, type Density, ms, ROW_PX, scopeTimeline, SORTS, type SortKey, TICK_PX, type TimelineScope, windowRows } from './rows';
 import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
 import { GradeNotice } from '../../components/GradeNotice';
 import { enabledKeys, pickMetric, QUALITY_DEFAULT, TL_GROUPS, TL_LOWER } from '../../lib/qualityMetrics';
@@ -95,6 +95,9 @@ function CompareScreen() {
   );
 }
 
+/** 7단계 차례 3: what a 2판 window gives the timeline to draw (its target's equipment · the fence's models and period). */
+export const TimelineScopeContext = createContext<TimelineScope | null>(null);
+
 /** The timeline itself — the old frame's ② screen, and (7단계 차례 3) the 2판 window's body inside a MemoryRouter. */
 export function TimelineScreen() {
   const [sp, setSp] = useSearchParams();
@@ -116,7 +119,8 @@ export function TimelineScreen() {
   const [base, err, loading, retry] = useAsync(() => (ds ? api.timeline(metric, 'roll') : new Promise<never>(() => {})), [metric, ds, version]);
   const [marks, setMarks] = useState<ReadonlyMap<string, TimelineEquipment>>(new Map());
   useEffect(() => { setMarks(new Map()); }, [base]);
-  const tl = useMemo(() => (base ? { ...base, equipments: base.equipments.map((e) => marks.get(e.equip_id) ?? e) } : null), [base, marks]);
+  const scope = useContext(TimelineScopeContext); // (7단계 차례 3: a window's target · fence — null in the old frame)
+  const tl = useMemo(() => (base ? scopeTimeline({ ...base, equipments: base.equipments.map((e) => marks.get(e.equip_id) ?? e) }, scope) : null), [base, marks, scope]);
   const [hover, setHover] = useState<{ p: Picked; x: number; y: number; t: number } | null>(null);
   const [zoom, setZoom] = useSessionState('timeline', `zoom.${ds ?? '-'}`, 1); // S2: kept in this browser tab
   const loc = useLocation();

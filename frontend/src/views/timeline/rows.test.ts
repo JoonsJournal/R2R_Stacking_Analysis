@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline, TimelineRoll } from '../../api';
-import { buildRows, equipOrder, stripes, windowRows } from './rows';
+import { buildRows, equipOrder, scopeTimeline, stripes, windowRows } from './rows';
 
 const roll = (product: string): TimelineRoll => ({
   roll_id: `R@${product}`, product, start: '2026-11-05T08:00:00', end: '2026-11-05T09:00:00', n_bars: 1, n_ng: 0, bar_from: 1, bar_to: 1,
@@ -43,5 +43,26 @@ describe('② equipment rows', () => {
     expect(windowRows(3000, 300, 30, 155)).toEqual([90, 120]);
     expect(windowRows(4500, 300, 30, 155)).toEqual([140, 155]);
     expect(windowRows(0, 300, 30, 0)).toEqual([0, 0]);
+  });
+});
+
+// 7단계 차례 3 (U-152): a window's scope on the timeline — its target's equipment · the fence's models · the rolls that overlap
+// the period (the maps' rule) · nothing for the old frame (null).
+describe('scopeTimeline', () => {
+  const r = (product: string, start: string, end: string) => ({ product, start, end });
+  const tl = { metric: 'm', equipments: [
+    { equip_id: 'EQ1', rolls: [r('M1', '2026-11-01T00:00:00', '2026-11-01T05:00:00'), r('M2', '2026-11-02T00:00:00', '2026-11-03T05:00:00')] },
+    { equip_id: 'EQ2', rolls: [r('M2', '2026-11-05T00:00:00', '2026-11-05T05:00:00')] },
+  ] };
+  const ids = (t: typeof tl) => t.equipments.map((e) => `${e.equip_id}:${e.rolls.length}`);
+  it('null · an empty scope: as it is (the old frame)', () => {
+    expect(scopeTimeline(tl, null)).toBe(tl);
+    expect(scopeTimeline(tl, { eqs: null, models: null, from: null, to: null })).toBe(tl);
+  });
+  it('the target\'s equipment · the fence\'s models · the period (overlap) — an equipment left with none is dropped', () => {
+    expect(ids(scopeTimeline(tl, { eqs: new Set(['EQ2']), models: null, from: null, to: null }))).toEqual(['EQ2:1']);
+    expect(ids(scopeTimeline(tl, { eqs: null, models: new Set(['M1']), from: null, to: null }))).toEqual(['EQ1:1']);
+    expect(ids(scopeTimeline(tl, { eqs: null, models: null, from: '2026-11-03T00:00:00', to: '2026-11-04T00:00:00' }))).toEqual(['EQ1:1']); // (begun before, running in)
+    expect(ids(scopeTimeline(tl, { eqs: null, models: null, from: '2026-11-04T00:00:00', to: null }))).toEqual(['EQ2:1']);
   });
 });

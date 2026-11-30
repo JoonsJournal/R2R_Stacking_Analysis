@@ -74,3 +74,17 @@ export function barAt(r: TimelineRoll, t: number): { i: number; start: number; e
   const b = r.bars[i];
   return { i: i + 1, start: t0 + b[0] * 1000, end: t0 + b[1] * 1000, restart: b.length === 3 };
 }
+
+/** 7단계 차례 3 (U-152 · S7_차례3_걸음0 §3): a 2판 window's scope — the equipment of its target and the fence's models and
+ *  period (the rolls that OVERLAP it — the maps' rule, S7-23 §3). null = everything (the old frame). Equipment left with
+ *  no roll are dropped. */
+export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlySet<string> | null; from: string | null; to: string | null };
+export function scopeTimeline<T extends { equipments: { equip_id: string; rolls: { product: string; start: string | null; end: string | null }[] }[] }>(tl: T, s: TimelineScope | null): T {
+  if (!s || (!s.eqs && !s.models && !s.from && !s.to)) return tl;
+  const a = s.from ? ms(s.from) : -Infinity, b = s.to ? ms(s.to) : Infinity;
+  const keep = (r: { product: string; start: string | null; end: string | null }) => (!s.models || s.models.has(r.product))
+    && (!s.from && !s.to || (ms(r.start) <= b && (Number.isNaN(ms(r.end)) ? ms(r.start) : ms(r.end)) >= a));
+  const equipments = tl.equipments.filter((e) => !s.eqs || s.eqs.has(e.equip_id))
+    .map((e) => (s.models || s.from || s.to ? { ...e, rolls: e.rolls.filter(keep) } : e)).filter((e) => e.rolls.length > 0);
+  return { ...tl, equipments };
+}
