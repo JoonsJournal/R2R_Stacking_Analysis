@@ -34,6 +34,17 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const tabs = await body.locator('[data-testid^=cause-tab-]').count();
     check(`① ${eq} · rolls ${rolls.length}: families ${JSON.stringify(fams)} = the server's ${JSON.stringify((api.families ?? []).map((f) => f.key))} · evidence tabs ${tabs}`,
       rolls.length === nr && JSON.stringify(fams) === JSON.stringify((api.families ?? []).map((f) => f.key)) && tabs >= 10, { fams, api: (api.families ?? []).map((f) => f.key), tabs });
+    // ③ 걸음 2: the evidence table is the first tab — its rows = the evidence the server's candidates name (weighed first); a row with a tab opens it
+    { const f0 = (api.families ?? [])[0];
+      const want = f0 ? [...new Set(f0.candidates.flatMap((c) => [...c.support, ...c.oppose, ...c.unknown]))].sort() : [];
+      const sel = await body.locator('[data-testid=cause-tab-evidence][aria-selected=true]').count();
+      const names = await body.locator('[data-testid=evidence-row]').evaluateAll((l) => l.map((r) => r.dataset.name));
+      let went = 'none';
+      const link = body.locator('[data-testid=evidence-row]', { hasText: '▸' }).first();
+      if (await link.count()) { await link.click(); await p.waitForTimeout(300); went = (await body.locator('[role=tab][aria-selected=true]').getAttribute('data-testid')) ?? ''; }
+      check(`③ 증거의 표 first (${sel}) · rows ${JSON.stringify(names)} = the server's evidence ${JSON.stringify(want)} · a linked row → ${went}`,
+        sel === 1 && JSON.stringify([...names].sort()) === JSON.stringify(want) && (went === 'none' || went !== 'cause-tab-evidence'), { names, want, went });
+      await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); }
     if (OUT) await p.screenshot({ path: `${OUT}/S7_4_1_causean${EQ ? `_${EQ}` : ''}_d1920.png` });
     const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
     const picker = await body.locator('[data-testid=cause-rolls-open], [data-testid=cause-open-roll]').count();
@@ -42,5 +53,5 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 2 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 3 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();
