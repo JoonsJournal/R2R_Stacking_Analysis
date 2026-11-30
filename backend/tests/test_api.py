@@ -399,3 +399,26 @@ def test_eqview_relation_is_kept(client, monkeypatch):
     a = client.get("/eqview/relation?y=n_events").json()
     b = client.get("/eqview/relation?y=n_events").json()
     assert a == b and len(calls) == 1
+
+
+def test_eqview_warm_makes_the_first_answers_once(client, monkeypatch):
+    """S7-52 §2: the warm job makes compare · map A · quality · profiles · candidates once — then the windows' first asks are
+    the kept answers (the same question does not compute again)."""
+    import time
+
+    from app.eqview import candidates
+    calls = []
+    real = candidates.join
+    monkeypatch.setattr(candidates, "join", lambda *a, **k: calls.append(1) or real(*a, **k))
+    j = client.post("/eqview/warm").json()
+    ds = next(d["id"] for d in client.get("/datasets").json() if d.get("default"))
+    for _ in range(200):
+        if j.get("status") in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.05)
+        j = {**j, **client.get(f"/jobs/{j['job_id']}?dataset={ds}").json()}
+    assert j["status"] == "done", j
+    made = len(calls)  # (0 or 1 — an earlier test may have asked it already: it is kept either way)
+    client.get("/eqview/candidates?cut=C&ph=settle")
+    assert made <= 1 and len(calls) == made  # (the window's first ask after the warm job: the kept answer — nothing computed)
+    assert client.post("/eqview/warm").json()["job_id"] == j["job_id"]  # (the same data set and stamp: the same job)

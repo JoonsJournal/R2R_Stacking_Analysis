@@ -1665,6 +1665,32 @@ def eqview_relation(y: str = "final_margin", eqs: str = "", models: str = "", fr
         raise HTTPException(422, str(e)) from None
 
 
+@data.post("/eqview/warm")
+def eqview_warm():
+    """검토 S7-52 §2 (G7 앞 — 첫 물음의 찬 캐시): after a data set is opened, its first windows' answers are made once in the
+    background — compare(C) → map A → quality → profiles → candidates (the heavy shared tables: L1's roll table and rows ·
+    compare.frame) — one job per data set and stamp (the frame's job list: '준비 중 a / b' · can be stopped). The map B and
+    relation answers wait for their windows (per phenomenon · per index — not all made ahead)."""
+    from . import compjobs
+    from .eqview import job as l1job
+    steps = [("compare", "설비 비교"), ("map", "현상 지도"), ("quality", "품질 색"), ("profiles", "설비 × 요인"), ("cand", "실험 후보")]
+    calls = [lambda: compare_equipments("C"),
+             lambda: eqview_map(kind="A", ph=None, eqs="", models="", frm=None, to=None, piece="grid"),
+             lambda: eqview_quality(metric="c", eqs="", models="", frm=None, to=None),
+             lambda: eqview_profiles(""),
+             lambda: eqview_candidates("C", "settle", "", "", None, None)]
+
+    def work(job) -> None:
+        for (k, label), call in zip(steps, calls):
+            job.enter(k, 1)
+            job.check()
+            job.note = label
+            call()
+            job.step(1, label)
+    key = f"warm|{store.key}|{l1job.stamp()}"
+    return compjobs.start("warm", key, steps, work, _job_ctx(), [0.2] * 5, root=(store.data.info.get("id") if store.data else None)).snapshot()
+
+
 @data.get("/eqview/candidates.xlsx")
 def eqview_candidates_xlsx(cut: str = "C", ph: str = "settle", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
     """걸음 3: the same rows as a file (sheets 후보 · 조건) — the window's ribbon 'Excel 로'. Small: given at once (no job)."""

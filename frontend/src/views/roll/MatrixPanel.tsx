@@ -359,12 +359,12 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         hctx.fillStyle = on ? rawP('#174A97') : inkP('#1C1F24');
         hctx.font = fontP(`${on ? 'bold ' : ''}${CODE_FONT}`);
         if (hctx.measureText(text).width > HW - COUNT_W - 4) fits = false;
-        const MK = rowMarks ? 10 : 0; // (R6: the mark's room — only when marks are drawn)
+        const MK = rowMarks ? 12 : 0; // (R6: the mark's room — only when marks are drawn · S7-52: the dot 8 px)
         hctx.save();
         hctx.beginPath(); hctx.rect(0, top, HW - COUNT_W - 2 - MK, ky); hctx.clip();
         hctx.fillText(text, 0, y1);
         hctx.restore();
-        if (rowMarks?.[row.roll_id] === 'hit') { hctx.fillStyle = rawP('#C2410C'); hctx.beginPath(); hctx.arc(HW - COUNT_W - 6, y1 - 3.5, 3.5, 0, Math.PI * 2); hctx.fill(); }
+        if (rowMarks?.[row.roll_id] === 'hit') { hctx.fillStyle = rawP('#C2410C'); hctx.beginPath(); hctx.arc(HW - COUNT_W - 7, y1 - 4, 4, 0, Math.PI * 2); hctx.fill(); }
         hctx.fillStyle = inkP('#5B6470');
         if (two) {
           hctx.font = fontP('9px system-ui');

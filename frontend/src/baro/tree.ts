@@ -51,6 +51,14 @@ export const fenced = (f: Fence): boolean => !!f.period || (!!f.only && Object.v
 
 export class BaroTree implements TreeView {
   private trees = new Map<string, Load>(); // root → the /explorer read
+  private warmed = new Set<string>();
+  /** 검토 S7-52 §2 (G7 앞 — 첫 물음의 찬 캐시): a data set read for the first time — its first windows' answers are made in the
+   *  background once (the server's job 'warm' · the frame's job list) — never waited for, a failure says nothing. */
+  private warm(root: string): void {
+    if (this.warmed.has(root) || typeof fetch !== 'function' || typeof window === 'undefined') return;
+    this.warmed.add(root);
+    void fetch(`/api/eqview/warm?dataset=${encodeURIComponent(root)}`, { method: 'POST' }).catch(() => {});
+  }
   private kids = new Map<string, TargetRef[]>(); // node key → children in tree order
   private up = new Map<string, TargetRef>(); // node key → parent
   private info = new Map<string, NodeInfo>();
@@ -142,6 +150,7 @@ export class BaroTree implements TreeView {
       }
       this.rerank();
       this.trees.set(root, { state: 'ready' });
+      this.warm(root);
     } catch (e) { this.trees.set(root, { state: 'failed', why: e instanceof Error ? e.message : String(e) }); }
     this.tell();
   }
