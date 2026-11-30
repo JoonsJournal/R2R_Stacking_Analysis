@@ -35,9 +35,19 @@ const BASE = process.argv[2], OUT = process.argv[3];
     check(`① 겹치기 현상(초반 자리 잡기) on ${model}: ● drawn ${marks} = the rolls it came out in ${hit} (of ${mine.length}) · the note 'k / n' = ${hit} / ${seen}`,
       marks === hit && note.includes(`초반 자리 잡기 ${hit} / ${seen} 롤`), { marks, hit, seen, note: note.slice(0, 200) });
     if (OUT) await shot(p, { path: `${OUT}/S7_7_2_matrix_ph_d1920.png` });
+    // ② an equipment of several models (the same window follows — bands): each band's head 'k / n' = the answer's for its rolls
+    { const many = await p.evaluate(async (d) => (await (await fetch(`/api/explorer?dataset=${d}`)).json()).equipments.find((e) => e.products.length >= 2)?.equip, ds);
+      await p.getByPlaceholder('이름으로 거르기').fill(many); await p.waitForTimeout(600);
+      await p.locator('[role=treeitem][aria-level="2"]', { hasText: many }).first().click(); await p.waitForTimeout(1500);
+      await p.locator('[data-testid=mx-band-ph]').first().waitFor({ timeout: 60000 });
+      const heads = await p.locator('[data-testid=mx-band]').evaluateAll((l) => l.map((e) => [e.dataset.model, e.querySelector('[data-testid=mx-band-ph]')?.textContent ?? '']));
+      const a2 = await p.evaluate(async ([e, d]) => (await (await fetch(`/api/eqview/rollmarks?ph=settle&eqs=${e}&dataset=${d}`)).json()), [many, ds]);
+      const want = heads.map(([m]) => { const [e, pr] = m.split('|'); const v = a2.rolls.filter((r) => r.eq === e && r.product === pr); return `● ${v.filter((r) => r.state === 'hit').length} / ${v.filter((r) => r.state === 'hit' || r.state === 'none').length}`; });
+      check(`② ${many}: ${heads.length} bands · heads ${JSON.stringify(heads.map((h) => h[1]))} = the answer's ${JSON.stringify(want)}`, heads.length >= 2 && JSON.stringify(heads.map((h) => h[1])) === JSON.stringify(want), { heads, want });
+      if (OUT) await shot(p, { path: `${OUT}/S7_7_2_matrix_ph_bands_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 1 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 2 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

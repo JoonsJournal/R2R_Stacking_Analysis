@@ -1198,7 +1198,7 @@ registerTerms({
   'baro.level.s7.K': '관계 보기', 'baro.level.point.s7.K': '점 = 롤(또는 bar)',
   'baro.level.note.s7.A': '설비 하나는 설비 요약에서 봅니다', 'baro.level.note.s7.J': '설비 하나는 설비 요약에서 봅니다',
   'baro.opt.matrix.overlay.ph': '현상', 'baro.opt.matrix.markPh': '겹치기의 현상',
-  'baro.matrix.ph.line': '{ph} {k} / {n} 롤(● = 나온 롤 · 볼 수 없던 롤은 표시 없음)', 'baro.matrix.ph.reading': '{ph} 계산 {a} / {b} 롤',
+  'baro.matrix.ph.line': '{ph} {k} / {n} 롤(● = 나온 롤 · 볼 수 없던 롤은 표시 없음)', 'baro.matrix.ph.reading': '{ph} 계산 {a} / {b} 롤', 'baro.matrix.ph.band': '{k} / {n}', 'baro.matrix.ph.bandReading': '계산 {a} / {b}',
   'baro.kind.relation': '관계 보기', 'baro.kind.relation.one': '지수 하나와 파라미터들이 함께 움직이는지 — 전체 · 같은 설비 × 모델 안 · 층 수 맞춤을 나란히(함께 나온다 ≠ 때문이다)',
   'baro.opt.relation.y': '지수', 'baro.relation.y.final_margin': '최종 마진', 'baro.relation.y.le_c': 'C 이하 몫', 'baro.relation.y.le_b': 'B 이하 몫',
   'baro.relation.loading': '관계를 셈하는 중…', 'baro.relation.line': '롤 {n} · 칸 {g}',

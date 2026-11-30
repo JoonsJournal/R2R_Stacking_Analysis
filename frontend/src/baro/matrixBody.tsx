@@ -213,6 +213,17 @@ const span = (xs: ([number, number] | null)[]): [number, number] | null => {
 
 function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
   const { b, opt, win, report, resolved, tv, fence, setFence } = props;
+  // (7단계 차례 7 걸음 2 · R6 · NOW 12/1: 겹치기 '현상' — each band's head says 'k / n' of its rolls, folded too: one question
+  //  for the bands' equipment, read per band)
+  const ph = opt.overlay === 'ph' ? (PH_B.includes(String(opt.markPh)) ? String(opt.markPh) : 'settle') : null;
+  const root0 = b.bands[0]?.model.root ?? '';
+  const eqs = useMemo(() => [...new Set(b.bands.map((x) => x.eq))], [b]);
+  const bq = useMemo(() => (root0 && ph ? marksQuestion(root0, `${resolved.key}|${ph}`, fence, eqs, ph) : null), [root0, ph, resolved.key, fence, eqs]);
+  const br = useResult(`${win}~bandmarks`, bq, 'sum');
+  const bm = ph ? ((br.cell?.data ?? null) as RollMarks | null) : null;
+  const bandLine = (x: Band): string | null => { if (!ph || !bm) return null; const v = bm.rolls.filter((r) => r.eq === x.eq && r.product === x.product).map((r) => r.state);
+    const read = v.filter((st) => st !== 'pending').length;
+    return read < v.length ? t('baro.matrix.ph.bandReading', { a: read, b: v.length }) : t('baro.matrix.ph.band', { k: v.filter((st) => st === 'hit').length, n: v.filter((st) => st === 'hit' || st === 'none').length }); };
   const openAll = b.total <= BAND_OPEN_ALL;
   const [open, setOpen] = useState<Set<string>>(() => new Set(openAll ? b.bands.map((x) => x.model.id) : []));
   // (the open bands start again only when the bands change — not when the current one moves inside them: the resolve's key
@@ -300,7 +311,7 @@ function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
       <div className="small muted" data-testid="mx-band-legend" style={{ padding: '2px 0 6px' }}>{t('baro.mx.band.legend')}</div>
       {opened.length > 0 && !all && <div className="small muted" data-testid="mx-range-note">{t('baro.mx.band.range', { a: loaded.length, b: opened.length })}</div>}
       {b.bands.map((x) => (
-        <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props} tv={tv}
+        <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props} tv={tv} phLine={bandLine(x)}
           ctx={{ model: x.model, marks: x.marks, axisMax, scale: scale ?? undefined, compact: x.model.id !== using,
             maxH: Math.min(BAND_MAX_H, x.rolls * (b.total > BAND_SHORT ? BAND_ROW_SHORT : BAND_ROW) + BAND_AXIS), rowPx: b.total > BAND_SHORT ? BAND_ROW_SHORT : undefined, onM, apis, onUse: setUse, keys: x.model.id === keysBand, onEdge, narrow: bw < NARROW_PX }}
           onHead={(e) => props.pick(x.model, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
@@ -311,15 +322,15 @@ function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
   );
 }
 
-type BandRowProps = { band: Band; isOpen: boolean; toggle: () => void; ctx: BandCtx; props: BodyProps; tv: number;
+type BandRowProps = { band: Band; isOpen: boolean; toggle: () => void; ctx: BandCtx; props: BodyProps; tv: number; phLine?: string | null;
   onHead: (e: React.MouseEvent) => void; onHeadMenu: (e: React.MouseEvent, rolls: TargetRef[]) => void };
 // (review S5-7 ②: a press moves the current one — the resolve's key — and drew every band again: 324 bands, p95 38 ms. A folded
 //  band draws again only when it opens · its rolls (its shares with them) · the window's width change; an open one always
 //  — it draws the current cell. Its handlers read the latest through the same objects, so a kept row stays right.)
 // (not the tree's version: every press tells the tree where the bar is (place) — a folded band's shares come with its rolls'
 //  count, read once with the explorer's tree)
-const BandRow = memo(BandRowInner, (a, z) => !a.isOpen && !z.isOpen && a.band.model.id === z.band.model.id && a.band.rolls === z.band.rolls && a.ctx.narrow === z.ctx.narrow);
-function BandRowInner({ band, isOpen, toggle, ctx, props, onHead, onHeadMenu }: BandRowProps) {
+const BandRow = memo(BandRowInner, (a, z) => !a.isOpen && !z.isOpen && a.band.model.id === z.band.model.id && a.band.rolls === z.band.rolls && a.ctx.narrow === z.ctx.narrow && a.phLine === z.phLine);
+function BandRowInner({ band, isOpen, toggle, ctx, props, onHead, onHeadMenu, phLine }: BandRowProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [seen, setSeen] = useState(false); // (asked when it comes into view — the bands below wait)
   useEffect(() => {
@@ -350,6 +361,7 @@ function BandRowInner({ band, isOpen, toggle, ctx, props, onHead, onHeadMenu }: 
         <span>{t('baro.mx.band.rolls', { n: band.rolls })}</span>
         {mean && <FoldedStrip shares={[mean]} wide testid="mx-band-share" />}
         {le != null && <span>{t('baro.mx.band.le', { p: Math.round(le * 100) })}</span>}
+        {phLine && <span data-testid="mx-band-ph">● {phLine}</span>}
         {/* (review S5-7 ①: a folded band is one line — its rolls' cells on the head's line, cut with "+n") */}
         {!isOpen && <FoldedStrip shares={shares} onTip={tipAt} onLeave={() => props.tip(null, 0, 0)} fit />}
       </div>
