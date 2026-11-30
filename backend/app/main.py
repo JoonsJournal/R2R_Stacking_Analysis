@@ -1574,6 +1574,22 @@ def eqview_pareto(eqs: str = ""):
     return store.memo(("eqview.pareto", eqs, store.key), lambda: pareto.pareto(compare.frame(), want))
 
 
+@data.get("/eqview/profiles")
+def eqview_profiles(eqs: str = ""):
+    """7단계 차례 2 걸음 6: 설비 × 요인 — every equipment's factor profile at once (rc8 factor_profile's numbers · eqview.profiles)."""
+    from . import compare
+    from .eqview import profiles
+    want = [e for e in eqs.split(",") if e] or None
+
+    def make():
+        out = profiles.profiles(compare.frame(), want)
+        c = compare.compare("C")  # (the rows' first order: 설비 순위's — rc8 compare's effects, the same answer the ranking draws)
+        rank = [e["equip"] for e in c.get("effects", [])] if c.get("available") else []
+        out["rank"] = [e for e in rank if e in set(out["rows"])] + [e for e in out["rows"] if e not in set(rank)]
+        return out
+    return store.memo(("eqview.profiles", eqs, store.key), make)
+
+
 @data.get("/eqview/records")
 def eqview_records(eqs: str = ""):
     """7단계 차례 3 걸음 3 (검토 S7-37 §2): the equipment records (read only — rc8's table) of many equipment at once."""

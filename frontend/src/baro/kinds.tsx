@@ -19,6 +19,7 @@ import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EqlevelsBody } from './eqlevelsBody';
 import { EqparetoBody } from './eqparetoBody';
+import { EQFACTORS_OPTIONS, EqfactorsBody } from './eqfactorsBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -366,5 +367,13 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: [], Body: EqparetoBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦)
+  },
+  // 7단계 차례 2 걸음 6 (S7_차례2_걸음6_걸음0_설비요인): 설비 × 요인 — every equipment's factor profile (rc8 설비 진단's) in one
+  // grid; the data set whole at first. Not done yet.
+  {
+    id: 'eqfactors', term: 'baro.kind.eqfactors', one: 'baro.kind.eqfactors.one', icon: 'a-heat',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
+    options: EQFACTORS_OPTIONS, Body: EqfactorsBody, min: { w: 420, h: 300 },
   },
 ]);

@@ -344,3 +344,11 @@ def test_eqview_pareto_is_compares_factor_rank(client):
         assert sum(x["share"] for x in pa["factors"]) == pytest.approx(100.0) and pa["factors"][-1]["cum"] == pytest.approx(100.0)
     eq0 = c["effects"][0]["equip"]
     assert client.get(f"/eqview/pareto?eqs={eq0}").json()["n_eq"] in (0, 1)
+
+
+def test_eqview_profiles_route(client):
+    """7단계 차례 2 걸음 6: the profiles answer carries the factors · the rows · 'similar' and 'rank' as orders of the same rows."""
+    d = client.get("/eqview/profiles").json()
+    assert sorted(d["similar"]) == sorted(d["rows"]) and sorted(d["rank"]) == sorted(d["rows"])
+    for k, c in d["cells"].items():
+        assert c["ci_lo"] <= c["diff_pp"] <= c["ci_hi"] and c["n"] >= 2
