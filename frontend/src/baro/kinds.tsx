@@ -312,7 +312,7 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: [], Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's way: zoomed out the roll's quality, zoomed in each bar's grade)
     min: { w: 640, h: 360 },
-    // (not done: a build given out opens the old ② timeline — the old row's screen)
+    done: true, // (차례 3 걸음 2 — 검토 S7-36 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
 ]);

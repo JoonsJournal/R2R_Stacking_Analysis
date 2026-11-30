@@ -19,7 +19,7 @@ describe('설비 타임라인', () => {
   it('the kind: equipment · the data set whole · 설비 분석\'s column', () => {
     const k = KINDS.list.find((x) => x.id === 'eqtimeline')!;
     expect(k.takes).toMatchObject({ unit: 'eq', empty: 'root' });
-    expect(k.done).toBeFalsy();
+    expect(k.done).toBe(true); // (차례 3 걸음 2 — 검토 S7-36 §1: 켬)
     const row = kindRows(KINDS.list).find((r) => r.id === 'eqtimeline')!;
     expect(row.of).toBe('eq');
     expect(cellOf(row, picked('D')).cell).toBe('open');
