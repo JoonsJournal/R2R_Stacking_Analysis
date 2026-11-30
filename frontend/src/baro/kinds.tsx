@@ -328,11 +328,12 @@ export const KINDS = defineKinds([
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
   // 7단계 차례 3 걸음 5 (S7_차례3_걸음5_걸음0_관리도): 관리도 — one equipment's rolls (rc8's timeline roll values) with its
-  // centre · limits from its earlier rolls, the EWMA, rc8's change point and the records. Paged; not done yet (no old row).
+  // centre · limits from its earlier rolls, the EWMA, rc8's change point and the records. Paged.
   {
     id: 'eqcontrol', term: 'baro.kind.eqcontrol', one: 'baro.kind.eqcontrol.one', icon: 'a-trend',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: EQCONTROL_OPTIONS, Body: EqcontrolBody, min: { w: 420, h: 280 },
+    done: true, // (차례 3 걸음 5 — 검토 S7-41 §1: 켬 · rc4 에 듦; no old row — rc8 had no 관리도)
   },
 ]);
