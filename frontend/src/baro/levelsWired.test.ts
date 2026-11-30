@@ -17,7 +17,7 @@ describe('the lines that go to the old frame — their level (baro/ribbon)', () 
   const old = ROWS.filter((r) => 'old' in r);
   it('every line of 설비 분석 · 원인 분석 · 넘기기 has its level; the data lines have none (any level)', () => {
     const leveled = old.filter((r) => 'level' in r && r.level).map((r) => r.id);
-    expect(leveled).toEqual(['eq.timeline', 'eq.compare', 'eq.report', 'roll.side', 'go.cause', 'go.eq', 'cause.verdict', 'cause.cand', 'cause.table', 'cause.data', 'cause.copy']); // (걸음 2-3: go.roll · go.bar are the 2판's own now — baro/pass)
+    expect(leveled).toEqual(['eq.timeline', 'eq.compare', 'eq.report', 'roll.side', 'cause.verdict', 'cause.cand', 'cause.table', 'cause.data', 'cause.copy']); // (걸음 2-3: go.roll · go.bar are the 2판's own now — baro/pass; 차례 7 걸음 1: go.cause · go.eq too)
     expect(old.filter((r) => !leveled.includes(r.id)).map((r) => ('old' in r ? r.old : ''))).toEqual(old.filter((r) => !leveled.includes(r.id)).map(() => 'data'));
     expect(ROWS.filter((r) => r.places.some((p) => p.group === 'baro.g.next')).every((r) => 'level' in r && r.level?.pass)).toBe(true);
   });

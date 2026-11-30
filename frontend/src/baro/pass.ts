@@ -75,3 +75,28 @@ export function goRoll(tree: PassTree, unitOf: (kind: string) => string | undefi
       ensure(c, unitOf, 'baro-unit-roll', 'fprun'); },
   };
 }
+
+/** 7단계 차례 7 걸음 1 (S7_차례7_걸음0_얹기_넘기기 §2 · 검토 S7-47): 넘기기 to the 2판 windows that are on — 원인 분석 (`causean`)
+ *  and 설비 요약 (`eqsummary`) — where they went to the old frame. 원인 분석: rolls · a model as they are (the window takes
+ *  them); bars: their rolls become the pick first (one step up, as goRoll). 설비 요약: the pick stays (U-153 · §5a rule 3 —
+ *  only going down changes it; the summary reads up from a roll · a model). Off where the level table says. */
+export function goWindow(tree: PassTree, unitOf: (kind: string) => string | undefined, to: 'cause' | 'eq'): Part {
+  const kind = to === 'cause' ? 'causean' : 'eqsummary';
+  const level = { of: to, pass: true } as const;
+  const at = (c: CmdCtx) => { const refs = pickedOf(c), p = pickedLevel(refs, tree, c); return { refs, p }; };
+  const off = (c: CmdCtx): Off | null => { const { refs, p } = at(c);
+    if (to === 'cause' && !p.empty && !p.raised && p.level === 'B') return refs.some((r) => r.kind === 'bar' && tree.parent(r)) ? null : 'baro.pass.bars.pickOne';
+    return oldRowOff(level, p); };
+  const open = (c: CmdCtx) => { const u = unitOf(kind); if (u) ensure(c, unitOf, u, kind); else c.open?.(kind); };
+  return {
+    when: off,
+    label: (c) => { const { refs, p } = at(c); const roll = refs.some((r) => r.kind === 'roll'), bar = !p.empty && !p.raised && p.level === 'B';
+      return t(to === 'cause' ? (bar ? 'baro.pass.cause.bars' : roll ? 'baro.pass.cause.roll' : 'baro.c.go.cause')
+        : roll || bar ? 'baro.pass.eq.roll' : refs.some((r) => r.kind === 'product') ? 'baro.pass.eq.model' : 'baro.c.go.eq'); },
+    run: (c) => { if (off(c)) return; const { refs, p } = at(c);
+      if (to === 'cause' && !p.empty && !p.raised && p.level === 'B') {
+        const rolls = uniq(refs.filter((r) => r.kind === 'bar').map((b) => tree.parent(b)).filter((r): r is TargetRef => !!r));
+        if (rolls.length) { c.pickAll?.(rolls); c.say?.(t('baro.pass.roll.said', { n: rolls.length })); } }
+      open(c); },
+  };
+}

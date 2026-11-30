@@ -326,6 +326,7 @@ registerTerms({
   'baro.c.go.bar': 'Bar 분석으로',
   'baro.c1.go.bar': '고른 bar 의 Bar 분석',
   'baro.c.go.cause': '원인 분석으로',
+  'baro.pass.cause.roll': '원인 분석 — 이 롤로', 'baro.pass.cause.bars': '원인 분석 — 이 bar 의 롤로', 'baro.pass.eq.roll': '설비 요약 — 이 롤의 설비', 'baro.pass.eq.model': '설비 요약 — 이 모델의 설비',
   'baro.c.go.eq': '설비 분석으로',
   'baro.c1.go.eq': '고른 것의 설비 분석',
   'baro.c1.go.cause': '고른 설비 · 롤의 원인 분석',

@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import type { CmdCtx } from '../core/commands/types';
 import type { TargetRef } from '../core/targets/types';
-import { R1, R2, R4, bar, eq, roll, say, tree } from './levelsFixture';
-import { BARS_MAX, goBars, goRoll, type PassTree } from './pass';
+import { R1, R2, R4, bar, eq, model, roll, say, tree } from './levelsFixture';
+import { BARS_MAX, goBars, goRoll, goWindow, type PassTree } from './pass';
 import './terms';
 
-const UNIT: Record<string, string> = { bar3d: 'baro-unit-bar', barlayer: 'baro-unit-bar', fprun: 'baro-unit-roll', rollmatrix: 'baro-unit-roll' };
+const UNIT: Record<string, string> = { bar3d: 'baro-unit-bar', barlayer: 'baro-unit-bar', fprun: 'baro-unit-roll', rollmatrix: 'baro-unit-roll', causean: 'baro-unit-cause', eqsummary: 'baro-unit-equipment' };
 const unitOf = (k: string) => UNIT[k];
 /** A context that keeps what a line did. */
 const ctx = (members: TargetRef[], open: string[] = [], hit?: TargetRef) => {
@@ -119,11 +119,28 @@ describe('back up — 롤 분석: 이 bar 의 롤로 (goRoll)', () => {
   });
 });
 
+describe('차례 7 걸음 1 — 원인 분석 · 설비 요약 in their 2판 windows (goWindow)', () => {
+  const cause = goWindow(tree, unitOf, 'cause'), eqs = goWindow(tree, unitOf, 'eq');
+  it('원인 분석 from a roll: on, \'이 롤로\' · the pick as it is · the window opened when none is there (and not again)', () => {
+    const { c, did } = ctx([R1]); expect([say(cause.when!(c)), cause.label!(c)]).toEqual(['', '원인 분석 — 이 롤로']); cause.run(c);
+    expect([did.picked, did.opened]).toEqual([null, ['causean']]);
+    const again = ctx([R1], ['causean']); cause.run(again.c); expect(again.did.opened).toEqual([]);
+  });
+  it('원인 분석 from bars: their roll becomes the pick (one step up), then the window', () => {
+    const { c, did } = ctx([bar('b1'), bar('b2')]); expect(cause.label!(c)).toBe('원인 분석 — 이 bar 의 롤로'); cause.run(c);
+    expect([ids(did.picked), did.opened]).toEqual([[`roll:${R1.id}`], ['causean']]);
+  });
+  it('설비 요약 from a roll · a model: the pick stays (U-153 — only going down changes it) · named by where it goes', () => {
+    const r = ctx([R1]); expect(eqs.label!(r.c)).toBe('설비 요약 — 이 롤의 설비'); eqs.run(r.c); expect([r.did.picked, r.did.opened]).toEqual([null, ['eqsummary']]);
+    const m = ctx([model('EQ1|CM01')]); expect(eqs.label!(m.c)).toBe('설비 요약 — 이 모델의 설비'); eqs.run(m.c); expect(m.did.picked).toBeNull();
+  });
+});
+
 describe('the two lines in the ribbon and the menus (baro/ribbon)', () => {
-  it('Bar 분석으로 · 롤 분석으로 · 원인 분석으로: in the quick menus\' 넘기기 group · the first two are the 2판\'s own (no old-frame mark), named by where they go', async () => {
+  it('Bar 분석으로 · 롤 분석으로 · 원인 분석으로 · 설비 분석으로: in the quick menus\' 넘기기 group · all four the 2판\'s own (no old-frame mark), named by where they go', async () => {
     const { ribbonCommands } = await import('./ribbon');
     const cmds = ribbonCommands(tree as never, unitOf), get = (id: string) => cmds.find((c) => c.id === id)!;
-    expect(['baro.go.bar', 'baro.go.roll', 'baro.go.cause'].map((id) => [get(id).place?.menu, get(id).badge ?? null])).toEqual([['pass', null], ['pass', null], ['pass', 'baro.badge.old']]);
+    expect(['baro.go.bar', 'baro.go.roll', 'baro.go.cause', 'baro.go.eq'].map((id) => [get(id).place?.menu, get(id).badge ?? null])).toEqual([['pass', null], ['pass', null], ['pass', null], ['pass', null]]); // (차례 7 걸음 1: 원인 분석 · 설비 요약 are 2판 windows now)
     expect([get('baro.go.bar').label?.(ctx([R1]).c), get('baro.go.roll').label?.(ctx([bar('b1')]).c)]).toEqual(['Bar 분석 — 이 롤의 bar 2 개로', '롤 분석 — 이 bar 의 롤로']);
     expect(cmds.filter((c) => c.place?.menu === 'pass').map((c) => c.id).sort()).toEqual(['baro.go.bar', 'baro.go.cause', 'baro.go.eq', 'baro.go.roll']);
   });

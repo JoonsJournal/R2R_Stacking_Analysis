@@ -12,14 +12,14 @@ import { toLegacy, type OldScreen } from './legacy/bridge';
 import { About, Changes } from './panels';
 import type { BaroTree } from './tree';
 import { oldRowOff, type OldLevel } from './levels';
-import { goBars, goRoll } from './pass';
+import { goBars, goRoll, goWindow } from './pass';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
   // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
   & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel } | { later: string } | { panel: 'changes' | 'about' }
     // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
-    | { go: 'bars' | 'roll'; level: OldLevel }
+    | { go: 'bars' | 'roll' | 'cause' | 'eq'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
     | { view: string; off: string });
 
@@ -57,10 +57,10 @@ export const ROWS: Row[] = [
   { id: 'roll.side', term: 'baro.c.roll.side', one: 'baro.c1.roll.side', icon: 'llr', places: [r('baro.g.rview', false)], old: 'roll', level: { of: 'roll' } },
   // (5단계 차례 7 · 애니메이션 걸음 2: 애니메이션 is a kind now — rollanim; its old row is gone)
   { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.pass.bars.one', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], go: 'bars', level: { of: 'bar', pass: true } },
-  { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], old: 'cause', level: { of: 'cause', pass: true } },
+  { id: 'go.cause', term: 'baro.c.go.cause', one: 'baro.c1.go.cause', icon: 'a-verdict', places: [r('baro.g.next'), b('baro.g.next')], go: 'cause', level: { of: 'cause', pass: true } }, // (차례 7 걸음 1: the 2판 window)
   // (걸음 2 — review S7-2 §2 ②: 설비 분석 is ↑ at a model · a roll — its 넘기기 line: the old frame's 설비 분석 with what is picked,
   //  until those windows come — 차례 1 ~ 3)
-  { id: 'go.eq', term: 'baro.c.go.eq', one: 'baro.c1.go.eq', icon: 'o-eq', places: [r('baro.g.next'), c('baro.g.next')], old: 'equipment', level: { of: 'eq', pass: true } },
+  { id: 'go.eq', term: 'baro.c.go.eq', one: 'baro.c1.go.eq', icon: 'o-eq', places: [r('baro.g.next'), c('baro.g.next')], go: 'eq', level: { of: 'eq', pass: true } }, // (차례 7 걸음 1: the 2판 window)
   // Bar 분석
   // (6단계 걸음 3: 3D 보기 is a kind now — bar3d; its old row is gone)
   // (bar.layers → the kind barprof — 6단계 층 성분)
@@ -106,7 +106,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
     ...('later' in x ? { later: x.later, run: () => {} } : 'view' in x ? {
       when: (cx) => (cx.can?.(x.view) ? null : x.off), run: (cx) => { cx.view?.(x.view); },
     } : 'go' in x ? {
-      ...(x.go === 'bars' ? goBars(tree, unitOf) : goRoll(tree, unitOf)),
+      ...(x.go === 'bars' ? goBars(tree, unitOf) : x.go === 'roll' ? goRoll(tree, unitOf) : goWindow(tree, unitOf, x.go)),
     } : 'panel' in x ? {
       run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : createElement(About, { root: cx.root ?? null })),
     } : {

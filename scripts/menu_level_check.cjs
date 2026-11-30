@@ -96,6 +96,22 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     const mb = await menuOf(bar0);
     judge('a bar', mb, { bars: true, rolls: (r) => r.length >= 5, pass: ['baro.go.roll', 'baro.go.cause'], noPass: ['baro.go.bar', 'baro.go.eq'] });
     check(`a bar and another roll picked: the head says how it is read ("${mx.head.slice(0, 70)}")`, /섞여/.test(mx.head), mx.head);
+    // 차례 7 걸음 1 (S7-47 §3 2): 넘기기 ▸ 원인 분석 from a bar — its roll becomes the pick and the 2판 window 원인 분석 opens (not
+    //   the old frame) · then ▸ 설비 분석 from that roll — the 2판 설비 요약 opens and the pick stays (U-153)
+    { const pressPass = async (loc, id) => { await loc.click({ button: 'right' }); await p.waitForTimeout(400);
+        await p.locator('[data-testid=quick-menu] [data-cmd="pass"]').first().dispatchEvent('click'); await p.waitForTimeout(350);
+        const label = ((await p.locator(`[data-testid=quick-menu] .core-submenu [data-cmd="${id}"]`).first().textContent()) ?? '').trim();
+        await p.locator(`[data-testid=quick-menu] .core-submenu [data-cmd="${id}"]`).first().dispatchEvent('click'); await p.waitForTimeout(1500); return label; };
+      const picked = async () => (await p.locator('[role=treeitem][aria-selected=true]').evaluateAll((l) => l.map((e) => `${e.getAttribute('aria-level')}:${(e.textContent ?? '').trim().split(/\s/)[0]}`))).join(',');
+      const oldUrl0 = p.url();
+      await unpick(); await bar0.click(); await p.waitForTimeout(400);
+      const lc = await pressPass(bar0, 'baro.go.cause');
+      const afterC = await picked(), causeWin = await p.getByTestId('cause-body').count(), stayed = p.url() === oldUrl0 && !(await p.locator('.legacy-frame, [data-testid=legacy]').count());
+      const rollRow = p.locator('[role=treeitem][aria-level="4"][aria-selected=true]').first();
+      const le = await pressPass(rollRow, 'baro.go.eq');
+      const afterE = await picked(), eqWin = await p.getByTestId('eqsummary-body').count();
+      check(`넘기기 ▸ "${lc}" from a bar: the pick ${afterC} (a roll) · 원인 분석 window ${causeWin} · stayed in the 2판 ${stayed} | ▸ "${le}" from that roll: 설비 요약 window ${eqWin} · the pick ${afterE} (unchanged)`,
+        /이 bar 의 롤로/.test(lc) && /^4:/.test(afterC) && !afterC.includes(',') && causeWin >= 1 && stayed && /이 롤의 설비/.test(le) && eqWin >= 1 && afterE === afterC, { lc, afterC, causeWin, stayed, le, afterE, eqWin }); }
     console.log(`(said: the lines of each menu — top · under each line: ${sizes.join(' / ')})`);
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
