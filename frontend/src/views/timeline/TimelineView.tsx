@@ -500,6 +500,9 @@ export function TimelineScreen() {
                               <line x1={x} x2={x} y1={0} y2={rowH} stroke="transparent" strokeWidth={7} style={{ cursor: 'help' }}><title>{`${rec.at.replace('T', ' ').slice(0, 16)} · ${RECORD_KIND[rec.kind] ?? rec.kind}${rec.memo ? ` — ${rec.memo}` : ''}`}</title></line>
                             </g>);
                         })}
+                        {scope?.changes?.[row.equip] && (() => { const cp = scope.changes![row.equip], x = xOf(ms(cp.t0)); // (걸음 5: the 관리도's change point — a dashed line)
+                          return Number.isFinite(x) && <line data-testid="tl-change" x1={x} x2={x} y1={0} y2={rowH} stroke="var(--accent, #1F5FBF)" strokeWidth={1.5} strokeDasharray="4 3" style={{ cursor: 'help' }}>
+                            <title>{`바뀐 점 ${cp.t0.replace('T', ' ').slice(0, 16)} · C 이하 비율 ${fmt(cp.before, 1)} → ${fmt(cp.after, 1)} % (관리도)`}</title></line>; })()}
                         {scope?.markOf && row.rolls.map((r, k) => { // (차례 3 걸음 3: the phenomenon came out in this roll — a dot on its bar)
                           if (scope.markOf!(winKey(row.equip, r)) !== 'hit' || !r.start || !r.end) return null;
                           return <circle key={`m${k}`} data-testid="tl-mark" cx={(xOf(ms(r.start)) + xOf(ms(r.end))) / 2} cy={rowH / 2} r={Math.min(4, rowH / 4)}

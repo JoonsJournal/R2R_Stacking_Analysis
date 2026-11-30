@@ -1516,6 +1516,47 @@ def eqview_rollmarks(ph: str, eqs: str = "", models: str = "", frm: str | None =
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/eqview/control")
+def eqview_control(eq: str, metric: str = "le_c"):
+    """7단계 차례 3 걸음 5: one equipment's control chart — rc8's timeline roll values of `metric` (the same numbers) with
+    the centre · limits from its earlier rolls, the EWMA and rc8's change point (eqview.control)."""
+    from .eqview import control
+    if metric not in agg.METRICS and metric not in agg.QUALITY_METRICS:
+        raise HTTPException(422, f"metric must be one of {[*agg.QUALITY_METRICS, *agg.METRICS]}")
+    tl = agg.timeline(metric, detail="roll", eqs=[eq])
+    rows = next((e for e in tl["equipments"] if e["equip_id"] == eq), None)
+    unit = _control_unit(metric)
+    return {"eq": eq, "metric": metric, "unit": unit, **control.chart(_control_rolls(rows), bounded=unit == "%")}
+
+
+def _control_rolls(row: dict | None) -> list[dict]:
+    return [{"roll": r["roll_id"], "product": r["product"], "t0": r["start"], "v": r["mean"]} for r in (row or {}).get("rolls", [])]
+
+
+def _control_unit(metric: str) -> str:
+    return agg.QUALITY_METRICS[metric][2] if metric in agg.QUALITY_METRICS else agg.METRICS[metric][2]
+
+
+@data.get("/eqview/changes")
+def eqview_changes(metric: str = "le_c", eqs: str = ""):
+    """7단계 차례 3 걸음 5 (S7-37 §2 '바뀐 점'): every equipment's change point of `metric` at once (the timeline's dashed
+    lines) — the same chart as /eqview/control, per equipment with 8 rolls or more."""
+    from .eqview import control
+    if metric not in agg.METRICS and metric not in agg.QUALITY_METRICS:
+        raise HTTPException(422, f"metric must be one of {[*agg.QUALITY_METRICS, *agg.METRICS]}")
+    want = [e for e in eqs.split(",") if e] or None
+    unit = _control_unit(metric)
+
+    def make():
+        out = {}
+        for row in agg.timeline(metric, detail="roll", eqs=want)["equipments"]:
+            c = control.chart(_control_rolls(row), bounded=unit == "%")
+            if not c["few"] and c["change"]:
+                out[row["equip_id"]] = {k: c["change"][k] for k in ("t0", "roll", "before", "after", "size")}
+        return {"metric": metric, "unit": unit, "changes": out}
+    return store.memo(("eqview.changes", metric, eqs, store.key), make)
+
+
 @data.get("/eqview/records")
 def eqview_records(eqs: str = ""):
     """7단계 차례 3 걸음 3 (검토 S7-37 §2): the equipment records (read only — rc8's table) of many equipment at once."""

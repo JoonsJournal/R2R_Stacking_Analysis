@@ -10,6 +10,7 @@ import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { useResult } from '../core/results';
 import { PH_B } from './eqgridOptions';
+import { changesQuestion } from './eqview/control';
 import { type EquipRecords, markIndex, marksQuestion, type RollMarks, recordsQuestion } from './eqview/timelineMarks';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinHostContext, type WinHost } from '../lib/winStore';
@@ -31,6 +32,8 @@ export const EQTIMELINE_OPTIONS: OptionDef[] = [
   { key: 'mark', term: 'baro.opt.eqtimeline.mark', scope: 'window', type: 'pick', initial: 'nomark', calc: false, onTarget: 'keep', place: { menu: true },
     values: [{ id: 'nomark', term: 'baro.opt.eqtimeline.mark.off' }, ...PH_B.map((id) => ({ id, term: `baro.eqmap.ph.${id}` }))] },
   { key: 'records', term: 'baro.opt.eqtimeline.records', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true } },
+  // (걸음 5 · S7-37 §2: the change point of each equipment's C-or-worse share — the 관리도's own answer, a dashed line)
+  { key: 'changes', term: 'baro.opt.eqtimeline.changes', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true } },
 ];
 
 export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }: BodyProps) {
@@ -56,7 +59,9 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }:
   const ph = typeof opt.mark === 'string' && opt.mark !== 'nomark' ? opt.mark : null;
   const mq = useMemo(() => (root && ph ? marksQuestion(root, resolved.key, fence, eqList, ph) : null), [root, ph, resolved.key, fence, eqList]);
   const rq = useMemo(() => (root && opt.records !== false ? recordsQuestion(root, resolved.key, eqList) : null), [root, opt.records, resolved.key, eqList]);
-  const mr = useResult(`${win}:marks`, mq, 'sum'), rr = useResult(`${win}:records`, rq, 'sum');
+  const cq = useMemo(() => (root && opt.changes !== false ? changesQuestion(root, resolved.key, 'le_c', eqList) : null), [root, opt.changes, resolved.key, eqList]);
+  const mr = useResult(`${win}:marks`, mq, 'sum'), rr = useResult(`${win}:records`, rq, 'sum'), cr = useResult(`${win}:changes`, cq, 'sum');
+  const changes = opt.changes !== false ? ((cr.cell?.data ?? null) as { changes: Record<string, { t0: string; before: number; after: number }> } | null)?.changes ?? null : null;
   const marks = ph ? ((mr.cell?.data ?? null) as RollMarks | null) : null;
   const recs = opt.records !== false ? ((rr.cell?.data ?? null) as EquipRecords | null) : null;
   const ix = useMemo(() => markIndex(marks), [marks]);
@@ -68,8 +73,9 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win }:
     onMenu: (id, x, y) => menuR.current({ root, kind: 'roll', id }, x, y),
     ...(ph ? { markOf: ix.state, rowMark: ix.row } : {}),
     ...(recs ? { records: recs.records } : {}),
+    ...(changes ? { changes } : {}),
     markPick: { value: ph ?? 'nomark', values: [{ id: 'nomark', label: t('baro.opt.eqtimeline.mark.off') }, ...PH_B.map((id) => ({ id, label: t(`baro.eqmap.ph.${id}`) }))], set: (v: string) => setOptR.current('mark', v) } }),
-  [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root, ph, ix, recs]); // eslint-disable-line react-hooks/exhaustive-deps
+  [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root, ph, ix, recs, changes]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's parts read the server's analysis settings first — as the other old-part windows)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   // (rc8's screen asks the server with the viewer's data set (api — set by the old app's gate before its children render); in the

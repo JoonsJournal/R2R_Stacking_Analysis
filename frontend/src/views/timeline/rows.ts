@@ -88,7 +88,9 @@ export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlyS
   markOf?: (key: string) => 'hit' | 'none' | 'unseen' | 'pending' | null;
   rowMark?: (eq: string) => { text: string; reading: boolean } | null;
   records?: Record<string, { id: string; at: string; kind: string; memo: string }[]>;
-  markPick?: { value: string; values: { id: string; label: string }[]; set: (v: string) => void } };
+  markPick?: { value: string; values: { id: string; label: string }[]; set: (v: string) => void };
+  /** 걸음 5: each equipment's change point (C-or-worse share — the 관리도's answer) */
+  changes?: Record<string, { t0: string; before: number; after: number }> };
 export function scopeTimeline<T extends { equipments: { equip_id: string; rolls: { product: string; start: string | null; end: string | null }[] }[] }>(tl: T, s: TimelineScope | null): T {
   if (!s || (!s.eqs && !s.models && !s.from && !s.to)) return tl;
   const a = s.from ? ms(s.from) : -Infinity, b = s.to ? ms(s.to) : Infinity;

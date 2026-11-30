@@ -15,6 +15,7 @@ import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
+import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -324,5 +325,13 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: EQSUMMARY_OPTIONS, Body: EqsummaryBody, min: { w: 360, h: 320 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+  },
+  // 7단계 차례 3 걸음 5 (S7_차례3_걸음5_걸음0_관리도): 관리도 — one equipment's rolls (rc8's timeline roll values) with its
+  // centre · limits from its earlier rolls, the EWMA, rc8's change point and the records. Paged; not done yet (no old row).
+  {
+    id: 'eqcontrol', term: 'baro.kind.eqcontrol', one: 'baro.kind.eqcontrol.one', icon: 'a-trend',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
+    options: EQCONTROL_OPTIONS, Body: EqcontrolBody, min: { w: 420, h: 280 },
   },
 ]);

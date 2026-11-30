@@ -299,3 +299,22 @@ def test_explorer_tree_and_bars(client):
         assert len(got) == r0["n_all"]
     assert t["n_bars"] == sum(e["n_bars"] for e in t["equipments"])
     assert client.get("/explorer/bars", params={"eq": "EQ99", "product": "x", "roll": "y"}).json() == []
+
+
+def test_eqview_control_is_the_timelines_roll_values(client):
+    """7단계 차례 3 걸음 5: the control chart's points are rc8's timeline roll values (the same numbers, time order) · the
+    many-equipment change points agree with each equipment's chart · an unknown metric 422."""
+    tl = client.get("/timeline?metric=Tilt&detail=roll").json()
+    for e in tl["equipments"][:3]:
+        eq = e["equip_id"]
+        c = client.get(f"/eqview/control?eq={eq}&metric=Tilt").json()
+        assert "points" in c, c
+        want = sorted((r["start"], r["mean"]) for r in e["rolls"] if r["start"] and r["mean"] is not None)
+        assert [(p["t0"], p["v"]) for p in c["points"]] == pytest.approx(want) if want else c["points"] == []
+        assert c["unit"] == "µm/100층" and c["few"] == (len(want) < 8)
+    ch = client.get("/eqview/changes?metric=Tilt").json()["changes"]
+    for eq, x in ch.items():
+        one = client.get(f"/eqview/control?eq={eq}&metric=Tilt").json()["change"]
+        assert x["roll"] == one["roll"] and x["size"] == pytest.approx(one["size"])
+    assert client.get("/eqview/control?eq=X&metric=nope").status_code == 422
+    assert client.get("/eqview/changes?metric=nope").status_code == 422

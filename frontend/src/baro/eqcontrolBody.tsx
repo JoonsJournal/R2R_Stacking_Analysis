@@ -1,0 +1,89 @@
+// 7단계 차례 3 걸음 5 (S7_차례3_걸음5_걸음0_관리도): 관리도 — one equipment's rolls in time order (rc8's timeline roll values),
+// the centre and ± 3σ limits from its earlier rolls (I-MR), the EWMA (an option), rc8's change point (a dashed line with
+// 'before → after'), the equipment records (lines, as on the timeline). A point: the tooltip (roll · model · time · value);
+// a click picks it in the window; a right click is the roll's quick menu. One equipment at a time (paged).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useResult } from '../core/results';
+import { color, theme } from '../core/style/theme';
+import { t } from '../core/terms';
+import type { BodyProps, OptionDef } from '../core/windows/kind';
+import { CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
+import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
+
+export const EQCONTROL_OPTIONS: OptionDef[] = [
+  { key: 'metric', term: 'baro.opt.eqcontrol.metric', scope: 'window', type: 'pick', toolsOne: true, initial: 'le_c', calc: true, onTarget: 'keep', place: { tools: 5, menu: true },
+    values: CONTROL_METRICS.map((id) => ({ id, term: `baro.opt.eqcontrol.metric.${id}` })) },
+  { key: 'ewma', term: 'baro.opt.eqcontrol.ewma', scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { tools: 10, menu: true } },
+];
+
+const RECORD_KIND: Record<string, string> = { stop: '긴 정지 (사유)', maintenance: '유지보수', camera: '카메라 조정', consumable: '소모품 교체', other: '기타' }; // (rc8 원인 분석's words)
+const num = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(1) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3));
+const when = (s: string) => s.replace('T', ' ').slice(0, 16);
+
+export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
+  const th = theme();
+  const ref = resolved.units[0]?.ref ?? null;
+  const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
+  const metric = typeof opt.metric === 'string' ? opt.metric : 'le_c';
+  const q = useMemo(() => (root && eq ? controlQuestion(root, resolved.key, eq, metric) : null), [root, eq, metric, resolved.key]);
+  const rq = useMemo(() => (root && eq ? recordsQuestion(root, resolved.key, [eq]) : null), [root, eq, resolved.key]);
+  const r = useResult(win, q, 'sum'), rr = useResult(`${win}:records`, rq, 'sum');
+  const c = (r.cell?.data ?? null) as Control | null;
+  const recs = ((rr.cell?.data ?? null) as EquipRecords | null)?.records[eq ?? ''] ?? [];
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 640, h: 320 });
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: Math.max(320, el.clientWidth), h: Math.max(200, el.clientHeight) }));
+    ro.observe(el); return () => ro.disconnect();
+  }, [!!c, c?.few]); // (the box is another element once the answer comes)
+  const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => setPicked([]), [eq]);
+  if (!eq) return null; // (the frame says '탐색기에서 선택하면 그립니다')
+  const col = (n: string) => color(n, th);
+  const words = t(`baro.opt.eqcontrol.metric.${metric}`);
+  if (!c) return <div ref={box} className="small muted" data-testid="eqcontrol-body" data-eq={eq} style={{ position: 'absolute', inset: 0, padding: 12 }}>{t('baro.eqcontrol.loading')}</div>;
+  if (c.few) return <div ref={box} className="small" data-testid="eqcontrol-body" data-eq={eq} data-few="1" style={{ position: 'absolute', inset: 0, padding: 12 }}>{t('baro.eqcontrol.few', { need: c.need ?? 8, n: c.n })}</div>;
+  const s = scales(c, size.w, size.h - 28);
+  const rollKey = (p: { roll: string; product: string }) => `${eq}|${p.product}|${p.roll}`;
+  const out = new Set(c.out ?? []);
+  const ticks = [c.lcl, c.centre, c.ucl].filter((v): v is number => v != null);
+  return (
+    <div ref={box} className="baro-eqcontrol" data-testid="eqcontrol-body" data-eq={eq} data-metric={metric} data-n={c.n} data-out={out.size} data-change={c.change?.roll ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      <div className="small" data-testid="eqcontrol-line" style={{ height: 24, padding: '4px 8px', color: col('text-2') }}>
+        {t('baro.eqcontrol.line', { what: words, unit: c.unit, base: c.base_n ?? 0, c: num(c.centre ?? 0), s3: num(3 * (c.sigma ?? 0)), out: out.size })}
+        {c.change ? ` · ${t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) })}` : ` · ${t('baro.eqcontrol.nochange')}`}
+      </div>
+      <svg width={size.w} height={size.h - 28} role="img" aria-label={t('baro.kind.eqcontrol')} data-testid="eqcontrol-svg">
+        <rect x={s.pad.l} y={s.pad.t} width={Math.max(0, size.w - s.pad.l - s.pad.r)} height={Math.max(0, size.h - 28 - s.pad.t - s.pad.b)} fill="none" stroke={col('stroke-1')} />
+        {ticks.map((v, i) => <text key={i} x={s.pad.l - 4} y={s.y(v)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={col('text-3')}>{num(v)}</text>)}
+        {c.ucl != null && <line data-testid="eqcontrol-ucl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.ucl)} y2={s.y(c.ucl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
+        {c.lcl != null && <line data-testid="eqcontrol-lcl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.lcl)} y2={s.y(c.lcl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
+        {c.centre != null && <line data-testid="eqcontrol-centre" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.centre)} y2={s.y(c.centre)} stroke={col('text-2')} />}
+        {c.base_n != null && c.points[c.base_n - 1] && (() => { const x = s.x(Date.parse(c.points[c.base_n - 1].t0)); return <line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('stroke-2')} strokeDasharray="1 3"><title>{t('baro.eqcontrol.base', { n: c.base_n })}</title></line>; })()}
+        {recs.map((rec) => { const x = s.x(Date.parse(rec.at)); return Number.isFinite(x) && x >= s.pad.l && (
+          <g key={rec.id} data-testid="eqcontrol-record"><line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('text-2')} strokeWidth={1.5} />
+            <line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke="transparent" strokeWidth={7} style={{ cursor: 'help' }}><title>{`${when(rec.at)} · ${RECORD_KIND[rec.kind] ?? rec.kind}${rec.memo ? ` — ${rec.memo}` : ''}`}</title></line></g>); })}
+        {c.change && (() => { const x = s.x(Date.parse(c.change.t0)); return (
+          <g data-testid="eqcontrol-cp"><line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('accent')} strokeDasharray="6 4" strokeWidth={1.5} />
+            <text x={x + 4} y={s.pad.t + 12} fontSize={11} fill={col('accent')}>{`${num(c.change.before)} → ${num(c.change.after)}`}</text></g>); })()}
+        <polyline points={c.points.map((p) => `${s.x(Date.parse(p.t0))},${s.y(p.v)}`).join(' ')} fill="none" stroke={col('text-3')} strokeWidth={1} />
+        {opt.ewma === true && c.ewma && (
+          <g data-testid="eqcontrol-ewma"><polyline points={c.points.map((p, i) => `${s.x(Date.parse(p.t0))},${s.y(c.ewma![i])}`).join(' ')} fill="none" stroke={col('accent')} strokeWidth={2} />
+            {c.ewma_ucl != null && <line x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.ewma_ucl)} y2={s.y(c.ewma_ucl)} stroke={col('accent')} strokeDasharray="2 3" />}
+            {c.ewma_lcl != null && <line x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.ewma_lcl)} y2={s.y(c.ewma_lcl)} stroke={col('accent')} strokeDasharray="2 3" />}</g>)}
+        {c.points.map((p, i) => {
+          const k = rollKey(p), on = picked.includes(k), bad = out.has(i);
+          return <circle key={k + i} data-testid="eqcontrol-pt" data-roll={p.roll} data-out={bad ? 1 : 0} data-picked={on ? 1 : 0} cx={s.x(Date.parse(p.t0))} cy={s.y(p.v)} r={on ? 6 : 4}
+            fill={bad ? col('rank-5') : col('surface-1')} stroke={bad ? col('rank-5') : on ? col('accent') : col('text-1')} strokeWidth={on ? 2.5 : 1.5} style={{ cursor: 'pointer' }}
+            onMouseMove={(e) => tip([`${p.roll.split('@')[0]} · ${p.product}`, when(p.t0), `${words} ${num(p.v)} ${c.unit}`.trim(), ...(bad ? [t('baro.eqcontrol.outside')] : [])], e.clientX, e.clientY)}
+            onMouseLeave={() => tip(null, 0, 0)}
+            onClick={(e) => setPicked((s0) => (e.ctrlKey || e.metaKey ? (s0.includes(k) ? s0.filter((x) => x !== k) : s0.concat(k)) : s0.length === 1 && s0[0] === k ? [] : [k]))}
+            onContextMenu={(e) => { e.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'roll', id: k }, e.clientX, e.clientY); }} />;
+        })}
+        <text x={s.pad.l} y={size.h - 28 - 6} fontSize={11} fill={col('text-3')}>{when(c.points[0].t0)}</text>
+        <text x={size.w - s.pad.r} y={size.h - 28 - 6} fontSize={11} textAnchor="end" fill={col('text-3')}>{when(c.points[c.points.length - 1].t0)}</text>
+      </svg>
+    </div>
+  );
+}
