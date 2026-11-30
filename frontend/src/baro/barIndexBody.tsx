@@ -33,9 +33,9 @@ const offStyle = (x: { out?: boolean } | null | undefined) => (x?.out ? { outlin
 /** The data set's percentiles of the index (shown beside — counted per data set). */
 const pctWords = (x: NormIndex) => (x.p50 == null ? '' : ` · ${t(x.pct_abs ? 'baro.bi.pctsAbs' : 'baro.bi.pcts', { a: fmt(x.p50 * x.scale), b: fmt((x.p90 ?? NaN) * x.scale), c: fmt((x.p95 ?? NaN) * x.scale) })}`);
 /** The bar's U-140 line (the same in the 결론 window): its labels · '평소 범위' · or not judged (a bar not clean — S7-43 §2-1). */
-export function u140Line(n: { clean?: boolean; k?: number; k_mad?: number; labels?: { words: string; z_mad: number }[] }): string {
+export function u140Line(n: { clean?: boolean; why?: string | null; k?: number; k_mad?: number; labels?: { words: string; z_mad: number }[] }): string {
   const k = n.k ?? 3, m = (n.k_mad ?? 4.45).toFixed(2);
-  if (n.clean === false) return t('baro.bi.notJudged');
+  if (n.clean === false) return t('baro.bi.notJudged', { why: t(`baro.bi.why.${n.why ?? 'dummy_unknown'}`) }); // (S7-44: the reason the bar is not clean, by `why`)
   return n.labels?.length ? t('baro.bi.labels', { w: n.labels.map((l) => `${l.words} ${l.z_mad > 0 ? t('baro.bi.more') : t('baro.bi.less')}`).join(' · '), k, m }) : t('baro.bi.usualRange', { k, m });
 }
 

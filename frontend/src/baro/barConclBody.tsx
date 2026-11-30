@@ -42,7 +42,7 @@ export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
   // (U-140 · 검토 S7-41b §2-2: the field criteria first — the bar's largest one or two kinds against its equipment x model's usual)
   const qn = useMemo<Question | null>(() => (uid && dataset ? { what: 'barnorm', root: dataset, target } : null), [uid, dataset, target]);
   const rn = useResult(`${win}:u140`, qn, 'sum');
-  const nm = (rn.cell?.data ?? null) as { clean?: boolean; k?: number; k_mad?: number; labels?: { key: string; words: string; z_mad: number }[] } | null;
+  const nm = (rn.cell?.data ?? null) as { clean?: boolean; why?: string | null; k?: number; k_mad?: number; labels?: { key: string; words: string; z_mad: number }[] } | null;
   const sel = (view.get('sel') as Selection | undefined) ?? null;
   // (6단계 설명 사슬 — S6_설명사슬_설계: the chain under the conclusion explains the fragment pressed — the group's, live)
   const { detail } = useBarDetail(resolved, `${win}:bar`);

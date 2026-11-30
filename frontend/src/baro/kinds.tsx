@@ -375,5 +375,6 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: EQFACTORS_OPTIONS, Body: EqfactorsBody, min: { w: 420, h: 300 },
+    done: true, // (차례 2 — 검토 S7-44 §1: 켬 · rc4 에 듦)
   },
 ]);

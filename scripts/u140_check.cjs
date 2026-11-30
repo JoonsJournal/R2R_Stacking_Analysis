@@ -27,7 +27,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     const api = await p.evaluate(async ([u, d]) => (await fetch(`/api/bars/u/${encodeURIComponent(u)}/norm?dataset=${d}`)).json(), [uid, ds]);
     const line = (await body.getByTestId('barindex-labels').innerText()).trim();
     const words = api.labels.map((l) => `${l.words} ${l.z_mad > 0 ? '큼' : '작음'}`).join(' · ');
-    const lineOk = !api.clean ? /깨끗하지 않은 bar.*평소와 견주지 않음/.test(line) : api.labels.length ? line.startsWith(`이 bar: ${words} — `) && line.includes(`${api.k_mad.toFixed(2)} MAD`) : /평소 범위/.test(line);  // (검토 S7-43 §2: k in σ units · a bar not clean is not judged)
+    const lineOk = !api.clean ? /깨끗하지 않은 bar\(더미 층이 섞인 데이터 세트\).*평소와 견주지 않음/.test(line) : api.labels.length ? line.startsWith(`이 bar: ${words} — `) && line.includes(`${api.k_mad.toFixed(2)} MAD`) : /평소 범위/.test(line);  // (검토 S7-43 §2: k in σ units · a bar not clean is not judged)
     const outs = await body.locator('[data-testid=barindex-table] tbody tr[data-out="1"]').evaluateAll((l) => l.map((r) => r.dataset.key));
     const wantOut = api.indices.filter((x) => x.out).map((x) => x.key);
     const pctTip = await body.locator('[data-testid=barindex-table] tbody tr').first().locator('td').nth(3).getAttribute('title');
