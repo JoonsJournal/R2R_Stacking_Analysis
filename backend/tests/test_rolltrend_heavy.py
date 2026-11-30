@@ -462,3 +462,16 @@ def test_cause_case_pressed_again_is_one_line(client_heavy):
     c.post(url, json={"family": "settle", "candidate": "E15", "answer": "아님", "memo": "", "rolls": ["R1"], "again": True})
     c.post(url, json={"family": "settle", "candidate": "E15", "answer": "아님", "memo": "", "rolls": ["R1"]})
     assert len(c.get(url).json()["cases"]) == before + 3
+
+
+def test_record_before_after_route(client_heavy):
+    """7단계 차례 4 걸음 3: a record's before / after over the 관리도's rolls — too few rolls here → not judged, said why ·
+    the metric's direction · n=all accepted · a bad n 422."""
+    c, ds, *_ = client_heavy
+    rr = f"/equipments/EQA/equip-records?dataset={ds}"
+    a = c.post(rr, json={"at": "2026-11-05T09:00", "kind": "maintenance"}).json()
+    d = c.get(f"/eqview/beforeafter?eq=EQA&at=2026-11-05T09:00&metric=Tilt&dataset={ds}").json()
+    assert d["eq"] == "EQA" and d["better"] == "lower" and "judged" in d and (d["judged"] or d["why"] in ("few", "near"))
+    assert c.get(f"/eqview/beforeafter?eq=EQA&at=2026-11-05T09:00&metric=score&n=all&dataset={ds}").json()["better"] == "higher"
+    assert c.get(f"/eqview/beforeafter?eq=EQA&at=2026-11-05T09:00&n=5&dataset={ds}").status_code == 422
+    c.delete(f"/equipments/EQA/equip-records/{a['id']}?dataset={ds}")

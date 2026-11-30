@@ -5,11 +5,13 @@
 //   ③ a point: the tooltip · a click picks it in the window (the explorer's pick stays) · a right click = the roll's menu
 //   ④ an equipment with fewer than 8 rolls → '롤이 8 개 이상 있어야 합니다 (지금 n)'
 //   ⑤ the timeline's change points: each drawn row's dashed lines = the server's /eqview/changes (C 이하 비율)
-//   ⑥ no page error.
+//   ⑥ (with a scratch copy) an equipment record pressed → its before / after line = the server's /eqview/beforeafter (the
+//      words by its interval · '앞뒤가 다름 ≠ 그 조치 때문') · the two sides' means drawn · the record removed after
+//   ⑦ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/eqcontrol_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
 
-const BASE = process.argv[2], OUT = process.argv[3];
+const BASE = process.argv[2], OUT = process.argv[3] || null, SCRATCH = process.argv[4] || null; // (SCRATCH: a copy of the data set where a record may be written — ⑥)
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const res = [];
@@ -72,9 +74,35 @@ const BASE = process.argv[2], OUT = process.argv[3];
       return [...document.querySelectorAll('[data-testid=eqtimeline-body] [data-testid=tl-row]')].map((r) => ({ eq: r.dataset.equip, drawn: r.querySelectorAll('[data-testid=tl-change]').length, want: ch[r.dataset.equip] ? 1 : 0 })); }, ds);
     const bad = tl.filter((x) => x.drawn !== x.want);
     check(`⑤ the timeline: ${tl.length} rows · dashed change lines ${tl.reduce((a, x) => a + x.drawn, 0)} = the server's ${tl.reduce((a, x) => a + x.want, 0)} (C 이하 비율) · off ${bad.length}`, tl.length > 0 && bad.length === 0, bad.slice(0, 3));
+    if (SCRATCH) { // ⑥ (걸음 3 · H)
+      const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+      w.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+      await w.goto(`${SCRATCH}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await w.waitForTimeout(1200);
+      if (await w.locator('[data-testid=start]').count()) { await w.click('[data-testid=start] [data-cmd="dialog.close"]'); await w.waitForTimeout(200); }
+      const made = await w.evaluate(async () => { const d = (await (await fetch('/api/datasets')).json()).find((x) => x.default).id;
+        const c = await (await fetch(`/api/eqview/control?eq=EQ033&metric=Bow&dataset=${d}`)).json(); const mid = c.points[Math.floor(c.points.length / 2)].t0;
+        const rec = await (await fetch(`/api/equipments/EQ033/equip-records?dataset=${d}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ at: mid.slice(0, 16), kind: 'maintenance', memo: 'eqcontrol_check 시험 기록' }) })).json();
+        return { d, id: rec.id, at: rec.at }; });
+      await w.getByPlaceholder('이름으로 거르기').fill('EQ033'); await w.waitForTimeout(400);
+      await w.locator('[role=treeitem][aria-level="2"]').first().click(); await w.getByPlaceholder('이름으로 거르기').fill(''); await w.waitForTimeout(300);
+      await w.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await w.locator('.core-ribbon [data-cmd="open.eqcontrol"]').first().click();
+      await w.waitForSelector('[data-testid=eqcontrol-pt]', { timeout: 30000 });
+      await w.locator('.core-win-tools button:has-text("C 이하 비율")').first().click(); await w.waitForTimeout(200);
+      await w.locator('[role=menuitemradio]:has-text("휨 (Bow)")').first().click(); await w.waitForTimeout(800);
+      await w.locator('[data-testid=eqcontrol-record-hit]').first().click({ force: true });
+      await w.waitForFunction(() => document.querySelector('[data-testid=eqcontrol-ba-line]')?.getAttribute('data-judged') !== '', null, { timeout: 20000 }).catch(() => {});
+      const line = await w.locator('[data-testid=eqcontrol-ba-line]').innerText().catch(() => '');
+      const api = await w.evaluate(async (m) => (await (await fetch(`/api/eqview/beforeafter?eq=EQ033&metric=Bow&n=4&at=${encodeURIComponent(m.at)}&dataset=${m.d}`)).json()), made);
+      const want = !api.judged ? (api.why === 'near' ? '판단 불가(기록이 가까움)' : '판단 불가') : (api.ci_lo <= 0 && api.ci_hi >= 0) ? '가르지 못함' : (api.better === 'higher' ? api.diff > 0 : api.diff < 0) ? '좋아짐' : '나빠짐';
+      const bands = await w.locator('[data-testid=eqcontrol-ba] line').count();
+      if (OUT) await w.screenshot({ path: `${OUT}/S7_4_3_beforeafter_d1920.png` });
+      await w.evaluate(async (m) => { await fetch(`/api/equipments/EQ033/equip-records/${m.id}?dataset=${m.d}`, { method: 'DELETE' }); }, made);
+      check(`⑥ a record (EQ033 · ${made.at}) pressed → "${line.replace(/\n/g, ' ').slice(0, 110)}" — the server: ${want} (롤 ${api.n_before} 대 ${api.n_after}) · bands ${bands} · removed after`,
+        line.includes(want) && line.includes('앞뒤가 다름 ≠ 그 조치 때문') && (!api.judged || bands === 2), { line, api });
+      await w.context().close(); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (SCRATCH ? 6 : 5) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

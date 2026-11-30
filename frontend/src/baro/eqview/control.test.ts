@@ -20,3 +20,18 @@ describe('control chart', () => {
     expect(flat.hi - flat.lo).toBeGreaterThan(0.9);
   });
 });
+
+// 걸음 3 (S7-45 §2-3): a record's before / after in words — better / worse by the metric's direction only when the interval
+// is clear of 0 · '가르지 못함' across 0 · not judged → why · never '효과 없음'.
+import { beforeAfterWords, type BeforeAfter } from './control';
+describe('beforeAfterWords', () => {
+  const base: BeforeAfter = { eq: 'E', metric: 'le_c', unit: '%', better: 'lower', at: 'a', n: 4, before: [], after: [], n_before: 4, n_after: 4, t_before: null, t_after: null, judged: true };
+  const n2 = (v: number) => v.toFixed(2);
+  it('the direction · across 0 · not judged', () => {
+    expect(beforeAfterWords({ ...base, diff: -2, ci_lo: -3, ci_hi: -1, p: 0.01 }, n2).key).toBe('baro.eqcontrol.ba.better');
+    expect(beforeAfterWords({ ...base, better: 'higher', diff: -2, ci_lo: -3, ci_hi: -1, p: 0.01 }, n2).key).toBe('baro.eqcontrol.ba.worse');
+    expect(beforeAfterWords({ ...base, diff: 0.5, ci_lo: -1, ci_hi: 2, p: 0.4 }, n2)).toEqual({ key: 'baro.eqcontrol.ba.cannot', slots: { a: 4, b: 4, d: '+0.50', lo: '-1.00', hi: '2.00', p: '0.400' } });
+    expect(beforeAfterWords({ ...base, judged: false, why: 'near', n_before: 2 }, n2).key).toBe('baro.eqcontrol.ba.near');
+    expect(beforeAfterWords({ ...base, judged: false, why: 'few', n_after: 1 }, n2).key).toBe('baro.eqcontrol.ba.few');
+  });
+});

@@ -1590,6 +1590,22 @@ def eqview_profiles(eqs: str = ""):
     return store.memo(("eqview.profiles", eqs, store.key), make)
 
 
+@data.get("/eqview/beforeafter")
+def eqview_beforeafter(eq: str, at: str, metric: str = "le_c", n: str = Query("4", pattern="^(4|8|all)$")):
+    """7단계 차례 4 걸음 3 (PRECHECK_7 H · 검토 S7-45 §2-3): an equipment record's before and after — the 관리도's roll values of
+    `metric`, n rolls a side (or every roll between the neighbouring records), each side cut at the equipment's other records,
+    Welch (eqview.before_after) · the metric's good direction."""
+    from .causeanalysis import records
+    from .eqview import before_after
+    if metric not in agg.METRICS and metric not in agg.QUALITY_METRICS:
+        raise HTTPException(422, f"metric must be one of {[*agg.QUALITY_METRICS, *agg.METRICS]}")
+    tl = agg.timeline(metric, detail="roll", eqs=[eq])
+    row = next((e for e in tl["equipments"] if e["equip_id"] == eq), None)
+    others = [r["at"] for r in records.records_of([eq]).get(eq, []) if r.get("at") and r["at"] != at]
+    out = before_after.before_after(_control_rolls(row), at, None if n == "all" else int(n), others)
+    return {"eq": eq, "metric": metric, "unit": _control_unit(metric), "better": "higher" if metric in ("score", "final_margin") else "lower", **out}
+
+
 @data.get("/eqview/records")
 def eqview_records(eqs: str = ""):
     """7단계 차례 3 걸음 3 (검토 S7-37 §2): the equipment records (read only — rc8's table) of many equipment at once."""

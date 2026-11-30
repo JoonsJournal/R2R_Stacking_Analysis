@@ -18,6 +18,22 @@ export const EQVIEW_CONTROL: Analysis = { url: (q) => `/eqview/control?${new URL
 export function changesQuestion(root: string, target: string, metric: string, eqs: string[]): Question {
   return { what: 'eqview.changes', root, target, cond: { metric, ...(eqs.length ? { eqs } : {}) } };
 }
+/** 걸음 3 (H · 검토 S7-45 §2-3): an equipment record's before / after — the 관리도's rolls, n a side, cut at the neighbouring records. */
+export type BeforeAfter = { eq: string; metric: string; unit: string; better: 'lower' | 'higher'; at: string; n: number | null; before: string[]; after: string[]; n_before: number; n_after: number;
+  t_before: [string, string] | null; t_after: [string, string] | null; judged: boolean; why?: 'few' | 'near'; mean_before?: number; mean_after?: number; diff?: number; p?: number | null; ci_lo?: number; ci_hi?: number };
+export function beforeAfterQuestion(root: string, target: string, eq: string, metric: string, at: string, n: string): Question {
+  return { what: 'eqview.beforeafter', root, target, cond: { eq, metric, at, n } };
+}
+export const EQVIEW_BEFOREAFTER: Analysis = { url: (q) => `/eqview/beforeafter?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), metric: String(q.cond?.metric ?? 'le_c'), at: String(q.cond?.at ?? ''), n: String(q.cond?.n ?? '4') })}` };
+/** The words of a before / after (pure): judged and the interval clear of 0 → better / worse in the metric's direction with the
+ *  difference and its interval; judged but across 0 → '가르지 못함'; not judged → why. Never '효과 없음'. */
+export function beforeAfterWords(b: BeforeAfter, num: (v: number) => string): { key: string; slots: Record<string, string | number> } {
+  if (!b.judged) return { key: b.why === 'near' ? 'baro.eqcontrol.ba.near' : 'baro.eqcontrol.ba.few', slots: { a: b.n_before, b: b.n_after } };
+  const lo = b.ci_lo ?? 0, hi = b.ci_hi ?? 0, d = b.diff ?? 0, slots = { a: b.n_before, b: b.n_after, d: `${d >= 0 ? '+' : ''}${num(d)}`, lo: num(lo), hi: num(hi), p: b.p == null ? '—' : b.p < 0.001 ? '< 0.001' : b.p.toFixed(3) };
+  if (lo <= 0 && hi >= 0) return { key: 'baro.eqcontrol.ba.cannot', slots };
+  const up = d > 0, good = b.better === 'higher' ? up : !up;
+  return { key: good ? 'baro.eqcontrol.ba.better' : 'baro.eqcontrol.ba.worse', slots };
+}
 export const EQVIEW_CHANGES: Analysis = { url: (q) => { const u = new URLSearchParams({ metric: String(q.cond?.metric ?? 'le_c') }); if (Array.isArray(q.cond?.eqs)) u.set('eqs', (q.cond!.eqs as string[]).join(',')); return `/eqview/changes?${u}`; } };
 
 /** The chart's scales: x by time over the rolls (a small margin), y over the points · limits · EWMA (never a zero span). */

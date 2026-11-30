@@ -7,7 +7,7 @@ import { useResult } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
-import { CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
+import { beforeAfterQuestion, beforeAfterWords, type BeforeAfter, CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
 import { niceTicks, timeTicks } from '../views/timeline/rows';
 import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
 
@@ -15,6 +15,9 @@ export const EQCONTROL_OPTIONS: OptionDef[] = [
   { key: 'metric', term: 'baro.opt.eqcontrol.metric', scope: 'window', type: 'pick', toolsOne: true, initial: 'le_c', calc: true, onTarget: 'keep', place: { tools: 5, menu: true },
     values: CONTROL_METRICS.map((id) => ({ id, term: `baro.opt.eqcontrol.metric.${id}` })) },
   { key: 'ewma', term: 'baro.opt.eqcontrol.ewma', scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { tools: 10, menu: true } },
+  // (걸음 3 · S7-45 §2-3: a record's before / after — the rolls a side)
+  { key: 'ban', term: 'baro.opt.eqcontrol.ban', scope: 'window', type: 'pick', toolsOne: true, initial: '4', calc: true, onTarget: 'keep', place: { tools: 15, menu: true },
+    values: [{ id: '4', term: 'baro.opt.eqcontrol.ban.4' }, { id: '8', term: 'baro.opt.eqcontrol.ban.8' }, { id: 'between', term: 'baro.opt.eqcontrol.ban.all' }] }, // (not 'all' — core holds that word · L-2)
 ];
 
 const RECORD_KIND: Record<string, string> = { stop: '긴 정지 (사유)', maintenance: '유지보수', camera: '카메라 조정', consumable: '소모품 교체', other: '기타' }; // (rc8 원인 분석's words)
@@ -40,6 +43,13 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
   }, [!!c, c?.few]); // (the box is another element once the answer comes)
   const [picked, setPicked] = useState<string[]>([]);
   useEffect(() => setPicked([]), [eq]);
+  // (걸음 3: a record pressed → its before / after over these rolls)
+  const [recAt, setRecAt] = useState<string | null>(null);
+  useEffect(() => setRecAt(null), [eq]);
+  const ban = opt.ban === '8' ? '8' : opt.ban === 'between' ? 'all' : '4'; // (the server's n: 4 · 8 · all)
+  const bq = useMemo(() => (root && eq && recAt ? beforeAfterQuestion(root, resolved.key, eq, metric, recAt, ban) : null), [root, eq, recAt, metric, ban, resolved.key]);
+  const br = useResult(`${win}:ba`, bq, 'sum');
+  const ba = recAt ? ((br.cell?.data ?? null) as BeforeAfter | null) : null;
   if (!eq) return null; // (the frame says '탐색기에서 선택하면 그립니다')
   const col = (n: string) => color(n, th);
   const words = t(`baro.opt.eqcontrol.metric.${metric}`);
@@ -59,6 +69,11 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
         {c.change ? ` · ${t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) })}` : ` · ${t('baro.eqcontrol.nochange')}`}
         {' '}<span className="muted" data-testid="eqcontrol-help" style={{ cursor: 'help' }} title={t('baro.eqcontrol.help')}>[?]</span>{/* (검토 S7-41a §2-3) */}
       </div>
+      {recAt && ( /* (걸음 3: the record's before / after — the words never say '효과 없음'; the caution always) */
+        <div className="small" data-testid="eqcontrol-ba-line" data-judged={ba ? (ba.judged ? 1 : 0) : ''} style={{ height: 0, overflow: 'visible', position: 'relative', top: -2, padding: '0 8px', color: col('text-1'), zIndex: 1 }}>
+          <span style={{ background: col('surface-1'), padding: '1px 4px' }}>{when(recAt)} {t('baro.eqcontrol.ba.head')} — {ba ? (() => { const w = beforeAfterWords(ba, num); return t(w.key, w.slots); })() : t('baro.eqcontrol.loading')}
+            {' '}· {t('baro.eqcontrol.ba.note')} <span className="muted" style={{ cursor: 'help' }} title={t('baro.eqcontrol.ba.help')}>[?]</span></span>
+        </div>)}
       <svg width={size.w} height={size.h - 28} role="img" aria-label={t('baro.kind.eqcontrol')} data-testid="eqcontrol-svg">
         <rect x={s.pad.l} y={s.pad.t} width={Math.max(0, size.w - s.pad.l - s.pad.r)} height={Math.max(0, size.h - 28 - s.pad.t - s.pad.b)} fill="none" stroke={col('stroke-1')} />
         {yt.map((v) => <g key={`y${v}`} data-testid="eqcontrol-ytick"><line x1={x0} x2={x1} y1={s.y(v)} y2={s.y(v)} stroke={col('stroke-1')} />
@@ -74,7 +89,13 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
         {c.base_n != null && c.points[c.base_n - 1] && (() => { const x = s.x(Date.parse(c.points[c.base_n - 1].t0)); return <line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('stroke-2')} strokeDasharray="1 3"><title>{t('baro.eqcontrol.base', { n: c.base_n })}</title></line>; })()}
         {recs.map((rec) => { const x = s.x(Date.parse(rec.at)); return Number.isFinite(x) && x >= s.pad.l && (
           <g key={rec.id} data-testid="eqcontrol-record"><line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('text-2')} strokeWidth={1.5} />
-            <line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke="transparent" strokeWidth={7} style={{ cursor: 'help' }}><title>{`${when(rec.at)} · ${RECORD_KIND[rec.kind] ?? rec.kind}${rec.memo ? ` — ${rec.memo}` : ''}`}</title></line></g>); })}
+            <line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke="transparent" strokeWidth={9} style={{ cursor: 'pointer' }} data-testid="eqcontrol-record-hit" data-at={rec.at}
+              onClick={() => setRecAt((a) => (a === rec.at ? null : rec.at))}><title>{`${when(rec.at)} · ${RECORD_KIND[rec.kind] ?? rec.kind}${rec.memo ? ` — ${rec.memo}` : ''} — ${t('baro.eqcontrol.ba.pick')}`}</title></line></g>); })}
+        {ba?.judged && ba.t_before && ba.t_after && ba.mean_before != null && ba.mean_after != null && ( /* (걸음 3: the two sides' means over their rolls) */
+          <g data-testid="eqcontrol-ba">
+            <line x1={s.x(Date.parse(ba.t_before[0]))} x2={s.x(Date.parse(ba.t_before[1]))} y1={s.y(ba.mean_before)} y2={s.y(ba.mean_before)} stroke={col('rank-2')} strokeWidth={4} strokeOpacity={0.8} />
+            <line x1={s.x(Date.parse(ba.t_after[0]))} x2={s.x(Date.parse(ba.t_after[1]))} y1={s.y(ba.mean_after)} y2={s.y(ba.mean_after)} stroke={col('rank-4')} strokeWidth={4} strokeOpacity={0.8} />
+          </g>)}
         {c.change && (() => { const x = s.x(Date.parse(c.change.t0)); return (
           <g data-testid="eqcontrol-cp"><line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('accent')} strokeDasharray="6 4" strokeWidth={1.5} />
             <text x={x + 4} y={s.pad.t + 12} fontSize={11} fill={col('accent')}>{`${num(c.change.before)} → ${num(c.change.after)}`}</text></g>); })()}
