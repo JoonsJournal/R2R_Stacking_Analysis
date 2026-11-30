@@ -629,6 +629,7 @@ registerTerms({
   'baro.eqcontrol.loading': '관리도를 그리는 중…', 'baro.eqcontrol.few': '롤이 {need} 개 이상 있어야 합니다 (지금 {n}) — 기간을 넓히세요',
   'baro.eqcontrol.line': '{what} {unit} · 가운데 {c} ± {s3} (앞 롤 {base}개로) · 한계 밖 {out}', 'baro.eqcontrol.change': '바뀐 점 {at} ({a} → {b})', 'baro.eqcontrol.nochange': '바뀐 점 없음',
   'baro.eqcontrol.base': '가운데선 · 한계는 여기까지의 롤 {n}개로', 'baro.eqcontrol.outside': '한계 밖',
+  'baro.eqcontrol.help': '한계 = 이 설비의 앞 구간(롤 절반 · 적어도 8)의 롤 사이 움직임 기준(± 3σ) · 한계 밖 = 그 설비의 평소와 다름 — 나쁨이 아닐 수 있음 · 이웃 롤끼리 비슷하면(상태가 이어지면) 한계가 좁게 나올 수 있음',
   'baro.kind.eqrank': '설비 순위', 'baro.kind.eqrank.one': '설비 효과(제품 모델 구성 보정 MARGIN) — rc8 ② 순위 · 깔때기 · 판정',
   'baro.opt.eqrank.view': '보기', 'baro.opt.eqrank.view.rank': '순위', 'baro.opt.eqrank.view.funnel': '깔때기',
   'baro.kind.eqsummary': '설비 요약', 'baro.kind.eqsummary.one': '설비 하나의 진단 — rc8 ② 설비 진단(요인 · 추세 · 카메라 · 만약 분석)',

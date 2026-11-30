@@ -37,7 +37,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     const server = async (m) => p.evaluate(async ([e, m0, d]) => (await (await fetch(`/api/eqview/control?eq=${e}&metric=${m0}&dataset=${d}`)).json()), [many, m, ds]);
     const drawn = () => p.evaluate(() => ({ rolls: [...document.querySelectorAll('[data-testid=eqcontrol-pt]')].map((c) => c.dataset.roll), out: document.querySelectorAll('[data-testid=eqcontrol-pt][data-out="1"]').length,
       centre: !!document.querySelector('[data-testid=eqcontrol-centre]'), days: document.querySelectorAll('[data-testid=eqcontrol-day]').length, yt: document.querySelectorAll('[data-testid=eqcontrol-ytick]').length, ucl: !!document.querySelector('[data-testid=eqcontrol-ucl]'), cp: !!document.querySelector('[data-testid=eqcontrol-cp]'),
-      line: document.querySelector('[data-testid=eqcontrol-line]')?.textContent ?? '' }));
+      line: document.querySelector('[data-testid=eqcontrol-line]')?.textContent ?? '', help: document.querySelector('[data-testid=eqcontrol-help]')?.getAttribute('title') ?? '' }));
     const s1 = await server('le_c'), d1 = await drawn();
     check(`① ${many} (${counts[many]} rolls): drawn in ${sec.toFixed(2)} s · points ${d1.rolls.length} = the server's ${s1.points.length} (same rolls, order) · centre ${d1.centre} · limits ${d1.ucl} · outside ${d1.out} = ${s1.out.length} · date ticks ${d1.days} · value ticks ${d1.yt} (S7-40 §2)`,
       sec <= 1 && JSON.stringify(d1.rolls) === JSON.stringify(s1.points.map((x) => x.roll)) && d1.centre && d1.ucl && d1.out === s1.out.length && d1.days >= 1 && d1.yt >= 3, { d1, n: s1.points.length });
@@ -47,7 +47,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     await p.waitForSelector('[data-testid=eqcontrol-pt]', { timeout: 15000 }); await p.waitForTimeout(300);
     const s2 = await server('Bow'), d2 = await drawn();
     check(`② 휨 (Bow): points = the server's (${JSON.stringify(d2.rolls) === JSON.stringify(s2.points.map((x) => x.roll))}) · change point drawn ${d2.cp} = the server has one ${!!s2.change} · "${d2.line.slice(0, 90)}"`,
-      JSON.stringify(d2.rolls) === JSON.stringify(s2.points.map((x) => x.roll)) && d2.cp === !!s2.change, { d2, change: s2.change });
+      JSON.stringify(d2.rolls) === JSON.stringify(s2.points.map((x) => x.roll)) && d2.cp === !!s2.change && /한계 밖 = 그 설비의 평소와 다름/.test(d2.help), { d2, change: s2.change });
     if (OUT) await p.screenshot({ path: `${OUT}/S7_3_5_eqcontrol_d1920.png` });
     const pt = p.locator('[data-testid=eqcontrol-pt]').nth(2), bb = await pt.boundingBox();
     await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(400);

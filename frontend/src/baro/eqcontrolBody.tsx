@@ -57,6 +57,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
       <div className="small" data-testid="eqcontrol-line" style={{ height: 24, padding: '4px 8px', color: col('text-2') }}>
         {t('baro.eqcontrol.line', { what: words, unit: c.unit, base: c.base_n ?? 0, c: num(c.centre ?? 0), s3: num(3 * (c.sigma ?? 0)), out: out.size })}
         {c.change ? ` · ${t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) })}` : ` · ${t('baro.eqcontrol.nochange')}`}
+        {' '}<span className="muted" data-testid="eqcontrol-help" style={{ cursor: 'help' }} title={t('baro.eqcontrol.help')}>[?]</span>{/* (검토 S7-41a §2-3) */}
       </div>
       <svg width={size.w} height={size.h - 28} role="img" aria-label={t('baro.kind.eqcontrol')} data-testid="eqcontrol-svg">
         <rect x={s.pad.l} y={s.pad.t} width={Math.max(0, size.w - s.pad.l - s.pad.r)} height={Math.max(0, size.h - 28 - s.pad.t - s.pad.b)} fill="none" stroke={col('stroke-1')} />
