@@ -6,6 +6,7 @@
 //   ③ a row picked in the map is the map's (the explorer's pick unchanged) · a drag marks a region (data-region)
 //   ④ the region's menu has 거르기 ▸ 이 설비들로 · 빼고 · narrowing to it ≤ 0.3 s (the menu click → fewer rows drawn) —
 //      three times (undone between), the middle one · the explorer's slice says the equipment count
+//   ⑤a 걸음 6: a cell clicked → its card with the cell's own rolls
 //   ⑤ 걸음 4-3: a map A cell double-clicked → 현상 지도 B of that phenomenon beside it (the same target)
 //   ⑤b 걸음 5: map B's split came · the head says what can be told apart (or why nothing — '기간을 넓히거나 …')
 //   ⑥ (with a DB base) 설비 × 모델 비교 opens on rc8's MARGIN middle · a model column's menu: 거르기 ▸ 이 모델로 · 빼고 only
@@ -89,6 +90,17 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     }
     check(`④ narrowing to the region ≤ 0.3 s — ${narrow.map((x) => x.toFixed(2)).join(' · ')} s (middle ${mid(narrow).toFixed(2)}) · rows ${await g.getAttribute('data-rows')} · slice "${slice.slice(0, 40)}"`,
       mid(narrow) <= 0.3 && (await g.getAttribute('data-rows')) === '3' && /설비 3/.test(slice), narrow);
+    // ⑤a 걸음 6: a cell clicked → its card — the cell's own rolls (the same count as the map's cell)
+    await p.locator('.baro-slice [data-cmd="slice.clear.eq"]').first().click().catch(() => {}); await p.waitForTimeout(400);
+    await close(); await open();
+    { const bb = await g.boundingBox(), [x1, y1] = (await g.getAttribute('data-k')).split('x').map(Number);
+      await p.mouse.click(bb.x + x1 * 0.5, bb.y + y1 * 0.5); }
+    await p.waitForSelector('[data-testid=cell-card][data-n]:not([data-n=""])', { timeout: 15000 }).catch(() => {});
+    const cardN = await p.locator('[data-testid=cell-card]').getAttribute('data-n').catch(() => null);
+    const want = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id;
+      const m = (await (await fetch(`/api/eqview/map?kind=A&dataset=${ds}`)).json()).map; const e = m.rows.map((r) => r.id).sort()[0];
+      return m.cells[`${e}|${m.cols[0].id}`]?.n ?? null; });
+    check(`⑤a a cell clicked → its card with the cell's rolls (${cardN} = the map's ${want})`, cardN != null && Number(cardN) === want, { cardN, want });
     // ⑤ a map A cell → 현상 지도 B of that phenomenon (the second column — 간격 · radius)
     await p.locator('.baro-slice [data-cmd="slice.clear.eq"]').first().click().catch(() => {}); await p.waitForTimeout(400);
     await close(); await open();
@@ -143,5 +155,5 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === (DB ? 10 : 9) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (DB ? 11 : 10) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

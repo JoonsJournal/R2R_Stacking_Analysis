@@ -624,6 +624,10 @@ registerTerms({
   'baro.opt.eqgrid.colour': '색', 'baro.opt.eqgrid.colour.q.mid': 'MARGIN 가운데(모델 섞임을 뺀 것)', 'baro.opt.eqgrid.colour.q.c': 'C 이하 비율', 'baro.opt.eqgrid.colour.q.b': 'B 이하 비율',
   'baro.eqgrid.tip.none': '이 설비에서 그 모델을 돌리지 않음',
   'baro.eqgrid.line.models': '모델 {n}',
+  'baro.cell.value': '나온 롤 {hit} / 볼 수 있던 롤 {seen} = {v} · 95 % 구간 {lo} ~ {hi}',
+  'baro.cell.roll.hit': '나옴', 'baro.cell.roll.none': '안 나옴', 'baro.cell.roll.unseen': '볼 수 없었음', 'baro.cell.roll.pending': '아직 안 읽음',
+  'baro.cell.size': '크기 {v}', 'baro.cell.look': '이 롤을 상세 창에서 봄',
+  'baro.cell.bars': 'bar {n}(NG 포함)',
   // 걸음 5 — the split's words (S7_차례1_걸음0 §5-5 — the table's 때 · 다음 as they are)
   'baro.split.row.eq_only': '제품 모델과 상관없음', 'baro.split.row.eq_only.short': '설비',
   'baro.split.row.eq_only.when': '때: 설비 효과의 구간이 0 을 벗어남 · 그 줄에 튀는 칸 없음', 'baro.split.row.eq_only.next': '다음: 그 설비를 잡음',

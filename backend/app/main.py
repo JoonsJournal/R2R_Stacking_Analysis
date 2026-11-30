@@ -1491,6 +1491,18 @@ def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: st
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/eqview/cell")
+def eqview_cell(eq: str, ph: str, model: str | None = None, frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """7단계 차례 1 걸음 6: one map cell's rolls (the detail card) — read · seen · came out · size, newest first."""
+    from .eqview import api, job, phenom
+    st, p = job.stamp(), job.ds_path()
+    try:
+        return store.memo(("eqview.cell", eq, model, ph, frm, to, st, job.moved(), store.key),
+                          lambda: api.cell_rolls(job.rolls(), phenom.read(p, st) if p is not None else pd.DataFrame(), eq, model, ph, frm, to))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 @data.get("/eqview/quality")
 def eqview_quality(metric: str = Query("mid", pattern="^(c|b|mid)$"), eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"),
                    to: str | None = None):

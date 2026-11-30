@@ -15,6 +15,7 @@ import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
 import { floor, seq } from './eqgrid/ramp';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion } from './eqview/question';
+import { CellCard } from './eqview/CellCard';
 import { PH7, viewOf } from './eqmapOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
@@ -57,8 +58,10 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
   //  equipment there would shrink the map to it. Ctrl adds · a plain click picks one · the menu on a picked row acts on all)
   const [sel, setSel] = useState<string[]>([]);
+  const [cellAt, setCellAt] = useState<{ row: string; col: string } | null>(null); // (걸음 6: the card's cell)
   const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
     if (h.kind === 'col') return; // (a phenomenon is not a target)
+    if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
     setSel((s) => (m.ctrl ? (s.includes(h.row) ? s.filter((x) => x !== h.row) : s.concat(h.row)) : [h.row]));
   };
   const onMenu = (at: GridMenu, x: number, y: number) => {
@@ -76,9 +79,11 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
+        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
           onDouble={(h) => { if (h.kind === 'cell') enterB(h.col); else if (h.kind === 'row') look(eqRef(h.row)); }} onEnter={(h) => { if (h.kind === 'cell') enterB(h.col); }} />}
       </div>
+      {cellAt && data && PH7.includes(cellAt.col) && <CellCard root={root} target={resolved.key} fence={fence} win={win} eq={cellAt.row} ph={cellAt.col}
+        cell={data.cells[`${cellAt.row}|${cellAt.col}`]} look={look} />}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
     </div>
   );

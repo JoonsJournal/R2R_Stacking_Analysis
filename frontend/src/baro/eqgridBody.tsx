@@ -14,6 +14,7 @@ import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
 import { seq, floor } from './eqgrid/ramp';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion, qualityQuestion } from './eqview/question';
+import { CellCard } from './eqview/CellCard';
 import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split } from './eqview/splitWords';
 import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
@@ -84,8 +85,10 @@ export function makeGridBody(initial: string) {
     const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
       const modelRef = (m: string): TargetRef => ({ root, kind: 'model', id: `*|${m}` }); // (a column: the model across equipment — its own kind, no tree node: the lines for a tree's model row do not take it)
     const toggle = (s: string[], id: string, add: boolean) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : [id]);
+    const [cellAt, setCellAt] = useState<{ row: string; col: string } | null>(null); // (걸음 6: the card's cell — a phenomenon's colour)
     const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
       if (h.kind === 'col') { setSelC((s) => toggle(s, h.col, m.ctrl)); return; }
+      if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
       setSelR((s) => toggle(s, h.row, m.ctrl));
     };
     const onMenu = (at: GridMenu, x: number, y: number) => {
@@ -100,9 +103,11 @@ export function makeGridBody(initial: string) {
         style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
         {data && <GridLegend colour={colour} scale={scale} data={data} />}
         <div style={{ flex: 1, minHeight: 0 }}>
-          {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
+          {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
             tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
         </div>
+        {cellAt && data && colour.k === 'ph' && <CellCard root={root} target={resolved.key} fence={fence} win={win} eq={cellAt.row} ph={colour.ph} model={cellAt.col}
+          cell={data.cells[`${cellAt.row}|${cellAt.col}`]} look={look} />}
         <CellSay cell={r.cell} start={r.start} leave={r.leave} />
       </div>
     );

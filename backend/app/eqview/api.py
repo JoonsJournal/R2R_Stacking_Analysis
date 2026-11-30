@@ -47,3 +47,25 @@ def answer(rolls_all: pd.DataFrame, rows: pd.DataFrame, kind: str, ph: str | Non
             raise ValueError("piece=split is map B's")
         out["split"] = split(split_cells(t, rows, ph), f"{name['target']}|{ph}|{name['stamp']['l1']}")
     return out
+
+
+def cell_rolls(rolls_all: pd.DataFrame, rows: pd.DataFrame, eq: str, model: str | None, ph: str, frm: str | None, to: str | None) -> dict:
+    """걸음 6 (S7_차례1_걸음0 §8 — the cell's rolls): one cell of a map (map A: equipment × phenomenon · map B: equipment ×
+    model × phenomenon) → its rolls inside the target's period, newest first, each with whether its labels are read and
+    whether the phenomenon could be seen · came out · its size. The same rolls and counts as the map's cell (the current
+    row_fp only — a roll whose bars changed is 'not read' until the job reads it again)."""
+    if ph not in FAMILIES:
+        raise ValueError(f"unknown phenomenon {ph!r}")
+    t = target.select(rolls_all, [eq], [model] if model else None, frm, to)
+    r = rows.merge(t[["roll", "row_fp"]], on=["roll", "row_fp"], how="inner") if len(rows) and len(t) else pd.DataFrame()
+    have = {x["roll"]: x for x in r.to_dict("records")} if len(r) else {}
+    out = []
+    for x in t.sort_values("t0", ascending=False).to_dict("records"):
+        h = have.get(x["roll"])
+        v = h.get(f"{ph}_v") if h else None
+        out.append({"roll": x["roll"], "product": x["product"], "t0": x["t0"], "n_bars": int(x["n_bars"]), "read": h is not None,
+                    "seen": bool(h[f"{ph}_seen"]) if h else False, "hit": bool(h[f"{ph}_seen"] and h[f"{ph}_hit"]) if h else False,
+                    "v": None if v is None or (isinstance(v, float) and v != v) else float(v)})
+    seen = sum(1 for x in out if x["seen"])
+    hit = sum(1 for x in out if x["hit"])
+    return {"eq": eq, "model": model, "ph": ph, "rolls": out, "n": len(out), "seen": seen, "hit": hit}
