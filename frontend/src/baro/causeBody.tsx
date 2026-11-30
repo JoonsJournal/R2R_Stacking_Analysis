@@ -24,14 +24,18 @@ export function causeEntry(ref: { kind: string; id: string } | null, marks: { ki
   return { eq, rolls, url: `/cause?${q}` };
 }
 
-export function CauseBody({ resolved, tip }: BodyProps) {
+export function CauseBody({ resolved, tip, opt, setOpt }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const u = resolved.units[0];
   const root = u?.ref.root ?? '';
   const e = causeEntry(u?.ref ?? null, u?.marks ?? []);
   const tipR = useRef(tip); tipR.current = tip;
-  const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true }), []);
+  const optR = useRef(opt); optR.current = opt;
+  const setR = useRef(setOpt); setR.current = setOpt;
+  // (1b: the family · tab · candidate chosen kept as the window's values — hidden options, reset on another target)
+  const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true,
+    keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } } }), []);
   const settings = useOldSettings();
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!e) return null; // (the frame says what to pick)

@@ -506,6 +506,8 @@ export type RollTrendRoll = {
 export type RollTrend = { equip_id: string; product: string; rolls: RollTrendRoll[]; settings: string };
 /** RC6 원인 분석 (GET /equipments/{eq}/cause — docs/RC6_CAUSE_ANALYSIS.md). */
 export type CauseCand = { id: string; side: 'roll' | 'equip' | 'camera'; score: number; bundles: Record<string, number>; support: string[]; oppose: string[]; unknown: string[]; check?: string | null;
+  /** 1b (F-14): the 근거 풀이's steps from the server (the configured priors) — [bundle, points, weight after]. */
+  stair?: { prior: number; n: number; w0: number; steps: [string, number, number][] };
   p: number; pct: string; range: [string, string]; strength: string; lean?: string | null };
 export type CauseFamily = { key: string; title: string; mode?: string; per_roll: (number | null)[]; share: { common?: number | null; spread?: number | null; share: number | null; n?: number };
   facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
@@ -516,7 +518,7 @@ export type CauseCamera = { channels: string[]; relation: (number | null)[][] | 
   unreadable?: { roll: string; camera: string; axis: string; why: string }[]; per_roll_flip?: { roll: string; flipped: string[] }[] }; // (RC7 6-1 · 6-2)
 export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
 export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'consumable' | 'other'; memo: string };
-export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string; bounds?: number[];
+export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; prior?: Record<'roll' | 'equip' | 'camera' | 'other', number>; tabs?: Record<string, boolean>; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string; bounds?: number[];
   records?: EquipRecord[]; roll_dims?: { core_mm: number; outer_mm: number; n: number } | null };
 export type CauseCase = { id: string; eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */

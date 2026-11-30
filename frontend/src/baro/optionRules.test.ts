@@ -19,7 +19,8 @@ describe('option rules (ARCH_05 6.2 — 차례 8 걸음 5)', () => {
   });
   it('R2: no option on the ribbon only — a tool row · menu · detail place too', () => {
     const bad = KINDS.list.flatMap((k) => (k.options ?? []).filter((o) => !(o.place?.tools || o.place?.menu || o.place?.detail)).map((o) => `${k.id}.${o.key}`));
-    expect(bad).toEqual([]);
+    // (7단계 차례 4 걸음 1b: not options one sets — the 원인 분석 view's own choices kept with the window; named here, not hidden)
+    expect(bad).toEqual(['causean.fam', 'causean.tab', 'causean.cand']);
   });
   it('R2: the tool row — the kinds over ten (the rest under ⋯) are these, by name', () => {
     const over = KINDS.list.filter((k) => toolRow(k) > 10).map((k) => `${k.id} ${toolRow(k)}`);

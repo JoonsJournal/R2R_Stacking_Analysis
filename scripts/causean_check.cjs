@@ -72,9 +72,30 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
     const picker = await body.locator('[data-testid=cause-rolls-open], [data-testid=cause-open-roll]').count();
     check(`② the explorer's pick unchanged (${sel0} → ${sel1}) · rc8's roll picker and ③ buttons drawn ${picker}`, sel0 === sel1 && picker === 0, { sel0, sel1, picker });
+    // ⑤ 1b: the tabs' ✔ and the staircase are the server's (tabs · candidates[].stair) · the family · tab · candidate chosen
+    //    stay with the window (the page opened again)
+    { const f0 = (api.families ?? [])[0], c0 = f0?.candidates?.[0];
+      const marks = await body.locator('[role=tab][data-testid^=cause-tab-]').evaluateAll((l) => l.map((x) => [x.dataset.testid.slice(10), x.textContent.trim().endsWith('✔') ? 1 : x.textContent.trim().endsWith('–') ? 0 : null]));
+      const wantMarks = marks.filter(([k]) => k in (api.tabs ?? {})).every(([k, v]) => v === (api.tabs[k] ? 1 : 0)) && Object.keys(api.tabs ?? {}).length === 7;
+      let start = '', nSteps = -1, kept = null;
+      if (c0) {
+        await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(200);
+        await body.locator(`[data-testid=fish-cand][data-id="${c0.id}"]`).first().click(); await p.waitForTimeout(400);
+        start = (await body.locator('[data-testid=cause-stair] ol li').first().textContent()) ?? '';
+        nSteps = await body.locator('[data-testid=cause-stair-step]').count();
+        await p.waitForTimeout(1200); // (the layout is saved)
+        await p.reload({ waitUntil: 'networkidle' });
+        const b2 = p.getByTestId('cause-body').first(); await b2.locator('[data-testid=cause-found]').waitFor({ timeout: 90000 }); await p.waitForTimeout(600);
+        kept = { tab: await b2.locator('[data-testid=cause-tab-fishbone]').getAttribute('aria-selected'), stair: await b2.locator('[data-testid=cause-stair]').count(),
+          head: ((await b2.locator('[data-testid=cause-stair] b').first().textContent().catch(() => '')) ?? '').split(' ')[0] };
+      }
+      const st = c0?.stair;
+      const startOk = !c0 || (!!st && start.includes(`사전 몫 ${Math.round(st.prior * 100)} %`) && start.includes(`후보 ${st.n} `) && nSteps === st.steps.length);
+      check(`⑤ 1b: tab marks = the server's ${JSON.stringify(api.tabs)} (${JSON.stringify(marks)}) · the staircase from the answer (${start.trim()} · steps ${nSteps}) · after the page opened again: ${JSON.stringify(kept)}`,
+        wantMarks && startOk && (!c0 || (kept.tab === 'true' && kept.stair === 1 && kept.head === c0.id)), { marks, start, nSteps, kept, st }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

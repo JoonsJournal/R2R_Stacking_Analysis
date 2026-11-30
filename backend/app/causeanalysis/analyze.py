@@ -589,6 +589,25 @@ def _score(fam: dict, level: int) -> list[dict]:
     return out
 
 
+def stair_of(c: dict, cands: list[dict], prior: dict) -> dict:
+    """7단계 차례 4 걸음 1b (검토 S7-45 §1 · PRECHECK_7 F-14): the 근거 풀이's steps in the answer (the screen counted them with
+    its own copy of the priors): the start = the side's prior ÷ that side's candidates · then each bundle's points × 2^points."""
+    n = sum(1 for x in cands if x["side"] == c["side"]) or 1
+    w = prior[c["side"]] / n
+    out = {"prior": prior[c["side"]], "n": n, "w0": w, "steps": []}
+    for b, pts in c.get("bundles", {}).items():
+        w *= 2.0 ** pts
+        out["steps"].append([b, pts, w])
+    return out
+
+
+def tab_marks(d: dict) -> dict:
+    """1b: which evidence tab has something for these rolls (✔) — the screen's rule, in the answer."""
+    has = {f["key"] for f in d["families"]}
+    return {"eq_roll": d["level"] >= 2, "position": bool(has & {"settle", "radius"}), "sway": "sway" in has,
+            "camera": bool(has & {"cam_flip", "cam_noise", "cam_step"}), "timeline": len(d["rolls"]) >= 2, "restart": "settle" in has, "jig": "jig" in has}
+
+
 def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99, why: str | None = None) -> dict:
     """n_rolls: the rolls with enough bars — 3 ~ 4 (rolls_compare … rolls_judge − 1) give a tendency only (검토 R6-1:
     capped at level.cap_trend, "… 쪽으로 기움 — 롤 5개면 판정")."""
@@ -601,6 +620,7 @@ def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99, why:
         p = res["p"][c["id"]]
         st = strength(p)
         c.update(p=p, pct=pct(p), range=[pct(x) for x in res["range"][c["id"]]], strength="보통" if level == 1 and st == "강함" else st, lean=res["leans"].get(c["id"]))
+        c["stair"] = stair_of(c, cands, cfg["prior"])
     cands.sort(key=lambda c: -c["p"])
     side, sr = res["side"], res["side_range"]
     v = cfg["verdict"]
@@ -679,10 +699,12 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
         pp = {m: (round(100 * abs(e) / rtmargin.mode_margin(m, mx, my), 2) if np.isfinite(rtmargin.mode_margin(m, mx, my)) else None) for m, e in E.items()}
         return {"E": E, "E_pct": pp, "D0": {m: round(float(np.nanmedian(v[:3])), 3) for m, v in bm["D"].items()},
                 "jitter": round(float(np.nanmedian(_arr(bars, "sigma"))), 3), "t0": bars[0].get("t0")}
-    return {"level": level, "n_ok": n_ok, "trend": level >= 2 and n_ok < cfg["level"]["rolls_judge"], "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
+    out = {"level": level, "n_ok": n_ok, "prior": dict(cfg["prior"]), "trend": level >= 2 and n_ok < cfg["level"]["rolls_judge"], "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
             "families": fams, "camera": camera(), "found": found, "none": not fams and not something, "unexplained": not fams and something,
             "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음"),
             "bounds": list(rtmargin.bounds(_rt_settings()))}  # (U-34: the 없음 | 작음 | 큼 | 등급 한 칸 bounds the table says)
+    out["tabs"] = tab_marks(out)
+    return out
 
 
 def rms(x) -> float:

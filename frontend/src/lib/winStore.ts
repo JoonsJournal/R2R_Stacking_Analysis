@@ -24,6 +24,9 @@ export const useWinStore = (): UIStore => useContext(WinStoreContext) ?? useUI;
 export type WinPointer = { set: (layer: number | null) => void; sub: (f: (layer: number | null) => void) => () => void };
 /** What a 2판 window gives its parts besides the store: the data set to ask in, the group's pointer. */
 export type WinHost = {
+  /** 7단계 차례 4 걸음 1b: what the window keeps of a part's own choices (with the window — closed and opened again, a saved
+   *  layout); the old frame: none (the part's state only). */
+  keep?: { get: (key: string) => unknown; set: (key: string, value: unknown) => void };
   dataset?: string | null; pointer?: WinPointer;
   /** What the chart does for the window's commands that need its drawing (by command id — 차례 1 걸음 9); the old frame:
    *  none (its own buttons). */

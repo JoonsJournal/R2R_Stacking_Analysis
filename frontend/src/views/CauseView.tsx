@@ -37,7 +37,8 @@ export default function CauseView() {
   const ctxAny = useUI((s) => s.fprunCtx), cond = useUI((s) => s.rtCond);
   // RC8 묶음 A (U-8): the set looked at (lib/link) is ⑤'s source and ⑤'s choice is the set — ③ shows what ⑤ chose
   const ds = useDatasetId();
-  const inWindow = !!useWinHost(); // (7단계 차례 4 걸음 1: in the 원인 분석 window its rolls are the explorer's — it never writes the app's pick)
+  const host = useWinHost();
+  const inWindow = !!host; // (7단계 차례 4 걸음 1: in the 원인 분석 window its rolls are the explorer's — it never writes the app's pick)
   // (v0.7.0 B-24: what ③ showed in another dataset is not this one's — its equipment and rolls asked here went 404 again and again)
   const ctx = ctxAny && (!ctxAny.dataset || !ds || ctxAny.dataset === ds) ? ctxAny : null;
   const look = lookedAt(ds);
@@ -83,10 +84,20 @@ export default function CauseView() {
   const [casesTick, setCasesTick] = useState(0);
   const [cases] = useAsync(() => (eq ? api.causeCases(eq) : Promise.resolve(null)), [eq, casesTick]);
   useEffect(() => { if (eq) countUse('cause.open'); }, [eq]); // (RC6 8-1: counts only)
-  const [famKey, setFamKey] = useState<string | null>(sp.get('focus'));
+  // (1b: in a window the family · tab · candidate chosen are the window's — kept with it; the old frame: the view's state)
+  const kept = (k: string) => { const v = host?.keep?.get(k); return typeof v === 'string' && v ? v : null; };
+  const [famKey, setFamKey] = useState<string | null>(() => kept('fam') ?? sp.get('focus'));
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
-  const [tab, setTab] = useState<string>(inWindow ? 'evidence' : 'eq_roll'); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
+  const [tab, setTab] = useState<string>(() => kept('tab') ?? (inWindow ? 'evidence' : 'eq_roll')); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
   const [stair, setStair] = useState<CauseCand | null>(null);
+  const stairWant = useRef<string | null>(kept('cand'));
+  useEffect(() => { // the kept candidate, once the answer is there
+    const want = stairWant.current; if (!want || !fam) return;
+    const c = fam.candidates.find((x) => x.id === want); stairWant.current = null; if (c) setStair(c);
+  }, [fam]);
+  useEffect(() => { if (host?.keep && famKey) host.keep.set('fam', famKey); }, [famKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (host?.keep) host.keep.set('tab', tab); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (host?.keep && !stairWant.current) host.keep.set('cand', stair?.id ?? ''); }, [stair]); // eslint-disable-line react-hooks/exhaustive-deps
   // v0.7.0 G2: the ribbon's 원인 분석 buttons are these same places (the verdict, the candidates, the tabs, [보고서 복사])
   const scrollTo = (sel: string) => window.setTimeout(() => showPlace(document.querySelector(sel)), 0);
   const noCause = d ? null : '설비와 롤을 고른 뒤에 씁니다';
@@ -135,7 +146,7 @@ export default function CauseView() {
                 <b>{f.title}</b><span className="small muted">{f.verdict}</span></button>))}
           </aside>
           <main style={{ minWidth: 0 }}>
-            {fam ? <Verdict f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
+            {fam ? <Verdict f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} prior={d.prior ?? PRIOR} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
             {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} level={d.level} />}
             {stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />}
             <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
@@ -174,7 +185,7 @@ function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll, i
   );
 }
 
-function Verdict({ f, level, n }: { f: CauseFamily; level: number; n: number }) {
+function Verdict({ f, level, n, prior }: { f: CauseFamily; level: number; n: number; prior: Record<'roll' | 'equip' | 'camera' | 'other', number> }) {
   const one = level <= 1;
   const sides = (['equip', 'roll', 'camera'] as const).filter((s) => f.sides[s]);
   const sh = f.share;
@@ -196,7 +207,7 @@ function Verdict({ f, level, n }: { f: CauseFamily; level: number; n: number }) 
       {f.arrows && <CamArrows f={f} />}
       {sh.common != null && sh.share != null && <div className="small" data-testid="cause-share">크기 {fmt(Math.abs(sh.common) + (sh.spread ?? 0), 1)} µm 가운데 <b>모든 롤에 공통 {fmt(Math.abs(sh.common), 1)} µm</b> · 롤마다 ±{fmt(sh.spread ?? 0, 1)} µm (공통 몫 {Math.round(sh.share * 100)} %)</div>}
       {one && <div className="small muted">롤 {n}개 — 설비인지 롤인지는 같은 설비의 롤 3개 이상으로 가를 수 있음 (근거 수준 2)</div>}
-      <div className="small muted">추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배, 사전 몫 설비 40 · 롤 40 · 카메라 12 · 그 밖 8 %) — 과거에 맞은 비율이 아님</div>
+      <div className="small muted">추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배, 사전 몫 설비 {Math.round(prior.equip * 100)} · 롤 {Math.round(prior.roll * 100)} · 카메라 {Math.round(prior.camera * 100)} · 그 밖 {Math.round(prior.other * 100)} %) — 과거에 맞은 비율이 아님</div>
     </section>
   );
 }
@@ -298,16 +309,17 @@ function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: Caus
     void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls, again }).then(() => { setMemo(''); onCase(); })
       .catch((e: unknown) => setFail(`저장 못 함: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { going.current = false; setBusy(false); });
   };
-  const n = f.candidates.filter((x) => x.side === c.side).length || 1;
-  const w0 = PRIOR[c.side] / n;
-  const steps = Object.entries(c.bundles);
-  let w = w0;
+  // (1b — F-14: the steps are the server's, from the configured priors; an older answer without them: counted here as before)
+  const local = (() => { const n0 = f.candidates.filter((x) => x.side === c.side).length || 1; let w1 = PRIOR[c.side] / n0;
+    return { prior: PRIOR[c.side], n: n0, w0: w1, steps: Object.entries(c.bundles).map(([b, p]) => { w1 *= 2 ** p; return [b, p, w1] as [string, number, number]; }) }; })();
+  const st = c.stair ?? local;
+  const { n, w0 } = st;
   return (
     <section className="panel cause-stair" data-testid="cause-stair">
       <div className="row"><b>{c.id} {Lko(`hyp_${c.id}`)} — 근거 풀이</b><button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={onClose}>닫기</button></div>
       <ol className="small">
-        <li>출발: {SIDE[c.side]} 사전 몫 {Math.round(PRIOR[c.side] * 100)} % ÷ 후보 {n} = 무게 {fmt(w0, 3)}</li>
-        {steps.map(([b, p]) => { w *= 2 ** p; return <li key={b} data-testid="cause-stair-step">{b}: {p > 0 ? `+${p} → × ${2 ** p}` : `${p} → ÷ ${2 ** -p}`} = 무게 {fmt(w, 3)}</li>; })}
+        <li>출발: {SIDE[c.side]} 사전 몫 {Math.round(st.prior * 100)} % ÷ 후보 {n} = 무게 {fmt(w0, 3)}</li>
+        {st.steps.map(([b, p, w]) => <li key={b} data-testid="cause-stair-step">{b}: {p > 0 ? `+${p} → × ${2 ** p}` : `${p} → ÷ ${2 ** -p}`} = 무게 {fmt(w, 3)}</li>)}
         <li>점수 {c.score}{level <= 1 ? ' (근거 수준 1: −4 ~ +2 로 막음)' : ' (−4 ~ +4 로 막음)'} → 모든 무게의 합으로 나누어 {level <= 1 ? <b>{c.strength}</b> : <><b>{c.pct}</b> (범위 {c.range[0]} ~ {c.range[1]})</>}{c.lean ? ` · 근거 하나에 크게 기댐(${c.lean})` : ''}</li>
       </ol>
       {c.check && <div className="small">더 확인할 것: {c.check}</div>}
@@ -331,6 +343,7 @@ function CaseDelete({ eq, id, onDone }: { eq: string; id: string; onDone: () => 
 }
 
 function tabMark(d: Cause, k: string): string {
+  if (d.tabs) return k in d.tabs ? (d.tabs[k] ? ' ✔' : ' –') : ''; // (1b — F-14: the server's; an older answer: the rule below)
   const has = (key: string) => d.families.some((f) => f.key === key);
   const m: Record<string, boolean> = { eq_roll: d.level >= 2, position: has('settle') || has('radius'), sway: has('sway'), camera: has('cam_flip') || has('cam_noise') || has('cam_step'),
     timeline: d.rolls.length >= 2, restart: has('settle'), jig: has('jig') };
