@@ -60,6 +60,9 @@ export const ANALYSES: Record<string, Analysis> = {
   'eqview.cell': EQVIEW_CELL, // (걸음 6 — a map cell's rolls)
   'eqview.rollmarks': EQVIEW_ROLLMARKS, 'eqview.records': EQVIEW_RECORDS, // (차례 3 걸음 3 — the timeline's marks)
   'eqview.control': EQVIEW_CONTROL, 'eqview.changes': EQVIEW_CHANGES, 'eqview.beforeafter': EQVIEW_BEFOREAFTER, 'eqview.levels': EQVIEW_LEVELS, 'eqview.pareto': EQVIEW_PARETO, 'eqview.profiles': EQVIEW_PROFILES, 'eqview.candidates': EQVIEW_CANDIDATES, 'eqview.relation': EQVIEW_RELATION, // (걸음 5 — the control chart · the timeline's change points)
+  // 7단계 차례 7 걸음 4 (R5 — 원인의 한 줄): the cause answer of a target's rolls, read only — a roll · Bar window shows its line
+  // (7-나) and never starts the computation itself (its reader asks with { start: 'ask' }); the address is the old one
+  'cause.line': { url: (q) => { const r = rollsOf(q); if (!r) throw new AskError('no roll', false); return `/equipments/${enc(r.eq)}/cause?rolls=${enc(r.rolls.join(','))}${ex(q)}`; } },
   // the FP run chart (step 4's first model window — its options: value · ma …)
   // (step 7: every option of the computation — the old endpoint's own names; the piece `pts:<n>` = the points a row draws)
   fprun: {

@@ -107,12 +107,12 @@ describe('the four analyses × the level — NOTE_1128 §2 as written (● open 
 describe('row = kind — PRECHECK_7 §5a as written', () => {
   // the table read down its columns (D · F share one), a row a letter: A B C D E F G H I I′ J K
   const COLS: Record<Level, string> = {
-    D: '●●●●●●✕✕✕●●●', F: '●●●●●●✕✕✕●●●', 'E+': '●○●●●●✕✕○●●●', E1: '✕✕●✕●✕●●○●✕●', P: '●○●●●●✕✕✕●●●',
-    EP: '✕✕●✕●✕●●●●✕●', 'R+': '✕✕●✕●✕○✕○●✕●', R1: '✕✕✕✕●✕✕✕●✕✕●', B: '✕✕✕✕✕✕✕✕✕✕✕●',
+    D: '●●●●●●✕✕✕●●●✕', F: '●●●●●●✕✕✕●●●✕', 'E+': '●○●●●●✕✕○●●●✕', E1: '✕✕●✕●✕●●○●✕●✕', P: '●○●●●●✕✕✕●●●✕',
+    EP: '✕✕●✕●✕●●●●✕●✕', 'R+': '✕✕●✕●✕○✕○●✕●●', R1: '✕✕✕✕●✕✕✕●✕✕●●', B: '✕✕✕✕✕✕✕✕✕✕✕●●', // (차례 7 걸음 4: + s7.R)
   };
   const M: Record<string, Cell> = { '●': 'open', '○': 'cond', '✕': 'none' };
-  it('7단계\'s twelve, as places — 12 × 9 cells', () => {
-    expect(STAGE7.map((r) => r.id)).toEqual(['s7.A', 's7.B', 's7.C', 's7.D', 's7.E', 's7.F', 's7.G', 's7.H', 's7.I', 's7.I2', 's7.J', 's7.K']);
+  it('7단계\'s thirteen, as places — 13 × 9 cells (차례 7 걸음 4: + s7.R 맥락 얹기)', () => {
+    expect(STAGE7.map((r) => r.id)).toEqual(['s7.A', 's7.B', 's7.C', 's7.D', 's7.E', 's7.F', 's7.G', 's7.H', 's7.I', 's7.I2', 's7.J', 's7.K', 's7.R']);
     for (const l of LEVELS) expect([l, STAGE7.map((r) => r.cells[l])]).toEqual([l, [...COLS[l]].map((x) => M[x])]);
     expect(STAGE7.every((r) => r.slot)).toBe(true);
   });

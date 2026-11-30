@@ -31,6 +31,15 @@ describe('the real adapter — failures and stamps', () => {
   });
 });
 
+describe('차례 7 걸음 4 — cause.line (R5 · read only)', () => {
+  it('the rolls\' cause answer — the old address, in the data set', async () => {
+    let url = '';
+    const f = (async (u: string) => { url = u; return new Response('{"ok":1}', { status: 200 }); }) as unknown as typeof fetch;
+    await realServer({ fetch: f }).ask({ ...q, what: 'cause.line' }, 'sum', 'w');
+    expect(url).toBe('/api/equipments/EQ1/cause?rolls=R1%40t&dataset=ds1');
+  });
+});
+
 describe('the FP 차트\'s questions (5단계 차례 1 걸음 7)', () => {
   it('the bar · its FP series · its camera segments — the old endpoints, in the question\'s data set', async () => {
     const urls: string[] = [];

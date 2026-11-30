@@ -1195,7 +1195,7 @@ registerTerms({
   'baro.level.s7.I': '원인', 'baro.level.point.s7.I': '후보 · 증거',
   'baro.level.s7.I2': '집단의 Sankey', 'baro.level.point.s7.I2': '폭 = 롤 수',
   'baro.level.s7.J': '실험 후보의 표', 'baro.level.point.s7.J': '줄 = 설비(× 모델)',
-  'baro.level.s7.K': '관계 보기', 'baro.level.point.s7.K': '점 = 롤(또는 bar)',
+  'baro.level.s7.K': '관계 보기', 'baro.level.point.s7.K': '점 = 롤(또는 bar)', 'baro.level.s7.R': '맥락 얹기', 'baro.level.point.s7.R': '롤 · bar 의 맥락(기준 띠 · 현상의 구간 · 조치의 앞뒤 · 원인의 한 줄)',
   'baro.level.note.s7.A': '설비 하나는 설비 요약에서 봅니다', 'baro.level.note.s7.J': '설비 하나는 설비 요약에서 봅니다',
   'baro.opt.matrix.overlay.ph': '현상', 'baro.opt.matrix.markPh': '겹치기의 현상',
   'baro.matrix.ph.line': '{ph} {k} / {n} 롤(● = 나온 롤 · 볼 수 없던 롤은 표시 없음)', 'baro.matrix.ph.reading': '{ph} 계산 {a} / {b} 롤', 'baro.matrix.ph.band': '{k} / {n}', 'baro.matrix.ph.bandReading': '계산 {a} / {b}',

@@ -182,6 +182,8 @@ export const STAGE7: KindRow[] = [
   s7('J', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }], note: 'baro.level.note.s7.J' }),
   // (K at B: "여럿 — 점 = bar"; one bar is one point — too few, said in the window: rule 4)
   s7('K', 'cause', '● ● ● ● ● ● ● ● ●', { how: 'pick', what: 'roll' }, { min: [{ n: 8, of: 'point' }] }),
+  // (차례 7 걸음 4 — S7_차례7_걸음0 §2: 맥락 얹기 — a roll's · a bar's context (R1 ~ R5); a place for 7-나's '맥락 얹기 ▾' — no window yet)
+  s7('R', 'roll', '✕ ✕ ✕ ✕ ✕ ✕ ● ● ●', { how: 'pick', what: 'roll' }),
 ];
 
 /** A 롤 분석 kind's row (NOTE_1128 §2 · 걸음 0 §2's two small rules): the roll matrix takes many on one sheet; the others one
