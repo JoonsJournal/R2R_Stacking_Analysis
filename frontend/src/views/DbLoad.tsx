@@ -199,8 +199,16 @@ export default function DbLoad() {
     try {
       mergeCheck().catch(() => {});
       const { job_id } = await api.previewStart(siteId, { ...f, dataset: tgt?.id ?? null });
-      for (;;) {
-        const s = await api.previewStatus(job_id);
+      for (let miss = 0; ;) {
+        // (S7-31a: a status that does not come back is asked again — rc3's loop ended on the first failure and the
+        //  preview's 취소 중… stayed; said while it lasts, never counted as a DB wait)
+        let s: Awaited<ReturnType<typeof api.previewStatus>>;
+        try { s = await api.previewStatus(job_id); } catch (e) {
+          if (my !== seq.current) return;
+          if ((e as { status?: number }).status === 404 || ++miss > 120) throw e; // (the job is gone · 2 minutes unheard)
+          setPvCut(true); await new Promise((r) => setTimeout(r, 1000)); continue;
+        }
+        miss = 0; setPvCut(false);
         if (my !== seq.current) return;
         setPj(s);
         set({ previewSnap: s });
@@ -214,9 +222,10 @@ export default function DbLoad() {
     } catch (e) { if (my === seq.current) showErr(e); } finally { if (my === seq.current) setBusy(null); }
   };
   // E4: "취소 중…" at once (button locked); the poll above goes on until the server says 취소됨 (≤ 3 s)
+  const [pvCut, setPvCut] = useState(false); // (S7-31a: the preview's status did not come back — asked again)
   const cancelPreview = () => {
     if (!pj) return;
-    setPj({ ...pj, status: 'cancelling', cancel: { elapsed_s: 0, waiting_for: 'DB 조회를 멈추는 중', cancel_s: null, forced: false } });
+    setPj({ ...pj, status: 'cancelling', cancel: undefined }); // (S7-31a ③: the server's words come with its status — none made up here)
     api.previewCancel(pj.job_id).catch(() => {});
   };
   // [다음 1시간 →]: start = this end + 1 s, end = start + 1 h − 1 s, cut at now − lagMinutes() (still being written)
@@ -360,9 +369,10 @@ export default function DbLoad() {
         {busy === 'preview' && <button type="button" className="btn sm" data-testid="preview-cancel" disabled={pj?.status === 'cancelling'} onClick={cancelPreview}>취소</button>}
         {pj?.status === 'cancelling' && (
           <span className="small warn-txt" data-testid="preview-cancelling" role="status">
-            취소 중…(경과 {Math.floor(pj.cancel?.elapsed_s ?? 0)}초) — {pj.cancel?.waiting_for ?? 'DB 조회를 멈추는 중'}
+            {pj.cancel ? `취소 중…(경과 ${Math.floor(pj.cancel.elapsed_s ?? 0)}초) — ${pj.cancel.waiting_for ?? '서버가 멈추는 중'}` : '취소 요청 보내는 중…'}
           </span>
         )}
+        {busy === 'preview' && pvCut && <span className="small warn-txt" data-testid="preview-cut" role="status">서버와 연결이 끊겼습니다 — 다시 묻는 중</span>}
         {pj?.status === 'cancelled' && (
           <span className="small" data-testid="preview-cancelled">
             미리보기 취소됨{pj.cancel?.cancel_s != null ? ` · 취소에 ${pj.cancel.cancel_s}초` : ''}{pj.cancel?.forced ? ' · DB 쪽 조회가 잠시 더 돌 수 있음(결과는 쓰지 않음)' : ''}

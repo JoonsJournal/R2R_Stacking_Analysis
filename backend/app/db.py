@@ -213,7 +213,7 @@ def preview_job(site_id: str, body: DbPreview):
 
 
 @router.get("/preview_jobs/{job_id}")
-def preview_job_status(job_id: str):
+async def preview_job_status(job_id: str):  # (S7-31a: a snapshot — never queued behind the DB-bound threads)
     job = previews.previews.get(job_id)
     if job is None:
         raise HTTPException(404, f"미리보기 {job_id} 가 없습니다")
@@ -221,8 +221,14 @@ def preview_job_status(job_id: str):
 
 
 @router.post("/preview_jobs/{job_id}/cancel")
-def preview_job_cancel(job_id: str):
-    job = previews.previews.cancel(job_id)
+async def preview_job_cancel(job_id: str):
+    # (S7-31a ②: the driver's cancel of the running statement may wait on a DB that does not answer — on the cancel pool,
+    #  answered within 2 s; the job is 'cancelling' from the first line of it)
+    from . import jobs as jobmod
+    if previews.previews.jobs.get(job_id) is None:
+        raise HTTPException(404, f"미리보기 {job_id} 가 없습니다")
+    await jobmod.answer_soon(previews.previews.cancel, job_id)
+    job = previews.previews.jobs.get(job_id)
     if job is None:
         raise HTTPException(404, f"미리보기 {job_id} 가 없습니다")
     return job.snapshot()

@@ -148,14 +148,36 @@ test('S7-31a ④ (가): a page opened again comes back to the running load', asy
   await expect(page.getByTestId('load-cancel')).toBeEnabled();
 });
 
-test('S7-31a ④ (나): no answer — [버리고 닫기] gives the load up and closes the window', async ({ page }) => {
+test('S7-31a ④ (나): no answer for 30 s — [버리고 닫기] gives the load up and closes the window', async ({ page }) => {
   let abandoned = 0;
   await page.route('**/api/load/fake/cancel', async (r) => { await new Promise((ok) => setTimeout(ok, 60_000)); await r.fulfill({ json: { status: 'cancelling' } }).catch(() => {}); });
   await page.route('**/api/load/fake/abandon', (r) => { abandoned++; return r.fulfill({ json: { status: 'cancelled' } }); });
   await startFake(page, [snap('running')]);
+  test.setTimeout(60_000);
   await page.getByTestId('load-cancel').click();
-  await expect(page.getByTestId('cancel-abandon')).toBeVisible({ timeout: 8000 });
+  await page.waitForTimeout(6000);
+  await expect(page.getByTestId('cancel-resend')).toBeVisible(); // (5 s unheard: [다시 보내기])
+  await expect(page.getByTestId('cancel-abandon')).toHaveCount(0); // (S7-32 §1 ③: the way out only after 30 s)
+  await expect(page.getByTestId('cancel-abandon')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('cancel-abandon').click();
   await expect.poll(() => abandoned).toBe(1);
   await expect(page.getByTestId('load-cancel')).toHaveCount(0); // (the window closed — a new load can be started)
+});
+
+// S7-32 §1 ④: while nothing is heard (the stream down · the job not answering) the window says the connection is cut — it
+// does not count the time as a DB wait on the screen's clock (rc3: 'DB 응답 대기 중(경과 551 초)' may have been that).
+test('S7-32 §1 ④: cut — "서버와 연결이 끊겼습니다", not a DB wait', async ({ page }) => {
+  let streams = 0;
+  await page.route('**/api/load', (r) => r.fulfill({ json: { job_id: 'fake' } }));
+  await page.route(/\/api\/load\/fake\/events/, (r) => (++streams > 1 ? r.abort('connectionrefused')
+    : r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(snap('running'))}\n\n` })));
+  await page.route(/\/api\/load\/fake\?since=/, (r) => r.abort('connectionrefused'));
+  await page.goto('/data');
+  await page.getByTestId('file-load').locator('summary').click();
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'EQ01_BAR0001.csv', mimeType: 'text/csv', buffer: Buffer.from('x') });
+  await page.getByRole('button', { name: '로드 시작' }).click();
+  await expect(page.getByTestId('load-cut')).toContainText('서버와 연결이 끊겼습니다', { timeout: 8000 });
+  await page.waitForTimeout(8000); // (past the stall's 10 s)
+  await expect(page.getByTestId('stall')).toHaveCount(0);
+  await expect(page.getByTestId('load-cut')).toBeVisible();
 });

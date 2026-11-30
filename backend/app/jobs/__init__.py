@@ -6,6 +6,7 @@ atomically at stage 8, so a cancel or failure leaves the previous version active
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import csv
 import gc
@@ -204,6 +205,21 @@ class Job:
             }
 
 
+# S7-31a ②: a cancel never queues behind the pool's threads (the DB-bound sync routes hold them while the DB does not answer)
+# and is answered within 2 s whatever the driver does — on its own small pool; what it started goes on in its thread.
+CANCEL_POOL = ThreadPoolExecutor(4, thread_name_prefix="cancel")
+
+
+async def answer_soon(fn, *args, timeout: float = 2.0):
+    """Run `fn(*args)` on the cancel pool; its result, or None when it has not answered in `timeout` s (it goes on)."""
+    import asyncio
+    fut = asyncio.get_running_loop().run_in_executor(CANCEL_POOL, fn, *args)
+    try:
+        return await asyncio.wait_for(asyncio.shield(fut), timeout)
+    except asyncio.TimeoutError:
+        return None
+
+
 class JobManager:
     """Loads run one at a time per server, in the order they were sent (FIFO queue)."""
 
@@ -246,9 +262,9 @@ class JobManager:
                     job.logs.append({"t": round(time.time() - job.started, 2), "level": "info", "file": None,
                                      "msg": "저장 중이라 취소할 수 없음 — 데이터 세트를 다 쓰면 끝남"})
                 return "saving"
-            job.token.cancel()
             if job.status == "running":
                 job.status = "cancelling"
+        job.token.cancel()  # (S7-31a: outside the job's lock — an interrupt may wait on a DB that does not answer; the snapshot never waits for it)
         with self.cond:
             self.cond.notify_all()  # a queued job leaves the queue now
         threading.Thread(target=self._watch, args=(job,), daemon=True, name=f"cancel-{job.id}").start()

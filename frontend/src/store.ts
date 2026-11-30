@@ -92,6 +92,7 @@ interface UIState {
   notices: { id: number; text: string }[]; // toasts (components/Notice)
   loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
   jobSnap: JobSnapshot | null; // the load job's latest snapshot (status bar)
+  loadCut: number | null; // S7-31a ④: since when the load window has heard nothing (stream and question both failed) — null: it hears
   previewSnap: PreviewJob | null; // a running ① preview job (status bar)
   formFill: DbFilter | null; // E5b 범위 나누기: conditions for the ① DB form (taken once)
   dbSite: string | null; // the DB site chosen in ① (status bar follows it)
@@ -185,6 +186,7 @@ export const useUI = create<UIState>((set) => ({
   notices: [],
   loadJob: null,
   jobSnap: null,
+  loadCut: null,
   previewSnap: null,
   formFill: null,
   dbSite: null,
