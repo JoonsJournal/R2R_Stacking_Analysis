@@ -18,6 +18,7 @@ import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody } from './eqcandBody';
+import { RELATION_OPTIONS, RelationBody } from './relationBody';
 import { EqlevelsBody } from './eqlevelsBody';
 import { EqparetoBody } from './eqparetoBody';
 import { EQFACTORS_OPTIONS, EqfactorsBody } from './eqfactorsBody';
@@ -360,6 +361,14 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: EQCAND_OPTIONS, Body: EqcandBody, min: { w: 640, h: 320 },
     done: true, // (차례 6 — 검토 S7-48 §1: 켬 · rc4 에 듦)
+  },
+  // 7단계 차례 6 (S7_차례6_걸음0_관계보기 · 검토 S7-47 §2): 관계 보기 — rc4 = the 한눈표 (one index against every parameter ·
+  // three views · the states); the points' drawings rc5. The data set whole at first. Not done yet.
+  {
+    id: 'relation', term: 'baro.kind.relation', one: 'baro.kind.relation.one', icon: 'a-index',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
+    options: RELATION_OPTIONS, Body: RelationBody, min: { w: 720, h: 360 },
   },
   // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
   // whole at first. New (rc8 had none) — not done yet.

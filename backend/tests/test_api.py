@@ -377,3 +377,25 @@ def test_eqview_candidates_xlsx_route(client):
     rows = xlsx.read_back(r.content, 1)
     assert rows[0][0] == "설비" and [x[0] for x in rows[1:]] == [x["equip"] for x in d["rows"]]
     assert xlsx.read_back(r.content, 2)[0] == ["항목", "값"]
+
+
+def test_eqview_relation_route(client):
+    """차례 6 걸음 2: the 한눈표 — one row per parameter of the registry the points have · three views each · the same
+    question twice: the kept answer (the same intervals) · an index not known: 422."""
+    d = client.get("/eqview/relation?y=bow_um").json()
+    assert d["y"] == "bow_um" and [r["x"] for r in d["rows"]] == [x["key"] for x in d["xs"]]
+    for r in d["rows"]:
+        assert set(r["views"]) == {"all", "within", "layers"} and all(v["state"] in ("strong", "weak", "none", "cannot") for v in r["views"].values())
+    assert client.get("/eqview/relation?y=bow_um").json() == d
+    assert client.get("/eqview/relation?y=nope").status_code == 422
+
+
+def test_eqview_relation_is_kept(client, monkeypatch):
+    """차례 6 시험 11: the same question twice — the second does not compute (store.memo)."""
+    from app.eqview import relation
+    calls = []
+    real = relation.table
+    monkeypatch.setattr(relation, "table", lambda *a, **k: calls.append(1) or real(*a, **k))
+    a = client.get("/eqview/relation?y=n_events").json()
+    b = client.get("/eqview/relation?y=n_events").json()
+    assert a == b and len(calls) == 1
