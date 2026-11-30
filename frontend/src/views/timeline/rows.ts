@@ -79,8 +79,11 @@ export function barAt(r: TimelineRoll, t: number): { i: number; start: number; e
  *  period (the rolls that OVERLAP it — the maps' rule, S7-23 §3). null = everything (the old frame). Equipment left with
  *  no roll are dropped. */
 export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlySet<string> | null; from: string | null; to: string | null;
-  /** 걸음 2 (S7-34 §2): the roll's colour — its quality (rc8's meaning · the grade colours) or its grades' shares side by side */
-  band?: 'quality' | 'dist' };
+  /** 걸음 2 (S7-33 §2): in a window the picks are the window's — the rolls picked ("eq|product|roll"), a click and a right
+   *  click handed to it (the old frame: none — its own 선택한 롤) */
+  picked?: ReadonlySet<string>;
+  onPick?: (key: string, mods: { ctrl: boolean; shift: boolean }) => void;
+  onMenu?: (key: string, x: number, y: number) => void; };
 export function scopeTimeline<T extends { equipments: { equip_id: string; rolls: { product: string; start: string | null; end: string | null }[] }[] }>(tl: T, s: TimelineScope | null): T {
   if (!s || (!s.eqs && !s.models && !s.from && !s.to)) return tl;
   const a = s.from ? ms(s.from) : -Infinity, b = s.to ? ms(s.to) : Infinity;
@@ -89,19 +92,6 @@ export function scopeTimeline<T extends { equipments: { equip_id: string; rolls:
   const equipments = tl.equipments.filter((e) => !s.eqs || s.eqs.has(e.equip_id))
     .map((e) => (s.models || s.from || s.to ? { ...e, rolls: e.rolls.filter(keep) } : e)).filter((e) => e.rolls.length > 0);
   return { ...tl, equipments };
-}
-
-/** 7단계 차례 3 걸음 2 (검토 S7-33 §2 ①): a roll's grade bands at overview — its bars' final grades side by side (A … E, each
- *  as wide as its share of the graded bars), in the legend's colours — so the timeline reads as 'the grade band' when a bar
- *  is too narrow for its own stripe (rc8 coloured the roll by its C-or-worse share: 0 % sank into the dark paper). */
-export function distSegments(d: { counts: Record<'A' | 'B' | 'C' | 'D' | 'E', number> } | null | undefined, x0: number, w: number): { g: 'A' | 'B' | 'C' | 'D' | 'E'; x: number; w: number }[] {
-  if (!d) return [];
-  const gs = ['A', 'B', 'C', 'D', 'E'] as const, n = gs.reduce((a, g) => a + (d.counts[g] ?? 0), 0);
-  if (n <= 0) return [];
-  const out: { g: (typeof gs)[number]; x: number; w: number }[] = [];
-  let x = x0;
-  for (const g of gs) { const c = d.counts[g] ?? 0; if (c <= 0) continue; const s = (w * c) / n; out.push({ g, x, w: s }); x += s; }
-  return out;
 }
 
 /** 7단계 차례 3 걸음 2 (검토 S7-34 §2 — the meaning kept: one roll = one colour = its quality): a roll's C-or-worse share on the

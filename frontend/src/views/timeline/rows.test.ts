@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline, TimelineRoll } from '../../api';
-import { buildRows, distSegments, equipOrder, scopeTimeline, shareColor, stripes, windowRows } from './rows';
+import { buildRows, equipOrder, scopeTimeline, shareColor, stripes, windowRows } from './rows';
 
 const roll = (product: string): TimelineRoll => ({
   roll_id: `R@${product}`, product, start: '2026-11-05T08:00:00', end: '2026-11-05T09:00:00', n_bars: 1, n_ng: 0, bar_from: 1, bar_to: 1,
@@ -64,16 +64,6 @@ describe('scopeTimeline', () => {
     expect(ids(scopeTimeline(tl, { eqs: null, models: new Set(['M1']), from: null, to: null }))).toEqual(['EQ1:1']);
     expect(ids(scopeTimeline(tl, { eqs: null, models: null, from: '2026-11-03T00:00:00', to: '2026-11-04T00:00:00' }))).toEqual(['EQ1:1']); // (begun before, running in)
     expect(ids(scopeTimeline(tl, { eqs: null, models: null, from: '2026-11-04T00:00:00', to: null }))).toEqual(['EQ2:1']);
-  });
-});
-
-// 7단계 차례 3 걸음 2 (S7-33 §2 ①): a roll's grade bands at overview — its grades side by side, each as wide as its share.
-describe('distSegments', () => {
-  it('A … E in order, widths by count, nothing for no graded bar', () => {
-    const d = { counts: { A: 6, B: 2, C: 0, D: 1, E: 1 } };
-    expect(distSegments(d, 10, 100)).toEqual([{ g: 'A', x: 10, w: 60 }, { g: 'B', x: 70, w: 20 }, { g: 'D', x: 90, w: 10 }, { g: 'E', x: 100, w: 10 }]);
-    expect(distSegments({ counts: { A: 0, B: 0, C: 0, D: 0, E: 0 } }, 0, 50)).toEqual([]);
-    expect(distSegments(undefined, 0, 50)).toEqual([]);
   });
 });
 

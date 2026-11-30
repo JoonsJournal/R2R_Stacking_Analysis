@@ -100,3 +100,10 @@
 /* 6단계 3D 의 나머지 ② (measured: 1920 dark): rc8's accent badge (the factor) — a light wash with blue words (1.72) → the frame's
    words on rc8's dark blue */
 :root[data-theme=dark] .baro-old .badge.accent { color: var(--text-1); background: rgba(108, 155, 235, 0.18); border-color: #6C9BEB; }
+
+/* 7단계 차례 3 걸음 2 (S7-33 §2): rc8's timeline in a window — the window's height, not the page's: the tool rows stay, only the
+   rolls scroll (rc8's box is 100vh − 300 px on its page) */
+.baro-eqtimeline-body > .tl-page.one { height: 100%; display: flex; flex-direction: column; align-items: stretch; } /* (stretch: rc8's .tl-page says start — in a column that sizes the panel by its drawing) */
+.baro-eqtimeline-body > .tl-page.one > .tl-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; } /* (min-width 0: as rc8's grid minmax(0, 1fr) — zoomed in, the drawing must not widen the page) */
+.baro-eqtimeline-body > .tl-page.one > .tl-main > * { flex: none; min-width: 0; }
+.baro-eqtimeline-body > .tl-page.one > .tl-main > .tl-scroll { flex: 1 1 auto; height: auto; min-height: 160px; }

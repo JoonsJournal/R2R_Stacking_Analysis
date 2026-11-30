@@ -1,10 +1,12 @@
 // 7단계 차례 3 걸음 2 (S7_차례3_걸음0_타임라인 §3 · 검토 S7-33 §2): 설비 타임라인 in a 2판 window (a work build):
 //   ① nothing picked → the data set whole, by name — the first drawing (the ribbon click → the rows drawn) ≤ 1 s at 1920
-//   ② the band colour (S7-34 §2): by default rc8's meaning — one roll = one colour (its C-or-worse share on the grade colours):
-//      a 0 % roll = the legend's A · A : the paper ≥ 3 : 1; the option '등급의 몫' → each roll's grades side by side, A = the legend's A
+//   ② the colour (S7-34 §2 · S7-35a — rc8's way): zoomed out one roll = one colour (its C-or-worse share on the grade colours):
+//      a 0 % roll = the legend's A · A : the paper ≥ 3 : 1; zoomed in each bar its grade stripe — A = the legend's A
 //   ③ the window is its frame: no shell of the old screen · no '타임라인 | 설비 비교' switch · no rc8 side panel · no notice pill
 //   ④ the explorer's pick narrows it: two equipment picked → '설비 2대'
-//   ⑤ no page error.
+//   ⑤ picks are the window's own (S7-33 §2): a click outlines one roll, Ctrl adds — the equipment stay (the app's pick not moved) ·
+//      a right click = the roll's quick menu (거르기 · 롤 분석) · the window's height: the body does not scroll, the rolls' box does
+//   ⑦ on Windows the wheel hint says Ctrl · no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/timeline_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
 
@@ -44,24 +46,51 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       return { n, band: A.join(','), legend: L.join(','), ratio: (x + 0.05) / (y + 0.05), dist: document.querySelectorAll(`${sel} [data-testid=tl-dist]`).length };
     }, [body, mode]);
     const q = await measure('quality');
-    check(`② 품질(처음): ${q.n} rolls one colour each (tl-dist ${q.dist}) · the most rolls' colour ${q.band} = legend A ${q.legend} · : the paper ${q.ratio.toFixed(2)} (≥ 3)`, q.n > 0 && q.dist === 0 && q.band === q.legend && q.ratio >= 3, q);
+    check(`② zoomed out: ${q.n} rolls one colour each (tl-dist ${q.dist}) · the most rolls' colour ${q.band} = legend A ${q.legend} · : the paper ${q.ratio.toFixed(2)} (≥ 3)`, q.n > 0 && q.dist === 0 && q.band === q.legend && q.ratio >= 3, q);
     if (OUT) await p.screenshot({ path: `${OUT}/S7_3_2_timeline_quality_d1920.png` });
-    await p.locator('.core-win button:has-text("품질(롤 하나")').first().click(); await p.waitForTimeout(200);
-    await p.locator('[role=menuitemradio]:has-text("등급의 몫"), [role=menuitem]:has-text("등급의 몫"), [role=option]:has-text("등급의 몫"), button:has-text("등급의 몫")').first().click({ timeout: 5000 }).catch(async () => { if (!(await p.locator('.core-win button:has-text("등급의 몫")').count())) throw new Error('no 등급의 몫 choice'); });
-    await p.waitForSelector(`${body} [data-testid=tl-dist] rect`, { timeout: 15000 }).catch(() => {});
-    const d = await measure('dist');
-    check(`② 등급의 몫(옵션): ${d.n} pieces · A ${d.band} = legend A ${d.legend} · : the paper ${d.ratio.toFixed(2)} (≥ 3)`, d.n > 0 && d.band === d.legend && d.ratio >= 3, d);
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_2_timeline_dist_d1920.png` });
+    // (S7-35a: rc8's way — zoomed in, each bar its grade stripe; the stripes' A = the legend's A · the hint says it)
+    const say = await p.locator(`${body} [data-testid=tl-zoom-say]`).innerText().catch(() => '');
+    for (let k = 0; k < 8 && !(await p.locator(`${body} [data-testid=tl-stripes] rect[data-grade="A"]`).count()); k++) { await p.locator(`${body} button[aria-label="확대"]`).click(); await p.waitForTimeout(300); }
+    const st = await p.evaluate((sel) => { const r = document.querySelector(`${sel} [data-testid=tl-stripes] rect[data-grade="A"]`), sw = document.querySelector(`${sel} [data-testid=grade-legend] .sw`);
+      const rgb = (x) => (x.startsWith('#') ? [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)) : x.match(/[\d.]+/g).slice(0, 3).map(Number));
+      return r ? { stripe: rgb(r.getAttribute('fill')).join(','), legend: rgb(getComputedStyle(sw).backgroundColor).join(','), n: document.querySelectorAll(`${sel} [data-testid=tl-stripes]`).length } : null; }, body);
+    const wide = await p.evaluate((sel) => { const bd = document.querySelector(sel); return bd.scrollWidth - bd.clientWidth; }, body);
+    check(`② zoomed in (rc8's way): ${st?.n ?? 0} rolls in bar stripes · stripe A ${st?.stripe} = legend A ${st?.legend} · the hint "${say}" · the window not widened (${wide} px)`, !!st && st.stripe === st.legend && /확대하면 bar 마다의 등급/.test(say) && wide <= 1, { st, wide });
+    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_2_timeline_zoomed_d1920.png` });
+    await p.locator(`${body} button:has-text("맞춤")`).click(); await p.waitForTimeout(300);
     const frame = await p.evaluate((sel) => ({ shell: document.querySelectorAll(`${sel} .shell, ${sel} header`).length, view: !!document.querySelector(`${sel} [data-testid=tl-view]`),
       side: !!document.querySelector(`${sel} .tl-side`), notice: !!document.querySelector(`${sel} [data-testid=grade-notice]`) }), body);
-    check(`③ the window is its frame — shell ${frame.shell} · switch ${frame.view} · side panel ${frame.side} · notice ${frame.notice}`, frame.shell === 0 && !frame.view && !frame.side && !frame.notice, frame);
+    const rowsN = await p.evaluate((sel) => ({ tools: document.querySelector('.core-win')?.querySelectorAll('.core-win-tools').length ?? 0, heat: /히트맵/.test(document.querySelector(sel)?.textContent ?? '') }), body);
+    check(`③ the window is its frame — shell ${frame.shell} · switch ${frame.view} · side panel ${frame.side} · notice ${frame.notice} · one tool row (the frame's ${rowsN.tools}) · 히트맵 ${rowsN.heat}`,
+      frame.shell === 0 && !frame.view && !frame.side && !frame.notice && rowsN.tools === 0 && !rowsN.heat, { frame, rowsN });
+    { const rolls = p.locator(`${body} [data-testid=tl-roll]`), before = await count();
+      const picked = () => p.evaluate((sel) => [...document.querySelectorAll(`${sel} [data-testid=tl-roll]`)].filter((r) => Number(r.getAttribute('stroke-width')) === 3).length, body);
+      await rolls.nth(0).click(); await p.waitForTimeout(400); const one = await picked(), after1 = await count();
+      await rolls.nth(3).click({ modifiers: [MOD] }); await p.waitForTimeout(400); const two = await picked();
+      await rolls.nth(3).click({ button: 'right' }); await p.waitForTimeout(400);
+      const menu = await p.locator('[data-testid=quick-menu]').innerText().catch(() => ''); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      const fit = await p.evaluate((sel) => { const bd = document.querySelector(sel), sc = bd.querySelector('.tl-scroll'); return { body: bd.scrollHeight - bd.clientHeight, box: sc.scrollHeight - sc.clientHeight }; }, body);
+      check(`⑤ picks in the window: click → ${one} outlined · Ctrl → ${two} · equipment "${before}" → "${after1}" · menu 거르기 ${/거르기/.test(menu)} · 롤 분석 ${/롤 분석/.test(menu)} · body overflow ${fit.body} px · the rolls' box scrolls ${fit.box} px`,
+        one === 1 && two === 2 && before === after1 && /거르기/.test(menu) && /롤 분석/.test(menu) && fit.body <= 1 && fit.box > 0, { one, two, before, after1, menu: menu.slice(0, 120), fit }); }
     const tr = (n) => p.locator('[role=treeitem][aria-level="2"]').nth(n);
     await tr(0).click(); await tr(1).click({ modifiers: [MOD] });
     await p.waitForFunction((sel) => /설비 2대/.test(document.querySelector(`${sel} [data-testid=tl-count]`)?.textContent ?? ''), body, { timeout: 15000 }).catch(() => {});
     check(`④ two equipment picked in the explorer → "${await count()}"`, /설비 2대/.test(await count()));
+    // ⑦ on Windows the wheel hint says Ctrl (S7-35 §3 — the key name helper)
+    { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+      await w.addInitScript(() => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'Windows', brands: [], mobile: false }) }); Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0' }); });
+      w.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+      await w.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await w.waitForTimeout(1200);
+      if (await w.locator('[data-testid=start]').count()) { await w.click('[data-testid=start] [data-cmd="dialog.close"]'); await w.waitForTimeout(200); }
+      await w.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await w.waitForTimeout(200);
+      await w.locator('.core-ribbon [data-cmd="open.eqtimeline"]').first().click();
+      await w.waitForSelector(`${body} [data-testid=tl-hint]`, { timeout: 30000 });
+      const hint = (await w.locator(`${body} [data-testid=tl-hint]`).textContent()) ?? '';
+      check(`⑦ on Windows the hint says Ctrl ("${hint}")`, /Ctrl\+휠/.test(hint) && !hint.includes('⌘'), hint);
+      await w.context().close(); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

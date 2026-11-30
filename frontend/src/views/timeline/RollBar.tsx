@@ -5,7 +5,7 @@
 import type { TimelineRoll } from '../../api';
 import { GRADE_COLORS } from '../../lib/grade';
 import { usePaint } from '../../lib/chartPaint';
-import { distSegments, ms, stripes, TICK_PX } from './rows';
+import { ms, stripes, TICK_PX } from './rows';
 
 const END_PX = 12; // the dashed ◁ / ▷ ends
 
@@ -13,12 +13,13 @@ export interface RollBarProps {
   roll: TimelineRoll; equip: string; xOf: (t: number) => number; h: number; fill: string; picked: boolean;
   gradeStripes?: boolean; // ② 최종 등급: each bar in its final grade's colour (merged into `fill` below STRIPE_PX per bar)
   bands?: boolean; // H13 층 등급 띠: inside each bar, from where its layer grade changes the next grade's colour
-  dist?: boolean; // 7단계 차례 3 (S7-33 §2 ①): when the bars are too narrow for stripes — the roll's grade shares side by side
-  onHover: (r: TimelineRoll, ev: React.MouseEvent<SVGRectElement>) => void; onLeave: () => void; onPick: (r: TimelineRoll) => void;
+  onHover: (r: TimelineRoll, ev: React.MouseEvent<SVGRectElement>) => void; onLeave: () => void; onPick: (r: TimelineRoll, ev?: React.MouseEvent<SVGRectElement>) => void;
+  onMenu?: (r: TimelineRoll, ev: React.MouseEvent<SVGRectElement>) => void; // (7단계 차례 3: a window's quick menu — the old frame: none)
 }
 
-export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = false, bands = false, dist = false, onHover, onLeave, onPick }: RollBarProps) {
-  const { pc } = usePaint(); // (the grade colours by name in the new frame — rank-1 … 5, lighter on dark paper; the old frame as it was)
+export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = false, bands = false, onHover, onLeave, onPick, onMenu }: RollBarProps) {
+  const { pc } = usePaint(); // (the stripes' grade colours by name in the new frame — rank-1 … 5, lighter on dark paper, = the legend; the old frame as it was)
+  const gc = (g: string | null | undefined) => (g && 'ABCDE'.includes(g) ? pc(`rank-${'ABCDE'.indexOf(g) + 1}`, GRADE_COLORS[g as 'A']) : GRADE_COLORS.none);
   const t0 = ms(r.start);
   const x0 = xOf(t0), x1 = xOf(ms(r.end));
   const w = Math.max(3, x1 - x0);
@@ -43,22 +44,17 @@ export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = f
         </g>
       )}
       <rect data-testid="tl-roll-fill" x={x0} y={pad} width={w} height={bh} rx={2} fill={striped ? GRADE_COLORS.none : fill} stroke="none" pointerEvents="none" />
-      {dist && !striped && (
-        <g data-testid="tl-dist" data-n={r.grade_dist?.n ?? 0}>
-          {distSegments(r.grade_dist, x0, w).map((s) => <rect key={s.g} x={s.x} y={pad} width={Math.max(0.5, s.w)} height={bh} fill={pc(`rank-${'ABCDE'.indexOf(s.g) + 1}`, GRADE_COLORS[s.g])} data-g={s.g} pointerEvents="none" />)}
-        </g>
-      )}
       {striped && (
         <g data-testid="tl-stripes" data-n={r.bars.length} data-cell={bands ? 'band' : 'final'}>
           {r.bars.map((b, i) => (bands && r.bands?.[i]?.length ? (
             r.bands[i]!.map(([f, g], j, all) => {  // [from, to) of the bar in its layer grade's colour
               const a = at(b[0]), wb = at(b[1]) - a, to = j + 1 < all.length ? all[j + 1][0] : 1;
               return <rect key={`s${b[0]}-${j}`} x={a + f * wb} y={pad} width={Math.max(0.5, (to - f) * wb)} height={bh}
-                fill={GRADE_COLORS[g]} opacity={r.grade_ng?.[i] ? 0.4 : 1} pointerEvents="none" data-band={g} data-from={f} />;
+                fill={gc(g)} opacity={r.grade_ng?.[i] ? 0.4 : 1} pointerEvents="none" data-band={g} data-from={f} />;
             })
           ) : (
             <rect key={`s${b[0]}`} x={at(b[0])} y={pad} width={Math.max(0.5, at(b[1]) - at(b[0]))} height={bh}
-              fill={GRADE_COLORS[r.grades?.[i] ?? 'none']} opacity={r.grade_ng?.[i] ? 0.4 : 1} pointerEvents="none"
+              fill={gc(r.grades?.[i])} opacity={r.grade_ng?.[i] ? 0.4 : 1} pointerEvents="none"
               data-grade={r.grades?.[i] ?? ''} data-ng={r.grade_ng?.[i] ? 1 : undefined} />
           )))}
         </g>
@@ -66,7 +62,8 @@ export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = f
       <rect x={x0} y={pad} width={w} height={bh} rx={2} fill="transparent" stroke={stroke} strokeWidth={picked ? 3 : 1}
         strokeDasharray={r.head_cut ? '5 2' : undefined} style={{ cursor: 'pointer' }}
         data-testid="tl-roll" data-equip={equip} data-roll={r.roll_id} data-striped={striped ? 1 : 0} data-fill={striped ? '' : fill}
-        onMouseMove={(e) => onHover(r, e)} onMouseLeave={onLeave} onClick={() => onPick(r)} />
+        onMouseMove={(e) => onHover(r, e)} onMouseLeave={onLeave} onClick={(e) => onPick(r, e)}
+        onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(r, e); } : undefined} />
       {r.gaps.map(([a, b]) => (
         <rect key={`g${a}`} x={at(a)} y={pad + 1} width={Math.max(1, at(b) - at(a))} height={bh - 2} fill="url(#tl-hatch)" opacity={0.85}
           pointerEvents="none" data-testid="tl-gap" />

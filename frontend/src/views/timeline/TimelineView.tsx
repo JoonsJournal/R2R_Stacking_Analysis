@@ -121,7 +121,6 @@ export function TimelineScreen() {
   const [marks, setMarks] = useState<ReadonlyMap<string, TimelineEquipment>>(new Map());
   useEffect(() => { setMarks(new Map()); }, [base]);
   const scope = useContext(TimelineScopeContext); // (7단계 차례 3: a window's target · fence — null in the old frame)
-  const band = scope?.band ?? 'quality'; // (걸음 2 · S7-34 §2: a window's band colour — quality (rc8's meaning) · the grades' shares)
   const tl = useMemo(() => (base ? scopeTimeline({ ...base, equipments: base.equipments.map((e) => marks.get(e.equip_id) ?? e) }, scope) : null), [base, marks, scope]);
   const [hover, setHover] = useState<{ p: Picked; x: number; y: number; t: number } | null>(null);
   const [zoom, setZoom] = useSessionState('timeline', `zoom.${ds ?? '-'}`, 1); // S2: kept in this browser tab
@@ -235,7 +234,8 @@ export function TimelineScreen() {
   }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const itemOf = (p: Picked): PickItem => ({ equip: p.equip, product: p.roll.product, roll: p.roll.roll_id });
-  const isPicked = (e: string, r: TimelineRoll) => items.some((x) => same(x, itemOf({ equip: e, roll: r })));
+  const winKey = (e: string, r: TimelineRoll) => `${e}|${r.product}|${r.roll_id}`; // (7단계 차례 3: a window's pick — the roll's target id)
+  const isPicked = (e: string, r: TimelineRoll) => (scope?.picked ? scope.picked.has(winKey(e, r)) : items.some((x) => same(x, itemOf({ equip: e, roll: r }))));
   const toggle = (p: Picked) => {
     const it = itemOf(p);
     if (ds && !items.some((x) => same(x, it))) saveTarget({ dataset: ds, equip: it.equip, product: it.product, roll: it.roll, uid: null }); // S3
@@ -374,14 +374,20 @@ export function TimelineScreen() {
               <AnalysisBadges screen="timeline" className="chip" />
               <GradeLegend />
               {!inWindow && <GradeNotice />}{/* (S7-33 §2 ②: rc8's one-time notice — not in a window) */}
-              {inWindow && leMetric && band === 'quality' && ( /* (S7-34 §2: what a roll's colour is — its C-or-worse share on the grade colours) */
-                <span className="small row" style={{ gap: 4, alignItems: 'center' }} data-testid="tl-share-legend">{cut} 이하 0 %
-                  <span aria-hidden style={{ display: 'inline-block', width: 90, height: 9, background: `linear-gradient(to right, ${SHARE_STOPS.map(([v, n]) => `${pc(n, '#888888')} ${Math.round((v / 70) * 100)}%`).join(', ')})` }} />70 %+</span>)}
-              {fine && nMarked < nAll && <span className="chip small" data-testid="tl-progress">설비 {nMarked} / {nAll}</span>}
-              <span className="row" role="tablist" aria-label="보기" style={{ gap: 4 }}>
+              {inWindow && leMetric && ( /* (S7-34 §2: what a roll's colour is — its C-or-worse share on the grade colours) */
+                <span className="small row" style={{ gap: 4, alignItems: 'center' }} data-testid="tl-share-legend"
+                  title={`롤의 색 = ${cut} 이하 bar 비율 — ${SHARE_STOPS.map(([v], i) => `${v} % ${'ABCDE'[i]}`).join(' · ')} 의 색 (사이는 섞음) · 막대에 올리면 그 롤의 비율`}>{cut} 이하 0 %
+                  <svg width={96} height={12} aria-hidden data-testid="tl-share-ticks">{/* (S7-35 §2: the stops seen — a mark at 5 · 15 · 35 %) */}
+                    <defs><linearGradient id="tl-share-g">{SHARE_STOPS.map(([v, n]) => <stop key={v} offset={v / 70} stopColor={pc(n, '#888888')} />)}</linearGradient></defs>
+                    <rect x={0} y={1} width={96} height={9} fill="url(#tl-share-g)" />
+                    {SHARE_STOPS.slice(1, -1).map(([v]) => <line key={v} x1={(v / 70) * 96} x2={(v / 70) * 96} y1={0} y2={12} stroke="var(--text-1, #111)" strokeWidth={1} />)}
+                  </svg>70 %+</span>)}
+              {fine && nMarked < nAll && <span className="chip small" data-testid="tl-progress">{inWindow ? `bar 표시 받는 중 · 설비 ${nMarked} / ${nAll}` : `설비 ${nMarked} / ${nAll}`}</span>}
+              {inWindow ? <span className="small muted" data-testid="tl-zoom-say">확대하면 bar 마다의 등급</span>/* (S7-35a §2-4: the stripes come in when a bar is 2 px or wider; rc8's 히트맵 (다음) not drawn — S7-35 §3) */
+              : <span className="row" role="tablist" aria-label="보기" style={{ gap: 4 }}>
                 <button type="button" className="btn sm primary" role="tab" aria-selected="true">롤 막대</button>
                 <button type="button" className="btn sm" role="tab" aria-selected="false" disabled title="다음 버전">히트맵 (다음)</button>
-              </span>
+              </span>}
               <span className="row" style={{ marginLeft: 'auto', gap: 4 }}>
                 <button type="button" className="btn sm" onClick={() => zoomTo(Math.max(1, zoom / 1.5))} disabled={zoom <= 1} aria-label="축소">−</button>
                 <button type="button" className="btn sm" onClick={() => zoomTo(Math.min(60, zoom * 1.5))} aria-label="확대">+</button>
@@ -470,13 +476,14 @@ export function TimelineScreen() {
                       <svg width={svgW} height={rowH} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }}>
                         <line x1={0} x2={svgW} y1={rowH - 0.5} y2={rowH - 0.5} stroke="var(--border)" strokeDasharray="2 3" />
                         {row.rolls.map((r, k) => (  // (a roll name can repeat within an equipment's row: one per model)
-                          <RollBar key={`${k}:${r.roll_id}`} roll={r} equip={row.equip} xOf={xOf} h={rowH} dist={inWindow && leMetric && band === 'dist'} fill={metric === 'main_factor' ? CAUSE_COLORS[r.main_group ?? 'none'] : (inWindow && leMetric && band === 'quality' && shareColor(pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!, (n) => pc(n, '#888888'))) || colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
+                          <RollBar key={`${k}:${r.roll_id}`} roll={r} equip={row.equip} xOf={xOf} h={rowH} fill={metric === 'main_factor' ? CAUSE_COLORS[r.main_group ?? 'none'] : (inWindow && leMetric && shareColor(pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!, (n) => pc(n, '#888888'))) || colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
                             gradeStripes={metric === 'final_grade'} bands={metric === 'final_grade' && cell === 'band'}
                             onHover={(o, e) => {
                               const b = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
                               setHover({ p: { equip: row.equip, roll: o }, x: e.clientX, y: e.clientY, t: tOf(e.clientX - b.left) });
                             }}
-                            onLeave={() => setHover(null)} onPick={(o) => toggle({ equip: row.equip, roll: o })} />
+                            onLeave={() => setHover(null)} onPick={(o, e) => (scope?.onPick ? scope.onPick(winKey(row.equip, o), { ctrl: !!(e && (e.ctrlKey || e.metaKey)), shift: !!e?.shiftKey }) : toggle({ equip: row.equip, roll: o }))}
+                            onMenu={scope?.onMenu ? (o, e) => { setHover(null); scope.onMenu!(winKey(row.equip, o), e.clientX, e.clientY); } : undefined} />
                         ))}
                       </svg>
                     </div>
