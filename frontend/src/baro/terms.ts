@@ -667,6 +667,7 @@ registerTerms({
   'baro.split.legend.strong': '설비 · 둘 다(줄) · 어느 설비나(열)', 'baro.split.legend.mid': '그 모델', 'baro.split.legend.muted': '뚜렷하지 않음 · 경향만',
   'baro.split.band': '가름', 'baro.split.line': '가를 수 있는 설비 {a} / {b} · 모델 {c} / {d}',
   'baro.split.none': '설비와 제품 모델이 겹쳐 있어 가를 수 없습니다 — 기간을 넓히면(2 주쯤) 엇갈린 칸이 생깁니다',
+  'baro.split.toRank': '같은 모델을 돈 설비끼리 견주기 → 설비 순위(모델 섞임을 뺀 설비 효과)',
   'baro.split.few': '가를 수 있는 설비 {a} / {b} · 모델 {c} / {d} — 설비와 제품 모델이 거의 겹쳐 있습니다: 기간을 넓히면(2 주쯤) 엇갈린 칸이 생깁니다',
   'baro.opt.eqgrid.canOnly': '가를 수 있는 것만',
   'baro.eqgrid.tip.qshort': '표본 모자람 — bar {n}개 · 롤 {r}개(15 bar · 2 롤부터 색)',

@@ -53,12 +53,20 @@ describe('the split on the grid', () => {
 });
 
 // 검토 S7-40a §2: the split's head line — nothing told apart → why and what helps · under 5 % → the counts with those words.
-import { splitLine } from './splitWords';
+import { splitLine, splitWeak } from './splitWords';
 describe('splitLine', () => {
   it('why when nothing · a hint when under 5 % · the counts else', () => {
     expect(splitLine({ groups: 0 }, { eq: [0, 147], model: [0, 40] })).toMatch(/설비와 제품 모델이 겹쳐 있어 가를 수 없습니다 — 기간을 넓히면\(2 주쯤\)/);
     expect(splitLine({ groups: 1 }, { eq: [3, 147], model: [0, 40] })).toMatch(/^가를 수 있는 설비 3 \/ 147 · 모델 0 \/ 40 — 설비와 제품 모델이 거의 겹쳐/);
     expect(splitLine({ groups: 3 }, { eq: [42, 147], model: [26, 40] })).toBe('가를 수 있는 설비 42 / 147 · 모델 26 / 40');
     expect(splitLine(null, null)).toBeNull();
+  });
+});
+describe('splitWeak', () => {
+  it('nothing or under 5 % → weak', () => {
+    expect(splitWeak({ groups: 0 }, { eq: [0, 10] })).toBe(true);
+    expect(splitWeak({ groups: 1 }, { eq: [3, 147] })).toBe(true);
+    expect(splitWeak({ groups: 3 }, { eq: [42, 147] })).toBe(false);
+    expect(splitWeak(null, null)).toBe(false);
   });
 });

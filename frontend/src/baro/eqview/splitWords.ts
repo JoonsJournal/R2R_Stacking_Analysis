@@ -54,3 +54,8 @@ export function splitLine(split: Pick<Split, 'groups'> | null | undefined, cc: {
   const sl = { a: cc.eq[0], b: cc.eq[1], c: cc.model[0], d: cc.model[1] };
   return cc.eq[0] * 20 < cc.eq[1] ? t('baro.split.few', sl) : t('baro.split.line', sl);
 }
+
+/** Too little told apart to lean on (S7-40a §2 ②): nothing, or under 5 % of the equipment — the map offers 설비 순위 instead. */
+export function splitWeak(split: Pick<Split, 'groups'> | null | undefined, cc: { eq: [number, number] } | null): boolean {
+  return !!split && !!cc && (split.groups === 0 || cc.eq[0] === 0 || cc.eq[0] * 20 < cc.eq[1]);
+}

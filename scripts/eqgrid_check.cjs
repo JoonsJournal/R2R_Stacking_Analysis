@@ -29,7 +29,7 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
   try {
     const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
     // every equipment: an equipment row, then Ctrl + A (the list is drawn in part — the count is the explorer foot's)
     await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.keyboard.press(`${MOD}+a`); await p.waitForTimeout(500);
@@ -114,6 +114,13 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     await p.waitForFunction(() => !!document.querySelector('[data-testid=eqgrid-body]')?.getAttribute('data-split'), null, { timeout: 30000 }).catch(() => {});
     const sp = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-split').catch(() => ''), headB = await p.locator('.core-win').nth(1).innerText().catch(() => '');
     check(`⑤b 현상 지도 B's split (${sp}) — the head says it: "${(headB.match(/가를 수[^\n]*/) ?? [''])[0].slice(0, 60)}"`, !!sp && /가를 수 (있는 설비 \d+ \/ \d+|없습니다)/.test(headB), { sp, headB: headB.slice(0, 200) });
+    // ⑤c (S7-40a §2 ②): when the split cannot stand — a button to 설비 순위 (the same equipment)
+    { const weak = /없습니다|거의 겹쳐/.test(headB), btn = p.locator('[data-testid=split-to-rank] button');
+      const shown = await btn.count();
+      let opened = 0;
+      if (shown) { await btn.first().click(); await p.waitForSelector('[data-testid=eqrank-body] [data-testid=cmp-row]', { timeout: 30000 }).catch(() => {}); opened = await p.locator('[data-testid=eqrank-body]').count();
+        await p.locator('.core-win', { has: p.locator('[data-testid=eqrank-body]') }).locator('[aria-label="닫기"], [data-cmd="win.close"]').first().click().catch(() => {}); await p.waitForTimeout(300); }
+      check(`⑤c the split weak (${weak}) → the button to 설비 순위 shown ${shown} · pressed → 설비 순위 opened ${opened}`, weak ? shown === 1 && opened === 1 : shown === 0, { weak, shown, opened }); }
     // ⑦ the hint on Windows (the platform's key name)
     { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
       await w.addInitScript(() => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'Windows', brands: [], mobile: false }) }); /* (lib/interaction isMac reads userAgentData first) */ Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0' }); });
@@ -155,5 +162,5 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === (DB ? 11 : 10) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (DB ? 12 : 11) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

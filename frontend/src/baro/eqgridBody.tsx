@@ -16,7 +16,7 @@ import { ink } from '../lib/theme';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion, qualityQuestion } from './eqview/question';
 import { CellCard } from './eqview/CellCard';
-import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split, splitLine } from './eqview/splitWords';
+import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split, splitLine, splitWeak } from './eqview/splitWords';
 import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
@@ -56,7 +56,7 @@ export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): s
 }
 
 export function makeGridBody(initial: string) {
-  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look }: BodyProps) {
+  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open }: BodyProps) {
     const root = resolved.units[0]?.ref.root ?? '';
     const colour = useMemo(() => colourOf(opt, initial), [opt]);
     const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, resolved.key, fence, { kind: 'B', ph: colour.ph })
@@ -116,6 +116,9 @@ export function makeGridBody(initial: string) {
         data-split={cc ? `${cc.eq[0]}/${cc.eq[1]}|${cc.model[0]}/${cc.model[1]}|${split!.groups}` : ''}
         style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
         {data && <GridLegend colour={colour} scale={scale} data={data} split={!!split} />}
+        {split && open && splitWeak(split, cc) && ( /* (검토 S7-40a §2 ②: the split cannot stand on this period — the same-model comparison instead) */
+          <div className="small" data-testid="split-to-rank" style={{ padding: '2px 0' }}>
+            <button type="button" className="core-link small" data-cmd="open.eqrank" onClick={() => open('eqrank')}>{t('baro.split.toRank')}</button></div>)}
         <div style={{ flex: 1, minHeight: 0 }}>
           {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
             tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
