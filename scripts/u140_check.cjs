@@ -1,5 +1,5 @@
 // U-140 on screen (S7_U140_걸음0_형상_기준 · 검토 S7-41b §2-2): a roll's bars in the 형상 지수 window and the 결론 window (a work build):
-//   ① the bar's line = the server's labels (barnorm — the off indices with the largest |z|, one per family, the stagger as '엇갈림
+//   ① the bar's line = the server's labels (or, a bar not clean, '평소와 견주지 않음' — S7-43 §2) (barnorm — the off indices with the largest |z|, one per family, the stagger as '엇갈림
 //      변동') or '평소 범위' · the off cells (|z| ≥ 3) marked = the server's `out` · the percentile's title holds p50 · p90 · p95
 //   ② the 결론 window's top line = the same words · ③ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/u140_check.cjs <base url> [img dir]
@@ -27,7 +27,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     const api = await p.evaluate(async ([u, d]) => (await fetch(`/api/bars/u/${encodeURIComponent(u)}/norm?dataset=${d}`)).json(), [uid, ds]);
     const line = (await body.getByTestId('barindex-labels').innerText()).trim();
     const words = api.labels.map((l) => `${l.words} ${l.z_mad > 0 ? '큼' : '작음'}`).join(' · ');
-    const lineOk = api.labels.length ? line.startsWith(`이 bar: ${words} — `) : /평소 범위/.test(line);
+    const lineOk = !api.clean ? /깨끗하지 않은 bar.*평소와 견주지 않음/.test(line) : api.labels.length ? line.startsWith(`이 bar: ${words} — `) && line.includes(`${api.k_mad.toFixed(2)} MAD`) : /평소 범위/.test(line);  // (검토 S7-43 §2: k in σ units · a bar not clean is not judged)
     const outs = await body.locator('[data-testid=barindex-table] tbody tr[data-out="1"]').evaluateAll((l) => l.map((r) => r.dataset.key));
     const wantOut = api.indices.filter((x) => x.out).map((x) => x.key);
     const pctTip = await body.locator('[data-testid=barindex-table] tbody tr').first().locator('td').nth(3).getAttribute('title');

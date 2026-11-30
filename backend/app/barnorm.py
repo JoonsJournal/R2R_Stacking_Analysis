@@ -20,7 +20,9 @@ import pandas as pd
 
 CACHE = "barnorm.parquet"
 MIN_GROUP = 20
-K = 3.0  # (U-140 · 검토 S7-41a §2-1: off the usual = |z| ≥ 3 MADs — the field's numbers, fixed)
+K = 3.0  # (U-140 · 검토 S7-41a §2-1: off the usual = |value − median| ≥ 3 × 1.4826 × MAD — 3σ were it normal; fixed)
+SIGMA_PER_MAD = 1.4826  # (검토 S7-43 §2: k is in σ units — z_mad stays plain MADs on screen)
+K_MAD = K * SIGMA_PER_MAD
 # (a bar's labels: the off indices with the largest |z|, one per family — tilt · its X · Y are one; the zigzags · the envelopes too)
 FAMILY = {"tilt_x_um_per_layer": "tilt_um_per_layer", "tilt_y_um_per_layer": "tilt_um_per_layer", "zigzag_alt_rms_um": "zigzag_um_per_100", "envelope_p99_um": "envelope_rms_um"}
 LABEL_WORDS = {"parity_offset_error_um": "엇갈림 변동"}  # (U-140 ③: the stagger judged against its usual only — the recipe's offset is a value)
@@ -128,7 +130,9 @@ class Ctx:
         self.cols = {k: np.sort(c[k].dropna().to_numpy(dtype=float)) for k, _, _ in INDICES if k in c.columns}
         self.usual = {(r.level, r.equip_id, r.product, r.index): r for r in tab.itertuples(index=False)}
         # (U-140: the data set's percentiles shown beside — the clean bars' p50 · p90 · p95, counted per data set, never fixed)
-        self.pcts = {k: tuple(float(x) for x in np.percentile(v, (50, 90, 95))) if v.size else (None, None, None) for k, v in self.cols.items()}
+        # (검토 S7-43 §2-2: a signed index's percentiles are of its size |value| — a signed p50 sits near 0 and says nothing)
+        self.signed = {k: bool(v.size and v[0] < 0) for k, v in self.cols.items()}
+        self.pcts = {k: tuple(float(x) for x in np.percentile(np.abs(v) if self.signed[k] else v, (50, 90, 95))) if v.size else (None, None, None) for k, v in self.cols.items()}
 
 
 def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = None, mixed: bool = False) -> dict:
@@ -164,8 +168,9 @@ def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = No
         out.append({"key": key, "words": words, "scale": scale, "value": x, "signed": bool(col.size and col[0] < 0),
                     "level": g.level if g is not None else None, "n": int(g.n) if g is not None else 0,
                     "median": float(g.median) if g is not None else None, "mad": mad, "z_mad": z, "pct": pct,
-                    "p50": p50, "p90": p90, "p95": p95, "out": bool(z is not None and abs(z) >= K)})
-    return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "k": K, "clean": why is None, "why": why,
+                    "p50": p50, "p90": p90, "p95": p95, "pct_abs": cx.signed.get(key, False),
+                    "out": bool(why is None and z is not None and abs(z) >= K_MAD)})  # (검토 S7-43 §2-1: a bar not clean is not judged)
+    return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "k": K, "k_mad": round(K_MAD, 2), "clean": why is None, "why": why,
             "indices": out, "labels": labels(out)}
 
 

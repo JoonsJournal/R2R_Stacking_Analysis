@@ -143,9 +143,11 @@ def test_u140_off_by_k3_the_percentiles_and_the_labels():
     tab = barnorm.table(bf)
     one = barnorm.bar_norm(bf, tab, "E1|M1|5")
     by = {i["key"]: i for i in one["indices"]}
-    assert one["k"] == 3.0 and by["tilt_x_um_per_layer"]["out"] and by["parity_offset_error_um"]["out"] and not by["bow_um"]["out"]
+    assert one["k"] == 3.0 and one["k_mad"] == 4.45 and by["tilt_x_um_per_layer"]["out"] and by["parity_offset_error_um"]["out"] and not by["bow_um"]["out"]
     allc = barnorm.clean(bf)["bow_um"].to_numpy()
     assert np.allclose([by["bow_um"]["p50"], by["bow_um"]["p90"], by["bow_um"]["p95"]], np.percentile(np.sort(allc), (50, 90, 95)))
+    tx = np.abs(barnorm.clean(bf)["tilt_x_um_per_layer"].to_numpy())  # (a signed index: the percentiles of its size — 검토 S7-43 §2-2)
+    assert by["tilt_x_um_per_layer"]["pct_abs"] and np.allclose(by["tilt_x_um_per_layer"]["p50"], np.percentile(tx, 50))
     assert [x["words"] for x in one["labels"]][:2] and len(one["labels"]) <= 2
     assert {x["key"] for x in one["labels"]} == {"tilt_x_um_per_layer", "parity_offset_error_um"}
     assert next(x for x in one["labels"] if x["key"] == "parity_offset_error_um")["words"] == "엇갈림 변동"
@@ -159,3 +161,19 @@ def test_one_label_per_family():
            {"key": "bow_um", "words": "휨", "z_mad": 4.0, "out": True},
            {"key": "twist_um_per_100", "words": "비틀림", "z_mad": 2.0, "out": False}]
     assert [x["key"] for x in barnorm.labels(ind)] == ["tilt_x_um_per_layer", "bow_um"]
+
+
+def test_k_is_in_sigma_units_and_an_unclean_bar_is_not_judged():
+    """검토 S7-43 §2: off = |z_mad| ≥ 3 × 1.4826 (4.45 MADs) — 4.0 is not off, 4.5 is · a bar not clean has no off and no label."""
+    bf = frame()
+    tab = barnorm.table(bf)
+    one = barnorm.bar_norm(bf, tab, "E1|M1|1")
+    t = next(i for i in one["indices"] if i["key"] == "tilt_x_um_per_layer")
+    med, mad = t["median"], t["mad"]
+    for zz, want in ((4.0, False), (4.5, True)):
+        b2 = bf.copy()
+        b2.loc[b2.uid == "E1|M1|1", "tilt_x_um_per_layer"] = med + zz * mad
+        x = next(i for i in barnorm.bar_norm(b2, tab, "E1|M1|1")["indices"] if i["key"] == "tilt_x_um_per_layer")
+        assert x["out"] is want, (zz, x["z_mad"])
+    mixed = barnorm.bar_norm(bf, tab, "E1|M1|5", mixed=True)
+    assert not mixed["clean"] and mixed["labels"] == [] and not any(i["out"] for i in mixed["indices"])

@@ -15,8 +15,8 @@ import { baroTree } from './treeRef';
 import { INDEX_GROUP, inGroup } from './barindexOptions';
 
 type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z_mad: number | null; pct: number | null;
-  p50?: number | null; p90?: number | null; p95?: number | null; out?: boolean }; // (U-140: the data set's percentiles · off = |z| ≥ k)
-type Norm = { uid: string; equip_id: string; product: string; min_group: number; k?: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | 'dummy_mixed' | null; indices: NormIndex[];
+  p50?: number | null; p90?: number | null; p95?: number | null; pct_abs?: boolean; out?: boolean }; // (U-140: the data set's percentiles · off = |z| ≥ k)
+type Norm = { uid: string; equip_id: string; product: string; min_group: number; k?: number; k_mad?: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | 'dummy_mixed' | null; indices: NormIndex[];
   labels?: { key: string; words: string; z_mad: number }[] };
 type Norms = { bars: Norm[]; missing: string[]; min_group: number };
 /** A row's name: the bar and, after its first, its segment (Bar13 · S2 — an NG piece; two rows were both 'Bar13'). */
@@ -31,7 +31,13 @@ const wash = (z: number | null) => (z == null ? undefined : `color-mix(in srgb, 
 /** U-140 (검토 S7-41b §2-2): off the usual (|z| ≥ k) — an outline and bold, said in the cell's title. */
 const offStyle = (x: { out?: boolean } | null | undefined) => (x?.out ? { outline: '2px solid var(--text-1, currentColor)', outlineOffset: -2, fontWeight: 700 } : {});
 /** The data set's percentiles of the index (shown beside — counted per data set). */
-const pctWords = (x: NormIndex) => (x.p50 == null ? '' : ` · ${t('baro.bi.pcts', { a: fmt(x.p50 * x.scale), b: fmt((x.p90 ?? NaN) * x.scale), c: fmt((x.p95 ?? NaN) * x.scale) })}`);
+const pctWords = (x: NormIndex) => (x.p50 == null ? '' : ` · ${t(x.pct_abs ? 'baro.bi.pctsAbs' : 'baro.bi.pcts', { a: fmt(x.p50 * x.scale), b: fmt((x.p90 ?? NaN) * x.scale), c: fmt((x.p95 ?? NaN) * x.scale) })}`);
+/** The bar's U-140 line (the same in the 결론 window): its labels · '평소 범위' · or not judged (a bar not clean — S7-43 §2-1). */
+export function u140Line(n: { clean?: boolean; k?: number; k_mad?: number; labels?: { words: string; z_mad: number }[] }): string {
+  const k = n.k ?? 3, m = (n.k_mad ?? 4.45).toFixed(2);
+  if (n.clean === false) return t('baro.bi.notJudged');
+  return n.labels?.length ? t('baro.bi.labels', { w: n.labels.map((l) => `${l.words} ${l.z_mad > 0 ? t('baro.bi.more') : t('baro.bi.less')}`).join(' · '), k, m }) : t('baro.bi.usualRange', { k, m });
+}
 
 export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, placeOf: (el) => { const tr = el.closest('tr[data-key]'); if (!tr) return null; const td = tr.querySelectorAll('td');
@@ -87,7 +93,7 @@ export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
       {d && !d.clean && <div className="t-label" data-testid="barindex-unclean" data-why={d.why ?? ''} style={{ color: 'var(--status-warn)', marginBottom: 6 }}>{t(`baro.bi.unclean.${d.why}`)}</div>}
       {d && ( /* (U-140 ②: the bar's largest one or two kinds against its usual — or '평소 범위') */
         <div className="t-body" data-testid="barindex-labels" data-n={d.labels?.length ?? 0} style={{ margin: '4px 0 6px', fontWeight: 600 }}>
-          {d.labels?.length ? t('baro.bi.labels', { w: d.labels.map((l) => `${l.words} ${l.z_mad > 0 ? t('baro.bi.more') : t('baro.bi.less')}`).join(' · '), k: d.k ?? 3 }) : t('baro.bi.usualRange', { k: d.k ?? 3 })}
+          {u140Line(d)}
         </div>)}
       {d && (
         <table className="core-table t-body baro-index-table" data-testid="barindex-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -107,7 +113,7 @@ export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
             </tr>))}</tbody>
         </table>
       )}
-      {d && <div className="t-label" style={{ marginTop: 6 }} data-testid="barindex-note">{t('baro.bi.note')} · {t('baro.bi.kNote', { k: d.k ?? 3 })}</div>}
+      {d && <div className="t-label" style={{ marginTop: 6 }} data-testid="barindex-note">{t('baro.bi.note')} · {t('baro.bi.kNote', { k: d.k ?? 3, m: (d.k_mad ?? 4.45).toFixed(2) })}</div>}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
       {many && <CellSay cell={rAll.cell} start={rAll.start} leave={rAll.leave} />}
     </div>
