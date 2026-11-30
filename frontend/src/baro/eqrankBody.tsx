@@ -41,8 +41,7 @@ function Forest({ r, sel, onPick, width }: { r: Ok; sel: string | null; onPick: 
   return (
     <svg width={W} height={H} role="img" aria-label="설비 효과 순위" data-testid="cmp-ranking" data-width={W}>
       {ticks.map((v) => <g key={v} data-testid="eqrank-tick"><line x1={X(v)} x2={X(v)} y1={TOP - 4} y2={H} stroke="var(--border)" strokeOpacity={v === 0 ? 1 : 0.4} />
-        <text x={X(v)} y={TOP - 8} fontSize={10} textAnchor="middle" fill="var(--muted)">{v > 0 ? `+${v}` : v}</text></g>)}
-      <text x={X(0) + 4} y={H - 2} fontSize={10} fill="var(--muted)" data-testid="eqrank-zero">0 = 전체와 같음</text>
+        <text x={X(v)} y={TOP - 8} fontSize={10} textAnchor={v === 0 ? 'start' : 'middle'} dx={v === 0 ? -3 : 0} fill={v === 0 ? 'var(--text)' : 'var(--muted)'} data-testid={v === 0 ? 'eqrank-zero' : undefined}>{v === 0 ? '0 = 전체와 같음' : v > 0 ? `+${v}` : v}</text></g>)}{/* (S7-43 §1: the 0's name on the axis row — seen without scrolling) */}
       <text x={x0} y={11} fontSize={10} fill="var(--muted)" data-testid="eqrank-unit">%p — 제품 모델 구성 보정 MARGIN 의 설비 효과(낮을수록 나쁨) · 선 = 95 % 구간</text>
       {rows.map((x, i) => (
         <g key={x.equip} transform={`translate(0,${TOP + i * ROW + ROW / 2})`} style={{ cursor: 'pointer' }} onClick={() => onPick(x.equip)} data-testid="cmp-row" data-equip={x.equip} data-cls={x.cls}>
@@ -82,11 +81,11 @@ function Rank({ cut, view, keep, picked, onPick, onMenu, onCount, width }: { cut
         <div className="small warn-txt" data-testid="cmp-few">판정한 설비 없음 — 판정은 설비마다 bar {ok!.levels?.judge_min_bars ?? 50}개·롤 {ok!.levels?.judge_min_rolls ?? 5}개 이상(대개 1~2주치 데이터)에서 합니다.
           {s.effects.some((e) => e.cls === '표본 적음') ? ' 흐린 점은 표본 적음 — 값과 CI 만 보이고 판정하지 않습니다.' : ''}</div>)}
       {ok!.levels && <div className="small muted" data-testid="cmp-levels">{['문제', '보통', '우수', '표본 적음', '자료 부족'].map((k) => `${k} ${ok!.levels!.counts[k] ?? 0}`).join(' · ')}</div>}
-      {view === 'rank' ? <Forest r={s} sel={picked} onPick={onPick} width={width} /> : <Funnel r={s} sel={picked} onPick={onPick} cut={cut} />}
-      <div className="row small muted" style={{ gap: 8 }}>
+      <div className="row small muted" style={{ gap: 8, margin: '2px 0 4px' }} data-testid="eqrank-legend">{/* (S7-43 §1: above the drawing — seen without scrolling) */}
         {Object.entries(CLS_COLOR).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 2 }} /> {k}</span>)}
         {view === 'rank' && <span data-testid="eqrank-trend-legend">↘ 날짜 추세 악화 · ↗ 개선(설비 요약의 날짜 추세)</span>}
       </div>
+      {view === 'rank' ? <Forest r={s} sel={picked} onPick={onPick} width={width} /> : <Funnel r={s} sel={picked} onPick={onPick} cut={cut} />}
     </div>
   );
 }

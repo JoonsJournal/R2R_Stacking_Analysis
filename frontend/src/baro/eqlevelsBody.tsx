@@ -3,7 +3,7 @@
 // roll. Under it what to weigh them by: equipment with one model only (their model part is in the equipment part) and the
 // median rolls per equipment × model · bars per roll (small groups inflate the 'between' parts). The data set whole at
 // first; the explorer's pick narrows the bars counted.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -27,11 +27,14 @@ export function EqlevelsBody({ resolved, win }: BodyProps) {
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Levels | null;
   const col = (n: string) => color(n, th);
+  const box = useRef<HTMLDivElement>(null);
+  const [bw, setBw] = useState(720);
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setBw(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, [!!d, d?.rows.length]); // (S7-43 §1: the bars about half the window)
   if (!d) return <div className="small muted" data-testid="eqlevels-body" style={{ padding: 12 }}>{t('baro.eqlevels.loading')}</div>;
   if (!d.rows.length) return <div className="small" data-testid="eqlevels-body" data-n="0" style={{ padding: 12 }}>{t('baro.eqlevels.none', { n: d.n_bars })}</div>;
-  const W = 360;
+  const W = Math.max(360, Math.round(bw * 0.5));
   return (
-    <div className="small" data-testid="eqlevels-body" data-n={d.rows.length} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
+    <div ref={box} className="small" data-testid="eqlevels-body" data-n={d.rows.length} data-bar-w={W} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div className="row" style={{ gap: 12, marginBottom: 6 }} data-testid="eqlevels-legend">
         {PARTS.map((p) => <span key={p} className="row" style={{ gap: 4, alignItems: 'center' }}><i aria-hidden style={{ display: 'inline-block', width: 12, height: 10, background: col(PART_COLOR[p]) }} />{t(`baro.eqlevels.part.${p}`)}</span>)}
       </div>
@@ -40,9 +43,10 @@ export function EqlevelsBody({ resolved, win }: BodyProps) {
           <tr key={row.index} data-testid="eqlevels-row" data-index={row.index} data-eq={row.eq.toFixed(1)}>
             <td style={{ paddingRight: 8, whiteSpace: 'nowrap', color: col('text-2') }}>{t(`baro.eqlevels.idx.${row.index}`)}</td>
             <td><svg width={W} height={14} aria-label={t(`baro.eqlevels.idx.${row.index}`)}>
-              {PARTS.map((p) => { const w = (row[p] / 100) * W, rect = <rect key={p} x={x} y={1} width={Math.max(0, w)} height={12} fill={col(PART_COLOR[p])}><title>{`${t(`baro.eqlevels.part.${p}`)} ${row[p].toFixed(0)} %`}</title></rect>; x += w; return rect; })}
+              {PARTS.map((p) => { const w = (row[p] / 100) * W, x0 = x; x += w; return (<g key={p}><rect x={x0} y={1} width={Math.max(0, w)} height={12} fill={col(PART_COLOR[p])}><title>{`${t(`baro.eqlevels.part.${p}`)} ${row[p].toFixed(0)} %`}</title></rect>
+                {w >= 30 && <text x={x0 + w / 2} y={11} fontSize={10} textAnchor="middle" fill={col('surface-0')} data-testid="eqlevels-num">{row[p].toFixed(0)}</text>}</g>); })}
             </svg></td>
-            <td style={{ paddingLeft: 8, whiteSpace: 'nowrap', color: col('text-3') }}>{PARTS.map((p) => `${row[p].toFixed(0)}`).join(' / ')} % · bar {row.n.toLocaleString()}</td>
+            <td style={{ paddingLeft: 8, whiteSpace: 'nowrap', color: col('text-3') }}>bar {row.n.toLocaleString()}</td>
           </tr>); })}
       </tbody></table>
       <div data-testid="eqlevels-note" style={{ marginTop: 8, color: col('text-2') }}>
