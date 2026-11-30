@@ -12,6 +12,7 @@ import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
 import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
 import { seq, floor } from './eqgrid/ramp';
+import { ink } from '../lib/theme';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion, qualityQuestion } from './eqview/question';
 import { CellCard } from './eqview/CellCard';
@@ -28,6 +29,16 @@ const num = (v: number | undefined | null) => (v == null ? '–' : v.toFixed(2))
 export const colourName = (c: Colour) => (c.k === 'ph' ? t(`baro.eqmap.ph.${c.ph}`) : t(`baro.opt.eqgrid.colour.q.${c.metric}`));
 
 /** The tooltip's lines for a cell (a share with its interval · the MARGIN's middle; short says its count, never a value). */
+/** The MARGIN middle's scale: rc8's rule (CompareGrid — the lowest ~ the highest cell, higher is better) with a floor on its span
+ *  (검토 S7-34 §1-2: a 0.7 %p spread drawn lightest ~ darkest overstates it): narrower than MID_SPAN, it is widened about its
+ *  centre — as the shares' scale has its top floor (geom.scaleTop 0.1). MID_SPAN is a display choice (asked of the reviewer). */
+export const MID_SPAN = 1;
+export function midScale(lo: number, hi: number): { lo: number; hi: number; flip: true } {
+  if (hi - lo >= MID_SPAN) return { lo, hi, flip: true };
+  const c = (lo + hi) / 2;
+  return { lo: c - MID_SPAN / 2, hi: c + MID_SPAN / 2, flip: true };
+}
+
 export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): string[] {
   const head = `${row.id} · ${col.id}`;
   if (!x || x.state === 'none') return [head, t('baro.eqgrid.tip.none')];
@@ -69,17 +80,20 @@ export function makeGridBody(initial: string) {
     const scale = useMemo(() => {
       if (!data || colour.k !== 'q' || colour.metric !== 'mid') return undefined;
       const vs = Object.values(data.cells).map((x) => x.v).filter((v): v is number => v != null);
-      return vs.length ? { lo: vs.reduce((a, b) => Math.min(a, b)), hi: vs.reduce((a, b) => Math.max(a, b)), flip: true } : undefined;
+      return vs.length ? midScale(vs.reduce((a, b) => Math.min(a, b)), vs.reduce((a, b) => Math.max(a, b))) : undefined;
     }, [data, colour]);
     // the head: the colour · '데이터 세트 전부' · '계산 a / b' (phenomena) · the period with its ×
     const p = periodLine(periodOf(fence));
     const whole = resolved.units.length > 0 && resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset')) ? t('baro.eqmap.line.whole', { n: resolved.units.length }) : null;
+    // (검토 S7-34 §1-3: what is seen with the target — fewer rows drawn than equipment targeted when rows with no value are hidden)
+    const nShown = data?.rows.length ?? null, nAll = resolved.units.length;
+    const shown = nShown != null && nShown < nAll ? t('baro.eqgrid.line.shown', { a: nShown, b: nAll }) : null;
     const l1 = colour.k === 'ph' && ans?.l1 && ans.l1.done < ans.l1.total ? t('baro.eqmap.line.l1', { a: ans.l1.done.toLocaleString(), b: ans.l1.total.toLocaleString() }) : null;
     const name = colourName(colour);
     const models = fence.only?.model?.length ? t('baro.eqgrid.line.models', { n: fence.only.model.length }) : null; // (S7-31 ②: the targets are equipment — the model filter said here)
     const cc = split ? canCount(split) : null; // (U-125: what the split can tell apart — or why nothing)
     const can = !cc ? null : split!.groups === 0 ? t('baro.split.none') : t('baro.split.line', { a: cc.eq[0], b: cc.eq[1], c: cc.model[0], d: cc.model[1] });
-    useEffect(() => { report?.({ line: [name, whole, models, can, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, models, can, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { report?.({ line: [name, shown ?? whole, models, can, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, shown, models, can, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
     const [selR, setSelR] = useState<string[]>([]);
     const [selC, setSelC] = useState<string[]>([]);
     const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
@@ -101,7 +115,7 @@ export function makeGridBody(initial: string) {
       <div className="baro-eqgrid-body" data-testid="eqgrid-body" data-ds={root} data-colour={colour.k === 'ph' ? colour.ph : `q.${colour.metric}`}
         data-split={cc ? `${cc.eq[0]}/${cc.eq[1]}|${cc.model[0]}/${cc.model[1]}|${split!.groups}` : ''}
         style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
-        {data && <GridLegend colour={colour} scale={scale} data={data} />}
+        {data && <GridLegend colour={colour} scale={scale} data={data} split={!!split} />}
         <div style={{ flex: 1, minHeight: 0 }}>
           {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
             tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
@@ -115,7 +129,7 @@ export function makeGridBody(initial: string) {
 }
 
 /** The legend (U-155 · S7-30 §2 ③): the colour and its scale bright, the rest in [?]. */
-function GridLegend({ colour, scale, data }: { colour: Colour; scale?: { lo: number; hi: number; flip?: boolean }; data: GridData }) {
+function GridLegend({ colour, scale, data, split = false }: { colour: Colour; scale?: { lo: number; hi: number; flip?: boolean }; data: GridData; split?: boolean }) {
   const vs = Object.values(data.cells).map((x) => x.v).filter((v): v is number => v != null);
   const hi = scale ? scale.hi : vs.reduce((a, b) => Math.max(a, b), 0.1); // (shares: 0 ~ the largest, 10 % at least — as the grid's own scale)
   const lo = scale ? scale.lo : 0;
@@ -132,6 +146,11 @@ function GridLegend({ colour, scale, data }: { colour: Colour; scale?: { lo: num
         {ends[0]}<span aria-hidden style={{ display: 'inline-block', width: 96, height: 10, background: `linear-gradient(to right, ${stops})` }} />{ends[1]}
       </span>
       <span className="muted" data-testid="eqgrid-legend-help" style={{ cursor: 'help' }} title={help.join('\n')}>[?]</span>
+      {split && ( /* (검토 S7-34 §1-4: the split strips' chips by tone — the words; a row's own word and why on its tooltip) */
+        <span data-testid="eqgrid-legend-split" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{t('baro.split.band')}:
+          {([['strong', seq(1, 0, 1), 'baro.split.legend.strong'], ['mid', ink('#1C1F24'), 'baro.split.legend.mid'], ['muted', ink('#8A929C'), 'baro.split.legend.muted']] as const).map(([k, c, w]) => (
+            <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><i aria-hidden style={{ display: 'inline-block', width: 16, height: 10, background: c }} />{t(w)}</span>))}
+        </span>)}
     </div>
   );
 }

@@ -72,3 +72,14 @@ describe('the grid window', () => {
     expect(out.when!(c({}, [col('M1'), col('M2')]))).toBe('baro.off.nothingLeft');
   });
 });
+
+// 검토 S7-34 §1-2: the MARGIN middle's scale — rc8's lowest ~ highest, widened about its centre when narrower than MID_SPAN.
+import { MID_SPAN, midScale } from './eqgridBody';
+describe('midScale', () => {
+  it('keeps a wide span · widens a narrow one about its centre', () => {
+    expect(midScale(90, 96)).toEqual({ lo: 90, hi: 96, flip: true });
+    const s = midScale(94.76, 95.44);
+    expect(s.hi - s.lo).toBeCloseTo(MID_SPAN, 9);
+    expect((s.hi + s.lo) / 2).toBeCloseTo(95.1, 9);
+  });
+});

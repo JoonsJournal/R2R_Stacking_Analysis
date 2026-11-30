@@ -18,7 +18,7 @@ export type GridMenu = { place: 'cell' | 'row' | 'col' | 'region' | 'empty'; row
 export type GridMods = { ctrl: boolean; shift: boolean };
 /** A word in a band: its text and how strongly it is said. */
 export type Mark = { text: string; tone: 'strong' | 'mid' | 'muted' };
-const CB_H = 18;
+const CB_H = 18, BAND_CHIP = 16;
 
 type Props = {
   data: GridData; view: View;
@@ -105,8 +105,8 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       if (cursor) { g.strokeStyle = text; g.lineWidth = 1; g.strokeRect(cursor.j * kx + 0.5, cursor.i * ky + 0.5, kx - 1, ky - 1); }
       if (colBand) { // (걸음 5: one mark per column under the cells)
         g.textAlign = 'center'; g.font = '11px system-ui';
-        cols.forEach((c, j) => { const m = colBand.label(c); if (!m || !m.text) return;
-          g.fillStyle = m.tone === 'strong' ? seq(1, 0, 1) : m.tone === 'mid' ? text : soft; g.fillText(m.text, j * kx + kx / 2, H + CB_H / 2); });
+        cols.forEach((c, j) => { const m = colBand.label(c); if (!m || !m.text) return; // (검토 S7-34 §1-4: a chip in the word's tone — the legend line names it)
+          g.fillStyle = m.tone === 'strong' ? seq(1, 0, 1) : m.tone === 'mid' ? text : soft; const cw = Math.max(4, Math.min(16, kx - 2)); g.fillRect(j * kx + (kx - cw) / 2, H + 3, cw, CB_H - 6); });
         g.textAlign = 'left';
       }
       if (band) { // (each row's share as a bar — the ramp's colour · the number when the row is tall enough)
@@ -114,7 +114,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
         g.textAlign = 'left';
         const toneInk = (m: Mark) => (m.tone === 'strong' ? seq(1, 0, 1) : m.tone === 'mid' ? text : soft);
         if (band.label) rows.forEach((r, i) => { const m = band.label!(r); if (!m || !m.text || m.text === '—') return; g.fillStyle = toneInk(m);
-          if (ky < 9) { g.fillRect(x0, i * ky, m.tone === 'muted' ? 6 : 14, Math.max(2, ky - 1)); return; } // (rows too low for words: a chip in the word's tone — its tooltip says it)
+          if (ky < 9) { g.fillRect(x0, i * ky, BAND_CHIP, Math.max(2, ky - 1)); return; } // (rows too low for words: a chip in the word's tone, 16 px wide — the legend line and its tooltip say it · 검토 S7-34 §1-4)
           g.font = `${m.tone === 'strong' ? 'bold ' : ''}${Math.min(11, Math.max(8, ky - 2))}px system-ui`; g.fillText(m.text, x0, i * ky + ky / 2); });
         else rows.forEach((r, i) => { const v = band.of?.(r); if (v == null) return;
           g.fillStyle = seq(floor() + (1 - floor()) * Math.max(0, Math.min(1, v)), 0, 1); g.fillRect(x0, i * ky + (ky > 6 ? 1 : 0), Math.max(1, len * v), ky - (ky > 6 ? 2 : 0));
@@ -207,7 +207,9 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       </div>
       <div style={{ overflow: 'hidden' }}>
         <canvas ref={left} data-testid="eqgrid-rows" style={{ display: 'block', transform: `translateY(${-scroll.y}px)`, cursor: 'pointer' }}
-          onClick={headPick('row')} onContextMenu={headMenu('row')} />
+          onClick={headPick('row')} onContextMenu={headMenu('row')}
+          onPointerMove={(e) => { if (!band?.tip || !tip) return; const id = lineAt(e, 'row'), r = rows.find((x) => x.id === id); if (r) tip(band.tip(r), e.clientX, e.clientY); }} // (검토 S7-34 §1-4: the row's split word and why — on its name too)
+          onPointerLeave={() => band?.tip && tip?.(null, 0, 0)} />
       </div>
       <div ref={body} tabIndex={0} role="grid" aria-label={label} aria-rowcount={rows.length} aria-colcount={cols.length}
         style={{ overflow: shown ? 'auto' : 'hidden', outline: 'none' }}
