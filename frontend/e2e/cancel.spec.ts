@@ -134,3 +134,28 @@ test('S7-31a: no answer to the cancel for 5 s — said so, with [다시 보내�
   await page.getByTestId('cancel-resend').click();
   await expect.poll(() => asked).toBe(2);
 });
+
+// S7-31a ④ — the ways out: (가) a page opened again finds the running load (its pill → the window → [취소]) · (나) with no
+// answer, [버리고 닫기] gives the load up on the server and closes the window (a new load can start).
+test('S7-31a ④ (가): a page opened again comes back to the running load', async ({ page }) => {
+  await page.route('**/api/loads/running', (r) => r.fulfill({ json: [{ job_id: 'fake', status: 'running', stage: 'fetch', source: 'db' }] }));
+  await page.route(/\/api\/load\/fake\/events/, (r) => r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(snap('running'))}\n\n` }));
+  await page.route(/\/api\/load\/fake\?since=/, (r) => r.fulfill({ json: snap('running') }));
+  await page.goto('/data');
+  const pill = page.locator('.load-pill');
+  await expect(pill).toBeVisible({ timeout: 5000 });
+  await pill.getByRole('button', { name: '열기' }).click();
+  await expect(page.getByTestId('load-cancel')).toBeEnabled();
+});
+
+test('S7-31a ④ (나): no answer — [버리고 닫기] gives the load up and closes the window', async ({ page }) => {
+  let abandoned = 0;
+  await page.route('**/api/load/fake/cancel', async (r) => { await new Promise((ok) => setTimeout(ok, 60_000)); await r.fulfill({ json: { status: 'cancelling' } }).catch(() => {}); });
+  await page.route('**/api/load/fake/abandon', (r) => { abandoned++; return r.fulfill({ json: { status: 'cancelled' } }); });
+  await startFake(page, [snap('running')]);
+  await page.getByTestId('load-cancel').click();
+  await expect(page.getByTestId('cancel-abandon')).toBeVisible({ timeout: 8000 });
+  await page.getByTestId('cancel-abandon').click();
+  await expect.poll(() => abandoned).toBe(1);
+  await expect(page.getByTestId('load-cancel')).toHaveCount(0); // (the window closed — a new load can be started)
+});

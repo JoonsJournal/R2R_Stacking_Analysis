@@ -2111,6 +2111,27 @@ async def load_events(job_id: str, request: Request, since: int = 0):
 _CANCEL_POOL = ThreadPoolExecutor(4, thread_name_prefix="load-cancel")  # (S7-31a — its own threads)
 
 
+@app.get("/loads/running")
+async def loads_running():  # (not /loads — that is ① 최근 로드)
+    """S7-31a ④ (가): the loads not finished — a page opened again (or reloaded) finds the running load: the status line
+    and the load window come back to it (rc3: the page forgot it, and with it the only [취소])."""
+    return [{"job_id": j.id, "status": j.status, "stage": j.stage, "source": j.source} for j in list(jobmod.jobs.jobs.values())
+            if j.status in ("queued", "running", "cancelling")]
+
+
+@app.post("/load/{job_id}/abandon")
+async def load_abandon(job_id: str):
+    """S7-31a ④ (나): give the load up now — ended as cancelled (abandoned), the queue free for a new one, the data sets
+    as they were. Answered within 2 s (its own pool)."""
+    job = _job(job_id)
+    fut = asyncio.get_running_loop().run_in_executor(_CANCEL_POOL, jobmod.jobs.abandon, job)
+    try:
+        refused = await asyncio.wait_for(asyncio.shield(fut), 2.0)
+    except asyncio.TimeoutError:
+        refused = None
+    return {"job_id": job_id, "status": job.status, **({"not_cancellable": refused} if refused else {})}
+
+
 @app.post("/load/{job_id}/cancel")
 async def load_cancel(job_id: str):  # (S7-31a ②: the cancel never queues behind the pool's threads — the DB-bound sync paths hold them)
     job = _job(job_id)

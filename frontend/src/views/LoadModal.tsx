@@ -87,6 +87,12 @@ export function LoadModal() {
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight }); }, [logs.length]);
+  // S7-31a ④ (가): a page opened again (or reloaded) comes back to a load the server is still running — as the small pill
+  // (the status line names it · a click opens the window and its [취소]); rc3 forgot it, and with it the only way to stop it
+  useEffect(() => {
+    if (useUI.getState().loadJob) return;
+    api.runningLoads().then((l) => { const r = l[0]; if (r && !useUI.getState().loadJob) set({ loadJob: { id: r.job_id, minimized: true } }); }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const running = snap?.status === 'running' || snap?.status === 'queued';
   // E4: the button is locked and "취소 중…" shows on the click (the server answers 'cancelling' right after)
   const [asked, setAsked] = useState<number | null>(null);
@@ -193,7 +199,9 @@ export function LoadModal() {
               : cancelling
               ? <span className="small warn-txt" data-testid="cancelling" role="status">
                   {snap?.cancel ? `취소 중…(경과 ${Math.floor(cancelAge)}초) — ${snap.cancel.waiting_for ?? '서버가 멈추는 중'}`
-                    : unanswered ? <>서버가 답하지 않습니다(경과 {Math.floor(cancelAge)}초) — 연결을 다시 잇는 중 <button type="button" className="btn sm" data-testid="cancel-resend" onClick={() => sendCancel(job.id)}>다시 보내기</button></>
+                    : unanswered ? <>서버가 답하지 않습니다(경과 {Math.floor(cancelAge)}초) — 연결을 다시 잇는 중 <button type="button" className="btn sm" data-testid="cancel-resend" onClick={() => sendCancel(job.id)}>다시 보내기</button>
+                      {' '}<button type="button" className="btn sm" data-testid="cancel-abandon" title="서버에 이 로드를 버리라고 보내고 이 창을 닫음 — 기존 데이터셋은 그대로 · 새 로드를 곧 시작할 수 있음"
+                        onClick={() => { api.abandonLoad(job.id).catch(() => {}); set({ loadJob: null }); }}>버리고 닫기</button></>
                     : `취소 요청 보내는 중…(경과 ${Math.floor(cancelAge)}초)`}
                 </span>
               : <span className="small muted">취소해도 이전 데이터셋은 그대로 유지됩니다.</span>}
