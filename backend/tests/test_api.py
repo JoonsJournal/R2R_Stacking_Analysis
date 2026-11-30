@@ -318,3 +318,14 @@ def test_eqview_control_is_the_timelines_roll_values(client):
         assert x["roll"] == one["roll"] and x["size"] == pytest.approx(one["size"])
     assert client.get("/eqview/control?eq=X&metric=nope").status_code == 422
     assert client.get("/eqview/changes?metric=nope").status_code == 422
+
+
+def test_eqview_levels_route(client):
+    """7단계 차례 2 걸음 4: the four parts per index sum to 100 · the equipment narrowed · what to weigh them by."""
+    d = client.get("/eqview/levels").json()
+    assert d["rows"] and d["n_bars"] > 0
+    for r in d["rows"]:
+        assert r["eq"] + r["model"] + r["roll"] + r["bar"] == pytest.approx(100.0)
+    one = client.get("/eqview/levels").json()["n_eq"]
+    eq0 = client.get("/timeline?metric=Tilt&detail=roll").json()["equipments"][0]["equip_id"]
+    assert client.get(f"/eqview/levels?eqs={eq0}").json()["n_eq"] == 1 <= one

@@ -205,7 +205,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
 }
 
 /** 7단계 차례 1 걸음 3-3: a 7단계 window kind → its row of STAGE7 (§7c — the map A: equipment 2 or more). */
-export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A', eqmapb: 's7.A', eqcompare: 's7.A', eqtimeline: 'eq', eqsummary: 'eq', eqcontrol: 'eq', eqrank: 'eq' }; // (걸음 4-2: the grid opens at s7.A — S7-19 읽기 2 · 차례 3: the timeline at 설비 분석's column)
+export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A', eqmapb: 's7.A', eqcompare: 's7.A', eqtimeline: 'eq', eqsummary: 'eq', eqcontrol: 'eq', eqrank: 'eq', eqlevels: 'eq' }; // (걸음 4-2: the grid opens at s7.A — S7-19 읽기 2 · 차례 3: the timeline at 설비 분석's column)
 
 /** A kind read at one analysis's column of the four (NOTE_1128 §2): its cells as that analysis's — ↑ stays ↑ (넘기기 is the way). */
 export function analysisRow(id: string, of: Analysis & Obj): KindRow {

@@ -17,6 +17,7 @@ import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
+import { EqlevelsBody } from './eqlevelsBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -345,5 +346,13 @@ export const KINDS = defineKinds([
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: EQRANK_OPTIONS, Body: EqrankBody, min: { w: 400, h: 320 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+  },
+  // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
+  // whole at first. New (rc8 had none) — not done yet.
+  {
+    id: 'eqlevels', term: 'baro.kind.eqlevels', one: 'baro.kind.eqlevels.one', icon: 'a-layers',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
+    options: [], Body: EqlevelsBody, min: { w: 420, h: 300 },
   },
 ]);

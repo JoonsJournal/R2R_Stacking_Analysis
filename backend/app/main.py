@@ -1557,6 +1557,14 @@ def eqview_changes(metric: str = "le_c", eqs: str = ""):
     return store.memo(("eqview.changes", metric, eqs, store.key), make)
 
 
+@data.get("/eqview/levels")
+def eqview_levels(eqs: str = ""):
+    """7단계 차례 2 걸음 4 (D2 8.6): 레벨 기여 — each index's variation in four nested parts counted in order (eqview.levels)."""
+    from .eqview import levels
+    want = [e for e in eqs.split(",") if e] or None
+    return store.memo(("eqview.levels", eqs, store.key), lambda: levels.contribution(store.bf, want))
+
+
 @data.get("/eqview/records")
 def eqview_records(eqs: str = ""):
     """7단계 차례 3 걸음 3 (검토 S7-37 §2): the equipment records (read only — rc8's table) of many equipment at once."""

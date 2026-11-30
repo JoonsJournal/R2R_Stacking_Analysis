@@ -1,0 +1,54 @@
+// 7단계 차례 2 걸음 4 (S7_차례2_걸음0_순위_기여 · 검토 S7-41a §2-2 · D2 8.6): 레벨 기여 — for each index, one 100 % bar in
+// four parts counted in order: between equipment / between models within an equipment / between rolls / between bars of a
+// roll. Under it what to weigh them by: equipment with one model only (their model part is in the equipment part) and the
+// median rolls per equipment × model · bars per roll (small groups inflate the 'between' parts). The data set whole at
+// first; the explorer's pick narrows the bars counted.
+import { useMemo } from 'react';
+import { useResult, type Question } from '../core/results';
+import { color, theme } from '../core/style/theme';
+import { t } from '../core/terms';
+import type { BodyProps } from '../core/windows/kind';
+import type { Analysis } from './server';
+
+export type Levels = { rows: { index: string; eq: number; model: number; roll: number; bar: number; n: number }[]; n_bars: number; n_eq: number; one_model: number; rolls_per_cell: number; bars_per_roll: number };
+export const EQVIEW_LEVELS: Analysis = { url: (q) => { const e = Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : ''; return `/eqview/levels${e ? `?${new URLSearchParams({ eqs: e })}` : ''}`; } };
+export function levelsQuestion(root: string, target: string, eqs: string[]): Question {
+  return { what: 'eqview.levels', root, target, cond: eqs.length ? { eqs } : {} };
+}
+export const PARTS = ['eq', 'model', 'roll', 'bar'] as const;
+const PART_COLOR: Record<(typeof PARTS)[number], string> = { eq: 'accent', model: 'rank-2', roll: 'rank-4', bar: 'stroke-3' };
+
+export function EqlevelsBody({ resolved, win }: BodyProps) {
+  const th = theme();
+  const root = resolved.units[0]?.ref.root ?? '';
+  const whole = resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
+  const eqKey = whole ? '' : resolved.units.map((u) => u.ref.id).join(',');
+  const q = useMemo(() => (root ? levelsQuestion(root, resolved.key, eqKey ? eqKey.split(',') : []) : null), [root, resolved.key, eqKey]);
+  const r = useResult(win, q, 'sum');
+  const d = (r.cell?.data ?? null) as Levels | null;
+  const col = (n: string) => color(n, th);
+  if (!d) return <div className="small muted" data-testid="eqlevels-body" style={{ padding: 12 }}>{t('baro.eqlevels.loading')}</div>;
+  if (!d.rows.length) return <div className="small" data-testid="eqlevels-body" data-n="0" style={{ padding: 12 }}>{t('baro.eqlevels.none', { n: d.n_bars })}</div>;
+  const W = 360;
+  return (
+    <div className="small" data-testid="eqlevels-body" data-n={d.rows.length} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
+      <div className="row" style={{ gap: 12, marginBottom: 6 }} data-testid="eqlevels-legend">
+        {PARTS.map((p) => <span key={p} className="row" style={{ gap: 4, alignItems: 'center' }}><i aria-hidden style={{ display: 'inline-block', width: 12, height: 10, background: col(PART_COLOR[p]) }} />{t(`baro.eqlevels.part.${p}`)}</span>)}
+      </div>
+      <table style={{ borderCollapse: 'collapse' }}><tbody>
+        {d.rows.map((row) => { let x = 0; return (
+          <tr key={row.index} data-testid="eqlevels-row" data-index={row.index} data-eq={row.eq.toFixed(1)}>
+            <td style={{ paddingRight: 8, whiteSpace: 'nowrap', color: col('text-2') }}>{t(`baro.eqlevels.idx.${row.index}`)}</td>
+            <td><svg width={W} height={14} aria-label={t(`baro.eqlevels.idx.${row.index}`)}>
+              {PARTS.map((p) => { const w = (row[p] / 100) * W, rect = <rect key={p} x={x} y={1} width={Math.max(0, w)} height={12} fill={col(PART_COLOR[p])}><title>{`${t(`baro.eqlevels.part.${p}`)} ${row[p].toFixed(0)} %`}</title></rect>; x += w; return rect; })}
+            </svg></td>
+            <td style={{ paddingLeft: 8, whiteSpace: 'nowrap', color: col('text-3') }}>{PARTS.map((p) => `${row[p].toFixed(0)}`).join(' / ')} % · bar {row.n.toLocaleString()}</td>
+          </tr>); })}
+      </tbody></table>
+      <div data-testid="eqlevels-note" style={{ marginTop: 8, color: col('text-2') }}>
+        {t('baro.eqlevels.note.order', { one: d.one_model.toFixed(0) })}<br />
+        {t('baro.eqlevels.note.small', { r: d.rolls_per_cell, b: d.bars_per_roll })}
+      </div>
+    </div>
+  );
+}
