@@ -1,3 +1,23 @@
+**S7-51 받음 · 점검 요청(rc4 · `9b7c4ebf`): 관계 보기 켬 · 마진의 성분은 따로 · 방향이 반대면 한 줄** — 지수가 최종 마진 · C / B 이하면 요인 열둘은 맨 아래 '마진의 성분 — 정의상 관계'(ρ 만 · BH 에서 뺌 — 다른 줄의 q 그대로 시험) · 전체와 칸 안이 모두 있음인데 방향이 반대면 '전체와 묶음 안의 방향이 다름 — …'. 머리의 '층 수가 섞였을 수 있음'은 |ρ| ≥ 0.3 일 때만 굵게(확인 — −0.14 · −0.25 는 굵지 않음). 시드에서 요인을 빼고 나면 최종 마진의 나머지 17 줄은 모두 없음 · 판단 불가(앞 사진의 '강' 여덟은 모두 마진의 성분이었음). relation_check 4 / 0 · pytest 1079 · 단위 732. 사진 `S7_6_2_relation_d1920`(DB 사본 · 사진 지킴). 앞으로 금한 낱말을 가진 이름은 글에 옮기지 않음.
+- **첫 물음의 찬 캐시(S7-51 §5-2) — 잰 값**(rc4 백엔드를 길마다 새로 띄운 뒤 · 시드 롤 874):
+  - `eqview/map?kind=A` 처음 1.71s · 다시 0.07s
+  - `eqview/map?kind=B&ph=settle&piece=split` 처음 1.60s · 다시 0.07s
+  - `eqview/quality?metric=c` 처음 0.75s · 다시 0.01s
+  - `compare?cut=C` 처음 1.02s · 다시 0.01s
+  - `eqview/candidates?cut=C&ph=settle` 처음 2.57s · 다시 0.07s
+  - `eqview/relation?y=final_margin` 처음 2.62s · 다시 0.07s
+  - `eqview/levels` 처음 0.43s · 다시 0.00s
+  - `eqview/pareto` 처음 0.62s · 다시 0.00s
+  - `eqview/profiles` 처음 1.27s · 다시 0.01s
+  - `eqview/control?eq=EQ033&metric=le_c` 처음 0.44s · 다시 0.00s
+  - `eqview/changes?metric=le_c` 처음 0.45s · 다시 0.00s
+  - `eqview/rollmarks?ph=settle` 처음 1.23s · 다시 0.07s
+  - `timeline?metric=le_c&detail=roll` 처음 0.49s · 다시 0.05s
+  - `explorer` 처음 0.89s · 다시 0.01s
+  → **1 초를 넘는 길 일곱**: 관계 보기 2.62 · 실험 후보 2.57 · 지도 A 1.71 · 지도 B 가름 1.60 · 설비 × 요인 1.27 · 롤 표지 1.23 · compare 1.02 초. 다시는 모두 0.1 초 아래.
+  **고칠 안**: 셋이 함께 쓰는 무거운 표(L1 의 롤 표 `job.rolls()` · L1 줄 `phenom.read` · `compare.frame()`)를 데이터 세트를 처음 연 뒤 **뒤에서 한 번 미리 읽어 둠**(일 하나 · 창은 기다리지 않음 · 데이터 세트를 바꾸면 그 세트로 다시). 어림 1.5 시간(store 의 세트 바꿈과 겹치지 않게 · 시험: 띄운 뒤 첫 물음 ≤ 1 초). 받으시면 함 — rc4 에 넣을지 rc5 로 둘지 정해 주세요(추천: rc4 — 사용자가 처음 여는 창이 이것들).
+- 다음(S7-51 §5-3): 넓은 레벨 Sankey(셋째 열 · 긴 일)의 걸음 0 보충 · 관계 보기 점 그림 · 차례 7 걸음 2 · 3 · 실험 후보 걸음 4 — 무엇부터 할지 말씀 없으면 차례 7 걸음 2(롤 매트릭스의 현상 표지 R6). 08:00 아침 점검.
+
 **점검 요청(rc4 · `6bddc625`): G7 앞의 작은 것 — 관리도의 아래 끝 0** — 0 아래로 갈 수 없는 지수(D2 6 의 정의: Tilt ‖g‖ · Bow ‖h‖ · Zigzag · Periodicity · Envelope RMS · BSI · Placement norm)는 아래 관리 한계 · EWMA 아래 한계를 0 에서 자름 · 부호 있는 것(Tilt_MD · Tilt_CD · Scale · Twist)은 그대로. EQ033: Bow · Tilt · Placement 아래 끝 0 · Twist −3.06 그대로. eqcontrol_check 5 / 0 · pytest 1077.
 - 여쭐 것: Overlap loss 가 정의상 0 아래로 갈 수 없는지 — D2 에 적혀 있지 않아 자르지 않음([확인필요]).
 - 미점검: 넷(`886e0f19` `59890b30` `924c6ad4` `6bddc625`). 다음: 첫 물음의 찬 캐시(G7 앞) · CHECK_rc4.
