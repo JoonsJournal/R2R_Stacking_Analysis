@@ -1,3 +1,5 @@
+**S7-38 받음 · 걸음 0 표(설비 요약) 올림** — `docs/v070_reports/S7_차례3_걸음4_걸음0_설비요약.md`: 창 '설비 요약' = rc8 ② 설비 진단(`Diagnosis`)을 그대로 창에(계산 0 · 칸 여덟 · 차례 그대로) · 설비 하나씩 넘기기 · B / C 는 분석 설정 · 받는 값 = 옛 틀 ② 와 칸마다 같은 글. 여쭙지 않고 이어 감(S7-37 §2 처럼 — 다르면 고침). §2 의 작은 것 셋은 차례 3 끝에서.
+
 **점검 요청(rc4 · `ea727bc0`): 차례 3 걸음 3 — 현상 표지 · 설비 기록의 세로선**(core +0 −0 · 백엔드 eqview · causeanalysis.records 읽기만 더함 — barshape 0)
 - 위 줄(f668b5c1)의 것 그대로 커밋. 확인: timeline_check 9 / 0 · pytest 1013 passed · 옛 틀 spec 36 432 passed · 0 failed · 단위 707. 사진 `S7_3_3_timeline_marks_d1920`(초반 자리 잡기 — ● · 줄 끝 '1 / 5') · `S7_3_3_timeline_record_d1920`(스크래치 복사본의 시험 기록 — 지움).
 - 첫 게이트에서 core 층 규칙 L-2 가 막음(옵션 값 id 'off' 가 core 의 낱말과 겹침) → 'nomark' 로 바꿔 다시 지남.
