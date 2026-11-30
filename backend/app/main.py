@@ -1565,6 +1565,15 @@ def eqview_levels(eqs: str = ""):
     return store.memo(("eqview.levels", eqs, store.key), lambda: levels.contribution(store.bf, want))
 
 
+@data.get("/eqview/pareto")
+def eqview_pareto(eqs: str = ""):
+    """7단계 차례 2 걸음 5: 손실 Pareto — the factors' mean %p use (rc8 compare's rank), the target's equipment only (eqview.pareto)."""
+    from . import compare
+    from .eqview import pareto
+    want = [e for e in eqs.split(",") if e] or None
+    return store.memo(("eqview.pareto", eqs, store.key), lambda: pareto.pareto(compare.frame(), want))
+
+
 @data.get("/eqview/records")
 def eqview_records(eqs: str = ""):
     """7단계 차례 3 걸음 3 (검토 S7-37 §2): the equipment records (read only — rc8's table) of many equipment at once."""

@@ -18,6 +18,7 @@ import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EqlevelsBody } from './eqlevelsBody';
+import { EqparetoBody } from './eqparetoBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -354,5 +355,13 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: [], Body: EqlevelsBody, min: { w: 420, h: 300 },
+  },
+  // 7단계 차례 2 걸음 5 (PRECHECK_7 E): 손실 Pareto — the factors' margin use in order with the running share; the data set
+  // whole at first. New (rc8 had its numbers in compare's summary line only) — not done yet.
+  {
+    id: 'eqpareto', term: 'baro.kind.eqpareto', one: 'baro.kind.eqpareto.one', icon: 'a-water',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
+    options: [], Body: EqparetoBody, min: { w: 420, h: 300 },
   },
 ]);

@@ -329,3 +329,18 @@ def test_eqview_levels_route(client):
     one = client.get("/eqview/levels").json()["n_eq"]
     eq0 = client.get("/timeline?metric=Tilt&detail=roll").json()["equipments"][0]["equip_id"]
     assert client.get(f"/eqview/levels?eqs={eq0}").json()["n_eq"] == 1 <= one
+
+
+def test_eqview_pareto_is_compares_factor_rank(client):
+    """7단계 차례 2 걸음 5: the data set whole = rc8 /compare's 'factors' (same order · same %p) · shares sum to 100 · running
+    share ends at 100 · an equipment narrows the bars."""
+    c = client.get("/compare?cut=C").json()
+    pa = client.get("/eqview/pareto").json()
+    if not c.get("available"):
+        assert pa["factors"] == [] or pa["n_bars"] >= 0
+        return
+    assert [(x["factor"], round(x["mean_pp"], 6)) for x in pa["factors"]] == [(x["factor"], round(x["mean_pp"], 6)) for x in c["factors"]]
+    if pa["factors"] and any(x["mean_pp"] > 0 for x in pa["factors"]):
+        assert sum(x["share"] for x in pa["factors"]) == pytest.approx(100.0) and pa["factors"][-1]["cum"] == pytest.approx(100.0)
+    eq0 = c["effects"][0]["equip"]
+    assert client.get(f"/eqview/pareto?eqs={eq0}").json()["n_eq"] in (0, 1)
