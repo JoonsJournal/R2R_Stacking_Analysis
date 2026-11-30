@@ -346,6 +346,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: EQRANK_OPTIONS, Body: EqrankBody, min: { w: 400, h: 320 },
+    done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
   // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
@@ -355,6 +356,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: [], Body: EqlevelsBody, min: { w: 420, h: 300 },
+    done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 5 (PRECHECK_7 E): 손실 Pareto — the factors' margin use in order with the running share; the data set
   // whole at first. New (rc8 had its numbers in compare's summary line only) — not done yet.
@@ -363,5 +365,6 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: [], Body: EqparetoBody, min: { w: 420, h: 300 },
+    done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦)
   },
 ]);
