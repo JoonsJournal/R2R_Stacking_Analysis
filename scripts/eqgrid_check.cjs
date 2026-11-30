@@ -6,12 +6,17 @@
 //   ③ a row picked in the map is the map's (the explorer's pick unchanged) · a drag marks a region (data-region)
 //   ④ the region's menu has 거르기 ▸ 이 설비들로 · 빼고 · narrowing to it ≤ 0.3 s (the menu click → fewer rows drawn) —
 //      three times (undone between), the middle one · the explorer's slice says the equipment count
-//   ⑤ no page error.
+//   ⑤ 걸음 4-3: a map A cell double-clicked → 현상 지도 B of that phenomenon beside it (the same target)
+//   ⑥ (with a DB base) 설비 × 모델 비교 opens on rc8's MARGIN middle · a model column's menu: 거르기 ▸ 이 모델로 · 빼고 only
+//      · 이 모델로 → one column, the head says '모델 1'
+//   ⑦ on Windows the hint says 'Ctrl', not '⌘' (S7-31 §1 ① — the platform's key name)
+//   ⑧ no page error.
 // Headless Chrome against a work build whose backend has the eqview routes (rc4 — e.g. preview 8057 → 8067) and a data
-// set with its L1 labels done. Usage: NODE_PATH=frontend/node_modules node scripts/eqgrid_check.cjs <base url> [img dir]
+// set with its L1 labels done; [db base]: a work build over a DB data set (final MARGIN — e.g. 8058 → 8068).
+// Usage: NODE_PATH=frontend/node_modules node scripts/eqgrid_check.cjs <base url> [img dir] [db base url]
 const { chromium } = require('playwright');
 
-const BASE = process.argv[2], OUT = process.argv[3];
+const BASE = process.argv[2], OUT = process.argv[3] || null, DB = process.argv[4] || null;
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
 (async () => {
@@ -83,11 +88,55 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     }
     check(`④ narrowing to the region ≤ 0.3 s — ${narrow.map((x) => x.toFixed(2)).join(' · ')} s (middle ${mid(narrow).toFixed(2)}) · rows ${await g.getAttribute('data-rows')} · slice "${slice.slice(0, 40)}"`,
       mid(narrow) <= 0.3 && (await g.getAttribute('data-rows')) === '3' && /설비 3/.test(slice), narrow);
-    if (OUT) { await p.mouse.move(960, 10); await p.screenshot({ path: `${OUT}/S7_3_eqmap_d1920.png` });
-      await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/S7_3_eqmap_d1366.png` }); }
+    // ⑤ a map A cell → 현상 지도 B of that phenomenon (the second column — 간격 · radius)
+    await p.locator('.baro-slice [data-cmd="slice.clear.eq"]').first().click().catch(() => {}); await p.waitForTimeout(400);
+    await close(); await open();
+    { const bb = await g.boundingBox(), [x2, y2] = (await g.getAttribute('data-k')).split('x').map(Number);
+      await p.mouse.dblclick(bb.x + x2 * 1.5, bb.y + y2 * 0.5); }
+    await p.waitForSelector('[data-testid=eqgrid-body] [data-testid=eqgrid][data-ready="1"]', { timeout: 20000 }).catch(() => {});
+    const colB = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-colour').catch(() => null);
+    check(`⑤ a map A cell (간격) double-clicked → 현상 지도 B beside it, coloured by it (${colB}) · windows ${await p.locator('.core-win').count()}`, colB === 'radius' && (await p.locator('.core-win').count()) === 2, colB);
+    if (OUT) { await p.mouse.move(960, 10); await p.screenshot({ path: `${OUT}/S7_1_4_eqmap_to_b_d1920.png` }); }
+    // ⑦ the hint on Windows (the platform's key name)
+    { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+      await w.addInitScript(() => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'Windows', brands: [], mobile: false }) }); /* (lib/interaction isMac reads userAgentData first) */ Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0' }); });
+      w.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+      await w.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await w.waitForTimeout(1200);
+      if (await w.locator('[data-testid=start]').count()) { await w.click('[data-testid=start] [data-cmd="dialog.close"]'); await w.waitForTimeout(200); }
+      await w.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await w.waitForTimeout(200);
+      await w.locator('.core-ribbon [data-cmd="open.eqmap"]').first().click();
+      await w.waitForSelector('[data-testid=eqgrid][data-ready="1"]', { timeout: 30000 });
+      const hint = (await w.locator('[data-testid=eqgrid-hint]').textContent()) ?? '';
+      check(`⑦ on Windows the hint says Ctrl ("${hint}")`, /^Ctrl \+/.test(hint) && !hint.includes('⌘'), hint);
+      await w.context().close(); }
+    // ⑥ the quality grid over a DB data set
+    if (DB) {
+      const q = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+      q.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+      await q.goto(`${DB}/?shell=v07`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1500);
+      if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(200); }
+      await q.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await q.waitForTimeout(200);
+      const t1 = Date.now();
+      await q.locator('.core-ribbon [data-cmd="open.eqcompare"]').first().click();
+      await q.waitForSelector('[data-testid=eqgrid][data-ready="1"]', { timeout: 30000 });
+      const sec = (Date.now() - t1) / 1000, qg = q.locator('[data-testid=eqgrid]');
+      const colour = await q.locator('[data-testid=eqgrid-body]').getAttribute('data-colour');
+      const top = await q.locator('[data-testid=eqgrid-cols]').boundingBox(), [qx] = (await qg.getAttribute('data-k')).split('x').map(Number);
+      await q.mouse.click(top.x + qx / 2, top.y + top.height - 10, { button: 'right' }); await q.waitForTimeout(300);
+      await q.locator('[data-testid=quick-menu] [data-cmd="baro.filter"]').first().hover(); await q.waitForTimeout(250);
+      const under = await q.evaluate(() => [...document.querySelectorAll('[data-sub="baro.filter"] [data-cmd]')].map((e) => e.getAttribute('data-cmd')));
+      const leak = await q.evaluate(() => [...document.querySelectorAll('[data-testid=quick-menu] [data-cmd]')].map((e) => e.getAttribute('data-cmd')).filter((x) => /^open\.|^pick\.|^pass$/.test(x)));
+      await q.locator('[data-sub="baro.filter"] [data-cmd="baro.filter.modelOnly"]').first().click();
+      await q.waitForFunction(() => document.querySelector('[data-testid=eqgrid]')?.getAttribute('data-cols') === '1', null, { timeout: 15000 }).catch(() => {});
+      const head = (await q.locator('.core-win').first().innerText()).split('\n').slice(0, 4).join(' · ');
+      check(`⑥ 설비 × 모델 비교: opens on the MARGIN middle (${colour}) in ${sec.toFixed(2)} s · a model column's menu: 거르기 ▸ ${under.join(' · ')} (other lines: ${leak.length}) · 이 모델로 → ${await qg.getAttribute('data-cols')} column · head "${head.slice(0, 90)}"`,
+        colour === 'q.mid' && sec <= 1 && under.join() === 'baro.filter.modelOnly,baro.filter.modelOut' && leak.length === 0 && (await qg.getAttribute('data-cols')) === '1' && /모델 1/.test(head), { colour, under, leak, head });
+      if (OUT) await q.screenshot({ path: `${OUT}/S7_1_4_eqcompare_model_d1920.png` });
+      await q.context().close();
+    }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 6 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (DB ? 9 : 8) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

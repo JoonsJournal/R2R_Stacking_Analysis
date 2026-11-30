@@ -623,6 +623,7 @@ registerTerms({
   'baro.opt.eqmap.carry': '지도 B 로 열 현상',
   'baro.opt.eqgrid.colour': '색', 'baro.opt.eqgrid.colour.q.mid': 'MARGIN 가운데(모델 섞임을 뺀 것)', 'baro.opt.eqgrid.colour.q.c': 'C 이하 비율', 'baro.opt.eqgrid.colour.q.b': 'B 이하 비율',
   'baro.eqgrid.tip.none': '이 설비에서 그 모델을 돌리지 않음',
+  'baro.eqgrid.line.models': '모델 {n}',
   'baro.eqgrid.tip.qshort': '표본 모자람 — bar {n}개 · 롤 {r}개(15 bar · 2 롤부터 색)',
   'baro.eqgrid.tip.qshare': '{hit} / {n} bar = {v}',
   'baro.eqgrid.tip.qn': 'bar {n}개 · 롤 {r}개',

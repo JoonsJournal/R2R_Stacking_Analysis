@@ -9,7 +9,7 @@ import { ink } from '../../lib/theme';
 import { keyName, wheelZooms } from '../../lib/interaction';
 import { t as term } from '../../core/terms';
 import { arrange, type View } from './order';
-import { FLOOR, labelOn, look, seq } from './ramp';
+import { floor, labelOn, look, seq } from './ramp';
 import { BAND_W, cellAt, cellPx, counts, HEAD_H, inRegion, MAX_Z, NAME_W, region, regionLines, scaleTop, step, type At, type Region } from './geom';
 import { cellKey, type Cell, type GridData, type Line } from './types';
 
@@ -102,7 +102,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
         const x0 = W + 8, len = bw - 48;
         g.textAlign = 'left';
         rows.forEach((r, i) => { const v = band.of(r); if (v == null) return;
-          g.fillStyle = seq(FLOOR + (1 - FLOOR) * Math.max(0, Math.min(1, v)), 0, 1); g.fillRect(x0, i * ky + (ky > 6 ? 1 : 0), Math.max(1, len * v), ky - (ky > 6 ? 2 : 0));
+          g.fillStyle = seq(floor() + (1 - floor()) * Math.max(0, Math.min(1, v)), 0, 1); g.fillRect(x0, i * ky + (ky > 6 ? 1 : 0), Math.max(1, len * v), ky - (ky > 6 ? 2 : 0));
           if (ky >= 10) { g.fillStyle = text; g.fillText(`${Math.round(v * 100)} %`, x0 + len + 4, i * ky + ky / 2); } });
       }
     }

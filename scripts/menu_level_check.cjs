@@ -56,16 +56,20 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     await unpick();
     // 7단계 차례 1 (review S7-29 §3 ②): 현상 지도 A by the level table's row s7.A — D (nothing picked): its ribbon button on
     //  (the data set whole) · E1 (one equipment): off, and not in the row's menu · E+ (two): on, and in the menu, on
+    // (걸음 4-3: the equipment × model grid's two kinds too — the same row s7.A)
+    const MAPS = ['eqmap', 'eqmapb', 'eqcompare'];
     const mapOff = async () => { await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(200);
-      return (await p.locator('.core-ribbon [data-cmd="open.eqmap"]').first().getAttribute('aria-disabled')) === 'true'; };
-    const mapIn = (m) => m.all.some((x) => x.id === 'open.eqmap' && !x.off);
+      const out = {}; for (const k of MAPS) out[k] = (await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().getAttribute('aria-disabled')) === 'true'; return out; };
+    const mapIn = (m, k) => m.all.some((x) => x.id === `open.${k}` && !x.off);
     const dOff = await mapOff();
     await row(2, 0).click(); await p.waitForTimeout(300);
     const e1Off = await mapOff(), e1 = await menuOf(row(2, 0));
     await row(2, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(300);
     const e2Off = await mapOff(), e2 = await menuOf(row(2, 0));
-    check(`현상 지도 A by the level table — D: ribbon ${dOff ? 'off' : 'on'} · E1: ribbon ${e1Off ? 'off' : 'on'}, ${mapIn(e1) ? 'in' : 'not in'} the menu · E+: ribbon ${e2Off ? 'off' : 'on'}, ${mapIn(e2) ? 'in' : 'not in'} the menu`,
-      !dOff && e1Off && !mapIn(e1) && !e2Off && mapIn(e2), { dOff, e1Off, e2Off });
+    for (const k of MAPS) {
+      check(`${k} by the level table (s7.A) — D: ribbon ${dOff[k] ? 'off' : 'on'} · E1: ribbon ${e1Off[k] ? 'off' : 'on'}, ${mapIn(e1, k) ? 'in' : 'not in'} the menu · E+: ribbon ${e2Off[k] ? 'off' : 'on'}, ${mapIn(e2, k) ? 'in' : 'not in'} the menu`,
+        !dOff[k] && e1Off[k] && !mapIn(e1, k) && !e2Off[k] && mapIn(e2, k), { dOff, e1Off, e2Off });
+    }
     await unpick();
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(3, 0).click(); await p.waitForTimeout(400);

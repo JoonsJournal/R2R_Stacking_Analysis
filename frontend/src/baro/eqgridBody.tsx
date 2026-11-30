@@ -11,7 +11,7 @@ import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
 import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
-import { seq, FLOOR } from './eqgrid/ramp';
+import { seq, floor } from './eqgrid/ramp';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion, qualityQuestion } from './eqview/question';
 import { colourOf, gridView, type Colour } from './eqgridOptions';
@@ -63,7 +63,8 @@ export function makeGridBody(initial: string) {
     const whole = resolved.units.length > 0 && resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset')) ? t('baro.eqmap.line.whole', { n: resolved.units.length }) : null;
     const l1 = colour.k === 'ph' && ans?.l1 && ans.l1.done < ans.l1.total ? t('baro.eqmap.line.l1', { a: ans.l1.done.toLocaleString(), b: ans.l1.total.toLocaleString() }) : null;
     const name = colourName(colour);
-    useEffect(() => { report?.({ line: [name, whole, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
+    const models = fence.only?.model?.length ? t('baro.eqgrid.line.models', { n: fence.only.model.length }) : null; // (S7-31 ②: the targets are equipment — the model filter said here)
+    useEffect(() => { report?.({ line: [name, whole, models, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, models, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
     const [selR, setSelR] = useState<string[]>([]);
     const [selC, setSelC] = useState<string[]>([]);
     const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
@@ -98,7 +99,7 @@ function GridLegend({ colour, scale, data }: { colour: Colour; scale?: { lo: num
   const vs = Object.values(data.cells).map((x) => x.v).filter((v): v is number => v != null);
   const hi = scale ? scale.hi : vs.reduce((a, b) => Math.max(a, b), 0.1); // (shares: 0 ~ the largest, 10 % at least — as the grid's own scale)
   const lo = scale ? scale.lo : 0;
-  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${seq(FLOOR + (1 - FLOOR) * f, 0, 1)} ${f * 100}%`).join(', ');
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${seq(floor() + (1 - floor()) * f, 0, 1)} ${f * 100}%`).join(', ');
   const mid = colour.k === 'q' && colour.metric === 'mid';
   const ends = mid ? [num(hi), num(lo)] : [pct(lo), pct(hi)]; // (the MARGIN: left = high (good), right = low (bad — red))
   const words = colour.k === 'ph' ? t('baro.eqgrid.legend.ph', { what: colourName(colour) }) : mid ? t('baro.eqgrid.legend.mid') : t('baro.eqgrid.legend.share', { what: colourName(colour) });

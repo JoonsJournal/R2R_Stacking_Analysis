@@ -12,7 +12,7 @@ import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
 import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
-import { seq } from './eqgrid/ramp';
+import { floor, seq } from './eqgrid/ramp';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion } from './eqview/question';
 import { PH7, viewOf } from './eqmapOptions';
@@ -91,7 +91,7 @@ const BAND = { title: t('baro.eqmap.band'), of: (l: Line) => (l.rows ? (l.any ??
 /** The legend (U-155 — under the head; S7_차례1_걸음0 §5 · S7-30 §2 ③): the colour and its scale bright; a cell · the states ·
  *  what the period counts · '함께 나온다 ≠ 때문이다' in its [?]. */
 function Legend({ hi }: { hi: number }) {
-  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${seq(f * hi, 0, hi)} ${f * 100}%`).join(', ');
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${seq(floor() + (1 - floor()) * f, 0, 1)} ${f * 100}%`).join(', ');
   return (
     <div className="small baro-eqmap-legend" data-testid="eqmap-legend" data-hi={hi.toFixed(3)} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px' }}>
       <span>{t('baro.eqmap.legend.colour')}</span>
