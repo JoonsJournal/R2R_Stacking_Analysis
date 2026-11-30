@@ -10,6 +10,7 @@
 //   ⑦ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/eqcontrol_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3] || null, SCRATCH = process.argv[4] || null; // (SCRATCH: a copy of the data set where a record may be written — ⑥)
 (async () => {
@@ -50,7 +51,7 @@ const BASE = process.argv[2], OUT = process.argv[3] || null, SCRATCH = process.a
     const s2 = await server('Bow'), d2 = await drawn();
     check(`② 휨 (Bow): points = the server's (${JSON.stringify(d2.rolls) === JSON.stringify(s2.points.map((x) => x.roll))}) · change point drawn ${d2.cp} = the server has one ${!!s2.change} · "${d2.line.slice(0, 90)}"`,
       JSON.stringify(d2.rolls) === JSON.stringify(s2.points.map((x) => x.roll)) && d2.cp === !!s2.change && /한계 밖 = 그 설비의 평소와 다름/.test(d2.help), { d2, change: s2.change });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_5_eqcontrol_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_5_eqcontrol_d1920.png` });
     const pt = p.locator('[data-testid=eqcontrol-pt]').nth(2), bb = await pt.boundingBox();
     await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(400);
     const tipT = await p.locator('[role=tooltip], .core-tip').first().innerText().catch(() => '');
@@ -95,7 +96,7 @@ const BASE = process.argv[2], OUT = process.argv[3] || null, SCRATCH = process.a
       const api = await w.evaluate(async (m) => (await (await fetch(`/api/eqview/beforeafter?eq=EQ033&metric=Bow&n=4&at=${encodeURIComponent(m.at)}&dataset=${m.d}`)).json()), made);
       const want = !api.judged ? (api.why === 'near' ? '판단 불가(기록이 가까움)' : '판단 불가') : (api.ci_lo <= 0 && api.ci_hi >= 0) ? '가르지 못함' : (api.better === 'higher' ? api.diff > 0 : api.diff < 0) ? '좋아짐' : '나빠짐';
       const bands = await w.locator('[data-testid=eqcontrol-ba] line').count();
-      if (OUT) await w.screenshot({ path: `${OUT}/S7_4_3_beforeafter_d1920.png` });
+      if (OUT) await shot(w, { path: `${OUT}/S7_4_3_beforeafter_d1920.png` });
       await w.evaluate(async (m) => { await fetch(`/api/equipments/EQ033/equip-records/${m.id}?dataset=${m.d}`, { method: 'DELETE' }); }, made);
       check(`⑥ a record (EQ033 · ${made.at}) pressed → "${line.replace(/\n/g, ' ').slice(0, 110)}" — the server: ${want} (롤 ${api.n_before} 대 ${api.n_after}) · bands ${bands} · removed after`,
         line.includes(want) && line.includes('앞뒤가 다름 ≠ 그 조치 때문') && (!api.judged || bands === 2), { line, api });

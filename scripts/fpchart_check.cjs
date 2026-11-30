@@ -3,6 +3,7 @@
 // one at a time (i / n), the chart fills the window, the camera from the tool row · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_check.cjs <base url>
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { menuLine } = require('./lib/menuLine.cjs');
 const { rollToBars } = require('./lib/pickBars.cjs');
 
@@ -236,7 +237,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       // the pointer: over the first → the second shows the layer (its hover layer); away → gone
       await q.mouse.move(pb.x + pb.width * 0.5, pb.y + pb.height * 0.3); await q.mouse.move(pb.x + pb.width * 0.52, pb.y + pb.height * 0.3); await q.waitForTimeout(500);
       const h2 = await c2.locator('[data-testid=fp-hover]').count();
-      if (OUT) await q.screenshot({ path: `${OUT}/S5_6_d1920_group.png` });
+      if (OUT) await shot(q, { path: `${OUT}/S5_6_d1920_group.png` });
       await q.mouse.move(5, 300); await q.waitForTimeout(500);
       const h2b = await c2.locator('[data-testid=fp-hover]').count();
       check(`step 6: the pointer over one — the other shows it (${h2}) · away — gone (${h2b})`, h2 > 0 && h2b === 0, { h2, h2b });

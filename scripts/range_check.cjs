@@ -3,6 +3,7 @@
 // menu's line — 2-5 물음 ③) lets it go everywhere; a right press outside the range lets it go too (rc8's rule).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/range_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3];
 const K = ['bar3d', 'barprof', 'barfpall', 'fpchart'];
@@ -41,7 +42,7 @@ const K = ['bar3d', 'barprof', 'barfpall', 'fpchart'];
     await drag('barprof', 0.35, 0.6, false);
     const r1 = await ranges(), d1 = await drawn();
     check(`a drag in 층 성분 → one range in all four (${r1.barprof}) · the 3D's picture changed (${d1 !== d0})`, same(r1) && d1 !== d0, { r1 });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_13_range_d1920_four.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_13_range_d1920_four.png` });
     // ── 층 성분's menu inside the range: 전체 보기 on → pressed: no range anywhere ──
     const lp = await body('barprof').getByTestId('lp-body').boundingBox();
     await p.mouse.click(lp.x + lp.width * 0.3, lp.y + lp.height * 0.47, { button: 'right' }); await p.waitForTimeout(500);

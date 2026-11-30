@@ -4,6 +4,7 @@
 // [모두 풀기], [걸러진 것 모두 고름] (the data set's row picked), and another data set lets the filter go.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/filter_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3];
 (async () => {
@@ -34,7 +35,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     await chip('eq').locator('.baro-slice-open').click(); await p.waitForTimeout(300);
     const items = await p.getByTestId('slice-list-eq').locator('[data-item]').evaluateAll((l) => l.map((e) => e.getAttribute('data-item')));
     for (const id of two) await p.locator(`[data-testid=slice-list-eq] [data-item="${id}"] input`).check();
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_slice_list_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_slice_list_d1920.png` });
     await p.mouse.click(1500, 900); await p.waitForTimeout(600);
     const c1 = await count(), a1 = own(two, []), rows1 = await eqRows(), say1 = ((await p.getByTestId('say-line').textContent().catch(() => '')) ?? '').trim();
     check(`설비 list = the server's (${items.length}) · two checked, a press outside → '${(await chip('eq').innerText()).trim()}' · rows ${rows1.join(' ')} · 롤 ${c1.r} · bar ${c1.n} (own ${a1.r} · ${a1.n}) · said "${say1}"`,
@@ -60,7 +61,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
       /설비 2/.test(await chip('eq').innerText()) && mItems.join() === modelsOf2.join() && found >= 1 && /모델 1/.test(await chip('model').innerText()) && c3.r === a3.r && c3.n === a3.n, { mItems, modelsOf2, found, c3, a3 });
     const dsCount = ((await p.locator('[role=treeitem][aria-level="1"]').first().innerText()).match(/롤\s*([\d,]+)/) ?? [])[1];
     check(`the data set's row counts what is inside (롤 ${dsCount} — ${a3.r})`, Number(String(dsCount).replace(/,/g, '')) === a3.r, dsCount);
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_slice_explorer_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_slice_explorer_d1920.png` });
     // ── a chip's ✕ (that key only) · [모두 풀기] ──
     await slice.locator('[data-cmd="slice.clear.model"]').click(); await p.waitForTimeout(400);
     const c4 = await count(), a4 = own(two, []);

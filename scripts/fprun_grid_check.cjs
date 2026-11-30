@@ -2,6 +2,7 @@
 // 같은 눈금 → every row the same step · 간격 5 → 5 µm · a zoom changes the 자동 step · kept after a reload · the old frame: no grid
 // at first. Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/fprun_grid_check.cjs <base url>
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2];
 (async () => {
@@ -39,7 +40,7 @@ const BASE = process.argv[2];
     await fp.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(2500);
     const g4 = await grids();
     check(`kept by the frame — after a reload: ${g4.map((g) => g.step).join(' · ')} µm`, g4.length > 0 && g4.every((g) => g.step === 5), g4);
-    if (process.env.SHOT) { await p.mouse.move(5, 5); await p.screenshot({ path: process.env.SHOT }); }
+    if (process.env.SHOT) { await p.mouse.move(5, 5); await shot(p, { path: process.env.SHOT }); }
     { const st2 = async () => { await opts(); const s2 = p.locator('[data-testid=detail-options] input[data-opt="gridStep"]').first(); await s2.fill('0'); await s2.press('Enter'); const c2 = p.locator('[data-testid=detail-options] input[data-opt="common"]').first(); if (await c2.isChecked()) await c2.click(); await p.waitForTimeout(500); }; await st2().catch(() => {}); }
     { // review S6-14 §2 ①: the grid's lines stronger on the dark paper (0.8) than on the light (0.5)
       const al = async (scheme) => { const d = await (await b.newContext({ viewport: { width: 1600, height: 1000 }, colorScheme: scheme })).newPage(); await d.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await d.waitForTimeout(800);

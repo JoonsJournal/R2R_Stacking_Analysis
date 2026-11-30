@@ -5,6 +5,7 @@
 // factor · a cell) come with the next part. Headless Chrome against a built app.
 // Usage: NODE_PATH=frontend/node_modules node scripts/bar_menu_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const [BASE, OUT] = process.argv.slice(2);
@@ -44,7 +45,7 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
       await p.mouse.click(bb.x + bb.width * 0.5, bb.y + bb.height * 0.5, { button: 'right' }); await p.waitForTimeout(500);
       const shown = await p.locator(Q).count();
       const m = shown ? await read() : { top: [], sub: {}, head: '' };
-      if (OUT && shown) { await p.locator(`${Q} [data-cmd="pass"]`).first().hover().catch(() => {}); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/S7_0_barmenu_${kind}_d1920.png` }); }
+      if (OUT && shown) { await p.locator(`${Q} [data-cmd="pass"]`).first().hover().catch(() => {}); await p.waitForTimeout(300); await shot(p, { path: `${OUT}/S7_0_barmenu_${kind}_d1920.png` }); }
       await shut();
       const all = [...m.top, ...Object.values(m.sub).flat()], ids = all.map((x) => x.id);
       const offOpen = all.filter((x) => /^open\./.test(x.id) && x.off).map((x) => x.id), pass = (m.sub.pass ?? []).map((x) => x.id);
@@ -105,7 +106,7 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     await p.mouse.click(ex + 2, ey + 1, { button: 'right' }); await p.waitForTimeout(500);
     const lHead = ((await p.locator('.core-menu-head').textContent().catch(() => '')) ?? '').trim();
     const lIds = await p.locator(`${Q} [data-cmd]`).evaluateAll((l) => l.map((e) => `${e.getAttribute('data-cmd')}${e.getAttribute('aria-disabled') === 'true' ? '(off)' : ''}`));
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_0_barmenu_layer_barprof_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_0_barmenu_layer_barprof_d1920.png` });
     await p.locator(`${Q} [data-cmd="baro.layer.pick"]`).first().click(); await p.waitForTimeout(700);
     const picked = await pb.getAttribute('data-layer');
     check(`a layer pressed (${hv}): the place's menu "${lHead}" — 이 층을 고름 · 층 고름 풀기 first (${lIds.slice(0, 2).join(' · ')}) · pressed: the group's layer ${picked}`,
@@ -153,7 +154,7 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
       await p.mouse.click(eb.x + eb.width / 2, eb.y + eb.height / 2, { button: 'right' }); await p.waitForTimeout(500);
       const head = ((await p.locator('.core-menu-head').textContent().catch(() => '')) ?? '').trim();
       const ids = await p.locator(`${Q} [data-cmd]`).evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
-      if (OUT) await p.screenshot({ path: `${OUT}/S7_0_barmenu_${kind}_place_d1920.png` });
+      if (OUT) await shot(p, { path: `${OUT}/S7_0_barmenu_${kind}_place_d1920.png` });
       return { head, ids, el };
     };
     const fac = await placeMenu('barcause', '[data-testid=cause-factor], [data-testid=cause-group]'); // (a bar's waterfall shows groups · factors — either is the place)

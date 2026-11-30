@@ -4,6 +4,7 @@
 // band, the page's JS heap, a band opened → drawn, a cell pressed → its mark (20 presses, p95; 3-가: 11 ms).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/matrix_bands_measure.cjs <base url> <photo dir>
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const [BASE, OUT] = process.argv.slice(2);
 const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.95 * s.length) - 1)]; };
@@ -32,7 +33,7 @@ const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min
     const ms = p.locator('[role=treeitem][aria-level="3"]'); await ms.nth(0).click(); await ms.nth(1).click({ modifiers: ['Meta'] });
     const { body } = await open(p); await p.waitForTimeout(4000);
     out.push({ pick: 'two models', bands: await body.getAttribute('data-bands'), open: await body.getAttribute('data-open') });
-    await p.screenshot({ path: `${OUT}/S5_3나_띠_12롤.png` }); await p.context().close();
+    await shot(p, { path: `${OUT}/S5_3나_띠_12롤.png` }); await p.context().close();
   }
   { // "CM22" — every model of that name (Ctrl)
     const p = await page();
@@ -41,7 +42,7 @@ const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min
     await ms.nth(0).click(); for (let i = 1; i < nm; i++) await ms.nth(i).click({ modifiers: ['Meta'] });
     const { body } = await open(p); await p.waitForTimeout(5000);
     out.push({ pick: 'CM22 models', bands: await body.getAttribute('data-bands'), open: await body.getAttribute('data-open') });
-    await p.screenshot({ path: `${OUT}/S5_3나_띠_34롤.png` }); await p.context().close();
+    await shot(p, { path: `${OUT}/S5_3나_띠_34롤.png` }); await p.context().close();
   }
   { // a range in the explorer's order (Shift) — over 200 rolls: folded
     const p = await page();
@@ -53,7 +54,7 @@ const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min
     const heap = await p.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6));
     const bands = await body.getAttribute('data-bands');
     const allH = await body.evaluate((e) => e.scrollHeight), headH = await body.getByTestId('mx-band').first().evaluate((e) => Math.round(e.getBoundingClientRect().height)); // (review S5-7 ①: a folded band one line)
-    await p.screenshot({ path: `${OUT}/S5_3나_띠_많음.png` });
+    await shot(p, { path: `${OUT}/S5_3나_띠_많음.png` });
     // a band opened → drawn
     const band = body.getByTestId('mx-band').nth(1);
     const t1 = Date.now(); await band.locator('.mx-band-fold').click(); await band.getByTestId('mx-main').waitFor({ timeout: 30000 }); const drawn = Date.now() - t1;

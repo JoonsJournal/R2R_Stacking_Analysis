@@ -13,6 +13,7 @@
 // Usage: … <base url> [img dir] [scratch base url]
 // Usage: NODE_PATH=frontend/node_modules node scripts/timeline_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3], SCRATCH = process.argv[4] || null;
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -51,7 +52,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     }, [body, mode]);
     const q = await measure('quality');
     check(`② zoomed out: ${q.n} rolls one colour each (tl-dist ${q.dist}) · the most rolls' colour ${q.band} = legend A ${q.legend} · : the paper ${q.ratio.toFixed(2)} (≥ 3)`, q.n > 0 && q.dist === 0 && q.band === q.legend && q.ratio >= 3, q);
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_2_timeline_quality_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_2_timeline_quality_d1920.png` });
     // (S7-35a: rc8's way — zoomed in, each bar its grade stripe; the stripes' A = the legend's A · the hint says it)
     const say = await p.locator(`${body} [data-testid=tl-zoom-say]`).innerText().catch(() => '');
     for (let k = 0; k < 8 && !(await p.locator(`${body} [data-testid=tl-stripes] rect[data-grade="A"]`).count()); k++) { await p.locator(`${body} button[aria-label="확대"]`).click(); await p.waitForTimeout(300); }
@@ -60,7 +61,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       return r ? { stripe: rgb(r.getAttribute('fill')).join(','), legend: rgb(getComputedStyle(sw).backgroundColor).join(','), n: document.querySelectorAll(`${sel} [data-testid=tl-stripes]`).length } : null; }, body);
     const wide = await p.evaluate((sel) => { const bd = document.querySelector(sel); return bd.scrollWidth - bd.clientWidth; }, body);
     check(`② zoomed in (rc8's way): ${st?.n ?? 0} rolls in bar stripes · stripe A ${st?.stripe} = legend A ${st?.legend} · the hint "${say}" · the window not widened (${wide} px)`, !!st && st.stripe === st.legend && /확대하면 bar 마다의 등급/.test(say) && wide <= 1, { st, wide });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_2_timeline_zoomed_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_2_timeline_zoomed_d1920.png` });
     await p.locator(`${body} button:has-text("맞춤")`).click(); await p.waitForTimeout(300);
     const frame = await p.evaluate((sel) => ({ shell: document.querySelectorAll(`${sel} .shell, ${sel} header`).length, view: !!document.querySelector(`${sel} [data-testid=tl-view]`),
       side: !!document.querySelector(`${sel} .tl-side`), notice: !!document.querySelector(`${sel} [data-testid=grade-notice]`) }), body);
@@ -88,7 +89,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       const bad = got.filter((g) => g.dots !== g.hit || g.text !== g.want);
       check(`⑧ 현상 표지: 끔 at first (${dots0} dots) → 초반 자리 잡기: ${got.length} rows drawn · dots ${got.reduce((a, g) => a + g.dots, 0)} = came out ${got.reduce((a, g) => a + g.hit, 0)} · row words like "${got.find((g) => g.hit)?.text ?? got[0]?.text}" · off ${bad.length}`,
         dots0 === 0 && got.length > 0 && bad.length === 0, bad.slice(0, 3));
-      if (OUT) await p.screenshot({ path: `${OUT}/S7_3_3_timeline_marks_d1920.png` });
+      if (OUT) await shot(p, { path: `${OUT}/S7_3_3_timeline_marks_d1920.png` });
       await p.locator(`${body} [data-testid=tl-mark-pick]`).selectOption('nomark'); await p.waitForTimeout(300); }
     const tr = (n) => p.locator('[role=treeitem][aria-level="2"]').nth(n);
     await tr(0).click(); await tr(1).click({ modifiers: [MOD] });
@@ -110,7 +111,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       await w.locator('.core-ribbon [data-cmd="open.eqtimeline"]').first().click();
       await w.waitForSelector(`${body} [data-testid=tl-record]`, { timeout: 20000 }).catch(() => {});
       const line = await w.evaluate(([sel, e]) => { const g = document.querySelector(`${sel} [data-testid=tl-row][data-equip="${e}"] [data-testid=tl-record]`); return g ? { kind: g.dataset.kind, title: g.querySelector('title')?.textContent ?? '' } : null; }, [body, made.e]);
-      if (OUT) await w.screenshot({ path: `${OUT}/S7_3_3_timeline_record_d1920.png` });
+      if (OUT) await shot(w, { path: `${OUT}/S7_3_3_timeline_record_d1920.png` });
       await w.evaluate(async (m) => { await fetch(`/api/equipments/${m.e}/equip-records/${m.id}?dataset=${m.ds}`, { method: 'DELETE' }); }, made);
       check(`⑨ an equipment record (scratch copy · ${made.e}) → its row's line: ${JSON.stringify(line)} · removed after`, !!line && line.kind === 'maintenance' && /유지보수 — timeline_check 시험 기록/.test(line.title), line);
       await w.context().close(); }

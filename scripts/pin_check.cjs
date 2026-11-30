@@ -3,6 +3,7 @@
 // kept over a reload · [풀기]: it follows again. Headless Chrome against a built app.
 // Usage: NODE_PATH=frontend/node_modules node scripts/pin_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2], OUT = process.argv[3];
@@ -37,7 +38,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     if (has) { await pin.click(); await p.waitForTimeout(800); } else await p.keyboard.press('Escape');
     const u1 = await under();
     check(`'${pinText}' (${has}) → the line '${u1}'`, has === 1 && /이 창 고정/.test(pinText) && /📌 고정됨/.test(u1) && /설비 2/.test(u1), { u1 });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_pin_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_pin_d1920.png` });
     // the explorer changes: filter let go · another row picked → the pinned window stays
     await slice.locator('[data-cmd="slice.clearAll"]').click(); await p.waitForTimeout(400);
     await row(2, 2).click(); await p.waitForTimeout(1500);

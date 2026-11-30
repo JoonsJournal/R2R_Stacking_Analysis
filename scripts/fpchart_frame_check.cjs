@@ -5,6 +5,7 @@
 // at least the kind's smallest size (280 × 220) · no 4xx · 5xx asked · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const [BASE, OUT] = process.argv.slice(2);
@@ -69,7 +70,7 @@ const TOOLS = ['opt.fpchart.cam', 'opt.fpchart.value', 'fpchart.full', 'fpchart.
       }
       check(`${sc.name}: each body at least 280 × 220 (${m.map((x) => `${x.w}×${x.h}`).join(' · ')})`, m.every((x) => x.w >= 280 && x.h >= 220), m.map((x) => [x.w, x.h]));
       check(`${sc.name}: no 4xx · 5xx asked (${bad.length})`, bad.length === 0, bad.slice(0, 4));
-      if (OUT) await p.screenshot({ path: `${OUT}/S5_14_fpchart_${sc.name}.png` });
+      if (OUT) await shot(p, { path: `${OUT}/S5_14_fpchart_${sc.name}.png` });
       await p.context().close();
     }
     check('no page error', errors.length === 0, errors);

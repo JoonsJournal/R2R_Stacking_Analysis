@@ -3,6 +3,7 @@
 // 않음 · 층 번호는 n+1 부터" (n = the app's own answer) and only its product layers drawn · a bar without: no note.
 // Headless Chrome against a built app on that server. Usage: NODE_PATH=frontend/node_modules node scripts/dummy3d_check.cjs <base url>
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2];
 (async () => {
@@ -32,7 +33,7 @@ const BASE = process.argv[2];
       const api = await p.evaluate(async ([u, d]) => (await fetch(`/api/bar?uid=${encodeURIComponent(u)}&ref=datum&mode=all&dataset=${d}`)).json(), [uid, ds]);
       const note = await body.getByTestId('dummy-note').count() ? (await body.getByTestId('dummy-note').textContent()) : null;
       seen.push({ bar: uid.split('|').slice(2, 4).join('|'), dummy: api.dummy ?? 0, layers: Number(await body.getAttribute('data-layers')), product: api.layers.layer_idx.length, note });
-      if (k === 2 && process.env.SHOT && api.dummy) { await p.mouse.move(5, 5); await p.screenshot({ path: process.env.SHOT }); }
+      if (k === 2 && process.env.SHOT && api.dummy) { await p.mouse.move(5, 5); await shot(p, { path: process.env.SHOT }); }
       await p.keyboard.press('PageDown');
       await p.waitForFunction((u) => document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-uid') !== u, uid, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(900);
     }

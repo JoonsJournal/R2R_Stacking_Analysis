@@ -5,6 +5,7 @@
 //   ③ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/causean_check.cjs <base url> [img dir] [equipment]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.argv[4] || null; // (EQ: an equipment whose rolls find something — the seed finds nothing)
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -83,9 +84,9 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       check(`④ 어골도: candidates ${JSON.stringify(fish)} = the server's ${JSON.stringify(want)} (✔ ✘ counts) · big bones ${big} · at 1280 overlaps ${geo.over} · words < 11 px ${geo.small} · pressed → staircase ${stair} · evidence column marked ${marked} · fits ${JSON.stringify(fit)}`,
         Object.values(fit).every((x) => x.inside && x.n === 6 && x.upper) && JSON.stringify([...fish].sort()) === JSON.stringify([...want].sort()) && big === 4 && geo.over === 0 && geo.small === 0 && (!fish.length || (stair === 1 && marked === 1)), { fish, want, geo, stair, marked });
       await body.locator('[data-testid=cause-tab-fishbone]').click(); await p.waitForTimeout(300);
-      if (OUT) await p.screenshot({ path: `${OUT}/S7_4_4_fishbone${EQ ? `_${EQ}` : ''}_d1920.png` });
+      if (OUT) await shot(p, { path: `${OUT}/S7_4_4_fishbone${EQ ? `_${EQ}` : ''}_d1920.png` });
       await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); } }
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_4_1_causean${EQ ? `_${EQ}` : ''}_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_4_1_causean${EQ ? `_${EQ}` : ''}_d1920.png` });
     const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
     const picker = await body.locator('[data-testid=cause-rolls-open], [data-testid=cause-open-roll]').count();
     check(`② the explorer's pick unchanged (${sel0} → ${sel1}) · rc8's roll picker and ③ buttons drawn ${picker}`, sel0 === sel1 && picker === 0, { sel0, sel1, picker });
@@ -120,7 +121,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
         const want = ['fam', ...['equip', 'roll', 'camera'].filter((k) => f0.sides[k] && f0.sides[k].p > 0).map((k) => `s:${k}`), 'other', ...(f0.p_undecided > 0 ? ['undecided'] : []),
           ...['equip', 'roll', 'camera'].flatMap((k) => f0.candidates.filter((c) => c.side === k).sort((a, b) => b.p - a.p).map((c) => `c:${c.id}`))];
         const c0 = f0.candidates[0];
-        if (OUT) await p.screenshot({ path: `${OUT}/S7_5_2_sankey${EQ ? `_${EQ}` : ''}_d1920.png` });
+        if (OUT) await shot(p, { path: `${OUT}/S7_5_2_sankey${EQ ? `_${EQ}` : ''}_d1920.png` });
         // (S7-49 §1: the whisker on the bands' scale (≥ 2 px drawn) · at 1280 the note's lines are inside the window)
         await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(500);
         const fit1280 = await b3.evaluate((el) => { const r = el.getBoundingClientRect(), n = el.querySelector('[data-testid=sankey-note]').getBoundingClientRect(); return n.right <= r.right + 1 && n.left >= r.left - 1; });
@@ -145,7 +146,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       const shortTxt = short ? ((await b4.locator('[data-testid=sankey-group-short]').textContent()) ?? '') : '';
       check(`⑦ Sankey 집단: read ${fl.n_read} of ${fl.n_rolls} · enough ${fl.enough} → ${fl.enough ? `nodes ${nodes.length} = the answer's ${fl.nodes.length} · bands ${bands} · middle in = out ${mid}` : `'판단 불가' (${short}) "${shortTxt.slice(0, 40)}" · bands ${bands}`}`,
         fl.enough ? JSON.stringify([...nodes].sort()) === JSON.stringify(fl.nodes.map((n) => n.id).sort()) && bands === fl.links.length && mid : short === 1 && bands === 0 && shortTxt.includes(`읽은 롤 ${fl.n_read}개`), { fl, nodes, short });
-      if (OUT) await p.screenshot({ path: `${OUT}/S7_5_1_sankey_group${EQ ? `_${EQ}` : ''}_d1920.png` }); }
+      if (OUT) await shot(p, { path: `${OUT}/S7_5_1_sankey_group${EQ ? `_${EQ}` : ''}_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);

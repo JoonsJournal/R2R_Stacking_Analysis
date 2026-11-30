@@ -7,6 +7,7 @@
 // no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/matrix_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const [BASE, OUT] = process.argv.slice(2);
 const SCENES = [
@@ -72,7 +73,7 @@ const SCENES = [
         check(`${sc.name}: the body reaches the matrix's last part (${last} px past the body's bottom)`, last != null && last <= 1, last);
       }
       check(`${sc.name}: no 4xx · 5xx asked (${bad.length})`, bad.length === 0, bad.slice(0, 4));
-      if (OUT) await p.screenshot({ path: `${OUT}/S5_MX14_matrix_${sc.name}.png` });
+      if (OUT) await shot(p, { path: `${OUT}/S5_MX14_matrix_${sc.name}.png` });
       await p.context().close();
     }
     check('no page error', errors.length === 0, errors);

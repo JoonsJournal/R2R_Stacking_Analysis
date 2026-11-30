@@ -17,6 +17,7 @@
 // set with its L1 labels done; [db base]: a work build over a DB data set (final MARGIN — e.g. 8058 → 8068).
 // Usage: NODE_PATH=frontend/node_modules node scripts/eqgrid_check.cjs <base url> [img dir] [db base url]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3] || null, DB = process.argv[4] || null;
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -109,7 +110,7 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     await p.waitForSelector('[data-testid=eqgrid-body] [data-testid=eqgrid][data-ready="1"]', { timeout: 20000 }).catch(() => {});
     const colB = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-colour').catch(() => null);
     check(`⑤ a map A cell (간격) double-clicked → 현상 지도 B beside it, coloured by it (${colB}) · windows ${await p.locator('.core-win').count()}`, colB === 'radius' && (await p.locator('.core-win').count()) === 2, colB);
-    if (OUT) { await p.mouse.move(960, 10); await p.screenshot({ path: `${OUT}/S7_1_4_eqmap_to_b_d1920.png` }); }
+    if (OUT) { await p.mouse.move(960, 10); await shot(p, { path: `${OUT}/S7_1_4_eqmap_to_b_d1920.png` }); }
     // ⑤b 걸음 5: map B's split — its answer came (data-split) and the head says what can be told apart, or why nothing
     await p.waitForFunction(() => !!document.querySelector('[data-testid=eqgrid-body]')?.getAttribute('data-split'), null, { timeout: 30000 }).catch(() => {});
     const sp = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-split').catch(() => ''), headB = await p.locator('.core-win').nth(1).innerText().catch(() => '');
@@ -155,7 +156,7 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
       const head = (await q.locator('.core-win').first().innerText()).split('\n').slice(0, 4).join(' · ');
       check(`⑥ 설비 × 모델 비교: opens on the MARGIN middle (${colour}) in ${sec.toFixed(2)} s · a model column's menu: 거르기 ▸ ${under.join(' · ')} (other lines: ${leak.length}) · 이 모델로 → ${await qg.getAttribute('data-cols')} column · head "${head.slice(0, 90)}"`,
         colour === 'q.mid' && sec <= 1 && under.join() === 'baro.filter.modelOnly,baro.filter.modelOut' && leak.length === 0 && (await qg.getAttribute('data-cols')) === '1' && /모델 1/.test(head), { colour, under, leak, head });
-      if (OUT) await q.screenshot({ path: `${OUT}/S7_1_4_eqcompare_model_d1920.png` });
+      if (OUT) await shot(q, { path: `${OUT}/S7_1_4_eqcompare_model_d1920.png` });
       await q.context().close();
     }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }

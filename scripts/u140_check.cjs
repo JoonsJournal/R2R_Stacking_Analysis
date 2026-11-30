@@ -4,6 +4,7 @@
 //   ② the 결론 window's top line = the same words · ③ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/u140_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2], OUT = process.argv[3];
@@ -33,7 +34,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     const pctTip = await body.locator('[data-testid=barindex-table] tbody tr').first().locator('td').nth(3).getAttribute('title');
     check(`① ${uid?.split('|')[3]}: "${line.slice(0, 70)}" = the server's labels (${api.labels.length}) · off cells ${outs.length} = ${wantOut.length} · the percentile's title "${(pctTip ?? '').slice(0, 50)}"`,
       lineOk && JSON.stringify(outs) === JSON.stringify(wantOut) && /p50 .* p90 .* p95/.test(pctTip ?? ''), { line, words, outs, wantOut, pctTip });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_U140_barindex_d1600.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_U140_barindex_d1600.png` });
     await p.click('.core-ribbon [data-cmd="open.barconcl"]');
     const cb = p.getByTestId('barconcl-body').first(); await cb.getByTestId('barconcl-u140').waitFor({ timeout: 60000 });
     const cline = (await cb.getByTestId('barconcl-u140').innerText()).trim();

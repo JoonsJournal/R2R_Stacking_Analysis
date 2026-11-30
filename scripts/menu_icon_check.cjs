@@ -3,6 +3,7 @@
 // the same x) · on an explorer roll row and on a matrix cell. Headless Chrome against a built app (VITE_R2R_WORK=1).
 // Usage: NODE_PATH=frontend/node_modules node scripts/menu_icon_check.cjs <base url>   (SHOT_DIR: pictures — dark · light)
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2];
 (async () => {
@@ -34,7 +35,7 @@ const BASE = process.argv[2];
       };
       await row(4, 0).click({ button: 'right' }); await p.waitForTimeout(500);
       judge('an explorer roll row', await lines());
-      if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/U142_menu_roll_${th}.png` });
+      if (process.env.SHOT_DIR) await shot(p, { path: `${process.env.SHOT_DIR}/U142_menu_roll_${th}.png` });
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
       // a matrix cell
       await row(4, 0).click(); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
@@ -57,7 +58,7 @@ const BASE = process.argv[2];
         const want = def ? Object.entries(byWords).filter(([w]) => w && def.words.startsWith(w)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] : null; // (the ribbon button of the same name — the longest match)
         check(`${th} · a matrix cell: '다른 분석에서 열기 ▸' — ${sub.filter((x) => ribbon[x.cmd]).length} lines with the ribbon's icons (wrong ${subWrong.length}) · the default line "${def?.words}" — ${def?.icon} = the ribbon's ${want}`,
           sub.filter((x) => ribbon[x.cmd]).length > 3 && subWrong.length === 0 && !!def?.icon && def.icon === want, { subWrong: subWrong.slice(0, 3), def, want }); }
-      if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/U142_menu_cell_${th}.png` });
+      if (process.env.SHOT_DIR) await shot(p, { path: `${process.env.SHOT_DIR}/U142_menu_cell_${th}.png` });
       await p.close();
     }
     check('no page error · no console error', errors.length === 0, errors.slice(0, 4));

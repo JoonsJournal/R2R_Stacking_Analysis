@@ -4,6 +4,7 @@
 // (its NUMBER) → the layer detail window says that very number (it converts to its place itself) · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barconcl_check.cjs <base url>
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
@@ -118,7 +119,7 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
       await bd.getByTestId('chain-conclusion').waitFor({ timeout: 30000 }).catch(() => {}); await p2.waitForTimeout(500);
       const of = await bd.getByTestId('chain').getAttribute('data-of').catch(() => null), tt = (await bd.locator('[data-testid=chain] .panel-title').first().textContent().catch(() => '')) ?? '';
       check(`a fresh page, paged to ${(await bd.getAttribute('data-uid'))?.split('|')[3]} (first grade change ${r1}층) → the chain explains it by itself ("${tt}")`, r1 != null && of === 'grade' && tt.includes(`${r1}층`), { r1, of, tt });
-      if (process.env.SHOT) { await p2.mouse.move(5, 5); await p2.screenshot({ path: process.env.SHOT }); }
+      if (process.env.SHOT) { await p2.mouse.move(5, 5); await shot(p2, { path: process.env.SHOT }); }
     }
     check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }

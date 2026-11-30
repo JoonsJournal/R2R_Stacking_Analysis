@@ -2,6 +2,7 @@
 // table's order (state, then |ρ|) · every view cell's state = the answer's · the head says the points and '함께 나온다 ≠
 // 때문이다' · no page error. Usage: NODE_PATH=frontend/node_modules node scripts/relation_check.cjs <base> [out dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const BASE = process.argv[2], OUT = process.argv[3];
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -29,7 +30,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     check(`② the head: "${head.slice(0, 70)}" · '함께 나온다 ≠ 때문이다' shown`, head.includes(`롤 ${api.n_points}`) && head.endsWith('true'), head);
     const hatched = await body.locator('[data-testid=relation-cell][data-state=cannot]').evaluateAll((l) => l.filter((e) => !getComputedStyle(e).backgroundImage.includes('gradient')).length);
     check(`③ every '판단 불가' cell is hatched (not hatched: ${hatched})`, hatched === 0, hatched);
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_6_2_relation_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_6_2_relation_d1920.png` });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);

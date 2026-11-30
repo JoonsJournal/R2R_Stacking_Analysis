@@ -4,6 +4,7 @@
 //   ② two equipment picked → the server's /eqview/pareto for those two · ③ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/eqpareto_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3];
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -31,7 +32,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const pa = await p.evaluate(async (d) => (await (await fetch(`/api/eqview/pareto?dataset=${d}`)).json()), ds);
     check(`① the data set whole: ${d1.length} factors = rc8 /compare's ${w1.length} (order · %p) · running share ends ${pa.factors.at(-1)?.cum.toFixed(1)} % · 80 % line ${has80} · ${sec.toFixed(2)} s · "${line.slice(0, 80)}"`,
       sec <= 1 && JSON.stringify(d1) === JSON.stringify(w1) && Math.abs((pa.factors.at(-1)?.cum ?? 0) - 100) < 1e-6 && has80 === 1, { d1: d1.slice(0, 3), w1: w1.slice(0, 3) });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_2_5_eqpareto_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_2_5_eqpareto_d1920.png` });
     const tr = (n) => p.locator('[role=treeitem][aria-level="2"]').nth(n);
     await tr(0).click(); await tr(1).click({ modifiers: [MOD] });
     const names = (await tr(0).innerText()).split('\n')[0].trim() + ',' + (await tr(1).innerText()).split('\n')[0].trim();

@@ -4,6 +4,7 @@
 // (④ the workspace to text and back: core/ws/board.test.ts "structure tests ② · ④".)
 // Usage: NODE_PATH=frontend/node_modules node scripts/struct_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { menuLine } = require('./lib/menuLine.cjs');
 
 const [BASE, OUT] = process.argv.slice(2);
@@ -31,7 +32,7 @@ const [BASE, OUT] = process.argv.slice(2);
     await pick(0, 'raw'); await pick(1, 'rel');
     const kinds = [await wins.nth(0).locator('.core-win-tools [data-cmd="opt.fprun.value"]').innerText(), await wins.nth(1).locator('.core-win-tools [data-cmd="opt.fprun.value"]').innerText()].map((x) => x.replace(/\s|▾/g, ''));
     check(`① two FP 연속 차트 windows, each its own value kind (${kinds.join(' · ')})`, kinds[0] === '측정값' && kinds[1] === 'Datum상대값', kinds);
-    if (OUT) await p.screenshot({ path: `${OUT}/S4_7_1_two_windows.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S4_7_1_two_windows.png` });
     // ② the second to a new tab (its quick menu) — the new tab takes it
     const cv = await wins.nth(1).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(cv.x + cv.width * 0.5, cv.y + cv.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
@@ -53,7 +54,7 @@ const [BASE, OUT] = process.argv.slice(2);
     let pt2 = '';
     for (let i = 0; i < 20 && pt2 !== pt1; i++) { await t2.waitForTimeout(250); pt2 = (/점: (Bar\d+ · \d+층)/.exec(await said(w2.first())) ?? [])[1] ?? ''; }
     check(`② the same group across the tabs: a point chosen in tab 1 (${pt1}) — the moved window shows it (${pt2})`, !!pt1 && pt1 === pt2, { pt1, pt2 });
-    if (OUT) await t2.screenshot({ path: `${OUT}/S4_7_2_new_tab.png` });
+    if (OUT) await shot(t2, { path: `${OUT}/S4_7_2_new_tab.png` });
     await t2.close();
     // ③ three bars: the detail pane's target tab — the sum and each (the first tab closed — one frame chooses)
     await p.close();
@@ -77,7 +78,7 @@ const [BASE, OUT] = process.argv.slice(2);
     const det = q.locator('[data-testid=detail]');
     const text = (await det.isVisible().catch(() => false)) ? (await det.innerText()).replace(/\s+/g, ' ') : '';
     check(`③ three bars (${names.join(' · ')}) — the detail pane: their sum and each`, /bar 3|3개/.test(text) && names.every((n) => text.includes(n)), text.slice(0, 300));
-    if (OUT) await q.screenshot({ path: `${OUT}/S4_7_3_three_bars.png` });
+    if (OUT) await shot(q, { path: `${OUT}/S4_7_3_three_bars.png` });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

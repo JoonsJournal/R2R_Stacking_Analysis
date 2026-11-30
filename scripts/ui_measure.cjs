@@ -5,6 +5,7 @@
 // SETUP=<module> (optional): `async (page, query) => …` brings the page into its scene after it loads (the 2판 frame:
 // scripts/v07_scenes.cjs). PREFIX=<text> names the photos (default S3_4_).
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const fs = require('fs');
 const path = require('path');
 
@@ -152,7 +153,7 @@ function summary(m) {
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(400);
     if (SETUP) { await SETUP(p, new URLSearchParams(query)); await p.waitForTimeout(500); }
-    await p.screenshot({ path: path.join(outDir, `${PREFIX}${name}.png`) });
+    await shot(p, { path: path.join(outDir, `${PREFIX}${name}.png`) });
     const m = await p.evaluate(measureInPage);
     out[name] = summary(m);
     console.log(name, JSON.stringify(out[name]));

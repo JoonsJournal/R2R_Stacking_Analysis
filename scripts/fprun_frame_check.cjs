@@ -7,6 +7,7 @@
 // scrolls sideways · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const [BASE, OUT] = process.argv.slice(2);
 const SCENES = [
@@ -39,7 +40,7 @@ const SCENES = [
       for (let i = 0; i < sc.n; i++) await bodies.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
       await p.waitForTimeout(2500);
       await p.mouse.move(sc.w / 2, 8); await p.waitForTimeout(300);
-      if (OUT) await p.screenshot({ path: `${OUT}/S4_11_${sc.name}.png` });
+      if (OUT) await shot(p, { path: `${OUT}/S4_11_${sc.name}.png` });
       const m = await p.evaluate(() => [...document.querySelectorAll('.core-win')].filter((w) => w.querySelector('[data-testid=fprun-body]')).map((w) => {
         const body = w.querySelector('.core-win-body').getBoundingClientRect();
         const tools = w.querySelector('.core-win-tools');

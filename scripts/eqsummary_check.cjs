@@ -8,6 +8,7 @@
 //   ⑥ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/eqsummary_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3];
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -44,7 +45,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const s1 = await seen(), w1 = await want('C');
     check(`② ${eq}: drawn in ${sec.toFixed(2)} s (≤ 1 s) · conclusion = the server's (${s1.text === w1.text}) · factors ${s1.n} = ${w1.n} · camera lead ${s1.cam} · rc8's head ${s1.head}`,
       sec <= 1 && s1.text === w1.text && s1.n === w1.n && s1.cam && !s1.head, { s1, w1 });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_4_eqsummary_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_4_eqsummary_d1920.png` });
     const before = asked.length;
     await p.locator('[data-testid=eqsummary-body] [data-testid=cmp-whatif-run]').click(); await p.waitForTimeout(800);
     check(`③ 설비 만약 분석: asked ${before} times before the press · ${asked.length - before} after`, before === 0 && asked.length - before >= 1, { before, after: asked.length });

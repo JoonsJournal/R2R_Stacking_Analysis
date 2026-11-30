@@ -4,6 +4,7 @@
 // with no filter (the body taller by the line). Headless Chrome against a built app.
 // Usage: NODE_PATH=frontend/node_modules node scripts/head_line_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3];
 const KINDS = ['fprun', 'rollsum', 'rollmatrix', 'rolltrend'];
@@ -39,15 +40,15 @@ const KINDS = ['fprun', 'rollsum', 'rollmatrix', 'rolltrend'];
       L.length === 4 && L.every((x) => x.under && x.h === 28 && x.over <= 0 && (/설비 2/.test(x.text) || (x.tight === '1' && /거름 2/.test(x.text)))), L);
     const L1 = await lines();
     judge('1920', L1);
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_head_line_d1920_four.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_head_line_d1920_four.png` });
     await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(1500);
     const L2 = await lines();
     judge('1366 × 768', L2);
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_head_line_d1366_four.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_head_line_d1366_four.png` });
     // narrower still (760 — a window under the slice's width): the short form · wide again: the full form back
     await p.setViewportSize({ width: 760, height: 768 }); await p.waitForTimeout(1500);
     const L4 = await lines();
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_3_head_line_d760_four.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_3_head_line_d760_four.png` });
     await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(1500);
     const L5 = await lines();
     // (said, not judged: windows do not go under the frame's smallest width — 396 here — and one part fits there; the

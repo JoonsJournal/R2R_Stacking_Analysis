@@ -8,6 +8,7 @@
 // Photos (dark): the window at 1920 and 1366. Headless Chrome against a built app (`?shell=v07`).
 // Usage: NODE_PATH=frontend/node_modules node scripts/fprun_window_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const [BASE, SHOTS] = process.argv.slice(2);
 (async () => {
@@ -69,9 +70,9 @@ const [BASE, SHOTS] = process.argv.slice(2);
     check(`S4-35: one window — the chart uses its width (${JSON.stringify(w1)})`, fills(w1), w1);
     if (SHOTS) {
       await p.mouse.move(960, 10); await p.waitForTimeout(300);
-      await p.screenshot({ path: `${SHOTS}/S4_4_d1920_fprun.png` });
+      await shot(p, { path: `${SHOTS}/S4_4_d1920_fprun.png` });
       await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(800);
-      await p.screenshot({ path: `${SHOTS}/S4_4_d1366_fprun.png` });
+      await shot(p, { path: `${SHOTS}/S4_4_d1366_fprun.png` });
       await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(500);
     }
     // a second window of the kind (the same picked rolls)
@@ -83,9 +84,9 @@ const [BASE, SHOTS] = process.argv.slice(2);
     const n1 = asked.length;
     const lay = async (id) => { await p.click(`[data-cmd="${id}"]`); await p.waitForTimeout(1500); return widths(); };
     const w2 = await lay('layout.two');
-    if (SHOTS) { await p.mouse.move(960, 10); await p.screenshot({ path: `${SHOTS}/S4_35_d1920_lr.png` }); }
+    if (SHOTS) { await p.mouse.move(960, 10); await shot(p, { path: `${SHOTS}/S4_35_d1920_lr.png` }); }
     const w4 = await lay('layout.four');
-    if (SHOTS) { await p.mouse.move(960, 10); await p.screenshot({ path: `${SHOTS}/S4_35_d1920_22.png` }); }
+    if (SHOTS) { await p.mouse.move(960, 10); await shot(p, { path: `${SHOTS}/S4_35_d1920_22.png` }); }
     const w2b = await lay('layout.two');
     await p.click('[data-cmd="explorer.close"]'); await p.waitForTimeout(1500);
     const wx = await widths();

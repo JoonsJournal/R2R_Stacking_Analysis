@@ -5,6 +5,7 @@
 // ±150 µm odd · even over a small wiggle, the engine's G 300 µm · 95 % low end 250 — no data file made.)
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barsplit_check.cjs <base url>
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
@@ -52,7 +53,7 @@ const UID = 'EQ001|CM03|20261109T113153|Bar2|S1'; // (filled from the tree at ru
       (await body.getAttribute('data-split-draws')) === '1' && Number(dp) < 0.1 * Number(g) /* (the split closed: the ±150 µm gone, the wiggle left) */ && note.includes(`${g} µm 갈라져 그려짐`) && m != null && note.includes(`보통 ${m.toFixed(1)} µm`) && !/큼|이상|나쁨|불량/.test(note), { g, dp, note, m });
     const badge = (await body.getByTestId('scale-badge').textContent()) ?? '';
     check(`the factor fitted to the deviation without the split — the badge says so ("${badge}")`, /갈라짐 뺀 편차로/.test(badge), badge);
-    if (process.env.SHOT) { if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await p.click('[data-cmd="theme"]'); await p.waitForTimeout(800); } await p.mouse.move(5, 5); await p.screenshot({ path: process.env.SHOT }); }
+    if (process.env.SHOT) { if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await p.click('[data-cmd="theme"]'); await p.waitForTimeout(800); } await p.mouse.move(5, 5); await shot(p, { path: process.env.SHOT }); }
     await body.getByTestId('split-close').click(); await p.waitForTimeout(800);
     const on = { closed: await body.getAttribute('data-split-closed'), badge: (await body.getByTestId('scale-badge').textContent()) ?? '' };
     await body.getByTestId('split-close').click(); await p.waitForTimeout(800);

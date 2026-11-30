@@ -6,6 +6,7 @@
 //   ④ two equipment picked → 2 rows · ⑤ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/eqfactors_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3];
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -33,7 +34,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const legend = await p.locator('[data-testid=eqfactors-legend]').innerText();
     check(`① ${d1.rows.length} rows in the rank order (${JSON.stringify(d1.rows) === JSON.stringify(s.rank)}) · ${d1.cells.length} cells = the server's ${want.length} (value · faded) · ${sec.toFixed(2)} s · legend "${legend.replace(/\n/g, ' ').slice(0, 60)}"`,
       sec <= 1 && JSON.stringify(d1.rows) === JSON.stringify(s.rank) && JSON.stringify([...d1.cells].sort()) === JSON.stringify(want) && /흐림 = 구간이 0 을 걸침/.test(legend), { n: d1.rows.length, sec });
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_2_6_eqfactors_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_2_6_eqfactors_d1920.png` });
     await p.locator('.core-win-tools button:has-text("설비 순위 차례")').first().click(); await p.waitForTimeout(200);
     await p.locator('[role=menuitemradio]:has-text("비슷한 것끼리")').first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid=eqfactors-body]')?.getAttribute('data-order') === 'similar', null, { timeout: 10000 }).catch(() => {});

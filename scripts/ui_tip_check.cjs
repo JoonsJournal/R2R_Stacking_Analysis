@@ -1,6 +1,7 @@
 // The frame's tooltip on the mock-up (docs/v070/ui/UI_06 8장): headless Chrome. Exit code 0 only when every check
 // holds. Usage: NODE_PATH=frontend/node_modules node scripts/ui_tip_check.cjs <mock url> [shot dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 (async () => {
   const url = process.argv[2];
@@ -26,7 +27,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(350);
   const t1 = await tipText();
   check('at 0.65 s: name · reason · meaning', t1 && t1.includes('흩어 봄') && t1.includes('상자 2개 이상 선택 — 지금 1개') && t1.includes('두 축'), t1);
-  if (shots) await p.screenshot({ path: `${shots}/S3_8_tip_off.png`, clip: { x: 0, y: 30, width: 520, height: 200 } });
+  if (shots) await shot(p, { path: `${shots}/S3_8_tip_off.png`, clip: { x: 0, y: 30, width: 520, height: 200 } });
   // 4. a tooltip with a reason stays past 5 s
   await p.waitForTimeout(5200);
   check('with a reason: still there after 5 s', (await tipText()) !== null);

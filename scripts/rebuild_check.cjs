@@ -8,6 +8,7 @@
 // The other data set must be ready (opened once by this server's version) — preparations go one at a time.
 // Usage: NODE_PATH=frontend/node_modules node scripts/rebuild_check.cjs <base url> <stale data set id> <other data set id> [photo dir — docs/v070_review/img]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const [BASE, STALE, OTHER, SHOTS] = process.argv.slice(2);
 (async () => {
@@ -33,9 +34,9 @@ const [BASE, STALE, OTHER, SHOTS] = process.argv.slice(2);
     await p.waitForFunction(() => /남은 /.test(document.querySelector('[data-testid=tree-busy]')?.textContent ?? ''), null, { timeout: 60000 });
     if (SHOTS) {
       await p.mouse.move(960, 10);
-      await p.screenshot({ path: `${SHOTS}/S4_24_d1920_rebuild.png` });
+      await shot(p, { path: `${SHOTS}/S4_24_d1920_rebuild.png` });
       await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(300);
-      await p.screenshot({ path: `${SHOTS}/S4_24_d1366_rebuild.png` });
+      await shot(p, { path: `${SHOTS}/S4_24_d1366_rebuild.png` });
       await p.setViewportSize({ width: 1920, height: 1065 });
     }
     const jobs = await p.evaluate(async () => (await (await fetch('/api/q/jobs')).json()).jobs);

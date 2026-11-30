@@ -10,6 +10,7 @@
 //   ⑤ no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/l1_progress_check.cjs <base url> [img dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3];
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -82,7 +83,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       check(`④ resumed → done (${s4.state}) · never below where it stopped (${s3.done} ≤ lowest ${low}) · rows ${s4.rows} = total ${s4.total} · failed ${s4.failed}`,
         s4.state === 'done' && low >= s3.done && s4.rows >= s4.total && s4.failed === 0, s4);
     } else check(`④ the job was still running to stop it (${s1.state})`, false, s1);
-    if (OUT) { await p.screenshot({ path: `${OUT}/S7_3_l1_progress_d1920.png` }); }
+    if (OUT) { await shot(p, { path: `${OUT}/S7_3_l1_progress_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);

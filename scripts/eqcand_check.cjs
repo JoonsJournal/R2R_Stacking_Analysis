@@ -3,6 +3,7 @@
 // line above the table when it is weak · a column head sorts both ways and back · a row's right click is the equipment's
 // quick menu (≤ 12 lines) · no page error. Usage: NODE_PATH=frontend/node_modules node scripts/eqcand_check.cjs <base> [out dir]
 const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const BASE = process.argv[2], OUT = process.argv[3];
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -50,7 +51,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
       check(`⑤ Excel 로: "${dl.suggestedFilename()}" · sheet 후보 ${firsts.length - 1} rows = the window's ${rowsNow.length} in its order · head "${firsts[0]}"`,
         firsts[0] === '설비' && JSON.stringify(firsts.slice(1)) === JSON.stringify(rowsNow), { head: firsts.slice(0, 4), rows: rowsNow.slice(0, 3) });
       require('fs').unlinkSync(path); }
-    if (OUT) await p.screenshot({ path: `${OUT}/S7_6_1_eqcand_d1920.png` });
+    if (OUT) await shot(p, { path: `${OUT}/S7_6_1_eqcand_d1920.png` });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
