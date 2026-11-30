@@ -16,6 +16,9 @@ import { cellKey, type Cell, type GridData, type Line } from './types';
 export type GridHit = { kind: 'cell'; row: string; col: string } | { kind: 'row'; row: string } | { kind: 'col'; col: string };
 export type GridMenu = { place: 'cell' | 'row' | 'col' | 'region' | 'empty'; rows: string[]; cols: string[] };
 export type GridMods = { ctrl: boolean; shift: boolean };
+/** A word in a band: its text and how strongly it is said. */
+export type Mark = { text: string; tone: 'strong' | 'mid' | 'muted' };
+const CB_H = 18;
 
 type Props = {
   data: GridData; view: View;
@@ -31,14 +34,16 @@ type Props = {
   tipLines?: (row: Line, col: Line, cell: Cell | undefined) => string[];
   label?: string;
   /** A band at the rows' right (S7-30 §2 ①): one share per row (0 ~ 1 · null = none) — e.g. map A's 'rolls with any phenomenon'. */
-  band?: { title: string; of: (l: Line) => number | null; tip?: (l: Line) => string[] };
+  band?: { title: string; of?: (l: Line) => number | null; label?: (l: Line) => Mark | null; tip?: (l: Line) => string[] };
+  /** A strip under the cells (걸음 5): one mark per column (the split's column words) and its tooltip. */
+  colBand?: { label: (l: Line) => Mark | null; tip?: (l: Line) => string[] };
   /** The scale (걸음 4-2): lo ~ hi of the values; `flip` when higher is better (the bad side stays red — U-155). None: 0 ~ the largest share. */
   scale?: { lo: number; hi: number; flip?: boolean };
 };
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, scale }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, colBand, scale }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
   const sc = useMemo(() => scale ?? { lo: 0, hi: scaleTop(data, rows, cols), flip: false }, [scale, data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
@@ -54,7 +59,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
   const [z, setZ] = useState(1);
   const bw = band ? BAND_W : 0;
   const k = cellPx(size.w, size.h, rows.length, cols.length, z, bw), { kx, ky } = k;
-  const W = cols.length * kx, H = rows.length * ky, WC = W + bw; // (WC: the body canvas — the cells and the band)
+  const W = cols.length * kx, H = rows.length * ky, WC = W + bw, HC = H + (colBand ? CB_H : 0); // (WC × HC: the body canvas — the cells, the row band, the column strip)
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const [cursor, setCursor] = useState<At | null>(null);
   const [reg, setReg] = useState<Region | null>(null);
@@ -75,7 +80,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); return x;
     };
     const gx = kx > 6 ? 1 : 0, gy = ky > 6 ? 1 : 0, small = Math.min(kx, ky), text = ink('#1C1F24'), soft = ink('#8A929C');
-    const g = prep(cv.current, WC, H);
+    const g = prep(cv.current, WC, HC);
     if (g) {
       g.font = `${Math.min(11, Math.max(8, Math.floor(ky / 2)))}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
       rows.forEach((r, i) => cols.forEach((c, j) => {
@@ -98,10 +103,20 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
         g.strokeRect(reg.j0 * kx + 0.75, reg.i0 * ky + 0.75, (reg.j1 - reg.j0 + 1) * kx - 1.5, (reg.i1 - reg.i0 + 1) * ky - 1.5); g.restore();
       }
       if (cursor) { g.strokeStyle = text; g.lineWidth = 1; g.strokeRect(cursor.j * kx + 0.5, cursor.i * ky + 0.5, kx - 1, ky - 1); }
+      if (colBand) { // (걸음 5: one mark per column under the cells)
+        g.textAlign = 'center'; g.font = '11px system-ui';
+        cols.forEach((c, j) => { const m = colBand.label(c); if (!m || !m.text) return;
+          g.fillStyle = m.tone === 'strong' ? seq(1, 0, 1) : m.tone === 'mid' ? text : soft; g.fillText(m.text, j * kx + kx / 2, H + CB_H / 2); });
+        g.textAlign = 'left';
+      }
       if (band) { // (each row's share as a bar — the ramp's colour · the number when the row is tall enough)
         const x0 = W + 8, len = bw - 48;
         g.textAlign = 'left';
-        rows.forEach((r, i) => { const v = band.of(r); if (v == null) return;
+        const toneInk = (m: Mark) => (m.tone === 'strong' ? seq(1, 0, 1) : m.tone === 'mid' ? text : soft);
+        if (band.label) rows.forEach((r, i) => { const m = band.label!(r); if (!m || !m.text || m.text === '—') return; g.fillStyle = toneInk(m);
+          if (ky < 9) { g.fillRect(x0, i * ky, m.tone === 'muted' ? 6 : 14, Math.max(2, ky - 1)); return; } // (rows too low for words: a chip in the word's tone — its tooltip says it)
+          g.font = `${m.tone === 'strong' ? 'bold ' : ''}${Math.min(11, Math.max(8, ky - 2))}px system-ui`; g.fillText(m.text, x0, i * ky + ky / 2); });
+        else rows.forEach((r, i) => { const v = band.of?.(r); if (v == null) return;
           g.fillStyle = seq(floor() + (1 - floor()) * Math.max(0, Math.min(1, v)), 0, 1); g.fillRect(x0, i * ky + (ky > 6 ? 1 : 0), Math.max(1, len * v), ky - (ky > 6 ? 2 : 0));
           if (ky >= 10) { g.fillStyle = text; g.fillText(`${Math.round(v * 100)} %`, x0 + len + 4, i * ky + ky / 2); } });
       }
@@ -127,7 +142,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       });
     }
     setReady((x) => x + 1);
-  }, [data, rows, cols, sc, kx, ky, W, WC, H, pc, pr, pk, reg, cursor, band]);
+  }, [data, rows, cols, sc, kx, ky, W, WC, H, HC, pc, pr, pk, reg, cursor, band, colBand]);
 
   const zoomTo = (nz: number, ax = (size.w - NAME_W) / 2, ay = (size.h - HEAD_H) / 2) => { // (the point under (ax, ay) stays)
     const el = body.current, z2 = Math.max(1, Math.min(MAX_Z, nz)), k2 = cellPx(size.w, size.h, rows.length, cols.length, z2);
@@ -162,7 +177,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
     else onMenu({ place: 'empty', rows: [], cols: [] }, x, y);
   };
   const drag = useRef<{ from: At; x: number; y: number; moved: boolean } | null>(null);
-  const shown = WC > size.w - NAME_W || H > size.h - HEAD_H;
+  const shown = WC > size.w - NAME_W || HC > size.h - HEAD_H;
   const lineAt = (e: React.MouseEvent<HTMLCanvasElement>, axis: 'row' | 'col') => {
     const rr = e.currentTarget.getBoundingClientRect(), v = axis === 'row' ? e.clientY - rr.top : e.clientX - rr.left;
     const idx = Math.floor(v / (axis === 'row' ? ky : kx));
@@ -227,6 +242,8 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
               if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) d.moved = true;
               if (d.moved && a) { setReg(region(d.from, a)); tip?.(null, 0, 0); return; }
             }
+            if (!a && colBand?.tip && tip) { const rr = cv.current?.getBoundingClientRect(), y = e.clientY - (rr?.top ?? 0), j = Math.floor((e.clientX - (rr?.left ?? 0)) / kx);
+              if (y >= H && cols[j]) { tip(colBand.tip(cols[j]), e.clientX, e.clientY); return; } }
             if (!a && band?.tip && tip) { const rr = cv.current?.getBoundingClientRect(), x = e.clientX - (rr?.left ?? 0), i = Math.floor((e.clientY - (rr?.top ?? 0)) / ky);
               if (x >= W && rows[i]) { tip(band.tip(rows[i]), e.clientX, e.clientY); return; } }
             if (!a || !tip) { tip?.(null, 0, 0); return; }

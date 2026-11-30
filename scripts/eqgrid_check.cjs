@@ -7,6 +7,7 @@
 //   ④ the region's menu has 거르기 ▸ 이 설비들로 · 빼고 · narrowing to it ≤ 0.3 s (the menu click → fewer rows drawn) —
 //      three times (undone between), the middle one · the explorer's slice says the equipment count
 //   ⑤ 걸음 4-3: a map A cell double-clicked → 현상 지도 B of that phenomenon beside it (the same target)
+//   ⑤b 걸음 5: map B's split came · the head says what can be told apart (or why nothing — '기간을 넓히거나 …')
 //   ⑥ (with a DB base) 설비 × 모델 비교 opens on rc8's MARGIN middle · a model column's menu: 거르기 ▸ 이 모델로 · 빼고 only
 //      · 이 모델로 → one column, the head says '모델 1'
 //   ⑦ on Windows the hint says 'Ctrl', not '⌘' (S7-31 §1 ① — the platform's key name)
@@ -97,6 +98,10 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     const colB = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-colour').catch(() => null);
     check(`⑤ a map A cell (간격) double-clicked → 현상 지도 B beside it, coloured by it (${colB}) · windows ${await p.locator('.core-win').count()}`, colB === 'radius' && (await p.locator('.core-win').count()) === 2, colB);
     if (OUT) { await p.mouse.move(960, 10); await p.screenshot({ path: `${OUT}/S7_1_4_eqmap_to_b_d1920.png` }); }
+    // ⑤b 걸음 5: map B's split — its answer came (data-split) and the head says what can be told apart, or why nothing
+    await p.waitForFunction(() => !!document.querySelector('[data-testid=eqgrid-body]')?.getAttribute('data-split'), null, { timeout: 30000 }).catch(() => {});
+    const sp = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-split').catch(() => ''), headB = await p.locator('.core-win').nth(1).innerText().catch(() => '');
+    check(`⑤b 현상 지도 B's split (${sp}) — the head says it: "${(headB.match(/가를 수[^\n]*/) ?? [''])[0].slice(0, 60)}"`, !!sp && /가를 수 (있는 설비 \d+ \/ \d+|없음)/.test(headB), { sp, headB: headB.slice(0, 200) });
     // ⑦ the hint on Windows (the platform's key name)
     { const w = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
       await w.addInitScript(() => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'Windows', brands: [], mobile: false }) }); /* (lib/interaction isMac reads userAgentData first) */ Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0' }); });
@@ -138,5 +143,5 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === (DB ? 9 : 8) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (DB ? 10 : 9) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

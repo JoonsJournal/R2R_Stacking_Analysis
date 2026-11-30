@@ -17,6 +17,8 @@ export function gridOptions(initial: string): OptionDef[] {
     { key: 'colour', term: 'baro.opt.eqgrid.colour', scope: 'window', type: 'pick', toolsOne: true, initial, calc: true, onTarget: 'keep', place: { tools: 5, ribbon: true, menu: true },
       values: [...PH_B.map((id) => ({ id, term: `baro.eqmap.ph.${id}` })), ...QUALITY.map((id) => ({ id, term: `baro.opt.eqgrid.colour.${id}` }))] },
     ...EQMAP_OPTIONS,
+    // (걸음 5 · U-125: '[가를 수 있는 것만]' — the rows · columns the split can tell apart; a phenomenon's colour only)
+    { key: 'canOnly', term: 'baro.opt.eqgrid.canOnly', scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { tools: 20, menu: true } },
   ];
 }
 export const EQMAPB_OPTIONS = gridOptions('settle');

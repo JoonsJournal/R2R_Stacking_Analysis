@@ -14,6 +14,7 @@ import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
 import { seq, floor } from './eqgrid/ramp';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion, qualityQuestion } from './eqview/question';
+import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split } from './eqview/splitWords';
 import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
@@ -50,7 +51,18 @@ export function makeGridBody(initial: string) {
       : qualityQuestion(root, resolved.key, fence, colour.metric)), [root, resolved.key, fence, colour]);
     const r = useResult(win, q, 'grid');
     const ans = (r.cell?.data ?? null) as Answer | null;
-    const data = ans?.map ?? null;
+    // (걸음 5: map B's split — the same question's other piece; the quality colour has none)
+    const rs = useResult(`${win}:split`, colour.k === 'ph' ? q : null, 'split');
+    const split = colour.k === 'ph' ? ((rs.cell?.data as { split?: Split } | null)?.split ?? null) : null;
+    const canOnly = opt.canOnly === true && !!split;
+    const data = useMemo<GridData | null>(() => {
+      const m = ans?.map ?? null;
+      if (!m || !canOnly || !split) return m;
+      const k = canKeep(split);
+      return { ...m, rows: m.rows.filter((x) => k.rows.has(x.id)), cols: m.cols.filter((x) => k.cols.has(x.id)) };
+    }, [ans, canOnly, split]);
+    const band = useMemo(() => (split ? { title: t('baro.split.band'), label: (l: Line) => rowMark(split.rows[l.id]), tip: (l: Line) => rowTip(l.id, split.rows[l.id]) } : undefined), [split]);
+    const colBand = useMemo(() => (split ? { label: (l: Line) => colMark(split.cols[l.id]), tip: (l: Line) => colTip(l.id, split.cols[l.id]) } : undefined), [split]);
     const view = useMemo(() => gridView(opt), [opt]);
     // the scale: shares from 0 (the default) · the MARGIN's middle lo ~ hi, turned (higher is better)
     const scale = useMemo(() => {
@@ -64,7 +76,9 @@ export function makeGridBody(initial: string) {
     const l1 = colour.k === 'ph' && ans?.l1 && ans.l1.done < ans.l1.total ? t('baro.eqmap.line.l1', { a: ans.l1.done.toLocaleString(), b: ans.l1.total.toLocaleString() }) : null;
     const name = colourName(colour);
     const models = fence.only?.model?.length ? t('baro.eqgrid.line.models', { n: fence.only.model.length }) : null; // (S7-31 ②: the targets are equipment — the model filter said here)
-    useEffect(() => { report?.({ line: [name, whole, models, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, models, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
+    const cc = split ? canCount(split) : null; // (U-125: what the split can tell apart — or why nothing)
+    const can = !cc ? null : split!.groups === 0 ? t('baro.split.none') : t('baro.split.line', { a: cc.eq[0], b: cc.eq[1], c: cc.model[0], d: cc.model[1] });
+    useEffect(() => { report?.({ line: [name, whole, models, can, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, models, can, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
     const [selR, setSelR] = useState<string[]>([]);
     const [selC, setSelC] = useState<string[]>([]);
     const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
@@ -82,10 +96,11 @@ export function makeGridBody(initial: string) {
     };
     return (
       <div className="baro-eqgrid-body" data-testid="eqgrid-body" data-ds={root} data-colour={colour.k === 'ph' ? colour.ph : `q.${colour.metric}`}
+        data-split={cc ? `${cc.eq[0]}/${cc.eq[1]}|${cc.model[0]}/${cc.model[1]}|${split!.groups}` : ''}
         style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
         {data && <GridLegend colour={colour} scale={scale} data={data} />}
         <div style={{ flex: 1, minHeight: 0 }}>
-          {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale}
+          {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
             tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
         </div>
         <CellSay cell={r.cell} start={r.start} leave={r.leave} />
