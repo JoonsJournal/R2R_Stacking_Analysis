@@ -1590,6 +1590,39 @@ def eqview_profiles(eqs: str = ""):
     return store.memo(("eqview.profiles", eqs, store.key), make)
 
 
+@data.get("/eqview/candidates")
+def eqview_candidates(cut: str = "C", ph: str = "settle", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """7단계 차례 6 (S7_차례6_걸음0_실험후보 · 검토 S7-47): 실험 후보의 표 — rc8 /compare's effects (the data set's) · map A's
+    cells · map B's split for `ph` (the target's), joined by equipment (eqview.candidates — no new number)."""
+    from .eqview import candidates, job
+    from .eqview.api import FAMILIES
+    if ph not in FAMILIES:
+        raise HTTPException(422, f"ph must be one of {list(FAMILIES)}")
+    rank = compare_equipments(cut)
+
+    def make():
+        a = eqview_map(kind="A", ph=None, eqs=eqs, models=models, frm=frm, to=to, piece="grid")
+        b = eqview_map(kind="B", ph=ph, eqs=eqs, models=models, frm=frm, to=to, piece="split")
+        return candidates.join(rank, a, b, [e for e in eqs.split(",") if e] or None, ph)
+    return store.memo(("eqview.candidates", cut, ph, eqs, models, frm, to, job.stamp(), job.moved(), store.key), make)
+
+
+@data.get("/eqview/candidates.xlsx")
+def eqview_candidates_xlsx(cut: str = "C", ph: str = "settle", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """걸음 3: the same rows as a file (sheets 후보 · 조건) — the window's ribbon 'Excel 로'. Small: given at once (no job)."""
+    from datetime import datetime
+    from . import xlsx
+    from .eqview import candidates, job
+    d = eqview_candidates(cut, ph, eqs, models, frm, to)
+    cond = [("데이터 세트", store.key), ("고른 설비", eqs.replace(",", " · ") or "전체"), ("등급 기준", f"{cut} 이하"), ("가름의 현상", candidates.PH_WORD.get(ph, ph)),
+            ("판정 문턱", f"bar {d['levels'].get('judge_min_bars', '–')}개 · 롤 {d['levels'].get('judge_min_rolls', '–')}개 이상"),
+            ("순위의 셈", "데이터 세트 전체(설비 순위와 같음) — 고름은 줄만 줄임"), ("줄", f"설비 {len(d['rows'])} / {d['n_all']}"),
+            ("현상 표지", f"{(d.get('l1') or {}).get('done', '–')} / {(d.get('l1') or {}).get('total', '–')} 롤"), ("스탬프", str(job.stamp())),
+            ("만든 때", datetime.now().strftime("%Y-%m-%d %H:%M")), ("말", "함께 나온다 ≠ 때문이다 — 먼저 볼 설비를 고르는 표")]
+    return Response(xlsx.write_book(candidates.sheets(d, cond)), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="experiment_candidates_{cut}.xlsx"'})
+
+
 @data.get("/eqview/beforeafter")
 def eqview_beforeafter(eq: str, at: str, metric: str = "le_c", n: str = Query("4", pattern="^(4|8|all)$")):
     """7단계 차례 4 걸음 3 (PRECHECK_7 H · 검토 S7-45 §2-3): an equipment record's before and after — the 관리도's roll values of

@@ -17,6 +17,7 @@ import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
+import { EQCAND_OPTIONS, EqcandBody } from './eqcandBody';
 import { EqlevelsBody } from './eqlevelsBody';
 import { EqparetoBody } from './eqparetoBody';
 import { EQFACTORS_OPTIONS, EqfactorsBody } from './eqfactorsBody';
@@ -350,6 +351,14 @@ export const KINDS = defineKinds([
     options: EQRANK_OPTIONS, Body: EqrankBody, min: { w: 400, h: 320 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+  },
+  // 7단계 차례 6 (S7_차례6_걸음0_실험후보 · 검토 S7-47 §3 3): 실험 후보 — one row per equipment with the equipment windows'
+  // answers joined (no new number); the data set whole at first (the ranking's computation — a pick narrows the rows). Not done yet.
+  {
+    id: 'eqcand', term: 'baro.kind.eqcand', one: 'baro.kind.eqcand.one', icon: 'a-index',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
+    options: EQCAND_OPTIONS, Body: EqcandBody, min: { w: 640, h: 320 },
   },
   // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
   // whole at first. New (rc8 had none) — not done yet.

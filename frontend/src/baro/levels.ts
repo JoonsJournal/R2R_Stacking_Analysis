@@ -179,7 +179,7 @@ export const STAGE7: KindRow[] = [
   // (I at R+: "●(같은 EP)" — the level R+ may be mixed, so its words in brackets are read as the condition)
   s7('I', 'cause', '✕ ✕ ○ ○ ✕ ● ○ ● ✕', { how: 'narrow', what: 'model' }, { cond: { 'E+': 'oneModel', E1: 'oneModel', 'R+': 'sameEp' } }),
   s7('I2', 'cause', '● ● ● ● ● ● ● ✕ ✕', { how: 'pickMin', what: 'roll', n: 5 }, { min: [{ n: 5, of: 'roll' }] }),
-  s7('J', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }] }),
+  s7('J', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }], note: 'baro.level.note.s7.J' }),
   // (K at B: "여럿 — 점 = bar"; one bar is one point — too few, said in the window: rule 4)
   s7('K', 'cause', '● ● ● ● ● ● ● ● ●', { how: 'pick', what: 'roll' }, { min: [{ n: 8, of: 'point' }] }),
 ];
@@ -205,7 +205,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
 }
 
 /** 7단계 차례 1 걸음 3-3: a 7단계 window kind → its row of STAGE7 (§7c — the map A: equipment 2 or more). */
-export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A', eqmapb: 's7.A', eqcompare: 's7.A', eqtimeline: 'eq', eqsummary: 'eq', eqcontrol: 'eq', eqrank: 'eq', eqlevels: 'eq', eqpareto: 'eq', eqfactors: 'eq', causean: 's7.I' }; // (걸음 4-2: the grid opens at s7.A — S7-19 읽기 2 · 차례 3: the timeline at 설비 분석's column)
+export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A', eqmapb: 's7.A', eqcompare: 's7.A', eqtimeline: 'eq', eqsummary: 'eq', eqcontrol: 'eq', eqrank: 'eq', eqlevels: 'eq', eqpareto: 'eq', eqfactors: 'eq', eqcand: 's7.J', causean: 's7.I' }; // (걸음 4-2: the grid opens at s7.A — S7-19 읽기 2 · 차례 3: the timeline at 설비 분석's column)
 
 /** A kind read at one analysis's column of the four (NOTE_1128 §2): its cells as that analysis's — ↑ stays ↑ (넘기기 is the way). */
 export function analysisRow(id: string, of: Analysis & Obj): KindRow {

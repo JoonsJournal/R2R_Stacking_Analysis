@@ -352,3 +352,28 @@ def test_eqview_profiles_route(client):
     assert sorted(d["similar"]) == sorted(d["rows"]) and sorted(d["rank"]) == sorted(d["rows"])
     for k, c in d["cells"].items():
         assert c["ci_lo"] <= c["diff_pp"] <= c["ci_hi"] and c["n"] >= 2
+
+
+def test_eqview_candidates_route(client):
+    """7단계 차례 6: 실험 후보 — the rows are /compare's effects in its order with the same fields · a phenomenon not known: 422."""
+    c = client.get("/compare?cut=C").json()
+    d = client.get("/eqview/candidates?cut=C&ph=settle").json()
+    if c.get("available"):
+        eff = [e["equip"] for e in c["effects"]]
+        assert [r["equip"] for r in d["rows"]][: len(eff)] == eff
+        for r, e in zip(d["rows"], c["effects"]):
+            assert r["rank"]["effect"] == e["effect"] and r["rank"]["cls"] == e["cls"] and r["rank"]["n_bars"] == e["n_bars"]
+        eq0 = eff[0]
+        assert [r["equip"] for r in client.get(f"/eqview/candidates?eqs={eq0}").json()["rows"]] == [eq0]
+    assert client.get("/eqview/candidates?ph=nope").status_code == 422
+
+
+def test_eqview_candidates_xlsx_route(client):
+    """걸음 3: the file's rows = the answer's rows (the same order) · two sheets."""
+    from app import xlsx
+    d = client.get("/eqview/candidates?cut=C&ph=settle").json()
+    r = client.get("/eqview/candidates.xlsx?cut=C&ph=settle")
+    assert r.status_code == 200 and r.headers["content-disposition"].startswith("attachment")
+    rows = xlsx.read_back(r.content, 1)
+    assert rows[0][0] == "설비" and [x[0] for x in rows[1:]] == [x["equip"] for x in d["rows"]]
+    assert xlsx.read_back(r.content, 2)[0] == ["항목", "값"]
