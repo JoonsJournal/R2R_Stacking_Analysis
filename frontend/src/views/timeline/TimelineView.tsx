@@ -4,6 +4,7 @@
 // column and the time axis stay in place while scrolling, the minimap moves the view. Hover = roll summary;
 // click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
 import { useShellMode } from '../../lib/shellMode';
+import { useWinHost } from '../../lib/winStore';
 import { lookedAt, useSelection } from '../../lib/link';
 import { XlsxButton } from '../../components/ChartTools';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -94,7 +95,8 @@ function CompareScreen() {
   );
 }
 
-function TimelineScreen() {
+/** The timeline itself — the old frame's ② screen, and (7단계 차례 3) the 2판 window's body inside a MemoryRouter. */
+export function TimelineScreen() {
   const [sp, setSp] = useSearchParams();
   const nav = useAppNav();
   const metric = pickMetric(sp.get('metric'), 'r2r.metric.tl', METRIC_KEYS);
@@ -131,6 +133,7 @@ function TimelineScreen() {
   // v0.7.0 (검토 R4-4): in the new frame the explorer and ② choose the same rolls — rolls chosen elsewhere (the explorer,
   // ③, the search box) become ②'s 선택한 롤; ② keeps its own several-equipment pick when nothing new was chosen
   const newFrame = useShellMode() === 'new';
+  const inWindow = !!useWinHost();
   const look = useSelection();
   const lookSeen = useRef(look.at);
   useEffect(() => {
@@ -359,7 +362,7 @@ function TimelineScreen() {
         <div className="tl-page">
           <section className="panel tl-main" aria-label="적층 설비 타임라인">
             <div className="row">
-              <ViewSwitch />
+              {!inWindow && <ViewSwitch />}{/* (차례 3: in a window the compare view is its own window) */}
               <span className="panel-title">설비별 롤 타임라인</span>
               <AnalysisBadges screen="timeline" className="chip" />
               <GradeLegend />

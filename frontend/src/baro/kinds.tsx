@@ -13,6 +13,7 @@ import { PooledBody } from './pooledBody';
 import { EqmapBody } from './eqmapBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody } from './eqgridBody';
+import { EqtimelineBody } from './eqtimelineBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
@@ -301,4 +302,12 @@ export const KINDS = defineKinds([
     options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), min: { w: 480, h: 320 }, map: GRID_MAP,
     ...(id === 'eqmapb' ? { carry: ['colour'] } : {}), // (걸음 4-3: opened from map A — the phenomenon of the cell entered)
   })),
+  // 7단계 차례 3 걸음 1 (S7_차례3_걸음0_타임라인 §3): 설비 타임라인 — rc8's ② timeline in a window, the data set whole by
+  // name at first (takes.empty). Not done (G7); the old row '타임라인' stays for the given builds.
+  {
+    id: 'eqtimeline', term: 'baro.kind.eqtimeline', one: 'baro.kind.eqtimeline.one', icon: 'a-timeline',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
+    options: [], Body: EqtimelineBody, min: { w: 640, h: 360 },
+  },
 ]);

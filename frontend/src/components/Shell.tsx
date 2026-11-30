@@ -1,3 +1,4 @@
+import { useWinHost } from '../lib/winStore';
 import type { ReactNode } from 'react';
 import { RecentMenu } from './RecentMenu';
 import { ChangelogButton } from './Changelog';
@@ -64,6 +65,8 @@ function OldShell({ crumbs, right, children }: { crumbs?: ReactNode; right?: Rea
 /** v0.7.0 (plan 2.2): every screen is wrapped by one frame — the new one, or the old one by `?shell=old`. */
 export function Shell(props: { crumbs?: ReactNode; right?: ReactNode; children: ReactNode }) {
   const mode = useShellMode();
+  // (7단계 차례 3: a screen drawn inside a 2판 window — the window is its frame; no shell of its own)
+  if (useWinHost()) return <>{props.children}</>;
   return mode === 'old' ? <OldShell {...props} /> : <NewShell {...props} />;
 }
 

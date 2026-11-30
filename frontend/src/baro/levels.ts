@@ -199,12 +199,19 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
   return kinds.flatMap((k) => {
     const s7 = KIND_LEVEL[k.id] ? STAGE7.find((r) => r.id === KIND_LEVEL[k.id]) : undefined;
     if (s7) return [{ ...s7, id: k.id }]; // (7단계: the kind's own row of the stage's table)
+    if (KIND_LEVEL[k.id] === 'eq') return [analysisRow(k.id, 'eq')]; // (차례 3: the timeline — 설비 분석's own column, as its old row read)
     const of = k.unit ? UNIT[k.unit] : undefined;
     return of === 'bar' ? [barRow(k.id)] : of === 'roll' ? [rollRow(k.id, k.takes.unit === 'product' && k.takes.way === 'one' && (k.takes.max ?? 1) > 1)] : []; });
 }
 
 /** 7단계 차례 1 걸음 3-3: a 7단계 window kind → its row of STAGE7 (§7c — the map A: equipment 2 or more). */
-export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A', eqmapb: 's7.A', eqcompare: 's7.A' }; // (걸음 4-2: the grid opens at s7.A — S7-19 읽기 2)
+export const KIND_LEVEL: Record<string, string> = { eqmap: 's7.A', eqmapb: 's7.A', eqcompare: 's7.A', eqtimeline: 'eq' }; // (걸음 4-2: the grid opens at s7.A — S7-19 읽기 2 · 차례 3: the timeline at 설비 분석's column)
+
+/** A kind read at one analysis's column of the four (NOTE_1128 §2): its cells as that analysis's — ↑ stays ↑ (넘기기 is the way). */
+export function analysisRow(id: string, of: Analysis & Obj): KindRow {
+  const cells = Object.fromEntries(LEVELS.map((l) => [l, ANALYSIS[l][of]])) as Record<Level, Cell>;
+  return { id, of, cells, why: { how: 'pick', what: of } };
+}
 
 /** A kind's line at what is picked. */
 export function cellOf(row: KindRow, p: Picked): Seen {
