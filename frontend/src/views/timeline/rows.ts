@@ -78,7 +78,9 @@ export function barAt(r: TimelineRoll, t: number): { i: number; start: number; e
 /** 7단계 차례 3 (U-152 · S7_차례3_걸음0 §3): a 2판 window's scope — the equipment of its target and the fence's models and
  *  period (the rolls that OVERLAP it — the maps' rule, S7-23 §3). null = everything (the old frame). Equipment left with
  *  no roll are dropped. */
-export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlySet<string> | null; from: string | null; to: string | null };
+export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlySet<string> | null; from: string | null; to: string | null;
+  /** 걸음 2 (S7-34 §2): the roll's colour — its quality (rc8's meaning · the grade colours) or its grades' shares side by side */
+  band?: 'quality' | 'dist' };
 export function scopeTimeline<T extends { equipments: { equip_id: string; rolls: { product: string; start: string | null; end: string | null }[] }[] }>(tl: T, s: TimelineScope | null): T {
   if (!s || (!s.eqs && !s.models && !s.from && !s.to)) return tl;
   const a = s.from ? ms(s.from) : -Infinity, b = s.to ? ms(s.to) : Infinity;
@@ -87,4 +89,33 @@ export function scopeTimeline<T extends { equipments: { equip_id: string; rolls:
   const equipments = tl.equipments.filter((e) => !s.eqs || s.eqs.has(e.equip_id))
     .map((e) => (s.models || s.from || s.to ? { ...e, rolls: e.rolls.filter(keep) } : e)).filter((e) => e.rolls.length > 0);
   return { ...tl, equipments };
+}
+
+/** 7단계 차례 3 걸음 2 (검토 S7-33 §2 ①): a roll's grade bands at overview — its bars' final grades side by side (A … E, each
+ *  as wide as its share of the graded bars), in the legend's colours — so the timeline reads as 'the grade band' when a bar
+ *  is too narrow for its own stripe (rc8 coloured the roll by its C-or-worse share: 0 % sank into the dark paper). */
+export function distSegments(d: { counts: Record<'A' | 'B' | 'C' | 'D' | 'E', number> } | null | undefined, x0: number, w: number): { g: 'A' | 'B' | 'C' | 'D' | 'E'; x: number; w: number }[] {
+  if (!d) return [];
+  const gs = ['A', 'B', 'C', 'D', 'E'] as const, n = gs.reduce((a, g) => a + (d.counts[g] ?? 0), 0);
+  if (n <= 0) return [];
+  const out: { g: (typeof gs)[number]; x: number; w: number }[] = [];
+  let x = x0;
+  for (const g of gs) { const c = d.counts[g] ?? 0; if (c <= 0) continue; const s = (w * c) / n; out.push({ g, x, w: s }); x += s; }
+  return out;
+}
+
+/** 7단계 차례 3 걸음 2 (검토 S7-34 §2 — the meaning kept: one roll = one colour = its quality): a roll's C-or-worse share on the
+ *  grade colours — 0 % = grade A's green (seen on any paper — rc8's ramp sank 0 % into the dark paper), up through B · C · D to
+ *  E's red. The stops are where the share reads as each grade's colour (a display choice — said in the legend). */
+export const SHARE_STOPS: [number, string][] = [[0, 'rank-1'], [5, 'rank-2'], [15, 'rank-3'], [35, 'rank-4'], [70, 'rank-5']];
+export function shareColor(share: number | null, colorOf: (name: string) => string): string | null {
+  if (share == null || Number.isNaN(share)) return null;
+  const v = Math.max(0, Math.min(100, share));
+  const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  let i = SHARE_STOPS.length - 1;
+  while (i > 0 && SHARE_STOPS[i][0] > v) i--;
+  if (i === SHARE_STOPS.length - 1) return colorOf(SHARE_STOPS[i][1]);
+  const [a, ca] = SHARE_STOPS[i], [b, cb] = SHARE_STOPS[i + 1], f = (v - a) / (b - a);
+  const x = rgb(colorOf(ca)), y = rgb(colorOf(cb));
+  return `rgb(${x.map((u, k) => Math.round(u + (y[k] - u) * f)).join(',')})`;
 }

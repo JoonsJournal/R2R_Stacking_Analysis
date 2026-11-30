@@ -5,6 +5,7 @@
 // click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
 import { useShellMode } from '../../lib/shellMode';
 import { useWinHost } from '../../lib/winStore';
+import { usePaint } from '../../lib/chartPaint';
 import { lookedAt, useSelection } from '../../lib/link';
 import { XlsxButton } from '../../components/ChartTools';
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +27,7 @@ import { useUI } from '../../store';
 import { Minimap } from './Minimap';
 import { CompareView } from './CompareView';
 import { RollBar } from './RollBar';
-import { barAt, buildRows, DEFAULT_SORT, type Density, ms, ROW_PX, scopeTimeline, SORTS, type SortKey, TICK_PX, type TimelineScope, windowRows } from './rows';
+import { barAt, buildRows, DEFAULT_SORT, type Density, ms, ROW_PX, scopeTimeline, SHARE_STOPS, shareColor, SORTS, type SortKey, TICK_PX, type TimelineScope, windowRows } from './rows';
 import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
 import { GradeNotice } from '../../components/GradeNotice';
 import { enabledKeys, pickMetric, QUALITY_DEFAULT, TL_GROUPS, TL_LOWER } from '../../lib/qualityMetrics';
@@ -120,6 +121,7 @@ export function TimelineScreen() {
   const [marks, setMarks] = useState<ReadonlyMap<string, TimelineEquipment>>(new Map());
   useEffect(() => { setMarks(new Map()); }, [base]);
   const scope = useContext(TimelineScopeContext); // (7단계 차례 3: a window's target · fence — null in the old frame)
+  const band = scope?.band ?? 'quality'; // (걸음 2 · S7-34 §2: a window's band colour — quality (rc8's meaning) · the grades' shares)
   const tl = useMemo(() => (base ? scopeTimeline({ ...base, equipments: base.equipments.map((e) => marks.get(e.equip_id) ?? e) }, scope) : null), [base, marks, scope]);
   const [hover, setHover] = useState<{ p: Picked; x: number; y: number; t: number } | null>(null);
   const [zoom, setZoom] = useSessionState('timeline', `zoom.${ds ?? '-'}`, 1); // S2: kept in this browser tab
@@ -138,6 +140,7 @@ export function TimelineScreen() {
   // ③, the search box) become ②'s 선택한 롤; ② keeps its own several-equipment pick when nothing new was chosen
   const newFrame = useShellMode() === 'new';
   const inWindow = !!useWinHost();
+  const { pc } = usePaint(); // (7단계 차례 3: the grade colours by name in a window)
   const look = useSelection();
   const lookSeen = useRef(look.at);
   useEffect(() => {
@@ -363,14 +366,17 @@ export function TimelineScreen() {
       {!tl && <LoadState err={err} label="적층 설비 타임라인을 불러오는 중…" onRetry={retry} />}
       {tl && !view && <div className="panel empty">이 데이터셋에 시각이 있는 롤이 없습니다</div>}
       {tl && view && (
-        <div className="tl-page">
+        <div className={`tl-page${inWindow ? ' one' : ''}`}>{/* (in a window: no side column — S7-33 §2 ③) */}
           <section className="panel tl-main" aria-label="적층 설비 타임라인">
             <div className="row">
               {!inWindow && <ViewSwitch />}{/* (차례 3: in a window the compare view is its own window) */}
               <span className="panel-title">설비별 롤 타임라인</span>
               <AnalysisBadges screen="timeline" className="chip" />
               <GradeLegend />
-              <GradeNotice />
+              {!inWindow && <GradeNotice />}{/* (S7-33 §2 ②: rc8's one-time notice — not in a window) */}
+              {inWindow && leMetric && band === 'quality' && ( /* (S7-34 §2: what a roll's colour is — its C-or-worse share on the grade colours) */
+                <span className="small row" style={{ gap: 4, alignItems: 'center' }} data-testid="tl-share-legend">{cut} 이하 0 %
+                  <span aria-hidden style={{ display: 'inline-block', width: 90, height: 9, background: `linear-gradient(to right, ${SHARE_STOPS.map(([v, n]) => `${pc(n, '#888888')} ${Math.round((v / 70) * 100)}%`).join(', ')})` }} />70 %+</span>)}
               {fine && nMarked < nAll && <span className="chip small" data-testid="tl-progress">설비 {nMarked} / {nAll}</span>}
               <span className="row" role="tablist" aria-label="보기" style={{ gap: 4 }}>
                 <button type="button" className="btn sm primary" role="tab" aria-selected="true">롤 막대</button>
@@ -464,7 +470,7 @@ export function TimelineScreen() {
                       <svg width={svgW} height={rowH} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }}>
                         <line x1={0} x2={svgW} y1={rowH - 0.5} y2={rowH - 0.5} stroke="var(--border)" strokeDasharray="2 3" />
                         {row.rolls.map((r, k) => (  // (a roll name can repeat within an equipment's row: one per model)
-                          <RollBar key={`${k}:${r.roll_id}`} roll={r} equip={row.equip} xOf={xOf} h={rowH} fill={metric === 'main_factor' ? CAUSE_COLORS[r.main_group ?? 'none'] : colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
+                          <RollBar key={`${k}:${r.roll_id}`} roll={r} equip={row.equip} xOf={xOf} h={rowH} dist={inWindow && leMetric && band === 'dist'} fill={metric === 'main_factor' ? CAUSE_COLORS[r.main_group ?? 'none'] : (inWindow && leMetric && band === 'quality' && shareColor(pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!, (n) => pc(n, '#888888'))) || colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
                             gradeStripes={metric === 'final_grade'} bands={metric === 'final_grade' && cell === 'band'}
                             onHover={(o, e) => {
                               const b = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
@@ -507,6 +513,7 @@ export function TimelineScreen() {
               {' '}· 시간 = 사이트 현지 시각 · 로드되지 않은 기간은 비어 있음 (① 에서 로드)
             </div>
           </section>
+          {!inWindow && ( /* (7단계 차례 3 · S7-33 §2 ③: rc8's side panel — in a window the picks are the window's and its menu leads on) */
           <aside className="panel tl-side" aria-label="선택한 롤">
             <span className="panel-title">선택한 롤 {nPicked ? `(${nPicked})` : ''}</span>
             {!nPicked && <div className="small muted">막대를 눌러 롤을 고르세요 (여러 개) — 사이드바 "롤 보기"도 이 롤들을 엽니다</div>}
@@ -524,7 +531,7 @@ export function TimelineScreen() {
             {nPicked > 0 && <button type="button" className="btn sm primary" onClick={openRoll} data-testid="tl-open">{`③ 롤 보기 · ${QUALITY.has(metric) || metric === 'main_factor' || metric === 'first_drop' ? '마진·Grade' : 'FP 연속 차트'} 로 비교 (${nPicked})`}</button>}{/* (RC8 F · I1: the tab it opens, said) */}
             {groups.length > 1 && <div className="small muted">설비·제품 모델이 다른 롤은 ③ 에서 설비·제품 모델별 구간으로 나뉩니다 (레버 암이 다를 수 있음)</div>}
             {nPicked > 0 && <button type="button" className="btn sm" onClick={() => setItems([])}>선택 비우기</button>}
-          </aside>
+          </aside>)}
         </div>
       )}
     </Shell>

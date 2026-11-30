@@ -4,7 +4,8 @@
 // a dashed ▷ end (진행 중); a restart inside a bar is a small ▲.
 import type { TimelineRoll } from '../../api';
 import { GRADE_COLORS } from '../../lib/grade';
-import { ms, stripes, TICK_PX } from './rows';
+import { usePaint } from '../../lib/chartPaint';
+import { distSegments, ms, stripes, TICK_PX } from './rows';
 
 const END_PX = 12; // the dashed ◁ / ▷ ends
 
@@ -12,10 +13,12 @@ export interface RollBarProps {
   roll: TimelineRoll; equip: string; xOf: (t: number) => number; h: number; fill: string; picked: boolean;
   gradeStripes?: boolean; // ② 최종 등급: each bar in its final grade's colour (merged into `fill` below STRIPE_PX per bar)
   bands?: boolean; // H13 층 등급 띠: inside each bar, from where its layer grade changes the next grade's colour
+  dist?: boolean; // 7단계 차례 3 (S7-33 §2 ①): when the bars are too narrow for stripes — the roll's grade shares side by side
   onHover: (r: TimelineRoll, ev: React.MouseEvent<SVGRectElement>) => void; onLeave: () => void; onPick: (r: TimelineRoll) => void;
 }
 
-export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = false, bands = false, onHover, onLeave, onPick }: RollBarProps) {
+export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = false, bands = false, dist = false, onHover, onLeave, onPick }: RollBarProps) {
+  const { pc } = usePaint(); // (the grade colours by name in the new frame — rank-1 … 5, lighter on dark paper; the old frame as it was)
   const t0 = ms(r.start);
   const x0 = xOf(t0), x1 = xOf(ms(r.end));
   const w = Math.max(3, x1 - x0);
@@ -39,7 +42,12 @@ export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = f
           <path d={`M${x0 + w + END_PX} ${mid} l-5 -4 v8 z`} fill="var(--muted)" />
         </g>
       )}
-      <rect x={x0} y={pad} width={w} height={bh} rx={2} fill={striped ? GRADE_COLORS.none : fill} stroke="none" pointerEvents="none" />
+      <rect data-testid="tl-roll-fill" x={x0} y={pad} width={w} height={bh} rx={2} fill={striped ? GRADE_COLORS.none : fill} stroke="none" pointerEvents="none" />
+      {dist && !striped && (
+        <g data-testid="tl-dist" data-n={r.grade_dist?.n ?? 0}>
+          {distSegments(r.grade_dist, x0, w).map((s) => <rect key={s.g} x={s.x} y={pad} width={Math.max(0.5, s.w)} height={bh} fill={pc(`rank-${'ABCDE'.indexOf(s.g) + 1}`, GRADE_COLORS[s.g])} data-g={s.g} pointerEvents="none" />)}
+        </g>
+      )}
       {striped && (
         <g data-testid="tl-stripes" data-n={r.bars.length} data-cell={bands ? 'band' : 'final'}>
           {r.bars.map((b, i) => (bands && r.bands?.[i]?.length ? (

@@ -277,6 +277,7 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 
 /* ② timeline (views/TimelineView) */
 .tl-page { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.tl-page.one { grid-template-columns: minmax(0, 1fr); } /* 7단계 차례 3: the timeline in a 2판 window — no side column */
 .tl-scroll { position: relative; overflow: auto; height: calc(100vh - 300px); min-height: 260px; border: 1px solid var(--border); border-radius: 6px; }
 .tl-tools { gap: 8px; align-items: center; flex-wrap: wrap; }
 .tl-axis { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--border); }

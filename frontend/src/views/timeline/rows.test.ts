@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline, TimelineRoll } from '../../api';
-import { buildRows, equipOrder, scopeTimeline, stripes, windowRows } from './rows';
+import { buildRows, distSegments, equipOrder, scopeTimeline, shareColor, stripes, windowRows } from './rows';
 
 const roll = (product: string): TimelineRoll => ({
   roll_id: `R@${product}`, product, start: '2026-11-05T08:00:00', end: '2026-11-05T09:00:00', n_bars: 1, n_ng: 0, bar_from: 1, bar_to: 1,
@@ -64,5 +64,29 @@ describe('scopeTimeline', () => {
     expect(ids(scopeTimeline(tl, { eqs: null, models: new Set(['M1']), from: null, to: null }))).toEqual(['EQ1:1']);
     expect(ids(scopeTimeline(tl, { eqs: null, models: null, from: '2026-11-03T00:00:00', to: '2026-11-04T00:00:00' }))).toEqual(['EQ1:1']); // (begun before, running in)
     expect(ids(scopeTimeline(tl, { eqs: null, models: null, from: '2026-11-04T00:00:00', to: null }))).toEqual(['EQ2:1']);
+  });
+});
+
+// 7단계 차례 3 걸음 2 (S7-33 §2 ①): a roll's grade bands at overview — its grades side by side, each as wide as its share.
+describe('distSegments', () => {
+  it('A … E in order, widths by count, nothing for no graded bar', () => {
+    const d = { counts: { A: 6, B: 2, C: 0, D: 1, E: 1 } };
+    expect(distSegments(d, 10, 100)).toEqual([{ g: 'A', x: 10, w: 60 }, { g: 'B', x: 70, w: 20 }, { g: 'D', x: 90, w: 10 }, { g: 'E', x: 100, w: 10 }]);
+    expect(distSegments({ counts: { A: 0, B: 0, C: 0, D: 0, E: 0 } }, 0, 50)).toEqual([]);
+    expect(distSegments(undefined, 0, 50)).toEqual([]);
+  });
+});
+
+// 7단계 차례 3 걸음 2 (S7-34 §2): a roll's C-or-worse share on the grade colours — 0 % = A, then B · C · D · E at 5 · 15 · 35 · 70 %.
+describe('shareColor', () => {
+  const tok: Record<string, string> = { 'rank-1': '#2E9960', 'rank-2': '#A5D05A', 'rank-3': '#FFDD55', 'rank-4': '#F58A1F', 'rank-5': '#EF5350' };
+  const c = (n: string) => tok[n];
+  it('0 % is A · the stops are the grades · between them a mix · over 70 % E · none for no value', () => {
+    expect(shareColor(0, c)).toBe('rgb(46,153,96)');
+    expect(shareColor(5, c)).toBe('rgb(165,208,90)');
+    expect(shareColor(70, c)).toBe('#EF5350');
+    expect(shareColor(100, c)).toBe('#EF5350');
+    expect(shareColor(10, c)).toBe('rgb(210,215,88)'); // (half-way B → C)
+    expect(shareColor(null, c)).toBeNull();
   });
 });

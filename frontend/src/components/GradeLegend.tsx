@@ -5,16 +5,25 @@ import { fmt } from '../lib/format';
 import type { GradeDist } from '../api';
 import { type Cut, pLe } from '../lib/qualityCut';
 import { useWinWords } from '../lib/winStore';
+import { usePaint } from '../lib/chartPaint';
+
+/** A grade's colour: the theme's rank token in the new frame (lighter on dark paper — 7단계 차례 3 · S7-33 §2 ①), lib/grade's
+ *  in the old frame (no paint provider — its picture unchanged; the light tokens are the same values). */
+function useGradeColor() {
+  const { pc } = usePaint();
+  return (g: Grade | 'none') => pc(g === 'none' ? 'rank-none' : `rank-${GRADES.indexOf(g) + 1}`, GRADE_COLORS[g]);
+}
 
 export function GradeLegend({ compact = false }: { compact?: boolean }) {
+  const gc = useGradeColor();
   return (
     <span className="grade-legend row small" data-testid="grade-legend" aria-label="등급 범례">
       {GRADES.map((g) => (
         <span key={g} className="row" style={{ gap: 3 }} title={g === 'E' ? E_LEGEND : `${g} 등급`}>
-          <i className="sw" style={{ background: GRADE_COLORS[g] }} />{g}
+          <i className="sw" style={{ background: gc(g) }} />{g}
         </span>
       ))}
-      <span className="row" style={{ gap: 3 }} title="등급 값 없음(1~20층 없음 등)"><i className="sw" style={{ background: GRADE_COLORS.none }} />{compact ? '없음' : '값 없음'}</span>
+      <span className="row" style={{ gap: 3 }} title="등급 값 없음(1~20층 없음 등)"><i className="sw" style={{ background: gc('none') }} />{compact ? '없음' : '값 없음'}</span>
     </span>
   );
 }
@@ -22,6 +31,7 @@ export function GradeLegend({ compact = false }: { compact?: boolean }) {
 /** Stacked A…E shares of the bars' final grades (or of a bar's layers), with "C≤ n %" (or "B≤", H14). */
 export function GradeDistBar({ dist, width = 60, height = 8, label = true, cut = 'C' }: { dist: GradeDist | null | undefined; width?: number; height?: number; label?: boolean; cut?: Cut }) {
   const w = useWinWords(); // (5단계 차례 2 걸음 13 — rc8's words in the old frame)
+  const gc = useGradeColor();
   if (!dist || !dist.n) return <span className="small muted" data-testid="grade-dist-none">{w('baro.cards.noGrade', {}, '등급 없음')}</span>;
   let x = 0;
   return (
@@ -30,7 +40,7 @@ export function GradeDistBar({ dist, width = 60, height = 8, label = true, cut =
       <svg width={width} height={height} aria-hidden>
         {GRADES.map((g: Grade) => {
           const w = (dist.counts[g] / dist.n) * width;
-          const r = <rect key={g} x={x} y={0} width={w} height={height} fill={GRADE_COLORS[g]} />;
+          const r = <rect key={g} x={x} y={0} width={w} height={height} fill={gc(g)} />;
           x += w;
           return r;
         })}

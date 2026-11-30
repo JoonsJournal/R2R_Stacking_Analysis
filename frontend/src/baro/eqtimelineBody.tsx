@@ -7,7 +7,7 @@ import { useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
-import type { BodyProps } from '../core/windows/kind';
+import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinHostContext, type WinHost } from '../lib/winStore';
 import { currentDataset, setApiDataset } from '../api';
@@ -21,7 +21,14 @@ import './oldParts.css';
 /** The timeline's first address: the data set in use, by name (rc8's first sort is 'C 이하 비율' — the user asked for names). */
 export const timelineEntry = (root: string) => `/timeline?${new URLSearchParams({ dataset: root, sort: 'name' })}`;
 
-export function EqtimelineBody({ resolved, fence, tip }: BodyProps) {
+/** 걸음 2 (S7-34 §2): the roll's colour — 품질(rc8's meaning: one roll = one colour, its C-or-worse share on the grade colours —
+ *  0 % = A's green) · 등급의 몫(its grades side by side). The first value waits for the user's answer (both pictures shown). */
+export const EQTIMELINE_OPTIONS: OptionDef[] = [
+  { key: 'band', term: 'baro.opt.eqtimeline.band', scope: 'window', type: 'pick', toolsOne: true, initial: 'quality', calc: false, onTarget: 'keep', place: { tools: 5, menu: true },
+    values: [{ id: 'quality', term: 'baro.opt.eqtimeline.band.quality' }, { id: 'dist', term: 'baro.opt.eqtimeline.band.dist' }] },
+];
+
+export function EqtimelineBody({ resolved, fence, tip, opt }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
@@ -32,7 +39,7 @@ export function EqtimelineBody({ resolved, fence, tip }: BodyProps) {
   const eqKey = whole ? '' : resolved.units.map((u) => u.ref.id).join(',');
   const p = periodOf(fence);
   const scope = useMemo<TimelineScope>(() => ({ eqs: eqKey ? new Set(eqKey.split(',')) : null, models: fence.only?.model?.length ? new Set(fence.only.model) : null,
-    from: p?.from ?? null, to: p?.to ?? null }), [eqKey, fence.only?.model?.join(','), p?.from, p?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+    from: p?.from ?? null, to: p?.to ?? null, band: opt.band === 'dist' ? 'dist' : 'quality' }), [eqKey, fence.only?.model?.join(','), p?.from, p?.to, opt.band]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's parts read the server's analysis settings first — as the other old-part windows)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   // (rc8's screen asks the server with the viewer's data set (api — set by the old app's gate before its children render); in the
