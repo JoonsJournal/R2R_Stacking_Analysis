@@ -6,7 +6,7 @@ import { WaitChoices } from '../components/WaitChoices';
 import { waitText } from '../lib/waitText';
 import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
-import { cancelWord, STALL_S, stallWord, useStall } from '../lib/stall';
+import { STALL_S, stallWord, useStall } from '../lib/stall';
 import { useUI } from '../store';
 import { period } from '../lib/format';
 import { downloadUrl } from '../lib/download';
@@ -31,6 +31,7 @@ export function LoadModal() {
   const nav = useAppNav();
   const loc = useLocation();
   const [snap, setSnap] = useState<JobSnapshot | null>(null);
+  const askNow = useRef<() => void>(() => {});
   const [logs, setLogs] = useState<JobLog[]>([]);
   const logBox = useRef<HTMLDivElement>(null);
   const finished = snap != null && ['done', 'failed', 'cancelled'].includes(snap.status);
@@ -41,14 +42,22 @@ export function LoadModal() {
     setSnap(null);
     setLogs([]);
     awayAtDone.current = false;
-    const es = api.loadEvents(job.id);
-    es.onmessage = (ev) => {
-      const s = JSON.parse(ev.data) as JobSnapshot;
+    // S7-31a (현장 rc3): the stream is opened again after an error (from the logs the window has) and, while nothing comes
+    // for 3 s, the job is asked (GET /load/{id}) — rc3 closed the stream on its first error and never heard of the job
+    // again: '취소 중…' for ever while the server had cancelled in a second.
+    let stopped = false, es: EventSource | null = null, last = Date.now(), seen = 0, again: ReturnType<typeof setTimeout> | null = null;
+    askNow.current = () => { if (!stopped) api.loadSnap(job.id, seen).then(take).catch(() => {}); }; // (asked at once after a cancel is taken)
+    const take = (s: JobSnapshot) => {
+      if (stopped) return;
+      last = Date.now();
+      if (s.log_count < seen) return; // (an older answer than one already taken)
+      const fresh = s.log_count - seen; // (the stream and a question may both bring the same lines — only the new ones)
+      seen = s.log_count;
       setSnap(s);
       useUI.getState().set({ jobSnap: s });
-      if (s.logs.length) setLogs((l) => [...l, ...s.logs]);
+      if (fresh > 0 && s.logs.length) { const add = s.logs.slice(-fresh); setLogs((l) => [...l, ...add]); }
       if (['done', 'failed', 'cancelled'].includes(s.status)) {
-        es.close();
+        stopped = true; es?.close(); if (again) clearTimeout(again);
         if (s.status === 'done') {
           awayAtDone.current = !!useUI.getState().loadJob?.minimized;
           if (s.source === 'db' && s.site && s.summary?.dataset_id) formLoadedInto(s.site, s.summary.dataset_id); // ① default target
@@ -63,15 +72,27 @@ export function LoadModal() {
         }
       }
     };
-    es.onerror = () => es.close();
-    return () => es.close();
+    const open = () => {
+      if (stopped) return;
+      es = api.loadEvents(job.id, seen);
+      es.onmessage = (ev) => take(JSON.parse(ev.data) as JobSnapshot);
+      es.onerror = () => { es?.close(); es = null; if (!stopped) again = setTimeout(open, 1000); }; // (open it again — not closed for good)
+    };
+    const watch = setInterval(() => { // (a stream can also go quiet without an error — a proxy holding it)
+      if (stopped || Date.now() - last < 3000) return;
+      api.loadSnap(job.id, seen).then(take).catch(() => {});
+    }, 1000);
+    open();
+    return () => { stopped = true; es?.close(); clearInterval(watch); if (again) clearTimeout(again); };
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight }); }, [logs.length]);
   const running = snap?.status === 'running' || snap?.status === 'queued';
   // E4: the button is locked and "취소 중…" shows on the click (the server answers 'cancelling' right after)
   const [asked, setAsked] = useState<number | null>(null);
-  useEffect(() => { setAsked(null); }, [job?.id]);
+  // S7-31a ③: the cancel says only what is known — sending · the server took it (its own words come with the job) · no answer
+  const [ack, setAck] = useState<'sending' | 'acked' | 'failed' | null>(null);
+  useEffect(() => { setAsked(null); setAck(null); }, [job?.id]);
   const [refused, setRefused] = useState(false); // F10 (가): the server would not cancel (saving) — said so, not "취소 중…" forever
   const noCancel = !finished && (refused || snap?.not_cancellable === 'saving');
   const cancelling = !finished && !noCancel && (asked != null || snap?.status === 'cancelling');
@@ -79,6 +100,17 @@ export function LoadModal() {
   useEffect(() => { if (!cancelling) return; const t = setInterval(() => tick((x) => x + 1), 200); return () => clearInterval(t); }, [cancelling]);
   const cancelAge = snap?.cancel?.elapsed_s ?? (asked != null ? (Date.now() - asked) / 1000 : 0);
   const stall = useStall(running ? `${snap?.stage}|${snap?.n}|${snap?.transfer?.rows ?? ''}` : null, running);
+
+  // S7-31a ③: no word from the server 5 s after the click (the request failed, or the job has not said it) — said so, with a resend
+  const unanswered = cancelling && !snap?.cancel && (ack === 'failed' || cancelAge >= 5);
+  const sendCancel = (id: string) => {
+    setAsked((a) => a ?? Date.now()); setAck('sending');
+    api.cancelLoad(id).then((r) => {
+      if (r.not_cancellable) { setRefused(true); setAsked(null); setAck(null); return; }
+      setAck('acked');
+      for (const ms of [0, 500, 1000, 1500, 2000, 2500]) setTimeout(() => askNow.current(), ms); // (the server took it — ask the job now: the stream may be cut)
+    }).catch(() => setAck('failed'));
+  };
 
   if (!job) return null;
   const pct = Math.round(100 * (snap?.progress ?? 0));
@@ -155,12 +187,14 @@ export function LoadModal() {
           <div className="row">
             <button className="btn" data-testid="load-cancel" disabled={cancelling || noCancel}
               title={noCancel ? '저장 중이라 취소할 수 없음' : undefined}
-              onClick={() => { setAsked(Date.now()); api.cancelLoad(job.id).then((r) => { if (r.not_cancellable) { setRefused(true); setAsked(null); } }).catch(() => {}); }}>취소</button>
+              onClick={() => sendCancel(job.id)}>취소</button>
             {noCancel
               ? <span className="small warn-txt" data-testid="not-cancellable" role="status">저장 중이라 취소할 수 없음 — 데이터 세트를 다 쓰면 끝남 (취소를 눌러도 이미 쓰는 중)</span>
               : cancelling
               ? <span className="small warn-txt" data-testid="cancelling" role="status">
-                  취소 중…(경과 {Math.floor(cancelAge)}초) — {snap?.cancel?.waiting_for ?? cancelWord(snap?.stage)}
+                  {snap?.cancel ? `취소 중…(경과 ${Math.floor(cancelAge)}초) — ${snap.cancel.waiting_for ?? '서버가 멈추는 중'}`
+                    : unanswered ? <>서버가 답하지 않습니다(경과 {Math.floor(cancelAge)}초) — 연결을 다시 잇는 중 <button type="button" className="btn sm" data-testid="cancel-resend" onClick={() => sendCancel(job.id)}>다시 보내기</button></>
+                    : `취소 요청 보내는 중…(경과 ${Math.floor(cancelAge)}초)`}
                 </span>
               : <span className="small muted">취소해도 이전 데이터셋은 그대로 유지됩니다.</span>}
           </div>
