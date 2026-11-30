@@ -42,3 +42,21 @@ def test_the_tabs_marks():
     assert tab_marks(d) == {"eq_roll": False, "position": True, "sway": False, "camera": False, "timeline": False, "restart": True, "jig": False}
     d = {"level": 2, "rolls": [{}, {}, {}], "families": [{"key": "cam_step"}, {"key": "radius"}, {"key": "jig"}]}
     assert tab_marks(d) == {"eq_roll": True, "position": True, "sway": False, "camera": True, "timeline": True, "restart": False, "jig": True}
+
+
+def test_the_shares_as_numbers_add_to_one_and_the_words_stay():
+    """차례 5 걸음 2 (Sankey B): p_other · p_undecided · range_p are the numbers probability() made — Σ sides.p + p_other +
+    p_undecided = 1 · a side's candidates add to the side · the words (other · undecided · pct · range) as before."""
+    from app.causeanalysis.prob import pct
+    cfg = {"prior": dict(PRIOR), "level": {"rolls_judge": 5, "cap_trend": 0.7}, "verdict": {"side": 0.6, "side_low": 0.4, "camera": 0.4, "other": 0.5}}
+    for level, score in ((1, 2), (2, 4), (3, 4)):
+        cs = [{"id": "R13", "side": "roll", "score": score, "bundles": {"a": score}}, {"id": "E14", "side": "equip", "score": 0, "bundles": {}},
+              {"id": "M1", "side": "camera", "score": -1, "bundles": {"b": -1}}]
+        v = verdict_of(cs, level, cfg, 5)
+        assert math.isclose(sum(s["p"] for s in v["sides"].values()) + v["p_other"] + v["p_undecided"], 1.0, abs_tol=1e-9)
+        for side, s in v["sides"].items():
+            assert math.isclose(sum(c["p"] for c in cs if c["side"] == side), s["p"], abs_tol=1e-9)
+        assert v["other"] == pct(v["p_other"]) and v["undecided"] == (pct(v["p_undecided"]) if v["p_undecided"] >= 0.05 else None)
+        for c in cs:
+            assert c["range"] == [pct(x) for x in c["range_p"]] and c["range_p"][0] <= c["p"] <= c["range_p"][1]
+    assert v["p_undecided"] > 0  # (level 3 · score 4: over the cap — the share not told apart is a number even under 5 %)

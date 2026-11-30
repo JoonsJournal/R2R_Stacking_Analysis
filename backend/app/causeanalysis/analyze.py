@@ -621,6 +621,7 @@ def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99, why:
         st = strength(p)
         c.update(p=p, pct=pct(p), range=[pct(x) for x in res["range"][c["id"]]], strength="보통" if level == 1 and st == "강함" else st, lean=res["leans"].get(c["id"]))
         c["stair"] = stair_of(c, cands, cfg["prior"])
+        c["range_p"] = list(res["range"][c["id"]])  # (차례 5 걸음 2 — the range as numbers: the Sankey's whiskers)
     cands.sort(key=lambda c: -c["p"])
     side, sr = res["side"], res["side_range"]
     v = cfg["verdict"]
@@ -637,7 +638,9 @@ def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99, why:
     else:
         word = "가를 수 없음"
     return {"verdict": word, "sides": {k: {"p": x, "pct": pct(x), "range": [pct(y) for y in sr.get(k, [x, x])]} for k, x in side.items()},
-            "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None}
+            "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None,
+            # (차례 5 걸음 2: the same shares as numbers — the words above stay as they were; Σ sides.p + p_other + p_undecided = 1)
+            "p_other": res["other"], "p_undecided": res["undecided"]}
 
 
 def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[dict] | None = None, n_history: int = 0) -> dict:

@@ -106,9 +106,25 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       const startOk = !c0 || (!!st && start.includes(`사전 몫 ${Math.round(st.prior * 100)} %`) && start.includes(`후보 ${st.n} `) && nSteps === st.steps.length);
       check(`⑤ 1b: tab marks = the server's ${JSON.stringify(api.tabs)} (${JSON.stringify(marks)}) · the staircase from the answer (${start.trim()} · steps ${nSteps}) · after the page opened again: ${JSON.stringify(kept)}`,
         wantMarks && startOk && (!c0 || (kept.tab === 'true' && kept.stair === 1 && kept.head === c0.id)), { marks, start, nSteps, kept, st }); }
+    // ⑥ 차례 5 걸음 2: the Sankey's B layer = the answer (first family): nodes = sides with p > 0 · 그 밖 · 아직 가르지 못한 몫 (iff
+    //    p_undecided > 0) · candidates · the family's bands add to 1 · a candidate pressed → 어골도 with its 근거 풀이
+    { const b3 = p.getByTestId('cause-body').first(), f0 = (api.families ?? [])[0];
+      if (f0) {
+        await b3.locator('[data-testid=cause-tab-sankey]').click(); await p.waitForTimeout(400);
+        const nodes = await b3.locator('[data-testid=sankey-node]').evaluateAll((l) => l.map((e) => e.dataset.id));
+        const famOut = await b3.locator('[data-testid=sankey-band][data-from=fam]').evaluateAll((l) => l.reduce((s, e) => s + Number(e.dataset.v), 0));
+        const want = ['fam', ...['equip', 'roll', 'camera'].filter((k) => f0.sides[k] && f0.sides[k].p > 0).map((k) => `s:${k}`), 'other', ...(f0.p_undecided > 0 ? ['undecided'] : []),
+          ...['equip', 'roll', 'camera'].flatMap((k) => f0.candidates.filter((c) => c.side === k).sort((a, b) => b.p - a.p).map((c) => `c:${c.id}`))];
+        const c0 = f0.candidates[0];
+        if (OUT) await p.screenshot({ path: `${OUT}/S7_5_2_sankey${EQ ? `_${EQ}` : ''}_d1920.png` });
+        await b3.locator(`[data-testid=sankey-node][data-id="c:${c0.id}"]`).click(); await p.waitForTimeout(400);
+        const onFish = await b3.locator('[data-testid=cause-tab-fishbone]').getAttribute('aria-selected'), head = ((await b3.locator('[data-testid=cause-stair] b').first().textContent().catch(() => '')) ?? '').split(' ')[0];
+        check(`⑥ Sankey B: nodes ${JSON.stringify(nodes)} = the answer's · the family's bands Σ ${famOut.toFixed(6)} = 1 · ${c0.id} pressed → 어골도 ${onFish} · 근거 풀이 ${head}`,
+          JSON.stringify(nodes) === JSON.stringify(want) && Math.abs(famOut - 1) < 1e-6 && onFish === 'true' && head === c0.id, { nodes, want, famOut, onFish, head });
+      } else check('⑥ Sankey B: no family — nothing to draw', true, null); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

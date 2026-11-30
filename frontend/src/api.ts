@@ -508,10 +508,12 @@ export type RollTrend = { equip_id: string; product: string; rolls: RollTrendRol
 export type CauseCand = { id: string; side: 'roll' | 'equip' | 'camera'; score: number; bundles: Record<string, number>; support: string[]; oppose: string[]; unknown: string[]; check?: string | null;
   /** 1b (F-14): the 근거 풀이's steps from the server (the configured priors) — [bundle, points, weight after]. */
   stair?: { prior: number; n: number; w0: number; steps: [string, number, number][] };
+  /** 차례 5 걸음 2: the range as numbers (the Sankey's whiskers). */
+  range_p?: [number, number];
   p: number; pct: string; range: [string, string]; strength: string; lean?: string | null };
 export type CauseFamily = { key: string; title: string; mode?: string; per_roll: (number | null)[]; share: { common?: number | null; spread?: number | null; share: number | null; n?: number };
   facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
-  other: string; undecided: string | null; curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[]; note?: string;
+  other: string; undecided: string | null; p_other?: number; p_undecided?: number; /* (차례 5 걸음 2 — the shares as numbers) */ curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[]; note?: string;
   arrows?: { corner: string; camera?: string; actual: (number | null)[]; expected: (number | null)[] }[]; say?: string[] }; // (RC7 6-4: cam_flip only)
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; E_pct?: Record<string, number | null>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
 export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][];
