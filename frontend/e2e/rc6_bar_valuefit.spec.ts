@@ -5,7 +5,9 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // RC7 5-3: ④'s own FP charts (FP 전체 tab · FP windows, also by ?fp=) are off at first — this file checks them, so on
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); });
+// (12/1 · V19: series() reads the screen's own /fp-series request from the resource timings — the Bar screen now makes more
+//  than the browser's 250 kept entries before FP 전체 asks, so the entry was dropped and the helper asked with no data set (422))
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } performance.setResourceTimingBufferSize(5000); }); });
 
 const UID = 'E2E|P1|20261023T080000|Bar1|S1';
 const BAR = `/bar/u/${UID}`;
