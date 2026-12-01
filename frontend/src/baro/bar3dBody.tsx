@@ -51,8 +51,10 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip }: BodyProps) 
     more: { 'bar3d.play': () => { const n = detail?.layers.layer_idx.length ?? 0; if (!n) return false; const s = useUI.getState();
       if (s.playing) s.set({ playing: false }); else s.set({ playing: true, playLayer: k >= 0 && k < n - 1 ? k : 0 }); },
       // (S7-56b §1-1 · B11: rc8's ⟲ ⟳ — the same 90° turn the keys Q · E make, this window's alone)
-      'bar3d.rotl': () => { useUI.getState().set({ rotate: { step: -1, nonce: Date.now(), win } }); }, 'bar3d.rotr': () => { useUI.getState().set({ rotate: { step: 1, nonce: Date.now(), win } }); } },
-    canMore: (id) => (id === 'bar3d.play' || id === 'bar3d.rotl' || id === 'bar3d.rotr' ? !!detail?.layers.layer_idx.length : true) }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+      'bar3d.rotl': () => { useUI.getState().set({ rotate: { step: -1, nonce: Date.now(), win } }); }, 'bar3d.rotr': () => { useUI.getState().set({ rotate: { step: 1, nonce: Date.now(), win } }); },
+      // (RC8 부품 대조 46 · CHECK_rc4 70: rc8's ViewHead [맞춤] — the camera back on the stack's box)
+      'bar3d.fit': () => { setFit3((n) => n + 1); } },
+    canMore: (id) => (id === 'bar3d.play' || id === 'bar3d.rotl' || id === 'bar3d.rotr' || id === 'bar3d.fit' ? !!detail?.layers.layer_idx.length : true) }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r: rBar } = useBarDetail(resolved, win);
   // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)
@@ -95,6 +97,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip }: BodyProps) 
       : (detail.nominal.corners ?? []).map((c) => ({ channel: c.channel, pos: c.corner, xy: c.xy_um as [number, number] }));
     return camsOf(pts);
   }, [detail]);
+  const [fit3, setFit3] = useState(0); // ([맞춤] — the tool row's bar3d.fit)
   const [vs, setVs] = useState<ViewState | null>(null); // (what rc8's Bar3D says it shows — the face · the camera lines drawn)
   // (6단계 3D 의 나머지 ② ⑧: the deviation factor fitted to THIS bar when 자동 — rc8's Bar screen writes its own bar's fit into
   // the old store, which a 2판 window must not take · the manual factor the old setting for now — the window's option at step 7)
@@ -146,7 +149,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip }: BodyProps) 
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
-          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} turnFor={win} onHoverXY={setHxy} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
+          <Bar3D detail={shown ?? detail} fitNonce={fit3} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} turnFor={win} onHoverXY={setHxy} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)

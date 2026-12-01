@@ -1106,6 +1106,7 @@ registerTerms({
   'baro.opt.bar3d.comp.shear': '전단 (Shear)', 'baro.opt.bar3d.comp.residual': '국부 (Residual)',
   'baro.opt.bar3d.part': '추세 · 흔들림', 'baro.opt.bar3d.part.both': '둘 다', 'baro.opt.bar3d.part.trend': '추세', 'baro.opt.bar3d.part.jitter': '흔들림',
   'baro.opt.bar3d.section': '층 보기', 'baro.opt.bar3d.section.full': '전체 표시 + 강조', 'baro.opt.bar3d.section.section': '단면', 'baro.opt.bar3d.section.range': '범위',
+  'baro.cmd.bar3d.fit': '맞춤', 'baro.cmd.bar3d.fitOne': '적층 바운딩 박스에 다시 맞춤',
   'baro.cmd.bar3d.rotl': '⟲ 90°', 'baro.cmd.bar3d.rotlOne': '층 축으로 반시계 90° 돌림 (Q)', 'baro.cmd.bar3d.rotr': '⟳ 90°', 'baro.cmd.bar3d.rotrOne': '층 축으로 시계 90° 돌림 (E)',
   'baro.b3.comp': '성분: {c}', 'baro.b3.compAll': '전체', 'baro.b3.compAllBtn': '전체 (측정 그대로)', 'baro.b3.compTip': '3D 를 층 성분만으로 다시 그림 — 모든 성분의 합 = 전체, 추세 + 흔들림 = 성분',
   'baro.bd.where': '자리', 'baro.bd.status': '상태', 'baro.bd.valid': '정상', 'baro.bd.layers': '층 수', 'baro.bd.layersDummy': '{n} (앞 더미 {k} 층 뺌 — 층 번호는 기계의 것)',

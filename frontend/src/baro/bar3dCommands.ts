@@ -14,4 +14,7 @@ export const BAR3D_COMMANDS: CommandDef[] = [
   ...(['l', 'r'] as const).map((d): CommandDef => ({ id: `bar3d.rot${d}`, term: `baro.cmd.bar3d.rot${d}`, one: `baro.cmd.bar3d.rot${d}One`, icon: d === 'l' ? 'rotl' : 'rotr', scope: 'window', needs: 'view',
     place: { ribbon: { tab: kindTab('bar3d'), group: 'baro.cmd.fprun.g.look' }, tools: d === 'l' ? 31 : 32, menu: 'other', search: true },
     when: (c) => (c.can?.(`bar3d.rot${d}`) ? null : 'baro.off.bar3d.play') })),
+  // (RC8 부품 대조 46: rc8's [맞춤] — the 3D's camera back on the stack's box)
+  { id: 'bar3d.fit', term: 'baro.cmd.bar3d.fit', one: 'baro.cmd.bar3d.fitOne', icon: 'fit', scope: 'window', needs: 'view',
+    place: { tools: 33, menu: 'other', search: true }, when: (c) => (c.can?.('bar3d.fit') ? null : 'baro.off.bar3d.play') },
 ];
