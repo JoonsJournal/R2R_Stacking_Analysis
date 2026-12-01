@@ -5,8 +5,9 @@
 // layer). The old frame is as it was (no host there: the old store).
 import { shownLayer } from '../lib/layerName';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { oddArray } from '../lib/parity';
-import { stepVisible, visibleIdx } from '../lib/parityView';
+import { isOdd, oddArray } from '../lib/parity';
+import { fmt } from '../lib/format';
+import { nearestVisible, stepVisible, visibleIdx } from '../lib/parityView';
 import type { Parity } from '../lib/visibleValues';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
@@ -44,7 +45,7 @@ export function Bar3DBody(p: BodyProps) {
   return <Bar3DInner {...p} />;
 }
 
-function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
+function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
     // (S7-14 §2: 층 재생 — rc8's ▶: from the layer in use · pressed again: stopped)
     more: { 'bar3d.play': () => { const n = detail?.layers.layer_idx.length ?? 0; if (!n) return false; const s = useUI.getState();
@@ -128,14 +129,24 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   const rNorm = useResult(`${win}:norm`, qNorm, 'sum');
   const usual = ((rNorm.cell?.state === 'ready' ? rNorm.cell.data : null) as { indices: { key: string; median: number | null }[] } | null)?.indices.find((x) => x.key === 'parity_offset_error_um')?.median ?? null;
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
+  // (검토 S7-57 §2 · FEEDBACK §3.1 — rc8 의 3D 층 툴팁: the layer under the pointer said by the frame's tooltip — rc8's lines)
+  const bodyEl = useRef<HTMLDivElement>(null);
+  const [hxy, setHxy] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    const L = detail?.layers; const i = L && hov != null ? L.layer_idx.indexOf(hov) : -1; const b = bodyEl.current?.getBoundingClientRect();
+    if (!L || !hxy || i < 0 || !b) { tip(null, 0, 0); return; }
+    // (NOTE_1201b §3: one line — the layer · the colour's value; the layer's values are the detail pane's 선택 항목)
+    const cv = colorSpec?.values[i];
+    tip([`${t('baro.b3.tipLayer', { n: shownLayer(L.layer_idx[i], detail!.dummy ?? 0), p: isOdd(L, i) ? t('baro.b3.odd') : t('baro.b3.even') })}${cv != null && Number.isFinite(cv) ? ` · ${colorSpec!.label} ${fmt(cv, 2)}${colorSpec!.unit ? ` ${colorSpec!.unit}` : ''}` : ''}`], b.left + hxy[0] + 14, b.top + hxy[1] + 14);
+  }, [hov, hxy, detail]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} tabIndex={-1} onKeyDown={layerKeys} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-dev={shown ? maxDeviation(shown.layers.d).toFixed(2) : undefined} data-comp={comp.join(',') || undefined} data-part={part} data-section={section} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div ref={bodyEl} className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} tabIndex={-1} onKeyDown={layerKeys} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-dev={shown ? maxDeviation(shown.layers.d).toFixed(2) : undefined} data-comp={comp.join(',') || undefined} data-part={part} data-section={section} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
-          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} turnFor={win} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
+          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} turnFor={win} onHoverXY={setHxy} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)
@@ -151,21 +162,21 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
               </span>)}
           </div>
           <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
+          {detail && vis.length > 0 && (() => { // (검토 S7-57 §2 · rc8 LayerControl: the chosen layer — a slider over the shown layers · ◀ ▶ · its number · ×)
+            const L = detail.layers, pos = k >= 0 ? Math.max(0, vis.indexOf(nearestVisible(vis, k, L.layer_idx) ?? vis[0])) : 0;
+            const go = (i: number | null) => host.set?.({ selectedLayer: i });
+            return (
+              <span className="badge" data-testid="layer-ctl" data-k={k >= 0 ? k : undefined} style={{ position: 'absolute', left: '50%', bottom: 12, transform: 'translateX(-50%)', gap: 6, pointerEvents: 'auto' }}>
+                <button type="button" className="btn sm" data-testid="layer-prev" aria-label={t('baro.b3.prev')} disabled={k < 0} onClick={() => go(stepVisible(vis, k, -1, L.layer_idx))}>◀</button>
+                <input type="range" data-testid="layer-slider" min={0} max={vis.length - 1} value={pos} style={{ width: 240 }} aria-label={t('baro.b3.slider')}
+                  onChange={(e) => go(vis[Number(e.target.value)] ?? null)} />
+                <button type="button" className="btn sm" data-testid="layer-next" aria-label={t('baro.b3.next')} onClick={() => go(stepVisible(vis, k >= 0 ? k : null, 1, L.layer_idx))}>▶</button>
+                <span data-testid="layer-num" style={{ minWidth: 70 }}>{k >= 0 ? t('baro.b3.layerN', { n: shownLayer(L.layer_idx[k], detail.dummy ?? 0) }) : t('baro.b3.noLayer')}</span>
+                {k >= 0 && <button type="button" className="btn sm" data-testid="layer-clear" aria-label={t('baro.b3.clear')} onClick={() => go(null)}>×</button>}
+              </span>);
+          })()}
           <div className="overlay tr" style={{ pointerEvents: 'auto', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-            {/* (S7-56b §1-1 · B10: rc8's '성분: … ▾' — the same window options as the detail pane · the menu) */}
-            <details className="menu comp3d" data-testid="comp3d" data-comp={comp.join(',')} data-part={part} title={t('baro.b3.compTip')}>
-              <summary className={`btn sm${compOn ? ' primary' : ''}`}>{t('baro.b3.comp', { c: (comp.length ? comp.map((c) => COMPONENT_KO[c].split(' ')[0]).join('+') : t('baro.b3.compAll')) + (part === 'both' ? '' : ` · ${PART_KO[part]}`) })} ▾</summary>
-              <div className="menu-pop" style={{ top: '100%', bottom: 'auto', right: 0, left: 'auto' }}>{/* (rc8's opened upward from its bottom bar — here at the top: downward) */}
-                <button type="button" className={`btn sm${compOn ? '' : ' primary'}`} data-testid="comp3d-all" onClick={() => { setOpt('comp', null); setOpt('part', 'both'); }}>{t('baro.b3.compAllBtn')}</button>
-                <span className="seg" role="group" aria-label={t('baro.opt.bar3d.part')}>
-                  {PARTS.map((x) => <button key={x} type="button" className={part === x ? 'on' : ''} data-testid={`comp3d-part-${x}`} onClick={() => setOpt('part', x)}>{PART_KO[x]}</button>)}
-                </span>
-                {COMPONENTS.map((c) => (
-                  <label key={c} className="row small" style={{ gap: 4 }}>
-                    <input type="checkbox" data-testid={`comp3d-${c}`} checked={comp.includes(c)} onChange={() => setOpt('comp', comp.includes(c) ? comp.filter((x) => x !== c) : [...comp, c])} />{COMPONENT_KO[c]}
-                  </label>))}
-              </div>
-            </details>
+            {compOn && <span className="badge" data-testid="comp3d" data-comp={comp.join(',')} data-part={part}>{t('baro.b3.comp', { c: (comp.length ? comp.map((c) => COMPONENT_KO[c].split(' ')[0]).join('+') : t('baro.b3.compAll')) + (part === 'both' ? '' : ` · ${PART_KO[part]}`) })}</span>}{/* (NOTE_1201b §1: the setting is the tool row's · 옵션 › 성분 — on the drawing only what it shows) */}
             {compOn && part !== 'both' && !segs && <span className="badge" data-testid="comp3d-wait">{t('baro.b3.compWait')}</span>}
           </div>
           {/* (S7-56b §1-1 · B12: 범위 — the group's layer range (the FP charts' zoom is the same value), its two ends) */}

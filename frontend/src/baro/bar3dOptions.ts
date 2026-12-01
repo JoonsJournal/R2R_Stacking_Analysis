@@ -21,12 +21,12 @@ export const BAR3D_OPTIONS: OptionDef[] = [
   { key: 'range', term: T('range'), scope: 'kind', type: 'pick', values: v('range', ['auto', 'fixed', 'all']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   // part 2 — rc8's Bar3D inside (through the window's host) · the parity the group's (the FP run chart's very option)
   { key: 'preset', term: T('preset'), scope: 'kind', type: 'pick', toolsOne: true, values: v('preset', ['iso', 'front', 'side', 'top']), initial: 'iso', calc: false, onTarget: 'keep', place: { tools: 30, ribbon: true, menu: true } },
-  fromFprun('parity'),
+  { ...fromFprun('parity'), toolsOne: true }, // (NOTE_1201b: one button + its list — room for 성분 on the tool row)
   // 검토 S7-56b §1-1 (FEEDBACK_1201 B10 · B12 — rc8 에 있던 것): the component view (rc8's CompPicker — the 3D drawn from the layer
   // components only · their trend or jitter) and the layer view (rc8's LayerControl — 전체 표시 + 강조 · 단면 · 범위). The window's.
   { key: 'comp', term: T('comp'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { detail: true, menu: true },
     choices: ['translation', 'scale', 'rotation', 'shear', 'residual'].map((id) => ({ id, term: `baro.opt.bar3d.comp.${id}` })) },
-  { key: 'part', term: T('part'), scope: 'window', type: 'pick', values: v('part', ['both', 'trend', 'jitter']), initial: 'both', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'part', term: T('part'), scope: 'window', type: 'pick', toolsOne: true, values: v('part', ['both', 'trend', 'jitter']), initial: 'both', calc: false, onTarget: 'keep', place: { tools: 33, detail: true, menu: true } }, // (NOTE_1201b §3: 도구 줄 '성분' — the components themselves in 옵션 › 성분 · a list is not a tool-row button)
   { key: 'section', term: T('section'), scope: 'window', type: 'pick', toolsOne: true, values: v('section', ['full', 'section', 'range']), initial: 'full', calc: false, onTarget: 'keep', place: { tools: 35, detail: true, menu: true } },
   { key: 'ghost', term: T('ghost'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
   { key: 'perspective', term: T('perspective'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },

@@ -42,10 +42,11 @@ import { BarCauseBody } from './barCauseBody';
 import { BarConclBody } from './barConclBody';
 import { BarFpAllBody } from './barFpAllBody';
 import { FPALL_OPTIONS } from './fpallOptions';
-import { BarIndexBody } from './barIndexBody';
+import { BarIndexBody, BarIndexResult } from './barIndexBody';
 import { BARINDEX_OPTIONS } from './barindexOptions';
 import { BarOverlapBody } from './barOverlapBody';
-import { BarProfBody } from './barProfBody';
+import { BarProfBody, BarProfResult } from './barProfBody';
+import { BAR_DETAIL } from './barDetailParts';
 import { BARPROF_OPTIONS } from './barprofOptions';
 import { BARPROF_COMMANDS } from './barprofCommands';
 import { BAR3D_COMMANDS } from './bar3dCommands';
@@ -123,7 +124,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     commands: FPCHART_COMMANDS, // (차례 1 걸음 9 — rc8's tool row's buttons that are not options)
     carry: ['value'], // (U-27: opened from the FP 연속 차트 — or another FP 차트 — the value kind looked at goes on)
     done: true, // (5단계 차례 1 걸음 15 — 켬: the second exemplar's steps 0 ~ 15; it opens here in every build)
-    Body: FpchartBody, // (step 4 — rc8's FP window, given its bar · options · the store's fields from outside)
+    Body: FpchartBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part) // (step 4 — rc8's FP window, given its bar · options · the store's fields from outside)
     min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
   },
   // 5단계 차례 2 (S5_차례2_걸음0_Cards.md): ③'s cards as windows — rc8's card drawn in the window (걸음 4 — baro/cardsBody). The rolls: a model picked → its rolls · bars → their rolls · one model (the matrix's).
@@ -171,7 +172,7 @@ export const KINDS = defineKinds(withEmptyMenus([
   ...(['rollchain', 'rolltrend', 'rolldiag'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollchain' ? 'a-chain' : id === 'rolltrend' ? 'a-trend' : 'info',
     // (rc8's rows' places and sizes — 품질 사슬 · 롤 경향 big, 진단 small; a big one goes before the small ones of its group)
-    ribbon: id === 'rollchain' ? [{ tab: 'tab.roll', group: 'baro.g.quality', big: true }] : id === 'rolltrend' ? [{ tab: 'tab.home', group: 'baro.g.often', big: true }, { tab: 'tab.roll', group: 'baro.g.flow', big: true }] : [{ tab: 'tab.roll', group: 'baro.g.rview' }],
+    ribbon: id === 'rollchain' ? [{ tab: 'tab.roll', group: 'baro.g.quality', big: true }] : id === 'rolltrend' ? [{ tab: 'tab.roll', group: 'baro.g.flow', big: true }] : [{ tab: 'tab.roll', group: 'baro.g.rview' }],
     unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: id === 'rollchain' ? CHAIN_OPTIONS : id === 'rolltrend' ? TREND_OPTIONS : DIAG_OPTIONS, min: { w: 360, h: 240 },
@@ -190,7 +191,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     options: BARINDEX_OPTIONS, /* (6단계 걸음 7) */ min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarIndexBody,
+    Body: BarIndexBody, detail: { ...BAR_DETAIL, result: BarIndexResult }, // (NOTE_1201b: 지수의 이야기 = '결과' 탭)
   },
   // 6단계 FP 모두 — first light: rc8's FpAll · the chosen layer through the host · a title → the FP chart window.
   {
@@ -200,7 +201,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     options: FPALL_OPTIONS, min: { w: 480, h: 360 }, // (6단계 걸음 7)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarFpAllBody,
+    Body: BarFpAllBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
   },
   // 6단계 상면 겹침 — first light: rc8's intersection drawing, open · an edge → the group's layer.
   {
@@ -210,7 +211,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     options: [], min: { w: 260, h: 300 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarOverlapBody,
+    Body: BarOverlapBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
   },
   // 6단계 층 성분 — first light: rc8's LayerProfiles · the chosen layer through the host (read and set).
   {
@@ -220,7 +221,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     options: BARPROF_OPTIONS, /* (6단계 걸음 7) */ min: { w: 420, h: 320 }, commands: BARPROF_COMMANDS, // (2-5 — rc8's own menu's lines)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarProfBody,
+    Body: BarProfBody, detail: { ...BAR_DETAIL, result: BarProfResult }, // (NOTE_1201b: 추세 표 = '결과' 탭)
   },
   // 6단계 요인 폭포 — first light: rc8's CausePanel through the host (the layer → the group's · focus · what-if → the window's own).
   {
@@ -230,7 +231,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     options: [], min: { w: 360, h: 300 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarCauseBody,
+    Body: BarCauseBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
   },
   // 6단계 결론 — first light: the server's rule table, every fragment · a layer → the group's selection. Done (G6).
   {
@@ -240,7 +241,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     options: [], min: { w: 320, h: 160 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarConclBody,
+    Body: BarConclBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
   },
   // 6단계 층 상세 — first light: rc8's LayerDetail at the group's layer (its number → this bar's place). Done (G6).
   {
@@ -250,18 +251,18 @@ export const KINDS = defineKinds(withEmptyMenus([
     options: BARLAYER_OPTIONS, /* (6단계 걸음 7) */ min: { w: 320, h: 260 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarLayerBody,
+    Body: BarLayerBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
   },
   // 6단계 걸음 3 (PRECHECK_6 — the 3D view's first light): rc8's Bar3D, one bar of the group at a time (paged as the FP chart)
   // · the values moved to the window's host (barStore.MOVED). Done (G6).
   {
     id: 'bar3d', term: 'baro.kind.bar3d', one: 'baro.kind.bar3d.one', icon: 'a-3d',
-    ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }, { tab: 'tab.home', group: 'baro.g.often', big: true }], unit: 'baro-unit-bar',
+    ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar', // (S7-58 §4: 홈's own line — homeKinds)
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
     options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 }, commands: BAR3D_COMMANDS, // (S7-14 §2 — 층 재생)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: Bar3DBody,
+    Body: Bar3DBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
   },
   // 5단계 차례 6 (S5_차례6_걸음0_Datum추세.md · review S5-12 §5): Datum 추세 — as 품질 사슬 · 롤 경향: one model, the rolls
   // picked (only the model: the period's first roll), the group's condition; its scatter's indexes the window's (Q1). Done (걸음 15 — rc3).

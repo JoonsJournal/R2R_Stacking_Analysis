@@ -5,6 +5,7 @@ import { keyOf } from '../core/targets/types';
 import type { BarResults } from '../api';
 import { EventRail } from '../views/bar/EventRail';
 import { TrendTable } from '../views/bar/TrendTable';
+import type { TargetRef } from '../core/targets/types';
 import { PROFILE_PAD, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP, type LayerYMap } from '../views/bar/LayerProfiles';
 // 6단계 층 성분 — first light: rc8's LayerProfiles (y = layer · t_x · t_y · spacing · rotation · margin — narrow columns) in a 2판
 // window — one bar of the group at a time · the chosen layer through the window's host (the group's NUMBER ↔ this bar's place —
@@ -37,9 +38,9 @@ export function BarProfBody({ resolved, win, view, opt, setOpt, menu }: BodyProp
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   // (S7-56b §1-2 · B9 · B14: rc8's 추세 띠 · [분석 표시] · 추세 표 — the bar's result bundle (segments · decisive layers), asked
   //  while either is on; the rail and the profiles on one layer axis (one map from the profiles' height — rc8's came from the 3D))
-  const rail = opt.rail !== false, table = !!opt.trendTable;
+  const rail = opt.rail !== false;
   const bref = resolved.units[0]?.ref;
-  const qRes = useMemo<Question | null>(() => ((rail || table) && uid && dataset && bref?.kind === 'bar' ? { what: 'barresults', root: dataset, target: `ok|whole|${keyOf(bref)}[]` } : null), [rail, table, uid, dataset, bref]);
+  const qRes = useMemo<Question | null>(() => (rail && uid && dataset && bref?.kind === 'bar' ? barResultsQ(dataset, bref) : null), [rail, uid, dataset, bref]);
   const rRes = useResult(`${win}:res`, qRes, 'sum');
   const res = (rRes.cell?.state === 'ready' ? rRes.cell.data : null) as BarResults | null;
   const [ph, setPh] = useState(0);
@@ -55,11 +56,26 @@ export function BarProfBody({ resolved, win, view, opt, setOpt, menu }: BodyProp
               {rail && <EventRail detail={detail} segs={res} yMap={yMap} on={!!res} decisive={res?.decisive ?? null} />}
               <div style={{ flex: 1, minWidth: 0 }}><LayerProfiles key={uid ?? ''} detail={detail} yMap={rail ? yMap : null} onHeight={setPh} segs={rail ? res : null} /></div>
             </div>
-            {table && <div data-testid="barprof-trend" style={{ maxHeight: '40%', overflow: 'auto', marginTop: 6 }}><TrendTable detail={detail} segs={res} open /></div>}
           </div>
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
     </div>
   );
+}
+
+const barResultsQ = (dataset: string, ref: TargetRef): Question => ({ what: 'barresults', root: dataset, target: `ok|whole|${keyOf(ref)}[]` });
+
+/** NOTE_1201b §3 · §5 (검토 S7-57a): the 층 성분 window's '결과' tab — rc8's 추세(Trend) 표: a row a segment, pressed → that
+ *  segment chosen (the group's — the rail · the profiles · the 3D show it). The window's own props: the same bar answer · the
+ *  same result bundle (one question — asked once) · the same group values. */
+export function BarProfResult({ resolved, win, view }: BodyProps) {
+  const { uid, dataset, detail } = useBarDetail(resolved, win);
+  const { host } = useBarHost(view, uid, detail, win, dataset);
+  const bref = resolved.units[0]?.ref;
+  const q = useMemo<Question | null>(() => (uid && dataset && bref?.kind === 'bar' ? barResultsQ(dataset, bref) : null), [uid, dataset, bref]);
+  const r = useResult(`${win}:res`, q, 'sum');
+  const res = (r.cell?.state === 'ready' ? r.cell.data : null) as BarResults | null;
+  if (!detail || !res) return null;
+  return <div className="baro-old baro-detail-part" data-testid="barprof-result"><BarHostContext.Provider value={host}><TrendTable detail={detail} segs={res} open /></BarHostContext.Provider></div>;
 }

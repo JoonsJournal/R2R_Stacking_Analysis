@@ -1,6 +1,6 @@
 // 검토 S7-56b §1-3 (FEEDBACK_1201 B4 — rc8 의 '형상 · 핵심 지수'): 형상 지수 — ① several bars, 보기 자동: the table (as before) ·
 // ② 보기 → 카드 (the tool row's button · its list): rc8's cards, an index a card, the U-140 line above · ③ a card pressed: its 결론
-// (rc8 IndexStory — the sentence from the window's data set) · ✕ closes it · no page error.
+// in the detail pane's '결과' tab (NOTE_1201b — rc8 IndexStory, from the window's data set) · ✕ closes it · no page error.
 // Usage: NODE_PATH=frontend/node_modules node scripts/barindex_cards_check.cjs <base> [img dir]
 const { chromium } = require('playwright');
 const { rollToBars } = require('./lib/pickBars.cjs');
@@ -30,12 +30,17 @@ const BASE = process.argv[2], OUT = process.argv[3] || null;
     if (process.env.DBG) await p.screenshot({ path: '/private/tmp/claude-501/-Users-dongjoonlee-Developer-R2R-Stacking-Analysis/ce02a7fb-5841-41df-a3d1-1ff95c38c2a2/scratchpad/dbg_cards.png' });
     if (process.env.DBG) console.log('cards', JSON.stringify(await body.locator('[data-testid^=card-]').evaluateAll((es) => es.map((e) => [e.getAttribute('data-testid'), e.tagName, e.getBoundingClientRect().height]))));
     await body.locator('[data-testid=card-bow]').click(); await p.waitForTimeout(400);
-    await body.locator('[data-testid=index-story-sentence]').waitFor({ timeout: 30000 }).catch(() => {});
-    const sentence = ((await body.locator('[data-testid=index-story-sentence]').textContent().catch(() => '')) ?? '').trim();
+    await p.keyboard.press('Control+.'); await p.waitForTimeout(400); if (!(await p.getByTestId('detail').count())) { await p.keyboard.press('Control+.'); await p.waitForTimeout(400); }
+    await p.locator('[role=tab][id=dtab-result], [role=tab][data-tab=result]').first().click(); await p.waitForTimeout(800);
+    const sbody = p.getByTestId('detail-part-result');
+    await sbody.locator('[data-testid=index-story-sentence]').waitFor({ timeout: 30000 }).catch(() => {});
+    const inBody = await body.locator('[data-testid=index-story]').count();
+    const sentence = ((await sbody.locator('[data-testid=index-story-sentence]').textContent().catch(() => '')) ?? '').trim();
+    await p.waitForTimeout(6500); // (S7-58 §2-4: the line '고름을 … 바꿈' gone before the picture)
     if (OUT) await shot(p, { path: `${OUT}/S7_56b_barindex_cards_d1920.png` });
-    await body.locator('[data-testid=index-story] button[aria-label="결론 닫기"]').click(); await p.waitForTimeout(400);
-    const closed = !(await body.locator('[data-testid=index-story]').count());
-    check(`③ the 휨 card pressed: its 결론 "${sentence.slice(0, 50)}" · ✕ closed ${closed}`, sentence.length > 5 && closed, { sentence, closed });
+    await sbody.locator('[data-testid=index-story] button[aria-label="결론 닫기"]').click(); await p.waitForTimeout(400);
+    const closed = !(await sbody.locator('[data-testid=index-story]').count());
+    check(`③ the 휨 card pressed: its 결론 in the '결과' tab "${sentence.slice(0, 50)}" (in the body ${inBody}) · ✕ closed ${closed}`, sentence.length > 5 && closed && inBody === 0, { sentence, closed, inBody });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);

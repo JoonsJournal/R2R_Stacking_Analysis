@@ -115,3 +115,10 @@
 .baro-old .card.weak { background: repeating-linear-gradient(135deg, var(--surface-1) 0 6px, var(--surface-3) 6px 12px); }
 .baro-old .card.weak .v { color: color-mix(in srgb, var(--tier) 55%, var(--text-3)); }
 .baro-old .card.hit { background: color-mix(in srgb, var(--status-warn) 16%, var(--surface-1)); }
+/* 검토 S7-56b §1-5 (FEEDBACK_1201 B5 · B6 · B7 · B13 앞): in a 2판 window — the waterfall's words (its rows grow with the window:
+   CausePanel), the what-if lines and the conclusion's body at the frame's body size, not rc8's 11 ~ 12 px (`.baro-old svg text` above) */
+.baro-old svg.waterfall text { font-size: 13px; }
+.baro-old .whatif, .baro-old .whatif * { font-size: 14px; }
+.baro-concl-body.baro-old .concl-frag, .baro-concl-body.baro-old .small, .baro-concl-body.baro-old li { font-size: 14px; }
+/* 검토 S7-58 §2-2: 형상 지수의 카드가 창 너비를 씀(카드 240 ~ 360 px) */
+.baro-index-cards .side-cards .cards-2 { grid-template-columns: repeat(auto-fill, minmax(240px, 360px)); }

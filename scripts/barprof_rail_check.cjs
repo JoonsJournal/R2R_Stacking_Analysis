@@ -24,11 +24,14 @@ const BASE = process.argv[2], OUT = process.argv[3] || null;
     const segs = Number(await body.locator('[data-testid=event-rail]').getAttribute('data-segments')), ev = Number(await body.locator('[data-testid=event-rail]').getAttribute('data-events'));
     check(`① 추세 띠 on at first: segments ${segs} · events ${ev}`, segs > 0, { segs, ev });
     const win = p.locator('section.core-win:has([data-testid=barprof-body])').first();
-    await win.locator('[data-cmd="opt.barprof.trendTable"]').first().click(); await p.waitForTimeout(800);
-    const box = await body.locator('[data-testid=barprof-trend]').count(), cmds = await win.locator('[data-cmd^="opt.barprof"]').evaluateAll((es) => es.map((e) => e.getAttribute('data-cmd')));
-    const rows = await body.locator('[data-testid=trend-row]').count();
-    const none = await body.locator('[data-testid=trend-none]').count();
-    check(`② 추세 표 (tool row): box ${box} · rows ${rows}${none ? ' (this bar: every index flat — "추세 구간 없음")' : ''}`, box === 1 && (rows > 0 || none === 1), { rows, box, none, cmds });
+    // ② (NOTE_1201b: the table is the detail pane's '결과' tab — the window's own answer through the frame's new place)
+    await body.click({ position: { x: 30, y: 30 } }).catch(() => {}); await p.keyboard.press('Control+.'); await p.waitForTimeout(400);
+    if (!(await p.getByTestId('detail').count())) { await p.keyboard.press('Control+.'); await p.waitForTimeout(400); }
+    await p.locator('[role=tab][id=dtab-result], [role=tab][data-tab=result]').first().click(); await p.waitForTimeout(800);
+    const part = p.getByTestId('detail-part-result'), box = await part.locator('[data-testid=barprof-result]').count();
+    const rows = await part.locator('[data-testid=trend-row]').count(), none = await part.locator('[data-testid=trend-none]').count();
+    check(`② 추세 표 = 상세 창 '결과' 탭: part ${box} · rows ${rows}${none ? ' (this bar: every index flat)' : ''} · not in the body ${!(await body.locator('[data-testid=trend-row], [data-testid=trend-none]').count())}`,
+      box === 1 && (rows > 0 || none === 1) && !(await body.locator('[data-testid=trend-row], [data-testid=trend-none]').count()), { box, rows, none });
     const r0 = await body.getAttribute('data-range');
     await body.locator('[data-testid=rail-seg]').first().click({ force: true }); await p.waitForTimeout(800);
     const r1 = await body.getAttribute('data-range');

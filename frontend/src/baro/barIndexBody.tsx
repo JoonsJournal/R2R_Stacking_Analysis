@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { BarHostContext } from '../lib/barHost';
 import { cumulativeFromPrefix } from '../lib/stats';
+import { shapeName } from '../lib/format';
 import { IndexCards } from '../views/bar/Panels';
 import { IndexStory } from '../views/bar/IndexStory';
 import './oldParts.css';
@@ -105,12 +106,13 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
       {d && !d.clean && <div className="t-label" data-testid="barindex-unclean" data-why={d.why ?? ''} style={{ color: 'var(--status-warn)', marginBottom: 6 }}>{t(`baro.bi.unclean.${d.why}`)}</div>}
       {d && ( /* (U-140 ②: the bar's largest one or two kinds against its usual — or '평소 범위') */
         <div className="t-body" data-testid="barindex-labels" data-n={d.labels?.length ?? 0} style={{ margin: '4px 0 6px', fontWeight: 600 }}>
-          {u140Line(d)}
+          {cards && detail ? t('baro.bi.cardLine', { rule: `${shapeName(detail.shape_label, detail.shape_kinds)}${detail.bsi != null ? ` (BSI ${detail.bsi.toFixed(2)})` : ''}`, u: u140Line(d) }) : u140Line(d)}{/* (검토 S7-58 §2-1: the two judgements named, one line — the rule's label · against the usual) */}
         </div>)}
       {cards && detail && (
-        <div data-testid="barindex-cards" className="baro-old" style={{ maxWidth: 520 }}>
+        <div data-testid="barindex-cards" className="baro-old baro-index-cards">
+          {d && <style>{d.indices.filter((x) => x.out && CARD_OF[x.key]).map((x) => `.baro-index-cards [data-testid=card-${CARD_OF[x.key]}] { outline: 2px solid var(--text-1); outline-offset: -2px; }`).join('\n')}</style>}{/* (S7-58 §2-1: a card off the usual marked as the table marks it) */}
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts use the router's hooks — as the 원인 분석 window) */}
-            <BarHostContext.Provider value={host}><IndexCards detail={detail} cum={cum} head={null} /><IndexStory detail={detail} /></BarHostContext.Provider>
+            <BarHostContext.Provider value={host}><IndexCards detail={detail} cum={cum} head={null} /></BarHostContext.Provider>
           </MemoryRouter>
         </div>)}
       {d && !cards && (
@@ -131,9 +133,29 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
             </tr>))}</tbody>
         </table>
       )}
-      {d && <div className="t-label" style={{ marginTop: 6 }} data-testid="barindex-note">{t('baro.bi.note')} · {t('baro.bi.kNote', { k: d.k ?? 3, m: (d.k_mad ?? 4.45).toFixed(2) })}</div>}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
       {many && <CellSay cell={rAll.cell} start={rAll.start} leave={rAll.leave} />}
     </div>
   );
+}
+
+/** (U-140's indices → the rc8 card that shows them — S7-58 §2-1) */
+const CARD_OF: Record<string, string> = { tilt_um_per_layer: 'tilt', tilt_x_um_per_layer: 'tilt', tilt_y_um_per_layer: 'tilt', bow_um: 'bow', zigzag_um_per_100: 'zigzag', scale_profile_um: 'scale', overlap_loss_um: 'overlap' };
+
+/** NOTE_1201b §3 · §5 (검토 S7-57a): the 형상 지수 window's '결과' tab — rc8's 지수의 이야기 (IndexStory) of the card chosen (the
+ *  group's storyIndex): its one line and the layers it names (pressed → the group's layer). The window's own bar answer. */
+export function BarIndexResult({ resolved, win, view }: BodyProps) {
+  const { uid, dataset, detail } = useBarDetail(resolved, `${win}:bar`);
+  const { host } = useBarHost(view, uid, detail, win, dataset);
+  const ref = resolved.units[0]?.ref;
+  const qn = useMemo<Question | null>(() => (uid && dataset && ref?.kind === 'bar' ? { what: 'barnorm', root: dataset, target: `ok|whole|${keyOf(ref)}[]` } : null), [uid, dataset, ref]);
+  const n = useResult(win, qn, 'sum'); const nd = (n.cell?.state === 'ready' ? n.cell.data : null) as Norm | null; // (the body's own question — asked once)
+  if (!detail) return null;
+  return (
+    <div className="baro-old baro-detail-part" data-testid="barindex-result">
+      {nd && <div className="t-label" style={{ marginBottom: 8 }} data-testid="barindex-note">{t('baro.bi.note')} · {t('baro.bi.kNote', { k: nd.k ?? 3, m: (nd.k_mad ?? 4.45).toFixed(2) })}</div>}{/* (S7-58 §2-3: the long note left the body) */}
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BarHostContext.Provider value={host}><IndexStory detail={detail} /></BarHostContext.Provider>
+      </MemoryRouter>
+    </div>);
 }

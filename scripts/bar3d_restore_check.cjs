@@ -27,17 +27,23 @@ const BASE = process.argv[2], OUT = process.argv[3] || null;
     const f0 = await at('front'); await win.locator('[data-cmd="bar3d.rotr"]').first().click(); await p.waitForTimeout(1500);
     const f1 = await at('front'); await win.locator('[data-cmd="bar3d.rotl"]').first().click(); await p.waitForTimeout(1500); const f2 = await at('front');
     check(`① tool row ⟳ · ⟲: front ${f0} → ⟳ ${f1} → ⟲ ${f2}`, !!f0 && f1 !== f0 && f2 === f0, { f0, f1, f2 });
-    // ② the component view
+    // ② the component view (NOTE_1201b: the components in 옵션 › 성분 · 추세 · 흔들림 the tool row's one button)
     const d0 = await at('dev');
-    await body.locator('[data-testid=comp3d] summary').click(); await p.waitForTimeout(400);
-    if (process.env.DBG) { console.log('open', JSON.stringify(await body.locator('[data-testid=comp3d]').evaluate((e) => [e.open, getComputedStyle(e.querySelector('.menu-pop')).display, getComputedStyle(e.querySelector('.menu-pop')).position, e.querySelector('[data-testid=comp3d-translation]').getBoundingClientRect().toJSON(), document.elementFromPoint(e.getBoundingClientRect().x + 5, e.getBoundingClientRect().y + 5)?.className]))); await p.screenshot({ path: '/private/tmp/claude-501/-Users-dongjoonlee-Developer-R2R-Stacking-Analysis/ce02a7fb-5841-41df-a3d1-1ff95c38c2a2/scratchpad/dbg_comp.png' }); }
-    await body.locator('[data-testid=comp3d-translation]').check(); await p.waitForTimeout(800);
+    await p.keyboard.press('Control+.'); await p.waitForTimeout(400); if (!(await p.getByTestId('detail').count())) { await p.keyboard.press('Control+.'); await p.waitForTimeout(400); }
+    await p.locator('[role=tab][id=dtab-option]').first().click(); await p.waitForTimeout(400);
+    for (const c of ['scale', 'rotation', 'shear', 'residual']) { await p.locator(`[data-testid=detail-options] input[data-opt="comp.${c}"]`).first().click(); await p.waitForTimeout(250); }
+    await p.waitForTimeout(600);
     const d1 = await at('dev'), c1 = await at('comp');
-    await body.locator('[data-testid=comp3d-part-trend]').click();
+    await win.locator('button', { hasText: /^둘 다/ }).first().click(); await p.waitForTimeout(300);
+    await p.locator('[role=menuitem], [role=menuitemradio], [role=option]', { hasText: /^추세$/ }).first().click();
     await p.waitForFunction(() => !document.querySelector('[data-testid=comp3d-wait]'), null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(800);
     const d2 = await at('dev'), waitGone = !(await body.locator('[data-testid=comp3d-wait]').count());
     if (OUT) await shot(p, { path: `${OUT}/S7_56b_3d_comp_d1920.png` });
-    await body.locator('[data-testid=comp3d-all]').click(); await p.waitForTimeout(800); const d3 = await at('dev');
+    await p.locator('[data-testid=detail-options] [data-opt="comp.all"]').first().click(); await p.waitForTimeout(300);
+    await win.locator('button', { hasText: /^추세/ }).first().click(); await p.waitForTimeout(300);
+    await p.locator('[role=menuitem], [role=menuitemradio], [role=option]', { hasText: /^둘 다$/ }).first().click(); await p.waitForTimeout(800);
+    const d3 = await at('dev');
+    await p.keyboard.press('Control+.'); await p.waitForTimeout(300);
     check(`② 성분: dev ${d0} → 이동 ${d1} (comp ${c1}) → 추세 ${d2} (segments in ${waitGone}) → [전체] ${d3}`, d1 !== d0 && c1 === 'translation' && d2 !== d1 && waitGone && d3 === d0, { d0, d1, d2, d3, c1 });
     // ③ 층 보기 — the tool row's one button and its list (as a person does)
     const pick = async (word) => { await win.locator('button', { hasText: /전체 표시 \+ 강조|단면|범위/ }).first().click(); await p.waitForTimeout(300);
