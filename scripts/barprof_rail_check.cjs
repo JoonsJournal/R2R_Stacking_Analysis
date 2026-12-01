@@ -39,9 +39,15 @@ const BASE = process.argv[2], OUT = process.argv[3] || null;
     await p.keyboard.press('Escape'); await p.waitForTimeout(800);
     const r2 = await body.getAttribute('data-range');
     check(`③ a segment pressed on the rail: the group's range ${r0 ?? '–'} → ${r1 ?? '–'} → Esc ${r2 ?? '–'}`, !r0 && !!r1 && !r2, { r0, r1, r2 });
+    // ④ (S7-58 · NOTE_1201b §1): rc8's row left the body — the tool · 값 맞춤 on the tool row
+    const inBody = await body.locator('[data-testid=profile-tool], [data-testid=profile-full], [data-testid=profile-fit]').count();
+    await win.locator('.core-win-tools [data-cmd="opt.barprof.tool.pan"]').first().click(); await p.waitForTimeout(400);
+    const tool = await body.locator('[data-testid=layer-profiles]').getAttribute('data-tool'), fit = await win.locator('.core-win-tools [data-cmd="barprof.fit"]').count();
+    await p.waitForTimeout(6000); if (OUT) await shot(p, { path: `${OUT}/S7_58_barprof_tools_d1920.png` });
+    check(`④ the body's own buttons ${inBody} · the tool row's 이동 → tool ${tool} · 값 맞춤 on the tool row ${fit}`, inBody === 0 && tool === 'pan' && fit === 1, { inBody, tool, fit });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 3 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

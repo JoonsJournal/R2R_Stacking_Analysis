@@ -25,7 +25,7 @@ import { type Tool } from '../../lib/interaction';
 import { Lko } from '../../lib/labels';
 import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
 import { datumBandName, shownLayer } from '../../lib/layerName';
-import { useWinHosted } from '../../lib/winOpt';
+import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
 const BAR_H = 22, HEAD = 34, FOOT = 18;
@@ -64,14 +64,15 @@ function domain(series: Series[], zero = true): [number, number] {
 /** Fix 7: the short column names (the full name on hover) — the heads never cut. */
 const SHORT: Record<string, string> = { s: '간격 Δ̄ µm', theta: '회전 µm', margin: '마진율 %' };
 
-export default function LayerProfiles({ detail, yMap, onHeight, shown = null, ghost = false, segs = null }: {
+export default function LayerProfiles({ detail, yMap, onHeight, shown = null, ghost = false, segs = null, fitNonce = 0 }: {
   detail: BarDetail; yMap: LayerYMap | null; onHeight?: (h: number) => void;
+  fitNonce?: number; // (검토 S7-56b §1-5 · NOTE_1201b §1: a 2판 window's [값 맞춤] — on its tool row; a new number = 값 맞춤)
   segs?: BarSegments | null; // B3 [분석 표시]: the trend segments' fit lines and their change labels (Datum coordinates)
   shown?: boolean[] | null; ghost?: boolean; // parity view (D2 2.8): the chosen parity's layers; ghost = the others faint
 }) {
   const L = detail.layers;
   const n = L.layer_idx.length;
-  const [ma, setMa] = useState(false);
+  const [ma, setMa] = useWinOptOr<boolean>('profiles.ma', useState(false)); // (a 2판 window: its option — the tool row)
   const win = useBarUI('ma'); // moving-average window N (per-viewer view setting) — (6단계 걸음 7: the window's option in a 2판 window)
   const k = useBarUI('selectedLayer'); // (6단계 층 성분: the window's host in a 2판 window — the group's layer)
   const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
@@ -89,7 +90,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const keep = shown;
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
   // 둘 다: [보정값 겹치기] (off by default, this browser)
-  const [absTrace, setAbsTrace] = useState(() => stored('ui.absTrace') === '1');
+  const [absTrace, setAbsTrace] = useWinOptOr<boolean>('profiles.absTrace', useState(() => stored('ui.absTrace') === '1'));
   const box = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 480, h: 400 });
   useLayoutEffect(() => {
@@ -208,8 +209,9 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const setR = (r: [number, number] | null) => setRange3d(li, r, set);
   // RC7 3-7: the same set as the run chart, on a vertical layer axis — [선택] a drag = a layer range (④'s range, the one
   // selection's span), [이동] · [확대·축소]; right click = the menu, Esc = the range goes; Ctrl + wheel = layers (the zoom key)
-  const [tool, setTool] = useState<Tool>('select');
-  const [vdom, setVdom] = useState<Record<string, [number, number]>>({}); // RC7 3-3: a column's value axis set by hand (Shift + wheel); [값 맞춤] clears
+  const [tool, setTool] = useWinOptOr<Tool>('profiles.tool', useState<Tool>('select')); // (a 2판 window: its option — the tool row)
+  const [vdom, setVdom] = useState<Record<string, [number, number]>>({});
+  useEffect(() => { if (fitNonce) setVdom({}); }, [fitNonce]); // RC7 3-3: a column's value axis set by hand (Shift + wheel); [값 맞춤] clears
   const colDom = useRef<Record<string, [number, number]>>({}), overCol = useRef<string | null>(null);
   const menuAt = (u: number, x: number, y: number) => {
     const at = Math.round(u);
@@ -265,8 +267,9 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   }, [l1, lN, plotH, num]);
 
   return (
-    <div className="lp" data-testid="layer-profiles" data-k-y={k != null && k < n ? (yOf(L.layer_idx[k]) + PROFILE_PLOT_TOP).toFixed(1) : undefined}>
+    <div className="lp" data-testid="layer-profiles" data-tool={tool} data-ma={win} data-k-y={k != null && k < n ? (yOf(L.layer_idx[k]) + PROFILE_PLOT_TOP).toFixed(1) : undefined}>
       <div className="lp-bar" style={{ height: BAR_H }}>
+        {!hosted && (<>{/* (NOTE_1201b §1 · S7-58: a 2판 window — the tool · 전체 보기 · 값 맞춤 · 이동평균 · 보정값 겹치기 are its tool row's / options) */}
         <span className="seg" role="group" aria-label="도구" data-testid="profile-tool" data-tool={tool}>  {/* RC7 3-5: each operation has its button */}
           {([['select', '선택', '끌기 = 층 구간'], ['pan', '이동', '끌기 = 층 방향 이동'], ['zoom', '확대·축소', '끌기 = 그 층들로 확대']] as const).map(([t, l, tip]) => (
             <button key={t} type="button" className={`btn sm${tool === t ? ' primary' : ''}`} aria-pressed={tool === t} data-testid={`profile-tool-${t}`} title={tip} onClick={() => setTool(t)}>{l}</button>))}
@@ -280,13 +283,14 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
               onChange={(e) => { setAbsTrace(e.target.checked); store('ui.absTrace', e.target.checked ? '1' : '0'); }} /> 보정값 겹치기
           </label>
         )}
+        </>)}
         {/* 둘 다 + overlay: the overlay legend first (the line is clipped at the column width) */}
         {coord === 'both' && absTrace && act && <span className="small muted" data-testid="profile-actual-note">{OVERLAY_NOTE}</span>}
         {act && coord === 'abs' && <span className="small muted" data-testid="profile-actual-note">t = {ABS_TITLE} · 쓰는 카메라 평균 · 점선 = 적합(홀짝별 Datum 만큼 평행이동)</span>}
-        <span className="small muted" data-testid="profile-ref">{detail.reference.label}</span>
+        {!hosted && <span className="small muted" data-testid="profile-ref">{detail.reference.label}</span>}{/* (2판: 대상 탭의 기준) */}
         {!(coord === 'both' && absTrace) && <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>}
         {hosted && detail.margin && <span className="small muted" data-testid="datum-band-note">회색 띠 = {datumBandName(detail.datum?.n, detail.dummy)}</span>}{/* (6단계 걸음 12 — S6-5 §2 · S6-6 §4 ④: a 2판 window names the band) */}
-        <span className="small muted" data-testid="profile-datum-note">배율·회전 = {DATUM_ONLY}</span>
+        {!hosted && <span className="small muted" data-testid="profile-datum-note">배율·회전 = {DATUM_ONLY}</span>}
       </div>
       <div ref={(el) => { box.current = el; navRef(el); }} className="lp-body" style={{ touchAction: 'none' }} data-testid="lp-body">
         <div className="lp-axis" style={{ width: AXIS_W, paddingTop: HEAD }}>

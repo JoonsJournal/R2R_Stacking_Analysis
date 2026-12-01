@@ -13,5 +13,9 @@ export const BARPROF_OPTIONS: OptionDef[] = [
   // 검토 S7-56b §1-2 (FEEDBACK_1201 B9 · B14 — rc8 에 있던 것): rc8's 추세 띠 (EventRail — the six lanes' trend segments · events ·
   // the decisive layers · the grade band) beside the profiles — rc8's [분석 표시] (on: the segments · events and the profiles'
   // fit lines) · rc8's 추세(Trend) 표 is the detail pane's 결과 tab (NOTE_1201b — barProfBody BarProfResult).
+  // (S7-58 · NOTE_1201b §1: rc8's row inside the body → the tool row — the tool (선택 · 이동 · 확대·축소) · 이동평균 · 보정값 겹치기)
+  { key: 'tool', term: T('tool'), scope: 'window', type: 'pick', values: ['select', 'pan', 'zoom'].map((id, i) => ({ id, term: `baro.opt.barprof.tool.${id}`, icon: ['span', 'pan', 'zin'][i] })), initial: 'select', calc: false, onTarget: 'keep', place: { tools: 5, menu: true, detail: true } },
+  { key: 'maOn', term: T('maOn'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { tools: 22, detail: true, menu: true } },
+  { key: 'absTrace', term: T('absTrace'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'rail', term: T('rail'), scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { tools: 20, detail: true, menu: true } },
 ];

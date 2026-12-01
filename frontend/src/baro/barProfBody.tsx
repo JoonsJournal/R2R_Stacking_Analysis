@@ -16,8 +16,6 @@ import type { BodyProps } from '../core/windows/kind';
 import { BarHostContext } from '../lib/barHost';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 
-/** (a 2판 window — rc8's part draws as hosted; its options are the host's, not rc8's session keys) */
-const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import LayerProfiles from '../views/bar/LayerProfiles';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
@@ -27,13 +25,17 @@ import './oldParts.css';
 export function BarProfBody({ resolved, win, view, opt, setOpt, menu }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
     // (2-5 · S7-13 §2: rc8's 전체 보기 · 고름 풀기 — the group's layer range let go)
-    more: { 'barprof.full': () => { if (!view.get('layerRange')) return false; view.set('layerRange', null); } }, canMore: (id) => id !== 'barprof.full' || !!view.get('layerRange') }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+    more: { 'barprof.full': () => { if (!view.get('layerRange')) return false; view.set('layerRange', null); }, 'barprof.fit': () => { setFit((n) => n + 1); } }, canMore: (id) => id !== 'barprof.full' || !!view.get('layerRange') }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   // (걸음 7: the coordinates · the moving average — this window's options)
   const setO = useRef(setOpt); setO.current = setOpt;
   const optKey = JSON.stringify(opt);
   const opts = useMemo<WinOpts>(() => ({ get: (k) => opt[k], set: (k, v) => setO.current(k, v) }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (S7-58 · NOTE_1201b §1: rc8's own row (tool · 이동평균 · 보정값 겹치기) — this window's options, on its tool row; 값 맞춤 a command)
+  const rowOpts = useMemo<WinOptHost>(() => ({ get: (k) => (k === 'profiles.tool' ? (opt.tool ?? 'select') : k === 'profiles.ma' ? !!opt.maOn : k === 'profiles.absTrace' ? !!opt.absTrace : undefined),
+    set: (k, v) => { const m: Record<string, string> = { 'profiles.tool': 'tool', 'profiles.ma': 'maOn', 'profiles.absTrace': 'absTrace' }; if (m[k]) setO.current(m[k], v); } }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [fit, setFit] = useState(0);
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset, opts);
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   // (S7-56b §1-2 · B9 · B14: rc8's 추세 띠 · [분석 표시] · 추세 표 — the bar's result bundle (segments · decisive layers), asked
@@ -50,11 +52,11 @@ export function BarProfBody({ resolved, win, view, opt, setOpt, menu }: BodyProp
     <div className="baro-prof-body baro-old" data-testid="barprof-body" {...barMenu} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
-        <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
+        <WinOptContext.Provider value={rowOpts}><BarHostContext.Provider value={host}>
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 300 }}>
             <div className="bar-prof" style={{ display: 'flex', flex: 1, minHeight: 240 }} data-testid="barprof-row">
               {rail && <EventRail detail={detail} segs={res} yMap={yMap} on={!!res} decisive={res?.decisive ?? null} />}
-              <div style={{ flex: 1, minWidth: 0 }}><LayerProfiles key={uid ?? ''} detail={detail} yMap={rail ? yMap : null} onHeight={setPh} segs={rail ? res : null} /></div>
+              <div style={{ flex: 1, minWidth: 0 }}><LayerProfiles key={uid ?? ''} detail={detail} yMap={rail ? yMap : null} onHeight={setPh} segs={rail ? res : null} fitNonce={fit} /></div>
             </div>
           </div>
         </BarHostContext.Provider></WinOptContext.Provider>

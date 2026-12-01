@@ -1065,6 +1065,8 @@ registerTerms({
   'baro.opt.barprof.coord.rel': "Datum 상대값",
   'baro.opt.barprof.coord.abs': "보정값",
   'baro.opt.barprof.coord.both': "둘 다",
+  'baro.opt.barprof.tool': '도구', 'baro.opt.barprof.tool.select': '선택', 'baro.opt.barprof.tool.pan': '이동', 'baro.opt.barprof.tool.zoom': '확대·축소',
+  'baro.opt.barprof.maOn': '이동평균', 'baro.opt.barprof.absTrace': '보정값 겹치기(둘 다일 때)', 'baro.cmd.barprof.fit': '값 맞춤',
   'baro.opt.barprof.rail': '추세 띠 · 분석 표시',
   'baro.opt.barprof.ma': "이동 평균 층 수",
   'baro.opt.barlayer.view': "층 그림",

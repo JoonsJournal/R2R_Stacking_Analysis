@@ -4,6 +4,9 @@
 import type { CommandDef } from '../core/commands/types';
 
 export const BARPROF_COMMANDS: CommandDef[] = [
-  { id: 'barprof.full', term: 'baro.cmd.barprof.full', scope: 'window', needs: 'view', place: { menu: 'other', search: true },
+  { id: 'barprof.full', term: 'baro.cmd.barprof.full', scope: 'window', needs: 'view', place: { menu: 'other', search: true, tools: 40 }, icon: 'fit',
     when: (c) => (c.can?.('barprof.full') ? null : 'baro.off.noRange') },
+  // (S7-58 · NOTE_1201b §1: rc8's [값 맞춤] — off the body, on the tool row)
+  { id: 'barprof.fit', term: 'baro.cmd.barprof.fit', scope: 'window', needs: 'view', place: { menu: 'other', search: true, tools: 41 }, icon: 'zin',
+    when: (c) => (c.can?.('barprof.fit') ? null : 'baro.off.noRange') },
 ];
