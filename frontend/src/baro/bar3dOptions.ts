@@ -20,8 +20,14 @@ export const BAR3D_OPTIONS: OptionDef[] = [
   num('ma', 5, 201, 2, 31),
   { key: 'range', term: T('range'), scope: 'kind', type: 'pick', values: v('range', ['auto', 'fixed', 'all']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   // part 2 — rc8's Bar3D inside (through the window's host) · the parity the group's (the FP run chart's very option)
-  { key: 'preset', term: T('preset'), scope: 'kind', type: 'pick', values: v('preset', ['iso', 'front', 'side', 'top']), initial: 'iso', calc: false, onTarget: 'keep', place: { tools: 30, ribbon: true, menu: true } },
+  { key: 'preset', term: T('preset'), scope: 'kind', type: 'pick', toolsOne: true, values: v('preset', ['iso', 'front', 'side', 'top']), initial: 'iso', calc: false, onTarget: 'keep', place: { tools: 30, ribbon: true, menu: true } },
   fromFprun('parity'),
+  // 검토 S7-56b §1-1 (FEEDBACK_1201 B10 · B12 — rc8 에 있던 것): the component view (rc8's CompPicker — the 3D drawn from the layer
+  // components only · their trend or jitter) and the layer view (rc8's LayerControl — 전체 표시 + 강조 · 단면 · 범위). The window's.
+  { key: 'comp', term: T('comp'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { detail: true, menu: true },
+    choices: ['translation', 'scale', 'rotation', 'shear', 'residual'].map((id) => ({ id, term: `baro.opt.bar3d.comp.${id}` })) },
+  { key: 'part', term: T('part'), scope: 'window', type: 'pick', values: v('part', ['both', 'trend', 'jitter']), initial: 'both', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'section', term: T('section'), scope: 'window', type: 'pick', toolsOne: true, values: v('section', ['full', 'section', 'range']), initial: 'full', calc: false, onTarget: 'keep', place: { tools: 35, detail: true, menu: true } },
   { key: 'ghost', term: T('ghost'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
   { key: 'perspective', term: T('perspective'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'fpMode', term: T('fpMode'), scope: 'kind', type: 'pick', values: v('fpMode', ['front', 'all', 'none']), initial: 'front', calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },

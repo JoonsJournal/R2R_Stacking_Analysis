@@ -374,5 +374,13 @@
  "a-concl": {
   "viewBox": "0 0 24 24",
   "body": "<path d=\"M5 6.500h14M5 11h9M5 15.500h7\" opacity=\".5\"/><path d=\"M14 16.500l2.500 2.500 4.500-5\" class=\"a\"/>"
+ },
+ "rotl": {
+  "viewBox": "0 0 24 24",
+  "body": "<path d=\"M18 18a6 6 0 0 0-6-6H7\"/><path d=\"M10 9 7 12l3 3\"/><rect x=\"14\" y=\"4\" width=\"5\" height=\"5\" rx=\"1\"/>"
+ },
+ "rotr": {
+  "viewBox": "0 0 24 24",
+  "body": "<path d=\"M6 18a6 6 0 0 1 6-6h5\"/><path d=\"M14 9l3 3-3 3\"/><rect x=\"5\" y=\"4\" width=\"5\" height=\"5\" rx=\"1\"/>"
  }
 }

@@ -3,8 +3,8 @@ import icons from './icons.json';
 
 describe('icons.json (시안 3판)', () => {
   const list = Object.entries(icons) as [string, { viewBox: string; body: string }][];
-  it('has the 94 drawings, all on the 24 × 24 grid (7단계 차례 0 걸음 5: + 상면 겹침 · 층 상세 · FP 모두 · 결론 — windows that shared one)', () => {
-    expect(list.length).toBe(94);
+  it('has the 96 drawings, all on the 24 × 24 grid (7단계 차례 0 걸음 5: + 상면 겹침 · 층 상세 · FP 모두 · 결론 — windows that shared one)', () => {
+    expect(list.length).toBe(96); // (+ rotl · rotr — 3D 의 ⟲ ⟳, S7-56b §1-1)
     for (const [, v] of list) expect(v.viewBox).toBe('0 0 24 24');
   });
   it('no colour value inside a drawing (lines = currentColor, unit = --d)', () => {

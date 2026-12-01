@@ -81,6 +81,8 @@ export const ANALYSES: Record<string, Analysis> = {
   bar: { url: (q) => `/bar?${new URLSearchParams({ uid: barOf(q)!, ref: 'datum', mode: String(q.opt?.mode ?? 'all') })}` },
   fpseries: { url: (q) => `/bars/u/${enc(barOf(q)!)}/fp-series?value=${enc(String(q.opt?.value ?? 'rel'))}` },
   camsegs: { url: (q) => `/bars/u/${enc(barOf(q)!)}/segments?cams=true` },
+  // (검토 S7-56b §1-1 · B10: rc8's result bundle of a bar — the trend segments the 3D's component view splits by · rc8's api.results)
+  barresults: { url: (q) => `/bars/u/${enc(barOf(q)!)}/results` },
   // 6단계 형상 지수 (U-140 · 걸음 2): the bar's indices against its equipment x model's usual — app/barnorm
   barnorm: { url: (q) => `/bars/u/${enc(barOf(q)!)}/norm` },
   // 6단계 결론: the bar's one-line conclusion (the rule table — app/conclude.py)

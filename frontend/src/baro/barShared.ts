@@ -49,7 +49,7 @@ const WIN_FIRST: Record<WinKey, () => unknown> = { // (rc8's first values — st
   ghost: () => initialSetting('ghost') === '1',
 };
 const winDefault = (k: WinKey): unknown => WIN_FIRST[k]();
-export type WinOpts = { get: (k: WinKey) => unknown; set: (k: WinKey, v: unknown) => void } | null;
+export type WinOpts = { get: (k: WinKey | 'section') => unknown; set: (k: WinKey, v: unknown) => void } | null; // ('section' — the 3D's 층 보기 option, read for sectionMode: S7-56b B12)
 
 export const groupLiveKey = (k: keyof typeof GROUP_LIVE): string => GROUP_LIVE[k];
 const isLive = (k: string): k is keyof typeof GROUP_LIVE => k in GROUP_LIVE;
@@ -99,7 +99,7 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
   const host = useMemo<BarHost>(() => ({
     get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : key === 'hoverLayer' ? (hoverNow() as never)
       : key === 'layerRange' ? (((cur.current.view.get('layerRange') as [number, number] | null | undefined) ?? FULL_RANGE) as never)
-      : key === 'sectionMode' ? ((cur.current.view.get('layerRange') ? 'range' : 'full') as never)
+      : key === 'sectionMode' ? ((opts?.get('section') === 'section' ? 'section' : opts?.get('section') === 'range' || cur.current.view.get('layerRange') ? 'range' : 'full') as never) // (S7-56b B12: the 3D's 층 보기 — 단면 · 범위 its option; a range of the group still draws as 범위)
       : isLive(key) ? ((cur.current.view.get(GROUP_LIVE[key]) ?? null) as never)
       : isWin(key) ? ((key === 'preset' ? presetOf((opts?.get('preset') as string | undefined) ?? 'iso') : opts?.get(key) ?? winDefault(key)) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
     set, dataset, sub,

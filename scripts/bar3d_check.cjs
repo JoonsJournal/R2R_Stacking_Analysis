@@ -90,7 +90,7 @@ const BASE = process.argv[2];
       await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
       await p.waitForFunction(() => Number(document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-layers') ?? 0) > 0, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1500);
-      const kept = { face: await p.locator(`${W} [data-cmd="opt.bar3d.preset.side"]`).first().getAttribute('aria-pressed'), p: await body.getAttribute('data-parity') };
+      const kept = { face: String((await p.locator(`${W} [data-cmd^="opt.bar3d.preset"]`).first().textContent({ timeout: 5000 }).catch(() => '')) ?? '').includes('옆') ? 'true' : 'false', p: await body.getAttribute('data-parity') }; // (S7-56b: the view is one button with its list now — its words say the chosen view)
       check(`kept by the frame — after a reload: 옆 pressed (${kept.face}) · parity ${kept.p}`, kept.face === 'true' && kept.p === 'odd', kept); // (not null = null — review of my own weak door)
       await pick('parity', 'all').catch(() => {}); await pick('preset', 'iso').catch(() => {}); await p.waitForTimeout(800);
     }
