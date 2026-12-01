@@ -110,7 +110,7 @@ export function frameCommands(d: Deps): Command[] {
       label: (c) => t('core.menu.sideBySide', { name: t(k.term), n: d.split?.(k, subject(c))?.length ?? 0 }),
       when: (c) => { const p = d.split?.(k, subject(c)); return !p ? 'core.off.later' : p.length < 2 ? 'core.off.notMixed' : null; },
       run: (c) => { const p = d.split?.(k, subject(c)); if (p && p.length >= 2) d.openSide?.(k, p.slice(0, SHOWN.four)); }, // (§4a ⑥: five or more — the first four)
-      menuWhenOn: true, place: { menu: 'open', search: true } })),
+      place: { search: true } })), // (not in the quick menu: open.<kind> splits a mixed pick itself (gate side — S7-57d), and three of these made the menu 13 lines; the refusal's [나란히 열기] and search keep it)
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"
     { id: 'open.default', term: first.term, scope: 'app', label: (c) => t('core.menu.openIn', { name: t(firstFor(c).term) }), hint: 'core.key.enter',
