@@ -36,7 +36,7 @@ const BASE = process.argv[2];
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
-    await row(3, 0).click(); await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');
+    await row(3, 0).click(); await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]'); await p.click('.core-ribbon [data-cmd="open.rollsum"]');
     const body = p.getByTestId('matrix-body');
     await body.getByTestId('mx-main').waitFor({ timeout: 30000 }); await p.getByTestId('cards-body-sum').getByTestId('sum-ng').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);

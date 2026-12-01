@@ -1,16 +1,40 @@
 // rc5 #1 창과 탭 (S9a §2 · 검토 S7-63): this frame's windows — the tab row, the arranged ones — and the acts on them
 // (open · the same analysis again · close with [되돌리기] · arrange). Replaces the 작업판 (core/ws/board — gone).
-import { forgetScroll } from '../frame';
+import { cellsOf, forgetScroll } from '../frame';
 import { newId } from '../platform';
 import { t } from '../terms';
-import { allOf, arrange, arrangedOf, arrOf, closeOthers, closeWindows, front, frontOf, minsOf, openWindow, pickTab, shownTab, tabsOf, unarrange, type Arr } from '../ws/place';
+import { allOf, ARR_MAX, arrange, arrangedOf, arrOf, closeOthers, closeWindows, floatsOf, front, frontOf, minimize, minsOf, openWindow, pickTab, raise, reorder, restore, setCuts, setRect, shownTab, tabsOf, toFloat, toTab, unarrange, type Arr, type Rect } from '../ws/place';
 import { K, type Change } from '../ws/model';
 import { view, type Workspace } from '../ws/view';
 import { GROUP } from './selection';
 import type { World } from './world';
 
-export function usePlaces(W: World) {
-  const tabs = tabsOf(W.w, W.host), shown = shownTab(W.w, W.host), arranged = arrangedOf(W.w, W.host), arr = arrOf(W.w, W.host), mins = minsOf(W.w, W.host);
+/** How many windows the main area holds arranged `how` (S9a §2-11): the most n whose cells are not under the kinds' smallest
+ *  bodies — the windows in the frame's order (`mins` theirs). (The head and the tool row are not counted: a body a little
+ *  under its smallest scrolls — what 2 × 2 did in rc4.) */
+export function roomFor(how: Arr['how'], size: { w: number; h: number }, mins: ({ w: number; h: number } | undefined)[]): number {
+  let n = 0;
+  for (let k = 1; k <= Math.min(ARR_MAX, mins.length); k++) {
+    const c = cellsOf(how, k), cw = size.w / c.cols - 8, ch = size.h / c.rows - 8;
+    let nw = 240, nh = 160;
+    for (const x of mins.slice(0, k)) { nw = Math.max(nw, x?.w ?? 0); nh = Math.max(nh, x?.h ?? 0); }
+    if (cw >= nw && ch >= nh) n = k; else break;
+  }
+  return Math.max(1, n);
+}
+
+export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: number } | undefined) {
+  const tabs = tabsOf(W.w, W.host), shown = shownTab(W.w, W.host), arranged = arrangedOf(W.w, W.host), arr = arrOf(W.w, W.host), mins = minsOf(W.w, W.host), floats = floatsOf(W.w, W.host);
+  /** The window in use is always a drawn one (S9a §2 — the detail pane's kind tab is the body's portal): after an act that
+   *  hid it, the one now shown takes it. */
+  const keepFocus = () => {
+    const w = view(W.ws.model), f = W.focused, at = f ? w.windows[f]?.place : null;
+    const seen = at && (at.at === 'float' || (at.at === 'tab' && shownTab(w, W.host) === f && !arrangedOf(w, W.host).length));
+    if (seen) return;
+    const to = arrangedOf(w, W.host)[0] ?? shownTab(w, W.host) ?? floatsOf(w, W.host).slice(-1)[0] ?? null;
+    if (to && to !== f) W.sync.focus(to);
+  };
+  const on = (c: Change[]) => { if (c.length) { W.act(c); keepFocus(); } };
   /** An act that can be taken back once (S9a §2 — the four that lose something): the keys' values before it are written
    *  again by [되돌리기] on the said line (this frame's memory only — gone with the line). */
   const undoable = (changes: Change[], text: string) => {
@@ -20,7 +44,21 @@ export function usePlaces(W: World) {
     W.setSay({ text, undo: () => { W.act(before); W.setSay(undefined); } });
   };
   return {
-    tabs, shown, arranged, arr, mins,
+    tabs, shown, arranged, arr, mins, floats,
+    /** A floating window's first place (no rect kept yet): staggered — the frame keeps it inside the main area. */
+    defaultRect: (k: number): Rect => ({ x: 48 + 28 * (k % 8), y: 32 + 28 * (k % 8), w: 960, h: 600 }),
+    float: (win: string, at?: { x: number; y: number }) => {
+      const w = view(W.ws.model), was = w.windows[win]?.place?.rect;
+      const rect = at ? { x: Math.round(at.x), y: Math.round(at.y), w: was?.w ?? 960, h: was?.h ?? 600 } : was ?? { x: 48 + 28 * (floatsOf(w, W.host).length % 8), y: 32 + 28 * (floatsOf(w, W.host).length % 8), w: 960, h: 600 };
+      on(toFloat(w, { host: W.host, win, rect })); W.sync.focus(win);
+    },
+    toTab: (win: string) => { on(toTab(view(W.ws.model), { host: W.host, win })); W.sync.focus(win); },
+    minimize: (win: string) => on(minimize(view(W.ws.model), { host: W.host, win })),
+    restore: (win: string) => { on(restore(view(W.ws.model), { host: W.host, win })); W.sync.focus(win); },
+    raise: (win: string) => { const c = raise(view(W.ws.model), { host: W.host, win }); if (c.length) W.act(c); },
+    setRect: (win: string, rect: Rect) => on(setRect(view(W.ws.model), { host: W.host, win, rect })),
+    move: (win: string, before: string | null) => on(reorder(view(W.ws.model), { host: W.host, win, before })),
+    cuts: (c: { cols?: number[]; rows?: number[] }) => on(setCuts(view(W.ws.model), { host: W.host, ...c })),
     /** Open a window of a kind; `seed` — its first options (carried from the window it is opened from); `at` — the group's
      *  view values it opens on (S7-57b #6); `fresh` — a new window even when one of the kind is open (새 창으로 열기). */
     open: (kind: string, seed?: (w: Workspace, win: string) => Change[], at?: Record<string, unknown>, fresh?: boolean) => {
@@ -49,7 +87,10 @@ export function usePlaces(W: World) {
     arrange: (how: Arr['how'] | 'none', max?: number) => {
       const w = view(W.ws.model);
       if (how === 'none') { const n = arrangedOf(w, W.host).length; undoable(unarrange(w, { host: W.host }), t('core.say.unarranged', { n })); return; }
-      const r = arrange(w, { host: W.host, how, max, first: W.focused });
+      const main = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('main.core-main') : null;
+      const cand = allOf(w, W.host).filter((id) => { const a = w.windows[id].place?.at; return a === 'tab' || a === 'float'; });
+      const room = max ?? (main && kindMin ? roomFor(how, { w: main.clientWidth, h: main.clientHeight }, cand.map((id) => kindMin(w.windows[id].kind))) : undefined);
+      const r = arrange(w, { host: W.host, how, max: room, first: W.focused });
       const all = allOf(w, W.host).filter((id) => { const a = w.windows[id].place?.at; return a === 'tab' || a === 'float'; }).length;
       if (arrOf(w, W.host)?.how === how && arrangedOf(w, W.host).length === all) return; // (the same arrangement of them all — nothing to do)
       undoable(r.changes, r.left ? t('core.say.arrangeLeft', { n: all, a: all - r.left, b: r.left }) : t('core.say.arranged', { how: t(`core.cmd.arrange.${how}`), n: all }));

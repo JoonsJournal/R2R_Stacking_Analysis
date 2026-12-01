@@ -23,7 +23,7 @@ test('2판: the roll matrix — model · the index for the group · a cell · a 
   }
   await row(page, 3, 'P1').click(); // (the model)
   await page.locator('.core-ribbon-tabs [data-tab="tab.home"]').click();
-  await page.locator('[data-cmd="layout.two"]').click();
+  await page.locator('[data-cmd="arrange.side"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
   for (const id of ['rollmatrix', 'rollsum']) await page.locator(`.core-ribbon [data-cmd="open.${id}"]`).click();
   const mx = page.getByTestId('matrix-body'), sum = page.getByTestId('cards-body-sum');

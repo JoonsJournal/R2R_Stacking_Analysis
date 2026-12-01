@@ -28,7 +28,7 @@ const BASE = process.argv[2];
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).click(); await p.waitForTimeout(400);
     await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); await p.waitForTimeout(200);
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').click();
     const live = (pg) => pg.waitForFunction(() => { const e = document.querySelector('[data-testid=bar3d-body]'); const c = e?.querySelector('canvas'); return !!c && c.width > 10 && Number(e.getAttribute('data-layers') ?? 0) > 0; }, null, { timeout: 60000 });
     await live(p); await p.waitForTimeout(1200);
@@ -41,7 +41,7 @@ const BASE = process.argv[2];
     const hb = await w3.locator('[data-testid=bar3d-body]').first().boundingBox();
     await p.mouse.move(hb.x + 8, hb.y + hb.height - 8); await p.waitForTimeout(300);
     await p.mouse.click(hb.x + 8, hb.y + hb.height - 8, { button: 'right' }); await p.waitForTimeout(500);
-    const line = await menuLine(p, 'win.toTab'); // (걸음 2-5 ②: under '창' when the menu is over twelve)
+    const line = await menuLine(p, 'win.toBrowserTab'); // (걸음 2-5 ②: under '창' when the menu is over twelve)
     check(`the 3D window's quick menu has '새 탭으로 보내기' (${await line.count()})`, (await line.count()) === 1, await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd'))));
     const [t2] = await Promise.all([ctx.waitForEvent('page'), line.first().click()]);
     await t2.waitForLoadState('domcontentloaded');

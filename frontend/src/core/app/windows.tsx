@@ -4,12 +4,12 @@
 // frame says it once in the window in use (UI_06 Q1 · S4-8).
 import { pickInOwnSet, setOfWindow } from './selection';
 import { stateOf } from './winState';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDetailSlot } from './detailSlots';
 import type { Button } from '../frame/parts';
 import type { BodyProps, DetailParts, MenuAt, WinReport } from '../windows/kind';
-import { Icon, Main, SayLine, TabStrip, tipAt, WindowBox, type TabLine, type WinState } from '../frame';
+import { FloatBox, Icon, Main, MinStrip, SayLine, TabStrip, tipAt, WindowBox, type TabLine, type WinState } from '../frame';
 import { resolve, type Resolved, type TargetRef } from '../targets';
 import { t } from '../terms';
 import { allOf, pinWindow } from '../ws/place';
@@ -38,8 +38,9 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   //  then — must resolve them again; nothing else draws the board then. One draw a frame for a burst of reads.)
   const [, treeTick] = useState(0);
   useEffect(() => { let f = 0; const off = def.tree.subscribe(() => { if (!f) f = requestAnimationFrame(() => { f = 0; treeTick((n) => n + 1); }); }); return () => { off(); if (f) cancelAnimationFrame(f); }; }, [def.tree]);
-  const drawn = P.arranged.length ? P.arranged : P.shown ? [P.shown] : []; // (the windows whose bodies are up — S9a §5)
-  const anyWindow = drawn.length > 0;
+  const drawn = P.arranged.length ? P.arranged : P.shown ? [P.shown] : []; // (the windows whose bodies are up — S9a §5 — and the floating ones)
+  const anyWindow = drawn.length + P.floats.length > 0;
+  const mainRef = useRef<HTMLElement>(null);
   const noPick = !S.members.length;
   const order = allOf(W.w, W.host);
   // F2 ④: a window bound to its own set beside others of its group — "견줌 i / k" in its head (the frame's order)
@@ -49,30 +50,14 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
     const all = order.filter((x) => W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow' && W.w.sets[W.w.windows[x]!.binding!.set]?.origin.how !== 'pin'); // (📌 is not 견줌)
     return all.length > 1 ? t('core.win.side', { i: all.indexOf(id) + 1, k: all.length }) : null;
   };
-  const speaker = noPick && anyWindow ? (drawn.find((x) => x === W.focused) ?? drawn[0]) : null;
+  const speaker = noPick && anyWindow ? ([...drawn, ...P.floats].find((x) => x === W.focused) ?? drawn[0] ?? P.floats[0]) : null;
   /** The head's target: what the window draws, named by the app (S4-12). */
   const targetOf = (r: Resolved | null): string => {
     const units = r?.units.map((u) => u.ref) ?? [];
     const from = r?.units.flatMap((u) => u.from).filter((f) => !units.some((x) => x.kind === f.kind && x.id === f.id && x.root === f.root)) ?? [];
     return units.length ? def.targetName?.(units, from) ?? t('core.explorer.picked', { n: units.length }) : '';
   };
-  const line = (id: string): TabLine => {
-    const x = W.w.windows[id], k = x ? def.kinds.get(x.kind) : undefined;
-    return { id, kind: x?.kind ?? '', icon: k?.icon ?? 'info', name: k ? t(k.term) : x?.kind ?? id, at: x?.place?.at ?? 'tab' };
-  };
-  return (
-    <div className="core-board-wrap" data-area="board">
-      <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu} />
-      <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} over={<>
-        <SayLine say={W.say} done={() => W.setSay(undefined)} />
-        {!anyWindow && (
-          <div className="core-board-say" data-testid="board-say">
-            <Icon name="s-info" size={20} /><span className="t-body">{t('core.board.noWindow')}</span>
-            {onStart && <button type="button" className="core-link t-body" onClick={onStart} data-cmd="board.start">{t('core.start.name')}</button>}
-          </div>
-        )}
-      </>}>
-        {drawn.map((id) => {
+  const box = (id: string, headDown?: (e: React.PointerEvent) => void) => {
           const win = W.w.windows[id];
           const kind = win ? def.kinds.get(win.kind) : undefined;
           if (!win || !kind) return <section key={`gone-${id}`} className="core-win core-win-empty" aria-hidden="true" />;
@@ -84,7 +69,8 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
               { name: (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }, side: kind.takes.mixed === 'refuse' && kind.takes.same?.length ? offerOf?.({ cmd: `side.${kind.id}`, term: r?.state.k === 'mixed' && r.state.groups.length > 4 ? 'core.state.sideFour' : 'core.state.sideOpen' }) ?? null : null });
           return (
-            <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
+            <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} headDown={headDown}
+              onMin={() => P.minimize(id)} onFloat={() => P.float(id)} onTab={() => P.toTab(id)} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
               line={r && !empty ? reports[id]?.line ?? undefined : undefined}
               lineClear={r && !empty && reports[id]?.lineClear ? { tip: t(reports[id]!.lineClear!.term), run: () => { runHandler(id, reports[id]!.lineClear!.cmd); } } : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
@@ -106,8 +92,32 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                 say={(text) => W.setSay({ text })} />}
             </WindowBox>
           );
-        })}
+        };
+  const line = (id: string): TabLine => {
+    const x = W.w.windows[id], k = x ? def.kinds.get(x.kind) : undefined;
+    return { id, kind: x?.kind ?? '', icon: k?.icon ?? 'info', name: k ? t(k.term) : x?.kind ?? id, at: x?.place?.at ?? 'tab' };
+  };
+  return (
+    <div className="core-board-wrap" data-area="board">
+      <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu}
+        onMove={(id, before) => P.move(id, before)} onFloatAt={(id, x, y) => { const m = mainRef.current?.getBoundingClientRect(); P.float(id, m ? { x: x - m.left - 40, y: y - m.top - 12 } : undefined); }} />
+      <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} mainRef={mainRef} onCuts={P.cuts}
+        floats={P.floats.map((id, k) => { const pl = W.w.windows[id]?.place; const kd = def.kinds.get(W.w.windows[id]?.kind ?? ''); return pl ? (
+          <FloatBox key={id} id={id} z={k + 1} main={mainRef} min={kd?.min} rect={pl.rect ?? P.defaultRect(k)} onRect={(r) => P.setRect(id, r)} onRaise={() => { P.raise(id); if (W.focused !== id) W.sync.focus(id); }}>
+            {(down) => box(id, down)}
+          </FloatBox>) : null; })}
+        over={<>
+        <SayLine say={W.say} done={() => W.setSay(undefined)} />
+        {!anyWindow && (
+          <div className="core-board-say" data-testid="board-say">
+            <Icon name="s-info" size={20} /><span className="t-body">{t('core.board.noWindow')}</span>
+            {onStart && <button type="button" className="core-link t-body" onClick={onStart} data-cmd="board.start">{t('core.start.name')}</button>}
+          </div>
+        )}
+      </>}>
+        {drawn.map((id) => box(id))}
       </Main>
+      <MinStrip mins={P.mins.map(line)} onRestore={P.restore} onClose={P.close} onMenu={onTabMenu} />
       {cover}
     </div>
   );

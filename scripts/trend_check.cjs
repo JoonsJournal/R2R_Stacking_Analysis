@@ -28,7 +28,7 @@ const BASE = process.argv[2];
     check(`step 4: one 롤 경향 in 롤 분석 › 층 흐름 (${ones.join(' | ')}) — the old-frame rows gone`, ones.every((x) => x === 'open.rolltrend'), ones);
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(300); await p.locator('[role=treeitem][aria-level="3"]').first().click();
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rolltrend"]');
     const body = p.getByTestId('trend-body'), win = p.locator('.core-win', { has: body });
     const head = async () => ((await win.locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();

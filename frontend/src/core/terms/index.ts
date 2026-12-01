@@ -249,6 +249,8 @@ registerTerms({
   'core.say.arranged': '창 {n}개를 배열 — {how}', 'core.say.arrangeLeft': '창 {n}개 — {a}개를 배열 · {b}개는 탭에', 'core.say.unarranged': '모두 탭으로 — 창 {n}개',
   'core.say.closed': '창을 닫았습니다', 'core.say.closedN': '창 {n}개를 닫았습니다',
   'core.cmd.winCloseOthers': '다른 창 모두 닫기', 'core.cmd.winClone': '새 창으로 복제',
+  'core.cmd.winMin': '내리기', 'core.cmd.winFloat': '떠 있는 창으로', 'core.cmd.winTab': '탭으로', 'core.mins': '내린 창', 'core.cmd.winRestore': '올리기',
+  'core.arr.cut': '칸의 경계', 'core.arr.cutTip': '끌어 넓이를 바꿈 — 두 번 누르면 고르게',
   'core.say.boardsToTabs': '작업판 {b}개의 창 {n}개를 탭으로 옮겼습니다 — 작업판의 이름은 쓰지 않습니다',
   'core.board.empty': '탐색기에서 선택하면 그립니다',
   'core.board.noWindow': '열린 창이 없습니다 — 리본 › 홈 › 창에서 엽니다',

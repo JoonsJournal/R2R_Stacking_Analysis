@@ -20,7 +20,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
     for (let i = 0; i < 2; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); }
     const bodies = p.locator('[data-testid=fprun-body]');
     for (let i = 0; i < 2; i++) await bodies.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });

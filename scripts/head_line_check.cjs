@@ -27,7 +27,7 @@ const KINDS = ['fprun', 'rollsum', 'rollmatrix', 'rolltrend'];
     for (const id of [one.equip, other.equip]) await p.locator(`[data-testid=slice-list-eq] [data-item="${id}"] input`).check();
     await p.keyboard.press('Enter'); await p.waitForTimeout(500);
     await p.locator('[role=treeitem][aria-level="2"]', { hasText: one.equip }).first().click(); await p.waitForTimeout(400);
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.waitForTimeout(200);
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
     for (const k of KINDS) { await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().click(); await p.waitForTimeout(1500); }
     await p.waitForTimeout(2500);

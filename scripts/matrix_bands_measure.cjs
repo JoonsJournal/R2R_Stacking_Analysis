@@ -20,7 +20,7 @@ const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min
     return p;
   };
   const open = async (p) => {
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.one"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.none"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     const t0 = Date.now(); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
     await p.getByTestId('mx-band').first().waitFor({ timeout: 60000 });
@@ -76,7 +76,7 @@ const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min
     const p = await page();
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(300); await p.locator('[role=treeitem][aria-level="3"]').first().click();
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.one"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.none"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
     const body = p.getByTestId('matrix-body'); await body.getByTestId('mx-main').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     const g = await body.getByTestId('mx-main').boundingBox(), ms2 = [];

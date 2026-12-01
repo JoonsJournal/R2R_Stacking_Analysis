@@ -33,7 +33,7 @@ const RULE = { hover: AXIS.filter((k) => WRITERS.includes(k)), sel: WRITERS, ran
       await p.locator(`.core-ribbon [data-cmd="open.${obs}"]`).first().click(); await p.waitForTimeout(1500);
       await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
       await p.locator(`.core-ribbon [data-cmd="open.${w}"]`).first().click(); await p.waitForTimeout(1500);
-      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.locator('[data-cmd="layout.two"]').first().click().catch(() => {}); await p.waitForTimeout(3000);
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.locator('[data-cmd="arrange.side"]').first().click().catch(() => {}); await p.waitForTimeout(3000);
       const ob = p.locator(`[data-testid=${obs}-body]`).first();
       const wsec = p.locator('section.core-win').filter({ has: p.locator(`[data-testid=${w === 'fpchart' ? 'fpchart' : w}-body], [data-testid=${w}-body]`) }).first();
       if (!(await ob.count()) || !(await wsec.count())) { row.note = `windows: observer ${await ob.count()} · writer ${await wsec.count()}`; rows.push(row); continue; }

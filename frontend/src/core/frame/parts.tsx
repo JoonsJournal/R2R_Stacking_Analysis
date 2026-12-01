@@ -266,6 +266,9 @@ export function WindowBox(p: {
   min?: { w: number; h: number };
   /** rc5 #1 (S9a §6-3): the window's id · its kind · where it is (marks for the checks: data-win · data-kind · data-at · data-arr). */
   id?: string; kind?: string; at?: 'tab' | 'float'; arr?: boolean;
+  /** rc5 #1 (S9a §2 · 3 · 4 · 5): ▁ minimize · ❐ float (a tab) · ☐ back to a tab (a floating one); a double click on the head
+   *  does ❐ / ☐ too. `headDown`: a press on the head (not on a button) — a floating window moves with it. */
+  onMin?: () => void; onFloat?: () => void; onTab?: () => void; headDown?: (e: React.PointerEvent) => void;
   /** 걸음 3-3: the line under the head — the app's parts in their order (none: no line). */ under?: HeadPart[];
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
@@ -276,7 +279,8 @@ export function WindowBox(p: {
   useScrollKept(p.id, bodyEl);
   return (
     <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-kind={p.kind} data-at={p.at} data-arr={p.arr ? 1 : undefined}>
-      <div className="core-win-head" data-area="win-head">
+      <div className="core-win-head" data-area="win-head" onPointerDown={(e) => { if (p.headDown && e.button === 0 && !(e.target as HTMLElement).closest('button, input, select, a')) p.headDown(e); }}
+        onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button, input, select, a')) return; if (p.at === 'float') p.onTab?.(); else p.onFloat?.(); }} style={p.headDown ? { cursor: 'move' } : undefined}>
         <Icon name={p.icon} size={20} />
         <span className={`${p.active ? 't-value' : 't-label'} core-win-name`}>{p.name}</span>
         {/* review S3-40: when the head is narrow the conclusion gives way first, then the count, the target last — cut
@@ -289,6 +293,9 @@ export function WindowBox(p: {
         {p.line && p.lineClear && <button type="button" className="core-tbtn" data-cmd="win.lineClear" aria-label={p.lineClear.tip} {...tip({ name: p.lineClear.tip })} onMouseDown={(e) => e.stopPropagation()} onClick={p.lineClear.run}><Icon name="x" size={16} /></button>}
         {p.onHelp && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.help') })} aria-label={t('core.cmd.help')} onClick={p.onHelp} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.help"><Icon name="help" size={16} /></button>}
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.more'), off: p.moreOff })} aria-label={t('core.cmd.more')} {...offProps(!!p.moreOff)} data-cmd="win.more"><Icon name="more" size={16} /></button>
+        {p.onMin && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.winMin') })} aria-label={t('core.cmd.winMin')} onMouseDown={(e) => e.stopPropagation()} onClick={p.onMin} data-cmd="win.min"><span className="core-glyph" aria-hidden="true">▁</span></button>}
+        {p.at === 'float' && p.onTab && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.winTab') })} aria-label={t('core.cmd.winTab')} onMouseDown={(e) => e.stopPropagation()} onClick={p.onTab} data-cmd="win.tab"><span className="core-glyph" aria-hidden="true">☐</span></button>}
+        {p.at !== 'float' && p.onFloat && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.winFloat') })} aria-label={t('core.cmd.winFloat')} onMouseDown={(e) => e.stopPropagation()} onClick={p.onFloat} data-cmd="win.float"><span className="core-glyph" aria-hidden="true">❐</span></button>}
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close'), off: p.onClose ? undefined : t('core.off.noClose') })} aria-label={t('core.cmd.close')}
           {...offProps(!p.onClose, p.onClose)} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.close"><Icon name="x" size={16} /></button>
       </div>

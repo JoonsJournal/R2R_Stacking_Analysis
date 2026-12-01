@@ -339,3 +339,25 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-tabs-at { color: var(--text-3); margin-left: 8px; }
 .core-main { position: relative; }
 .core-frame.present .core-tabs { zoom: 1.15; }
+.core-wtab-drag { opacity: 0.55; }
+.core-wtab-before { box-shadow: inset 2px 0 0 var(--accent); }
+.core-wtab-end { width: 2px; align-self: stretch; background: var(--accent); flex: none; }
+.core-glyph { display: inline-block; width: 16px; text-align: center; font-size: 13px; line-height: 16px; }
+/* floating windows (S9a §3-1): over the main area, kept inside it; edges and corners size them */
+.core-float { position: absolute; display: flex; min-width: 0; min-height: 0; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); border-radius: 6px; }
+.core-float > .core-win { flex: 1; min-width: 0; min-height: 0; }
+.core-float-moving { user-select: none; opacity: 0.92; }
+.core-float-edge { position: absolute; z-index: 2; }
+.core-float-n, .core-float-s { left: 8px; right: 8px; height: 6px; cursor: ns-resize; }
+.core-float-n { top: -3px; } .core-float-s { bottom: -3px; }
+.core-float-e, .core-float-w { top: 8px; bottom: 8px; width: 6px; cursor: ew-resize; }
+.core-float-e { right: -3px; } .core-float-w { left: -3px; }
+.core-float-ne, .core-float-nw, .core-float-se, .core-float-sw { width: 12px; height: 12px; }
+.core-float-ne { top: -4px; right: -4px; cursor: nesw-resize; } .core-float-sw { bottom: -4px; left: -4px; cursor: nesw-resize; }
+.core-float-nw { top: -4px; left: -4px; cursor: nwse-resize; } .core-float-se { bottom: -4px; right: -4px; cursor: nwse-resize; }
+/* the minimized row — only when one is there */
+.core-mins { display: flex; gap: 4px; padding: 4px 8px; background: var(--surface-0); border-top: 1px solid var(--stroke-1); flex: none; overflow-x: auto; }
+.core-min { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--stroke-1); border-radius: 4px; padding: 0 2px 0 0; background: var(--surface-1); flex: none; }
+.core-min-name { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-1); padding: 2px 6px; cursor: pointer; max-width: 200px; }
+.core-min-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.core-min-name:hover { background: var(--fill-hover); }

@@ -83,11 +83,11 @@ const [BASE, SHOTS] = process.argv.slice(2);
     await p.waitForTimeout(1500);
     const n1 = asked.length;
     const lay = async (id) => { await p.click(`[data-cmd="${id}"]`); await p.waitForTimeout(1500); return widths(); };
-    const w2 = await lay('layout.two');
+    const w2 = await lay('arrange.side');
     if (SHOTS) { await p.mouse.move(960, 10); await shot(p, { path: `${SHOTS}/S4_35_d1920_lr.png` }); }
-    const w4 = await lay('layout.four');
+    const w4 = await lay('arrange.tile');
     if (SHOTS) { await p.mouse.move(960, 10); await shot(p, { path: `${SHOTS}/S4_35_d1920_22.png` }); }
-    const w2b = await lay('layout.two');
+    const w2b = await lay('arrange.side');
     await p.click('[data-cmd="explorer.close"]'); await p.waitForTimeout(1500);
     const wx = await widths();
     check(`S4-35: it follows the window — 좌우 ${JSON.stringify(w2)} · 2 × 2 ${JSON.stringify(w4)} · the explorer closed ${JSON.stringify(wx)}`,

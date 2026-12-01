@@ -23,7 +23,7 @@ test('2판: ③ cards — model · two rolls · 롤 비교 apart · the index fo
   }
   await row(page, 3, 'P1').click(); // (the model)
   await page.locator('.core-ribbon-tabs [data-tab="tab.home"]').click();
-  await page.locator('[data-cmd="layout.four"]').click();
+  await page.locator('[data-cmd="arrange.tile"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
   for (const id of ['rollsum', 'rollcmp', 'rollstats']) await page.locator(`.core-ribbon [data-cmd="open.${id}"]`).click();
   const sum = page.getByTestId('cards-body-sum'), cmp = page.getByTestId('cards-body-cmp'), st = page.getByTestId('cards-body-stats');

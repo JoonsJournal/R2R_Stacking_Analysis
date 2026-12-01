@@ -23,7 +23,7 @@ const BASE = process.argv[2];
     check(`steps 1 ~ 4: the 롤 분석 tab has one 풀링 추세 (${named.map(([c]) => c).join(' · ')}) — the old-frame row gone`, named.length === 1 && named[0][0] === 'open.rollpooled', named);
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(300); await p.locator('[role=treeitem][aria-level="3"]').first().click();
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     await p.click('.core-ribbon [data-cmd="open.rollpooled"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
     const body = p.getByTestId('pooled-body'), win = p.locator('.core-win', { has: body });

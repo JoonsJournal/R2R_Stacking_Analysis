@@ -76,13 +76,13 @@ function ordAfter(w: W, row: string[], after: string | null, host: string): { or
 export type Opened = { changes: Change[]; win: string; arranged?: boolean };
 
 /**
- * Open a window of `kind` in `host`: a tab right of the tab in use (shown), or — the frame arranged — a cell of the
- * arrangement while it has room (else a tab). The window follows `group` and its binding.
+ * Open a window of `kind` in `host`: a tab right of the tab in use (shown), or — the frame arranged (even with none in it
+ * yet) — a cell of the arrangement while it has room (else a tab). The window follows `group` and its binding.
  */
 export function openWindow(w: W, o: { host: string; kind: string; group: string; binding?: Binding; win: string }): Opened {
   const head = { kind: o.kind, group: o.group, binding: o.binding ?? { set: 'follow', pick: 'all' } };
   const arr = arrangedOf(w, o.host);
-  if (arrOf(w, o.host) && arr.length && arr.length < ARR_MAX) {
+  if (arrOf(w, o.host) && arr.length < ARR_MAX) { // (an arrangement chosen before any window: the windows opened take its cells)
     return { changes: [{ key: K.win(o.win), value: head }, put(o.win, { host: o.host, at: 'float', arr: true, ord: topOrd(w, o.host) + 1 })], win: o.win, arranged: true };
   }
   const tabs = tabsOf(w, o.host);

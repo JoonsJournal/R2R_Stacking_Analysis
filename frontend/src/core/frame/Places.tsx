@@ -10,9 +10,34 @@ import { useOnTop } from './onTop';
 
 export type TabLine = { id: string; kind: string; icon: string; name: string; target?: string; at: 'tab' | 'float' | 'min' | 'out' };
 
-export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
-  /** the tab's own menu (a right click · Shift + F10 on it) */ onMenu?: (id: string, x: number, y: number) => void }) {
+export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
+  /** the tab's own menu (a right click · Shift + F10 on it) */ onMenu?: (id: string, x: number, y: number) => void;
+  /** a tab dragged along the row and let go: before `before` (null: the end) */ onMove?: (id: string, before: string | null) => void;
+  /** a tab dragged down into the main area and let go there (client x · y): it floats there */ onFloatAt?: (id: string, x: number, y: number) => void }) {
   const row = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ id: string; before: string | null; down: boolean } | null>(null); // (while dragging: drawn here only — one act when let go)
+  const dragRef = useRef(drag); dragRef.current = drag;
+  useOnTop(!!drag, () => setDrag(null)); // (Esc while dragging: nothing happens — S9a §3-2)
+  const startDrag = (e: React.PointerEvent, id: string) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+    const x0 = e.clientX, y0 = e.clientY; let on = false;
+    const rowBox = row.current?.getBoundingClientRect();
+    const move = (ev: PointerEvent) => {
+      if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 5) on = true;
+      if (!on) return;
+      const down = !!rowBox && ev.clientY > rowBox.bottom + 24;
+      const others = [...(row.current?.querySelectorAll<HTMLElement>('[data-tab-win]') ?? [])].filter((x) => x.getAttribute('data-tab-win') !== id);
+      const at = others.find((x) => { const b = x.getBoundingClientRect(); return ev.clientX < b.left + b.width / 2; });
+      setDrag({ id, before: at?.getAttribute('data-tab-win') ?? null, down });
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+      const d = dragRef.current; setDrag(null);
+      if (!on || !d) return;
+      if (d.down) onFloatAt?.(id, ev.clientX, ev.clientY); else onMove?.(id, d.before);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
   const [over, setOver] = useState(false); // (the row is wider than its place: ◂ ▸ show)
   const [list, setList] = useState(false);
   useOnTop(list, () => setList(false));
@@ -31,8 +56,8 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu }: { tabs: 
       {over && <button type="button" className="core-tbtn" aria-label={t('core.tabs.left')} {...tip({ name: t('core.tabs.left') })} onClick={() => by(-1)} data-cmd="tabs.left"><span aria-hidden="true">◂</span></button>}
       <div ref={row} className="core-tabs-row" role="tablist" aria-label={t('core.tabs')} onWheel={(e) => { if (row.current && e.deltaY) row.current.scrollLeft += e.deltaY; }}>
         {tabs.map((x) => (
-          <div key={x.id} role="tab" tabIndex={x.id === shown ? 0 : -1} aria-selected={x.id === shown} className={`core-wtab${x.id === shown ? ' on' : ''}`} data-tab-win={x.id} data-kind={x.kind}
-            onClick={() => onPick(x.id)} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(x.id); } }} onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
+          <div key={x.id} role="tab" tabIndex={x.id === shown ? 0 : -1} aria-selected={x.id === shown} className={`core-wtab${x.id === shown ? ' on' : ''}${drag?.id === x.id ? ' core-wtab-drag' : ''}${drag && !drag.down && drag.before === x.id ? ' core-wtab-before' : ''}`} data-tab-win={x.id} data-kind={x.kind}
+            onPointerDown={(e) => startDrag(e, x.id)} onClick={() => onPick(x.id)} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(x.id); } }} onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
             onContextMenu={(e) => { if (onMenu) { e.preventDefault(); onMenu(x.id, e.clientX, e.clientY); } }}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(x.id); } else if (e.key === 'F10' && e.shiftKey && onMenu) { e.preventDefault(); const b = e.currentTarget.getBoundingClientRect(); onMenu(x.id, b.left + 8, b.bottom); } }}
             {...tip({ name: x.name, one: x.target || undefined })}>
@@ -41,6 +66,7 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu }: { tabs: 
             <button type="button" className="core-wtab-x" tabIndex={-1} aria-label={t('core.cmd.close')} data-cmd="win.close" onClick={(e) => { e.stopPropagation(); onClose(x.id); }}><Icon name="x" size={12} /></button>
           </div>
         ))}
+        {drag && !drag.down && drag.before === null && <span className="core-wtab-end" aria-hidden="true" />}
       </div>
       {over && <button type="button" className="core-tbtn" aria-label={t('core.tabs.right')} {...tip({ name: t('core.tabs.right') })} onClick={() => by(1)} data-cmd="tabs.right"><span aria-hidden="true">▸</span></button>}
       <span className="core-tabs-list">
@@ -70,14 +96,108 @@ export function cellsOf(how: 'tile' | 'side' | 'stack', n: number): { cols: numb
   return { cols, rows: Math.ceil(n / cols) };
 }
 
-/** The main area: one window (the tab shown) or the arrangement's cells; `over`: the said line · the empty words. */
-export function Main({ arr, n, children, over }: { arr: { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[] } | null; n: number; children: ReactNode; over?: ReactNode }) {
+/** The main area: one window (the tab shown) or the arrangement's cells, and the floating windows over it; `over`: the said
+ *  line · the empty words. The cuts between the cells drag (one act when let go · a double click: even). */
+export function Main({ arr, n, children, floats, over, onCuts, mainRef }: { arr: { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[] } | null; n: number; children: ReactNode; floats?: ReactNode; over?: ReactNode;
+  onCuts?: (c: { cols?: number[]; rows?: number[] }) => void; mainRef?: React.RefObject<HTMLElement> }) {
   const c = arr && n ? cellsOf(arr.how, n) : null;
-  const share = (xs: number[] | undefined, k: number) => (xs && xs.length === k ? xs.map((x) => `${x}fr`).join(' ') : `repeat(${k}, 1fr)`);
-  const style = c ? { gridTemplate: `${share(arr!.rows, c.rows)} / ${share(arr!.cols, c.cols)}` } : undefined;
+  const [drag, setDrag] = useState<{ cols?: number[]; rows?: number[] } | null>(null);
+  const own = useRef<HTMLElement>(null);
+  const el = mainRef ?? own;
+  const even = (k: number) => Array.from({ length: k }, () => 1 / k);
+  const sh = (xs: number[] | undefined, k: number) => (xs && xs.length === k ? xs : even(k));
+  const cols = c ? sh(drag?.cols ?? arr!.cols, c.cols) : [], rows = c ? sh(drag?.rows ?? arr!.rows, c.rows) : [];
+  const style = c ? { gridTemplate: `${rows.map((x) => `${x}fr`).join(' ')} / ${cols.map((x) => `${x}fr`).join(' ')}` } : undefined;
+  const cut = (axis: 'x' | 'y', i: number) => {
+    const xs = axis === 'x' ? cols : rows, at = xs.slice(0, i + 1).reduce((a, b) => a + b, 0) / xs.reduce((a, b) => a + b, 0);
+    return (
+      <div key={`${axis}${i}`} className={`core-board-split core-board-split-${axis}`} data-testid={`arr-cut-${axis}`} role="separator" aria-orientation={axis === 'x' ? 'vertical' : 'horizontal'} aria-label={t('core.arr.cut')}
+        style={axis === 'x' ? { left: `${at * 100}%` } : { top: `${at * 100}%` }}
+        onPointerDown={(e) => {
+          const box = el.current?.getBoundingClientRect(); if (!box) return;
+          e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+          const start = xs.map((x) => x / xs.reduce((a, b) => a + b, 0));
+          const size = axis === 'x' ? box.width : box.height, lo = 120 / size; // (a cell is never under 120 px)
+          const at2 = (ev: PointerEvent) => {
+            const pos = ((axis === 'x' ? ev.clientX - box.left : ev.clientY - box.top) / size);
+            const before = start.slice(0, i).reduce((a, b) => a + b, 0), pair = start[i] + start[i + 1];
+            const a = Math.min(pair - lo, Math.max(lo, pos - before));
+            const next = [...start]; next[i] = a; next[i + 1] = pair - a;
+            return next.map((x) => Math.round(x * 1000) / 1000);
+          };
+          const move = (ev: PointerEvent) => setDrag(axis === 'x' ? { cols: at2(ev), rows } : { cols, rows: at2(ev) });
+          const up = (ev: PointerEvent) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null); onCuts?.(axis === 'x' ? { cols: at2(ev), rows: arr?.rows } : { cols: arr?.cols, rows: at2(ev) }); };
+          window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+        }}
+        onDoubleClick={() => onCuts?.(axis === 'x' ? { rows: arr?.rows } : { cols: arr?.cols })} {...tip({ name: t('core.arr.cut'), one: t('core.arr.cutTip') })} />
+    );
+  };
   return (
-    <main className={`core-board core-main${c ? '' : ' core-board-one'}`} data-area="main" data-arr={arr && n ? arr.how : undefined} style={style}>
-      {children}{over}
+    <main ref={el} className={`core-board core-main${c ? '' : ' core-board-one'}${drag ? ' core-board-dragging' : ''}`} data-area="main" data-arr={arr && n ? arr.how : undefined} style={style}>
+      {children}
+      {c && onCuts && cols.slice(0, -1).map((_, i) => cut('x', i))}
+      {c && onCuts && rows.slice(0, -1).map((_, i) => cut('y', i))}
+      {floats}{over}
     </main>
+  );
+}
+
+export type Rect = { x: number; y: number; w: number; h: number };
+/** A floating window's box over the main area: moved by its head · sized by its edges and corners (one act when let go);
+ *  kept inside the main area when drawn (its rect is not written back). */
+export function FloatBox({ id, rect, z, min, main, onRect, onRaise, children }: { id: string; rect: Rect; z: number; min?: { w: number; h: number }; main: React.RefObject<HTMLElement>;
+  onRect: (r: Rect) => void; onRaise: () => void; children: (headDown: (e: React.PointerEvent) => void) => ReactNode }) {
+  const [live, setLive] = useState<Rect | null>(null);
+  const liveRef = useRef(live); liveRef.current = live;
+  const [box, setBox] = useState<{ w: number; h: number }>({ w: 1200, h: 700 });
+  useLayoutEffect(() => {
+    const m = main.current; if (!m) return undefined;
+    const fit = () => setBox({ w: m.clientWidth, h: m.clientHeight });
+    fit(); const o = new ResizeObserver(fit); o.observe(m); return () => o.disconnect();
+  }, [main]);
+  const minW = Math.max(280, min?.w ?? 0), minH = Math.max(180, (min?.h ?? 0) + 96);
+  const keep = (r: Rect): Rect => {
+    const w = Math.min(Math.max(minW, r.w), Math.max(minW, box.w)), h = Math.min(Math.max(minH, r.h), Math.max(minH, box.h));
+    return { x: Math.round(Math.min(Math.max(0, r.x), Math.max(0, box.w - 80))), y: Math.round(Math.min(Math.max(0, r.y), Math.max(0, box.h - 32))), w: Math.round(w), h: Math.round(h) };
+  };
+  const r = keep(live ?? rect);
+  const drag = (e: React.PointerEvent, how: string) => {
+    e.preventDefault(); e.stopPropagation(); onRaise();
+    const x0 = e.clientX, y0 = e.clientY, s = r;
+    const at = (ev: PointerEvent): Rect => {
+      const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (how === 'move') return { ...s, x: s.x + dx, y: s.y + dy };
+      let { x, y, w, h } = s;
+      if (how.includes('e')) w = s.w + dx;
+      if (how.includes('s')) h = s.h + dy;
+      if (how.includes('w')) { w = s.w - dx; x = s.x + Math.min(dx, s.w - minW); }
+      if (how.includes('n')) { h = s.h - dy; y = s.y + Math.min(dy, s.h - minH); }
+      return { x, y, w, h };
+    };
+    let moved = false;
+    const move = (ev: PointerEvent) => { if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return; moved = true; setLive(at(ev)); };
+    const up = (ev: PointerEvent) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setLive(null); if (moved) onRect(keep(at(ev))); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
+  return (
+    <div className={`core-float${live ? ' core-float-moving' : ''}`} data-float-win={id} style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: 10 + z }} onPointerDownCapture={() => onRaise()}>
+      {children((e) => drag(e, 'move'))}
+      {['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((k) => <div key={k} className={`core-float-edge core-float-${k}`} onPointerDown={(e) => drag(e, k)} aria-hidden="true" />)}
+    </div>
+  );
+}
+
+/** The minimized row (only when one is there): a name each — pressed: back · ✕ · its menu. */
+export function MinStrip({ mins, onRestore, onClose, onMenu }: { mins: TabLine[]; onRestore: (id: string) => void; onClose: (id: string) => void; onMenu?: (id: string, x: number, y: number) => void }) {
+  if (!mins.length) return null;
+  return (
+    <div className="core-mins" data-area="mins" role="toolbar" aria-label={t('core.mins')}>
+      {mins.map((x) => (
+        <span key={x.id} className="core-min" data-min-win={x.id} data-kind={x.kind} onContextMenu={(e) => { if (onMenu) { e.preventDefault(); onMenu(x.id, e.clientX, e.clientY); } }}>
+          <button type="button" className="core-min-name t-body" onClick={() => onRestore(x.id)} {...tip({ name: t('core.cmd.winRestore'), one: x.name })} data-cmd="win.restore"><Icon name={x.icon} size={16} /><span>{x.name}</span></button>
+          <button type="button" className="core-wtab-x" aria-label={t('core.cmd.close')} onClick={() => onClose(x.id)} data-cmd="win.close"><Icon name="x" size={12} /></button>
+        </span>
+      ))}
+    </div>
   );
 }

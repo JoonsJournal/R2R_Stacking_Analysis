@@ -21,7 +21,7 @@ const nums = (s) => (s.match(/-?\d+(\.\d+)?/g) ?? []).join(' ');
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] });
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     for (const id of ['rollsum', 'rollcmp', 'rollstats']) { await p.click(`.core-ribbon [data-cmd="open.${id}"]`); await p.waitForTimeout(400); }
     const sum = p.getByTestId('cards-body-sum');
     await sum.getByTestId('sum-trend').first().waitFor({ timeout: 30000 }); await p.getByTestId('cards-body-stats').getByTestId('roll-stats').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);

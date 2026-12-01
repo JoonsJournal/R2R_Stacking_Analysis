@@ -20,7 +20,7 @@ const K = ['bar3d', 'barprof', 'barfpall', 'fpchart'];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(1200); await p.locator('[role=treeitem][aria-level="5"]').first().click(); await p.waitForTimeout(400);
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.waitForTimeout(200);
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
     for (const k of K) { await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().click(); await p.waitForTimeout(2500); }
     await p.waitForTimeout(3000);

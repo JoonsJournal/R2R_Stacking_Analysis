@@ -18,7 +18,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(1200); await p.locator('[role=treeitem][aria-level="5"]').first().click(); await p.waitForTimeout(400);
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); await p.waitForTimeout(200);
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
     for (const k of ['bar3d', 'barprof']) { await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().click(); await p.waitForTimeout(2500); }
     await p.waitForTimeout(2500); await p.mouse.move(5, 1060);
@@ -53,7 +53,7 @@ const BASE = process.argv[2];
     const f0 = await fr(); await p.keyboard.press('e'); await p.waitForTimeout(1500); const f1 = await fr(); await p.keyboard.press('q'); await p.waitForTimeout(1500); const f2 = await fr();
     check(`Q · E in the 3D: front ${f0} → E ${f1} → Q ${f2}`, !!f0 && f1 !== f0 && f2 === f0, { f0, f1, f2 });
     // ── S7-17 §1: two 3D windows — Q · E turn the pressed window alone (rc8 had one 3D; the request now names its window) ──
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.waitForTimeout(300);
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').first().click(); await p.waitForTimeout(4000);
     const bodies = p.getByTestId('bar3d-body'); const n3 = await bodies.count();
     const frs = async () => { const out = []; for (let i = 0; i < n3; i++) out.push(await bodies.nth(i).getAttribute('data-front')); return out; };

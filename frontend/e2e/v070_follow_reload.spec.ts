@@ -22,7 +22,7 @@ test('2판: the model picked, a bar current from the run chart, reloaded — FP 
   }
   await row(page, 3, 'P1').click(); // (the model)
   await page.locator('.core-ribbon-tabs [data-tab="tab.home"]').click();
-  await page.locator('[data-cmd="layout.four"]').click();
+  await page.locator('[data-cmd="arrange.tile"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
   for (const id of ['fprun', 'rollsum']) await page.locator(`.core-ribbon [data-cmd="open.${id}"]`).click();
   const run = page.getByTestId('fprun-body').first();

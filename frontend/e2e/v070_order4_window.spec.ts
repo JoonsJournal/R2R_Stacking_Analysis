@@ -24,7 +24,7 @@ test('2판: 풀링 추세 · 마진·Grade — model · two rolls · the what-if
   }
   await row(page, 3, 'P1').click(); // (the model)
   await page.locator('.core-ribbon-tabs [data-tab="tab.home"]').click();
-  await page.locator('[data-cmd="layout.two"]').click();
+  await page.locator('[data-cmd="arrange.side"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
   for (const id of ['rollpooled', 'rollmargin']) await page.locator(`.core-ribbon [data-cmd="open.${id}"]`).click();
   const pb = page.getByTestId('pooled-body'), mb = page.getByTestId('margin-body');

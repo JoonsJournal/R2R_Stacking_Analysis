@@ -26,7 +26,7 @@ const nums = (s) => (s.match(/-?\d+(\.\d+)?/g) ?? []).join(' ');
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] });
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     for (const id of ['rollchain', 'rolltrend', 'rolldiag']) { await p.click(`.core-ribbon [data-cmd="open.${id}"]`); await p.waitForTimeout(400); }
     const cb = p.getByTestId('chain-body'), tb = p.getByTestId('trend-body'), db = p.getByTestId('diag-body');
     await cb.getByTestId('chain-svg').waitFor({ timeout: 120000 }); await tb.getByTestId('rt-rows').waitFor({ timeout: 180000 });

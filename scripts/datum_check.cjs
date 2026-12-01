@@ -32,7 +32,7 @@ const BASE = process.argv[2];
     check(`one Datum 추세 on 롤 분석 › 층 흐름 (${flow.join(' · ')})`, flow.length === 1 && flow[0] === 'open.rolldatum', flow);
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(300); await row(3, 0).click(); await p.waitForTimeout(300);
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     await p.click('.core-ribbon [data-cmd="open.rolldatum"]');
     const body = p.getByTestId('datum-body'), win = p.locator('.core-win', { has: body });
     const head = async () => ((await win.locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();

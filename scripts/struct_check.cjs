@@ -22,7 +22,7 @@ const [BASE, OUT] = process.argv.slice(2);
     const row = (pg, l, n) => pg.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(p, 2, 0).locator('.core-fold').click(); await row(p, 3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(p, 4, 0).click(); await row(p, 4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
     for (let i = 0; i < 2; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); }
     const wins = p.locator('.core-win:has([data-testid=fprun-body])');
     for (let i = 0; i < 2; i++) await wins.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
@@ -36,7 +36,7 @@ const [BASE, OUT] = process.argv.slice(2);
     // ② the second to a new tab (its quick menu) — the new tab takes it
     const cv = await wins.nth(1).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(cv.x + cv.width * 0.5, cv.y + cv.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
-    const line = await menuLine(p, 'win.toTab'); // (걸음 2-5 ②: under '창' when the menu is over twelve)
+    const line = await menuLine(p, 'win.toBrowserTab'); // (걸음 2-5 ②: under '창' when the menu is over twelve)
     const [t2] = await Promise.all([ctx.waitForEvent('page'), line.click()]);
     t2.on('pageerror', (x) => errors.push(`tab 2: ${String(x).slice(0, 200)}`));
     await t2.waitForLoadState('networkidle');

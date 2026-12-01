@@ -24,7 +24,7 @@ const BASE = process.argv[2];
   };
   const setOf = (p) => p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws1.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws1.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
   const matrix = async (p) => {
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.one"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.none"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
     await p.getByTestId('matrix-body').waitFor({ timeout: 30000 }); await p.waitForTimeout(4000);
     return p.getByTestId('matrix-body');

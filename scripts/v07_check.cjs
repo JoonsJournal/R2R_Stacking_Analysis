@@ -45,7 +45,7 @@ const BASE = process.argv[2];
   await a.waitForTimeout(150);
   s = await state(a);
   check('board 1: four windows in 2 × 2', s.wins === 4 && s.layout === 'four', s);
-  await a.click('[data-cmd="layout.one"]');
+  await a.click('[data-cmd="arrange.none"]');
   await a.waitForTimeout(150);
   s = await state(a);
   check('shrink to one: no window hidden — three move to a new board (said)', s.wins === 1 && s.layout === 'one' && s.tabs.length === 3 && s.say?.includes('3개'), s);

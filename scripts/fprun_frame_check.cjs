@@ -33,8 +33,8 @@ const SCENES = [
       const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
       await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
-      if (sc.n === 2) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); }
-      if (sc.n === 4) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); }
+      if (sc.n === 2) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); }
+      if (sc.n === 4) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); }
       for (let i = 0; i < sc.n; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); }
       const bodies = p.locator('[data-testid=fprun-body]');
       for (let i = 0; i < sc.n; i++) await bodies.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
@@ -106,7 +106,7 @@ const SCENES = [
       const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
       await row(4, 0).click();
-      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]');
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]');
       for (let i = 0; i < 4; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(150); }
       await p.locator('[data-testid=fprun-body] [data-testid=fprun-chart]').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
       const n = await p.evaluate(() => [...document.querySelectorAll('.core-win-body')].map((e) => ({ w: e.clientWidth, sw: e.scrollWidth, min: e.firstElementChild?.getBoundingClientRect().width | 0 })));

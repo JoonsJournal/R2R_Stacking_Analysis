@@ -33,7 +33,7 @@ const BASE = process.argv[2];
     check(`step 4: one 진단 in 롤 분석 › 보기 (${named.map(([c]) => c).join(' · ')}) — the old-frame row gone`, named.length === 1 && named[0][0] === 'open.rolldiag', named);
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(300); await p.locator('[role=treeitem][aria-level="3"]').first().click();
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rolldiag"]');
     const body = p.getByTestId('diag-body'), win = p.locator('.core-win', { has: body });
     const head = async () => ((await win.locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();

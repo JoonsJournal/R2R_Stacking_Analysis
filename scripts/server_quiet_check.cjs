@@ -44,7 +44,7 @@ const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(400); await row(3, 0).click(); await p.waitForTimeout(400);
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     for (const k of ['rollmatrix', 'fprun', 'rolltrend', 'rollchain', 'rollpooled']) {
       const c = p.locator(`.core-ribbon [data-cmd="open.${k}"]`);
       if (await c.count()) { await c.first().click(); await p.waitForTimeout(6000); steps.push(k); }

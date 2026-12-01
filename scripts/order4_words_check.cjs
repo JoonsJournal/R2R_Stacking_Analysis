@@ -19,7 +19,7 @@ const BASE = process.argv[2];
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] });
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollpooled"]'); await p.click('.core-ribbon [data-cmd="open.rollmargin"]');
     await p.getByTestId('pooled-body').locator('.recharts-surface').first().waitFor({ timeout: 60000 });
     await p.getByTestId('margin-body').locator('.mg-grid').waitFor({ timeout: 60000 });

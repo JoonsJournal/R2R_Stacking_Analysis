@@ -125,7 +125,7 @@ const BASE = process.argv[2];
     const wantK = idx.indexOf(Number(i2.layer));
     check(`a bar · layer chosen on the FP run chart → the 3D's selected layer: number ${i2.layer} → its place in this bar ${i2.k} (the bar's own list: ${wantK})`, i2.layer != null && wantK >= 0 && Number(i2.k) === wantK, { i2, wantK });
     { // PRECHECK_6 §3 ② · ④ (measured — numbers, loose doors): the canvas while a split is dragged · frames while the 3D is turned
-      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]').catch(() => {}); await p.waitForTimeout(800);
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]').catch(() => {}); await p.waitForTimeout(800);
       const sp = p.getByTestId('board-split-x');
       if (await sp.count()) {
         await p.evaluate(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); window.__rs = 0; window.__ro = new ResizeObserver(() => { window.__rs++; }); if (c) window.__ro.observe(c); });

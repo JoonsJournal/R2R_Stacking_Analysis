@@ -37,7 +37,7 @@ const BASE = process.argv[2];
     const s4 = await share();
     check(`a double click: half and half (${s4?.toFixed(2)})`, Math.abs(s4 - 0.5) < 0.02, s4);
     // the 2 × 2 layout: the second split (top · bottom)
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); await p.waitForTimeout(600);
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.waitForTimeout(600);
     const top = async () => { const h = await p.locator('.core-board > .core-win').evaluateAll((l) => l.map((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().height])); const t0 = Math.min(...h.map((x) => x[0])); const a = h.find((x) => x[0] === t0)?.[1] ?? 0, bot = h.find((x) => x[0] > t0)?.[1] ?? 0; return a + bot ? a / (a + bot) : null; };
     const sy = await p.getByTestId('board-split-y').boundingBox(); const bb = await board.boundingBox();
     await p.mouse.move(sy.x + sy.width / 2, sy.y + sy.height / 2); await p.mouse.down();

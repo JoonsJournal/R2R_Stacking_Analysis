@@ -33,7 +33,7 @@ const nums = (s) => (s.match(/-?\d+(\.\d+)?/g) ?? []).join(' ');
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] });
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     for (const id of ['rollpooled', 'rollmargin']) { await p.click(`.core-ribbon [data-cmd="open.${id}"]`); await p.waitForTimeout(400); }
     const pb = p.getByTestId('pooled-body'), mb = p.getByTestId('margin-body');
     await pb.locator('.recharts-surface').first().waitFor({ timeout: 60000 }); await mb.getByTestId('mg-ranking').waitFor({ timeout: 60000 });

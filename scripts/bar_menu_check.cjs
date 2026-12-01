@@ -49,9 +49,9 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
       await shut();
       const all = [...m.top, ...Object.values(m.sub).flat()], ids = all.map((x) => x.id);
       const offOpen = all.filter((x) => /^open\./.test(x.id) && x.off).map((x) => x.id), pass = (m.sub.pass ?? []).map((x) => x.id);
-      check(`${kind}: a right press → the bar's menu ("${m.head.slice(0, 40)}") — ${m.top.length} lines (≤ 12) · Bar 분석 ▸ ${(m.sub['open.in.tab.bar'] ?? []).length} · 롤 분석 ▸ ${(m.sub['open.in.tab.roll'] ?? []).length} · 넘기기 — ${pass.join(' · ')} · 새 탭으로 ${ids.includes('win.toTab')} · no open line off (${offOpen.length})`,
+      check(`${kind}: a right press → the bar's menu ("${m.head.slice(0, 40)}") — ${m.top.length} lines (≤ 12) · Bar 분석 ▸ ${(m.sub['open.in.tab.bar'] ?? []).length} · 롤 분석 ▸ ${(m.sub['open.in.tab.roll'] ?? []).length} · 넘기기 — ${pass.join(' · ')} · 새 탭으로 ${ids.includes('win.toBrowserTab')} · no open line off (${offOpen.length})`,
         // (② a window that draws layers under the pointer — the 3D · 층 성분: the press at its middle is on a layer: that place's menu)
-        shown === 1 && (/Bar\s*\d+/.test(m.head) ? ids.includes('win.toTab') : /\d+층/.test(m.head) && ids.includes('baro.layer.pick'))
+        shown === 1 && (/Bar\s*\d+/.test(m.head) ? ids.includes('win.toBrowserTab') : /\d+층/.test(m.head) && ids.includes('baro.layer.pick'))
         && (m.sub['open.in.tab.bar'] ?? []).length >= 5 && (m.sub['open.in.tab.roll'] ?? []).length >= 5 && pass.includes('baro.go.roll') && !pass.includes('baro.go.bar')
         && offOpen.length === 0 && m.top.length <= 12, { shown, head: m.head, top: m.top.map((x) => x.id), pass, offOpen }); // (걸음 2-5 ②: twelve lines at most — U-129)
       if (kind === 'bar3d') { // a right drag — the 3D's pan: no menu; the picture moved or not, the drag is not a press
@@ -73,8 +73,8 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     const kIds = await p.locator(`${Q} [data-cmd]`).evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
     await shut(); await p.waitForTimeout(200);
     const f1 = await where();
-    check(`Shift + F10 in the 층 상세 window: the bar's menu ("${kHead.slice(0, 30)}" · 새 탭으로 ${kIds.includes('win.toTab')}) · closed — the focus where it was ("${f0}" → "${f1}")`,
-      kShown === 1 && /Bar\s*\d+/.test(kHead) && (kIds.includes('win.toTab') || kIds.includes('win')) && kIds.includes('pass') && f1 === f0, { kShown, kHead, f0, f1 });
+    check(`Shift + F10 in the 층 상세 window: the bar's menu ("${kHead.slice(0, 30)}" · 새 탭으로 ${kIds.includes('win.toBrowserTab')}) · closed — the focus where it was ("${f0}" → "${f1}")`,
+      kShown === 1 && /Bar\s*\d+/.test(kHead) && (kIds.includes('win.toBrowserTab') || kIds.includes('win')) && kIds.includes('pass') && f1 === f0, { kShown, kHead, f0, f1 });
     // (the focus that matters: a chart that takes keys — the FP 차트. Its own menu opened by the pointer and closed: the
     //  chart has the focus again, so ← → go on — before, it went to the page's body: review S6-17 §2)
     await p.locator('.core-ribbon [data-cmd="open.fpchart"]').first().click();
@@ -162,7 +162,7 @@ const KINDS = ['bar3d', 'barindex', 'barlayer', 'barconcl', 'barcause', 'barprof
     const before = await p.getByTestId('barcause-body').first().getAttribute('data-focus').catch(() => null);
     if (fac.ids.includes('baro.factor.focus')) { await p.locator(`${Q} [data-cmd="baro.factor.focus"]`).first().click(); await p.waitForTimeout(600); } else await shut();
     const focused = await p.locator('[data-testid=cause-factor][data-col]').evaluateAll((l) => l.filter((e) => getComputedStyle(e).opacity !== '0').map((e) => e.getAttribute('data-col'))).catch(() => []);
-    check(`a waterfall factor pressed: its menu ("${fac.head}") — 이 요인을 다른 창에서도 봄 first (${fac.ids[0]}) · no '새 탭으로' (the place's, not the window's)`, fac.head === facName && fac.ids[0] === 'baro.factor.focus' && !fac.ids.includes('win.toTab'), { fac, facName, before, focused: focused.length });
+    check(`a waterfall factor pressed: its menu ("${fac.head}") — 이 요인을 다른 창에서도 봄 first (${fac.ids[0]}) · no '새 탭으로' (the place's, not the window's)`, fac.head === facName && fac.ids[0] === 'baro.factor.focus' && !fac.ids.includes('win.toBrowserTab'), { fac, facName, before, focused: focused.length });
     const cell = await placeMenu('barindex', 'tbody tr[data-key]');
     const rowWords = ((await cell.el.locator('td').first().textContent()) ?? '').trim();
     check(`an index row pressed: its menu ("${cell.head}") — 값 복사 first (${cell.ids[0]})`, cell.head === rowWords && cell.ids[0] === 'baro.cell.copy', cell);

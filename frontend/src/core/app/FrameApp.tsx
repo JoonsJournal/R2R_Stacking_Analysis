@@ -40,7 +40,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const W = useWorld(def);
   const R = useRoots(def);
   const S = useSelection(def, W, R.list);
-  const P = usePlaces(W);
+  const P = usePlaces(W, (k) => def.kinds.get(k)?.min);
   const openAt = useRef<Record<string, unknown> | null>(null); // (a body's open(kind, at) — the next open.<kind> opens on these view values)
   const E = useExplorer(def, W, S, R.roots, R.onChange);
   const D = useDetail(W, S);
@@ -130,7 +130,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
     offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words, (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
-    arr: P.arranged.length ? P.arr?.how ?? null : null, arrange: (how) => P.arrange(how),
+    arr: P.arr?.how ?? null, arrange: (how) => P.arrange(how),
     page: (d) => { // (UI_02 B-21: the window in use, if it pages — its units; at an end, said)
       const w = W.focused ? W.w.windows[W.focused] : undefined, k = w ? def.kinds.get(w.kind) : undefined;
       const ws = w ? setOfWindow(S.set, W.w.sets, w.binding) : null; // (F2 ①)

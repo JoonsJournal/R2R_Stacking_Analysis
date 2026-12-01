@@ -31,7 +31,7 @@ const BASE = process.argv[2];
     const m3 = p.locator('[role=treeitem][aria-level="3"]').nth(1); await m3.locator('.core-fold').click(); await p.waitForTimeout(500);
     const r3 = p.locator('[role=treeitem][aria-level="4"]').nth(5); await r3.click({ modifiers: ['Meta'] }); await p.waitForTimeout(500);
     const set = await p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws1.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws1.set.${id}`) ?? '{}').value; return v ? v.members.map((m) => m.id) : []; });
-    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.one"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.none"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
     const body = p.getByTestId('matrix-body'); await body.waitFor({ timeout: 30000 }); await p.waitForTimeout(5000);
     const ds = await p.evaluate(async () => (await (await fetch('/api/datasets')).json()).find((d) => /rc8/.test(d.name))?.id);

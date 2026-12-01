@@ -192,7 +192,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const row = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await q.waitForTimeout(400);
       await row(4, 0).click(); await q.waitForTimeout(200);
-      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('[data-cmd="layout.four"]');
+      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('[data-cmd="arrange.tile"]');
       await q.click('.core-rbtn[data-cmd="open.fprun"]');
       const fr = q.locator('.core-win', { has: q.locator('[data-testid=fprun-body]') }).first();
       await fr.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });

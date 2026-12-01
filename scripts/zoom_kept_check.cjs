@@ -19,7 +19,7 @@ const KINDS = [['rolltrend', 'trend-body', 'rt-head'], ['rollchain', 'chain-body
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
       const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(300); await row(3, 0).click(); await p.waitForTimeout(300);
-      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
       await p.click(`.core-ribbon [data-cmd="open.${kind}"]`);
       const body = p.getByTestId(tid); await body.getByTestId(head).waitFor({ timeout: 120000 }); await p.waitForTimeout(1500);
       await p.click('.core-ribbon [data-cmd="open.fprun"]'); const fb = p.getByTestId('fprun-body'); await fb.waitFor({ timeout: 120000 }); await p.waitForTimeout(6000);
