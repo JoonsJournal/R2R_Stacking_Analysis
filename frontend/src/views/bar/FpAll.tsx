@@ -3,7 +3,7 @@
 // (cameras compare by size), the centre per column; the selected layer and the range shared; a column title opens
 // that camera's window. RC5 2.5: the tool row and the controls are every chart's (ChartTools · useChartNav) — the
 // layer range is the 3D's range mode, as in the FP windows. The numbers: GET /bars/u/{uid}/fp-series.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type BarDetail } from '../../api';
 import { ChartTools, MarkChoice, type ValueKind } from '../../components/ChartTools';
 import { LoadState } from '../../components/LoadState';
@@ -14,7 +14,8 @@ import { AXIS } from '../../lib/palette';
 import { openFp } from '../../lib/fpWindows';
 import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
-import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
+import { BarHostContext, useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
+import type { WinPointer } from '../../lib/winStore';
 import { datumBandName, shownLayer } from '../../lib/layerName';
 import { useWinHosted, useWinOpt } from '../../lib/winOpt';
 import { useWinView } from '../../lib/winView';
@@ -30,6 +31,7 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
     parity: V.parity, ghost: useBarUI('ghost'), fpMark: V.fpMark, fpJoinAll: V.fpJoinAll, set: useBarSet(), // (6단계 걸음 7: parity · mark · join the window view's — ChartTools' own path)
   };
   const ds = useBarDataset();
+  const bh = useContext(BarHostContext);
   const [value, setValue] = useWinOpt<ValueKind>('bar', 'fpAll.value', ui.coord === 'abs' ? 'actual' : 'rel'); // (the window's options in a 2판 window)
   const [tool, setTool] = useWinOpt<Tool>('bar', 'fpAll.tool2', interaction().default_tool); // (rc6: a new key — rc5 kept 'pan')
   const [fit, setFit] = useState(0);
@@ -49,6 +51,12 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
     return () => ro.disconnect();
   }, []);
   const li = detail.layers.layer_idx;
+  // (검토 S7-56b §1-4 · B2: in a 2판 window the pointer is the group's — moved here, the 3D · 층 성분 · FP 차트 follow, and theirs
+  //  shows here — through the bar host (hoverLayer = the group's pointer); the old frame: none — its own hover as before)
+  const pointer = useMemo<WinPointer | undefined>(() => (bh?.sub ? {
+    set: (layer) => { const i = layer == null ? -1 : li.indexOf(layer); bh.set?.({ hoverLayer: i >= 0 ? i : null }); },
+    sub: (f) => bh.sub!('hoverLayer', () => { const i = bh.get('hoverLayer') as number | null | undefined; f(i == null ? null : li[i] ?? null); }),
+  } : undefined), [bh, li]);
   if (!s) return <div ref={box}><LoadState err={err} onRetry={retry} compact /></div>;
   const z = s.layers, odd = s.parity.map((p) => p === 1);
   const pick = (layer: number) => { const i = li.indexOf(layer); if (i >= 0) ui.set({ selectedLayer: i }); };
@@ -115,7 +123,7 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
         {cols.map((c) => (
           <FpChart key={c.key} dummy={detail.dummy} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
             parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={null} dashEven
-            mark={ui.fpMark} joinAll={ui.fpJoinAll} onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => (onCam ? onCam(c.cam) : openFp(c.cam))}
+            mark={ui.fpMark} joinAll={ui.fpJoinAll} pointer={pointer} onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => (onCam ? onCam(c.cam) : openFp(c.cam))}
             tool={tool} setTool={setTool} fit={fit} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
             info={(i) => `${num(z[i])}층 · ${c.tracks.map((t, j) => `${t.label} ${fmt(c.raw[j][i] ?? NaN, 2)}`).join(' · ')}`} />
         ))}
