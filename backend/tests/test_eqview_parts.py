@@ -153,3 +153,38 @@ def test_rolls_not_made_are_listed_then_made_by_the_job(client_heavy):
         time.sleep(0.1)
     assert not b["missing"] and b["groups"] and b["groups"][0]["n_rolls"] == a["n_rolls"]
     assert len(b["groups"][0]["repeat"]["R"]) == 8
+
+
+def test_V4_unrelated_rolls_give_common_near_chance():
+    """S7-61 §2 ①: three rolls with flows that have nothing in common → the common share minus its chance ≈ 0 and not
+    'clear' (before the chance, the median of three alone gave 30 ~ 40 %)."""
+    rolls = []
+    for i in range(3):
+        rng = np.random.default_rng(100 + i)
+        D = [[float(x)] * S for x in rng.normal(0, 1.0, 30)]  # (each roll its own flow, unrelated · stationary — NOTE: independent
+        #  random WALKS still come out ≈ 15 ~ 20 %p over chance (they share the start and the growing spread) — said in NOW)
+        rolls.append(_roll(shape, D, roll=f"u{i}", seed=200 + i))
+    v = compare([{"id": "g", "eq": "EQ1", "product": "M1", "rolls": rolls}])["groups"][0]["v4"]
+    diffs = [c - h for c, h in zip(v["common"], v["chance"]) if c is not None and h is not None]
+    assert diffs and abs(float(np.median(diffs))) < 15 and not any(v["clear"])
+    # the same rising flow in three rolls → clearly above chance
+    same = [_roll(shape, [[0.3 * b] * S for b in range(30)], roll=f"s{i}", seed=300 + i) for i in range(3)]
+    w = compare([{"id": "g", "eq": "EQ1", "product": "M1", "rolls": same}])["groups"][0]["v4"]
+    assert all(w["clear"]) and w["common"][0] - w["chance"][0] > 30
+
+
+def test_V3_compares_single_rolls_at_every_level():
+    """S7-61 §2 ②: the same R + the same noise in every roll, split into two equipment of one model → the roll-to-roll
+    distance inside a group ≈ the one across equipment (both between single rolls)."""
+    D = [[0.0] * S] * 10
+    a = [_roll(shape, D, roll=f"a{i}", seed=i, sigma=0.6) for i in range(3)]
+    b = [_roll(shape, D, roll=f"b{i}", seed=10 + i, sigma=0.6, eq="EQ2") for i in range(3)]
+    v = compare([{"id": "a", "eq": "EQ1", "product": "M1", "rolls": a}, {"id": "b", "eq": "EQ2", "product": "M1", "rolls": b}])["v3"]
+    assert v["pairs"] == {"rolls": 6, "eqs_same_model": 9, "models_same_eq": 0}
+    assert abs(v["rolls"] - v["eqs_same_model"]) < 0.25 * v["rolls"]
+
+
+def test_small_roll_agreement_is_against_the_other_bars():
+    """S7-61 §2 (small): under 20 bars a bar is compared with the OTHER bars' median — bars that share the shape still agree."""
+    p = roll_parts(_roll(shape, [[0.0] * S] * 8, sigma=0.3, seed=7))
+    assert p["repeat"]["agree"][0] >= 85

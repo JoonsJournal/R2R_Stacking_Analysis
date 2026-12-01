@@ -1859,7 +1859,8 @@ def eqview_parts(eqs: str = "", models: str = "", frm: str | None = Query(None, 
             else:
                 missing.append(f"{g['eq']}|{g['product']}|{r}")
         ready.append({**g, "rolls": have})
-    out = parts.compare([g for g in ready if g["rolls"]], kind, ma, line)
+    from .rolltrend.settings import settings as rt_settings
+    out = parts.compare([g for g in ready if g["rolls"]], kind, ma, line, float(rt_settings().get("gap_minutes", 30)))
     out["empty"] = [g["id"] for g in ready if not g["rolls"]]
     return {**out, "missing": missing, "n_rolls": n_rolls, "job": run.snapshot() if run else None}
 

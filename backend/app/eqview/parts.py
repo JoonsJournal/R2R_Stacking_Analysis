@@ -28,6 +28,24 @@ MIN_AGREE_BARS = 5
 AGREE_R = 0.5
 POS_BINS = 20
 MIN_V4_ROLLS = 3
+LOO_BARS = 20  # (검토 S7-61 §2: under this many bars a bar's agreement is against the others' median)
+
+
+def _loo(rel: list, kk: list, s: int, bi: int, kind: str) -> np.ndarray:
+    """The other bars' median (Datum-relative bin means) at bar bi's bin places — by bin for modes, by layer otherwise."""
+    z = kk[bi]
+    others = []
+    for bj, r in enumerate(rel):
+        if bj == bi:
+            continue
+        if kind == "mode":
+            y = r[s][:len(z)]
+            others.append(np.concatenate([y, np.full(len(z) - len(y), np.nan)]) if len(y) < len(z) else y)
+        else:
+            ok = np.isfinite(r[s]) & np.isfinite(kk[bj])
+            if ok.sum() >= 2:
+                others.append(np.interp(z, kk[bj][ok], r[s][ok], left=np.nan, right=np.nan))
+    return _quiet(np.nanmedian, np.stack(others), axis=0) if others else np.full(len(z), np.nan)
 
 
 def _quiet(f, *a, **k):
@@ -73,7 +91,7 @@ def ma_parity(k: np.ndarray, y: np.ndarray, w: int) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- one roll
-def roll_parts(h: dict, kind: str = "cam", ma: int = 31) -> dict:
+def roll_parts(h: dict, kind: str = "cam", ma: int = 31, gap_minutes: float = 30.0) -> dict:
     """One roll's kept features (heavy.features) → its repeat (R · moving average · band · agreement) and per bar its flow
     point, in the signal kind asked ('cam' | 'mode')."""
     bars = [b for b in h.get("bars", []) if b.get("f") and not b.get("skip")]
@@ -134,7 +152,9 @@ def roll_parts(h: dict, kind: str = "cam", ma: int = 31) -> dict:
                 continue
             hit = n = 0
             for bi, r in enumerate(rel):
-                ref = r_at(s, kk[bi], bi)
+                # (검토 S7-61 §2: in a roll of fewer than LOO_BARS bars a bar pulls the median it is compared with — there the
+                #  reference is the OTHER bars' median, taken at this bar's bin places)
+                ref = r_at(s, kk[bi], bi) if len(rel) >= LOO_BARS else _loo(rel, kk, s, bi, kind)
                 ok = np.isfinite(ref) & np.isfinite(r[s])
                 if ok.sum() < 5 or np.std(r[s][ok]) == 0 or np.std(ref[ok]) == 0:
                     continue
@@ -155,7 +175,7 @@ def roll_parts(h: dict, kind: str = "cam", ma: int = 31) -> dict:
         q = [(_quiet(np.nanpercentile, x, 25), _quiet(np.nanpercentile, x, 75)) if np.isfinite(x).any() else (np.nan, np.nan) for x in resid]
         mid = cum + n / 2
         pts.append({"uid": b.get("uid"), "label": b.get("label"), "x_cum": mid, "x_pos": round(100.0 * mid / n_tot, 2), "x_bar": bi + 1, "t0": b.get("t0"),
-                    "gap": b.get("gap_before_min"), "D": _arr(D[bi]), "v": _arr(np.asarray(D[bi]) + np.asarray(lean)),
+                    "gap": b.get("gap_before_min"), "stop": bool((b.get("gap_before_min") or 0) > gap_minutes), "D": _arr(D[bi]), "v": _arr(np.asarray(D[bi]) + np.asarray(lean)),
                     "lo": _arr(np.asarray(D[bi]) + np.array([a for a, _ in q])), "hi": _arr(np.asarray(D[bi]) + np.array([c for _, c in q])),
                     "_resid": resid})
         cum += n
@@ -209,13 +229,13 @@ def _rms(a: dict, b: dict, s: int) -> float | None:
 
 
 # ---------------------------------------------------------------- the groups
-def compare(groups: list[dict], kind: str = "cam", ma: int = 31, line: int = 5) -> dict:
+def compare(groups: list[dict], kind: str = "cam", ma: int = 31, line: int = 5, gap_minutes: float = 30.0) -> dict:
     """groups: [{id, eq, product, rolls: [kept roll features]}] → per roll the repeat · flow, per group the repeat's median ·
     one line, and V1 ~ V4."""
     S = 8
     out_groups = []
     for g in groups:
-        rolls = [roll_parts(h, kind, ma) for h in g["rolls"]]
+        rolls = [roll_parts(h, kind, ma, gap_minutes) for h in g["rolls"]]  # (the stop: the roll trend's own pause, S7-61 §3-4)
         for r in rolls:
             for s in range(S):
                 r["flow"].setdefault("line", [])
@@ -283,39 +303,58 @@ def compare(groups: list[dict], kind: str = "cam", ma: int = 31, line: int = 5) 
 
 
 def v3(groups: list[dict]) -> dict:
-    """RMS distance (µm) between R curves — rolls of one group / groups of one model (other equipment) / groups of one
-    equipment (other model): the median over the pairs and the signals · none without pairs."""
+    """RMS distance (µm) between R curves — always between ONE roll's R and another's (검토 S7-61 §2 ②: a group's median is
+    less noisy than a roll's, so comparing rolls with groups made '롤 사이' look larger): rolls of one group / rolls of one
+    model on other equipment / rolls of one equipment in another model — the median over the pairs and the signals + the
+    pairs' count · none without pairs."""
     S = 8
-    rolls, models, eqs = [], [], []
-    for g in groups:
-        rs = g["rolls"]
-        for i in range(len(rs)):
-            for j in range(i + 1, len(rs)):
-                rolls += [_rms(rs[i]["repeat"], rs[j]["repeat"], s) for s in range(S)]
-    for i in range(len(groups)):
-        for j in range(i + 1, len(groups)):
-            a, b = groups[i], groups[j]
-            if not a["repeat"]["k"] or not b["repeat"]["k"]:
+    flat = [(g["eq"], g["product"], g["id"], r) for g in groups for r in g["rolls"]]
+    rolls, eqs, models = [], [], []
+    n = {"rolls": 0, "eqs_same_model": 0, "models_same_eq": 0}
+    for i in range(len(flat)):
+        for j in range(i + 1, len(flat)):
+            (ea, pa, ga, ra), (eb, pb, gb, rb) = flat[i], flat[j]
+            if ga == gb:
+                to, key = rolls, "rolls"
+            elif pa == pb and ea != eb:
+                to, key = eqs, "eqs_same_model"
+            elif ea == eb and pa != pb:
+                to, key = models, "models_same_eq"
+            else:
                 continue
-            d = [_rms(a["repeat"], b["repeat"], s) for s in range(S)]
-            if a["product"] == b["product"] and a["eq"] != b["eq"]:
-                models += d
-            elif a["eq"] == b["eq"] and a["product"] != b["product"]:
-                eqs += d
+            d = [_rms(ra["repeat"], rb["repeat"], s) for s in range(S)]
+            if any(x is not None for x in d):
+                to += d
+                n[key] += 1
 
     def med(x):
         x = [v for v in x if v is not None]
         return round(float(np.median(x)), 3) if x else None
-    return {"rolls": med(rolls), "eqs_same_model": med(models), "models_same_eq": med(eqs)}
+    return {"rolls": med(rolls), "eqs_same_model": med(eqs), "models_same_eq": med(models), "pairs": n}
+
+
+V4_SHUFFLES = 200
+V4_CLEAR_PP = 15.0  # (검토 S7-61 §2 ①: common − chance under 15 %p → '공통 흐름 뚜렷하지 않음')
+
+
+def _common_share(cells: np.ndarray) -> float:
+    com = _quiet(np.nanmedian, cells, axis=0)
+    tot = _quiet(np.nanvar, cells)
+    if not tot or not np.isfinite(tot) or tot <= 0:
+        return np.nan
+    return 1.0 - _quiet(np.nanvar, cells - com[None, :]) / tot
 
 
 def v4(rolls: list[dict]) -> dict:
     """The flow's share common to the group's rolls by roll position (20 bins: per bin the rolls' median = common;
-    share = 1 − var(rest) / var(all)) · the bars' lag-1 correlation (median over rolls) — per signal; ≥ 3 rolls."""
+    share = 1 − var(rest) / var(all)) · with its chance (검토 S7-61 §2 ①: with few rolls the median makes one roll's cell 0
+    and the share comes out 30 ~ 40 % with nothing common — each roll's cells rotated by a random offset 200 times (seed
+    fixed — a rotation keeps a roll's own smoothness, a shuffle would not), the median share = what chance gives) · the bars' lag-1 correlation (median over rolls) — per signal; ≥ 3 rolls."""
     S = 8
     if len(rolls) < MIN_V4_ROLLS:
-        return {"judged": False, "why": f"롤 {len(rolls)}개 — {MIN_V4_ROLLS}개부터 판단", "common": [None] * S, "lag1": [None] * S}
-    common, lag1 = [], []
+        return {"judged": False, "why": f"롤 {len(rolls)}개 — {MIN_V4_ROLLS}개부터 판단", "common": [None] * S, "chance": [None] * S, "clear": [None] * S, "lag1": [None] * S}
+    common, chance, clear, lag1 = [], [], [], []
+    rng = np.random.default_rng(0)
     for s in range(S):
         cells = np.full((len(rolls), POS_BINS), np.nan)
         lags = []
@@ -332,13 +371,21 @@ def v4(rolls: list[dict]) -> dict:
             ok = np.isfinite(y)
             if ok.sum() >= 4 and np.std(y[ok][:-1]) > 0 and np.std(y[ok][1:]) > 0:
                 lags.append(float(np.corrcoef(y[ok][:-1], y[ok][1:])[0, 1]))
-        com = _quiet(np.nanmedian, cells, axis=0)
-        rest = cells - com[None, :]
-        tot = _quiet(np.nanvar, cells)
-        share = 1.0 - _quiet(np.nanvar, rest) / tot if tot and np.isfinite(tot) and tot > 0 else np.nan
+        share = _common_share(cells)
+        sh = []
+        for _ in range(V4_SHUFFLES):
+            c2 = cells.copy()
+            for i in range(len(rolls)):  # (a rotation, not a shuffle: a roll's flow is smooth along the roll — shuffling its cells
+                c2[i] = np.roll(c2[i], int(rng.integers(0, POS_BINS)))  #  would make chance too small for any trend; a rotation keeps it)
+            v = _common_share(c2)
+            if np.isfinite(v):
+                sh.append(v)
+        ch = float(np.median(sh)) if sh else np.nan
         common.append(_fin(round(100.0 * share, 1)) if np.isfinite(share) else None)
+        chance.append(_fin(round(100.0 * ch, 1)) if np.isfinite(ch) else None)
+        clear.append(bool(100.0 * (share - ch) >= V4_CLEAR_PP) if np.isfinite(share) and np.isfinite(ch) else None)
         lag1.append(round(float(np.median(lags)), 2) if lags else None)
-    return {"judged": True, "why": None, "common": common, "lag1": lag1}
+    return {"judged": True, "why": None, "common": common, "chance": chance, "clear": clear, "lag1": lag1}
 
 
 def sheets(d: dict, cond: list[tuple[str, object]], anon: bool = False) -> list[tuple[str, list[str], list[list]]]:
@@ -354,12 +401,13 @@ def sheets(d: dict, cond: list[tuple[str, object]], anon: bool = False) -> list[
         for s, nm in enumerate(sig):
             v1, v4 = g["v1"][s], g["v4"]
             res.append([gname[g["id"]], nm, g["n_rolls"], g["n_bars"], v1["R"], v1["D"], v1["e"], g["v2"][s],
-                        v4["common"][s] if v4["judged"] else None, v4["lag1"][s] if v4["judged"] else None, None if v4["judged"] else v4["why"]])
+                        v4["common"][s] if v4["judged"] else None, v4["chance"][s] if v4["judged"] else None, v4["lag1"][s] if v4["judged"] else None,
+                        None if v4["judged"] else v4["why"]])
     v3 = d.get("v3") or {}
-    res.append(["V3 (µm)", "롤 사이", None, None, None, None, None, None, None, None, v3.get("rolls")])
-    res.append(["V3 (µm)", "설비 사이(같은 모델)", None, None, None, None, None, None, None, None, v3.get("eqs_same_model")])
-    res.append(["V3 (µm)", "모델 사이(같은 설비)", None, None, None, None, None, None, None, None, v3.get("models_same_eq")])
-    head = ["묶음", "신호", "롤", "bar", "V1 반복 %", "V1 시작값 %", "V1 bar 안 %", "V2 일치도 %", "V4 공통 %", "V4 이웃 상관", "말 · V3"]
+    pairs = v3.get("pairs") or {}
+    for key, word in (("rolls", "롤 사이(같은 묶음)"), ("eqs_same_model", "설비 사이(같은 모델 · 롤끼리)"), ("models_same_eq", "모델 사이(같은 설비 · 롤끼리)")):
+        res.append(["V3 (µm)", word, pairs.get(key), None, None, None, None, None, None, None, None, v3.get(key)])
+    head = ["묶음", "신호", "롤 (V3: 쌍)", "bar", "V1 반복 %", "V1 시작값 %", "V1 bar 안 %", "V2 일치도 %", "V4 공통 %", "V4 우연이면 %", "V4 이웃 상관", "말 · V3"]
     rep = []
     for g in d.get("groups", []):
         for r in g["rolls"]:
