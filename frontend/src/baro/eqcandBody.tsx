@@ -12,7 +12,7 @@ import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { CLS_COLOR } from '../views/timeline/CompareView';
 import { fmt } from '../lib/format';
-import { rowMark, rowTip, splitLine, splitWeak, type RowWord } from './eqview/splitWords';
+import { colMark, rowMark, rowTip, splitLine, splitWeak, type ColWord, type RowWord } from './eqview/splitWords';
 import { PH7 } from './eqmapOptions';
 import type { Analysis } from './server';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -23,8 +23,10 @@ export type CandNext = { k: 'sample'; bars: number; rolls: number; min_bars?: nu
 export type CandRank = { cls: string; effect: number | null; ci_lo: number | null; ci_hi: number | null; q: number | null; raw: number | null; bad_ratio: number | null;
   bad_observed: number | null; trend: string | null; n_bars: number; n_rolls: number };
 export type CandRow = { equip: string; rank: CandRank | null; phen: { ph: string; v: number; hit: number; seen: number; trend: boolean }[]; ph_state: 'ok' | 'pending' | 'short' | 'none';
-  read: number; split: RowWord | null; next: CandNext[] };
-export type Cands = { available: boolean; note: string | null; cut: string; ph: string; levels: { judge_min_bars?: number; judge_min_rolls?: number }; n_all: number;
+  read: number; split: RowWord | null; next: CandNext[];
+  /** 걸음 4 (by ep): the model · its quality cell (the C / B share of its bars) · the model's split word. */
+  model?: string; q?: { state: string; v: number | null; lo: number | null; hi: number | null; hit: number; n: number; rolls: number; trend: boolean }; split_col?: ColWord | null };
+export type Cands = { available: boolean; note: string | null; cut: string; ph: string; by?: 'eq' | 'ep'; levels: { judge_min_bars?: number; judge_min_rolls?: number }; n_all: number;
   n_bars: number; n_rolls: number; judged: number; split_groups: number | null; split_can: number; split_n: number; l1?: { state?: string; done?: number; total?: number } | null; rows: CandRow[] };
 
 export const EQCAND_OPTIONS: OptionDef[] = [
@@ -33,12 +35,15 @@ export const EQCAND_OPTIONS: OptionDef[] = [
   { key: 'ph', term: 'baro.opt.eqcand.ph', scope: 'window', type: 'pick', initial: 'settle', calc: true, onTarget: 'keep', place: { detail: true, menu: true },
     values: PH7.map((id) => ({ id, term: `baro.eqmap.ph.${id}` })) },
   { key: 'judged', term: 'baro.opt.eqcand.judged', scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { tools: 20, menu: true } },
+  // (걸음 4: the rows — per equipment (first) or per equipment × model; the ranking columns stay the equipment's)
+  { key: 'by', term: 'baro.opt.eqcand.by', scope: 'window', type: 'pick', toolsOne: true, initial: 'eq', calc: true, onTarget: 'keep', place: { tools: 12, menu: true },
+    values: [{ id: 'eq', term: 'baro.opt.eqcand.by.eq' }, { id: 'ep', term: 'baro.opt.eqcand.by.ep' }] },
 ];
 
 const enc = (o: Record<string, string>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
-export const EQVIEW_CANDIDATES: Analysis = { url: (q) => `/eqview/candidates?${enc({ cut: String(q.cond?.cut ?? 'C'), ph: String(q.cond?.ph ?? 'settle'), eqs: Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : '' })}` };
-export function candQuestion(root: string, target: string, eqs: string[], cut: string, ph: string): Question {
-  return { what: 'eqview.candidates', root, target, cond: { cut, ph, ...(eqs.length ? { eqs } : {}) } };
+export const EQVIEW_CANDIDATES: Analysis = { url: (q) => `/eqview/candidates?${enc({ cut: String(q.cond?.cut ?? 'C'), ph: String(q.cond?.ph ?? 'settle'), by: q.cond?.by === 'ep' ? 'ep' : '', eqs: Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : '' })}` };
+export function candQuestion(root: string, target: string, eqs: string[], cut: string, ph: string, by: 'eq' | 'ep' = 'eq'): Question {
+  return { what: 'eqview.candidates', root, target, cond: { cut, ph, ...(by === 'ep' ? { by } : {}), ...(eqs.length ? { eqs } : {}) } };
 }
 
 const SAMPLE = new Set(['표본 적음', '자료 부족']);
@@ -54,7 +59,7 @@ export function nextWords(n: CandNext[], weak: boolean): string[] {
 type Key = 'equip' | 'cls' | 'effect' | 'bad' | 'n' | 'phen';
 const CLS_ORDER = ['문제', '보통', '우수', '표본 적음', '자료 부족'];
 const val = (r: CandRow, k: Key): number | string | null => (k === 'equip' ? r.equip : k === 'cls' ? (r.rank ? CLS_ORDER.indexOf(r.rank.cls) : null)
-  : k === 'effect' ? r.rank?.effect ?? null : k === 'bad' ? r.rank?.bad_ratio ?? null : k === 'n' ? r.rank?.n_bars ?? null : r.phen[0]?.v ?? null);
+  : k === 'effect' ? r.rank?.effect ?? null : k === 'bad' ? (r.q ? r.q.v : r.rank?.bad_ratio ?? null) : k === 'n' ? (r.q ? r.q.n : r.rank?.n_bars ?? null) : r.phen[0]?.v ?? null);
 /** Rows sorted by a column (null: the server's order) — rows without a value at the bottom either way. */
 export function sortRows(rows: CandRow[], by: { k: Key; dir: 1 | -1 } | null): CandRow[] {
   if (!by) return rows;
@@ -69,17 +74,17 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say }:
   const root = resolved.units[0]?.ref.root ?? '';
   const whole = resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
   const eqKey = whole ? '' : resolved.units.map((u) => u.ref.id).join(',');
-  const cut = opt.cut === 'B' ? 'B' : 'C', ph = PH7.includes(String(opt.ph)) ? String(opt.ph) : 'settle';
-  const q = useMemo(() => (root ? candQuestion(root, resolved.key, eqKey ? eqKey.split(',') : [], cut, ph) : null), [root, resolved.key, eqKey, cut, ph]);
+  const cut = opt.cut === 'B' ? 'B' : 'C', ph = PH7.includes(String(opt.ph)) ? String(opt.ph) : 'settle', rowBy: 'eq' | 'ep' = opt.by === 'ep' ? 'ep' : 'eq';
+  const q = useMemo(() => (root ? candQuestion(root, resolved.key, eqKey ? eqKey.split(',') : [], cut, ph, rowBy) : null), [root, resolved.key, eqKey, cut, ph, rowBy]);
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Cands | null;
   // (걸음 3: the ribbon's 'Excel 로' — the server writes the same rows: sheets 후보 · 조건)
-  const xurl = `/api/eqview/candidates.xlsx?${enc({ cut, ph, eqs: eqKey, dataset: root })}`;
-  useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, `experiment_candidates_${cut}.xlsx`, (s) => say?.(s)); } }, (id) => id !== 'export.xlsx' || !!d);
+  const xurl = `/api/eqview/candidates.xlsx?${enc({ cut, ph, eqs: eqKey, by: rowBy === 'ep' ? 'ep' : '', dataset: root })}`;
+  useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, `experiment_candidates_${cut}${rowBy === 'ep' ? '_ep' : ''}.xlsx`, (s) => say?.(s)); } }, (id) => id !== 'export.xlsx' || !!d);
   const [by, setBy] = useState<{ k: Key; dir: 1 | -1 } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const rows = useMemo(() => sortRows((d?.rows ?? []).filter((x) => !opt.judged || (x.rank && !SAMPLE.has(x.rank.cls))), by), [d, by, opt.judged]);
-  useEffect(() => { report?.({ line: d ? t('baro.eqcand.line', { a: d.rows.length, b: d.n_all }) : null }); }, [d?.rows.length, d?.n_all, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { report?.({ line: d ? t(d.by === 'ep' ? 'baro.eqcand.lineEp' : 'baro.eqcand.line', { a: d.rows.length, b: d.n_all }) : null }); }, [d?.rows.length, d?.n_all, d?.by, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <div className="small muted" data-testid="eqcand-body" style={{ padding: 12 }}>{t('baro.eqcand.loading')}</div>;
   const cc = { eq: [d.split_can, d.split_n] as [number, number], model: [0, 0] as [number, number] };
   const weak = splitWeak({ groups: d.split_groups ?? 0 }, cc);
@@ -93,36 +98,36 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say }:
   const pending = d.rows.some((x) => x.ph_state === 'pending');
   return (
     <div className="small" data-testid="eqcand-body" data-n={rows.length} data-weak={weak ? 1 : 0} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
-      <div data-testid="eqcand-head" style={{ color: col('text-2') }}>{t('baro.eqcand.head', { a: d.rows.length, b: d.n_all, bars: d.n_bars.toLocaleString(), rolls: d.n_rolls.toLocaleString() })}</div>
+      <div data-testid="eqcand-head" style={{ color: col('text-2') }}>{t(d.by === 'ep' ? 'baro.eqcand.headEp' : 'baro.eqcand.head', { a: d.rows.length, b: d.n_all, bars: d.n_bars.toLocaleString(), rolls: d.n_rolls.toLocaleString() })}</div>
       <div style={{ color: col('text-3') }}>{t('baro.eqcand.notCause')} · {t('baro.eqcand.emptyNext')}</div>
       {!d.available && <div className="warn-txt" data-testid="eqcand-off">{d.note}</div>}
       {d.available && d.rows.length > 0 && d.judged === 0 && <div className="warn-txt" data-testid="eqcand-few">{t('baro.eqcand.few', { b: d.levels.judge_min_bars ?? 50, r: d.levels.judge_min_rolls ?? 5 })}</div>}
       {pending && <div data-testid="eqcand-pending" style={{ color: col('text-3') }}>{t('baro.eqcand.pending', { a: d.l1?.done ?? 0, b: d.l1?.total ?? 0 })}</div>}
       {weak && <div data-testid="eqcand-split-line" style={{ color: col('text-3') }}>{t('baro.eqcand.splitHead', { ph: t(`baro.eqmap.ph.${ph}`) })} {splitLine({ groups: d.split_groups ?? 0 }, cc)}</div>}
       <table style={{ borderCollapse: 'collapse', marginTop: 6 }} data-testid="eqcand-table"><thead><tr>
-        {head('equip', '설비')}{head('cls', '판정', true)}{head('effect', '설비 효과 %p', true)}{head('bad', `${cut} 이하 ÷ 기대`, true)}{head(null, '추세', true)}{head('n', '표본', true)}
+        {head('equip', '설비')}{head('cls', '판정', true)}{head('effect', '설비 효과 %p', true)}{head('bad', d.by === 'ep' ? `${cut} 이하 몫` : `${cut} 이하 ÷ 기대`, d.by !== 'ep')}{head(null, '추세', true)}{head('n', '표본', d.by !== 'ep')}
         {head('phen', '주 현상')}{!weak && head(null, `가름 — ${t(`baro.eqmap.ph.${ph}`)}`)}{head(null, '다음에 확인할 것')}
       </tr></thead><tbody>
-        {rows.map((x) => { const k = x.rank, off = !d.available || !k || k.cls === '자료 부족', few = k?.cls === '표본 적음', nx = nextWords(x.next, weak), sm = rowMark(x.split ?? undefined);
+        {rows.map((x) => { const k = x.rank, off = !d.available || !k || k.cls === '자료 부족', few = k?.cls === '표본 적음', nx = nextWords(x.next, weak), sm = rowMark(x.split ?? undefined), ep = !!x.q, dim = ep ? 0.45 : 1, cm = colMark(x.split_col ?? undefined);
           const cell = (child: React.ReactNode, hatched = false, extra: React.CSSProperties = {}) => <td style={{ padding: '2px 6px', whiteSpace: 'nowrap', ...(hatched ? { background: hatch } : {}), ...extra }}>{child}</td>;
           return (
-            <tr key={x.equip} data-testid="eqcand-row" data-equip={x.equip} data-cls={k?.cls ?? ''} data-picked={picked === x.equip ? 1 : 0} style={{ cursor: 'pointer', background: picked === x.equip ? col('surface-2') : undefined }}
+            <tr key={`${x.equip}|${x.model ?? ''}`} data-testid="eqcand-row" data-equip={x.equip} data-model={x.model ?? ''} data-cls={k?.cls ?? ''} data-picked={picked === x.equip ? 1 : 0} style={{ cursor: 'pointer', background: picked === x.equip ? col('surface-2') : undefined }}
               onClick={() => setPicked((p) => (p === x.equip ? null : x.equip))} onDoubleClick={() => look({ root, kind: 'eq', id: x.equip })}
               onContextMenu={(ev) => { ev.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'eq', id: x.equip }, ev.clientX, ev.clientY); }}>
-              {cell(<b>{x.equip}</b>)}
-              {cell(off ? (k?.cls === '자료 부족' ? `자료 부족 · bar ${k.n_bars}` : '—') : <span><i aria-hidden style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 5, background: CLS_COLOR[k!.cls], marginRight: 4 }} />{few ? '표본 적음 — 판정하지 않음' : k!.cls}</span>, off)}
+              {cell(<b>{x.equip}{ep ? ` · ${x.model}` : ''}</b>)}
+              {cell(off ? (k?.cls === '자료 부족' ? `자료 부족 · bar ${k.n_bars}` : '—') : <span style={{ opacity: dim }} title={ep ? t('baro.eqcand.eqValue') : undefined}><i aria-hidden style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 5, background: CLS_COLOR[k!.cls], marginRight: 4 }} />{few ? '표본 적음 — 판정하지 않음' : k!.cls}</span>, off)}
               {cell(off || k!.effect == null ? '' : (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, opacity: few ? 0.5 : 1 }} data-testid="eqcand-effect" data-v={k!.effect}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, opacity: (few ? 0.5 : 1) * dim }} data-testid="eqcand-effect" data-v={k!.effect}>
                   <svg width={AX} height={10} aria-hidden><line x1={X(0)} x2={X(0)} y1={0} y2={10} stroke={col('stroke-3')} />
                     {k!.ci_lo != null && k!.ci_hi != null && <line x1={X(k!.ci_lo)} x2={X(k!.ci_hi)} y1={5} y2={5} stroke={CLS_COLOR[k!.cls]} strokeWidth={2} strokeDasharray={few ? '3 2' : undefined} />}
                     <circle cx={X(k!.effect!)} cy={5} r={3} fill={few ? 'none' : CLS_COLOR[k!.cls]} stroke={CLS_COLOR[k!.cls]} /></svg>
                   {`${k!.effect! >= 0 ? '+' : ''}${fmt(k!.effect!, 2)} (${fmt(k!.ci_lo ?? NaN, 2)} ~ ${fmt(k!.ci_hi ?? NaN, 2)})`}{k!.q != null ? ` · q ${fmt(k!.q, 3)}` : ''}</span>), off)}
-              {cell(off ? '' : k!.bad_ratio == null ? <span title={t('baro.eqcand.badNone')} data-testid="eqcand-bad-none">—</span> : <span data-testid="eqcand-bad" data-v={k!.bad_ratio}>{`${fmt(k!.bad_ratio, 2)}배 · ${k!.bad_observed ?? 0}개`}</span>, off)} {/* (rc8's funnel ratio: observed ÷ the model mix's expected) */}
-              {cell(off ? '' : k!.trend === '악화' ? '↘ 악화' : k!.trend === '개선' ? '↗ 개선' : '', off)}
-              {cell(k ? `bar ${k.n_bars} · 롤 ${k.n_rolls}` : '—')}
+              {ep ? cell(x.q!.v == null ? '—' : <span data-testid="eqcand-epq" data-v={x.q!.v}>{`${fmt(x.q!.v * 100, 1)} % · ${x.q!.hit}개`}</span>) : cell(off ? '' : k!.bad_ratio == null ? <span title={t('baro.eqcand.badNone')} data-testid="eqcand-bad-none">—</span> : <span data-testid="eqcand-bad" data-v={k!.bad_ratio}>{`${fmt(k!.bad_ratio, 2)}배 · ${k!.bad_observed ?? 0}개`}</span>, off)} {/* (rc8's funnel ratio: observed ÷ the model mix's expected) */}
+              {cell(off ? '' : <span style={{ opacity: dim }}>{k!.trend === '악화' ? '↘ 악화' : k!.trend === '개선' ? '↗ 개선' : ''}</span>, off)}
+              {cell(ep ? `bar ${x.q!.n} · 롤 ${x.q!.rolls}` : k ? `bar ${k.n_bars} · 롤 ${k.n_rolls}` : '—')}
               {cell(x.ph_state === 'pending' && !x.phen.length ? <span style={{ color: col('text-3') }}>계산 중</span>
                 : x.ph_state === 'short' ? `읽은 롤 ${x.read}` : x.phen.map((p) => `${t(`baro.eqmap.ph.${p.ph}`)} ${p.hit} / ${p.seen}`).join(' · ') || '—', x.ph_state === 'short', { maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' })}
-              {!weak && <td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }} title={rowTip(x.equip, x.split ?? undefined).join('\n')} data-testid="eqcand-split" data-word={x.split?.word ?? ''}>{sm?.text ?? '—'}</td>}
+              {!weak && <td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }} title={rowTip(x.equip, x.split ?? undefined).join('\n')} data-testid="eqcand-split" data-word={x.split?.word ?? ''}>{sm?.text ?? '—'}{ep && cm?.text ? ` · ${cm.text}` : ''}</td>}
               <td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }} title={nx.join('\n')} data-testid="eqcand-next" data-k={x.next.map((n) => n.k).join(',')}>
                 {nx.length ? <>{nx[0]}{nx.length > 1 && <span style={{ color: col('text-3') }}> 외 {nx.length - 1}</span>}</> : ''}</td>
             </tr>); })}

@@ -47,7 +47,27 @@ def _next(e: dict | None, lv: dict, ph_state: str, read: int, sp: dict | None) -
     return out
 
 
-def join(rank: dict, map_a: dict, split_ans: dict | None, keep: list[str] | None, ph: str) -> dict:
+def ep_rows(rows: list[dict], quality: dict, lv: dict, split: dict) -> list[dict]:
+    """걸음 4 (S7_차례6_걸음0_실험후보 §2 · rc5): the rows per equipment × model — each EP cell of the quality answer (its C / B
+    share · hits · bars · rolls), under its equipment's row in the ranking's order (the equipment's values kept as the
+    equipment's — the screen dims them), the model's split word beside the equipment's; '다음에 확인할 것': the EP's own sample
+    first (its rolls under the threshold), then the equipment's other codes."""
+    cells = (quality.get("map") or {}).get("cells", {})
+    cols = split.get("cols", {})
+    out = []
+    for r in rows:
+        for key in sorted(k for k in cells if k.split("|")[0] == r["equip"]):
+            c = cells[key]
+            model = key.split("|", 1)[1]
+            nxt = [x for x in r["next"] if x["k"] != "sample"]
+            if c.get("rolls", 0) < (lv.get("judge_min_rolls") or 0):
+                nxt = [{"k": "sample", "bars": c.get("n", 0), "rolls": c.get("rolls", 0), "min_bars": lv.get("judge_min_bars"), "min_rolls": lv.get("judge_min_rolls")}] + nxt
+            out.append({**r, "model": model, "q": {k: c.get(k) for k in ("state", "v", "lo", "hi", "hit", "n", "rolls", "trend")},
+                        "split_col": cols.get(model), "next": nxt})
+    return out
+
+
+def join(rank: dict, map_a: dict, split_ans: dict | None, keep: list[str] | None, ph: str, quality: dict | None = None) -> dict:
     """rank: /compare's answer · map_a: /eqview/map?kind=A's · split_ans: /eqview/map?kind=B&ph=&piece=split's (None: not
     asked) · keep: the target's equipment (None: the data set's)."""
     ok = bool(rank.get("available"))
@@ -69,8 +89,13 @@ def join(rank: dict, map_a: dict, split_ans: dict | None, keep: list[str] | None
         sp = srows.get(eq)
         rows.append({"equip": eq, "rank": {k: e.get(k) for k in RANK_KEYS} if e else None, "phen": top, "ph_state": state, "read": read,
                      "split": sp, "next": _next(e, lv, state, read, sp)})
-    return {"available": ok, "note": None if ok else rank.get("note"), "cut": rank.get("cut"), "levels": lv, "ph": ph,
-            "n_all": len(eff), "n_bars": sum((r["rank"] or {}).get("n_bars") or 0 for r in rows), "n_rolls": sum((r["rank"] or {}).get("n_rolls") or 0 for r in rows),
+    by = "ep" if quality is not None else "eq"
+    if by == "ep":
+        rows = ep_rows(rows, quality, lv, split)
+    return {"available": ok, "note": None if ok else rank.get("note"), "cut": rank.get("cut"), "levels": lv, "ph": ph, "by": by,
+            "n_all": len(eff),
+            "n_bars": sum(((r["q"] or {}).get("n") if by == "ep" else (r["rank"] or {}).get("n_bars")) or 0 for r in rows),
+            "n_rolls": sum(((r["q"] or {}).get("rolls") if by == "ep" else (r["rank"] or {}).get("n_rolls")) or 0 for r in rows),
             "judged": sum(1 for r in rows if r["rank"] and r["rank"]["cls"] not in SAMPLE),
             "split_groups": split.get("groups"), "split_can": sum(1 for v in srows.values() if v.get("word") != "cannot"), "split_n": len(srows),
             "l1": map_a.get("l1"), "rows": rows,
@@ -98,7 +123,9 @@ def next_words(n: list[dict]) -> list[str]:
 def sheets(d: dict, cond: list[tuple[str, object]]):
     """The answer → [('후보', header, rows), ('조건', header, rows)] — the window's columns, plus the interval · q · state."""
     cut, ph = d.get("cut") or "C", d.get("ph") or "settle"
-    head = ["설비", "판정", "설비 효과 (%p)", "구간 낮음", "구간 높음", "q", f"{cut} 이하 ÷ 기대", f"{cut} 이하 (개)", "추세", "bar", "롤",
+    ep = d.get("by") == "ep"
+    head = ["설비", *(["모델"] if ep else []), "판정", "설비 효과 (%p)", "구간 낮음", "구간 높음", "q",
+            *([f"{cut} 이하 몫", f"{cut} 이하 (개)"] if ep else [f"{cut} 이하 ÷ 기대", f"{cut} 이하 (개)"]), "추세", "bar", "롤",
             "주 현상", f"가름 — {PH_WORD.get(ph, ph)}", "다음에 확인할 것", "상태"]
     rows = []
     for r in d["rows"]:
@@ -112,8 +139,12 @@ def sheets(d: dict, cond: list[tuple[str, object]]):
         elif r["ph_state"] == "short":
             state.append(f"현상 — 읽은 롤 {r['read']}")
         g = (lambda key: k.get(key)) if judged else (lambda key: None)  # noqa: E731
-        rows.append([r["equip"], k.get("cls") if judged else None, g("effect"), g("ci_lo"), g("ci_hi"), g("q"), g("bad_ratio"), g("bad_observed"),
-                     g("trend") if g("trend") in TREND else None, k.get("n_bars"), k.get("n_rolls"),
+        q = r.get("q") or {}
+        from ..xlsx import Pct
+        bad = [Pct(q["v"]) if q.get("v") is not None else None, q.get("hit")] if ep else [g("bad_ratio"), g("bad_observed")]
+        size = [q.get("n"), q.get("rolls")] if ep else [k.get("n_bars"), k.get("n_rolls")]
+        rows.append([r["equip"], *([r.get("model")] if ep else []), k.get("cls") if judged else None, g("effect"), g("ci_lo"), g("ci_hi"), g("q"), *bad,
+                     g("trend") if g("trend") in TREND else None, *size,
                      " · ".join(f"{PH_WORD.get(p['ph'], p['ph'])} {p['hit']} / {p['seen']}" for p in r["phen"]) or None,
                      SPLIT_WORD.get((r["split"] or {}).get("word")) if r["split"] else None, " · ".join(next_words(r["next"])) or "원인 분석에서 확인",
                      " · ".join(state) or None])

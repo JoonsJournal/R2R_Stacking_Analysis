@@ -52,9 +52,23 @@ const BASE = process.argv[2], OUT = process.argv[3];
         firsts[0] === '설비' && JSON.stringify(firsts.slice(1)) === JSON.stringify(rowsNow), { head: firsts.slice(0, 4), rows: rowsNow.slice(0, 3) });
       require('fs').unlinkSync(path); }
     if (OUT) await shot(p, { path: `${OUT}/S7_6_1_eqcand_d1920.png` });
+    // ⑥ 걸음 4: 줄 = 설비 × 모델 — the rows are the quality answer's EP cells (in the ranking's order) · each row's share = its cell's
+    { const w = p.locator('.core-win').filter({ has: body }).first();
+      await w.locator('.core-win-tools [data-cmd="opt.eqcand.by"]').first().click(); await p.waitForTimeout(300);
+      const item = p.locator('[data-list="opt.eqcand.by"] [data-cmd="opt.eqcand.by.ep"]');
+      if (await item.count()) { await item.first().click(); }
+      await body.locator('[data-testid=eqcand-epq], [data-testid=eqcand-row][data-model]:not([data-model=""])').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(500);
+      const qa = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id;
+        return (await (await fetch(`/api/eqview/candidates?cut=C&ph=settle&by=ep&dataset=${ds}`)).json()); });
+      const seen = await body.locator('[data-testid=eqcand-row]').evaluateAll((l) => l.map((e) => `${e.dataset.equip}|${e.dataset.model}`));
+      const want = qa.rows.map((r) => `${r.equip}|${r.model}`);
+      const shares = await body.locator('[data-testid=eqcand-row]').evaluateAll((l) => l.map((e) => e.querySelector('[data-testid=eqcand-epq]')?.dataset.v ?? null));
+      const okShare = shares.every((v, i) => v == null ? qa.rows[i].q.v == null : Number(v) === qa.rows[i].q.v);
+      check(`⑥ 줄 = 설비 × 모델: rows ${seen.length} = the server's ${want.length} in its order · each share = its quality cell (${okShare})`, JSON.stringify(seen) === JSON.stringify(want) && okShare && seen.length > 0, { seen: seen.slice(0, 3), want: want.slice(0, 3) });
+      if (OUT) await shot(p, { path: `${OUT}/S7_6_4_eqcand_ep_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

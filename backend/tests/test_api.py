@@ -431,3 +431,11 @@ def test_eqview_relation_points_route(client):
     d = client.get(f"/eqview/relation/points?y=bow_um&x={x}").json()
     assert d["row"] == t["rows"][0] and d["n"] == len(d["points"]) and d["n"] > 0
     assert client.get("/eqview/relation/points?y=bow_um&x=nope").status_code == 422
+
+
+def test_eqview_candidates_xlsx_by_ep(client):
+    """걸음 4: by ep — the file's rows = the EP rows (설비 · 모델 — the screen's)."""
+    from app import xlsx
+    d = client.get("/eqview/candidates?cut=C&ph=settle&by=ep").json()
+    rows = xlsx.read_back(client.get("/eqview/candidates.xlsx?cut=C&ph=settle&by=ep").content, 1)
+    assert rows[0][:2] == ["설비", "모델"] and [x[:2] for x in rows[1:]] == [[r["equip"], r["model"]] for r in d["rows"]]

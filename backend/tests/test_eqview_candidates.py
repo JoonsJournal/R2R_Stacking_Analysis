@@ -82,3 +82,18 @@ def test_the_files_words_are_the_windows():
     assert next_words([{"k": "phen_short", "read": 2}, {"k": "phen_pending"}]) == [say(fe["phenShort"], n=2), fe["phenPending"]]
     assert next_words([{"k": "split_cannot", "why": "x", "more": 4}, {"k": "split_cannot", "why": "x"}, {"k": "split_trend"}, {"k": "trend", "dir": "악화"}]) == \
         [say(fe["splitMore"], n=4), fe["split"], fe["splitTrend"], fe["trend"]]
+
+
+def test_ep_rows_are_the_quality_cells_under_their_equipment():
+    """걸음 4: by ep — each EP cell of the quality answer under its equipment's row (the ranking's order) · its C share as it
+    is · the model's split word · the EP's own sample first when its rolls are under the threshold."""
+    rank = _rank([_eff("EQ2", cls="문제"), _eff("EQ1")])
+    q = {"map": {"cells": {"EQ1|MA": {"state": "some", "v": 0.2, "lo": 0.1, "hi": 0.3, "hit": 4, "n": 20, "rolls": 6, "trend": False},
+                           "EQ2|MB": {"state": "zero", "v": 0.0, "lo": 0.0, "hi": 0.2, "hit": 0, "n": 12, "rolls": 2, "trend": False},
+                           "EQ2|MA": {"state": "some", "v": 0.5, "lo": 0.3, "hi": 0.7, "hit": 6, "n": 12, "rolls": 5, "trend": False}}}}
+    split = {"split": {"rows": {}, "cols": {"MA": {"word": "any_eq"}}, "groups": 1}}
+    d = join(rank, _map({}, ["EQ1", "EQ2"]), split, None, "settle", q)
+    assert d["by"] == "ep" and [(r["equip"], r["model"]) for r in d["rows"]] == [("EQ2", "MA"), ("EQ2", "MB"), ("EQ1", "MA")]
+    assert d["rows"][0]["q"]["v"] == 0.5 and d["rows"][0]["split_col"] == {"word": "any_eq"} and d["rows"][1]["split_col"] is None
+    assert d["rows"][1]["next"][0] == {"k": "sample", "bars": 12, "rolls": 2, "min_bars": 50, "min_rolls": 5}
+    assert (d["n_bars"], d["n_rolls"]) == (12 + 12 + 20, 5 + 2 + 6)
