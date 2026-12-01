@@ -48,6 +48,9 @@ export type WinHost = {
   /** U-133 (review S5-5 §3): a layer number shown is the machine's — internal + the bar's dummy layers (`lib/layerName`);
    *  the old frame: none (the internal number — S5-5 Q7). */
   layers?: boolean;
+  /** 7단계 차례 8 걸음 1: the 원인 분석 report (text · Markdown) for the window's [보고서 복사] · [Markdown 으로]; null: none yet.
+   *  The old frame: none (its own button). */
+  report?: (r: { text: string; md: string; eq: string } | null) => void;
 };
 export const useWinHost = (): WinHost | null => useContext(WinHostContext);
 /** A word as a node: the term's string in a 2판 window, `old` (rc8's JSX — its text nodes as they were, so the old frame's

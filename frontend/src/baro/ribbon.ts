@@ -17,7 +17,8 @@ import { goBars, goRoll, goWindow } from './pass';
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
   // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
-  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel } | { later: string } | { panel: 'changes' | 'about' }
+  // (차례 8 걸음 1: `win` — a window with that handler takes the line first; else the old frame's)
+  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' }
     // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
     | { go: 'bars' | 'roll' | 'cause' | 'eq'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
@@ -42,7 +43,7 @@ export const ROWS: Row[] = [
   { id: 'ws.open', term: 'baro.c.ws.open', one: 'baro.c1.ws.open', icon: 'folder', places: [f('baro.g.ws')], later: 'baro.off.u46' },
   { id: 'export.img', term: 'baro.c.export.img', one: 'baro.c1.export.img', icon: 'img', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.img', off: 'baro.off.imgByWindow' }, // (U-109: on while the window in use gives a picture),
   { id: 'export.xlsx', term: 'baro.c.export.xlsx', one: 'baro.c1.export.xlsx', icon: 'xls', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.xlsx', off: 'baro.off.byWindow' },
-  { id: 'export.md', term: 'baro.c.export.md', one: 'baro.c1.export.md', icon: 'md', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], later: 'baro.off.byWindow' },
+  { id: 'export.md', term: 'baro.c.export.md', one: 'baro.c1.export.md', icon: 'md', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], view: 'export.md', off: 'baro.off.byWindow' }, // (차례 8 걸음 1: the window that has a report — 원인 분석 · 진단)
   { id: 'home.add', term: 'baro.c.home.add', one: 'baro.c1.home.add', icon: 'plus', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
   { id: 'home.edit', term: 'baro.c.home.edit', one: 'baro.c1.home.edit', icon: 'tool', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
   { id: 'find.goto', term: 'baro.c.find.goto', one: 'baro.c1.find.goto', icon: 'goto', places: [h('core.group.find', false)], later: 'baro.off.u46' },
@@ -72,7 +73,7 @@ export const ROWS: Row[] = [
   { id: 'cause.cand', term: 'baro.c.cause.cand', one: 'baro.c1.cause.cand', icon: 'a-cand', places: [c('baro.g.verdict')], old: 'cause', level: { of: 'cause' } },
   { id: 'cause.table', term: 'baro.c.cause.table', one: 'baro.c1.cause.table', icon: 'a-eqroll', places: [c('baro.g.evidence')], old: 'cause', level: { of: 'cause' } },
   { id: 'cause.data', term: 'baro.c.cause.data', one: 'baro.c1.cause.data', icon: 'a-data', places: [c('baro.g.evidence')], old: 'cause', level: { of: 'cause' } },
-  { id: 'cause.copy', term: 'baro.c.cause.copy', one: 'baro.c1.cause.copy', icon: 'copy', places: [c('baro.g.report', false)], old: 'cause', level: { of: 'cause' } },
+  { id: 'cause.copy', term: 'baro.c.cause.copy', one: 'baro.c1.cause.copy', icon: 'copy', places: [c('baro.g.report', false)], old: 'cause', level: { of: 'cause' }, win: 'cause.copy' }, // (차례 8 걸음 1: a 원인 분석 window with its report takes it — else the old frame's as before)
   // 도구 · 보기 · 도움말
   { id: 'tool.tune', term: 'baro.c.tool.tune', one: 'baro.c1.tool.tune', icon: 'a-tune', places: [o('baro.g.tune')], old: 'data' },
   { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
@@ -112,8 +113,8 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
     } : {
       badge: 'baro.badge.old',
       // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)
-      when: (cx) => oldRowOff(x.level, pickedLevel(cx.hit && !cx.members.some((m) => sameRef(m, cx.hit)) ? [cx.hit] : cx.members, tree, cx)),
-      run: (cx) => { toLegacy({ tree, screen: x.old, root: cx.root ?? null, members: cx.members, params: x.params, say: (s) => cx.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+      when: (cx) => (x.win && cx.can?.(x.win) ? null : oldRowOff(x.level, pickedLevel(cx.hit && !cx.members.some((m) => sameRef(m, cx.hit)) ? [cx.hit] : cx.members, tree, cx))),
+      run: (cx) => { if (x.win && cx.can?.(x.win)) { cx.view?.(x.win); return; } toLegacy({ tree, screen: x.old, root: cx.root ?? null, members: cx.members, params: x.params, say: (s) => cx.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     }),
   }));
 }

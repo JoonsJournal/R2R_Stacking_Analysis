@@ -3,6 +3,9 @@
 // '롤이 없습니다' with its 'recent 10'). Nothing computed here: rc8's /cause answer. In a window the view never writes the
 // app's pick (the explorer's), its own roll picker and its ③ buttons are not drawn; the window's head says the target.
 import { useMemo, useRef } from 'react';
+import { useWindowHandlers } from '../core/app/handlers';
+import { copyText } from '../core/platform';
+import { localDay, saveMarkdown } from '../lib/diagMarkdown';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -25,7 +28,7 @@ export function causeEntry(ref: { kind: string; id: string } | null, marks: { ki
   return { eq, rolls, url: `/cause?${q}` };
 }
 
-export function CauseBody({ resolved, tip, opt, setOpt, pick, open, say }: BodyProps) {
+export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const u = resolved.units[0];
@@ -35,8 +38,16 @@ export function CauseBody({ resolved, tip, opt, setOpt, pick, open, say }: BodyP
   const optR = useRef(opt); optR.current = opt;
   const setR = useRef(setOpt); setR.current = setOpt;
   const goR = useRef({ pick, open, say, ref: u?.ref ?? null }); goR.current = { pick, open, say, ref: u?.ref ?? null };
+  // (차례 8 걸음 1: the ribbon's [보고서 복사] · [Markdown 으로] — the report the view hands over; none yet: the commands are off)
+  const rep = useRef<{ text: string; md: string; eq: string } | null>(null);
+  const own = useRef<Record<string, () => void>>({});
+  own.current = {
+    'cause.copy': () => { const r = rep.current; if (r) void copyText(r.text).then((x) => goR.current.say?.(t(x.ok ? 'baro.cause.copied' : 'baro.cause.copyFail'))); },
+    'export.md': () => { const r = rep.current; if (r) saveMarkdown(r.md, `원인분석_${(goR.current.ref?.id ?? r.eq).replace('|', '_')}_${localDay()}.md`); },
+  };
+  useWindowHandlers(win, own, () => !!rep.current);
   // (1b: the family · tab · candidate chosen kept as the window's values — hidden options, reset on another target)
-  const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true,
+  const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true, report: (r) => { rep.current = r; },
     keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } },
     toRolls: (rolls, words) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (차례 7 걸음 3: the evidence rolls → the pick → the FP run chart)
       rolls.forEach((r, i) => g.pick({ root: g.ref!.root, kind: 'roll', id: `${g.ref!.id}|${r}` }, i ? { ctrl: true } : {}));

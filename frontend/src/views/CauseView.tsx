@@ -11,6 +11,7 @@ import { Shell } from '../components/Shell';
 import { useWinHost } from '../lib/winStore';
 import { EvidenceTable } from './cause/EvidenceTable';
 import { FishBone } from './cause/FishBone';
+import { copyText, reportMarkdown, reportText } from './cause/report';
 import { SankeyTab } from './cause/SankeyTab';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
@@ -82,6 +83,8 @@ export default function CauseView() {
   const [rev, setRev] = useState(0); // (7-5': a table written in [자료] — read the result again)
   const job = useJob('cause'); // (RC8 묶음 C: the server job's stages while ⑤ waits)
   const [d, err, busy, retry] = useAsync(() => (eq && useRolls.length ? api.cause(eq, { rolls: useRolls, exclude }) : Promise.resolve(null)), [eq, useRolls.join(','), exclude.join(','), rev]);
+  // (차례 8 걸음 1: in a 2판 window its [보고서 복사] · [Markdown 으로] are the window's — the report as the window's)
+  useEffect(() => { host?.report?.(d ? { text: reportText(d, Lko), md: reportMarkdown(d, Lko), eq: d.equip_id } : null); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const [casesTick, setCasesTick] = useState(0);
   const [cases] = useAsync(() => (eq ? api.causeCases(eq) : Promise.resolve(null)), [eq, casesTick]);
   useEffect(() => { if (eq) countUse('cause.open'); }, [eq]); // (RC6 8-1: counts only)
@@ -109,7 +112,7 @@ export default function CauseView() {
     'cause.cand': { run: () => scrollTo('[data-testid="cause-cands"], [data-testid="cause-found"]'), off: noCause },
     'cause.table': { run: () => { setTab('eq_roll'); scrollTo('[data-testid="cause-tab-eq_roll"]'); }, on: !!d && tab === 'eq_roll', off: noCause },
     'cause.data': { run: () => { setTab('data'); scrollTo('[data-testid="cause-tab-data"]'); }, on: !!d && tab === 'data', off: noCause },
-    'cause.copy': { run: () => { if (d) void navigator.clipboard?.writeText(copyText(d)).then(() => useUI.getState().notify('원인 분석 보고서를 글로 복사했습니다'), () => useUI.getState().notify('복사하지 못했습니다 — 브라우저가 클립보드를 막음')); }, off: noCause }, // (J1-3: say it was copied)
+    'cause.copy': { run: () => { if (d) void navigator.clipboard?.writeText(copyText(d, Lko)).then(() => useUI.getState().notify('원인 분석 보고서를 글로 복사했습니다'), () => useUI.getState().notify('복사하지 못했습니다 — 브라우저가 클립보드를 막음')); }, off: noCause }, // (J1-3: say it was copied)
   });
   const nav = useAppNav();
   const setRollList = (r: string[]) => {
@@ -556,11 +559,9 @@ function Overlay({ curves }: { curves: number[][] }) {
     </svg>);
 }
 
-const copyText = (d: Cause) => [`[원인 분석] ${d.equip_id} · 롤 ${d.rolls.length}개 · 근거 수준 ${d.level}`, ...d.families.map((f) =>
-  `- ${f.title}: ${f.verdict} — ${f.candidates.slice(0, 3).map((c) => `${Lko(`hyp_${c.id}`)} ${c.pct} (${c.range[0]} ~ ${c.range[1]})`).join(' · ')}`)].join('\n');
 
 function CopyReport({ d }: { d: Cause }) {
   const [ok, setOk] = useState(false);
-  const text = () => copyText(d);
+  const text = () => copyText(d, Lko);
   return <button type="button" className="btn sm" data-testid="cause-copy" onClick={() => { void navigator.clipboard?.writeText(text()).then(() => setOk(true)); }}>{ok ? '복사함' : '보고서 복사'}</button>;
 }

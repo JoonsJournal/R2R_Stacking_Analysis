@@ -1199,6 +1199,7 @@ registerTerms({
   'baro.level.note.s7.A': '설비 하나는 설비 요약에서 봅니다', 'baro.level.note.s7.J': '설비 하나는 설비 요약에서 봅니다',
   'baro.opt.matrix.overlay.ph': '현상', 'baro.opt.matrix.markPh': '겹치기의 현상',
   'baro.matrix.ph.line': '{ph} {k} / {n} 롤(● = 나온 롤 · 볼 수 없던 롤은 표시 없음)', 'baro.matrix.ph.reading': '{ph} 계산 {a} / {b} 롤', 'baro.matrix.ph.band': '{k} / {n}', 'baro.matrix.ph.bandReading': '계산 {a} / {b}',
+  'baro.cause.copied': '원인 분석 보고서를 글로 복사했습니다(어골도 · Sankey 의 한 줄 포함)', 'baro.cause.copyFail': '복사하지 못했습니다 — 브라우저가 클립보드를 막음',
   'baro.kind.causeflow': '원인 흐름', 'baro.kind.causeflow.one': '설비 × 모델의 롤 → 현상 유형 → 판정의 쪽(롤 수 — 확률 없음 · 판정의 쪽은 누를 때 계산)',
   'baro.causeflow.loading': '원인 흐름을 모으는 중…', 'baro.causeflow.other': '그 밖 {n} 칸',
   'baro.causeflow.head': '롤 {n}개(읽은 롤 {r}) · 폭 = 롤 수(한 롤이 유형 여럿이면 유형마다 셈) · 함께 나온다 ≠ 때문이다',
