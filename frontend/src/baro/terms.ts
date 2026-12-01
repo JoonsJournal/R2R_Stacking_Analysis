@@ -1190,7 +1190,7 @@ registerTerms({
   'baro.level.why.pickMin': '{what} {n} 개 이상 고르세요',
   'baro.level.why.narrow': '{what} 하나로 좁히세요',
   'baro.level.why.up': '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다',
-  'baro.level.why.groups': '묶음을 {n} 개까지로 줄이세요',
+  'baro.level.why.groups': '설비 × 모델 {n}개 — 넷까지 나눠 엽니다 · 롤 매트릭스에서 함께 보거나 고른 것을 줄이세요',
   'baro.level.unfit.bar': 'bar 를 고르세요',
   // 걸음 2-3: 넘기기 — 고름을 바꾸어 다른 분석으로(내려감 · 올라감 — 가는 곳의 이름으로)
   'baro.pass.bars': 'Bar 분석 — 이 롤의 bar {n} 개로',

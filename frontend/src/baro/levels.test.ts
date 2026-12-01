@@ -149,11 +149,11 @@ describe('the two small rules of 롤 분석 (걸음 0 §2 · §10 물음 2 · 3)
     const many = cellOf(fprun, levelOf([eq('EQ1')], tree));
     expect([many, cellOf(matrix, levelOf([eq('EQ1')], tree)).cell]).toEqual([{ cell: 'open', why: null, side: 2 }, 'open']);
   });
-  it('mixed rolls · models: the roll matrix + side by side up to four parts — five: "묶음을 … 줄이세요"', () => {
+  it('mixed rolls · models: the roll matrix + side by side up to four parts — five: "설비 × 모델 5개 — 넷까지 …" (S7-59 §2 ②)', () => {
     expect(cellOf(fprun, levelOf([R1, R3, R4], tree))).toEqual({ cell: 'open', why: null, side: 3 });
     expect(cellOf(fprun, levelOf([R1, R2], tree))).toEqual({ cell: 'open', why: null }); // (one equipment × model: as it is)
     const five = ['EQ3|CM03', 'EQ4|CM04', 'EQ5|CM05', 'EQ6|CM06', 'EQ7|CM07'].map(model), s = cellOf(fprun, levelOf(five, tree));
-    expect([s.cell, say(s.why), cellOf(matrix, levelOf(five, tree)).cell]).toEqual(['none', '묶음을 4 개까지로 줄이세요', 'open']);
+    expect([s.cell, say(s.why), cellOf(matrix, levelOf(five, tree)).cell]).toEqual(['none', '설비 × 모델 5개 — 넷까지 나눠 엽니다 · 롤 매트릭스에서 함께 보거나 고른 것을 줄이세요', 'open']);
     expect(cellOf(fprun, levelOf(five.slice(0, 4), tree)).side).toBe(4);
   });
   it('a bar: 롤 분석 opens (U-153 — its roll read, one level up) · 설비 분석 not · the data set: no line', () => {

@@ -92,7 +92,8 @@ export const whyOff = (w: Why): Off => ({ term: `baro.level.why.${w.how}`, slots
 export const WHY_UP: Off = 'baro.level.why.up';
 /** Side by side: at most this many parts (the board's four slots). */
 export const SIDE_MAX = 4;
-const whyGroups: Off = { term: 'baro.level.why.groups', slots: { n: SIDE_MAX } };
+// (S7-59 §2 ②: the user does not know '묶음' — the count of equipment × model and the way: U-166 ①'s words)
+const whyGroups = (n: number): Off => ({ term: 'baro.level.why.groups', slots: { n, max: SIDE_MAX } });
 
 // ── the four analyses × the level (NOTE_1128 §2 — its nine rows; 'R+x' = rolls of mixed equipment × model) ────────────
 export type LevelRow = Level | 'R+x';
@@ -128,7 +129,7 @@ export function analysisCell(a: Analysis, p: Picked): Seen {
 
 // ── the conditions of ○ ───────────────────────────────────────────────────────────────────────────────────────────
 type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule';
-const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups : whyOff({ how: 'pick', what: 'model' })));
+const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups(p.n.ep) : whyOff({ how: 'pick', what: 'model' })));
 const COND: Record<Cond, (p: Picked) => Seen> = {
   oneEp: (p) => (p.n.ep === 1 ? seen('open') : seen('none', whyOff({ how: 'narrow', what: 'ep' }))),
   eqOneModel: (p) => (p.n.ep === 1 ? seen('open') : seen('none', whyOff({ how: 'pick', what: 'model' }))), // (an equipment: its one model — else "제품 모델을 고르세요")
