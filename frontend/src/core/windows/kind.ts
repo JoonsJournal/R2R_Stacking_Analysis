@@ -120,8 +120,21 @@ export type WindowKind = {
   /** F2 ③: the group's keys (view values · group options) a window of this kind keeps to itself when it is bound to its
    *  own set (opened side by side for another group of what was picked — its current one is not the others'). */
   ownWhenBound?: string[];
-  /** Later steps (ARCH_05 6.1): Marks · detail · exports. */
+  /** NOTE_1201b §2 (ARCH_05 6.1's place for 'detail'): what a kind puts in the detail pane's tabs while the pane follows a
+   *  window of it — drawn with that window's own props (the same questions · the group's values), so the tab and the body
+   *  agree. target: under the app's rows · picked: instead of the frame's list · result: under the window's line. None: the
+   *  frame's as before. */
+  detail?: DetailParts;
+  /** Later steps (ARCH_05 6.1): Marks · exports. */
 };
+
+/** A tab's part (NOTE_1201b §2): the window's BodyProps → what the tab shows — drawn as a component (its own hooks). */
+export type DetailPart = (p: BodyProps) => ReactNode;
+export type DetailTabKey = 'target' | 'picked' | 'result';
+export type DetailParts = Partial<Record<DetailTabKey, DetailPart>>;
+/** The tabs a kind fills (pure — the frame's own content stays where the kind gives none). */
+export const detailTabsOf = (k: Pick<WindowKind, 'detail'> | undefined): DetailTabKey[] =>
+  (['target', 'picked', 'result'] as const).filter((x) => !!k?.detail?.[x]);
 
 export type Kinds = { list: WindowKind[]; get(id: string): WindowKind | undefined };
 

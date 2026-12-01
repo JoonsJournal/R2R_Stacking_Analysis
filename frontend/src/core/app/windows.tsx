@@ -3,9 +3,11 @@
 // board says it once in the window in use (UI_06 Q1 · S4-8).
 import { pickInOwnSet, setOfWindow } from './selection';
 import { stateOf } from './winState';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useDetailSlot } from './detailSlots';
 import type { Button } from '../frame/parts';
-import type { MenuAt, WinReport } from '../windows/kind';
+import type { BodyProps, DetailParts, MenuAt, WinReport } from '../windows/kind';
 import { Board, BoardTabs, Icon, SayLine, tipAt, WindowBox, type WinState } from '../frame';
 import { resolve, type Resolved, type TargetRef } from '../targets';
 import { t } from '../terms';
@@ -18,7 +20,8 @@ import type { Selection } from './selection';
 import type { World } from './world';
 import { runHandler } from './handlers';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, detailWin = null }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+  /** NOTE_1201b §2: the window the detail pane follows — its kind's tab parts drawn there. */ detailWin?: string | null;
   /** A kind's offered command as a button (걸음 2-4) — null while it cannot run. */ offerOf?: (o: { cmd: string; term: string }) => { term: string; run: () => void } | null;
   /** A window's tool row from the command list (step 11 — that window as the context). */ toolsOf?: (win: string) => Button[];
   /** The window's [?] (step 12): its operations. */ onHelp?: (kind: string) => void;
@@ -71,7 +74,8 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
           const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
-            : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null);
+            : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
+              { name: (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }, side: kind.takes.mixed === 'refuse' && kind.takes.same?.length ? offerOf?.({ cmd: `side.${kind.id}`, term: r?.state.k === 'mixed' && r.state.groups.length > 4 ? 'core.state.sideFour' : 'core.state.sideOpen' }) ?? null : null });
           return (
             <WindowBox key={id} id={id} slot={i} onDragTo={(to) => B.place(id, to)} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
@@ -81,7 +85,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}
               under={r && !empty ? def.headLine?.({ win: id, kind: kind.id, units: r.units.map((u) => u.ref), members: set?.members ?? [], root: S.root, fence: set?.fence ?? {}, setFence: S.setFence,
                 pinned: set?.origin.how === 'pin', unpin: () => W.act(pinWindow(W.w, { win: id, set: null })) }) : undefined}>
-              {r && <kind.Body resolved={r} fence={set?.fence ?? {}} setFence={S.setFence} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
+              {r && <BodyWithParts Body={kind.Body} parts={id === detailWin ? kind.detail : undefined} resolved={r} fence={set?.fence ?? {}} setFence={S.setFence} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
                 view={{
                   // step 12 (`keep`): a kept value carries what it was for — another target does not use it
                   get: (key) => { const k = viewKey(W.w, id, key); const l = k ? W.live.get(k) : undefined; return l !== undefined ? l : forOf(kind, r, viewOf(W.w, id, key), key); },
@@ -100,4 +104,15 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
       {cover}
     </div>
   );
+}
+
+/** NOTE_1201b §2: a window's body and — for the window the detail pane follows — its kind's tab parts, drawn into the pane's
+ *  nodes with the very same props (a portal: the same questions · the group's values · no second resolve). */
+function BodyWithParts({ Body, parts, ...p }: BodyProps & { Body: (p: BodyProps) => ReactNode; parts?: DetailParts }) {
+  return <><Body {...p} />{parts && <DetailPortals parts={parts} p={p} />}</>;
+}
+function DetailPortals({ parts, p }: { parts: DetailParts; p: BodyProps }) {
+  const nodes = { target: useDetailSlot('target'), picked: useDetailSlot('picked'), result: useDetailSlot('result') };
+  // (each part a component of its own — its hooks are its own, whether the pane's node is there or not)
+  return <>{(['target', 'picked', 'result'] as const).map((k) => { const Part = parts[k]; return Part && nodes[k] ? <Fragment key={k}>{createPortal(<Part {...p} />, nodes[k]!)}</Fragment> : null; })}</>;
 }

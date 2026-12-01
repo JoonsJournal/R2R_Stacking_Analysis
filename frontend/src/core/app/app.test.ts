@@ -70,6 +70,23 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(others(gated)).not.toContain(`open.${k}`);
     if (k2) { expect(gated.get(`open.${k2}`)!.when?.({ win: null, members: [ref('item', 'A1')] })).toBe('test.resolve.why'); expect(menuIds(gated)).toContain(`open.${k2}`); }
   });
+  it('홈 holds the kinds the app names (검토 S7-58 §4 — none named: every kind, as before)', () => {
+    const app = testApp(), [k1, k2] = app.kinds.list.map((k) => k.id);
+    const onHome = (c: ReturnType<typeof defineCommands>, id: string) => [c.get(`open.${id}`)!.place!.ribbon].flat().some((r) => r?.tab === 'tab.home');
+    const all = defineCommands(frameCommands(deps({ def: app }))), some = defineCommands(frameCommands(deps({ def: { ...app, homeKinds: [k1] } })));
+    expect([onHome(all, k1), onHome(all, k2), onHome(some, k1), onHome(some, k2)]).toEqual([true, true, true, false]);
+    expect(some.get(`open.${k2}`)!.place!.search).toBe(true); // (still found by the search)
+  });
+  it('the app\'s gate gives parts → the open line opens them side by side, said · its label says how many (S7-57d — the frame judges nothing)', () => {
+    const app = testApp(), k = app.kinds.list[0].id, parts = [[ref('item', 'A1')], [ref('item', 'B1')]];
+    const opened: unknown[] = [], said: string[] = [];
+    const c = defineCommands(frameCommands(deps({ def: { ...app, gate: (kind) => (kind === k ? { off: null, hide: false, side: parts } : null) }, offFor: () => 'test.resolve.why', openSide: (kk, p) => opened.push([kk.id, p.length]) })));
+    const ctx = { win: null, members: [ref('item', 'A1'), ref('item', 'B1')], say: (x: string) => said.push(x) };
+    const line = c.get(`open.${k}`)!;
+    expect(line.when?.(ctx)).toBeNull(); // (not the resolve's refusal)
+    line.run(ctx);
+    expect([opened, said.length, String(line.label?.(ctx))]).toEqual([[[k, 2]], 1, expect.stringContaining('2')]);
+  });
   it('the menu: groups open → pick → edit → other; the add line names itself by membership; a leaf has nothing below', () => {
     const c = defineCommands(frameCommands(deps({ isMember: (r) => r.id === 'A1' })));
     const ran: string[] = [];

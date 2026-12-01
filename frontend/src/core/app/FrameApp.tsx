@@ -124,7 +124,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       W.setSay({ text: t('core.say.sideBySide', { n: parts.length }) });
     },
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
-    offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words); },
+    offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words, (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
     layout: B.layout, toLayout: B.toLayout, addBoard: B.add,
     page: (d) => { // (UI_02 B-21: the window in use, if it pages — its units; at an end, said)
@@ -221,7 +221,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} B={B} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
+      <BoardArea def={def} W={W} S={S} B={B} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
         setMenu('kind' in at ? { x, y, ref: at, opener, win } : { x, y, ref: at.ref ?? null, opener, win, place: at.place, refs: at.refs, head: at.head }); }} onLook={(ref) => D.lookAt(ref)} onOpen={(k) => run(`open.${k}`)} cover={<>
       {start && (
         <>

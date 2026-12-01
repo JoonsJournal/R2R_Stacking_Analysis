@@ -97,18 +97,19 @@ export function frameCommands(d: Deps): Command[] {
     // (step 15 — ARCH_07 6.2: a kind not done goes to the old frame's screen, marked; in a build for the work it opens, marked)
     // (the open lines are `open.<kind>` — a place's menu gathers them under "다른 분석에서 열기 ▸" by that name: menuGroups)
     ...def.kinds.list.map((k): Command => { const old = !k.done && !!k.toOld && !def.unfinished?.(); return { id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
-      label: () => t('core.menu.openIn', { name: t(k.term) }), hint: k.id === first.id ? 'core.key.enter' : undefined,
+      label: (c) => { const n = def.gate?.(k.id, c)?.side?.length; return t('core.menu.openIn', { name: t(k.term) }) + (n ? t('core.menu.splitN', { n }) : ''); }, hint: k.id === first.id ? 'core.key.enter' : undefined,
       ...(k.done || !k.toOld ? {} : { badge: old ? def.oldBadge : 'core.badge.making' }),
-      when: (c) => k.off ?? def.gate?.(k.id, c)?.off ?? (old ? null : d.offFor(subject(c), k)), hide: (c) => !!def.gate?.(k.id, c)?.hide,
-      run: (c) => (old ? k.toOld!(c) : openOn(k.id, c)),
-      place: { ribbon: [{ tab: H.tab, group: H.windows, big: true }, ...(k.ribbon ?? [])], menu: 'open', search: true } }; }),
+      when: (c) => k.off ?? def.gate?.(k.id, c)?.off ?? (old || def.gate?.(k.id, c)?.side ? null : d.offFor(subject(c), k)), hide: (c) => !!def.gate?.(k.id, c)?.hide,
+      // (검토 S7-57c · 57d: the app's gate gives the parts to open side by side — a window each, said; the frame judges nothing)
+      run: (c) => { if (old) { k.toOld!(c); return; } const p = def.gate?.(k.id, c)?.side; if (p?.length) { d.openSide?.(k, p); c.say?.(t('core.say.splitOpen', { n: p.length })); return; } openOn(k.id, c); },
+      place: { ribbon: [...(!def.homeKinds || def.homeKinds.includes(k.id) ? [{ tab: H.tab, group: H.windows, big: true }] : []), ...(k.ribbon ?? [])], menu: 'open', search: true } }; }),
     // F2 ⑤ (rc1 field): what a kind refuses as mixed (its `same` — e.g. two groups above) — one window per part, side by
     // side on a new board, each bound to its part (up to the four slots)
     ...def.kinds.list.filter((k) => k.done && k.takes.mixed === 'refuse' && k.takes.same?.length).map((k): Command => ({
       id: `side.${k.id}`, term: 'core.menu.sideBySide', scope: 'kind', icon: k.icon,
       label: (c) => t('core.menu.sideBySide', { name: t(k.term), n: d.split?.(k, subject(c))?.length ?? 0 }),
-      when: (c) => { const p = d.split?.(k, subject(c)); return !p ? 'core.off.later' : p.length < 2 ? 'core.off.notMixed' : p.length > SHOWN.four ? { term: 'core.off.sideMax', slots: { n: p.length, max: SHOWN.four } } : null; },
-      run: (c) => { const p = d.split?.(k, subject(c)); if (p && p.length >= 2 && p.length <= SHOWN.four) d.openSide?.(k, p); },
+      when: (c) => { const p = d.split?.(k, subject(c)); return !p ? 'core.off.later' : p.length < 2 ? 'core.off.notMixed' : null; },
+      run: (c) => { const p = d.split?.(k, subject(c)); if (p && p.length >= 2) d.openSide?.(k, p.slice(0, SHOWN.four)); }, // (§4a ⑥: five or more — the first four)
       menuWhenOn: true, place: { menu: 'open', search: true } })),
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"

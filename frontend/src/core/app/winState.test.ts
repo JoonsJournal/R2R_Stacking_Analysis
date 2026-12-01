@@ -42,3 +42,16 @@ describe('걸음 2-4: what the kind does not take — its offered command as a b
     expect(stateOf(over(0), () => {}, { over: 'test.over' }, false, offer)).not.toHaveProperty('action');
   });
 });
+
+
+const mixed = { state: { k: 'mixed', by: 'shelf', groups: ['a', 'b', 'c'] }, units: [], n: { picked: 3, units: 0 } } as unknown as Resolved;
+describe('a mixed pick refused (검토 S7-57b §1-5)', () => {
+  it('its slots filled with the kind\'s word · [나란히 열기] under it when the command can run', () => {
+    const run = () => {};
+    const s = stateOf(mixed, () => {}, {}, false, null, { name: (k) => (k === 'shelf' ? '선반' : k), side: { term: 'core.state.sideOpen', run } });
+    expect(s).toMatchObject({ k: 'say', term: 'core.state.mixed', slots: { kind: '선반', n: 3 }, action: { term: 'core.state.sideOpen', run } });
+  });
+  it('no side command (off): the words only', () => {
+    expect(stateOf(mixed, () => {}, {}, false, null, { name: (k) => k, side: null })).not.toHaveProperty('action');
+  });
+});

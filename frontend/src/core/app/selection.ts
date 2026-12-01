@@ -30,14 +30,14 @@ export function emptiedModel(tm: TargetsModel, group: string, id: () => string):
 }
 
 /** A resolve's state as a command's reason (ARCH_05 6.4): null = it can be drawn (empty · loading too). */
-export function offForState(st: State, words: Partial<Record<string, string>> = {}): Off | null {
+export function offForState(st: State, words: Partial<Record<string, string>> = {}, kindName?: (kind: string) => string): Off | null {
   if (st.k === 'ok' || st.k === 'empty' || st.k === 'loading') return null;
   const own = words[st.k];
   if (own) return { term: own, slots: 'n' in st ? { n: st.n as number } : {} };
   if (st.k === 'over') return { term: 'core.state.over', slots: { n: st.n, max: st.max } };
   if (st.k === 'few') return { term: 'core.state.few', slots: { min: st.min } };
   if (st.k === 'unfit') return { term: 'core.state.unfit', slots: { n: st.refs.length } };
-  if (st.k === 'mixed') return { term: 'core.state.mixed', slots: { kind: st.by, n: st.groups.length } };
+  if (st.k === 'mixed') return { term: 'core.state.mixed', slots: { kind: kindName?.(st.by) ?? st.by, n: st.groups.length } }; // (S7-57b §1-5: the kind's word, not its id)
   if (st.k === 'gone') return { term: 'core.state.gone', slots: { n: st.refs.length } };
   return `core.state.${st.k}`;
 }

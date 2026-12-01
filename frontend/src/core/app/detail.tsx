@@ -13,12 +13,18 @@ import { t } from '../terms';
 import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
+import { setDetailSlot } from './detailSlots';
+import { detailTabsOf, type DetailTabKey } from '../windows/kind';
 
 export function DetailArea({ def, W, S, D, source, nameOf, winLine }: { def: AppDef; W: World; S: Selection; D: DetailState; source: TreeSource | null; nameOf: (r: TargetRef) => string;
   /** The followed window's own result line (its head's conclusion — S4-25 §2 (나)). */ winLine?: string | null }): ReactNode {
   const { follow, followWin, pin } = D;
   const fs = follow.length ? def.summary?.(follow) : undefined;
   const r = follow.length ? def.resultSay?.(follow) : null;
+  // (NOTE_1201b §2: the followed window's kind fills these tabs — a node each, the board draws the part into it)
+  const fw = followWin && W.w.windows[followWin] && !(pin?.win && !W.w.windows[pin.win]) ? followWin : null;
+  const parts = detailTabsOf(fw ? def.kinds.get(W.w.windows[fw].kind) : undefined);
+  const slot = (tab: DetailTabKey) => (parts.includes(tab) ? <div className="core-detail-part" data-testid={`detail-part-${tab}`} data-win={fw ?? undefined} ref={(el) => setDetailSlot(tab, el)} /> : null);
   return (
     <DetailPane width={D.dt.width ?? (window.innerWidth < 1400 ? 260 : 300)} setWidth={(x) => D.put({ width: x })}
       tab={D.dt.tab ?? 'target'} setTab={(x) => D.put({ tab: x })}
@@ -27,18 +33,18 @@ export function DetailArea({ def, W, S, D, source, nameOf, winLine }: { def: App
         .map((x) => ({ text: source?.info(x).label ?? x.id, run: source?.info(x).pick ? () => S.pickAll([x]) : undefined })) : []}
       pinned={!!pin} pin={() => D.setPin(pin ? null : { members: follow, win: followWin })} close={D.close}
       body={{
-        target: follow.length ? <DetailRows rows={def.detailRows?.(follow) ?? follow.slice(0, 20).map((x) => [x.kind, nameOf(x)] as [string, string])} />
-          : <DetailSay text={t('core.detail.none')} />,
-        picked: follow.length ? (
+        target: <>{follow.length ? <DetailRows rows={def.detailRows?.(follow) ?? follow.slice(0, 20).map((x) => [x.kind, nameOf(x)] as [string, string])} />
+          : !parts.includes('target') && <DetailSay text={t('core.detail.none')} />}{slot('target')}</>,
+        picked: parts.includes('picked') ? slot('picked') : follow.length ? (
           <ul className="core-detail-list t-body" data-testid="detail-picked">
             {follow.slice(0, 200).map((x) => <li key={keyOf(x)} className="core-ellipsis">{nameOf(x)}</li>)}
             {follow.length > 200 && <li className="t-label">{t('core.detail.more', { n: follow.length - 200 })}</li>}
           </ul>) : <DetailSay text={t('core.detail.none')} />,
-        result: pin?.win && !W.w.windows[pin.win] ? <DetailSay text={t('core.detail.winClosed')} action={{ text: t('core.detail.unpin'), run: () => D.setPin(null) }} />
+        result: <>{pin?.win && !W.w.windows[pin.win] ? <DetailSay text={t('core.detail.winClosed')} action={{ text: t('core.detail.unpin'), run: () => D.setPin(null) }} />
           : winLine ? (<>{/* (S4-25: what the window shows, said here too — then where the rest is) */}
               <div className="core-detail-say t-body" data-testid="detail-winline"><span className="t-label">{t('core.detail.winLine')}</span><span>{winLine}</span></div>
               {r && <DetailSay text={t(r.more ?? r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} />}</>)
-          : r ? <DetailSay text={t(r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} /> : <DetailSay text={t('core.detail.noResult')} />,
+          : r ? <DetailSay text={t(r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} /> : <DetailSay text={t('core.detail.noResult')} />}{slot('result')}</>,
         // step 12: the window's options placed in the detail pane (UI_05 Q7 — 표시 옵션 opens this tab)
         option: (() => {
           const id = W.focused && W.w.windows[W.focused] ? W.focused : followWin && W.w.windows[followWin] ? followWin : null;

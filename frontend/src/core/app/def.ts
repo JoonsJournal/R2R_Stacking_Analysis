@@ -47,6 +47,8 @@ export type AppDef = {
   headLine?: /* 걸음 3-3: the parts under a window's head (one line by order — tight when they do not fit) */ (o: { win: string; kind: string; units: TargetRef[]; members: TargetRef[]; root: string | null; fence: Fence; setFence: (f: Fence) => void; pinned: boolean; unpin: () => void }) => HeadPart[];
   /** The process's own ribbon tabs, between 홈 and 보기 (UI_08 R-1): a unit's colour name (R-2) · not yet: why (R-3). */
   tabs?: { id: string; term: string; unit?: string; soon?: string; /** the groups' order (term keys) — else first registered */ groups?: string[] }[];
+  /** 검토 S7-58 §4 (M1): the kinds whose open line sits on 홈 — none: every kind (as before). The others: their own tabs · the search. */
+  homeKinds?: string[];
   /** The groups' order on the frame's own tabs (`tab.file` · `tab.home` …), term keys. */
   groupOrder?: Record<string, string[]>;
   /** The process's own commands (ARCH_05 6.4) — in the list after the frame's window commands; `place.ribbon` puts
@@ -54,7 +56,7 @@ export type AppDef = {
   commands?: CommandDef[];
   /** The app's say over a kind's open line, before the kind's own resolve (7단계 차례 0 걸음 2-1): off with its reason ·
    *  left out of a quick menu. Null: nothing to say (the resolve decides, as before). */
-  gate?(kind: string, c: CmdCtx): { off: Off | null; hide: boolean } | null;
+  gate?(kind: string, c: CmdCtx): { off: Off | null; hide: boolean; /** 검토 S7-57d: open these parts side by side (the app decides that and which — the frame only opens them). */ side?: TargetRef[][] } | null;
   /** Words after a quick menu's head for what is picked or pressed (걸음 2-2 — e.g. how a mixed pick is read); null: none. */
   menuHead?(c: CmdCtx): string | null;
   /** A build for the work: the kinds not done open their windows (marked) — else they go to the old frame (ARCH_07 6.2). */
