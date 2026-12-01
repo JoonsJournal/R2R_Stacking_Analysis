@@ -4,6 +4,7 @@
 // group used (widened under 20 — said). No judgement words (weak · clear) until the user sets k and the percentiles (U-140).
 // Several bars (the window pages them): one table — a row per bar, a column per index (MADs from the usual, coloured), the
 // current bar's row marked, a last row of the median and the range of each column (PRECHECK_6 §2 ②).
+import { useOldSettings } from './oldSettings';
 import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import { useMemo } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -144,7 +145,14 @@ const CARD_OF: Record<string, string> = { tilt_um_per_layer: 'tilt', tilt_x_um_p
 
 /** NOTE_1201b §3 · §5 (검토 S7-57a): the 형상 지수 window's '결과' tab — rc8's 지수의 이야기 (IndexStory) of the card chosen (the
  *  group's storyIndex): its one line and the layers it names (pressed → the group's layer). The window's own bar answer. */
-export function BarIndexResult({ resolved, win, view }: BodyProps) {
+/** (12/2 · night scenario_walk: the detail pane draws this before the analysis settings arrive — rc8's parts read them
+ *  (views/bar/Panels lab() → appSettings) and threw 351 times; the body waits for them, the part now too) */
+export function BarIndexResult(p: BodyProps) {
+  const settings = useOldSettings();
+  return settings.k === 'ready' ? <BarIndexResultInner {...p} /> : null;
+}
+
+function BarIndexResultInner({ resolved, win, view }: BodyProps) {
   const { uid, dataset, detail } = useBarDetail(resolved, `${win}:bar`);
   const { host } = useBarHost(view, uid, detail, win, dataset);
   const ref = resolved.units[0]?.ref;

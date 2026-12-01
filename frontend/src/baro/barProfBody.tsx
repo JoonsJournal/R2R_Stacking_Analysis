@@ -71,7 +71,14 @@ const barResultsQ = (dataset: string, ref: TargetRef): Question => ({ what: 'bar
 /** NOTE_1201b §3 · §5 (검토 S7-57a): the 층 성분 window's '결과' tab — rc8's 추세(Trend) 표: a row a segment, pressed → that
  *  segment chosen (the group's — the rail · the profiles · the 3D show it). The window's own props: the same bar answer · the
  *  same result bundle (one question — asked once) · the same group values. */
-export function BarProfResult({ resolved, win, view }: BodyProps) {
+/** (12/2 · night scenario_walk: the detail pane draws this before the analysis settings arrive — rc8's parts read them
+ *  (views/bar/Panels lab() → appSettings) and threw 351 times; the body waits for them, the part now too) */
+export function BarProfResult(p: BodyProps) {
+  const settings = useOldSettings();
+  return settings.k === 'ready' ? <BarProfResultInner {...p} /> : null;
+}
+
+function BarProfResultInner({ resolved, win, view }: BodyProps) {
   const { uid, dataset, detail } = useBarDetail(resolved, win);
   const { host } = useBarHost(view, uid, detail, win, dataset);
   const bref = resolved.units[0]?.ref;
