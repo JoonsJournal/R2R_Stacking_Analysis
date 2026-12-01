@@ -1201,7 +1201,7 @@ registerTerms({
   'baro.matrix.ph.line': '{ph} {k} / {n} 롤(● = 나온 롤 · 볼 수 없던 롤은 표시 없음)', 'baro.matrix.ph.reading': '{ph} 계산 {a} / {b} 롤', 'baro.matrix.ph.band': '{k} / {n}', 'baro.matrix.ph.bandReading': '계산 {a} / {b}',
   'baro.kind.relation': '관계 보기', 'baro.kind.relation.one': '지수 하나와 파라미터들이 함께 움직이는지 — 전체 · 같은 설비 × 모델 안 · 층 수 맞춤을 나란히(함께 나온다 ≠ 때문이다)',
   'baro.opt.relation.y': '지수', 'baro.relation.y.final_margin': '최종 마진', 'baro.relation.y.le_c': 'C 이하 몫', 'baro.relation.y.le_b': 'B 이하 몫',
-  'baro.relation.loading': '관계를 셈하는 중…', 'baro.relation.pointsNote': '점 = 롤 · 굵은 선 = 가로를 다섯으로 나눈 칸마다 세로의 가운데 · 오른쪽 = 같은 설비 × 모델 안(롤 3 이상인 칸 — 칸의 가운데를 뺌) · 상태 · ρ 는 표의 것 · 함께 나온다 ≠ 때문이다', 'baro.relation.line': '롤 {n} · 칸 {g}',
+  'baro.relation.loading': '관계를 셈하는 중…', 'baro.relation.pointsNote': '점 = 롤(축은 2 ~ 98 백분위 — 바깥은 가장자리의 빈 원) · 굵은 선 = 가로를 다섯으로 나눈 칸마다 세로의 가운데 · 오른쪽 = 같은 설비 × 모델 안(롤 3 이상인 칸 — 칸의 가운데를 뺌) · 상태 · ρ 는 표의 것 · 함께 나온다 ≠ 때문이다', 'baro.relation.line': '롤 {n} · 칸 {g}',
   'baro.relation.head': '{y} — 파라미터마다 · 점 = 롤 {n} · 설비 × 모델 칸 {g}(롤 3 이상인 칸 {a}) · 구간 = 칸을 다시 뽑기 400 번',
   'baro.relation.notCause': '함께 나온다 ≠ 때문이다', 'baro.relation.layersMixed': '층 수가 섞였을 수 있음',
   'baro.relation.col.x': '파라미터', 'baro.relation.col.layers': '층 수와의 상관',

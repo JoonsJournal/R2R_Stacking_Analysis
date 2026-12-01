@@ -15,13 +15,13 @@ export type RelPoints = { x: string; y: string; row: RelRow; n: number; points: 
 const enc = (o: Record<string, string>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
 export const EQVIEW_RELPOINTS: Analysis = { url: (q) => `/eqview/relation/points?${enc({ x: String(q.cond?.x ?? ''), y: String(q.cond?.y ?? ''), eqs: Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : '' })}` };
 
-/** A plot's scale (pure): 20 points or more — the 1st ~ 99th percentile (a few far rolls would squash the rest; they are drawn
- *  hollow at the edge and counted) · fewer — the whole range · a little room either way. */
+/** A plot's scale (pure): 20 points or more — the 2nd ~ 98th percentile (S7-54: 1 ~ 99 kept three far rolls of ~300 and squashed
+ *  the rest; the far ones are drawn hollow at the edge and counted) · fewer — the whole range · a little room either way. */
 export function span(vs: number[]): [number, number] {
   const a = vs.filter(Number.isFinite).sort((x, y) => x - y);
   if (!a.length) return [0, 1];
   const at = (q: number) => a[Math.min(a.length - 1, Math.max(0, Math.round(q * (a.length - 1))))];
-  const lo = a.length >= 20 ? at(0.01) : a[0], hi = a.length >= 20 ? at(0.99) : a[a.length - 1];
+  const lo = a.length >= 20 ? at(0.02) : a[0], hi = a.length >= 20 ? at(0.98) : a[a.length - 1];
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.06;
   return [lo - pad, hi + pad];
 }

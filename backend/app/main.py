@@ -1534,7 +1534,8 @@ def _control_rolls(row: dict | None) -> list[dict]:
 
 
 # (the indices that cannot be below 0 — D2 6: Tilt ‖g‖ · Bow ‖h‖ · Zigzag (with its own direction) · the periodic amplitude ·
-#  Envelope RMS · BSI (Σ |f|) · Placement (a norm). Overlap loss: [확인필요] — not cut until the spec says it cannot be negative)
+#  Envelope RMS · BSI (Σ |f|) · Placement (a norm). Overlap loss is NOT one: design width − the layers' common width — below 0
+#  when every layer is wider than the design (the sheet stretched) — 검토 S7-54 §4, from barshape.indices.overlap_indices)
 _NONNEG = {"Tilt", "Bow", "Zigzag", "Periodicity", "Envelope", "BSI", "Placement"}
 
 
