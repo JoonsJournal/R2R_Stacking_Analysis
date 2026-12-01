@@ -1869,26 +1869,61 @@ def job_more(n: int = 100):
 
 
 @data.post("/jobs/xlsx/quality")
-def job_quality_xlsx(eqs: str | None = None):
-    """The quality report (PLAN O5) as a job: the grades, equipment by equipment, the file."""
+def job_quality_xlsx(eqs: str | None = None, models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None, extra: int = 0):
+    """The quality report (PLAN O5) as a job: the grades, equipment by equipment, the file. 7단계 차례 8 걸음 2 (검토 S7-55 §2):
+    the 2판's ribbon asks `extra=1` — the target's models · period cut whole rolls (as the 2판 windows), and the sheets
+    현상 지도 · 설비 순위 · 실험 후보 · 조건 follow rc8's three. rc8's button (no extra) is as it was."""
     from datetime import datetime
 
     from . import compjobs, report
     keep = [e for e in (eqs or "").split(",") if e] or None
     stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    mods = [m for m in models.split(",") if m]
+    rolls = more = None
+    if extra:
+        from . import compare
+        from .eqview import candidates, target
+        from .eqview import job as l1
+        if mods or frm or to:
+            t = target.select(l1.rolls(), keep, mods or None, frm, to)
+            rolls = set(zip(t["eq"].astype(str), t["product"].astype(str), t["roll"].astype(str)))
+
+        def more():
+            jb.enter("more", 3)
+            mp = eqview_map("A", None, eqs or "", models, frm, to, "grid")
+            jb.step(1, "현상 지도")
+            cmp = compare.compare("C")
+            jb.step(2, "설비 순위")
+            cand = eqview_candidates("C", "settle", eqs or "", models, frm, to, "eq")
+            jb.step(3, "실험 후보")
+            _, head, rows = candidates.sheets(cand, [])[0]
+            cond = [["데이터 세트", store.key], ["설비", " · ".join(keep) if keep else "전체"], ["모델", " · ".join(mods) if mods else "전체"],
+                    ["기간", f"{frm or '처음'} ~ {to or '끝'}" if frm or to else "전체"],
+                    ["설비 · 롤 · bar 시트", "대상의 롤 전부(롤이 기간에 걸치면 롤 전체)" if rolls is not None else "고른 설비의 모든 bar(옛 보고서와 같음)"],
+                    ["현상 지도", f"지도 A · 현상 표지 {(mp.get('l1') or {}).get('done', '–')} / {(mp.get('l1') or {}).get('total', '–')} 롤"],
+                    ["설비 순위 · 실험 후보", "C 이하 · 순위는 데이터 세트 전체에서 셈 — 대상은 줄만 줄임 · 가름의 현상 = 자리 잡기"],
+                    ["만든 때", datetime.now().strftime("%Y-%m-%d %H:%M")], ["말", "함께 나온다 ≠ 때문이다"]]
+            return [report.map_sheet(mp, candidates.PH_WORD), report.rank_sheet(cmp, set(keep) if keep else None), ("실험 후보", head, rows), ("조건", ["항목", "값"], cond)]
+    jb = None
 
     def work(job) -> None:
+        nonlocal jb
+        jb = job
         job.enter("grades", 1)
 
         def on_step(i: int, n: int, eq: str) -> None:
             if job.stage != "eqs":
                 job.enter("eqs", n)
             job.step(i, eq)
-        body = report.workbook(keep, on_step, lambda: job.enter("write", 1))
+        body = report.workbook(keep, on_step, lambda: job.enter("write", 1), rolls, more if extra else None)
         job.step(1)
         job.file = (body, _XLSX, f"quality_report_{stamp}.xlsx")
-    key = f"xlsx-quality|{store.key}|{eqs or ''}"
-    return compjobs.start("xlsx", key, [("grades", "등급 모으기"), ("eqs", "설비마다 정리"), ("write", "파일 쓰기")], work, _job_ctx(), [0.3, 0.55, 0.15]).snapshot()
+    key = f"xlsx-quality|{store.key}|{eqs or ''}" + (f"|{models}|{frm or ''}|{to or ''}|2" if extra else "")
+    if extra:
+        stages, weights = [("grades", "등급 모으기"), ("eqs", "설비마다 정리"), ("more", "지도 · 순위 · 후보"), ("write", "파일 쓰기")], [0.2, 0.45, 0.25, 0.1]
+    else:
+        stages, weights = [("grades", "등급 모으기"), ("eqs", "설비마다 정리"), ("write", "파일 쓰기")], [0.3, 0.55, 0.15]
+    return compjobs.start("xlsx", key, stages, work, _job_ctx(), weights).snapshot()
 
 
 @data.post("/jobs/xlsx/fp-run")

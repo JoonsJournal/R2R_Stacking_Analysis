@@ -13,6 +13,8 @@ import { About, Changes } from './panels';
 import type { BaroTree } from './tree';
 import { oldRowOff, type OldLevel } from './levels';
 import { goBars, goRoll, goWindow } from './pass';
+import { runXlsx } from './exportJob';
+import { qualityReportUrl } from './qualityReport';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
@@ -22,7 +24,9 @@ type Row = { id: string; term: string; one: string; icon: string; places: P[] }
     // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
     | { go: 'bars' | 'roll' | 'cause' | 'eq'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
-    | { view: string; off: string });
+    | { view: string; off: string }
+    // 차례 8 걸음 2: a 2판 file made by a job from the target (baro/qualityReport) — its level as the old line's
+    | { make: 'quality'; level: OldLevel });
 
 const f = (group: string, big = true): P => ({ tab: 'tab.file', group, big });
 const h = (group: string, big = true): P => ({ tab: 'tab.home', group, big });
@@ -51,7 +55,7 @@ export const ROWS: Row[] = [
   // 설비 분석
   { id: 'eq.timeline', term: 'baro.c.eq.timeline', one: 'baro.c1.eq.timeline', icon: 'a-timeline', places: [e('baro.g.eqview')], old: 'equipment', level: { of: 'eq' } },
   { id: 'eq.compare', term: 'baro.c.eq.compare', one: 'baro.c1.eq.compare', icon: 'a-compare', places: [e('baro.g.eqview')], old: 'equipment', params: { view: 'compare' }, level: { of: 'eq' } },
-  { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], old: 'equipment', level: { of: 'eq' } },
+  { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], make: 'quality', level: { of: 'eq' } }, // (차례 8 걸음 2: the 2판's — rc8's ② [xlsx] as it was)
   { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], go: 'roll', level: { of: 'roll', pass: true } },
   // 롤 분석
   // (5단계 차례 7: 층 히트맵 is a kind now — rollheat; its old row is gone)
@@ -108,6 +112,10 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
       when: (cx) => (cx.can?.(x.view) ? null : x.off), run: (cx) => { cx.view?.(x.view); },
     } : 'go' in x ? {
       ...(x.go === 'bars' ? goBars(tree, unitOf) : x.go === 'roll' ? goRoll(tree, unitOf) : goWindow(tree, unitOf, x.go)),
+    } : 'make' in x ? {
+      when: (cx) => oldRowOff(x.level, pickedLevel(cx.hit && !cx.members.some((m) => sameRef(m, cx.hit)) ? [cx.hit] : cx.members, tree, cx)),
+      run: (cx) => { const u = qualityReportUrl(cx.root, cx.members, cx.fence); if (!u) { cx.say?.(t('baro.report.outside')); return; }
+        void runXlsx(u, 'quality_report.xlsx', (s) => cx.say?.(s)).catch((e) => cx.say?.(String(e instanceof Error ? e.message : e))); },
     } : 'panel' in x ? {
       run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : createElement(About, { root: cx.root ?? null })),
     } : {

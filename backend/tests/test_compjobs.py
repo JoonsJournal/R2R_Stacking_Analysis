@@ -179,3 +179,32 @@ def test_a_page_that_goes_is_let_go_after_the_grace_a_reload_keeps_the_job(monke
     time.sleep(0.4)
     compjobs.wait(j, 3)
     assert j.status == "cancelled" and j.why == "left"
+
+
+def _sheet_names(body: bytes) -> list[str]:
+    import io
+    import re
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(body)) as z:
+        return re.findall(r'<sheet [^>]*name="([^"]+)"', z.read("xl/workbook.xml").decode("utf-8"))
+
+
+def test_the_2pan_quality_report_adds_four_sheets_after_rc8s(client_fx):
+    """7단계 차례 8 걸음 2 (검토 S7-55 §2): extra=1 — rc8's 설비 · 롤 · bar, then 현상 지도 · 설비 순위 · 실험 후보 · 조건 (a stage
+    of its own); without it the file is rc8's three sheets."""
+    c, ds = client_fx
+    q = _until(c, c.post(f"/jobs/xlsx/quality?extra=1&dataset={ds}").json()["job_id"], ds)
+    assert q["status"] == "done" and [s["key"] for s in q["stages"]] == ["grades", "eqs", "more", "write"]
+    assert _sheet_names(c.get(f"/jobs/{q['job_id']}/file?dataset={ds}").content) == ["설비", "롤", "bar", "현상 지도", "설비 순위", "실험 후보", "조건"]
+    o = _until(c, c.post(f"/jobs/xlsx/quality?dataset={ds}").json()["job_id"], ds)
+    assert _sheet_names(c.get(f"/jobs/{o['job_id']}/file?dataset={ds}").content) == ["설비", "롤", "bar"]
+
+
+def test_the_rank_and_map_sheets_are_the_answers_rows():
+    from app.report import map_sheet, rank_sheet
+    cmp = {"cut": "C", "effects": [{"equip": "A", "effect": 2.0}, {"equip": "B", "effect": -3.0}, {"equip": "C", "effect": None}]}
+    assert [r[0] for r in rank_sheet(cmp, None)[2]] == ["B", "A", "C"] and [r[0] for r in rank_sheet(cmp, {"A", "C"})[2]] == ["A", "C"]
+    mp = {"map": {"rows": [{"id": "A"}], "cols": [{"id": "settle"}, {"id": "jig"}],
+                  "cells": {"A|settle": {"state": "some", "n": 5, "seen": 5, "hit": 2, "v": 0.4, "lo": 0.1, "hi": 0.8}, "A|jig": {"state": "short", "n": 1, "seen": 1, "hit": 0}}}}
+    name, head, rows = map_sheet(mp, {"settle": "자리 잡기"})
+    assert name == "현상 지도" and [r[1] for r in rows] == ["자리 잡기", "jig"] and rows[1][-1].startswith("판단 불가") and rows[1][5] is None
