@@ -88,7 +88,7 @@ export function HeatBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
   };
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-heat-body baro-old" data-testid="heat-body" data-model={model?.id} data-rolls={rolls.join(',')} data-param={String(opt.param ?? 'tx')} data-colour={String(opt.colour ?? 'now')} data-sub={String(opt.sub ?? 'Tx')}
+    <div className="baro-heat-body baro-old" data-testid="heat-body" data-sel-layer={(view.get('sel') as { layer?: number | null } | undefined)?.layer ?? undefined} data-model={model?.id} data-rolls={rolls.join(',')} data-param={String(opt.param ?? 'tx')} data-colour={String(opt.colour ?? 'now')} data-sub={String(opt.sub ?? 'Tx')}
       data-view={String(opt.view ?? 'join')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {model && rolls.length > 0 && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

@@ -21,6 +21,7 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { useWindowHandlers } from '../core/app/handlers';
+import { rollLinkOf } from './rollLinks';
 import './oldParts.css';
 
 export type Card = 'sum' | 'cmp' | 'stats';
@@ -38,7 +39,7 @@ export function cardsTarget(units: { ref: TargetRef; from: TargetRef[] }[]): { m
 }
 
 export function makeCardsBody(card: Card) {
-  return function CardsBody({ resolved, opt, win, report, tip, menu, fence, setFence }: BodyProps) {
+  return function CardsBody({ resolved, opt, win, report, tip, menu, fence, setFence, open, view }: BodyProps) {
     // 걸음 12 (as the FP bodies — S4-24 §2): colours by name and the frame's text sizes in both themes
     const th = theme();
     const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,7 +76,8 @@ export function makeCardsBody(card: Card) {
         {m && (
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts' links · LoadState — the old app's router flags) */}
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinDataContext.Provider value={data}>
-            {card === 'sum' && <RollSummary m={m} rolls={rolls} bars={bars} from={period?.from ?? null} to={period?.to ?? null} err={rB.cell?.state === 'failed' ? rB.cell.why ?? '' : null} onRetry={rB.start} />}
+            {card === 'sum' && <RollSummary m={m} rolls={rolls} bars={bars} from={period?.from ?? null} to={period?.to ?? null} err={rB.cell?.state === 'failed' ? rB.cell.why ?? '' : null} onRetry={rB.start}
+              onLink={open ? (l) => { const to = rollLinkOf(l, view.get('sel'), win); if (to) open(to.kind, to.at); } : undefined} />}{/* (S7-57b #6 · L2: a fragment → its window, on its place) */}
             {card === 'cmp' && <RollCompare m={m} rolls={rolls} />}
             {card === 'stats' && <RollStats m={m} fill />}
           </WinDataContext.Provider></WinHostContext.Provider></PaintProvider>
