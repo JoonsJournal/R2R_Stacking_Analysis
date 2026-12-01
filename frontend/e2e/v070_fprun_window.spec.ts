@@ -52,7 +52,10 @@ test('2판: the FP 연속 차트 window — open on two rolls · value kind · a
   await page.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5, { button: 'right' });
   const menu = page.getByTestId('quick-menu');
   await expect(menu).toBeVisible();
-  await expect(menu.locator('[data-cmd]').last()).toHaveAttribute('data-cmd', 'win.options');
+  // (the 12-line menu — 차례 0: the window's lines are under the last line '창 ▸'; 표시 옵션… is among them)
+  await expect(menu.locator('[data-cmd]').last()).toHaveAttribute('data-cmd', 'win');
+  await menu.locator('[data-cmd="win"]').hover();
+  await expect(page.locator('[data-cmd="win.options"]:visible').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 

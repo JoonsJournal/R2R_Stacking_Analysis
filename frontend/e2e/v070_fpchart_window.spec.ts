@@ -25,6 +25,14 @@ test('2판: the FP 차트 window — a roll\'s bars · camera · PageDown · lay
     if ((await r.getAttribute('aria-expanded')) !== 'true') await r.locator('.core-fold').click();
   }
   await row(page, 4, 'R1').click();
+  // (U-142 · U-153: the Bar windows take bars only — from the roll as a person goes: 롤 분석 › 넘기기 › Bar 분석으로 (the roll's
+  //  bars become the pick); the 3D window that line opens is closed again — scripts/lib/pickBars.cjs rollToBars)
+  await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
+  const go = page.locator('.core-ribbon [data-cmd="baro.go.bar"]').first();
+  await expect(go).not.toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 });
+  await go.click();
+  await expect(page.locator('.core-win [data-cmd="win.close"]').first()).toBeVisible({ timeout: 30_000 });
+  while (await page.locator('.core-win [data-cmd="win.close"]').count()) await page.locator('.core-win [data-cmd="win.close"]').first().click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.bar"]').click();
   await page.locator('.core-rbtn[data-cmd="open.fpchart"]').first().click();
   const body = page.getByTestId('fpchart-body').first();

@@ -34,7 +34,9 @@ test('S-1: three bars Ctrl + clicked → the right click → FP 연속 차트 �
   await bar(page, 'Bar 3').click({ button: 'right' });
   const menu = page.getByTestId('quick-menu');
   await expect(menu).toBeVisible();
-  await menu.locator('[data-cmd="open.fprun"]').click();
+  // (the 12-line menu — 차례 0: the roll windows are under '롤 분석 ▸' (open.in.tab.roll); bars picked read up to their roll — U-153)
+  await menu.locator('[data-cmd="open.in.tab.roll"]').hover();
+  await page.locator('[data-cmd="open.fprun"]:visible').first().click();
   const body = page.getByTestId('fprun-body').first();
   await expect(body.getByTestId('fprun-chart').first()).toBeVisible({ timeout: 60_000 });
   const win = page.locator('.core-win', { has: body }).first();
