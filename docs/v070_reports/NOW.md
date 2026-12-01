@@ -1,3 +1,9 @@
+**다시 켜도 됩니다(20:20 · S7-60a)** — 하던 일은 모두 커밋 · 푸시(rc4wt `6c9ec64e` · 저장소 NOW) · 커밋 안 한 것 없음(wip 패치도 필요 없음). 다시 켠 뒤 첫 일: `NOW.md 를 읽고 이어 간다.` → ① git worktree list(지운 나무 정리 · prune) ② 디스크 재기 ③ 밤 시험 night.sh(rc4wt HEAD) ④ S7-61 판정(성분 비교) 기다리며 12/2 ZIP 미리의 순서.
+- **서버**: 내가 띄운 scratch 8068 은 닫음. 그 밖에 떠 있는 것(8048 · 8050 · 8052 · 8056 · 8057 · 8058 vite preview · 8061 · 8062 · 8067 uvicorn)은 닫으려 했으나 자동 승인이 막음 — 맥을 다시 켜면 모두 닫힘.
+- **지금 쓰는 곳**(지우지 말 것): `~/r2r_v070/rc4wt` · `~/r2r_v070/e2ewt` · `~/r2r_v070/wip` · `~/r2r_v070/tools` · `~/r2r_v070/review_data` · `~/r2r_v070/review_seen.txt` · `~/r2r_wt_rc8` · 저장소 `data/datasets` · `backend/.venv` · `frontend/node_modules` · `release/Sherlock_BARo_ANDA_0.7.0-rc3.zip`(12/3 저녁 뒤).
+- **검토자의 표와 다른 점 하나**: `~/r2r_v070/review` 는 `tools/review_srv.sh` 가 씀(그 나무를 띄우는 도구) — 지우면 그 도구는 못 씀(지워도 rc4 일에는 막힘 없음). 그 밖의 표(release 의 옛 ZIP · sp4 · r2r_wt_full · rc2_run · rc6/rc7 사진 · /tmp/dist_*)는 맞음.
+- **알아 둘 것**: scratch 사본(DB 사본 데이터 세트 · 캐시)은 /tmp 아래 작업 폴더에 있어 **다시 켜면 사라짐** → 다시 켠 뒤 scratch 를 쓰는 검사(8058 · 8068)는 사본을 새로 만들어야 함(사용자 데이터 세트를 읽어 복사만 — 고치지 않음).
+
 **20:00 저녁 점검(12/1)** — 디스크 빈 곳 18 GiB(96 % 씀 · 오후와 같음 — 사용자의 정리를 기다림; 밤 시험 · ZIP 미리에는 1 ~ 2 GiB 면 됨) · 스왑 5.85 / 7.17 GB(그대로) · 메모리 빈 비율 71 % · 작업 폴더(scratch 사본 포함) 2.1 GB. Fable 하위 실행 오늘 0 회(검토자 쪽은 내가 셀 수 없음). 오늘 커밋: feat · fix 17(core 셋 — 받은 어림 안) · 문서 · NOW 여럿. 밤: 22:00 night.sh(옛 틀 전체 + 2판 검사 전체) — 스왑이 높아 밤 시험 동안 다른 서버(8057 · 8058 미리보기)는 그대로 둠(새로 띄우지 않음).
 
 **점검 요청 `c3175735`(성분 비교의 셈) · `6c9ec64e`(창 '성분 비교' — 시험)** — 백엔드 1106 passed · 단위 758 · partcmp_check 8 / 0 · 사진 S7_59a_partcmp repeat · flow · result. core 0 · barshape 0.
