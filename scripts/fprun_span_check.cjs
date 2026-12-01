@@ -28,7 +28,10 @@ const BASE = process.argv[2];
     const winOf = (i) => p.locator('.core-win:has([data-testid=fprun-body])').nth(i);
     const said = async (i) => { const w = winOf(i); return `${await w.innerText()} ${(await w.locator('[data-tip]').evaluateAll((e) => e.map((x) => x.getAttribute('data-tip')).join(' ')))}`; };
     const pt = async (i) => (/점: (Bar\d+ · \d+층)/.exec(await said(i)) ?? [])[1] ?? '';
-    const span = async (i) => (/선택: ([^|\n]*?층(?: ~ [^|\n]*?층)?)/.exec(await said(i)) ?? [])[1] ?? '';
+    // (12/2 — the frame shortens a note when its line is full (data-short · '선택' alone); its whole words stay in aria-label —
+    //  on a big data set the span's words are long and the point's take the room: read the note itself)
+    const span = async (i) => { const n = winOf(i).locator('[data-note=sel]').first(); const al = (await n.count()) ? (await n.getAttribute('aria-label')) ?? '' : '';
+      return (/선택: ([^|\n]*?층(?: ~ [^|\n]*?층)?)/.exec(al || await said(i)) ?? [])[1] ?? ''; };
     const cv = await bodies.nth(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     const at = (f) => ({ x: cv.x + cv.width * f, y: cv.y + cv.height / 2 });
     const click = async (f) => { await p.mouse.click(at(f).x, at(f).y); await p.waitForTimeout(700); };
