@@ -1729,14 +1729,14 @@ def _flowmany_target(eqs: str, models: str, frm: str | None, to: str | None):
 
 
 @data.get("/eqview/flowmany")
-def eqview_flowmany(eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+def eqview_flowmany(eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None, all: int = 0):  # noqa: A002 (the query word)
     """7단계 차례 5 걸음 4 (S7_차례5_걸음4_걸음0_넓은레벨 · 검토 S7-54 §3 — 창 '원인 흐름'): the wide level's Sankey — the target's
     EPs (the busiest 12 by name, the rest folded) → the phenomenon types (L1 marks) → the side of each EP's cause verdict, as
     far as the job has made them (never computed here) · 'eps_done / eps_total' for the head · the running job's snapshot."""
     from . import compjobs
     from .eqview import flow
     t, rows, stamp, key = _flowmany_target(eqs, models, frm, to)
-    out = flow.wide(t, rows, stamp)
+    out = flow.wide(t, rows, stamp, all_=bool(all))  # (all=1: '찾은 유형 없음' · '아직 읽지 않음' drawn too — S7-55 §1-1 [보이기])
     run = next((j for j in compjobs.running("causeflow") if j.key == key), None)
     return {**out, "job": run.snapshot() if run else None}
 

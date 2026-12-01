@@ -12,9 +12,10 @@ import { PaintProvider, type Paint } from '../lib/chartPaint';
 import type { Analysis } from './server';
 
 export type FlowMany = { nodes: { id: string; col: number; n?: number; folded?: number }[]; links: { from: string; to: string; value: number }[]; words: Record<string, string>;
-  n_rolls: number; n_read: number; enough: boolean; eps_total: number; eps_done: number; eps_short: number; job: { status: string } | null };
+  n_rolls: number; n_read: number; enough: boolean; eps_total: number; eps_done: number; eps_short: number; job: { status: string } | null;
+  hidden?: { none: number; unread: number; eps: number } }; // (검토 S7-55 §1-1: what is folded away unless shown)
 const enc = (o: Record<string, string>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
-export const EQVIEW_FLOWMANY: Analysis = { url: (q) => `/eqview/flowmany?${enc({ eqs: Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : '' })}` };
+export const EQVIEW_FLOWMANY: Analysis = { url: (q) => `/eqview/flowmany?${enc({ eqs: Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : '', all: q.cond?.all ? '1' : '' })}` };
 
 /** The head's words on the third column (pure). */
 export function thirdWords(d: Pick<FlowMany, 'eps_total' | 'eps_done' | 'eps_short'>, running: boolean): string {
@@ -31,7 +32,8 @@ export function CauseflowBody({ resolved, win, report }: BodyProps) {
   const eqs = whole ? [] : resolved.units.map((u) => u.ref.id);
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tick, setTick] = useState(0);
-  const q = useMemo<Question | null>(() => (root ? { what: 'eqview.flowmany', root, target: resolved.key, cond: { ...(eqs.length ? { eqs } : {}), tick } } : null), [root, resolved.key, eqs.join(','), tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [all, setAll] = useState(false); // (S7-55 §1-1: '찾은 유형 없음' · '아직 읽지 않음' folded at first — [보이기] draws them)
+  const q = useMemo<Question | null>(() => (root ? { what: 'eqview.flowmany', root, target: resolved.key, cond: { ...(eqs.length ? { eqs } : {}), ...(all ? { all: 1 } : {}), tick } } : null), [root, resolved.key, eqs.join(','), tick, all]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as FlowMany | null;
   const running = !!d?.job && (d.job.status === 'running' || d.job.status === 'queued');
@@ -51,7 +53,12 @@ export function CauseflowBody({ resolved, win, report }: BodyProps) {
         {d.eps_total > 0 && d.eps_done < d.eps_total && !running && <button type="button" className="btn sm" data-testid="causeflow-go" onClick={start}>{t('baro.causeflow.go', { n: d.eps_total - d.eps_done })}</button>}
       </div>
       <div style={{ color: soft, marginBottom: 4 }}>{t('baro.causeflow.head', { n: d.n_rolls, r: d.n_read })}</div>
+      <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 4 }}>
+        {d.hidden && <span data-testid="causeflow-hidden" style={{ color: col('text-2') }}>{t('baro.causeflow.hidden', { a: d.hidden.none, b: d.hidden.unread, e: d.hidden.eps })}</span>}
+        {(d.hidden || all) && <button type="button" className="btn sm" data-testid="causeflow-all" onClick={() => setAll((x) => !x)}>{t(all ? 'baro.causeflow.fold' : 'baro.causeflow.show')}</button>}
+      </div>
       {!d.enough ? <div data-testid="causeflow-short" style={{ padding: 14, border: `1px dashed ${soft}` }}><b>{t('baro.causeflow.short', { n: d.n_read })}</b></div>
+        : !d.links.length ? <div data-testid="causeflow-nothing" style={{ padding: 14, color: soft }}>{t('baro.causeflow.nothing')}</div>
         : <PaintProvider value={paint}><FlowSvg d={d} width={w} word={word} can={() => false} onNode={() => {}} /></PaintProvider>}
       <div style={{ color: soft, marginTop: 4 }}>{t('baro.causeflow.legend')}</div>
     </div>

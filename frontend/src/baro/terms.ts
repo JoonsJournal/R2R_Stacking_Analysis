@@ -1207,6 +1207,8 @@ registerTerms({
   'baro.causeflow.third.all': '판정의 쪽: 칸 {b} 모두 계산됨 · 롤 3 미만 칸 {s} 은 판정 못 함',
   'baro.causeflow.third.some': '판정의 쪽: 칸 {a} / {b} 계산됨 — 나머지는 아직(띠가 전부가 아님) · 롤 3 미만 칸 {s} 은 판정 못 함',
   'baro.causeflow.third.running': '판정의 쪽: 칸 {a} / {b} 계산 중 — 끝난 칸부터 띠가 참 · 롤 3 미만 칸 {s} 은 판정 못 함',
+  'baro.causeflow.hidden': '접어 둠: 찾은 유형 없음 {a} 롤 · 아직 읽지 않음 {b} 롤 · 유형 없는 칸 {e} — 띠의 폭은 유형이 잡힌 롤로',
+  'baro.causeflow.show': '보이기', 'baro.causeflow.fold': '접기', 'baro.causeflow.nothing': '유형이 잡힌 롤이 없음 — [보이기]로 모든 롤',
   'baro.causeflow.go': '판정의 쪽까지 계산(칸 {n})', 'baro.causeflow.short': '판단 불가 — 읽은 롤 {n}개(5개부터) · 기간을 넓히세요',
   'baro.causeflow.legend': '빗금 = 아직 읽지 않음 · 판정 못 함(롤 3 미만) · 판정 없음 · 가를 수 없음 · 판정의 쪽은 원인 분석 창과 같은 답(롤 최근 30) · 확률은 원인 분석 창 안에서만',
   'baro.kind.relation': '관계 보기', 'baro.kind.relation.one': '지수 하나와 파라미터들이 함께 움직이는지 — 전체 · 같은 설비 × 모델 안 · 층 수 맞춤을 나란히(함께 나온다 ≠ 때문이다)',

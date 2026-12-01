@@ -90,3 +90,29 @@ def test_wide_counts_the_verdicts_made_and_sends_short_eps_to_short():
     d = fl.wide(rolls, rows, "S")
     assert d["eps_done"] == 1 and {l["to"]: l["value"] for l in d["links"] if l["from"] == "k:settle"} == {"s:roll": 2, "s:short": 1}
     fl.VERDICTS.clear()
+
+
+def test_quiet_folds_the_untyped_and_unread_and_the_eps_left_empty():
+    """검토 S7-55 §1-1: the counts hidden = the bands they were · the type bands unchanged · an EP with no type is not drawn."""
+    from app.eqview import flow as fl
+    rolls, rows = _tables()
+    fl.VERDICTS.clear()
+    full, q = fl.wide(rolls, rows, "S", all_=True), fl.wide(rolls, rows, "S")
+    into = lambda d, k: sum(x["value"] for x in d["links"] if x["to"] == k)  # noqa: E731
+    assert q["hidden"]["none"] == into(full, "k:none") and q["hidden"]["unread"] == into(full, "k:unread")
+    assert not {"k:none", "k:unread"} & {n["id"] for n in q["nodes"]} and "hidden" not in full
+    typed = lambda d: sorted((x["from"], x["to"], x["value"]) for x in d["links"] if x["to"].startswith("k:") and x["to"] not in ("k:none", "k:unread"))  # noqa: E731
+    assert typed(q) == typed(full)
+    eps_full = {n["id"] for n in full["nodes"] if n["col"] == 0}
+    eps_q = {n["id"] for n in q["nodes"] if n["col"] == 0}
+    assert len(eps_full - eps_q) == q["hidden"]["eps"] and all(any(x["from"] == e for x in q["links"]) for e in eps_q)
+
+
+def test_order_groups_column_one_by_the_type_each_ep_gives_most_to():
+    """검토 S7-55 §1-2: EPs in the type column's order of their biggest band · the most rolls first within · '그 밖' last."""
+    from app.eqview.flow import order
+    d = {"nodes": [{"id": "ep:A", "col": 0, "n": 3}, {"id": "ep:…other", "col": 0, "n": 50}, {"id": "ep:B", "col": 0, "n": 9},
+                   {"id": "ep:C", "col": 0, "n": 4}, {"id": "k:settle", "col": 1}, {"id": "k:radius", "col": 1}],
+         "links": [{"from": "ep:A", "to": "k:radius", "value": 3}, {"from": "ep:B", "to": "k:radius", "value": 5}, {"from": "ep:B", "to": "k:settle", "value": 2},
+                   {"from": "ep:C", "to": "k:settle", "value": 4}, {"from": "ep:…other", "to": "k:settle", "value": 9}]}
+    assert [n["id"] for n in order(d)["nodes"] if n["col"] == 0] == ["ep:C", "ep:B", "ep:A", "ep:…other"]

@@ -122,13 +122,39 @@ def fold(d: dict, top: int = TOP) -> dict:
     return {**d, "nodes": nodes, "links": [{"from": a, "to": b, "value": v} for (a, b), v in merged.items()]}
 
 
-def wide(rolls: pd.DataFrame, rows: pd.DataFrame, stamp: str) -> dict:
+def quiet(d: dict) -> dict:
+    """검토 S7-55 §1-1: '찾은 유형 없음' · '아직 읽지 않음' folded away (their bands and nodes not drawn — the widths then scale
+    to the rolls a type caught) and the EPs left with no band too; how many of each — for the head ('hidden')."""
+    gone = {"k:none", "k:unread"}
+    cnt = {k: sum(x["value"] for x in d["links"] if x["to"] == k) for k in gone}
+    links = [x for x in d["links"] if x["to"] not in gone]
+    has = {x["from"] for x in links}
+    empty = [n["id"] for n in d["nodes"] if n["col"] == 0 and n["id"] not in has]
+    nodes = [n for n in d["nodes"] if n["id"] not in gone and n["id"] not in empty]
+    return {**d, "nodes": nodes, "links": links, "hidden": {"none": cnt["k:none"], "unread": cnt["k:unread"], "eps": len(empty)}}
+
+
+def order(d: dict) -> dict:
+    """검토 S7-55 §1-2: column 1 grouped by the type each EP gives most to, in the type column's order (fewer crossing bands) —
+    within a group the most rolls first; '그 밖' last."""
+    kidx = {n["id"]: i for i, n in enumerate(n for n in d["nodes"] if n["col"] == 1)}
+    def key(n):
+        if n["id"] == "ep:…other":
+            return (1, 0, 0, "")
+        out = sorted((x for x in d["links"] if x["from"] == n["id"] and x["to"] in kidx), key=lambda x: (-x["value"], kidx[x["to"]]))
+        return (0, kidx[out[0]["to"]] if out else len(kidx), -n.get("n", 0), n["id"])
+    eps = sorted((n for n in d["nodes"] if n["col"] == 0), key=key)
+    return {**d, "nodes": eps + [n for n in d["nodes"] if n["col"] != 0]}
+
+
+def wide(rolls: pd.DataFrame, rows: pd.DataFrame, stamp: str, all_: bool = False) -> dict:
     """Many EPs: the bands as `flow` with the verdicts the job has made so far (an EP of MIN_CAUSE rolls or more not made yet:
-    no third-column band from it · fewer rolls: '판정 못 함') · how many of the EPs to compute are done."""
+    no third-column band from it · fewer rolls: '판정 못 함') · how many of the EPs to compute are done. Not `all_`: the
+    rolls no type caught and the unread ones folded away first (`quiet`), so the 12 drawn by name are EPs with a type."""
     eps = ep_rolls(rolls)
     have = {ep: VERDICTS[(stamp, ep)] for ep in eps if (stamp, ep) in VERDICTS}
     short = {f"{e}|{m}": {} for (e, m), g in rolls.groupby(["eq", "product"]) if len(g) < MIN_CAUSE}
     verdicts = {**have, **{ep: {k: "가를 수 없음 (롤 3개 미만)" for k in FAMILIES} for ep in short}}
     d = flow(rolls, rows, verdicts if verdicts else None)
-    d = fold(d)
+    d = order(fold(d if all_ else quiet(d)))
     return {**d, "eps_total": len(eps), "eps_done": len(have), "eps_short": len(short)}

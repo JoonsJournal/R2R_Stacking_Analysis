@@ -1,6 +1,7 @@
 // 7단계 차례 5 걸음 4 (S7_차례5_걸음4_걸음0_넓은레벨 · 검토 S7-54 §3): 원인 흐름 — opened: the bands of the first two columns at once ·
 // the head says the third column is not made ('칸 0 / b') · [판정의 쪽까지 계산] → the job runs (the head 'a / b 계산 중' — a
-// picture) → done: every EP made ('칸 b 모두') · the sides' bands drawn · the window's numbers = the server's. Usage:
+// picture) → done: every EP made ('칸 b 모두') · the sides' bands drawn · the window's numbers = the server's · ③ the untyped and
+// unread folded at first, [보이기] draws them (S7-55 §1-1). Usage:
 // NODE_PATH=frontend/node_modules node scripts/causeflow_check.cjs <base> [out dir]
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
@@ -33,9 +34,16 @@ const BASE = process.argv[2], OUT = process.argv[3];
     check(`② the job (running seen ${running}) → done ${done} / ${total} · head "${head1.slice(0, 40)}" · side bands ${sides1} = the server's ${api.links.filter((l) => l.to.startsWith('s:')).length}`,
       done === total && head1.includes('모두') && sides1 === api.links.filter((l) => l.to.startsWith('s:')).length && sides1 >= sides0, { done, total, head1, sides1 });
     if (OUT) await shot(p, { path: `${OUT}/S7_5_4_causeflow_done_d1920.png` });
+    // ③ (검토 S7-55 §1-1): '찾은 유형 없음' · '아직 읽지 않음' folded at first (said in the head) · [보이기] draws them
+    const hid = ((await body.locator('[data-testid=causeflow-hidden]').textContent()) ?? '');
+    const none0 = await body.locator('[data-testid=sankey-band][data-to="k:none"]').count();
+    await body.locator('[data-testid=causeflow-all]').click(); await p.waitForTimeout(500);
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid=sankey-band][data-to="k:none"]').length > 0, null, { timeout: 30000 }).catch(() => {});
+    const none1 = await body.locator('[data-testid=sankey-band][data-to="k:none"]').count();
+    check(`③ folded: "${hid.slice(0, 60)}" · bands into 찾은 유형 없음 ${none0} → [보이기] ${none1}`, hid.includes('찾은 유형 없음') && none0 === 0 && none1 > 0, { hid, none0, none1 });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 2 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 3 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();
