@@ -98,7 +98,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-detail-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; padding: 0 12px 12px; }
 .core-detail-rows dt { white-space: nowrap; }
 .core-detail-rows dd { min-width: 0; }
-.core-piece { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.core-piece { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; vertical-align: bottom; } /* (pre: a piece ends with its space — nowrap dropped it at the box end: "설계마진없음" · S7-59 §2 ①) */
 .core-detail-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .core-status { grid-area: status; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--surface-0); border-top: 1px solid var(--stroke-1); }

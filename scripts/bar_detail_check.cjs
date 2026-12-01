@@ -27,6 +27,9 @@ const KINDS = ['fpchart', 'barindex', 'barfpall', 'baroverlap', 'barprof', 'barc
       await tab('target');
       const tp = p.getByTestId('bar-target-part'); await tp.waitFor({ timeout: 20000 }).catch(() => {});
       r.rows = await tp.locator('dt').count(); r.list = await tp.locator('[data-testid=bar-target-list] li').count();
+      // (S7-59 §2 ①): the values keep their spaces as drawn (innerText = the source) · 자리 without the roll id's time · the shape label in Korean
+      const vals = await tp.locator('dd').evaluateAll((ds) => ds.map((d) => ({ drawn: d.innerText.replace(/\s+/g, ' ').trim(), src: (d.textContent ?? '').replace(/\s+/g, ' ').trim() })));
+      r.spaces = vals.filter((v) => v.drawn !== v.src).length; r.at = vals.some((v) => /@\d{8}T/.test(v.src)) ? 1 : 0; r.en = vals.some((v) => /^(normal|tilt|bow|twist)\b/i.test(v.src)) ? 1 : 0;
       await tab('picked');
       const pp = p.getByTestId('bar-picked-part'); await pp.waitFor({ timeout: 20000 }).catch(() => {});
       r.top = await pp.locator('[data-testid=bar-picked-top]').count();
@@ -37,9 +40,9 @@ const KINDS = ['fpchart', 'barindex', 'barfpall', 'baroverlap', 'barprof', 'barc
     rows.push(r); await ctx.close();
   }
   await b.close();
-  console.log('| 창 | 대상 줄 | bar 목록 | 튀는 층 | 고른 뒤 k · 값 줄 | 말 |\n|---|---|---|---|---|---|');
-  for (const r of rows) console.log(`| ${r.kind} | ${r.rows} | ${r.list} | ${r.top} | ${r.k} · ${r.vals} | ${r.note} |`);
-  const bad = rows.filter((r) => r.rows < 6 || r.list < 2 || r.top !== 3 || r.k === '' || r.vals < 6).map((r) => r.kind);
+  console.log('| 창 | 대상 줄 | bar 목록 | 공백 다름 · @ · 영어 | 튀는 층 | 고른 뒤 k · 값 줄 | 말 |\n|---|---|---|---|---|---|---|');
+  for (const r of rows) console.log(`| ${r.kind} | ${r.rows} | ${r.list} | ${r.spaces} · ${r.at} · ${r.en} | ${r.top} | ${r.k} · ${r.vals} | ${r.note} |`);
+  const bad = rows.filter((r) => r.spaces !== 0 || r.at !== 0 || r.en !== 0 || r.rows < 6 || r.list < 2 || r.top !== 3 || r.k === '' || r.vals < 6).map((r) => r.kind);
   console.log(`not as asked: ${bad.join(', ') || 'none'} · page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
   process.exit(!bad.length && !errors.length ? 0 : 1);
 })();

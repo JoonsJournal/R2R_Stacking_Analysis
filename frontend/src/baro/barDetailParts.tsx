@@ -4,6 +4,7 @@
 // 선택 항목 = the layer chosen (or under the pointer — said so): its values in name–value rows; nothing chosen: the three
 //        layers that stand out most, each a button (→ the group's chosen layer).
 // The window's own props: the same bar answer · the group's values (barShared) — nothing reckoned here.
+import { shapeName } from '../lib/format';
 import { useMemo } from 'react';
 import { DetailRows } from '../core/frame';
 import { t } from '../core/terms';
@@ -17,6 +18,10 @@ import { useBarDetail, useBarHost, useGroupHover } from './barShared';
 
 const last = (xs: (number | null)[] | undefined): number | null => { if (!xs) return null; for (let i = xs.length - 1; i >= 0; i--) if (xs[i] != null) return xs[i]; return null; };
 
+/** A roll id 'R00107259@20261105T0800' → its name · its start ('11-05 08:00') — none when the id has no time. */
+export const rollName = (id: string): string => id.split('@')[0];
+export const rollStart = (id: string): string | null => { const m = /@\d{4}(\d{2})(\d{2})T(\d{2})(\d{2})/.exec(id); return m ? `${m[1]}-${m[2]} ${m[3]}:${m[4]}` : null; };
+
 /** '대상': the bar's name label (rows) · several bars: the group's list. */
 export function BarTargetPart({ resolved, win, pick }: BodyProps) {
   const { detail } = useBarDetail(resolved, `${win}:dt`);
@@ -25,11 +30,13 @@ export function BarTargetPart({ resolved, win, pick }: BodyProps) {
   if (!detail) return null;
   const d = detail, n = d.layers.layer_idx.length, m = d.margin;
   const rows: [string, string][] = [
-    [t('baro.bd.where'), `${d.equip_id} › ${d.product} › ${d.roll_id} › ${d.label}`],
+    // (S7-59 §2 ①: the roll by its name — its id carries the start time '@YYYYMMDDTHHMM', said on its own line)
+    [t('baro.bd.where'), `${d.equip_id} › ${d.product} › ${rollName(d.roll_id)} › ${d.label}`],
+    ...(rollStart(d.roll_id) ? [[t('baro.bd.rollStart'), rollStart(d.roll_id)!] as [string, string]] : []),
     [t('baro.bd.status'), d.status === 'valid' ? t('baro.bd.valid') : d.status],
     [t('baro.bd.layers'), d.dummy ? t('baro.bd.layersDummy', { n, k: d.dummy }) : String(n)],
     [t('baro.bd.reference'), d.reference.label],
-    [t('baro.bd.shape'), `${d.shape_label}${d.bsi != null ? ` · BSI ${fmt(d.bsi, 2)}` : ''}`],
+    [t('baro.bd.shape'), `${shapeName(d.shape_label, d.shape_kinds)}${d.bsi != null ? ` · BSI ${fmt(d.bsi, 2)}` : ''}`], // (the cards' word — '정상', not 'normal')
     ...(m ? [[t('baro.bd.margin'), `${fmt(last(m.margin_db) ?? last(m.margin_calc) ?? NaN, 1)} %${last(m.grade_calc) != null ? ` · ${'ABCDE'[(last(m.grade_calc) as number) - 1] ?? ''}` : ''}`] as [string, string]] : [[t('baro.bd.margin'), t('baro.bd.noMargin')] as [string, string]]),
     [t('baro.bd.size'), d.size_mm ? `${fmt(d.size_mm, 1)} mm` : t('baro.bd.noSize')],
     ...(d.measurement_suspect ? [[t('baro.bd.suspect'), t('baro.bd.suspectWhy')] as [string, string]] : []),
