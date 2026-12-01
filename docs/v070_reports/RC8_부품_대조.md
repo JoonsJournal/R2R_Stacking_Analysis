@@ -43,7 +43,7 @@
 | `face-chip` | 보는 면 · 방위 | **빠짐** — 3D 창은 `data-face` 만, 보이는 칩 없음 | baro/bar3dBody.tsx:117 · views/bar/ViewTools.tsx:31 |
 | 미리 정한 보기(등각 · 앞 · 옆 · 위) | 카메라 방향 | **옮김** — `bar3d` 옵션 `preset`(도구 줄) | baro/bar3dOptions.ts:23 |
 | `rot-ccw` · `rot-cw` ⟲ ⟳ | 90° 돌리기 | **빠짐** — Q · E 키만(창을 누른 때); 단추 · 명령 없음 | views/bar/ViewTools.tsx:41–42 · baro/bar3dBody.tsx:76–77 · baro/bar3dCommands.ts:8–13 |
-| [맞춤] | 적층 상자에 다시 맞춤 | **빠짐** — 3D 창이 `fitNonce` 를 주지 않음 · 명령 없음 | views/bar/ViewTools.tsx:43 · baro/bar3dBody.tsx:121 |
+| [맞춤] | 적층 상자에 다시 맞춤 | **되살림(패치 · 12/1)** — 명령 `bar3d.fit`(도구 줄 — rc8 의 `fitNonce`) | baro/bar3dCommands.ts · baro/bar3dBody.tsx |
 | ▶ 적층 / ❚❚ | 층 재생 | **옮김** — 명령 `bar3d.play`(도구 줄 · 메뉴) | baro/bar3dCommands.ts:9 |
 | ■ | 재생 멈추고 머리 지움 | **빠짐** — `bar3d.play` 다시 누름 = 멈춤만 | views/BarView.tsx:522 · baro/bar3dBody.tsx:48–49 |
 | 재생 속도 select | 층/초 | **빠짐** — 값 주인 표는 bar3d 종류 옵션으로 정했으나 옵션 표에 없음 | baro/barStore.ts:20 · baro/bar3dOptions.ts:15–32 |
@@ -155,7 +155,7 @@
 | DiagDrawer | 진단 서랍 | **옮김** — `rolldiag` 창 | baro/kinds.tsx:181 |
 | `mx-legend-fold` · Legend · CellLegend | 색 범례 · 셀 표시 설명 | **빠짐** — 주석은 '상세 창'이라 하나 2판에서 Legend/CellLegend 를 쓰는 곳 없음 | views/RollView.tsx:606–612 · baro/matrixOptions.ts:6 |
 | RollSummary `roll-summary` · `sum-status` · `sum-ng` · `sum-grade` · `sum-trend` · `roll-conclusion` | 롤 요약 | **그대로** — `rollsum` | baro/cardsBody.tsx:78 |
-| RollSummary 결론 조각 누르기 | 조각 → 아래 탭 | **빠짐** — `onLink` 를 주지 않아 조각이 꺼짐 | baro/cardsBody.tsx:78 · components/FragmentLine.tsx:10 |
+| RollSummary 결론 조각 누르기 | 조각 → 아래 탭 | **되살림(패치 · 12/1)** — 조각 → 그 창(L1 · L2 마진·Grade · L3 층 히트맵 + 묶음의 고른 층 · L4 Datum 추세) · core `open(kind, at)` · L3 은 데이터에 없어 단위 시험만 | baro/rollLinks.ts · baro/cardsBody.tsx:78 |
 | RollCompare | 프로파일 비교 | **그대로** — `rollcmp` | baro/cardsBody.tsx:79 |
 | RollStats `roll-stats` · `roll-stats-pt` | 롤 비교 | **그대로** — `rollstats` | baro/cardsBody.tsx:80 |
 
@@ -211,7 +211,7 @@
 | `datum-play` | 첫 층 발자국 재생 | **옮김** — `datum.play` | views/roll/RollDatum.tsx:162 · baro/order6Commands.ts:13 |
 | 산점도 가로 · `datum-scatter-y` | Datum 성분 · 지수 | **옮김** — `sx` · `sy` | views/roll/RollDatum.tsx:177–180 · baro/order6Options.ts:11–12 |
 | RollDatum ChartTools 도구 | 선택 · 이동 · 확대 | **옮김** — `tool` | baro/order6Options.ts:13 |
-| RollDatum ChartTools 전체 범위 · 값 맞춤 | 확대 풀기 · 값 축 | **빠짐** — `rolldatum` 명령은 pairClear · play · toFp 셋뿐 | views/roll/RollDatum.tsx:147 · baro/order6Commands.ts:12–18 |
+| RollDatum ChartTools 전체 범위 · 값 맞춤 | 확대 풀기 · 값 축 | **옮김**(12/1 눌러 봄 — 이 줄의 '빠짐'은 틀렸음: `two('rolldatum', 'datum')` 이 `datum.full` · `datum.valueFit` 을 도구 줄에 둠 · 켜져 있음) | baro/order6Commands.ts:10 · baro/order5Commands.ts:6–11 |
 | QualityChain 그림 `quality-chain` · `chain-conclusion` · `chain-svg` · `chain-metric-label` · `chain-line-b/c` · `chain-bar` · `chain-sel` · `chain-span*` · `chain-hover` | 품질 사슬 | **그대로** — `rollchain` | baro/chainBody.tsx:114 |
 | 결론의 롤 select | 사슬의 롤 | **옮김** — 탐색기 고름(given.cur) | views/roll/QualityChain.tsx:63 · baro/chainBody.tsx:115 |
 | 지수 select | 셋째 줄 지수 | **옮김** — `metric` | baro/order5Options.ts:15–18 |
@@ -255,8 +255,8 @@
 
 | 옛 화면 · 부품(data-testid 또는 부품 이름) | 하는 일 | 2판의 어디 | 근거(file:line) |
 |---|---|---|---|
-| crumbs 색 지수 select(metric) | 롤 막대 색의 지수 | **빠짐** — 창 안에서 crumbs 를 그리지 않음 · `eqtimeline` 옵션(mark · records · changes)에 없음 | views/timeline/TimelineView.tsx:327–337 · components/Shell.tsx:68 · baro/eqtimelineBody.tsx:31–37 |
-| crumbs `reset-view` | 처음 상태로 | **빠짐** — 같은 까닭(작음) | views/timeline/TimelineView.tsx:339 · components/Shell.tsx:68 |
+| crumbs 색 지수 select(metric) | 롤 막대 색의 지수 | **되살림(패치 · 12/1)** — 옵션 `metric`(도구 줄 한 단추 · rc8 의 값과 말 그대로) | baro/eqtimelineBody.tsx · views/timeline/TimelineView.tsx:107 |
+| crumbs `reset-view` | 처음 상태로 | **되살림(패치 · 12/1)** — 명령 `eqtimeline.full`(도구 줄 — rc8 의 되돌리기 + 색을 처음 값으로) | baro/eqtimelineCommands.ts |
 | crumbs 제품 모델 select | 모델 거르기 | **옮김** — 거르개(fence)의 모델 | baro/eqtimelineBody.tsx:72 |
 | ViewSwitch `tl-view` · `tl-view-timeline` · `tl-view-compare` | 타임라인 ↔ 설비 비교 | **일부러 뺌** — 'in a window the compare view is its own window' | views/timeline/TimelineView.tsx:360 |
 | ViewSwitch 안 `quality-report`(품질 보고서 xlsx) | 보고서 | **옮김** — 리본 `eq.report` | baro/ribbon.ts:58 |
@@ -275,9 +275,9 @@
 | `cmp-summary` · `cmp-few` · `cmp-levels` · `cmp-none` | 요약 · 판정 수 | **그대로** — `eqrank` | baro/eqrankBody.tsx:74–83 |
 | CompareGrid `cmp-gridbox` · `cmp-grid` · `cmp-grid-names` · `cmp-grid-tip` | 모델 × 설비 격자 | **옮김** — `eqcompare` 창(EqGrid 로 다시 그림 · 처음 색 q.mid) | baro/kinds.tsx:311–316 · baro/eqgridOptions.ts:25 |
 | `cmp-zoom-out` · `cmp-zoom-in` | 확대 | **옮김** — + − 키 · Ctrl+휠 | baro/eqgrid/EqGrid.tsx:161,220–221 |
-| `cmp-zoom-fit` | 맞춤 | **모름** — eqgrid 에 맞춤 명령 · 키가 있는지 확인 | views/timeline/CompareGrid.tsx:130 |
-| `cmp-grid-order` · `cmp-order-*` | 모델끼리 묶기 · 설비 효과 순 · 이름순 | **옮김** — 옵션 `order`(이름 · 나쁨 · 수 — rc8 의 묶기 · 효과 순과 1:1 아님) | baro/eqmapOptions.ts:11–12 |
-| `cmp-grid-size` | 격자 크기 말 | **빠짐**(작음) — 낮은 줄일 때만 힌트 | baro/eqgrid/EqGrid.tsx:201–202 |
+| `cmp-zoom-fit` | 맞춤 | **눌러 봄: 빠짐이었음**(Ctrl + 휠로 키운 뒤 되돌릴 길 없음) → **되살림(패치 · 12/1)** — 명령 `eqcompare.fit` · `eqmapb.fit`(도구 줄 — 배율 1) | baro/eqgridCommands.ts · baro/eqgrid/EqGrid.tsx |
+| `cmp-grid-order` · `cmp-order-*` | 모델끼리 묶기 · 설비 효과 순 · 이름순 | **눌러 봄: 이름순만 옮김 · 묶기 · 설비 효과 순은 빠짐** — 2판 차례는 이름 · 나쁨 · 수(설비 효과의 순은 `eqrank` 창 — 격자에는 없음) | baro/eqgrid/order.ts:6 |
+| `cmp-grid-size` | 격자 크기 말 | **되살림(패치 · 12/1)** — 머리 줄 '칸 w×h px'(설비 · 모델 수는 이미 머리 줄) | baro/eqgridBody.tsx |
 | `cmp-rank` · `cmp-funnel` | 순위 ↔ 깔때기 | **옮김** — `eqrank` 옵션 `view` | baro/eqrankBody.tsx:24 |
 | Ranking `cmp-ranking` · `cmp-row` · `cmp-trend` · `cmp-none-row` | 설비 효과 순위 | **옮김** — `eqrank` 의 Forest 로 다시 그림(추세 화살표 포함) | baro/eqrankBody.tsx:30–56 |
 | Funnel `cmp-funnel-svg` · `cmp-funnel-pt` · 분류 색 범례 | 깔때기 | **그대로** — `eqrank` | baro/eqrankBody.tsx:84–88 |
@@ -297,7 +297,7 @@
 | `cause-empty` | 설비 없음 | **일부러 뺌** — 틀이 고를 것을 말함 | baro/causeBody.tsx:57 |
 | `cause-missing` · `cause-busy` | 다른 설비 롤 뺌 · 다시 계산 중 | **그대로** | views/CauseView.tsx:137–138 |
 | `cause-norolls` · `cause-norolls-recent` | 롤 없음 · 최근으로 | **그대로** | views/CauseView.tsx:140–142 · baro/causeBody.tsx:2–3 |
-| `cause-norolls-roll` | 롤 보기에서 고르기 | **모름** — 창 안 `nav('/roll/…')` 가 MemoryRouter 안으로 감 — 눌러 확인 | views/CauseView.tsx:141 · baro/causeBody.tsx:61 |
+| `cause-norolls-roll` | 롤 보기에서 고르기 | **눌러 봄: 결함** — 창 안에서 누르면 원인 분석이 사라지고 '설비와 롤이 없습니다'만 남음 → **고침(패치 · 12/1)**: 창에서는 단추 없이 '탐색기에서 같은 설비의 롤을 고르세요' · [최근 n개로] 그대로 · 옛 틀 그대로 | views/CauseView.tsx:140 |
 | `cause-found` · `cause-fam-*` · `cause-nothing` | 찾은 것 | **그대로** | views/CauseView.tsx:146–150 |
 | Verdict `cause-verdict` · `cause-side-*` · `cause-verdict-word` · `cause-pct-line` · `cause-fam-note` · `cause-share` · `cause-cam-arrows` · `cause-cam-say` | 판정 | **그대로** | views/CauseView.tsx:218–268 |
 | Candidates `cause-cands-*` · `cause-cand*` · `cause-tree-toggle` · `cause-tree` · `cause-tree-cand` | 후보 · 나무 | **그대로**(그림 탭에서는 접은 한 줄 `cause-cand-fold`) | views/CauseView.tsx:170–172,279–310 |
@@ -343,7 +343,7 @@
 5. FP 연속 차트의 점 단추 — 새 탭 · 이 bar 로 확대(views/roll/RollFpRun.tsx:934–935).
 6. 롤 요약의 결론 조각 누르기(baro/cardsBody.tsx:78 · components/FragmentLine.tsx:10).
 7. 층 히트맵의 [전체 범위](views/roll/LayerHeatmaps.tsx:359).
-8. Datum 추세의 [전체 범위] · [값 맞춤](views/roll/RollDatum.tsx:147).
+8. ~~Datum 추세의 [전체 범위] · [값 맞춤]~~ — 12/1 눌러 봄: 이미 도구 줄에 있음(틀린 줄).
 9. 매트릭스의 [선택 영역 확대](views/roll/MatrixPanel.tsx:864).
 10. 롤 경향의 [애니메이션 보기 (이 구간)](views/roll/RollTrend.tsx:181).
 11. 규격 미지정 칩(views/RollView.tsx:409) · 롤 나누기 규칙 배지(views/roll/RollControl.tsx:17).
