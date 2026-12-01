@@ -1,3 +1,5 @@
+**02:30 — ZIP 미리(S7-65 §3 ④ 를 당김 · rc4 HEAD `d675649d`)** — make_bundle --offline · 24 초 · **242 파일 · 105.6 MB** · 바퀴 37 · `--check` OK(흔적 검사 포함) · 자격 파일 0(`config/secrets.example.yaml` 은 빈 본 — manifest 대로) · VERSION 있음. 만든 곳은 scratch(release/ 아님 — 22:00 커밋 뒤 진짜를 만듦). 디스크 빈 곳 31 GiB.
+
 **02:20 — ops 를 혼자 다시: 12 / 14 열림 · 규칙 밖 0 · 페이지 오류 0 · exit 0 → 환경.** 밤의 짐 17 가름 끝: 앱 넷(메뉴 13 줄 둘 · 보고서 · 설정 기다림 — 모두 고침) · 시험 여덟(맞춤) · 환경 다섯(chain · eqgrid · ops · scenario_walk 의 5xx · causeflow / l1_progress 의 앞 상태 · split_open 은 scratch 의 것).
 
 **S7-65 받음 · 점검 요청 `00eee228`(설정 기다림 — 받은 패치) · `7bd6d690`(core +1 −1 — 줄인 알림의 툴팁)**
