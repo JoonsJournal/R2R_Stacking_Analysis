@@ -58,6 +58,10 @@ export function HeatBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
   const axisMode = ((view.get('axisMode') as string | undefined) ?? 'layers') as 'layers' | 'equal';
   const viewR = useRef(view); viewR.current = view;
   const optR = useRef(opt); optR.current = opt;
+  // (검토 S7-57b §1-2 · L9: '모드'(Tx · Ty …)는 색이 '모드'일 때만 그림에 닿음 — 색이 '지금'인 채 모드를 바꾸면 그림이 그대로라 안 먹는 듯
+  //  보였음 → 모드를 고르면 색도 '모드'로)
+  const subWas = useRef(opt.sub);
+  useEffect(() => { if (opt.sub !== subWas.current) { subWas.current = opt.sub; if ((opt.colour ?? 'now') === 'now') setO.current('colour', 'mode'); } }, [opt.sub, opt.colour]);
   const winView = useMemo<WinView>(() => ({
     parity, paritySplit: false, axisMode, fpMark: 'dot', fpJoinAll: false, zoom, playing: 'stopped',
     setParity: (p) => viewR.current.set('parity', p), setParitySplit: () => {}, setZoom: (z) => viewR.current.set('zoom', z), setFpMark: () => {}, setFpJoinAll: () => {},
@@ -84,7 +88,7 @@ export function HeatBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
   };
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-heat-body baro-old" data-testid="heat-body" data-model={model?.id} data-rolls={rolls.join(',')} data-param={String(opt.param ?? 'tx')}
+    <div className="baro-heat-body baro-old" data-testid="heat-body" data-model={model?.id} data-rolls={rolls.join(',')} data-param={String(opt.param ?? 'tx')} data-colour={String(opt.colour ?? 'now')} data-sub={String(opt.sub ?? 'Tx')}
       data-view={String(opt.view ?? 'join')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {model && rolls.length > 0 && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

@@ -19,7 +19,8 @@ const WINDOW: OptionDef[] = [
   { key: 'stitch', term: T('stitch'), scope: 'window', type: 'range', initial: null, calc: true, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true }, // (S4-50: the detail pane's field — the old StitchInput's rules)
     parse: parseStitch, text: (x) => String(x), presets: [{ term: T('stitch.datum'), value: '1-20' }] },
   { key: 'rows', term: T('rows'), scope: 'window', type: 'pick', values: v('rows', ['cams', 'modes']), initial: 'cams', calc: true, onTarget: 'keep', place: { ribbon: true, detail: true } },
-  { key: 'part', term: T('part'), scope: 'window', type: 'pick', values: v('part', ['all', 'repeat', 'flow']), initial: 'all', calc: true, onTarget: 'keep', place: { ribbon: true, detail: true } },
+  // (검토 S7-57b §1-1 · FEEDBACK_1201_롤 L5: rc8 의 '전체 · 반복 · 흐름' — 숨어 있었음(리본 · 상세 창만) → 도구 줄 한 단추 + 목록)
+  { key: 'part', term: T('part'), scope: 'window', type: 'pick', toolsOne: true, values: v('part', ['all', 'repeat', 'flow']), initial: 'all', calc: true, onTarget: 'keep', place: { ribbon: true, detail: true, tools: 12, menu: true } },
   { key: 'shown', term: T('shown'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { menu: true, detail: true }, // (S4-50: a check box per camera row — the four corners' X · Y)
     choices: ['FP1', 'FP2', 'FP3', 'FP4'].flatMap((c) => (['x', 'y'] as const).map((a) => ({ id: `${c}${a}`, term: T(`shown.${c}${a}`) }))) },
   { key: 'comps', term: T('comps'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
@@ -53,7 +54,7 @@ const KIND: OptionDef[] = [
 
 /** UI_05 1.3 — the sync group (where it looks) · 4 rows, 5 options */
 const GROUP: OptionDef[] = [
-  { key: 'parity', term: T('parity'), scope: 'group', type: 'pick', values: v('parity', ['all', 'odd', 'even']).map((x) => ({ ...x, short: `${x.term}.short` })), initial: 'all', calc: true, onTarget: 'keep', place: { tools: 20 } }, // (UI_05 3장 #2 — 글 단추 셋)
+  { key: 'parity', term: T('parity'), scope: 'group', type: 'pick', toolsOne: true, values: v('parity', ['all', 'odd', 'even']).map((x) => ({ ...x, short: `${x.term}.short` })), initial: 'all', calc: true, onTarget: 'keep', place: { tools: 20 } }, // (UI_05 3장 #2 — 글 단추 셋)
   { key: 'paritySplit', term: T('paritySplit'), scope: 'group', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true } },
   { key: 'axisMode', term: T('axisMode'), scope: 'group', type: 'pick', values: v('axisMode', ['layers', 'equal']), initial: 'layers', calc: false, onTarget: 'keep', place: { ribbon: true, detail: true } },
   { key: 'rtOut', term: T('rtOut'), scope: 'group', type: 'pick', values: v('rtOut', ['incl', 'excl', 'only']), initial: 'incl', calc: true, onTarget: 'keep', place: { ribbon: true, menu: true } },

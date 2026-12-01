@@ -9,7 +9,7 @@ import { CHAIN_OPTIONS, DIAG_OPTIONS, TREND_OPTIONS } from './order5Options';
 import './terms';
 
 describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
-  const places: Record<string, string[]> = { rollchain: ['tab.roll baro.g.quality big'], rolltrend: ['tab.home baro.g.often big', 'tab.roll baro.g.flow big'], rolldiag: ['tab.roll baro.g.rview small'] };
+  const places: Record<string, string[]> = { rollchain: ['tab.roll baro.g.quality big'], rolltrend: ['tab.roll baro.g.flow big'], rolldiag: ['tab.roll baro.g.rview small'] };
   for (const id of ['rollchain', 'rolltrend', 'rolldiag']) {
     const k = KINDS.list.find((x) => x.id === id)!;
     it(`${id}: in rc8's rows' places (${places[id].join(' · ')}) · on (걸음 4 — their bodies; not done: a build given out sends them to the old roll screen)`, () => {

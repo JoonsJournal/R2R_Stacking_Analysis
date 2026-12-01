@@ -48,14 +48,14 @@ export const ROWS: Row[] = [
   { id: 'export.img', term: 'baro.c.export.img', one: 'baro.c1.export.img', icon: 'img', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.img', off: 'baro.off.imgByWindow' }, // (U-109: on while the window in use gives a picture),
   { id: 'export.xlsx', term: 'baro.c.export.xlsx', one: 'baro.c1.export.xlsx', icon: 'xls', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.xlsx', off: 'baro.off.byWindow' },
   { id: 'export.md', term: 'baro.c.export.md', one: 'baro.c1.export.md', icon: 'md', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], view: 'export.md', off: 'baro.off.byWindow' }, // (차례 8 걸음 1: the window that has a report — 원인 분석 · 진단)
-  { id: 'home.add', term: 'baro.c.home.add', one: 'baro.c1.home.add', icon: 'plus', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
-  { id: 'home.edit', term: 'baro.c.home.edit', one: 'baro.c1.home.edit', icon: 'tool', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
-  { id: 'find.goto', term: 'baro.c.find.goto', one: 'baro.c1.find.goto', icon: 'goto', places: [h('core.group.find', false)], later: 'baro.off.u46' },
-  { id: 'find.bookmark', term: 'baro.c.find.bookmark', one: 'baro.c1.find.bookmark', icon: 'star', places: [h('core.group.find', false)], later: 'baro.off.u46' },
+  { id: 'home.add', term: 'baro.c.home.add', one: 'baro.c1.home.add', icon: 'plus', places: [], later: 'baro.off.u46' }, // (S7-58 §4: off 홈 — 홈의 편집은 9단계 · U-159)
+  { id: 'home.edit', term: 'baro.c.home.edit', one: 'baro.c1.home.edit', icon: 'tool', places: [], later: 'baro.off.u46' },
+  { id: 'find.goto', term: 'baro.c.find.goto', one: 'baro.c1.find.goto', icon: 'goto', places: [], later: 'baro.off.u46' }, // (S7-58 §4: a line that is 'later' does not take 홈's room)
+  { id: 'find.bookmark', term: 'baro.c.find.bookmark', one: 'baro.c1.find.bookmark', icon: 'star', places: [], later: 'baro.off.u46' },
   // 설비 분석
   { id: 'eq.timeline', term: 'baro.c.eq.timeline', one: 'baro.c1.eq.timeline', icon: 'a-timeline', places: [e('baro.g.eqview')], old: 'equipment', level: { of: 'eq' } },
   { id: 'eq.compare', term: 'baro.c.eq.compare', one: 'baro.c1.eq.compare', icon: 'a-compare', places: [e('baro.g.eqview')], old: 'equipment', params: { view: 'compare' }, level: { of: 'eq' } },
-  { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], make: 'quality', level: { of: 'eq' } }, // (차례 8 걸음 2: the 2판's — rc8's ② [xlsx] as it was)
+  { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [e('baro.g.quality')], make: 'quality', level: { of: 'eq' } }, // (차례 8 걸음 2: the 2판's — rc8's ② [xlsx] as it was)
   { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], go: 'roll', level: { of: 'roll', pass: true } },
   // 롤 분석
   // (5단계 차례 7: 층 히트맵 is a kind now — rollheat; its old row is gone)
@@ -73,7 +73,7 @@ export const ROWS: Row[] = [
   // (bar.water → the kind barcause — 6단계 요인 폭포)
   // (bar.fp — rc8's floating FP windows → the kind barfpall · the 2판 FP chart window: 6단계 FP 모두)
   // 원인 분석
-  { id: 'cause.verdict', term: 'baro.c.cause.verdict', one: 'baro.c1.cause.verdict', icon: 'a-verdict', places: [h('baro.g.often'), c('baro.g.verdict')], old: 'cause', level: { of: 'cause' } },
+  { id: 'cause.verdict', term: 'baro.c.cause.verdict', one: 'baro.c1.cause.verdict', icon: 'a-verdict', places: [c('baro.g.verdict')], old: 'cause', level: { of: 'cause' } },
   { id: 'cause.cand', term: 'baro.c.cause.cand', one: 'baro.c1.cause.cand', icon: 'a-cand', places: [c('baro.g.verdict')], old: 'cause', level: { of: 'cause' } },
   { id: 'cause.table', term: 'baro.c.cause.table', one: 'baro.c1.cause.table', icon: 'a-eqroll', places: [c('baro.g.evidence')], old: 'cause', level: { of: 'cause' } },
   { id: 'cause.data', term: 'baro.c.cause.data', one: 'baro.c1.cause.data', icon: 'a-data', places: [c('baro.g.evidence')], old: 'cause', level: { of: 'cause' } },

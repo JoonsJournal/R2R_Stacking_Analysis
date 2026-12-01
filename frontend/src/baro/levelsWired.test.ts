@@ -7,6 +7,7 @@ import { resolve } from '../core/targets';
 import type { TargetRef, TargetSet } from '../core/targets/types';
 import { KINDS } from './kinds';
 import { analysisCell, kindGate, kindRows, levelOf, oldRowOff } from './levels';
+import { splitParts } from './splitParts';
 import { R1, R2, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
 import { ROWS, ribbonCommands } from './ribbon';
 import type { BaroTree } from './tree';
@@ -56,7 +57,7 @@ describe('what the kinds take after the table (걸음 0 §4)', () => {
     for (const id of ['rollstats', 'rollpooled', 'rollmargin', 'rollchain', 'rolltrend', 'rolldiag', 'rolldatum', 'rollheat', 'rollanim']) {
       const one = state(id, [eq('EQ2')]), up = state(id, [bar('b1')]);
       expect([id, one.state.k, one.units.map((u) => u.ref.id), up.state.k, up.units.map((u) => u.ref.id)]).toEqual([id, 'ok', ['EQ2|CM01'], 'ok', ['EQ1|CM01']]);
-      expect([id, kindGate(rows.get(id), levelOf([eq('EQ2')], tree)), say(kindGate(rows.get(id), levelOf([eq('EQ1')], tree))?.off ?? null)]).toEqual([id, null, '제품 모델을 고르세요']);
+      expect([id, kindGate(rows.get(id), levelOf([eq('EQ2')], tree)), kindGate(rows.get(id), levelOf([eq('EQ1')], tree), () => splitParts([eq('EQ1')], tree))?.side?.length]).toEqual([id, null, 2]); // (U-166: of two models — split)
     }
   });
   it('the roll matrix: an equipment → its models as bands (down from an equipment only) · rolls · bars go up as before', () => {
@@ -71,7 +72,7 @@ describe('what the kinds take after the table (걸음 0 §4)', () => {
 // 걸음 2-1: the table says over the kinds' open lines (the frame's `gate` — baro/app/def)
 describe('the level table over the open lines (kindGate)', () => {
   const rows = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
-  const gate = (kind: string, members: TargetRef[]) => { const g = kindGate(rows.get(kind), levelOf(members, tree)); return g ? `${say(g.off)}${g.hide ? ' · hidden' : ''}` : 'as before'; };
+  const gate = (kind: string, members: TargetRef[]) => { const g = kindGate(rows.get(kind), levelOf(members, tree), () => splitParts(members, tree)); return g?.side ? `split ${g.side.length}` : g ? `${say(g.off)}${g.hide ? ' · hidden' : ''}` : 'as before'; };
   it('every window kind of 롤 분석 · Bar 분석 has its row', () => {
     expect(KINDS.list.filter((k) => k.unit === 'baro-unit-roll' || k.unit === 'baro-unit-bar').every((k) => rows.has(k.id))).toBe(true);
   });
@@ -84,8 +85,8 @@ describe('the level table over the open lines (kindGate)', () => {
   it('a bar: the Bar kinds as before · the roll kinds too (U-153 — they read the bar\'s roll; the pick is not changed)', () => {
     expect([gate('bar3d', [bar('b1')]), gate('fprun', [bar('b1')]), gate('rollmatrix', [bar('b1')])]).toEqual(['as before', 'as before', 'as before']);
   });
-  it('an equipment: of one model — the roll kinds as before; of two — "제품 모델을 고르세요" (the roll matrix takes it whole)', () => {
-    expect([gate('fprun', [eq('EQ2')]), gate('fprun', [eq('EQ1')]), gate('rollmatrix', [eq('EQ1')])]).toEqual(['as before', '제품 모델을 고르세요 · hidden', 'as before']);
+  it('an equipment: of one model — the roll kinds as before; of two — split, a window each (U-166 · S7-57d — the roll matrix takes it whole)', () => {
+    expect([gate('fprun', [eq('EQ2')]), gate('fprun', [eq('EQ1')]), gate('rollmatrix', [eq('EQ1')])]).toEqual(['as before', 'split 2', 'as before']);
   });
   it('a kind without a row (the table does not know it): nothing said', () => { expect(kindGate(undefined, levelOf([R1], tree))).toBeNull(); });
 });

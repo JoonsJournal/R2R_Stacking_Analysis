@@ -127,7 +127,7 @@ export function analysisCell(a: Analysis, p: Picked): Seen {
 }
 
 // ── the conditions of ○ ───────────────────────────────────────────────────────────────────────────────────────────
-type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide';
+type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule';
 const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups : whyOff({ how: 'pick', what: 'model' })));
 const COND: Record<Cond, (p: Picked) => Seen> = {
   oneEp: (p) => (p.n.ep === 1 ? seen('open') : seen('none', whyOff({ how: 'narrow', what: 'ep' }))),
@@ -138,6 +138,9 @@ const COND: Record<Cond, (p: Picked) => Seen> = {
   eq2model2: (p) => (p.n.eq >= 2 && p.n.model >= 2 ? seen('open') : seen('none', 'baro.level.note.s7.B')),
   side,
   sameEpOrSide: (p) => (p.n.ep === 1 ? seen('open') : side(p)),
+  // (검토 S7-57d · U-166: one rule for a one-group roll window — the groups (equipment × model) in what is picked: 1 → opens ·
+  //  2 ~ SIDE_MAX → split, a window each · more → off (why) · not counted yet → '제품 모델을 고르세요')
+  nRule: (p) => (p.n.ep === 1 ? seen('open') : side(p)),
 };
 
 // ── row = kind (§5a rule 1) ───────────────────────────────────────────────────────────────────────────────────────
@@ -190,7 +193,7 @@ export const STAGE7: KindRow[] = [
  *  equipment × model — an equipment with one model · else side by side (up to four parts). */
 export const rollRow = (id: string, whole: boolean): KindRow => (whole
   ? { id, of: 'roll', cells: cells('✕ ● ● ● ● ● ● ● ●'), why: { how: 'pick', what: 'model' } }
-  : { id, of: 'roll', cells: cells('✕ ○ ✕ ○ ○ ● ○ ● ●'), why: { how: 'pick', what: 'model' }, cond: { F: 'oneEp', E1: 'eqOneModel', P: 'side', 'R+': 'sameEpOrSide' } });
+  : { id, of: 'roll', cells: cells('✕ ○ ○ ○ ○ ● ○ ● ●'), why: { how: 'pick', what: 'model' }, cond: { F: 'nRule', 'E+': 'nRule', E1: 'nRule', P: 'nRule', 'R+': 'sameEpOrSide' } }); // (S7-57d: F · E+ · E1 · P by n)
 /** A Bar 분석 kind's row: a bar picked, nothing else (걸음 0 §4 · §10 물음 1 — no way down from a roll). */
 export const barRow = (id: string): KindRow => ({ id, of: 'bar', cells: cells('✕ ✕ ✕ ✕ ✕ ✕ ✕ ✕ ●'), why: { how: 'pick', what: 'bar' } });
 
@@ -228,9 +231,11 @@ export function cellOf(row: KindRow, p: Picked): Seen {
 /** What the table says to a kind's open line (걸음 2-1 — the frame's `gate`): ✕ and ↑ are off with their words and left out
  *  of a quick menu (↑: its 넘기기 line is the way); ● — and ○ when its condition holds — nothing (the kind's own resolve
  *  decides, as before). Nothing picked: nothing (a window opens and says what to pick, as before). */
-export function kindGate(row: KindRow | undefined, p: Picked): { off: Off | null; hide: boolean } | null {
+export function kindGate(row: KindRow | undefined, p: Picked, parts?: () => TargetRef[][]): { off: Off | null; hide: boolean; side?: TargetRef[][] } | null {
   if (!row || p.empty) return null;
   const s = cellOf(row, p);
+  // (S7-57d: the table says 'side' — the groups themselves (baro/splitParts) for the frame to open; it opens, it does not judge)
+  if (s.cell === 'open' && s.side && parts) { const g = parts(); return g.length >= 2 ? { off: null, hide: false, side: g } : null; }
   return s.cell === 'open' ? null : { off: s.why, hide: true };
 }
 

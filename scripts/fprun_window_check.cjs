@@ -94,14 +94,16 @@ const [BASE, SHOTS] = process.argv.slice(2);
       fills(w2) && fills(w4) && fills(wx) && wx[0].canvas > w2b[0].canvas, { w2, w4, w2b, wx });
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);
     const wf = (i) => p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).nth(i); // (step 11: the window's frame — its tool row · notes)
-    const on = async (i, id) => (await wf(i).locator(`.core-win-tools [data-cmd="opt.fprun.${id}"]`).first().getAttribute('aria-pressed')) === 'true';
+    const PAR = { 'parity.odd': /^홀(수층)?▾?$/, 'parity.even': /^짝(수층)?▾?$/, 'parity.all': /^홀짝 전체▾?$/ }; // (S7-57b: 홀짝 is one button showing its value's short word)
+    const on = async (i, id) => (PAR[id] ? PAR[id].test(((await wf(i).locator('.core-win-tools [data-cmd="opt.fprun.parity"]').first().textContent()) ?? '').trim())
+      : (await wf(i).locator(`.core-win-tools [data-cmd="opt.fprun.${id}"]`).first().getAttribute('aria-pressed')) === 'true');
     const valueOf = (i) => wf(i).locator('.core-win-tools [data-cmd="opt.fprun.value"] .t-body').first().textContent(); // (S4-51: the value in use + ▾)
     // (both windows the same now: a group option changes both questions alike — asked once for the two)
     const np0 = asked.length;
-    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.even"]').first().click(); await p.waitForTimeout(1500);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.fprun.parity"] [data-cmd="opt.fprun.parity.even"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(1500);
     const np1 = asked.length;
     check(`step 7: both windows' new question (짝수층 — the group's) asked once for the two: +${np1 - np0}`, np1 - np0 === 1, { np0, np1 });
-    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.all"]').first().click(); await p.waitForTimeout(1500);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.fprun.parity"] [data-cmd="opt.fprun.parity.all"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(1500);
     const sameQ = asked.length;
     await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().click(); await p.waitForTimeout(200); // (S4-51: ▾ opens the values)
     const listed = await wf(0).locator('[data-list="opt.fprun.value"] [role=menuitemradio]').evaluateAll((e) => e.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
@@ -111,7 +113,7 @@ const [BASE, SHOTS] = process.argv.slice(2);
       n1 - n0 <= 1 && asked.length - sameQ === 1, { n0, n1, sameQ, after: asked.length, asked: asked.map((u) => u.replace(/^.*fp-run/, '').replace(/product.*?&value/, 'value')) });
     const v = [await valueOf(0), await valueOf(1)];
     check('the value kind is the window\'s: window 1 → Datum 상대값, window 2 stays 보정값', v[0] === 'Datum 상대값' && v[1] === '보정값', v);
-    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.odd"]').first().click(); await p.waitForTimeout(500);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.fprun.parity"] [data-cmd="opt.fprun.parity.odd"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(500);
     const par = [await on(0, 'parity.odd'), await on(1, 'parity.odd')];
     check('the parity is the sync group\'s: both windows → 홀', par[0] && par[1], par);
 

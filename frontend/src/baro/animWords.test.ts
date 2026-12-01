@@ -14,7 +14,9 @@ describe('애니메이션 words (차례 7 · 애니메이션 걸음 6)', () => {
   it('every plain key says the literal rc8 said', async () => {
     const plain = [...(await source()).matchAll(/w[dn]\('(baro\.an\.[A-Za-z]+)', \{\}, (?:'([^']*)'|"([^"]*)")\)/g)];
     expect(plain.length).toBeGreaterThanOrEqual(35);
-    for (const [, key, a, b] of plain) expect(t(key), key).toBe(a ?? b);
+    // (검토 S7-57b §1-3 · L11: the step marks differ from 재생's ▶ in a 2판 window on purpose — named, not hidden)
+    const OWN: Record<string, string> = { 'baro.an.prevSym': '◀❙', 'baro.an.nextSym': '❙▶' };
+    for (const [, key, a, b] of plain) expect(t(key), key).toBe(OWN[key] ?? a ?? b);
   });
   it('the keys with slots are terms', async () => {
     const slotted = [...(await source()).matchAll(/w[dn]\('(baro\.an\.[A-Za-z]+)', \{ [^}]+\}/g)].map((m) => m[1]);

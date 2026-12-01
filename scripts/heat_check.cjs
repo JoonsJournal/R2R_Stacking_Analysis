@@ -37,10 +37,10 @@ const BASE = process.argv[2];
     { // 걸음 7: the window's tool row · options have them — rc8's own controls are not drawn in the window; the group's parity reaches it
       const dup = await body.evaluate((e) => ['hm-tx', 'hm-y', 'lh-colour', 'parity-select', 'heatmap-tools', 'lh-fit', 'lh-hint'].filter((id) => e.querySelector(`[data-testid=${id}]`)));
       check(`rc8's own controls not drawn in the window (${dup.join(' ') || 'none'})`, dup.length === 0, dup);
-      await w.locator('.core-win-tools [data-cmd="opt.rollheat.parity.odd"]').click(); await p.waitForTimeout(2500);
+      await w.locator('.core-win-tools [data-cmd="opt.rollheat.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.rollheat.parity"] [data-cmd="opt.rollheat.parity.odd"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(2500);
       const par = await body.getByTestId('layer-heatmaps').getAttribute('data-parity');
       check(`홀 on the tool row (the group's parity) → the heat map draws odd layers (${par})`, par === 'odd', par);
-      await w.locator('.core-win-tools [data-cmd="opt.rollheat.parity.all"]').click(); await p.waitForTimeout(1500);
+      await w.locator('.core-win-tools [data-cmd="opt.rollheat.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.rollheat.parity"] [data-cmd="opt.rollheat.parity.all"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(1500);
     }
     { // 걸음 9 ~ 11: the frame's tooltip (no balloon of its own) · the frame's quick menu · a double click → the detail pane
       const cv = body.locator('canvas[data-bar-x]').first(); const bx = await cv.boundingBox();

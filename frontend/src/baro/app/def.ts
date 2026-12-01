@@ -16,6 +16,7 @@ import { ribbonCommands, TABS as RIBBON_TABS, unfinishedOf } from '../ribbon';
 import { search } from '../search';
 import { KINDS } from '../kinds';
 import { kindGate, kindRows, raisedLine } from '../levels';
+import { splitParts } from '../splitParts';
 import { pickedOf } from '../pass';
 import { sameRef } from '../../core/targets/types';
 import { readDatasets, realServer } from '../server';
@@ -69,7 +70,7 @@ function resultSay(tree: BaroTree, refs: TargetRef[]) {
     toLegacy({ tree, screen, root: refs[0]?.root ?? null, members: refs, params, say: () => {}, words: (n) => t('baro.say.narrowed', n) });
   };
   if (refs.some((r) => r.kind === 'roll')) return { term: 'baro.result.diag', more: 'baro.result.diagMore', action: { term: 'baro.result.diagGo', run: go('roll') } };
-  if (refs.some((r) => r.kind === 'bar')) return { term: 'baro.result.bar', action: { term: 'baro.result.barGo', run: go('bar') } };
+  // (bars: the 결론 window is the 2판's now (6단계) and a Bar window's 결과 tab gives its own — 'opens in the old frame' was wrong · 검토 S7-58)
   return null;
 }
 
@@ -145,6 +146,8 @@ export function baroApp(): AppDef {
     // menu lines of this process (UI_07 E-69 · E-70): kept in place, off with the reason (U-46 · U-45)
     tabs: RIBBON_TABS,
     // the 1판's group order on the frame's tabs (R-17 · R-18)
+    // 검토 S7-58 §4 · FEEDBACK_1201 M1: 홈 = the windows used most — the rest on their own tabs (and Ctrl K)
+    homeKinds: ['fprun', 'rollmatrix', 'bar3d', 'causean'],
     groupOrder: {
       'tab.file': ['baro.g.data', 'baro.g.ws', 'baro.g.export', 'baro.g.info'],
       'tab.home': ['core.group.start', 'baro.g.import', 'baro.g.save', 'core.group.windows', 'baro.g.often', 'core.group.board', 'core.group.find', 'baro.g.export'],
@@ -164,7 +167,7 @@ export function baroApp(): AppDef {
     // (7단계 차례 1 · filter_pass_check: a row's menu holds twelve lines — 현상 지도 B is entered from map A's cell (one step at
     //  a time — 설계 §8) and 설비 × 모델 비교 from the ribbon: their open lines leave a target's menu; the ribbon keeps them)
     gate: (kind, c) => (MENU_QUIET.has(kind) && c.hit ? { off: null, hide: true }
-      : kindGate(LEVEL_ROWS.get(kind), pickedLevel(c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members, tree, c))),
+      : (() => { const refs = c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members; return kindGate(LEVEL_ROWS.get(kind), pickedLevel(refs, tree, c), () => splitParts(refs, tree, c.fence ?? {})); })()),
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [

@@ -24,7 +24,7 @@ describe('option rules (ARCH_05 6.2 — 차례 8 걸음 5)', () => {
   });
   it('R2: the tool row — the kinds over ten (the rest under ⋯) are these, by name', () => {
     const over = KINDS.list.filter((k) => toolRow(k) > 10).map((k) => `${k.id} ${toolRow(k)}`);
-    expect(over).toEqual(['fprun 11', 'fpchart 11']); // (S5-21a: 옵션 goes to ⋯ — accepted for the FP run chart; the FP chart the same, first named by this test)
+    expect(over).toEqual([]); // (S5-21a had FP 연속 차트 · FP 차트 at 11 — 검토 S7-57b §1-1: 홀짝 one button + its list, 전체 · 반복 · 흐름 on the row — both within ten)
   });
   it('words: every option · value has its term', () => {
     const missing = KINDS.list.flatMap((k) => (k.options ?? []).flatMap((o) => [o.term, ...(o.values ?? []).map((v) => v.term)]).filter((t) => !hasTerm(t)));

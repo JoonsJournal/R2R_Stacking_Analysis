@@ -175,10 +175,10 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
     const p95 = ts.length ? ts[Math.min(ts.length - 1, Math.ceil(ts.length * 0.95) - 1)] : null;
     check(`step 5: 20 layers picked (${sels.size} marks) — the value layer built ${v0} → ${v1} (not again)`, sels.size >= 15 && v0 === v1 && (await cx.locator('[data-testid=fp-selected]').count()) === 1, { v0, v1, sels: [...sels] });
     check(`step 5: the time from the press to the mark — p95 ${p95?.toFixed(1)} ms of ${ts.length} (≤ 150)`, ts.length >= 15 && p95 <= 150, ts);
-    await win.locator('.core-win-tools [data-cmd="opt.fpchart.parity.odd"]').click(); await p.waitForTimeout(800);
+    await win.locator('.core-win-tools [data-cmd="opt.fpchart.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.fpchart.parity"] [data-cmd="opt.fpchart.parity.odd"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(800);
     const v2 = await vrev();
     check(`step 5: a parity changed builds the values again (${v1} → ${v2} — the counter counts)`, Number(v2) > Number(v1), { v1, v2 });
-    await win.locator('.core-win-tools [data-cmd="opt.fpchart.parity.all"]').click(); await p.waitForTimeout(500);
+    await win.locator('.core-win-tools [data-cmd="opt.fpchart.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.fpchart.parity"] [data-cmd="opt.fpchart.parity.all"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(500);
     { // step 6 (ARCH_05 6.9 ④): the channels through the window — the value kind given by the opening command (U-27), two FP
       // 차트 windows and the FP 연속 차트 following one group (a layer chosen · the pointer), dark 1920 × 1080
       const q = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();

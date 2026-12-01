@@ -135,7 +135,7 @@ describe('row = kind — PRECHECK_7 §5a as written', () => {
     // Bar 분석: a bar picked only · the roll matrix: many on one sheet · the others: one equipment × model
     for (const r of rows.filter((x) => x.of === 'bar')) expect(LEVELS.filter((l) => r.cells[l] !== 'none')).toEqual(['B']);
     expect(LEVELS.map((l) => rows.find((r) => r.id === 'rollmatrix')!.cells[l])).toEqual(['none', 'open', 'open', 'open', 'open', 'open', 'open', 'open', 'open']);
-    for (const r of rows.filter((x) => x.of === 'roll' && x.id !== 'rollmatrix')) expect([r.id, LEVELS.map((l) => r.cells[l])]).toEqual([r.id, ['none', 'cond', 'none', 'cond', 'cond', 'open', 'cond', 'open', 'open']]);
+    for (const r of rows.filter((x) => x.of === 'roll' && x.id !== 'rollmatrix')) expect([r.id, LEVELS.map((l) => r.cells[l])]).toEqual([r.id, ['none', 'cond', 'cond', 'cond', 'cond', 'open', 'cond', 'open', 'open']]); // (S7-57d · U-166: E+ by n too)
   });
   it('a kind\'s row agrees with its analysis\'s row: no kind opens where the analysis has no line', () => {
     for (const r of kindRows(KINDS.list)) for (const l of LEVELS) if (ANALYSIS[l][r.of] === 'none') expect([r.id, l, r.cells[l]]).toEqual([r.id, l, 'none']);
@@ -144,10 +144,10 @@ describe('row = kind — PRECHECK_7 §5a as written', () => {
 
 describe('the two small rules of 롤 분석 (걸음 0 §2 · §10 물음 2 · 3)', () => {
   const rows = kindRows(KINDS.list), fprun = rows.find((r) => r.id === 'fprun')!, matrix = rows.find((r) => r.id === 'rollmatrix')!;
-  it('an equipment: its one model → all · several → the roll matrix only ("제품 모델을 고르세요")', () => {
+  it('an equipment: its one model → all · several (U-166 · S7-57d) → split, a window each (the roll matrix: whole)', () => {
     expect(cellOf(fprun, levelOf([eq('EQ2')], tree))).toEqual({ cell: 'open', why: null });
     const many = cellOf(fprun, levelOf([eq('EQ1')], tree));
-    expect([many.cell, say(many.why), cellOf(matrix, levelOf([eq('EQ1')], tree)).cell]).toEqual(['none', '제품 모델을 고르세요', 'open']);
+    expect([many, cellOf(matrix, levelOf([eq('EQ1')], tree)).cell]).toEqual([{ cell: 'open', why: null, side: 2 }, 'open']);
   });
   it('mixed rolls · models: the roll matrix + side by side up to four parts — five: "묶음을 … 줄이세요"', () => {
     expect(cellOf(fprun, levelOf([R1, R3, R4], tree))).toEqual({ cell: 'open', why: null, side: 3 });

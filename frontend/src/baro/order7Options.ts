@@ -24,7 +24,7 @@ export const HEAT_OPTIONS: OptionDef[] = [
   { key: 'sub', term: T('sub'), scope: 'window', type: 'pick', values: v('sub', ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky']), initial: 'Tx', calc: true, onTarget: 'keep', place: { detail: true } },
   // the kind's (how it draws)
   { key: 'fitVis', term: T('fitVis'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
-  { key: 'speed', term: T('speed'), scope: 'kind', type: 'pick', values: v('speed', ['0.5', '1', '2', '4']), initial: '1', calc: false, onTarget: 'keep', place: { detail: true } },
+  // (검토 S7-57b §1-2 · L10: 재생 속도는 뺌 — 층 히트맵에는 재생이 쓸모 없음(rc8 의 것 · 1 × 그대로))
   { key: 'pauses', term: T('pauses'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } }, // (U-130 — the layer axis' marks, as the FP run chart's)
   tool('heat'),
   // the group's — the FP run chart's very one (the same key in the group's view)

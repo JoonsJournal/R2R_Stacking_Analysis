@@ -37,10 +37,10 @@ const BASE = process.argv[2];
     await p.locator('[data-list="opt.rollanim.value"] [data-cmd="opt.rollanim.value.raw"]').click(); await p.waitForTimeout(800);
     check(`값 종류 → 측정값 on the tool row: rc8's value kind ${kind0} → ${await anim.getAttribute('data-kind')} · the window says it (${await body.getAttribute('data-value')})`,
       kind0 === 'actual' && (await anim.getAttribute('data-kind')) === 'raw' && (await body.getAttribute('data-value')) === 'raw', null);
-    await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity.odd"]').click(); await p.waitForTimeout(800);
+    await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.rollanim.parity"] [data-cmd="opt.rollanim.parity.odd"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(800);
     const odd = await anim.getAttribute('data-parity');
     check(`홀 on the tool row (the group's parity) → rc8's animation plays odd layers (${odd})`, odd === 'odd', odd);
-    await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity.all"]').click(); await p.waitForTimeout(600);
+    await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity"]').first().click(); await p.waitForTimeout(200); await p.locator('[data-list="opt.rollanim.parity"] [data-cmd="opt.rollanim.parity.all"]').click() /* (S7-57b: 홀짝 is one button + its list) */; await p.waitForTimeout(600);
     check(`전체 on the tool row → all layers (${await anim.getAttribute('data-parity')})`, (await anim.getAttribute('data-parity')) === 'all', null);
     { // 걸음 6: rc8's own controls the window has (tool row · options · [?]) are not drawn in it
       const dup = await body.evaluate((e) => ['anim-kind-raw', 'anim-parity-all', 'anim-hint', 'anim-modes', 'anim-diag-on', 'anim-arrows-split', 'anim-unit-layer', 'anim-factor-range', 'anim-n-start', 'anim-trail-sec', 'anim-join'].filter((id) => e.querySelector(`[data-testid=${id}]`)));

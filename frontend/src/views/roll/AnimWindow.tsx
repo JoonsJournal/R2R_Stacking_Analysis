@@ -501,11 +501,11 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
       <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }} data-testid="anim-buttons">
         {btn('first', wd('baro.an.first', {}, "⏮ 처음으로"), wd('baro.an.firstTip', {}, "처음으로 — Home"), () => goto(0, true))}
         {btn('prevbar', '⏪', wd('baro.an.prevBarTip', { k: keyName() }, `앞 bar 의 시작 — ${keyName()}+←`), () => barStep(-1))}
-        {btn('prev', '◀', wd('baro.an.prevTip', {}, "한 층 뒤로 — ←"), () => goto(Math.round(clk.current.pos) - 1))}
+        {btn('prev', wd('baro.an.prevSym', {}, '◀'), wd('baro.an.prevTip', {}, "한 층 뒤로 — ←"), () => goto(Math.round(clk.current.pos) - 1))}{/* (검토 S7-57b §1-3 · L11: a 2판 window's step marks are not 재생's ▶ — the old frame's as they were) */}
         {btn('play', wd('baro.an.play', {}, "▶ 재생"), wd('baro.an.playTip', {}, "재생 — Space"), play, state === 'playing')}
         {btn('pause', wd('baro.an.pause', {}, "⏸ 일시정지"), wd('baro.an.pauseTip', {}, "일시정지 — Space (그 자리에 멈춤)"), () => pause(), state === 'paused')}
         {btn('stop', wd('baro.an.stop', {}, "⏹ 정지"), wd('baro.an.stopTip', {}, "정지 — 처음으로 돌아가고 차트를 재생 전으로 되돌립니다"), stop, state === 'stopped')}
-        {btn('next', '▶', wd('baro.an.nextTip', {}, "한 층 앞으로 — →"), () => goto(Math.round(clk.current.pos) + 1))}
+        {btn('next', wd('baro.an.nextSym', {}, '▶'), wd('baro.an.nextTip', {}, "한 층 앞으로 — →"), () => goto(Math.round(clk.current.pos) + 1))}
         {btn('nextbar', '⏩', wd('baro.an.nextBarTip', { k: keyName() }, `다음 bar 의 시작 — ${keyName()}+→`), () => barStep(1))}
         {btn('last', wd('baro.an.last', {}, "⏭ 마지막으로"), wd('baro.an.lastTip', {}, "마지막으로 — End"), () => goto(stepsOf()))}
         <label className="row small" style={{ gap: 3 }}><input type="checkbox" checked={loop} data-testid="anim-loop" onChange={(e) => setLoop(e.target.checked)} /> {wd('baro.an.loop', {}, "되풀이")}</label>
