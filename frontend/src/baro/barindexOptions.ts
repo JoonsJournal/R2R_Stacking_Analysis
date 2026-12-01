@@ -18,5 +18,5 @@ export const BARINDEX_OPTIONS: OptionDef[] = [
   // 검토 S7-56b §1-3 (FEEDBACK_1201 B4 — rc8 의 '형상 · 핵심 지수'): rc8's cards (an index a card · its one line · pressed: its 결론) ·
   // the table (now) — 자동: the cards for one bar, the table for several
   { key: 'view', term: 'baro.opt.barindex.view', scope: 'window', type: 'pick', toolsOne: true, values: ['auto', 'card', 'table'].map((id) => ({ id, term: `baro.opt.barindex.view.${id}` })),
-    initial: 'auto', calc: false, onTarget: 'keep', place: { tools: 5, detail: true, menu: true } },
+    initial: 'auto', calc: false, onTarget: 'keep', place: { tools: 5, detail: true } }, // (not in the quick menu — it made the bar's menu 13 lines (≤ 12 — 차례 0); the tool row and the detail pane have it)
 ];
