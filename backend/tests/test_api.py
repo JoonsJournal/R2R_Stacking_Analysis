@@ -439,3 +439,28 @@ def test_eqview_candidates_xlsx_by_ep(client):
     d = client.get("/eqview/candidates?cut=C&ph=settle&by=ep").json()
     rows = xlsx.read_back(client.get("/eqview/candidates.xlsx?cut=C&ph=settle&by=ep").content, 1)
     assert rows[0][:2] == ["설비", "모델"] and [x[:2] for x in rows[1:]] == [[r["equip"], r["model"]] for r in d["rows"]]
+
+
+def test_eqview_flowmany_job_computes_only_eps_of_three_rolls(client, monkeypatch):
+    """걸음 4: the GET never computes · the job runs the cause step for the EPs of 3 rolls or more only, then every one is done."""
+    import time
+
+    import app.main as m
+    from app.eqview import flow as fl
+    fl.VERDICTS.clear()
+    calls = []
+    real = m._cause
+    monkeypatch.setattr(m, "_cause", lambda eq, rl, ex: calls.append((eq, len(rl))) or real(eq, rl, ex))
+    d0 = client.get("/eqview/flowmany").json()
+    assert d0["eps_done"] == 0 and calls == []
+    j = client.post("/eqview/flowmany/verdicts").json()
+    ds = next(d["id"] for d in client.get("/datasets").json() if d.get("default"))
+    for _ in range(600):
+        if j.get("status") in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.05)
+        j = {**j, **client.get(f"/jobs/{j['job_id']}?dataset={ds}").json()}
+    assert j["status"] == "done", j
+    d1 = client.get("/eqview/flowmany").json()
+    assert d1["eps_done"] == d1["eps_total"] == len(calls) and all(n >= 3 for _, n in calls)
+    fl.VERDICTS.clear()

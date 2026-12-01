@@ -67,3 +67,26 @@ def test_every_verdict_word_has_a_branch(word, side):
 def test_a_new_word_fails():
     with pytest.raises(ValueError):
         verdict_side("새로운 말")
+
+
+def test_fold_keeps_the_busiest_twelve_and_the_sums():
+    from app.eqview.flow import fold
+    nodes = [{"id": f"ep:E{i:02d}|M", "col": 0, "n": 30 - i} for i in range(15)] + [{"id": "k:settle", "col": 1}]
+    links = [{"from": f"ep:E{i:02d}|M", "to": "k:settle", "value": 2} for i in range(15)]
+    d = fold({"nodes": nodes, "links": links})
+    eps = [n for n in d["nodes"] if n["col"] == 0]
+    assert len(eps) == 13 and eps[12]["id"] == "ep:…other" and eps[12]["folded"] == 3 and eps[12]["n"] == 18 + 17 + 16  # (the three folded: 30 − 12 · 30 − 13 · 30 − 14 rolls)
+    assert sum(x["value"] for x in d["links"]) == 30 and {"from": "ep:…other", "to": "k:settle", "value": 6} in d["links"]
+
+
+def test_wide_counts_the_verdicts_made_and_sends_short_eps_to_short():
+    from app.eqview import flow as fl
+    rolls, rows = _tables()
+    fl.VERDICTS.clear()
+    d = fl.wide(rolls, rows, "S")
+    assert (d["eps_total"], d["eps_done"], d["eps_short"]) == (1, 0, 1)  # (EQ1 6 rolls · EQ2 1 roll)
+    assert {l["to"] for l in d["links"] if l["from"] == "k:settle"} == {"s:short"}  # (EQ2's — EQ1 not made yet: no band)
+    fl.VERDICTS[("S", "EQ1|M1")] = {"settle": "롤 쪽 가능성이 높음"}
+    d = fl.wide(rolls, rows, "S")
+    assert d["eps_done"] == 1 and {l["to"]: l["value"] for l in d["links"] if l["from"] == "k:settle"} == {"s:roll": 2, "s:short": 1}
+    fl.VERDICTS.clear()

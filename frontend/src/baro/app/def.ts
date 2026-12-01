@@ -85,7 +85,7 @@ export const START_CARDS = [
 
 /** The level table's rows of the window kinds there are (baro/levels — by their unit). */
 const LEVEL_ROWS = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
-const MENU_QUIET = new Set(['eqmapb', 'eqcompare', 'eqtimeline', 'eqsummary', 'eqcontrol', 'eqrank', 'eqlevels', 'eqpareto', 'eqfactors', 'eqcand', 'relation', 'causean']); // (their open lines: the ribbon's only — the equipment row's menu stays ≤ 12 lines; 설비 요약: S7_차례3_걸음4_걸음0 '넘으면 리본만')
+const MENU_QUIET = new Set(['eqmapb', 'eqcompare', 'eqtimeline', 'eqsummary', 'eqcontrol', 'eqrank', 'eqlevels', 'eqpareto', 'eqfactors', 'eqcand', 'relation', 'causeflow', 'causean']); // (their open lines: the ribbon's only — the equipment row's menu stays ≤ 12 lines; 설비 요약: S7_차례3_걸음4_걸음0 '넘으면 리본만')
 
 export function baroApp(): AppDef {
   const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)

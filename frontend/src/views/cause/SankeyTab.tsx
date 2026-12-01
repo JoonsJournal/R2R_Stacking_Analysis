@@ -97,9 +97,7 @@ function GroupSankey({ eq, model, rolls, exclude, onFam, fams }: { eq: string; m
   const [w, setW] = useState(900);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(560, el.clientWidth))); ro.observe(el); return () => ro.disconnect(); }, []);
   const [d, err] = useAsync<CauseFlow | null>(() => (eq && model ? api.eqviewFlow(eq, model, rolls, exclude) : Promise.resolve(null)), [eq, model, rolls.join(','), exclude.join(',')]);
-  const ink = pc('text-1', 'currentColor'), soft = pc('text-3', '#888');
-  const sideColor: Record<string, string> = { 's:equip': pc('accent', '#1F5FBF'), 's:roll': pc('rank-4', '#C2410C'), 's:camera': pc('rank-2', '#7CB342') };
-  const hatched = (id: string) => id === 'k:unread' || id === 's:short' || id === 's:noverdict' || id === 's:cannot';
+  const soft = pc('text-3', '#888');
   if (err) return <div className="small warn-txt" data-testid="sankey-group-err">{String(err)}</div>;
   return (
     <div ref={box} data-testid="sankey" data-kind="group" data-enough={d ? (d.enough ? 1 : 0) : ''} style={{ fontSize: 11 }}>
@@ -107,24 +105,10 @@ function GroupSankey({ eq, model, rolls, exclude, onFam, fams }: { eq: string; m
         <div data-testid="sankey-group-short" style={{ padding: 14, border: `1px dashed ${soft}`, background: `repeating-linear-gradient(45deg, color-mix(in srgb, ${soft} 18%, transparent) 0 3px, transparent 3px 9px)` }}>
           <b>판단 불가 — 읽은 롤 {d.n_read}개(5개부터)</b> · 기간을 넓히세요 · 이 설비 × 모델의 롤 {d.n_rolls}개{d.n_rolls > d.n_read ? ` 가운데 ${d.n_rolls - d.n_read}개는 아직 읽지 않음` : ''}</div>
       ) : (() => {
-        // (S7-50 §2: as tall as its busiest column — one band is a short strip, not a 180 px block · the counts in a larger type)
-        const most = [0, 1, 2].reduce((m, c) => Math.max(m, d.nodes.filter((x) => x.col === c).length), 1);
-        const H = Math.max(56, Math.min(380, 34 * most + 20)), L0 = 170, R0 = 190;
-        const L = layout(d.nodes, d.links, { width: Math.max(240, w - L0 - R0), height: H, nodeW: 10, gap: 10, minPx: 2 });
         const word = (id: string) => (id.startsWith('ep:') ? `${eq} · ${model}` : d.words[id] ?? id);
         return (<>
           <div style={{ color: soft, marginBottom: 4 }}>롤 {d.n_rolls}개(읽은 롤 {d.n_read}) · 폭 = 롤 수(한 롤이 유형 여럿에 잡히면 유형마다 셈 — 띠의 합 ≥ 롤 수) · 판정의 쪽 = 이 창의 원인 답</div>
-          <svg width={L0 + L.nodes.reduce((m, x) => Math.max(m, x.x), 0) + 10 + R0} height={L.height + 6} role="img" aria-label="집단의 Sankey" data-testid="sankey-svg">
-            <defs><pattern id="skg-h" patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)"><rect width={6} height={6} fill={soft} opacity={0.15} /><line x1={0} y1={0} x2={0} y2={6} stroke={soft} strokeWidth={2} opacity={0.6} /></pattern></defs>
-            {L.links.map((l) => <path key={`${l.from}>${l.to}`} d={l.path} transform={`translate(${L0},0)`} fill="none" stroke={hatched(l.to) ? 'url(#skg-h)' : (sideColor[l.to] ?? soft)} strokeOpacity={hatched(l.to) ? 1 : 0.45} strokeWidth={l.w}
-              data-testid="sankey-band" data-from={l.from} data-to={l.to} data-v={l.value}><title>{`${word(l.from)} → ${word(l.to)} · 롤 ${l.value}`}</title></path>)}
-            {L.nodes.map((nd) => { const x = L0 + nd.x, cy = nd.y + nd.h / 2, k = nd.id.slice(2), can = nd.id.startsWith('k:') && fams.has(k); return (
-              <g key={nd.id} data-testid="sankey-node" data-id={nd.id} data-v={nd.v} style={{ cursor: can ? 'pointer' : undefined }} onClick={() => { if (can) onFam(k); }}>
-                <rect x={x} y={nd.y} width={10} height={nd.h} fill={hatched(nd.id) ? 'url(#skg-h)' : (sideColor[nd.id] ?? ink)} stroke={sideColor[nd.id] ?? soft} />
-                <text x={nd.col === 0 ? x - 6 : x + 14} y={cy + 4} textAnchor={nd.col === 0 ? 'end' : 'start'} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke" fontWeight={nd.col === 0 ? 700 : 400}>
-                  {word(nd.id)} <tspan fontSize={14} fontWeight={700} data-testid="sankey-count">{nd.id.startsWith('ep:') ? `롤 ${d.nodes.find((x) => x.id === nd.id)?.n ?? nd.v}` : nd.v}</tspan>{can ? ' ▸' : ''}</text>
-              </g>); })}
-          </svg>
+          <FlowSvg d={d} width={w} word={word} can={(id) => id.startsWith('k:') && fams.has(id.slice(2))} onNode={(id) => { if (id.startsWith('k:') && fams.has(id.slice(2))) onFam(id.slice(2)); }} />
           <div style={{ color: soft, marginTop: 4 }}>빗금 = 아직 읽지 않음 · 판정 못 함 · 판정 없음 · 가를 수 없음 · 유형(▸)을 누르면 그 찾은 것의 한 건 그림 · 함께 나온다 ≠ 때문이다</div>
         </>); })()}
     </div>
@@ -142,4 +126,30 @@ export function SankeyTab(p: { f: CauseFamily | null; level: number; n: number; 
         : <CaseSankey f={p.f} level={p.level} n={p.n} picked={p.picked} onPick={p.onPick} onTab={p.onTab} />}
     </div>
   );
+}
+
+/** 걸음 1 · 4: the counts' Sankey drawing (the group's · the wide window's — 원인 흐름): roll counts, solid; 아직 읽지 않음 · 판정 못 함 ·
+ *  판정 없음 · 가를 수 없음 hatched · as tall as its busiest column · a node's count in a larger type. */
+export function FlowSvg({ d, width, word, can, onNode }: { d: { nodes: { id: string; col: number; n?: number }[]; links: { from: string; to: string; value: number }[] }; width: number;
+  word: (id: string) => string; can: (id: string) => boolean; onNode: (id: string) => void }) {
+  const { pc } = usePaint();
+  const ink = pc('text-1', 'currentColor'), soft = pc('text-3', '#888');
+  const sideColor: Record<string, string> = { 's:equip': pc('accent', '#1F5FBF'), 's:roll': pc('rank-4', '#C2410C'), 's:camera': pc('rank-2', '#7CB342') };
+  const hatched = (id: string) => id === 'k:unread' || id === 's:short' || id === 's:noverdict' || id === 's:cannot';
+  const most = [0, 1, 2].reduce((m, c) => Math.max(m, d.nodes.filter((x) => x.col === c).length), 1);
+  // (many nodes in a column — the wide window's EPs: the gap is the words' height, so no two labels overlap)
+  const gap = most > 6 ? 18 : 10, H = Math.max(56, Math.min(720, (most > 6 ? 44 : 34) * most + 20)), L0 = 170, R0 = 210;
+  const L = layout(d.nodes, d.links, { width: Math.max(240, width - L0 - R0), height: H, nodeW: 10, gap, minPx: 2 });
+  return (
+    <svg width={L0 + L.nodes.reduce((m, x) => Math.max(m, x.x), 0) + 10 + R0} height={L.height + 16} role="img" aria-label="Sankey" data-testid="sankey-svg"><g transform="translate(0,8)">{/* (room for the top label) */}
+      <defs><pattern id="skg-h" patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)"><rect width={6} height={6} fill={soft} opacity={0.15} /><line x1={0} y1={0} x2={0} y2={6} stroke={soft} strokeWidth={2} opacity={0.6} /></pattern></defs>
+      {L.links.map((l) => <path key={`${l.from}>${l.to}`} d={l.path} transform={`translate(${L0},0)`} fill="none" stroke={hatched(l.to) ? 'url(#skg-h)' : (sideColor[l.to] ?? soft)} strokeOpacity={hatched(l.to) ? 1 : 0.45} strokeWidth={l.w}
+        data-testid="sankey-band" data-from={l.from} data-to={l.to} data-v={l.value}><title>{`${word(l.from)} → ${word(l.to)} · 롤 ${l.value}`}</title></path>)}
+      {L.nodes.map((nd) => { const x = L0 + nd.x, cy = nd.y + nd.h / 2, c = can(nd.id); return (
+        <g key={nd.id} data-testid="sankey-node" data-id={nd.id} data-v={nd.v} style={{ cursor: c ? 'pointer' : undefined }} onClick={() => onNode(nd.id)}>
+          <rect x={x} y={nd.y} width={10} height={nd.h} fill={hatched(nd.id) ? 'url(#skg-h)' : (sideColor[nd.id] ?? ink)} stroke={sideColor[nd.id] ?? soft} />
+          <text x={nd.col === 0 ? x - 6 : x + 14} y={cy + 4} textAnchor={nd.col === 0 ? 'end' : 'start'} fill={ink} stroke={pc('surface-0', '#fff')} strokeWidth={2} paintOrder="stroke" fontWeight={nd.col === 0 ? 700 : 400}>
+            {word(nd.id)} <tspan fontSize={most > 6 ? 12 : 14} fontWeight={700} data-testid="sankey-count">{nd.id.startsWith('ep:') ? `롤 ${d.nodes.find((x) => x.id === nd.id)?.n ?? nd.v}` : nd.v}</tspan>{c ? ' ▸' : ''}</text>
+        </g>); })}
+    </g></svg>);
 }

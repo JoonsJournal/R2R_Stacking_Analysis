@@ -1719,6 +1719,50 @@ def eqview_warm():
     return compjobs.start("warm", key, steps, work, _job_ctx(), [0.2] * 5, root=(store.data.info.get("id") if store.data else None)).snapshot()
 
 
+def _flowmany_target(eqs: str, models: str, frm: str | None, to: str | None):
+    from .eqview import job, phenom, target
+    sp = lambda x: [v for v in x.split(",") if v] or None  # noqa: E731
+    st, p = job.stamp(), job.ds_path()
+    t = target.select(job.rolls(), sp(eqs), sp(models), frm, to)
+    rows = phenom.read(p, st) if p is not None else pd.DataFrame()
+    return t, rows, f"{store.key}|{st}", f"causeflow|{store.key}|{st}|{target.key(sp(eqs), sp(models), frm, to)}"
+
+
+@data.get("/eqview/flowmany")
+def eqview_flowmany(eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """7단계 차례 5 걸음 4 (S7_차례5_걸음4_걸음0_넓은레벨 · 검토 S7-54 §3 — 창 '원인 흐름'): the wide level's Sankey — the target's
+    EPs (the busiest 12 by name, the rest folded) → the phenomenon types (L1 marks) → the side of each EP's cause verdict, as
+    far as the job has made them (never computed here) · 'eps_done / eps_total' for the head · the running job's snapshot."""
+    from . import compjobs
+    from .eqview import flow
+    t, rows, stamp, key = _flowmany_target(eqs, models, frm, to)
+    out = flow.wide(t, rows, stamp)
+    run = next((j for j in compjobs.running("causeflow") if j.key == key), None)
+    return {**out, "job": run.snapshot() if run else None}
+
+
+@data.post("/eqview/flowmany/verdicts")
+def eqview_flowmany_verdicts(eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """[판정의 쪽까지 계산]: one job — each EP of the target with 3 rolls or more, its cause step on its latest 30 rolls (the same
+    `_cause` memo as the 원인 분석 window), the verdicts kept as they come (the windows show the EPs done so far) · stoppable."""
+    from . import compjobs
+    from .eqview import flow
+    t, _rows, stamp, key = _flowmany_target(eqs, models, frm, to)
+    eps = flow.ep_rolls(t)
+
+    def work(job) -> None:
+        job.enter("eps", len(eps))
+        for i, (ep, rl) in enumerate(eps.items()):
+            job.check()
+            job.note = ep
+            if (stamp, ep) not in flow.VERDICTS:
+                res = _cause(ep.split("|")[0], rl, frozenset())
+                flow.VERDICTS[(stamp, ep)] = {f["key"]: f["verdict"] for f in res.get("families", [])}
+            job.step(i + 1, ep)
+    return compjobs.start("causeflow", key, [("eps", "설비 × 모델마다 원인 판정")], work, _job_ctx(), [1.0],
+                          root=(store.data.info.get("id") if store.data else None)).snapshot()
+
+
 @data.get("/eqview/candidates.xlsx")
 def eqview_candidates_xlsx(cut: str = "C", ph: str = "settle", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None,
                            by: str = Query("eq", pattern="^(eq|ep)$")):

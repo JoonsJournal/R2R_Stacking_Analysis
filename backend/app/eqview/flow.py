@@ -89,3 +89,46 @@ def flow(rolls: pd.DataFrame, rows: pd.DataFrame, verdicts: dict[str, dict[str, 
     from .candidates import PH_WORD
     words = {**{f"k:{k}": PH_WORD.get(k, k) for k in FAMILIES}, "k:none": "찾은 유형 없음", "k:unread": "아직 읽지 않음", **{f"s:{x}": SIDE_WORD[x] for x in SIDES}}
     return {"nodes": nodes, "links": links, "words": words, "n_rolls": int(len(rolls)), "n_read": n_read, "enough": n_read >= MIN_ROLLS}
+
+
+# ── 걸음 4 (S7_차례5_걸음4_걸음0_넓은레벨 · 검토 S7-54 §3): the wide level — many EPs, the third column from a job ──
+TOP = 12          # the EPs drawn by name (the most rolls first); the rest folded into one node '그 밖 n'
+MIN_CAUSE = 3     # an EP with fewer rolls is not computed — its bands go to '판정 못 함' (hatched)
+LATEST = 30       # the rolls an EP's cause step reads (its latest)
+VERDICTS: dict[tuple[str, str], dict[str, str]] = {}  # (data set stamp · 'eq|product') → {family: verdict} — made by the job only
+
+
+def ep_rolls(rolls: pd.DataFrame) -> dict[str, list[str]]:
+    """The target's EPs with the rolls their cause step reads (the latest LATEST by start) — those with MIN_CAUSE or more."""
+    out = {}
+    for (e, m), g in rolls.groupby(["eq", "product"], sort=True):
+        if len(g) >= MIN_CAUSE:
+            out[f"{e}|{m}"] = [str(x) for x in g.sort_values("t0")["roll"].tail(LATEST)]
+    return out
+
+
+def fold(d: dict, top: int = TOP) -> dict:
+    """The EPs past the `top` busiest (by rolls) folded into one node 'ep:…other' — its bands the sums of theirs."""
+    eps = sorted((n for n in d["nodes"] if n["col"] == 0), key=lambda n: (-n.get("n", 0), n["id"]))
+    if len(eps) <= top:
+        return d
+    rest = {n["id"] for n in eps[top:]}
+    nodes = [n for n in d["nodes"] if n["id"] not in rest]
+    nodes.insert(top, {"id": "ep:…other", "col": 0, "n": sum(n.get("n", 0) for n in eps[top:]), "folded": len(rest)})
+    merged: dict[tuple[str, str], int] = {}
+    for x in d["links"]:
+        a = "ep:…other" if x["from"] in rest else x["from"]
+        merged[(a, x["to"])] = merged.get((a, x["to"]), 0) + x["value"]
+    return {**d, "nodes": nodes, "links": [{"from": a, "to": b, "value": v} for (a, b), v in merged.items()]}
+
+
+def wide(rolls: pd.DataFrame, rows: pd.DataFrame, stamp: str) -> dict:
+    """Many EPs: the bands as `flow` with the verdicts the job has made so far (an EP of MIN_CAUSE rolls or more not made yet:
+    no third-column band from it · fewer rolls: '판정 못 함') · how many of the EPs to compute are done."""
+    eps = ep_rolls(rolls)
+    have = {ep: VERDICTS[(stamp, ep)] for ep in eps if (stamp, ep) in VERDICTS}
+    short = {f"{e}|{m}": {} for (e, m), g in rolls.groupby(["eq", "product"]) if len(g) < MIN_CAUSE}
+    verdicts = {**have, **{ep: {k: "가를 수 없음 (롤 3개 미만)" for k in FAMILIES} for ep in short}}
+    d = flow(rolls, rows, verdicts if verdicts else None)
+    d = fold(d)
+    return {**d, "eps_total": len(eps), "eps_done": len(have), "eps_short": len(short)}
