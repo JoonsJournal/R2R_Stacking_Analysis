@@ -173,3 +173,15 @@ def test_the_points_drawing():
         assert abs(statistics.median(q["wx"] for q in sc["points"] if q["cell"] == c)) < 1e-9
     fl = scatter(p, "y", "ph:x")
     assert set(fl["groups"]) == {"0", "1"} and "bins" not in fl
+
+
+def test_the_file_rows_are_the_windows_order_and_words():
+    """차례 8 걸음 3: parts last · by the whole view's state · larger |ρ| first; the states and notes in the window's words."""
+    from app.eqview.relation import sheets
+    v = lambda st, rho: {"state": st, "rho": rho, "lo": None, "hi": None, "q": None, "n": 9, "n_eff": 9.0, "units": 3, "dir": None}  # noqa: E731
+    row = lambda x, st, rho, **k: {"x": x, "views": {"all": v(st, rho), "within": v("none", 0.1), "layers": v("cannot", None)}, "layers_rho": None, "note": None, **k}  # noqa: E731
+    d = {"xs": [{"key": "a", "name": "가"}], "rows": [row("p", "part", 0.9, part=True), row("n", "none", 0.05), row("a", "weak", -0.3), row("s", "strong", 0.2),
+                                                     row("w", "weak", 0.5, note="layers_mixed")]}
+    name, head, rows = sheets(d, [("말", "x")])[0]
+    assert [r[0] for r in rows] == ["s", "w", "가", "n", "p"] and rows[1][-1] == "층 수가 섞였을 수 있음" and rows[0][1] == "상관 있음(강)"
+    assert len(head) == len(rows[0]) and rows[-1][1] == "마진의 성분"

@@ -1656,6 +1656,24 @@ def _relation_pts(eqs: str, models: str, frm: str | None, to: str | None) -> pd.
     return store.memo(("eqview.relation.pts", eqs, models, frm, to, st, job.moved(), store.key), make)
 
 
+@data.get("/eqview/relation.xlsx")
+def eqview_relation_xlsx(y: str = "final_margin", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """7단계 차례 8 걸음 3 (검토 S7-55 §2): 관계 보기의 한눈표 as a file (sheets 관계 · 조건) — the same answer, the window's order
+    and words. Small: given at once (no job)."""
+    from datetime import datetime
+
+    from . import xlsx
+    from .eqview import job, relation
+    d = eqview_relation(y, eqs, models, frm, to)
+    yname = {k["key"]: k["name"] for k in d["ys"]}.get(y, y)
+    cond = [("데이터 세트", store.key), ("설비", eqs.replace(",", " · ") or "전체"), ("모델", models.replace(",", " · ") or "전체"),
+            ("기간", f"{frm or '처음'} ~ {to or '끝'}" if frm or to else "전체"), ("지수 Y", yname), ("점", f"롤 {d['n_points']} · 칸 {d['n_cells']}"),
+            ("스탬프", str(job.stamp())), ("만든 때", datetime.now().strftime("%Y-%m-%d %H:%M")),
+            ("말", "함께 나온다 ≠ 때문이다 · 층 수가 섞였을 수 있음 · 판단 불가는 무엇이 모자란지 창에서 봄")]
+    return Response(xlsx.write_book(relation.sheets(d, cond)), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="relation_{y}.xlsx"'})
+
+
 @data.get("/eqview/relation/points")
 def eqview_relation_points(x: str, y: str = "final_margin", eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
     """차례 6 걸음 3 (점 그림 · rc5): one pair's points — every roll (cell · the value · the value with its cell's middle taken off),

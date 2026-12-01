@@ -317,3 +317,36 @@ def scatter(pts: pd.DataFrame, y: str, x: str, bins: int = 5) -> dict:
         order = np.argsort(xv, kind="stable")
         out["bins"] = [{"x": float(np.median(xv[c])), "y": float(np.median(yv[c])), "n": int(len(c))} for c in np.array_split(order, bins) if len(c)]
     return out
+
+
+# ── 7단계 차례 8 걸음 3 (S7_차례8_걸음0_보고서_옵션 §1-3 · 검토 S7-55 §2): the table as a file — the window's rows, order and words ──
+STATE_WORD = {"strong": "상관 있음(강)", "weak": "상관 있음(약)", "none": "상관 없음", "cannot": "판단 불가", "part": "마진의 성분"}
+DIR_WORD = {"together": "함께 움직임", "against": "반대로"}
+NOTE_WORD = {"between_cells": "설비 · 제품 모델의 차이에서 온 관계", "opposite": "전체와 묶음 안의 방향이 다름 — 설비 · 제품 모델 사이의 차이가 전체의 관계를 만듦",
+             "layers_mixed": "층 수가 섞였을 수 있음"}
+VIEW_WORD = {"all": "전체", "within": "같은 설비 × 모델 안", "layers": "층 수 맞춤"}
+_ORDER = {"strong": 0, "weak": 1, "none": 2, "cannot": 3, "part": 4}
+
+
+def ordered(rows: list[dict]) -> list[dict]:
+    """The window's order (baro/relationBody relOrder): the margin's parts last · by the whole view's state · the larger |ρ| first."""
+    return sorted(rows, key=lambda r: (bool(r.get("part")), _ORDER[r["views"]["all"]["state"]], -abs(r["views"]["all"].get("rho") or 0.0)))
+
+
+def sheets(d: dict, cond: list[tuple[str, object]]) -> list[tuple[str, list[str], list[list]]]:
+    """The answer → [('관계', header, rows), ('조건', header, rows)] — one row a parameter, three views side by side."""
+    name = {x["key"]: x["name"] for x in d.get("xs", [])}
+    r3 = lambda v: None if v is None or v != v else round(float(v), 3)  # noqa: E731
+    head = ["변수"]
+    for w in VIEW_WORD.values():
+        head += [f"{w} 상태", f"{w} 방향", f"{w} ρ", f"{w} 구간 낮음", f"{w} 구간 높음", f"{w} q", f"{w} n", f"{w} 유효 n", f"{w} 칸"]
+    head += ["층 수와 ρ", "말"]
+    out = []
+    for r in ordered(d["rows"]):
+        row = [name.get(r["x"], r["x"])]
+        for k in VIEW_WORD:
+            v = r["views"][k]
+            row += [STATE_WORD.get(v["state"], v["state"]), DIR_WORD.get(v.get("dir") or "", None), r3(v.get("rho")), r3(v.get("lo")), r3(v.get("hi")), r3(v.get("q")),
+                    v.get("n"), r3(v.get("n_eff")), v.get("units")]
+        out.append([*row, r3(r.get("layers_rho")), NOTE_WORD.get(r.get("note") or "", None)])
+    return [("관계", head, out), ("조건", ["항목", "값"], [[k, v] for k, v in cond])]

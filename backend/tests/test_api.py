@@ -464,3 +464,20 @@ def test_eqview_flowmany_job_computes_only_eps_of_three_rolls(client, monkeypatc
     d1 = client.get("/eqview/flowmany").json()
     assert d1["eps_done"] == d1["eps_total"] == len(calls) and all(n >= 3 for _, n in calls)
     fl.VERDICTS.clear()
+
+
+def test_eqview_relation_xlsx_has_the_tables_rows_in_the_windows_order(client):
+    """차례 8 걸음 3: the file's rows = the answer's rows in the window's order (relation.ordered) · sheets 관계 · 조건."""
+    import io
+    import re
+    import zipfile
+
+    from app.eqview.relation import ordered
+    d = client.get("/eqview/relation?y=bow_um").json()
+    r = client.get("/eqview/relation.xlsx?y=bow_um")
+    assert r.status_code == 200 and r.content[:2] == b"PK" and "relation_bow_um.xlsx" in r.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert re.findall(r'<sheet [^>]*name="([^"]+)"', z.read("xl/workbook.xml").decode()) == ["관계", "조건"]
+        rows = re.findall(r"<row ", z.read("xl/worksheets/sheet1.xml").decode())
+    assert len(rows) == len(ordered(d["rows"])) + 1  # (the header)
+    assert client.get("/eqview/relation.xlsx?y=nope").status_code == 422

@@ -6,6 +6,8 @@
 // '함께 나온다 ≠ 때문이다' and '층 수가 섞였을 수 있음'. The points' drawings are rc5.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { RelationPoints } from './relationPoints';
+import { useWindowHandlers } from '../core/app/handlers';
+import { runXlsx } from './exportJob';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -49,7 +51,7 @@ export function whyWords(v: RelView): string {
   return (v.hi ?? 0) - (v.lo ?? 0) > 0.6 ? t('baro.relation.why.wide') : t('baro.relation.why.draws');
 }
 
-export function RelationBody({ resolved, win, opt, report }: BodyProps) {
+export function RelationBody({ resolved, win, opt, report, say }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
   const root = resolved.units[0]?.ref.root ?? '';
@@ -60,6 +62,9 @@ export function RelationBody({ resolved, win, opt, report }: BodyProps) {
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Relation | null;
   const rows = useMemo(() => (d ? relOrder(d.rows) : []), [d]);
+  // (차례 8 걸음 3: the ribbon's 'Excel 로' — the same answer as a file, the table's order and words · on once the table is here)
+  const xurl = `/api/eqview/relation.xlsx?${enc({ y, eqs: eqKey, dataset: root })}`;
+  useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, `relation_${y}.xlsx`, (s) => say?.(s)).catch((e) => say?.(String(e instanceof Error ? e.message : e))); } }, (id) => id !== 'export.xlsx' || !!d);
   const [px, setPx] = useState<string | null>(null); // (차례 6 걸음 3: the row pressed — its points' drawing above the table)
   useEffect(() => { setPx(null); }, [y, resolved.key]);
   useEffect(() => { report?.({ line: d ? t('baro.relation.line', { n: d.n_points, g: d.n_cells }) : null }); }, [d?.n_points, d?.n_cells, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
