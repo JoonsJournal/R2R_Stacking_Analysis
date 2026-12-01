@@ -1,3 +1,5 @@
+**02:00 — 패치로 scenario_walk 지남**: 페이지 오류 351 → 0 · 서버 5xx 0 · 막힘 0 · exit 0(8067 · 밤의 데이터). ops 를 혼자 다시 도는 중.
+
 **01:30 — scenario_walk 를 혼자 다시: 서버 5xx 0(밤의 500 은 환경) · 그러나 페이지 오류 351 = 앱** — 원인: 상세 창 '결과' 탭의 부품 둘(층 성분의 추세 표 · 형상 지수의 카드 — S7-57a)이 분석 설정(/settings)이 오기 전에 그려져 rc8 의 `views/bar/Panels` lab() 이 던짐(소스맵으로 찾음). 몸은 설정을 기다리는데 부품은 안 기다렸음 → 부품도 기다림. **미점검 넷이라 패치** `~/r2r_v070/wip/night_settings_guard.patch`(48 줄) · 단위 759 · barprof_rail 5 / 0 · barindex_cards 3 / 0 · bar_detail 아홉 창 지남 · scenario_walk 다시 도는 중(8067).
 
 **점검 요청(00:47) — 미점검 넷: `fb64b7ac`(core +1 −1 · 메뉴의 '나란히 열기') · `27dae095`(검사 여섯) · `e88a9b6b`(fprun_span 검사) · `e83fc287`(원인 보고서)** — 넷이라 이 뒤는 패치로.
