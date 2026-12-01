@@ -49,6 +49,7 @@ import { BarProfBody, BarProfResult } from './barProfBody';
 import { BAR_DETAIL } from './barDetailParts';
 import { BARPROF_OPTIONS } from './barprofOptions';
 import { BARPROF_COMMANDS } from './barprofCommands';
+import { BARFPALL_COMMANDS } from './barfpallCommands';
 import { BAR3D_COMMANDS } from './bar3dCommands';
 import { BarLayerBody } from './barLayerBody';
 import { BARLAYER_OPTIONS } from './barlayerOptions';
@@ -198,7 +199,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'barfpall', term: 'baro.kind.barfpall', one: 'baro.kind.barfpall.one', icon: 'a-fpall',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.cam', big: true }], unit: 'baro-unit-bar',
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
-    options: FPALL_OPTIONS, min: { w: 480, h: 360 }, // (6단계 걸음 7)
+    options: FPALL_OPTIONS, commands: BARFPALL_COMMANDS, min: { w: 480, h: 360 }, // (6단계 걸음 7)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
     Body: BarFpAllBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)

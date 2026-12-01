@@ -45,9 +45,17 @@ const BASE = process.argv[2], OUT = process.argv[3] || null;
     const tool = await body.locator('[data-testid=layer-profiles]').getAttribute('data-tool'), fit = await win.locator('.core-win-tools [data-cmd="barprof.fit"]').count();
     await p.waitForTimeout(6000); if (OUT) await shot(p, { path: `${OUT}/S7_58_barprof_tools_d1920.png` });
     check(`④ the body's own buttons ${inBody} · the tool row's 이동 → tool ${tool} · 값 맞춤 on the tool row ${fit}`, inBody === 0 && tool === 'pan' && fit === 1, { inBody, tool, fit });
+    // ⑤ (12/1): 넓게 보기 — the lane heads do not run into each other (each one's box left of the next's)
+    const over = async () => body.locator('[data-testid=rail-head-lane]').evaluateAll((ts) => { const r = ts.map((t) => t.getBBox()); let n = 0; r.forEach((b, i) => { if (i && b.x < r[i - 1].x + r[i - 1].width + 2) n++; }); return { n, lanes: r.length }; });
+    const was = await body.locator('[data-wide]').first().getAttribute('data-wide');
+    if (was !== '1') { await body.locator('[data-testid=rail-head]').first().click(); await p.waitForTimeout(500); }
+    const wideOn = await body.locator('[data-wide]').first().getAttribute('data-wide'), ov = await over();
+    if (OUT) await shot(p, { path: `${OUT}/S7_58_rail_wide_d1920.png` });
+    if (was !== '1') { await body.locator('[data-testid=rail-head]').first().click(); await p.waitForTimeout(300); } // (as it was)
+    check(`⑤ 넓게 보기 (${wideOn}): ${ov.lanes} heads · closer than 2 px to the next ${ov.n}`, wideOn === '1' && ov.lanes > 3 && ov.n === 0, ov);
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

@@ -3,7 +3,7 @@
 // window's data set · a column's title opens the group's FP chart window (rc8 opened its floating one) · its options (the value
 // kind · the tool · overlay / split · centred) the window's own for now (not kept — its options at step 7).
 import { shownLayer } from '../lib/layerName';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { CellSay } from '../core/frame';
 import type { BodyProps } from '../core/windows/kind';
@@ -18,7 +18,10 @@ import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import './oldParts.css';
 
 export function BarFpAllBody({ resolved, win, view, open, opt, setOpt, menu }: BodyProps) {
-  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층` }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
+    // (S7-58 · NOTE_1201b §1: rc8's [전체 보기] · [값 맞춤] — the tool row's)
+    more: { 'barfpall.full': () => { if (!view.get('layerRange')) return false; view.set('layerRange', null); }, 'barfpall.fit': () => { setFit((n) => n + 1); } }, canMore: (id) => id !== 'barfpall.full' || !!view.get('layerRange') }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const [fit, setFit] = useState(0);
   const settings = useOldSettings(); // (rc8's words — its tool row's labels — come with the old settings, as the 3D's)
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
@@ -42,7 +45,7 @@ export function BarFpAllBody({ resolved, win, view, open, opt, setOpt, menu }: B
         <WinOptContext.Provider value={opts}><WinViewContext.Provider value={winView}>
           <BarHostContext.Provider value={host}>
             <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's LoadState navigates — the old app's router flags, as the cards) */}
-              <FpAll key={uid ?? ''} detail={detail} onCam={() => open?.('fpchart')} />
+              <FpAll key={uid ?? ''} detail={detail} onCam={() => open?.('fpchart')} fitNonce={fit} />
             </MemoryRouter>
           </BarHostContext.Provider>
         </WinViewContext.Provider></WinOptContext.Provider>

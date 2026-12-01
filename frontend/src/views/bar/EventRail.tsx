@@ -150,9 +150,11 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
       <g data-testid="rail-head" style={{ cursor: 'pointer' }} onClick={() => { const v = !wide; keep('ui.railWide', v ? '1' : null); set({ railWide: v }); }}>
         <rect x={0} y={0} width={W} height={Math.max(10, Math.min(y1, yN) - 2)} fill="transparent" />
         {on && LANES.map((l, i) => (
-          <text key={l.metric} x={laneX(i)} y={HEAD + 10} fontSize={wide ? 10 : 11} fontWeight={600} textAnchor="middle" fill={dimmed(l.metric) ? '#B8BEC7' : '#3D4550'} data-testid="rail-head-lane">
+          <text key={l.metric} x={laneX(i)} y={HEAD + 10} fontSize={wide ? 9 : 11} fontWeight={600} textAnchor="middle" fill={dimmed(l.metric) ? '#B8BEC7' : '#3D4550'} data-testid="rail-head-lane">
             <title>{Lko(l.metric)}</title>
-            {wide ? Lko(l.metric).slice(0, 6) : l.head}
+            {/* (12/1 — 넓게 보기: six letters on one line ran over the next lane (34 px apart) → two lines of three, as the narrow heads' two) */}
+            {wide ? Lko(l.metric).slice(0, 3).trim() : l.head}
+            {wide && Lko(l.metric).slice(3, 6).trim() ? <tspan x={laneX(i)} dy={10}>{Lko(l.metric).slice(3, 6).trim()}</tspan> : null}
             {!wide && l.sub ? <tspan x={laneX(i)} dy={9} fontSize={8} fontWeight={400}>{l.sub}</tspan> : null}
           </text>
         ))}

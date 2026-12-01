@@ -25,6 +25,11 @@ const BASE = process.argv[2];
     await rollToBars(p); // (걸음 2-4: the Bar windows take bars — the roll's bars picked through 넘기기, as a person goes down)
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barfpall"]');
     const body = p.getByTestId('barfpall-body').first(); await body.getByTestId('fp-all-col').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
+    { // (S7-58 · NOTE_1201b §1): rc8's chart row left the body — the tool · 전체 보기 · 값 맞춤 on the window's tool row
+      const inBody = await body.getByTestId('fpall-tools').count();
+      const row = { tool: await p.locator('.core-win-tools [data-cmd="opt.barfpall.tool.pan"]').count(), full: await p.locator('.core-win-tools [data-cmd="barfpall.full"]').count(), fit: await p.locator('.core-win-tools [data-cmd="barfpall.fit"]').count() };
+      check(`S7-58: the body's chart row ${inBody} · the tool row: 이동 ${row.tool} · 전체 보기 ${row.full} · 값 맞춤 ${row.fit}`, inBody === 0 && row.tool === 1 && row.full === 1 && row.fit === 1, { inBody, ...row });
+    }
     const ds = await body.getAttribute('data-ds'), cols = await body.getByTestId('fp-all-col').count();
     check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · ${cols} camera columns · asked of the window's data set (${asked.length} · ${[...new Set(asked.map((a) => a.status))]})`,
       /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && cols >= 4 && asked.length > 0 && asked.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200), asked.slice(0, 2));

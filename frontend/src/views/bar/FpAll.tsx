@@ -21,7 +21,8 @@ import { useWinHosted, useWinOpt } from '../../lib/winOpt';
 import { useWinView } from '../../lib/winView';
 import { FpChart, type FpTrack } from './FpChart';
 
-export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP 모두: a 2판 window opens its FP chart window — rc8 its floating one) */ onCam?: (cam: string) => void }) {
+export function FpAll({ detail, onCam, fitNonce = 0 }: { detail: BarDetail; /** (6단계 FP 모두: a 2판 window opens its FP chart window — rc8 its floating one) */ onCam?: (cam: string) => void;
+  /** (검토 S7-58 · NOTE_1201b §1: a 2판 window's [값 맞춤] — on its tool row; a new number = 값 맞춤) */ fitNonce?: number }) {
   const V = useWinView(); const hosted = useWinHosted();
   const num = (layer: number) => (hosted ? shownLayer(layer, detail.dummy) : layer); // (review S7-3 §2: a 2판 window says the machine's layer numbers)
   // (6단계 FP 모두: the old store value by value — rc8 took all of it (useUI()), the chosen layer and the setter through the window's host)
@@ -105,14 +106,14 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
   return (
     <div className="fp-all" data-testid="fp-all" data-layout={layout} ref={box}>
       <div ref={head}>
-      <ChartTools name="fpall" value={hosted ? undefined : { cur: value, set: setValue }} noParity={hosted} tool={tool} setTool={setTool} /* (a 2판 window: value · parity in the frame's tool row) */
+      {!hosted && <ChartTools name="fpall" value={hosted ? undefined : { cur: value, set: setValue }} noParity={hosted} tool={tool} setTool={setTool} /* (S7-58 · NOTE_1201b §1: a 2판 window — the tool · 전체 보기 · 값 맞춤 · 표시 are its tool row's · options) */
         onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)} show={<MarkChoice />}>
         {!hosted && <span className="seg" role="group" aria-label="FP 전체 배치">
           {([['overlay', '겹치기'], ['split', '나누기']] as const).map(([k, l]) => (
             <button key={k} type="button" className={layout === k ? 'on' : ''} data-testid={`fp-all-${k}`} onClick={() => setLayout(k)}>{l}</button>
           ))}
         </span>}
-      </ChartTools>
+      </ChartTools>}
       {chosen && <div className="row small chart-sel" data-testid="fpall-sel">선택: {num(chosen[0])}~{num(chosen[1])}층
         <button type="button" className="btn sm" onClick={() => { onRange(chosen); setChosen(null); }}>3D 범위로</button>
         <button type="button" className="btn sm" onClick={() => setChosen(null)}>해제</button></div>}
@@ -124,7 +125,7 @@ export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP �
           <FpChart key={c.key} dummy={detail.dummy} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
             parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={null} dashEven
             mark={ui.fpMark} joinAll={ui.fpJoinAll} pointer={pointer} onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => (onCam ? onCam(c.cam) : openFp(c.cam))}
-            tool={tool} setTool={setTool} fit={fit} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
+            tool={tool} setTool={setTool} fit={fit + fitNonce} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
             info={(i) => `${num(z[i])}층 · ${c.tracks.map((t, j) => `${t.label} ${fmt(c.raw[j][i] ?? NaN, 2)}`).join(' · ')}`} />
         ))}
       </div>

@@ -16,7 +16,9 @@ export const FPALL_OPTIONS: OptionDef[] = [
   { key: 'layout', term: T('layout'), scope: 'kind', type: 'pick', toolsOne: true, values: v('layout', ['overlay', 'split']), initial: 'overlay', calc: false, onTarget: 'keep', place: { tools: 30, ribbon: true, menu: true } },
   { key: 'centre', term: T('centre'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
   fromFprun('parity'), fromFprun('fpMark'), fromFprun('fpJoinAll'),
+  // (검토 S7-58 · NOTE_1201b §1: rc8's row inside the body → the tool row — the pointer tool)
+  { key: 'tool', term: 'baro.opt.barprof.tool', scope: 'window', type: 'pick', values: ['select', 'pan', 'zoom'].map((id, i) => ({ id, term: `baro.opt.barprof.tool.${id}`, icon: ['span', 'pan', 'zin'][i] })), initial: 'select', calc: false, onTarget: 'keep', place: { tools: 5, menu: true, detail: true } },
 ];
 
 /** rc8's session keys (FpAll useWinOpt 'bar' · fpAll.*) → this kind's options (the tool stays the chart's own). */
-export const FPALL_KEYS: Record<string, string> = { 'fpAll.value': 'value', 'fpAll.layout': 'layout', 'fpAll.centre': 'centre' };
+export const FPALL_KEYS: Record<string, string> = { 'fpAll.value': 'value', 'fpAll.layout': 'layout', 'fpAll.centre': 'centre', 'fpAll.tool2': 'tool' }; // (S7-58: the tool is the window's now — its tool row)
