@@ -3,7 +3,7 @@
 import { newId } from '../platform';
 import { t } from '../terms';
 import { addBoard, boardsOf, closeBoard, openWindow, pickBoard, placeWindow, renameBoard, setLayout, setRatio, type Layout } from '../ws/board';
-import type { Change } from '../ws/model';
+import { K, type Change } from '../ws/model';
 import { view, type Workspace } from '../ws/view';
 import { GROUP } from './selection';
 import type { World } from './world';
@@ -15,10 +15,10 @@ export function useBoards(W: World) {
   return {
     boards, board, layout,
     /** Open a window of a kind; `seed` — its first options (the ones carried from the window it is opened from). */
-    open: (kind: string, seed?: (w: Workspace, win: string) => Change[]) => {
+    open: (kind: string, seed?: (w: Workspace, win: string) => Change[], at?: Record<string, unknown>) => { // (at: the group's view values it opens on — review S7-57b #6)
       const w = view(W.ws.model);
       const r = openWindow(w, { host: W.host, kind, group: GROUP, win: newId(), newBoard: newId() });
-      W.act([...r.changes, ...(seed?.(w, r.win) ?? [])]);
+      W.act([...r.changes, ...(seed?.(w, r.win) ?? []), ...Object.entries(at ?? {}).map(([key, value]) => ({ key: K.groupView(GROUP, key), value }))]);
       if (r.newBoard) W.setSay({ text: t('core.say.newBoard') });
       W.sync.focus(r.win);
     },
