@@ -141,66 +141,6 @@ export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filter
   );
 }
 
-// ── work board ──────────────────────────────────────────────────────────────────────────────────────────────────────
-export type Layout = 'one' | 'two' | 'four';
-/** The board tabs (ARCH_01 6.1 — boards of a frame): shown when there are two or more; [+] adds one. */
-export function BoardTabs({ tabs, active, onPick, onAdd, onRename }: { tabs: { id: string; label: string; name?: string }[]; active: string; onPick: (id: string) => void; onAdd: () => void;
-  /** 5단계 차례 8 걸음 1: a double click on a tab names it (Enter · leaving the field keeps it · Esc does not) */ onRename?: (id: string, name: string) => void }) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const cancelled = useRef(false);
-  useOnTop(editing != null, () => { cancelled.current = true; setEditing(null); }); // (Esc is the frame's — it closes this first: the old name stays)
-  if (tabs.length < 2) return null;
-  return (
-    <div className="core-board-tabs" role="tablist" aria-label={t('core.board.tabs')} data-area="board-tabs">
-      {tabs.map((x) => (editing === x.id ? (
-        <input key={x.id} className="t-body core-tab on core-tab-edit" data-board={x.id} data-testid="board-name" aria-label={t('core.board.rename')} autoFocus
-          defaultValue={x.name ?? ''} placeholder={x.label} maxLength={40}
-          onFocus={() => { cancelled.current = false; }}
-          onKeyDown={(e) => { if (e.key === 'Enter') { onRename?.(x.id, e.currentTarget.value); cancelled.current = true; setEditing(null); } }}
-          onBlur={(e) => { if (!cancelled.current) onRename?.(x.id, e.currentTarget.value); setEditing(null); }} />
-      ) : (
-        <button key={x.id} type="button" role="tab" aria-selected={x.id === active} className={x.id === active ? 't-strong core-tab on' : 't-body core-tab'}
-          onClick={() => onPick(x.id)} onDoubleClick={() => { if (onRename) setEditing(x.id); }} data-board={x.id} {...tip({ name: x.label, one: onRename ? t('core.board.renameTip') : undefined })}>{x.label}</button>
-      )))}
-      <button type="button" className="core-tbtn" {...tip({ name: t('core.board.add') })} aria-label={t('core.board.add')} onClick={onAdd} data-cmd="board.add"><Icon name="plus" size={16} /></button>
-    </div>
-  );
-}
-
-export function Board({ layout, children, over, ratio, onRatio }: { layout: Layout; children: ReactNode[]; over?: ReactNode;
-  /** 5단계 차례 8 걸음 2: the splits' shares [left, top] (none: half and half) · a drag let go / a double click (half and half) */
-  ratio?: [number, number]; onRatio?: (r: [number, number]) => void }) {
-  const n = layout === 'one' ? 1 : layout === 'two' ? 2 : 4;
-  const el = useRef<HTMLElement>(null);
-  const [drag, setDrag] = useState<[number, number] | null>(null); // (while dragging: drawn here only — one act when let go)
-  const [x, y] = drag ?? ratio ?? [0.5, 0.5];
-  const style = layout === 'two' ? { gridTemplate: `1fr / ${x}fr ${1 - x}fr` } : layout === 'four' ? { gridTemplate: `${y}fr ${1 - y}fr / ${x}fr ${1 - x}fr` } : undefined;
-  const split = (axis: 0 | 1) => (
-    <div key={axis} className={`core-board-split core-board-split-${axis ? 'y' : 'x'}`} data-testid={`board-split-${axis ? 'y' : 'x'}`} role="separator"
-      aria-orientation={axis ? 'horizontal' : 'vertical'} aria-label={t('core.board.split')} style={axis ? { top: `${y * 100}%` } : { left: `${x * 100}%` }}
-      onPointerDown={(e) => {
-        const box = el.current?.getBoundingClientRect(); if (!box) return;
-        e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
-        const start: [number, number] = [x, y];
-        // (걸음 4: not below a window's smallest body — the slots' mins as drawn; left/top: slots 0 · 2 / 0 · 1, right/bottom: 1 · 3 / 2 · 3)
-        const mins = [...(el.current?.querySelectorAll(':scope > .core-win') ?? [])].map((s) => { const m = s.querySelector<HTMLElement>('.core-win-min'); return [parseFloat(m?.style.minWidth ?? '') || 0, parseFloat(m?.style.minHeight ?? '') || 0]; });
-        const need = (ids: number[], k: 0 | 1) => Math.max(0, ...ids.map((i) => mins[i]?.[k] ?? 0)) + (k ? 96 : 12); // (+ the head · tool row · the gap)
-        const lim = (k: 0 | 1, size: number): [number, number] => { const a = k ? [0, 1] : [0, 2], z = k ? [2, 3] : [1, 3]; const lo = Math.max(0.2, need(a, k) / size), hi = Math.min(0.8, 1 - need(z, k) / size); return lo <= hi ? [lo, hi] : [0.5, 0.5]; };
-        const [xl, xh] = lim(0, box.width), [yl, yh] = lim(1, box.height);
-        const at = (ev: PointerEvent): [number, number] => (axis ? [start[0], Math.min(yh, Math.max(yl, (ev.clientY - box.top) / box.height))] : [Math.min(xh, Math.max(xl, (ev.clientX - box.left) / box.width)), start[1]]);
-        const move = (ev: PointerEvent) => setDrag(at(ev));
-        const up = (ev: PointerEvent) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null); onRatio?.(at(ev)); };
-        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
-      }}
-      onDoubleClick={() => onRatio?.([0.5, 0.5])} {...tip({ name: t('core.board.split'), one: t('core.board.splitTip') })} />
-  );
-  return (
-    <main ref={el} className={`core-board core-board-${layout}${drag ? ' core-board-dragging' : ''}`} style={style} data-ratio={`${x},${y}`}>
-      {children.slice(0, n)}{onRatio && layout !== 'one' && split(0)}{onRatio && layout === 'four' && split(1)}{over}
-    </main>
-  );
-}
-
 // ── window box ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type WinState = { k: 'ok' } | { k: 'say'; term: string; slots?: Record<string, string | number>; tone?: 'info' | 'warn' | 'crit' | 'wait' | 'good'; action?: { term: string; run: () => void } };
 
@@ -280,6 +220,35 @@ function ToolList({ b }: { b: Button }) {
   );
 }
 
+/** rc5 #1 (S9a §5 · remount_check R1): the scroll places in a window's body, kept by the frame while the body is down (a
+ *  hidden tab) — by the element's order in the body; never in the model (a reload starts at the top). */
+const SCROLLS = new Map<string, { i: number; top: number; left: number }[]>();
+function useScrollKept(id: string | undefined, body: React.RefObject<HTMLDivElement>) {
+  useLayoutEffect(() => {
+    const b = body.current;
+    if (!id || !b) return undefined;
+    let f = 0, user = false;
+    const keep = () => { f = 0; const all = [...b.querySelectorAll('*')]; SCROLLS.set(id, all.flatMap((e, i) => (e.scrollTop > 0 || e.scrollLeft > 0 ? [{ i, top: e.scrollTop, left: e.scrollLeft }] : []))); };
+    const onScroll = () => { if (!f) f = requestAnimationFrame(keep); };
+    // (back: the body draws late — tried until each place can be reached, at most 4 s; a person's own wheel or press stops it)
+    const want = SCROLLS.get(id) ?? [];
+    const stop = () => { user = true; };
+    let tries = 0, k = 0;
+    const put = () => {
+      if (user || !want.length) return;
+      const all = [...b.querySelectorAll('*')];
+      let done = 0;
+      for (const x of want) { const e = all[x.i] as HTMLElement | undefined; if (!e) continue; if (e.scrollHeight - e.clientHeight >= x.top - 1 && e.scrollWidth - e.clientWidth >= x.left - 1) { e.scrollTop = x.top; e.scrollLeft = x.left; done += 1; } }
+      if (done < want.length && ++tries < 16) k = window.setTimeout(put, 250);
+    };
+    put();
+    b.addEventListener('scroll', onScroll, true); b.addEventListener('wheel', stop, { passive: true }); b.addEventListener('pointerdown', stop);
+    return () => { b.removeEventListener('scroll', onScroll, true); b.removeEventListener('wheel', stop); b.removeEventListener('pointerdown', stop); if (f) cancelAnimationFrame(f); clearTimeout(k); };
+  }, [id, body]);
+}
+/** A window closed: its kept scroll places go. */
+export const forgetScroll = (id: string) => { SCROLLS.delete(id); };
+
 export function WindowBox(p: {
   icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string; lineClear?: { tip: string; run: () => void };
   /** The count in words when it is not a plain n (a paged window: "i / n" — review S3-6 · 차례 5). */
@@ -295,34 +264,19 @@ export function WindowBox(p: {
   /** The smallest size of the window's body (ARCH_05 6.1 `min` · REQ-본-8 — step 12): below it the body does not
    *  shrink, it scrolls. */
   min?: { w: number; h: number };
-  /** 5단계 차례 8 걸음 3: the window's id · its slot (a drop target) · its head dragged and let go over another slot or a
-   *  board's tab (none: the head does not drag). */
-  id?: string; slot?: number; onDragTo?: (to: { slot?: number; board?: string }) => void;
+  /** rc5 #1 (S9a §6-3): the window's id · its kind · where it is (marks for the checks: data-win · data-kind · data-at · data-arr). */
+  id?: string; kind?: string; at?: 'tab' | 'float'; arr?: boolean;
   /** 걸음 3-3: the line under the head — the app's parts in their order (none: no line). */ under?: HeadPart[];
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
-  const [moving, setMoving] = useState(false);
-  const dragHead = (e: React.PointerEvent) => {
-    if (!p.onDragTo || e.button !== 0 || (e.target as HTMLElement).closest('button, input, select, a')) return;
-    const x0 = e.clientX, y0 = e.clientY; let on = false;
-    const move = (ev: PointerEvent) => { if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) { on = true; setMoving(true); } };
-    const up = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
-      if (!on) return;
-      setMoving(false);
-      const el = document.elementFromPoint(ev.clientX, ev.clientY);
-      const tab = el?.closest('.core-board-tabs [data-board]')?.getAttribute('data-board');
-      const slot = el?.closest('[data-slot]')?.getAttribute('data-slot');
-      if (tab) p.onDragTo?.({ board: tab }); else if (slot != null && Number(slot) !== p.slot) p.onDragTo?.({ slot: Number(slot) });
-    };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
-  };
   // stale is a sentence (14 px): when it does not fit the toolbar it becomes a band under it (UI_06 Q3 · P-7)
   const [band, setBand] = useState(false);
   useLayoutEffect(() => { if (!p.stale) setBand(false); }, [p.stale]);
+  const bodyEl = useRef<HTMLDivElement>(null);
+  useScrollKept(p.id, bodyEl);
   return (
-    <section className={`core-win${p.active ? ' active' : ''}${moving ? ' core-win-moving' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-slot={p.slot}>
-      <div className="core-win-head" data-area="win-head" onPointerDown={dragHead} style={p.onDragTo ? { cursor: moving ? 'grabbing' : 'grab' } : undefined}>
+    <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-kind={p.kind} data-at={p.at} data-arr={p.arr ? 1 : undefined}>
+      <div className="core-win-head" data-area="win-head">
         <Icon name={p.icon} size={20} />
         <span className={`${p.active ? 't-value' : 't-label'} core-win-name`}>{p.name}</span>
         {/* review S3-40: when the head is narrow the conclusion gives way first, then the count, the target last — cut
@@ -353,7 +307,7 @@ export function WindowBox(p: {
       {p.stale && band && (
         <div className="core-stale-band t-body" data-note="stale">{t('core.win.stale')} <button type="button" className="core-link t-body" onClick={p.onRecalc}>{t('core.win.recalc')}</button></div>
       )}
-      <div className={`core-win-body${p.min ? ' core-win-scroll' : ''}`}>
+      <div ref={bodyEl} className={`core-win-body${p.min ? ' core-win-scroll' : ''}`}>
         {p.state.k === 'ok' ? (p.min ? <div className="core-win-min" style={{ minWidth: p.min.w, minHeight: p.min.h }}>{p.children}</div> : p.children) : (
           <div className={`core-say t-body${p.state.tone === 'warn' ? ' warn' : ''}`}>
             <span className="core-say-line1"><Icon name={`s-${p.state.tone ?? 'info'}`} size={20} />{t(p.state.term, p.state.slots)}</span>

@@ -46,8 +46,10 @@ export const BAR_MENU_ROWS: BarMenuRow[] = [
   { id: 'menu.own', group: 'own', term: 'baro.barmenu.own', sub: 'own', at: ['empty'] },
   // the frame's window lines (the frame adds them: the place lines at the empty space, the options at every place)
   { id: 'win.swapNext', group: 'frame', term: 'core.cmd.winSwapNext', cmd: 'win.swapNext', at: ['empty'] },
-  { id: 'win.toNextBoard', group: 'frame', term: 'core.cmd.winToNextBoard', cmd: 'win.toNextBoard', at: ['empty'] },
-  { id: 'win.toTab', group: 'frame', term: 'core.cmd.winToTab', cmd: 'win.toTab', at: ['empty'] },
+  { id: 'win.clone', group: 'frame', term: 'core.cmd.winClone', cmd: 'win.clone', at: ['empty'] },
+  { id: 'win.closeIt', group: 'frame', term: 'core.cmd.close', cmd: 'win.closeIt', at: ['empty'] },
+  { id: 'win.closeOthers', group: 'frame', term: 'core.cmd.winCloseOthers', cmd: 'win.closeOthers', at: ['empty'] },
+  { id: 'win.toBrowserTab', group: 'frame', term: 'core.cmd.winToTab', cmd: 'win.toBrowserTab', at: ['empty'] },
   { id: 'win.options', group: 'frame', term: 'core.cmd.winOptions', cmd: 'win.options' },
 ];
 

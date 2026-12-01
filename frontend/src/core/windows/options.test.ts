@@ -6,7 +6,7 @@ import { makeClock } from '../platform';
 import { registerTerms } from '../terms';
 import { ref } from '../testkit/process';
 import { Units } from '../testkit/Units';
-import { openWindow } from '../ws/board';
+import { openWindow } from '../ws/place';
 import { K, openWs } from '../ws/model';
 import { view } from '../ws/view';
 import { defineKinds, type WindowKind } from './kind';
@@ -30,7 +30,7 @@ const K0 = kinds.get('tiles') as WindowKind;
 function world() {
   let t = 1;
   const ws = openWs('w1', null, new Map(), makeClock(() => t++));
-  const open = (win: string, group: string) => ws.apply(openWindow(view(ws.model), { host: 'h1', kind: 'tiles', group, win, newBoard: `b-${win}` }).changes);
+  const open = (win: string, group: string) => ws.apply(openWindow(view(ws.model), { host: 'h1', kind: 'tiles', group, win }).changes);
   open('A', 'g1'); open('B', 'g1'); open('C', 'g2');
   const set = (win: string, key: string, v: unknown) => ws.apply(setOption(view(ws.model), K0, win, key, v));
   const opt = (win: string) => optionsOf(view(ws.model), K0, win);
@@ -103,12 +103,12 @@ describe('a new window takes the carried options from the window it is opened fr
   function opened(look: string) {
     let t = 1;
     const ws = openWs('w1', null, new Map(), makeClock(() => t++));
-    ws.apply(openWindow(view(ws.model), { host: 'h1', kind: 'src', group: 'g1', win: 'A', newBoard: 'bA' }).changes);
+    ws.apply(openWindow(view(ws.model), { host: 'h1', kind: 'src', group: 'g1', win: 'A' }).changes);
     ws.apply(setOption(view(ws.model), S, 'A', 'look', look));
     ws.apply(setOption(view(ws.model), S, 'A', 'half', 'b'));
     const open = (k: WindowKind, win: string) => {
       const w = view(ws.model);
-      ws.apply([...openWindow(w, { host: 'h1', kind: k.id, group: 'g2', win, newBoard: `b${win}` }).changes, ...carryOptions(w, k, win, { win: 'A', kind: S })]);
+      ws.apply([...openWindow(w, { host: 'h1', kind: k.id, group: 'g2', win }).changes, ...carryOptions(w, k, win, { win: 'A', kind: S })]);
       return optionsOf(view(ws.model), k, win);
     };
     return open;
@@ -133,9 +133,9 @@ describe('F2 ③: a group option a window keeps to itself (link[key] === false)'
   it('read and written as its own — the other windows of the group keep the group\'s', () => {
     const ws = openWs('w1', null, new Map(), makeClock(() => 1));
     const k = kinds.get('tiles')!;
-    const a = openWindow(view(ws.model), { host: 'h', kind: 'tiles', group: 'g1', win: 'a', newBoard: 'b2' });
+    const a = openWindow(view(ws.model), { host: 'h', kind: 'tiles', group: 'g1', win: 'a' });
     ws.apply(a.changes);
-    ws.apply(openWindow(view(ws.model), { host: 'h', kind: 'tiles', group: 'g1', win: 'b', newBoard: 'b3' }).changes);
+    ws.apply(openWindow(view(ws.model), { host: 'h', kind: 'tiles', group: 'g1', win: 'b' }).changes);
     ws.apply([{ key: K.win('a'), value: { ...view(ws.model).windows.a, link: { half: false } } }]);
     ws.apply(setOption(view(ws.model), k, 'a', 'half', 'b'));
     expect([optionsOf(view(ws.model), k, 'a').half, optionsOf(view(ws.model), k, 'b').half]).toEqual(['b', 'a']);

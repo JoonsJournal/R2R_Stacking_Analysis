@@ -1,6 +1,7 @@
-// The board and its windows (review S4-14 — FrameApp split): board tabs, the said line, "no window", and each window
-// of the registered kinds — its head names what it draws (S4-12), its state from the resolve, with nothing chosen the
-// board says it once in the window in use (UI_06 Q1 · S4-8).
+// The windows of this frame (review S4-14 — FrameApp split · rc5 #1 창과 탭): the tab row, the said line, "no window",
+// and the windows drawn — the tab shown, or the arrangement's cells (a hidden tab's body is taken down — S9a §5) — each
+// of the registered kinds: its head names what it draws (S4-12), its state from the resolve, with nothing chosen the
+// frame says it once in the window in use (UI_06 Q1 · S4-8).
 import { pickInOwnSet, setOfWindow } from './selection';
 import { stateOf } from './winState';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
@@ -8,19 +9,20 @@ import { createPortal } from 'react-dom';
 import { useDetailSlot } from './detailSlots';
 import type { Button } from '../frame/parts';
 import type { BodyProps, DetailParts, MenuAt, WinReport } from '../windows/kind';
-import { Board, BoardTabs, Icon, SayLine, tipAt, WindowBox, type WinState } from '../frame';
+import { Icon, Main, SayLine, TabStrip, tipAt, WindowBox, type TabLine, type WinState } from '../frame';
 import { resolve, type Resolved, type TargetRef } from '../targets';
 import { t } from '../terms';
-import { closeWindow, pinWindow, SHOWN } from '../ws/board';
+import { allOf, pinWindow } from '../ws/place';
 import { view } from '../ws/view';
 import { forOf, optionsOf, setOption, setView, toKept, viewKey, viewOf } from '../windows/options';
-import type { Boards } from './boards';
+import type { Places } from './places';
 import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 import { runHandler } from './handlers';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, detailWin = null }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, detailWin = null }: { def: AppDef; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
+  /** A tab's own menu (its right click — the window's lines: close · close the others · …). */ onTabMenu?: (win: string, x: number, y: number) => void;
   /** NOTE_1201b §2: the window the detail pane follows — its kind's tab parts drawn there. */ detailWin?: string | null;
   /** A kind's offered command as a button (걸음 2-4) — null while it cannot run. */ offerOf?: (o: { cmd: string; term: string }) => { term: string; run: () => void } | null;
   /** A window's tool row from the command list (step 11 — that window as the context). */ toolsOf?: (win: string) => Button[];
@@ -36,27 +38,32 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
   //  then — must resolve them again; nothing else draws the board then. One draw a frame for a burst of reads.)
   const [, treeTick] = useState(0);
   useEffect(() => { let f = 0; const off = def.tree.subscribe(() => { if (!f) f = requestAnimationFrame(() => { f = 0; treeTick((n) => n + 1); }); }); return () => { off(); if (f) cancelAnimationFrame(f); }; }, [def.tree]);
-  const shown = B.board.slots.slice(0, SHOWN[B.layout]);
-  const anyWindow = shown.some(Boolean);
+  const drawn = P.arranged.length ? P.arranged : P.shown ? [P.shown] : []; // (the windows whose bodies are up — S9a §5)
+  const anyWindow = drawn.length > 0;
   const noPick = !S.members.length;
-  // F2 ④: a window bound to its own set beside others of its group — "견줌 i / k" in its head (the board's order)
+  const order = allOf(W.w, W.host);
+  // F2 ④: a window bound to its own set beside others of its group — "견줌 i / k" in its head (the frame's order)
   const sideOf = (id: string): string | null => {
     const h = W.w.windows[id];
     if (!h || !h.binding || h.binding.set === 'follow') return null;
-    const all = B.board.slots.filter((x): x is string => !!x && W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow' && W.w.sets[W.w.windows[x]!.binding!.set]?.origin.how !== 'pin'); // (📌 is not 견줌)
+    const all = order.filter((x) => W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow' && W.w.sets[W.w.windows[x]!.binding!.set]?.origin.how !== 'pin'); // (📌 is not 견줌)
     return all.length > 1 ? t('core.win.side', { i: all.indexOf(id) + 1, k: all.length }) : null;
   };
-  const speaker = noPick && anyWindow ? (shown.find((x) => x && x === W.focused) ?? shown.find(Boolean)) : null;
+  const speaker = noPick && anyWindow ? (drawn.find((x) => x === W.focused) ?? drawn[0]) : null;
   /** The head's target: what the window draws, named by the app (S4-12). */
   const targetOf = (r: Resolved | null): string => {
     const units = r?.units.map((u) => u.ref) ?? [];
     const from = r?.units.flatMap((u) => u.from).filter((f) => !units.some((x) => x.kind === f.kind && x.id === f.id && x.root === f.root)) ?? [];
     return units.length ? def.targetName?.(units, from) ?? t('core.explorer.picked', { n: units.length }) : '';
   };
+  const line = (id: string): TabLine => {
+    const x = W.w.windows[id], k = x ? def.kinds.get(x.kind) : undefined;
+    return { id, kind: x?.kind ?? '', icon: k?.icon ?? 'info', name: k ? t(k.term) : x?.kind ?? id, at: x?.place?.at ?? 'tab' };
+  };
   return (
     <div className="core-board-wrap" data-area="board">
-      <BoardTabs tabs={B.boards.list.map((b, i) => ({ id: b.id, label: b.name || t('core.board.name', { n: i + 1 }), name: b.name }))} active={B.board.id} onPick={B.pick} onAdd={B.add} onRename={B.rename} />
-      <Board layout={B.layout} ratio={B.board.ratio} onRatio={B.ratio} over={<>
+      <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu} />
+      <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} over={<>
         <SayLine say={W.say} done={() => W.setSay(undefined)} />
         {!anyWindow && (
           <div className="core-board-say" data-testid="board-say">
@@ -65,10 +72,10 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
           </div>
         )}
       </>}>
-        {shown.map((id, i) => {
-          const win = id ? W.w.windows[id] : undefined;
+        {drawn.map((id) => {
+          const win = W.w.windows[id];
           const kind = win ? def.kinds.get(win.kind) : undefined;
-          if (!id || !win || !kind) return <section key={`empty-${i}`} className="core-win core-win-empty" aria-hidden="true" data-slot={i} />;
+          if (!win || !kind) return <section key={`gone-${id}`} className="core-win core-win-empty" aria-hidden="true" />;
           const set = setOfWindow(S.set, W.w.sets, win.binding); // (F2 ①: a bound window resolves against its own set)
           const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined }) : null; // (a fresh workspace has no set yet)
           const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
@@ -77,11 +84,11 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
               { name: (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }, side: kind.takes.mixed === 'refuse' && kind.takes.same?.length ? offerOf?.({ cmd: `side.${kind.id}`, term: r?.state.k === 'mixed' && r.state.groups.length > 4 ? 'core.state.sideFour' : 'core.state.sideOpen' }) ?? null : null });
           return (
-            <WindowBox key={id} id={id} slot={i} onDragTo={(to) => B.place(id, to)} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
+            <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
               line={r && !empty ? reports[id]?.line ?? undefined : undefined}
               lineClear={r && !empty && reports[id]?.lineClear ? { tip: t(reports[id]!.lineClear!.term), run: () => { runHandler(id, reports[id]!.lineClear!.cmd); } } : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
-              onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => W.act(closeWindow(view(W.ws.model), { host: W.host, win: id }))} moreOff={t('core.win.moreLater')}
+              onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => P.close(id)} moreOff={t('core.win.moreLater')}
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}
               under={r && !empty ? def.headLine?.({ win: id, kind: kind.id, units: r.units.map((u) => u.ref), members: set?.members ?? [], root: S.root, fence: set?.fence ?? {}, setFence: S.setFence,
                 pinned: set?.origin.how === 'pin', unpin: () => W.act(pinWindow(W.w, { win: id, set: null })) }) : undefined}>
@@ -100,7 +107,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
             </WindowBox>
           );
         })}
-      </Board>
+      </Main>
       {cover}
     </div>
   );

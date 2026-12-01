@@ -36,10 +36,13 @@ export const K = {
   /** F2 ②: a view value this window keeps to itself (its head's `link[key] === false`) — not the group's. */
   winOwn: (id: string, key: string) => `win.${P(id)}.own.${P(key)}`,
   kindOpt: (kind: string, opt: string) => `kind.${P(kind)}.opt.${P(opt)}`,
+  /** rc5 #1 (S9a §1-1): where a window is — its own key, apart from its head (a pin and a move never overwrite each other). */
+  winPlace: (id: string) => `win.${P(id)}.place`,
   host: (id: string) => `host.${P(id)}`,
-  hostBoards: (id: string) => `host.${P(id)}.boards`,
-  /** F1: the boards closed in this frame (a stale copy of the list written from another tab does not bring them back). */
-  hostClosed: (id: string) => `host.${P(id)}.closed`,
+  /** rc5 #1: the tab in use of a frame (none: its last tab). */
+  hostTab: (id: string) => `host.${P(id)}.tab`,
+  /** rc5 #1: the frame's arrangement (none: not arranged). */
+  hostArr: (id: string) => `host.${P(id)}.arr`,
   hostAt: (id: string) => `host.${P(id)}.at`,
   hostSide: (id: string) => `host.${P(id)}.side`,
 };

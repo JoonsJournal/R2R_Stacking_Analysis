@@ -1,6 +1,7 @@
 // What a process registers to have the frame (review S4-4 · C-17 — another process writes only this): its id and
 // storage shape, its window kinds, its tree (for the resolve and the explorer), its roots, and its own commands.
 // Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
+import type { Up } from '../ws/load';
 import type { ComponentType } from 'react';
 import type { CmdCtx, CommandDef, Off } from '../commands/types';
 import type { HeadPart } from '../frame';
@@ -24,6 +25,8 @@ export type AppDef = {
   /** The app id: storage `anda.<id>.ws<shape>.*`, the bus `anda.<id>.bus`, the tab's id `anda.<id>.win`. */
   id: string;
   shape: number;
+  /** The steps up from an older shape (`ups[n]`: n → n + 1 — rc5 #1: 1 → 2, the 작업판 become tabs). */
+  ups?: Record<number, Up>;
   /** Term key of the app's name (the title line). */
   title: string;
   build?: Build;

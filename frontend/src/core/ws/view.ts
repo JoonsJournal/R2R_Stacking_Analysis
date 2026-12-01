@@ -3,12 +3,15 @@
 import type { Group, TargetsModel } from '../targets/act';
 import type { Binding, TargetSet } from '../targets/types';
 import { K, unpart, type Change, type Model } from './model';
+import type { PlaceOf } from './place';
 
-export type Place = { host: string; board: string; slot: string } | null;
-/** One window: what kind, which group, how it is bound, where it is. Unknown kinds are kept as they are. */
-export type WinHead = { kind: string; group: string; link?: Record<string, boolean>; binding: Binding; place: Place };
-export type Win = WinHead & { opt: Record<string, unknown>; view: { for: string; v: unknown } | null; own?: Record<string, unknown> };
-export type Host = { frame: boolean; boards: unknown[]; at: unknown; side: unknown; closed?: string[] };
+/** Where a window is (rc5 #1 — its own key `win.<id>.place`) · null: nowhere (a window without a frame). */
+export type Place = PlaceOf | null;
+/** One window: what kind, which group, how it is bound. Unknown kinds are kept as they are. */
+export type WinHead = { kind: string; group: string; link?: Record<string, boolean>; binding: Binding };
+export type Win = WinHead & { place: Place; opt: Record<string, unknown>; view: { for: string; v: unknown } | null; own?: Record<string, unknown> };
+/** A frame: the tab in use · the arrangement (rc5 #1 — no list of tabs: each window holds its order). */
+export type Host = { frame: boolean; at: unknown; side: unknown; tab?: string; arr?: unknown };
 
 export type Workspace = {
   app: Record<string, unknown>;
@@ -49,20 +52,21 @@ export function view(m: Model): Workspace {
       }
       case 'win': {
         const x = slot<Partial<Win>>(winParts, p[1], () => ({}));
-        if (p.length === 2) Object.assign(x, v as WinHead);
+        if (p.length === 2) { const { place: _old, ...head } = (v ?? {}) as WinHead & { place?: unknown }; void _old; Object.assign(x, head); } // (a head of shape 1 carried its place — not read: the place is its own key)
         else if (p[2] === 'opt') x.opt = v as Record<string, unknown>;
         else if (p[2] === 'view') x.view = v as Win['view'];
+        else if (p[2] === 'place' && p.length === 3) x.place = v as Place;
         else if (p[2] === 'own' && p.length === 4) (x.own ??= {})[p[3]] = v;
         break;
       }
       case 'kind': slot<Record<string, unknown>>(w.kinds, p[1], () => ({}))[p[3]] = v; break;
       case 'host': {
-        const h = slot(w.hosts, p[1], () => ({ frame: false, boards: [], at: null, side: null }));
+        const h = slot<Host>(w.hosts, p[1], () => ({ frame: false, at: null, side: null }));
         if (p.length === 2) h.frame = !!(v as { frame?: boolean })?.frame;
-        else if (p[2] === 'boards') h.boards = v as unknown[];
         else if (p[2] === 'at') h.at = v;
         else if (p[2] === 'side') h.side = v;
-        else if (p[2] === 'closed') h.closed = Array.isArray(v) ? (v as string[]) : [];
+        else if (p[2] === 'tab') h.tab = typeof v === 'string' ? v : undefined;
+        else if (p[2] === 'arr') h.arr = v;
         break;
       }
       default: break; // a key this build does not know: kept in the model and in storage, never dropped (ARCH_01 6.6)
@@ -70,7 +74,7 @@ export function view(m: Model): Workspace {
   }
   for (const [id, x] of Object.entries(winParts)) {
     if (!x.kind) continue; // only options or a view left of a window whose head was removed
-    w.windows[id] = { ...(x as WinHead), opt: x.opt ?? {}, view: x.view ?? null, ...(x.own ? { own: x.own } : {}) };
+    w.windows[id] = { ...(x as WinHead), place: x.place ?? null, opt: x.opt ?? {}, view: x.view ?? null, ...(x.own ? { own: x.own } : {}) };
   }
   return w;
 }

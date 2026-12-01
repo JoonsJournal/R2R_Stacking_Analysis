@@ -322,3 +322,20 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-board-dragging { user-select: none; }
 /* 5단계 차례 8 걸음 3: a window's head dragged to another slot or a board's tab */
 .core-win-moving { opacity: 0.6; outline: 2px dashed var(--accent); }
+
+/* rc5 #1 창과 탭 (S9a §3-1): the tab row — a tab = one analysis window (96 … 220 px) · ◂ ▸ when it overflows · ▾ the list */
+.core-tabs { display: flex; align-items: stretch; gap: 2px; height: 32px; padding: 0 4px 0 8px; background: var(--surface-0); flex: none; }
+.core-tabs-row { display: flex; align-items: stretch; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.core-tabs-row::-webkit-scrollbar { display: none; }
+.core-wtab { display: flex; align-items: center; gap: 6px; min-width: 96px; max-width: 220px; flex: none; padding: 0 4px 0 10px; cursor: pointer; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; color: var(--text-2); }
+.core-wtab:hover { background: var(--fill-hover); }
+.core-wtab.on { border-bottom-color: var(--accent); background: var(--surface-1); color: var(--text-1); }
+.core-wtab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.core-wtab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.core-wtab-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; opacity: 0.6; flex: none; }
+.core-wtab-x:hover { opacity: 1; background: var(--fill-hover); }
+.core-tabs-list { position: relative; display: flex; align-items: center; }
+.core-tabs-menu { position: absolute; right: 0; top: 100%; z-index: 40; min-width: 260px; max-height: 60vh; overflow: auto; }
+.core-tabs-at { color: var(--text-3); margin-left: 8px; }
+.core-main { position: relative; }
+.core-frame.present .core-tabs { zoom: 1.15; }

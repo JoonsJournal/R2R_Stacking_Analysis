@@ -18,11 +18,11 @@ import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText, newId } from '../platform';
-import { moveWindow, openBoard, pinWindow, SHOWN } from '../ws/board';
+import { allOf, cloneWindow, moveHost, openSide, pinWindow, reorder } from '../ws/place';
 import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
-import { useBoards } from './boards';
+import { usePlaces } from './places';
 import { firstOfKind, frameCommands, MENU_MAX, menuGroups, tabsOf } from './commands';
 import type { AppDef } from './def';
 import { DetailArea } from './detail';
@@ -40,7 +40,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const W = useWorld(def);
   const R = useRoots(def);
   const S = useSelection(def, W, R.list);
-  const B = useBoards(W);
+  const P = usePlaces(W);
   const openAt = useRef<Record<string, unknown> | null>(null); // (a body's open(kind, at) — the next open.<kind> opens on these view values)
   const E = useExplorer(def, W, S, R.roots, R.onChange);
   const D = useDetail(W, S);
@@ -57,7 +57,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     const win = take.current;
     if (!win || !W.w.windows[win]) return;
     take.current = null;
-    W.act(moveWindow(view(W.ws.model), { win, to: W.host, newBoard: newId() }));
+    W.act(moveHost(view(W.ws.model), { win, to: W.host }));
     W.sync.focus(win);
     const u = new URL(location.href); u.searchParams.delete('take'); history.replaceState(history.state, '', u.toString());
   });
@@ -85,7 +85,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const [jobsOpen, setJobsOpen] = useState(false);
   // step 11 · S4-25: what each window's body says for its frame (the head's line · the notes) — the detail pane reads it too
   const [reports, setReports] = useState<Record<string, WinReport>>({});
-  const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef | null; opener: HTMLElement | null; win?: string; place?: string; refs?: TargetRef[]; head?: string } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef | null; opener: HTMLElement | null; win?: string; place?: string; refs?: TargetRef[]; head?: string; /** rc5 #1: a tab's menu — the window's own lines only */ tab?: true } | null>(null);
   const { source } = E.state;
 
   const pickBelow = (ref: TargetRef) => { // UI_07 E-66: the shown children (open it first; children not read yet come when read)
@@ -104,10 +104,10 @@ export function FrameApp({ def }: { def: AppDef }) {
   const cmds = defineCommands(frameCommands({
     def,
     // (U-27: a window opened from the window in use takes the options its kind carries)
-    open: (kind, from) => {
+    open: (kind, from, fresh) => {
       const k = def.kinds.get(kind), fk = from ? W.w.windows[from]?.kind : undefined, fromKind = fk ? def.kinds.get(fk) : undefined;
       const at = openAt.current; openAt.current = null;
-      B.open(kind, k && from && fromKind ? (w, win) => carryOptions(w, k, win, { win: from, kind: fromKind }) : undefined, at ?? undefined);
+      P.open(kind, k && from && fromKind ? (w, win) => carryOptions(w, k, win, { win: from, kind: fromKind }) : undefined, at ?? undefined, fresh);
     },
     pick: S.pick, pickAll: S.pickAll, isMember: S.isMember, unpick: S.unpick, pickBelow, copyName,
     winMenu: () => { // (Shift + F10: the window in use — at the middle of its body, of the current one; the focus comes back after)
@@ -116,19 +116,21 @@ export function FrameApp({ def }: { def: AppDef }) {
       const b = el.getBoundingClientRect();
       setMenu({ x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2), ref, opener: document.activeElement as HTMLElement | null, win: id });
     },
-    // F2 ⑤: what a kind refuses as mixed, split by its `same` · one window per part on a new board (one act)
+    // F2 ⑤: what a kind refuses as mixed, split by its `same` · one window per part, arranged side by side (one act)
     split: (k, refs) => (k.takes.same?.length ? (splitBy(def.tree, refs, k.takes.same[0])?.map((p) => p.members) ?? null) : null),
     openSide: (k, parts) => {
-      const at = Date.now(), by = windowId(def.id), board = newId();
+      const at = Date.now(), by = windowId(def.id);
       const sets: TargetSet[] = parts.map((members) => ({ id: newId(), origin: { how: 'side' }, members, cur: null, span: null, fence: {}, kept: true, at, by }));
-      W.act(openBoard(view(W.ws.model), { host: W.host, board, kind: k.id, group: newId(), sets, wins: parts.map(() => newId()),
+      const wins = parts.map(() => newId());
+      W.act(openSide(view(W.ws.model), { host: W.host, kind: k.id, group: newId(), sets, wins,
         link: Object.fromEntries((k.ownWhenBound ?? []).map((x) => [x, false])) }));
+      W.sync.focus(wins[0]);
       W.setSay({ text: t('core.say.sideBySide', { n: parts.length }) });
     },
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
     offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words, (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
-    layout: B.layout, toLayout: B.toLayout, addBoard: B.add,
+    arr: P.arranged.length ? P.arr?.how ?? null : null, arrange: (how) => P.arrange(how),
     page: (d) => { // (UI_02 B-21: the window in use, if it pages — its units; at an end, said)
       const w = W.focused ? W.w.windows[W.focused] : undefined, k = w ? def.kinds.get(w.kind) : undefined;
       const ws = w ? setOfWindow(S.set, W.w.sets, w.binding) : null; // (F2 ①)
@@ -138,7 +140,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,
     detailOpen: D.open, toggleDetail: D.toggle, th: W.th, toTheme: W.toTheme,
     presenting, togglePresent: () => setPresenting((v) => !v),
-    folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }), addBoardNow: B.add, closeBoard: () => B.close(), boardCount: B.boards.list.length,
+    folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }),
     startOpen: () => setStart(true), findFocus: () => findRef.current?.focus(),
   }));
   // step 9: the window in use — its kind, its options, its body's handlers (the commands of the window read these)
@@ -150,7 +152,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
     view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab),
     // (걸음 2-3: a command that carries what is picked to another analysis)
-    pickAll: (refs) => SNow.current.pickAll(refs), picked: () => SNow.current.members, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => B.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
+    pickAll: (refs) => SNow.current.pickAll(refs), picked: () => SNow.current.members, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => P.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
   // step 11: a window's own context (its tool row · its quick menu act on that window, not the one in use)
   const ctxOf = (id: string): CmdCtx => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
@@ -166,21 +168,23 @@ export function FrameApp({ def }: { def: AppDef }) {
   };
   // structure test ② (V070_PLAN2 4-3): a window to a new browser tab — the tab takes it (`?take=<window>`), the same window
   // in the same group (the bus carries the model)
-  const winTabLine = (id?: string) => (!id || !W.w.windows[id] ? [] : [[{ id: 'win.toTab', text: t('core.cmd.winToTab'), run: () => {
+  const winTabLine = (id?: string) => (!id || !W.w.windows[id] ? [] : [[{ id: 'win.toBrowserTab', text: t('core.cmd.winToTab'), run: () => {
     // (noopener: a tab opened by script copies this tab's session store — its window id — and would be taken for a copy)
     const u = new URL(location.href); u.searchParams.set('take', id); window.open(u.toString(), '_blank', 'noopener');
   } }]]);
-  // 5단계 차례 8 걸음 4: a window's place without the mouse — the next slot of its board (the two change places) · the next board
+  // rc5 #1 (S9a §3-1): a window's own lines — 📌 · close · close the others · a copy · (arranged) the next cell
   const winPlaceLine = (id?: string) => {
     if (!id || !W.w.windows[id]) return [];
-    const n = SHOWN[B.layout], i = B.board.slots.indexOf(id), k = B.boards.list.findIndex((x) => x.id === B.board.id);
     const pinned = W.w.sets[W.w.windows[id].binding?.set ?? '']?.origin.how === 'pin', cur = SNow.current.set; // (걸음 3-4 📌)
+    const arr = P.arranged, i = arr.indexOf(id), others = allOf(W.w, W.host).length > 1;
     const rows = [
       ...(pinned || cur ? [{ id: 'win.pin', text: t(pinned ? 'core.cmd.winUnpin' : 'core.cmd.winPin'), run: () => W.act(pinWindow(W.w, { win: id, set: pinned || !cur ? null : { ...cur, id: newId(), origin: { how: 'pin' }, kept: true } })) }] : []),
-      ...(n > 1 && i >= 0 ? [{ id: 'win.swapNext', text: t('core.cmd.winSwapNext'), run: () => B.place(id, { slot: (i + 1) % n }) }] : []),
-      ...(B.boards.list.length > 1 ? [{ id: 'win.toNextBoard', text: t('core.cmd.winToNextBoard'), run: () => B.place(id, { board: B.boards.list[(k + 1) % B.boards.list.length].id }) }] : []),
+      ...(arr.length > 1 && i >= 0 ? [{ id: 'win.swapNext', text: t('core.cmd.winSwapNext'), run: () => W.act(reorder(view(W.ws.model), { host: W.host, win: id, before: i + 2 < arr.length ? arr[i + 2] : i + 1 < arr.length ? null : arr[0] })) }] : []),
+      { id: 'win.clone', text: t('core.cmd.winClone'), run: () => { const to = newId(); W.act(cloneWindow(view(W.ws.model), { host: W.host, win: id, to })); W.sync.focus(to); } },
+      { id: 'win.closeIt', text: t('core.cmd.close'), run: () => P.close(id) },
+      ...(others ? [{ id: 'win.closeOthers', text: t('core.cmd.winCloseOthers'), run: () => P.closeOthers(id) }] : []),
     ];
-    return rows.length ? [rows] : [];
+    return [rows];
   };
   const winTools = (id: string) => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
@@ -223,7 +227,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} B={B} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
+      <BoardArea def={def} W={W} S={S} P={P} onTabMenu={(win, x, y) => setMenu({ x, y, ref: null, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, win, tab: true, head: (() => { const k = def.kinds.get(W.w.windows[win]?.kind ?? ''); return k ? t(k.term) : ''; })() })} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
         setMenu('kind' in at ? { x, y, ref: at, opener, win } : { x, y, ref: at.ref ?? null, opener, win, place: at.place, refs: at.refs, head: at.head }); }} onLook={(ref) => D.lookAt(ref)} onOpen={(k, at) => { openAt.current = at ?? null; run(`open.${k}`); openAt.current = null; }} cover={<>
       {start && (
         <>
@@ -235,7 +239,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
-      {menu && <QuickMenu x={menu.x} y={menu.y} head={[menu.head ?? (menu.ref ? nameOf(menu.ref) : ''), def.menuHead?.({ ...(menu.win ? ctxOf(menu.win) : ctx()), hit: menu.ref ?? undefined, hits: menu.refs })].filter(Boolean).join(' · ')} groups={(() => { const frameLines = [...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win)] : []), ...winOptionsLine(menu.win)]; // (걸음 2-5 ②: the frame's window lines count toward the twelve)
+      {menu && <QuickMenu x={menu.x} y={menu.y} head={[menu.head ?? (menu.ref ? nameOf(menu.ref) : ''), def.menuHead?.({ ...(menu.win ? ctxOf(menu.win) : ctx()), hit: menu.ref ?? undefined, hits: menu.refs })].filter(Boolean).join(' · ')} groups={(() => { if (menu.tab) return [...winPlaceLine(menu.win), ...winTabLine(menu.win), ...winOptionsLine(menu.win)]; const frameLines = [...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win)] : []), ...winOptionsLine(menu.win)]; // (걸음 2-5 ②: the frame's window lines count toward the twelve)
           const nFrame = frameLines.reduce((n, g) => n + g.length, 0);
           const own = menuGroups(cmds, menu.win ? { ...ctxOf(menu.win), inWindow: true } : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind, def.tabs, nFrame);
           // (… and last, still over twelve: the frame's window lines one line '창' — U-129)

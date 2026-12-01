@@ -5,7 +5,7 @@ import { newId } from '../platform';
 import { apply, theme, type Theme } from '../style/theme';
 import { openChannel, openSync, type Sync } from '../sync';
 import { t } from '../terms';
-import { cloneFrame } from '../ws/board';
+import { cloneFrame } from '../ws/place';
 import { load } from '../ws/load';
 import { K, openWs, value, type Change, type Ws } from '../ws/model';
 import { view, type Workspace } from '../ws/view';
@@ -27,11 +27,11 @@ export function windowId(app: string, fresh?: string): string {
   } catch { return fresh ?? newId(); }
 }
 
-type Started = { ws: Ws; sync: Sync; host: string; newer: boolean; unsaved: string[] };
+type Started = { ws: Ws; sync: Sync; host: string; newer: boolean; unsaved: string[]; moved: { boards: number; wins: number } | null };
 
 function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void; live: (key: string, body: unknown, t: 'live' | 'ptr') => void; readOnly: () => void }): Started {
   const me = windowId(def.id);
-  const l = load(def.id, def.shape, {}, { keepTombsMs: KEEP_TOMBS });
+  const l = load(def.id, def.shape, def.ups ?? {}, { keepTombsMs: KEEP_TOMBS });
   const ws = openWs(me, l.store, l.model);
   if (l.newer) ws.writable = false;
   const sync = openSync({
@@ -39,7 +39,9 @@ function start(def: AppDef, on: { model: () => void; focus: (id: string | null) 
     here: { build: def.build ?? { name: 'dev', made: 0, shape: def.shape }, frame: true, page: { token: newId(), born: Date.now() } },
     on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.readOnly, renamed: on.renamed, signal: (t, key, body) => on.live(key, body, t) },
   });
-  return { ws, sync, host: `h${me}`, newer: l.newer, unsaved: l.unsaved };
+  // (rc5 #1: the 작업판 of shape 1 became tabs — said once: how many of this frame's)
+  const mv = typeof l.from === 'object' ? l.model.get(`meta.moved.h${me}`)?.value as { boards?: number; wins?: number } | undefined : undefined;
+  return { ws, sync, host: `h${me}`, newer: l.newer, unsaved: l.unsaved, moved: mv && mv.boards ? { boards: Number(mv.boards), wins: Number(mv.wins ?? 0) } : null };
 }
 
 /** The frame's own memory, per frame (UI_07 Q3 — a tab's frame does not move another's). */
@@ -99,6 +101,7 @@ export function useWorld(def: AppDef): World {
     const w0 = world.current!;
     if (w0.unsaved.length) setSay({ text: t('core.ws.unsaved', { n: w0.unsaved.length }) });
     else if (w0.newer || !w0.ws.writable) setSay({ text: t('core.ws.readOnly') });
+    else if (w0.moved) setSay({ text: t('core.say.boardsToTabs', { b: w0.moved.boards, n: w0.moved.wins }) });
   }, []);
   useEffect(() => { // the bus: here every 3 s · hidden · closing
     const tick = setInterval(() => sync.tick(), 3000);

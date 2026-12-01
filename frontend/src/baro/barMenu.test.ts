@@ -43,7 +43,7 @@ describe('the Bar 분석 windows\' menu table', () => {
   it('the frame\'s place lines at the empty space only · "표시 옵션…" where the kind has options', () => {
     for (const { kind, place, rows } of every) {
       const frame = rows.filter((r) => r.group === 'frame').map((r) => r.id);
-      expect([kind, place, frame]).toEqual([kind, place, [...(place === 'empty' ? ['win.swapNext', 'win.toNextBoard', 'win.toTab'] : []), ...(hasOptions(kind) ? ['win.options'] : [])]]);
+      expect([kind, place, frame]).toEqual([kind, place, [...(place === 'empty' ? ['win.swapNext', 'win.clone', 'win.closeIt', 'win.closeOthers', 'win.toBrowserTab'] : []), ...(hasOptions(kind) ? ['win.options'] : [])]]);
     }
   });
   it('no line opens the window it is in', () => {
@@ -62,7 +62,7 @@ describe('the Bar 분석 windows\' menu table', () => {
   });
   it('every line: a command there is · or one to be made · or a ▸ of commands there are — and its word', () => {
     const known = new Set([...KINDS.list.map((k) => `open.${k.id}`), ...ROWS.map((r) => `baro.${r.id}`),
-      'detail.show', 'copy.name', 'win.pagePrev', 'win.pageNext', 'win.swapNext', 'win.toNextBoard', 'win.toTab', 'win.options']); // (the frame's — core/app)
+      'detail.show', 'copy.name', 'win.pagePrev', 'win.pageNext', 'win.swapNext', 'win.clone', 'win.closeIt', 'win.closeOthers', 'win.toBrowserTab', 'win.options']); // (the frame's — core/app)
     for (const r of BAR_MENU_ROWS) {
       expect([r.id, [r.cmd, r.make, r.sub].filter((x) => x != null).length]).toEqual([r.id, 1]);
       if (r.cmd) expect([r.id, known.has(r.cmd)]).toEqual([r.id, true]);

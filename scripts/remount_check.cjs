@@ -1,13 +1,13 @@
 // rc5 #1 창과 탭 · S9a §5-1 (검토 S7-63 §4 — 첫날): a hidden tab's body is taken down (unmounted) and drawn again when its tab
-// is pressed. Today that already happens between 작업판 (core/app/windows.tsx draws the shown board's slots only) — so this
-// check measures it on the frame as it is, before the tabs: per window kind ① open it on a fitting pick ② touch its body as a
-// person would (scroll what scrolls · the first unpressed tab · the first folded line · the first unpressed button · the
-// first box · the first list) ③ its fingerprint ④ to another 작업판 and back (= another tab and back) ⑤ the fingerprint
-// again — what differs is what a person loses. The list says which kinds lose what; the ones that annoy go to view.set
+// is pressed. Per window kind ① open it on a fitting pick ② touch its body as a person would (scroll what scrolls · the
+// first unpressed tab · the first folded line · the first unpressed button · the first box · the first list) ③ its
+// fingerprint ④ to another tab and back (a copy of the window — 새 창으로 복제 — is the other tab; before rc5: another
+// 작업판) ⑤ the fingerprint again — what differs is what a person loses. The list says which kinds lose what; the ones that annoy go to view.set
 // (the kind's own — not core). Not a gate: a measure (exit 0 unless the script stopped or a kind did not draw).
 // Usage: node scripts/remount_check.cjs http://127.0.0.1:8071 [outJson] [kind …]   (scratch — never the user's data set)
 const { chromium } = require('playwright');
 const { rollToBars } = require('./lib/pickBars.cjs');
+const W = require('./lib/win.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8071', OUT = process.argv[3] && process.argv[3].endsWith('.json') ? process.argv[3] : null;
 const ONLY = process.argv.slice(OUT ? 4 : 3);
 const errors = [];
@@ -68,10 +68,8 @@ const drawn = (sel) => {
   try {
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1000);
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
-    const closeAll = async () => { while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(150); } };
-    const boards = p.locator('.core-board-tabs [data-board]');
-    if ((await boards.count()) < 2) { await p.locator('[data-cmd="board.add"]').first().click(); await p.waitForTimeout(400); }
-    await boards.nth(0).click(); await p.waitForTimeout(300); await closeAll();
+    const closeAll = () => W.closeAll(p);
+    await closeAll();
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     const unfold = async (l) => { if ((await row(l, 0).getAttribute('aria-expanded')) !== 'true') { await row(l, 0).locator('.core-fold').click().catch(() => {}); await p.waitForTimeout(400); } };
     const unpick = async () => { await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {}); await p.waitForTimeout(200); };
@@ -104,9 +102,11 @@ const drawn = (sel) => {
         const did = await touch(p, one);
         await p.waitForTimeout(800);
         const f1 = await p.evaluate(finger, one);
-        await boards.nth(1).click(); await p.waitForTimeout(500);
+        const wtab = p.locator(`[data-area="tabs"] [data-tab-win="${id}"]`);
+        await wtab.click({ button: 'right' }); await p.waitForTimeout(300);
+        await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click(); await p.waitForTimeout(800);
         const gone = !(await p.locator(one).count());
-        await boards.nth(0).click();
+        await wtab.click();
         await p.waitForFunction(drawn, one, { timeout: 60000, polling: 100 }).catch(() => {});
         await p.waitForTimeout(1500);
         const f2 = await p.evaluate(finger, one);

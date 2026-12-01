@@ -44,8 +44,8 @@ describe('a resolve state as a reason (ARCH_05 6.4)', () => {
 describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
   const deps = (more: Partial<Deps> = {}): Deps => ({
     def: testApp(), offFor: () => null, open: () => {}, pick: () => {}, pickAll: () => {}, isMember: () => false, unpick: () => {},
-    pickBelow: () => {}, page: () => {}, copyName: () => {}, isLeaf: (r) => r.kind === 'item', lookAt: () => {}, layout: 'one', toLayout: () => {}, addBoard: () => {},
-    explorerShown: true, toggleExplorer: () => {}, detailOpen: false, toggleDetail: () => {}, th: 'dark', toTheme: () => {}, presenting: false, togglePresent: () => {}, folded: false, toggleFold: () => {}, addBoardNow: () => {}, closeBoard: () => {}, boardCount: 2, startOpen: () => {}, findFocus: () => {}, ...more,
+    pickBelow: () => {}, page: () => {}, copyName: () => {}, isLeaf: (r) => r.kind === 'item', lookAt: () => {}, arr: null, arrange: () => {},
+    explorerShown: true, toggleExplorer: () => {}, detailOpen: false, toggleDetail: () => {}, th: 'dark', toTheme: () => {}, presenting: false, togglePresent: () => {}, folded: false, toggleFold: () => {},  startOpen: () => {}, findFocus: () => {}, ...more,
   });
   const c0: CmdCtx = { win: null, members: [] };
   it('open.default: off "choose first" with nothing chosen; then the resolve decides', () => {
@@ -109,7 +109,7 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     const kinds = defineKinds([mk('a1', 'tab.a'), mk('a2', 'tab.a'), mk('a3', 'tab.a'), mk('a4', 'tab.a'), mk('a5', 'tab.a'), mk('b1', 'tab.b'), mk('b2', 'tab.b'), mk('loose')]);
     const tabs = [{ id: 'tab.a', term: 'test.win.tiles' }, { id: 'tab.b', term: 'test.win.table' }];
     const c = defineCommands(frameCommands(deps({ def: { ...base, kinds, tabs } })));
-    const open = menuGroups(c, c0, ref('box', 'A1'), () => {}, undefined, undefined, kinds, () => 'a1', tabs)[0].filter((l) => l.id.startsWith('open.') && l.id !== 'open.default' && l.id !== 'open.newBoard'); // (the default line — Enter's — stays first, as before)
+    const open = menuGroups(c, c0, ref('box', 'A1'), () => {}, undefined, undefined, kinds, () => 'a1', tabs)[0].filter((l) => l.id.startsWith('open.') && l.id !== 'open.default' && l.id !== 'open.newWin'); // (the default line — Enter's — stays first, as before)
     expect(open.map((l) => [l.id, (l.sub ?? []).map((x) => x.id)])).toEqual([
       ['open.a1', []], ['open.in.tab.a', ['open.a2', 'open.a3', 'open.a4', 'open.a5']], ['open.in.tab.b', ['open.b1', 'open.b2']], ['open.other', ['open.loose']]]);
     expect([open[1].text, open[3].text]).toEqual([t('test.win.tiles'), '다른 분석에서 열기']); // (named as the tab — its term)
@@ -123,7 +123,7 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     // (few kinds: as before — plain lines)
     const few = defineKinds([mk('a1', 'tab.a'), mk('a2', 'tab.a'), mk('b1', 'tab.b')]);
     const cf = defineCommands(frameCommands(deps({ def: { ...base, kinds: few, tabs } })));
-    expect(menuGroups(cf, c0, ref('box', 'A1'), () => {}, undefined, undefined, few, () => 'a1', tabs)[0].filter((l) => l.id.startsWith('open.') && l.id !== 'open.default' && l.id !== 'open.newBoard').map((l) => l.id)).toEqual(['open.a1', 'open.a2', 'open.b1']);
+    expect(menuGroups(cf, c0, ref('box', 'A1'), () => {}, undefined, undefined, few, () => 'a1', tabs)[0].filter((l) => l.id.startsWith('open.') && l.id !== 'open.default' && l.id !== 'open.newWin').map((l) => l.id)).toEqual(['open.a1', 'open.a2', 'open.b1']);
   });
   it('review S7-12 §1: a place\'s menu — the lines of that place first (right under the head), then open · 넘기기; a line of another place not listed', () => {
     const base = testApp();

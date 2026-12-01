@@ -8,17 +8,17 @@ import { sameRef } from '../targets/types';
 import type { WindowKind } from '../windows/kind';
 import { kindTab, ofKind, optionCommands } from '../windows/optionCommands';
 import { t } from '../terms';
-import { SHOWN } from '../ws/board';
+import { SIDE_MAX, type Arr } from '../ws/place';
 import type { Theme } from '../style/theme';
-import type { Layout } from '../ws/board';
 import type { AppDef } from './def';
 
 export type Deps = {
   def: AppDef;
   /** Whether these can be drawn by the kind (the resolve — null = yes; empty is yes: a window opens and says "choose"). */
   offFor(refs: TargetRef[], kind: WindowKind): Off | null;
-  /** Open a window of a kind — from the window in use (its carried options — U-27), if any. */
-  open(kind: string, from?: string | null): void;
+  /** Open a window of a kind — from the window in use (its carried options — U-27), if any; `fresh`: a new window even when
+   *  one of the kind is open (U-172 ②: otherwise that one comes forward). */
+  open(kind: string, from?: string | null, fresh?: boolean): void;
   /** F2 ⑤: the members split by the kind's `same` (null: not known yet) · open one bound window per part on a new board. */
   split?(kind: WindowKind, refs: TargetRef[]): TargetRef[][] | null;
   openSide?(kind: WindowKind, parts: TargetRef[][]): void;
@@ -30,7 +30,8 @@ export type Deps = {
   copyName(ref: TargetRef): void;
   isLeaf(ref: TargetRef): boolean;
   lookAt(ref: TargetRef | undefined): void;
-  layout: Layout; toLayout(l: Layout): void; addBoard(): void;
+  /** rc5 #1: the frame's arrangement (null: tabs) · 보기 › 창 배열. */
+  arr: Arr['how'] | null; arrange(how: Arr['how'] | 'none'): void;
   /** PageUp · PageDown (UI_02 B-21 — a paged window: the group's current one ± 1). */
   page(d: 1 | -1): void;
   /** The quick menu of the window in use, by the keyboard (Shift + F10 — 7단계 차례 0 걸음 2-5: a window whose body takes no
@@ -41,14 +42,10 @@ export type Deps = {
   th: Theme; toTheme(n: Theme): void;
   presenting: boolean; togglePresent(): void;
   folded: boolean; toggleFold(): void;
-  /** A new board, made the one in use (UI_07 E-65 — review S4-11: the nearest to the 1판's document tab). */
-  addBoardNow(): void;
-  /** F1: close the active board (null: it is the last). */
-  closeBoard(): void; boardCount: number;
   startOpen(): void; findFocus(): void;
 };
 
-const H = { tab: 'tab.home', windows: 'core.group.windows', board: 'core.group.board' };
+const H = { tab: 'tab.home', windows: 'core.group.windows', arrange: 'core.group.arrange' };
 const V = { tab: 'tab.view', group: 'core.group.view' };
 
 /** The ribbon's tabs, in order: the frame's, with the process's between 홈 and 보기 (UI_08 R-1); their groups come
@@ -85,9 +82,9 @@ export function frameCommands(d: Deps): Command[] {
   const paged = (c: CmdCtx) => !!c.inWindow && !!c.kind && def.kinds.get(c.kind)?.takes.over === 'page';
   const subject = (c: CmdCtx) => (c.hit && !inSet(c) ? [c.hit] : c.members);
   /** Open a kind on what was pressed (a menu row — the set becomes it, said when 2+ were replaced), else on the set. */
-  const openOn = (kind: string, c: CmdCtx) => {
+  const openOn = (kind: string, c: CmdCtx, fresh?: boolean) => {
     if (c.hit && !inSet(c)) d.pickAll([c.hit]); // (G4 S-1: a member pressed — the set stays; before, it became that one)
-    d.open(kind, c.win);
+    d.open(kind, c.win, fresh);
   };
   return [
     // 홈 › 시작 (UI_08 H-2) · 찾기 = the search box (Q7 — Ctrl + K) · the ribbon folded (R-9 — Ctrl + F1)
@@ -109,15 +106,15 @@ export function frameCommands(d: Deps): Command[] {
       id: `side.${k.id}`, term: 'core.menu.sideBySide', scope: 'kind', icon: k.icon,
       label: (c) => t('core.menu.sideBySide', { name: t(k.term), n: d.split?.(k, subject(c))?.length ?? 0 }),
       when: (c) => { const p = d.split?.(k, subject(c)); return !p ? 'core.off.later' : p.length < 2 ? 'core.off.notMixed' : null; },
-      run: (c) => { const p = d.split?.(k, subject(c)); if (p && p.length >= 2) d.openSide?.(k, p.slice(0, SHOWN.four)); }, // (§4a ⑥: five or more — the first four)
+      run: (c) => { const p = d.split?.(k, subject(c)); if (p && p.length >= 2) d.openSide?.(k, p.slice(0, SIDE_MAX)); }, // (§4a ⑥: five or more — the first four)
       place: { search: true } })), // (not in the quick menu: open.<kind> splits a mixed pick itself (gate side — S7-57d), and three of these made the menu 13 lines; the refusal's [나란히 열기] and search keep it)
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"
     { id: 'open.default', term: first.term, scope: 'app', label: (c) => t('core.menu.openIn', { name: t(firstFor(c).term) }), hint: 'core.key.enter',
       when: (c) => { const k = firstFor(c), on = subject(c); return k.off ?? (on.length ? d.offFor(on, k) : 'core.open.pickFirst'); }, /* (S5-33 §3: what it opens on — a pressed one outside the set is that one) */ run: (c) => (c.place && c.hit ? openOn(firstFor(c).id, c) : d.open(firstFor(c).id)), place: { menu: 'open', at: ['cell', 'row'], placeOnly: true, key: 'Enter' } /* (S5-33 §3: Enter in a window — a grid's cell picked — as in the tree; the tree's own Enter is prevented first · a focused button keeps its Enter) */ },
-    // E-65 (review S4-11 §1): "새 작업판에서 열기" — a new board, the pressed row's default window there
-    { id: 'open.newBoard', term: 'core.menu.newBoard', scope: 'app', label: () => t('core.menu.newBoard'),
-      when: (c) => firstFor(c).off ?? d.offFor(subject(c), firstFor(c)), run: (c) => { d.addBoardNow(); openOn(firstFor(c).id, c); }, place: { menu: 'open' } },
+    // E-65 → rc5 #1: "새 창으로 열기" — the pressed row's default window, a new one even when one of the kind is open
+    { id: 'open.newWin', term: 'core.menu.newWin', scope: 'app', label: () => t('core.menu.newWin'),
+      when: (c) => firstFor(c).off ?? d.offFor(subject(c), firstFor(c)), run: (c) => openOn(firstFor(c).id, c, true), place: { menu: 'open' } },
     { id: 'detail.show', term: 'core.menu.detail', scope: 'app', hint: 'core.menu.dbl', run: (c) => d.lookAt(c.hit), place: { menu: 'open', at: ['cell', 'row', 'region'] } },
     { id: 'pick.this', term: 'core.menu.pickThis', scope: 'app', run: (c) => { if (c.hit) d.pickAll([c.hit]); }, place: { menu: 'pick', at: ['cell', 'row'] } },
     { id: 'pick.toggle', term: 'core.menu.add', scope: 'app', label: (c) => t(c.hit && d.isMember(c.hit) ? 'core.menu.remove' : 'core.menu.add'),
@@ -138,12 +135,9 @@ export function frameCommands(d: Deps): Command[] {
       .map((x) => ({ ...x, of: k.id }))),
     { id: 'detail.props', term: 'core.menu.props', scope: 'app', when: (c) => (c.hit && def.detailKinds && !def.detailKinds.includes(c.hit.kind) ? 'core.off.nextBuild' : null),
       run: (c) => d.lookAt(c.hit), place: { menu: 'other' } },
-    ...(['one', 'two', 'four'] as const).map((l): Command => ({ id: `layout.${l}`, term: `core.cmd.layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], scope: 'app',
-      on: () => d.layout === l, run: () => d.toLayout(l), place: { ribbon: { tab: H.tab, group: H.board }, search: true } })),
-    { id: 'board.add', term: 'core.board.add', icon: 'plus', scope: 'app', run: () => d.addBoard(), place: { ribbon: { tab: H.tab, group: H.board }, search: true } },
-    // F1 (rc1 field): close the board in use — its windows go; the last one stays (said why)
-    { id: 'board.close', term: 'core.board.close', icon: 'x', scope: 'app', when: () => (d.boardCount <= 1 ? 'core.off.lastBoard' : null), run: () => d.closeBoard(),
-      place: { ribbon: { tab: H.tab, group: H.board }, search: true } },
+    // rc5 #1 (S9a §2 · 11 · 13): 창 배열 — the tabs and the floating windows into cells · 모두 탭으로
+    ...(['side', 'tile', 'stack', 'none'] as const).map((l): Command => ({ id: `arrange.${l}`, term: `core.cmd.arrange.${l}`, icon: { none: 'l1', side: 'llr', tile: 'l22', stack: 'ltb' }[l], scope: 'app',
+      on: () => (l === 'none' ? !d.arr : d.arr === l), run: () => d.arrange(l), place: { ribbon: { tab: H.tab, group: H.arrange }, search: true } })),
     { id: 'cmd.explorer', term: 'core.explorer.show', icon: 'sbl', scope: 'app', on: () => d.explorerShown, run: () => d.toggleExplorer(), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
     { id: 'cmd.detail', term: 'core.cmd.detailToggle', icon: 'sbr', scope: 'app', on: () => d.detailOpen, run: () => d.toggleDetail(),
       place: { ribbon: { tab: V.tab, group: V.group }, key: 'Ctrl+.', search: true } }, // (the candidate key — UI_06 B-28)

@@ -8,6 +8,7 @@ const RANK: Record<string, number> = { dataset: 0, eq: 1, product: 2, roll: 3, b
 import { xlsxActions, xlsxReady } from '../exportJob';
 import type { AppDef } from '../../core/app/def';
 import { windowId } from '../../core/app/world';
+import { boardsToTabs } from '../../core/ws/up';
 import { baroSource, FILTERS, SORTS } from '../explorer';
 import type { TargetRef } from '../../core/targets/types';
 import { hasTerm, t } from '../../core/terms';
@@ -95,9 +96,10 @@ export function baroApp(): AppDef {
   setBaroTree(tree); // (step 6: a window's way to the old frame)
   return {
     id: 'baro',
-    shape: 1,
+    shape: 2, // (rc5 #1: the 작업판 became tabs — shape 1 is copied up once, never touched — S9a §1-4)
+    ups: { 1: boardsToTabs },
     title: 'baro.app',
-    build: { name: String(import.meta.env.VITE_BUILD_NAME ?? 'dev'), made: Number(import.meta.env.VITE_BUILD_MADE ?? 0), shape: 1 },
+    build: { name: String(import.meta.env.VITE_BUILD_NAME ?? 'dev'), made: Number(import.meta.env.VITE_BUILD_MADE ?? 0), shape: 2 },
     kinds: KINDS,
     tree,
     // (U-133 · review S5-11 조건 2: a data set received before the dummy split says so on its name — the explorer's root · the list)
@@ -150,7 +152,7 @@ export function baroApp(): AppDef {
     homeKinds: ['fprun', 'rollmatrix', 'bar3d', 'causean'],
     groupOrder: {
       'tab.file': ['baro.g.data', 'baro.g.ws', 'baro.g.export', 'baro.g.info'],
-      'tab.home': ['core.group.start', 'baro.g.import', 'baro.g.save', 'core.group.windows', 'baro.g.often', 'core.group.board', 'core.group.find', 'baro.g.export'],
+      'tab.home': ['core.group.start', 'baro.g.import', 'baro.g.save', 'core.group.windows', 'baro.g.often', 'core.group.arrange', 'core.group.find', 'baro.g.export'],
     },
     searchPlace: 'baro.search.place',
     search: (text, o) => search(tree, text, o),

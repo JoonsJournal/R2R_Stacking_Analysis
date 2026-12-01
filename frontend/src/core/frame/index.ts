@@ -9,7 +9,8 @@ export { Chips, ExplorerFoot, ExplorerTools, FilterPanel, WidthGrip, type Chip, 
 export { ROW_H, TreePane, type Load, type RowInfo, type TreePaneProps, type TreeSource } from './TreePane';
 export { offProps, tip, TIP_DELAY, TIP_HIDE, type TipText } from './tipProps';
 export { registerIcons, type Glyph } from './icons';
-export { Board, BoardTabs, Explorer, Ribbon, SayLine, StatusLine, TitleLine, WindowBox, type Button, type Group, type HeadPart, type Layout, type Note, type Row, type Tab, type WinState } from './parts';
+export { Explorer, forgetScroll, Ribbon, SayLine, StatusLine, TitleLine, WindowBox, type Button, type Group, type HeadPart, type Note, type Row, type Tab, type WinState } from './parts';
+export { cellsOf, Main, TabStrip, type TabLine } from './Places';
 export { DetailPane, DetailRows, DetailSay, type DetailTab } from './DetailPane';
 export { QuickMenu, type MenuLine } from './QuickMenu';
 export { closeTop, onTopCount, useOnTop } from './onTop';
