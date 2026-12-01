@@ -1814,6 +1814,95 @@ def eqview_beforeafter(eq: str, at: str, metric: str = "le_c", n: str = Query("4
     return {"eq": eq, "metric": metric, "unit": _control_unit(metric), "better": "higher" if metric in ("score", "final_margin") else "lower", **out}
 
 
+PARTS_MAX_EPS, PARTS_MAX_ROLLS = 6, 20  # (검토 S7-59a §2 — the level row refuses more before it is asked; said again here)
+
+
+def _parts_target(eqs: str, models: str, frm: str | None, to: str | None, rolls: str, eps: str = ""):
+    """성분 비교's groups: the target's rolls (as the other equipment windows choose them) — narrowed to the rolls picked
+    ('eq|product|roll' · ',') when given — by equipment x model, oldest first."""
+    from .eqview import job, target
+    sp = lambda x: [v for v in x.split(",") if v] or None  # noqa: E731
+    st = job.stamp()
+    t = target.select(job.rolls(), sp(eqs), sp(models), frm, to)
+    want = {tuple(x.split("|", 1)) for x in eps.split(",") if "|" in x}  # (the window's groups exactly — equipment x model)
+    if want:
+        t = t[[(str(e), str(m)) in want for e, m in zip(t["eq"], t["product"], strict=True)]]
+    picked = {tuple(x.split("|", 2)) for x in rolls.split(",") if x.count("|") >= 2}
+    if picked:
+        has = {(a, b) for a, b, _ in picked}  # (a group with rolls picked: those rolls · a group without: all its rolls)
+        t = t[[((str(e), str(m)) not in has) or ((str(e), str(m), str(r)) in picked) for e, m, r in zip(t["eq"], t["product"], t["roll"], strict=True)]]
+    groups = [{"id": f"{e}|{m}", "eq": str(e), "product": str(m), "rolls": [str(x) for x in g.sort_values("t0")["roll"]]}
+              for (e, m), g in t.groupby(["eq", "product"], sort=True)]
+    return groups, f"parts|{store.key}|{st}|{target.key(sp(eqs), sp(models), frm, to)}|{eps}|{rolls}"
+
+
+@data.get("/eqview/parts")
+def eqview_parts(eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None, rolls: str = "", eps: str = "",
+                 kind: str = Query("cam", pattern="^(cam|mode)$"), ma: int = Query(31, ge=1, le=201), line: int = Query(5, ge=1, le=21)):
+    """검토 S7-59a (U-171) — 성분 비교 (반복 · 흐름): the target's groups (equipment x model) from the rolls' kept roll-trend
+    values only (eqview/parts) — the rolls whose heavy step is not made yet are listed (`missing`) and made by the job
+    (POST /eqview/parts/make); what is made is drawn at once · the running job's snapshot."""
+    from . import compjobs
+    from .eqview import parts
+    from .rolltrend import heavy
+    groups, key = _parts_target(eqs, models, frm, to, rolls, eps)
+    n_rolls = sum(len(g["rolls"]) for g in groups)
+    run = next((j for j in compjobs.running("parts") if j.key == key), None)
+    if len(groups) > PARTS_MAX_EPS or n_rolls > PARTS_MAX_ROLLS:
+        return {"too_many": {"eps": len(groups), "rolls": n_rolls, "max_eps": PARTS_MAX_EPS, "max_rolls": PARTS_MAX_ROLLS}, "groups": [], "missing": [], "job": None}
+    ready, missing = [], []
+    for g in groups:
+        have = []
+        for r in g["rolls"]:
+            if heavy.stored(g["eq"], g["product"], r):
+                have.append(heavy.features(g["eq"], g["product"], r))
+            else:
+                missing.append(f"{g['eq']}|{g['product']}|{r}")
+        ready.append({**g, "rolls": have})
+    out = parts.compare([g for g in ready if g["rolls"]], kind, ma, line)
+    out["empty"] = [g["id"] for g in ready if not g["rolls"]]
+    return {**out, "missing": missing, "n_rolls": n_rolls, "job": run.snapshot() if run else None}
+
+
+@data.post("/eqview/parts/make")
+def eqview_parts_make(eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None, rolls: str = "", eps: str = ""):
+    """성분 비교's rolls whose roll-trend heavy step is not made — made and kept one by one (the 롤 경향's own work · stoppable);
+    the window asks again while it runs and draws what is made."""
+    from . import compjobs
+    from .rolltrend import heavy
+    groups, key = _parts_target(eqs, models, frm, to, rolls, eps)
+    todo = [(g["eq"], g["product"], r) for g in groups for r in g["rolls"] if not heavy.stored(g["eq"], g["product"], r)][:PARTS_MAX_ROLLS]
+
+    def work(job) -> None:
+        job.enter("rolls", len(todo))
+        for i, (e, m, r) in enumerate(todo):
+            job.check()
+            job.note = f"{e} · {m}"
+            try:
+                heavy.features(e, m, r, must_keep=True)
+            except Exception:  # noqa: BLE001 — a roll that cannot be made stays out (said by `missing`)
+                pass
+            job.step(i + 1, r)
+    return compjobs.start("parts", key, [("rolls", "롤 경향 값 만들기")], work, _job_ctx(), [1.0],
+                          root=(store.data.info.get("id") if store.data else None)).snapshot()
+
+
+@data.get("/eqview/parts.xlsx")
+def eqview_parts_xlsx(eqs: str = "", models: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None, rolls: str = "", eps: str = "",
+                      kind: str = Query("cam", pattern="^(cam|mode)$"), ma: int = Query(31, ge=1, le=201), line: int = Query(5, ge=1, le=21), anon: int = 0):
+    """성분 비교 as a file (sheets 결과 · 반복 · 흐름 · 조건) — the same answer; anon=1: the names as '묶음 1 · 롤 1-1' (the field
+    can send the numbers without names — S7-59a §2)."""
+    from datetime import datetime
+
+    from . import xlsx
+    from .eqview import parts
+    d = eqview_parts(eqs, models, frm, to, rolls, eps, kind, ma, line)
+    cond = [("데이터 세트", "—" if anon else store.key), ("신호", "모드 8" if kind == "mode" else "카메라 4 × X · Y"), ("반복 이동 창", ma), ("흐름 선", f"bar {line}"),
+            ("만든 때", datetime.now().strftime("%Y-%m-%d %H:%M")), ("말", "시험 — 새 셈 · 문턱(10 % · 60 %)은 임시 · 원인이 아니라 '공통 모양' · '롤 사이의 차'")]
+    return Response(xlsx.write_book(parts.sheets(d, cond, bool(anon))), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="parts.xlsx"'})
+
+
 @data.get("/eqview/records")
 def eqview_records(eqs: str = ""):
     """7단계 차례 3 걸음 3 (검토 S7-37 §2): the equipment records (read only — rc8's table) of many equipment at once."""
