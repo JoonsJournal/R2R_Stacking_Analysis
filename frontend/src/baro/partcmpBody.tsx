@@ -19,11 +19,11 @@ import { baroTree } from './treeRef';
 
 type Num = number | null;
 type Band = { x: Num[]; lo: Num[]; hi: Num[] } | null;
-type FlowBar = { uid: string; label: string; x_cum: number; x_pos: number; x_bar: number; t0: string | null; gap: number | null; v: Num[]; lo: Num[]; hi: Num[] };
+type FlowBar = { uid: string; label: string; x_cum: number; x_pos: number; x_bar: number; t0: string | null; gap: number | null; stop?: boolean; v: Num[]; lo: Num[]; hi: Num[] };
 type Roll = { roll: string; eq: string; product: string; n_bars: number; repeat: { k: Num[]; R: Num[][]; ma: Num[][]; band: Band[]; agree: Num[] }; flow: { bars: FlowBar[]; line: Num[][] } };
 type Group = { id: string; eq: string; product: string; n_rolls: number; n_bars: number; repeat: { k: Num[]; R: Num[][]; ma: Num[][]; band: Band[] };
-  v1: { R: Num; D: Num; e: Num }[]; v2: Num[]; v4: { judged: boolean; why: string | null; common: Num[]; lag1: Num[] }; rolls: Roll[] };
-export type Parts = { kind: string; signals: string[]; groups: Group[]; v3: { rolls: Num; eqs_same_model: Num; models_same_eq: Num }; missing: string[]; empty: string[]; n_rolls: number;
+  v1: { R: Num; D: Num; e: Num }[]; v2: Num[]; v4: { judged: boolean; why: string | null; common: Num[]; chance?: Num[]; clear?: (boolean | null)[]; lag1: Num[] }; rolls: Roll[] };
+export type Parts = { kind: string; signals: string[]; groups: Group[]; v3: { rolls: Num; eqs_same_model: Num; models_same_eq: Num; pairs?: Record<string, number> }; missing: string[]; empty: string[]; n_rolls: number;
   too_many?: { eps: number; rolls: number; max_eps: number; max_rolls: number }; job: { status: string; done?: number; total?: number } | null };
 type Sel = { g: string; roll: string } | null;
 
@@ -52,7 +52,10 @@ export function partsTarget(units: BodyProps['resolved']['units'], fence: BodyPr
 export function usePartsData(p: BodyProps, key: string, tick = 0) {
   const { resolved, opt, fence } = p;
   const root = resolved.units[0]?.ref.root ?? '';
-  const tg = useMemo(() => partsTarget(resolved.units, fence), [resolved.key, fence]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (every render — the tree loads an equipment's models later; a memo on the target alone kept a group out until it changed)
+  const tg0 = partsTarget(resolved.units, fence);
+  const tgKey0 = `${tg0.eps.join(',')}|${tg0.rolls.join(',')}`;
+  const tg = useMemo(() => tg0, [tgKey0]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = useMemo<Question | null>(() => (root && tg.eps.length ? { what: 'eqview.parts', root, target: resolved.key,
     cond: { eps: tg.eps, rolls: tg.rolls, kind: String(opt.sig ?? 'cam'), ma: String(opt.ma ?? '31'), line: String(opt.fline ?? '5'), tick } } : null),
   [root, resolved.key, tg.eps.join(','), tg.rolls.join(','), opt.sig, opt.ma, opt.fline, tick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,19 +98,28 @@ function linesOf(d: Parts, s: number, opt: Record<string, unknown>): Line[] {
         const vs = bs.map((b) => num(b.v[s])).filter(Number.isFinite).sort((a, b2) => a - b2);
         const mid = vs.length ? vs[Math.floor(vs.length / 2)] : 0;
         out.push({ id: `${g.id}|${r.roll}`, g: g.id, roll: r.roll, color: col, opacity: byRoll ? shade(col, ri, g.rolls.length) : 1, xs: bs.map(xOf), ys: (r.flow.line[s] ?? []).map((y) => num(y) - mid),
-          pts: bs.map((b) => ({ x: xOf(b), y: num(b.v[s]) - mid, lo: num(b.lo[s]) - mid, hi: num(b.hi[s]) - mid, stop: (b.gap ?? 0) > gap })) });
+          pts: bs.map((b) => ({ x: xOf(b), y: num(b.v[s]) - mid, lo: num(b.lo[s]) - mid, hi: num(b.hi[s]) - mid, stop: b.stop ?? (b.gap ?? 0) > gap })) });
       });
     }
   });
   return out;
 }
 
-function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf }: { name: string; lines: Line[]; w: number; h: number; yr: [number, number] | null; datumX: number | null;
-  sel: Sel; onPick: (l: Line) => void; tipOf: (l: Line) => string }) {
-  const L = 34, R = 6, T = 18, B = 16;
+/** About n round values between a and b (the axes' ticks — S7-61 §3-1). */
+function ticks(a: number, b: number, n: number): number[] {
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return [];
+  const raw = (b - a) / n, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((m) => m * mag).find((x) => x >= raw) ?? raw;
+  const out: number[] = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(Math.round(v / step) * step);
+  return out;
+}
+
+function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf, xLabel }: { name: string; lines: Line[]; w: number; h: number; yr: [number, number] | null; datumX: number | null;
+  sel: Sel; onPick: (l: Line) => void; tipOf: (l: Line) => string; xLabel: (v: number) => string }) {
+  const L = 40, R = 8, T = 18, B = 18;
   const xsAll = lines.flatMap((l) => l.xs.concat(l.band?.xs ?? [])).filter(Number.isFinite);
-  // (the scale by the points · lines · bands — a few long whiskers would squash the rest; they are clipped at the panel's edge)
-  const ysAll = lines.flatMap((l) => l.ys.concat(l.band ? l.band.lo.concat(l.band.hi) : []).concat((l.pts ?? []).map((p) => p.y))).filter(Number.isFinite);
+  // (the scale by the lines and points only — a wide band or long whiskers would squash them (S7-61 §3-2); both are clipped)
+  const ysAll = lines.flatMap((l) => l.ys.concat((l.pts ?? []).map((p) => p.y))).filter(Number.isFinite);
   const [x0, x1] = xsAll.length ? [minOf(xsAll), maxOf(xsAll)] : [0, 1];
   const [y0, y1] = yr ?? (ysAll.length ? [minOf(ysAll), maxOf(ysAll)] : [0, 1]);
   const X = (x: number) => L + ((x - x0) / Math.max(1e-9, x1 - x0)) * (w - L - R);
@@ -126,12 +138,12 @@ function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf }: { name: st
       {y0 < 0 && y1 > 0 && <line x1={L} x2={w - R} y1={Y(0)} y2={Y(0)} stroke={soft} strokeDasharray="3 3" />}
       <g clipPath={`url(#pc-${name.replace(/\W/g, '')})`}>
       {lines.map((l) => l.band && (
-        <path key={`b${l.id}`} d={`${path(l.band.xs, l.band.hi)} ${path([...l.band.xs].reverse(), [...l.band.lo].reverse()).replace(/^M/, 'L')} Z`} fill={l.color} opacity={0.12 * l.opacity} stroke="none" />))}
+        <path key={`b${l.id}`} d={`${path(l.band.xs, l.band.hi)} ${path([...l.band.xs].reverse(), [...l.band.lo].reverse()).replace(/^M/, 'L')} Z`} fill={l.color} opacity={0.06 * l.opacity} stroke="none" />))}
       {lines.map((l) => l.pts?.map((p, i) => Number.isFinite(p.x) && Number.isFinite(p.y) && (
         <g key={`p${l.id}${i}`} opacity={0.55 * l.opacity}>
           {Number.isFinite(p.lo) && Number.isFinite(p.hi) && <line x1={X(p.x)} x2={X(p.x)} y1={Y(p.lo)} y2={Y(p.hi)} stroke={l.color} strokeOpacity={0.3} />}
           <circle cx={X(p.x)} cy={Y(p.y)} r={2} fill={l.color} />
-          {p.stop && <line x1={X(p.x) - 3} x2={X(p.x) - 3} y1={T} y2={T + 6} stroke={ink} />}
+          {p.stop && <line x1={X(p.x) - 3} x2={X(p.x) - 3} y1={T} y2={T + 6} stroke={ink} strokeOpacity={0.4} />}
         </g>)))}
       {lines.map((l) => {
         const on = sel && sel.g === l.g && (sel.roll === l.roll || l.roll == null);
@@ -140,8 +152,9 @@ function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf }: { name: st
             data-testid="partcmp-line" data-g={l.g} data-roll={l.roll ?? ''} onClick={() => onPick(l)}><title>{tipOf(l)}</title></path>);
       })}
       </g>
-      <text x={L - 3} y={T + 9} fontSize={12} fill={ink} textAnchor="end">{fmt(y1, 1)}</text>
-      <text x={L - 3} y={h - B} fontSize={12} fill={ink} textAnchor="end">{fmt(y0, 1)}</text>
+      {ticks(y0, y1, 3).map((v) => (<g key={`y${v}`}><line x1={L} x2={w - R} y1={Y(v)} y2={Y(v)} stroke={soft} strokeOpacity={0.5} />
+        <text x={L - 3} y={Y(v) + 4} fontSize={12} fill={ink} textAnchor="end">{fmt(v, Math.abs(y1 - y0) < 3 ? 1 : 0)}</text></g>))}
+      {ticks(x0, x1, 4).map((v) => (<text key={`x${v}`} x={X(v)} y={h - 3} fontSize={12} fill={ink} textAnchor="middle">{xLabel(v)}</text>))}
     </svg>
   );
 }
@@ -177,11 +190,13 @@ export function PartcmpBody(p: BodyProps) {
   if (!tg.eps.length) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.pick')}</div>;
   if (!d) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.loading')}</div>;
   if (d.too_many) return <div className="t-body" data-testid="partcmp-body" data-too-many="1" style={{ padding: 12 }}>{t('baro.partcmp.tooMany', { g: d.too_many.eps, r: d.too_many.rolls })}</div>;
-  const yr: [number, number] | null = opt.sameY ? (() => { const ys = panels.flatMap((pp) => pp.lines.flatMap((l) => l.ys.concat(l.band ? l.band.lo.concat(l.band.hi) : []))).filter(Number.isFinite); return ys.length ? [minOf(ys), maxOf(ys)] : null; })() : null;
+  const yr: [number, number] | null = opt.sameY ? (() => { const ys = panels.flatMap((pp) => pp.lines.flatMap((l) => l.ys.concat((l.pts ?? []).map((q) => q.y)))).filter(Number.isFinite); return ys.length ? [minOf(ys), maxOf(ys)] : null; })() : null;
   const repeat = String(opt.part ?? 'repeat') === 'repeat';
   const datumX = repeat && opt.datum !== false ? (String(opt.xr ?? 'layer') === 'pct' ? null : DATUM_LAYERS) : null;
   const legendH = 22, pw = Math.floor((size.w - 8) / 4), ph = Math.floor((size.h - legendH - 8) / 2);
   const gName = (id: string) => { const g = d.groups.find((x) => x.id === id); return g ? `${g.eq} · ${g.product}` : id; };
+  const xMode = repeat ? String(opt.xr ?? 'layer') : String(opt.xf ?? 'cum');
+  const xLabel = (v: number) => (xMode === 'time' ? new Date(v * 60000).toISOString().slice(5, 16).replace('T', ' ') : xMode === 'pct' || xMode === 'pos' ? `${fmt(v, 0)}%` : fmt(v, 0));
   const tipOf = (l: Line) => (l.roll ? `${gName(l.g)} · ${l.roll}` : t('baro.partcmp.groupTip', { g: gName(l.g), n: d.groups.find((x) => x.id === l.g)?.n_rolls ?? 0 }));
   return (
     <div ref={box} className="t-body" data-testid="partcmp-body" data-part={repeat ? 'repeat' : 'flow'} data-groups={d.groups.length} data-rolls={n} data-missing={d.missing.length}
@@ -191,7 +206,7 @@ export function PartcmpBody(p: BodyProps) {
         {!repeat && <span style={{ color: color('chart-note') }}>{t('baro.partcmp.flowLegend')}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(4, ${pw}px)`, gap: 0 }}>
-        {panels.map((pp) => <Panel key={pp.name} name={pp.name} lines={pp.lines} w={pw} h={ph} yr={yr} datumX={datumX} sel={sel} tipOf={tipOf}
+        {panels.map((pp) => <Panel key={pp.name} name={pp.name} lines={pp.lines} w={pw} h={ph} yr={yr} datumX={datumX} sel={sel} tipOf={tipOf} xLabel={xLabel}
           onPick={(l) => view.set('partSel', { g: l.g, roll: l.roll ?? d.groups.find((g) => g.id === l.g)?.rolls[0]?.roll ?? '' })} />)}
       </div>
     </div>
@@ -246,15 +261,19 @@ function ResultPart(p: BodyProps) {
         return (
           <div key={g.id} data-testid="partcmp-groupline" style={{ marginBottom: 6 }}>
             <b>{g.eq} · {g.product}</b> — {t('baro.partcmp.groupLine', { r: Number.isFinite(rep) ? fmt(rep, 1) : '–', a: Number.isNaN(median(g.v2)) ? '–' : fmt(median(g.v2), 0),
-              v1: Number.isNaN(median(g.v1.map((x) => x.R))) ? '–' : fmt(median(g.v1.map((x) => x.R)), 0), v4: g.v4.judged ? fmt(median(g.v4.common), 0) + ' %' : g.v4.why ?? '–' })}
+              v1: Number.isNaN(median(g.v1.map((x) => x.R))) ? '–' : fmt(median(g.v1.map((x) => x.R)), 0), v4: g.v4.judged ? t('baro.partcmp.v4', { c: fmt(median(g.v4.common), 0), h: g.v4.chance ? fmt(median(g.v4.chance), 0) : '–' }) + (g.v4.clear && g.v4.clear.every((x) => x === false) ? ` — ${t('baro.partcmp.v4none')}` : '') : g.v4.why ?? '–' })}
           </div>);
       })}
-      <table style={{ borderCollapse: 'collapse', width: '100%', marginTop: 4 }} data-testid="partcmp-v1v2">
-        <thead><tr><th style={{ textAlign: 'left' }}>{t('baro.partcmp.col.signal')}<div style={{ fontWeight: 400, color: color('chart-note') }}>{t('baro.partcmp.cellHead')}</div></th>{d.groups.map((g) => <th key={g.id} style={{ textAlign: 'left' }}>{g.eq} · {g.product}</th>)}</tr></thead>
-        <tbody>{d.signals.map((s, i) => (
-          <tr key={s}><td style={{ whiteSpace: 'nowrap' }}>{s}</td>{d.groups.map((g) => <td key={g.id} style={{ whiteSpace: 'nowrap' }}>{t('baro.partcmp.cellV', { r: n0(g.v1[i].R), dd: n0(g.v1[i].D), e: n0(g.v1[i].e), a: n0(g.v2[i]) })}</td>)}</tr>))}</tbody>
-      </table>
-      <div data-testid="partcmp-v3" style={{ marginTop: 8 }}>{t('baro.partcmp.v3', { r: cell(v3.rolls, 'µm'), e: cell(v3.eqs_same_model, 'µm'), m: cell(v3.models_same_eq, 'µm') })}</div>
+      {d.groups.map((g) => (/* (S7-61 §3-3: a small table a group — signal × the four shares) */
+        <table key={`t${g.id}`} style={{ borderCollapse: 'collapse', marginTop: 6 }} data-testid="partcmp-v1v2">
+          <caption style={{ textAlign: 'left', fontWeight: 600 }}>{g.eq} · {g.product}</caption>
+          <thead><tr>{['signal', 'rep', 'start', 'inside', 'agree'].map((k) => <th key={k} style={{ textAlign: k === 'signal' ? 'left' : 'right', padding: '0 6px', fontWeight: 600 }}>{t(`baro.partcmp.col.${k}`)}</th>)}</tr></thead>
+          <tbody>{d.signals.map((s, i) => (
+            <tr key={s}><td style={{ whiteSpace: 'nowrap', padding: '0 6px' }}>{s}</td>
+              {[g.v1[i].R, g.v1[i].D, g.v1[i].e, g.v2[i]].map((x, k) => <td key={k} style={{ textAlign: 'right', padding: '0 6px' }}>{n0(x)}</td>)}</tr>))}</tbody>
+        </table>))}
+      <div data-testid="partcmp-v3" style={{ marginTop: 8 }}>{t('baro.partcmp.v3', { r: cell(v3.rolls, 'µm'), e: cell(v3.eqs_same_model, 'µm'), m: cell(v3.models_same_eq, 'µm'),
+        nr: v3.pairs?.rolls ?? 0, ne: v3.pairs?.eqs_same_model ?? 0, nm: v3.pairs?.models_same_eq ?? 0 })}</div>
       <div style={{ color: color('chart-note'), marginTop: 6 }}>{t('baro.partcmp.read')}</div>
     </div>
   );

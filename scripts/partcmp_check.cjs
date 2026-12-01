@@ -36,11 +36,11 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       panels: e.querySelectorAll('[data-testid=partcmp-panel]').length, lines: e.querySelectorAll('[data-testid=partcmp-line]').length, dots: e.querySelectorAll('circle').length,
       names: [...e.querySelectorAll('[data-testid=partcmp-panel]')].map((x) => x.getAttribute('data-signal')) }));
     const a = await at(); const head = (await p.locator('.core-win').first().innerText()).split('\n').slice(0, 5).join(' · ');
-    if (OUT) await shot(p, { path: `${OUT}/S7_59a_partcmp_repeat_d1920.png` });
+    if (OUT) { await p.waitForTimeout(7000); } if (OUT) await shot(p, { path: `${OUT}/S7_59a_partcmp_repeat_d1920.png` });
     check(`② three equipment: panels ${a.panels} · lines ${a.lines} (= groups ${a.g} × 8) · head says 시험`, a.panels === 8 && a.g >= 2 && a.lines === a.g * 8 && /시험/.test(head), { a, head });
     const pick = async (key, val) => { await p.locator(`.core-win-tools [data-cmd="opt.partcmp.${key}"]`).first().click(); await p.waitForTimeout(300); await p.locator(`[data-cmd="opt.partcmp.${key}.${val}"]`).first().click(); await p.waitForTimeout(1500); };
     await pick('part', 'flow'); const f = await at();
-    if (OUT) await shot(p, { path: `${OUT}/S7_59a_partcmp_flow_d1920.png` });
+    if (OUT) { await p.waitForTimeout(7000); } if (OUT) await shot(p, { path: `${OUT}/S7_59a_partcmp_flow_d1920.png` });
     check(`③ 흐름: part ${f.part} · points ${f.dots} (bars of ${f.r} rolls × 8)`, f.part === 'flow' && f.dots > f.r * 8, f);
     await pick('part', 'repeat'); await pick('line', 'roll'); const r = await at();
     check(`④ 한 선 = 롤: lines ${r.lines} (= rolls ${r.r} × 8)`, r.lines === r.r * 8, r);
@@ -59,7 +59,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.locator('.core-win').filter({ has: p.getByTestId('partcmp-body') }).first().click({ position: { x: 300, y: 10 } }); await p.waitForTimeout(400);
     await tab('result'); const gl = await p.getByTestId('partcmp-groupline').count(), v3 = (await p.getByTestId('partcmp-v3').innerText().catch(() => '')) ?? '';
     const gNow = (await at()).g; // (the FP window picked the roll — 성분 비교 follows the pick: its groups now)
-    if (OUT) await shot(p, { path: `${OUT}/S7_59a_partcmp_result_d1920.png` });
+    if (OUT) { await p.waitForTimeout(7000); } if (OUT) await shot(p, { path: `${OUT}/S7_59a_partcmp_result_d1920.png` });
     check(`⑥ 결과: a line a group ${gl} (groups now ${gNow} — it follows the pick) · V3 "${v3.slice(0, 50)}"`, gl === gNow && gl >= 1 && /V3/.test(v3), { gl, gNow, v3 });
     await pick('line', 'group'); await pick('sig', 'mode'); await p.waitForTimeout(2000); const m = await at();
     check(`⑦ 신호 = 모드: panels ${m.names.join(' ')}`, m.names.join(',') === 'Tx,Ty,Sx,Sy,Ax,By,Kx,Ky', m);
@@ -69,7 +69,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const unz = async (resp) => (await resp.body()).toString('latin1');
     const nb = await unz(named), ab = await unz(anon);
     check(`⑧ the file: ${named.status()} · ${anon.status()} (data set ${ds ? 'given' : 'none'}) · both a workbook`, named.status() === 200 && anon.status() === 200 && nb.startsWith('PK') && ab.startsWith('PK'), { s: [named.status(), anon.status()] });
-  } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
+  } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
   process.exit(res.length === 8 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
