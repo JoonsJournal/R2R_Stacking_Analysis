@@ -1065,6 +1065,7 @@ registerTerms({
   'baro.opt.barprof.coord.rel': "Datum 상대값",
   'baro.opt.barprof.coord.abs': "보정값",
   'baro.opt.barprof.coord.both': "둘 다",
+  'baro.opt.barprof.rail': '추세 띠 · 분석 표시', 'baro.opt.barprof.trendTable': '추세(Trend) 표',
   'baro.opt.barprof.ma': "이동 평균 층 수",
   'baro.opt.barlayer.view': "층 그림",
   'baro.opt.barlayer.view.box': "상자",

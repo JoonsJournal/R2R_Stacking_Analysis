@@ -17,6 +17,8 @@ import { CARD_LANES, chooseSeg, LANES, railWidth, releaseSeg, sameSeg, segStyle,
 import { panBy, wheelFactor, wheelPan, zoomAt } from '../../lib/chartNav';
 import { countUse, wheelZooms } from '../../lib/interaction';
 import { rangeOf, setRange3d } from '../../lib/layerRange';
+import { useContext } from 'react';
+import { BarHostContext, useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
 import { useUI } from '../../store';
 import type { LayerYMap } from './LayerProfiles';
 
@@ -43,13 +45,17 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; height: number; on: boolean; decisive?: DecisiveLayer[] | null; wide: boolean;
   recurring?: { layer: number; signal: string; n_bars: number; n_roll: number }[] | null;
 }) {
-  const set = useUI((s) => s.set);
-  const sel = useUI((s) => s.selectedLayer);
-  const selSeg = useUI((s) => s.selSeg);
+  // (검토 S7-56b §1-2 · B9: in a 2판 window — 층 성분 — the layer · the segment · the range are the window's host's (the group's);
+  //  the old frame: the old store as before (no host — the same values))
+  const hosted = !!useContext(BarHostContext);
+  const set = useBarSet();
+  const now = useBarNow();
+  const sel = useBarUI('selectedLayer');
+  const selSeg = useBarUI('selSeg');
   const weak = useUI((s) => s.railWeak);
   const spikes = useUI((s) => s.railSpike);
   const hide = useUI((s) => s.railHide);
-  const card = useUI((s) => s.storyIndex);
+  const card = useBarUI('storyIndex'); // (moved — the host's in a 2판 window)
   const [hover, setHover] = useState<TrendSegment | null>(null);
   const z = detail.layers.layer_idx;
   const n = z.length;
@@ -67,15 +73,15 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
       const zoomIt = wheelZooms(e);
       if (!zoomIt && !e.shiftKey) return;
       e.preventDefault();
-      const r = rangeOf(z);
+      const r = rangeOf(z, { sectionMode: now('sectionMode'), layerRange: now('layerRange') });
       if (zoomIt) {
         countUse('rail.key.zoom+wheel');
         const y = e.clientY - el.getBoundingClientRect().top, at = z[0] + ((y - y1) / (yN - y1 || 1)) * (z[n - 1] - z[0]);
         const nr = zoomAt(r, full, at, wheelFactor(e.deltaY), 3);
-        setRange3d(z, nr ? [Math.round(nr[0]), Math.round(nr[1])] : null);
+        setRange3d(z, nr ? [Math.round(nr[0]), Math.round(nr[1])] : null, set);
       } else {
         const nr = panBy(r, full, -wheelPan(r, full, e.deltaX || e.deltaY), 3);
-        if (nr) setRange3d(z, [Math.round(nr[0]), Math.round(nr[1])]);
+        if (nr) setRange3d(z, [Math.round(nr[0]), Math.round(nr[1])], set);
       }
     };
     el.addEventListener('wheel', wheel, { passive: false });
@@ -85,8 +91,8 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   const gradeX = W - GRADE_W - 2;
   const laneOf = (metric: string) => LANES.findIndex((l) => l.metric === metric);
   const focus = card ? CARD_LANES[card] ?? null : null;
-  const pick = (s: TrendSegment) => { const u = useUI.getState(); set(chooseSeg(s, z, u)); };
-  const letGo = () => { const u = useUI.getState(); if (u.selSeg) set(releaseSeg(u.selSeg)); };
+  const pick = (s: TrendSegment) => { set(chooseSeg(s, z, { sectionMode: now('sectionMode'), layerRange: now('layerRange'), selSeg: now('selSeg') })); };
+  const letGo = () => { const s0 = now('selSeg'); if (s0) set(releaseSeg(s0)); };
   // K6: the common marks — grade changes always, events and decisive layers with [분석 표시]
   const marks = useMemo(() => [...gradeMarks(detail), ...(on ? [...decisiveMarks(decisive),
     ...eventMarks(segs).filter((m) => (spikes || m.kind !== 'spike') && !hide.includes(String(m.data?.signal)))] : [])],
@@ -96,11 +102,12 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   useEffect(() => {  // [ ] events / decisive layers; Shift = trend segments; Esc = let go of the segment
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'Escape' && useUI.getState().selSeg) { e.stopImmediatePropagation(); letGo(); return; } // (one step a press: the layer profiles' Esc must not clear the range it restores — RC7 묶음 5)
+      if (hosted && !svgEl.current?.closest('.core-win.active')) return; // (2판: the keys of the window in use only — two 층 성분 windows do not both move)
+      if (e.key === 'Escape' && now('selSeg')) { e.stopImmediatePropagation(); letGo(); return; } // (one step a press: the layer profiles' Esc must not clear the range it restores — RC7 묶음 5)
       if (!on || (e.key !== '[' && e.key !== ']' && e.key !== '{' && e.key !== '}')) return;
       const dir = e.key === ']' || e.key === '}' ? 1 : -1;
       if (e.shiftKey || e.key === '{' || e.key === '}') {
-        const from = useUI.getState().selSeg?.k0 ?? (sel != null ? z[sel] : dir > 0 ? -Infinity : Infinity);
+        const from = now('selSeg')?.k0 ?? (sel != null ? z[sel] : dir > 0 ? -Infinity : Infinity);
         const t = stepSeg(segments, from, dir);
         if (t) { pick(t); e.preventDefault(); }
         return;

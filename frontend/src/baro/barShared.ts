@@ -73,7 +73,9 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
         const was = (c.view.get('sel') as Selection | undefined) ?? NO_SEL;
         c.view.set('sel', { ...was, uid: c.uid, layer: n, span: null, from: c.win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
       } else if (key === 'layerRange') { // (S7-13 §2: the layer range — the group's, as the FP 차트's: one range for the group's windows)
-        c.view.set('layerRange', v ?? null);
+        // (S7-56b §1-2: rc8's let-go of a segment restores { sectionMode: 'full', layerRange: [0, 1e5] } — a range with a mode that is
+        //  not 'range' is none: the group had kept the full sentinel as a range)
+        c.view.set('layerRange', patch.sectionMode !== undefined && patch.sectionMode !== 'range' ? null : v ?? null);
       } else if (key === 'sectionMode') { if (v !== 'range') c.view.set('layerRange', null); // ('range' comes with its layerRange)
       } else if (isWin(key)) {
         c.opts?.set(key, key === 'preset' ? (v as unknown as { name: string }).name : v); // (rc8's preset carries a nonce — the option keeps its name)

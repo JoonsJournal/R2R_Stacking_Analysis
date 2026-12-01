@@ -1,5 +1,11 @@
 import { shownLayer } from '../lib/layerName';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useResult, type Question } from '../core/results';
+import { keyOf } from '../core/targets/types';
+import type { BarResults } from '../api';
+import { EventRail } from '../views/bar/EventRail';
+import { TrendTable } from '../views/bar/TrendTable';
+import { PROFILE_PAD, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP, type LayerYMap } from '../views/bar/LayerProfiles';
 // 6단계 층 성분 — first light: rc8's LayerProfiles (y = layer · t_x · t_y · spacing · rotation · margin — narrow columns) in a 2판
 // window — one bar of the group at a time · the chosen layer through the window's host (the group's NUMBER ↔ this bar's place —
 // barShared.useBarHost, read and set). Its other values (the pointer's layer · a segment · the coordinates · the moving
@@ -29,13 +35,28 @@ export function BarProfBody({ resolved, win, view, opt, setOpt, menu }: BodyProp
   const opts = useMemo<WinOpts>(() => ({ get: (k) => opt[k], set: (k, v) => setO.current(k, v) }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset, opts);
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
+  // (S7-56b §1-2 · B9 · B14: rc8's 추세 띠 · [분석 표시] · 추세 표 — the bar's result bundle (segments · decisive layers), asked
+  //  while either is on; the rail and the profiles on one layer axis (one map from the profiles' height — rc8's came from the 3D))
+  const rail = opt.rail !== false, table = !!opt.trendTable;
+  const bref = resolved.units[0]?.ref;
+  const qRes = useMemo<Question | null>(() => ((rail || table) && uid && dataset && bref?.kind === 'bar' ? { what: 'barresults', root: dataset, target: `ok|whole|${keyOf(bref)}[]` } : null), [rail, table, uid, dataset, bref]);
+  const rRes = useResult(`${win}:res`, qRes, 'sum');
+  const res = (rRes.cell?.state === 'ready' ? rRes.cell.data : null) as BarResults | null;
+  const [ph, setPh] = useState(0);
+  const yMap = useMemo<LayerYMap | null>(() => { const plotH = ph - PROFILE_PLOT_TOP - PROFILE_PLOT_BOTTOM; return plotH > 40 ? { y1: PROFILE_PLOT_TOP + plotH * (1 - PROFILE_PAD), yN: PROFILE_PLOT_TOP + plotH * PROFILE_PAD } as LayerYMap : null; }, [ph]);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-prof-body baro-old" data-testid="barprof-body" {...barMenu} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
-          <LayerProfiles key={uid ?? ''} detail={detail} yMap={null} />
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 300 }}>
+            <div className="bar-prof" style={{ display: 'flex', flex: 1, minHeight: 240 }} data-testid="barprof-row">
+              {rail && <EventRail detail={detail} segs={res} yMap={yMap} on={!!res} decisive={res?.decisive ?? null} />}
+              <div style={{ flex: 1, minWidth: 0 }}><LayerProfiles key={uid ?? ''} detail={detail} yMap={rail ? yMap : null} onHeight={setPh} segs={rail ? res : null} /></div>
+            </div>
+            {table && <div data-testid="barprof-trend" style={{ maxHeight: '40%', overflow: 'auto', marginTop: 6 }}><TrendTable detail={detail} segs={res} open /></div>}
+          </div>
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />

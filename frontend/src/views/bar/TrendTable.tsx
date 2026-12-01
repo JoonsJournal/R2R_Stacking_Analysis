@@ -6,19 +6,20 @@ import { fmt } from '../../lib/format';
 import { L } from '../../lib/labels';
 import { PATTERN_KO } from '../../lib/marks';
 import { chooseSeg, isTrend, overlapping, releaseSeg, sameSeg } from '../../lib/trend';
-import { useUI } from '../../store';
+import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
 import { Fold } from './Panels';
 
-export function TrendTable({ detail, segs }: { detail: BarDetail; segs: BarSegments | null }) {
-  const selSeg = useUI((s) => s.selSeg);
-  const set = useUI((s) => s.set);
+export function TrendTable({ detail, segs, open = false }: { detail: BarDetail; segs: BarSegments | null; open?: boolean }) {
+  const selSeg = useBarUI('selSeg'); // (S7-56b §1-2 · B14: the window's host in a 2판 window — the old store otherwise)
+  const set = useBarSet();
+  const now = useBarNow();
   const rows = (segs?.segments ?? []).filter(isTrend).sort((a, b) => a.k_start - b.k_start || a.metric.localeCompare(b.metric));
   const z = detail.layers.layer_idx;
-  const pick = (s: TrendSegment) => { const u = useUI.getState(); set(sameSeg(u.selSeg, s) ? releaseSeg(u.selSeg) : chooseSeg(s, z, u)); };
+  const pick = (s: TrendSegment) => { const u = { sectionMode: now('sectionMode'), layerRange: now('layerRange'), selSeg: now('selSeg') }; set(sameSeg(u.selSeg, s) ? releaseSeg(u.selSeg) : chooseSeg(s, z, u)); };
   const others = selSeg ? overlapping(segs?.segments ?? [], selSeg) : [];
   const sg = (v: number | null, d = 1) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${fmt(v, d)}`);
   return (
-    <Fold id="trend-table" title={`추세 (Trend) — 구간 ${rows.length}개`}>
+    <Fold id="trend-table" open={open} title={`추세 (Trend) — 구간 ${rows.length}개`}>
       {!rows.length ? <div className="small muted" data-testid="trend-none">추세 구간 없음 (모든 지표가 유지)</div> : (
         <table className="tbl small" data-testid="trend-table">
           <thead><tr><th>지표</th><th>층 범위</th><th>방향·기울기</th><th>변화량</th><th>마진 소모</th><th>지수 몫</th><th>모양</th></tr></thead>
@@ -45,7 +46,7 @@ export function TrendTable({ detail, segs }: { detail: BarDetail; segs: BarSegme
             <button key={i} type="button" className="btn sm" data-testid="trend-overlap-item" onClick={() => pick(s)}>
               {L(s.metric)} {s.k_start}~{s.k_end} {sg(s.slope_um_per_100)}</button>
           )) : <span className="muted">없음</span>}
-          <button type="button" className="btn sm" style={{ marginLeft: 6 }} data-testid="trend-release" onClick={() => set(releaseSeg(useUI.getState().selSeg))}>선택 해제</button>
+          <button type="button" className="btn sm" style={{ marginLeft: 6 }} data-testid="trend-release" onClick={() => set(releaseSeg(now('selSeg')))}>선택 해제</button>
         </div>
       )}
     </Fold>

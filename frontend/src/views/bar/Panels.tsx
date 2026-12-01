@@ -213,9 +213,9 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
 }
 
 /** Collapsible sidebar section; open state remembered per key (localStorage). */
-export function Fold({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+export function Fold({ id, title, children, open: first = false }: { id: string; title: string; children: React.ReactNode; open?: boolean }) { // (`open`: open at first unless closed before — S7-56b: a 2판 window shows what was switched on)
   const key = `r2r.fold.${id}`;
-  const init = (() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } })();
+  const init = (() => { try { const v = localStorage.getItem(key); return v == null ? first : v === '1'; } catch { return first; } })();
   return (
     <details className="panel fold" open={init}
       onToggle={(e) => { try { localStorage.setItem(key, (e.currentTarget as HTMLDetailsElement).open ? '1' : '0'); } catch { /* private mode */ } }}>
