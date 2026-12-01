@@ -28,7 +28,10 @@ export function sankeyLine(f: CauseFamily, name: (id: string) => string): string
 /** The window's report: rc8's text first (byte for byte), then each family's two lines. */
 export function reportText(d: Cause, name: (id: string) => string): string {
   const more = d.families.map((f) => [`- ${f.title}`, fishLine(f), sankeyLine(f, name)].join('\n'));
-  return [copyText(d, name), ...(more.length ? ['', '[어골도 · Sankey]', ...more] : [])].join('\n');
+  // (12/2 · night check: no family (e.g. '사전에 맞는 후보가 없음') — the report was its head alone; it says the verdict and what
+  //  was found, as the window does)
+  const none = d.families.length ? [] : [`- 판정: ${d.verdict || '—'}${d.found?.length ? ` · 찾은 모양 ${d.found.length}가지` : ''}`];
+  return [copyText(d, name), ...none, ...(more.length ? ['', '[어골도 · Sankey]', ...more] : [])].join('\n');
 }
 
 /** The Markdown file: the same text under a heading (the lines kept as they are). */

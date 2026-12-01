@@ -36,8 +36,9 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const head = text.split('\n')[0], fams = api.families ?? [];
     const sec = text.split('\n[어골도 · Sankey]\n')[1] ?? '';
     const fishN = (sec.match(/^ {2}어골도 큰 뼈: /gm) || []).length, sankN = (sec.match(/^ {2}Sankey\(추정\): /gm) || []).length;
-    check(`① [보고서 복사] (${eq} · 롤 ${rolls.length}): head "${head.slice(0, 40)}" · families ${fams.length} · fishbone lines ${fishN} · Sankey lines ${sankN}`,
-      head.startsWith(`[원인 분석] ${eq} · 롤 ${rolls.length}개`) && fams.length > 0 && fishN === fams.length && sankN === fams.length && fams.every((f) => text.includes(`- ${f.title}: ${f.verdict}`)), { head, n: fams.length, fishN, sankN });
+    check(`① [보고서 복사] (${eq} · 롤 ${rolls.length}): head "${head.slice(0, 40)}" · families ${fams.length}${fams.length ? '' : ` (verdict "${api.verdict}" in the text ${text.includes(api.verdict ?? '¤')})`} · fishbone lines ${fishN} · Sankey lines ${sankN}`,
+      head.startsWith(`[원인 분석] ${eq} · 롤 ${rolls.length}개`) && (fams.length > 0 ? fishN === fams.length && sankN === fams.length && fams.every((f) => text.includes(`- ${f.title}: ${f.verdict}`))
+        : !!api.verdict && text.includes(api.verdict) && fishN === 0 && sankN === 0) /* (12/2: a data set where no candidate fits the prior — '사전에 맞는 후보가 없음', no family: the report says that) */, { head, n: fams.length, fishN, sankN });
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), mdCmd.click()]);
     const md = fs.readFileSync(await dl.path(), 'utf8'), fname = dl.suggestedFilename();
     check(`② [Markdown 으로]: "${fname}" · holds the copied text ${md.includes(text)}`, /^원인분석_EQ\d+_.+_\d{4}-?\d{2}-?\d{2}\.md$/.test(fname) && md.includes(text), { fname });

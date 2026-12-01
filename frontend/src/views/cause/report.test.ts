@@ -16,7 +16,7 @@ describe('the cause report (차례 8 걸음 1)', () => {
     const d = cause([fam(), fam({ title: '배율' })]);
     expect(copyText(d, name)).toBe(rc8(d));
     expect(reportText(d, name).startsWith(`${rc8(d)}\n`)).toBe(true);
-    expect(reportText(cause([]), name)).toBe(rc8(cause([])));
+    expect(reportText(cause([]), name)).toBe(`${rc8(cause([]))}\n- 판정: —`); // (12/2: no family — the verdict's line after rc8's head)
   });
   it("the fishbone line: every side ('–' when none) · 그 밖 · the share not yet split", () => {
     expect(fishLine(fam())).toBe('  어골도 큰 뼈: 롤 쪽 35 % · 설비 쪽 45 % · 측정(카메라) – · 그 밖 15 % · 아직 가르지 못한 몫 5 %');
@@ -25,6 +25,11 @@ describe('the cause report (차례 8 걸음 1)', () => {
   it('the Sankey line: the likeliest side › its likeliest candidate', () => {
     expect(sankeyLine(fam(), name)).toBe('  Sankey(추정): 설비 쪽 45 % › E5 이름(hyp_E5) 30 %');
     expect(sankeyLine(fam({ sides: {} as CauseFamily['sides'] }), name)).toContain('쪽의 몫이 없음');
+  });
+  it('no family (no candidate fits the prior): the report says the verdict and what was found — not the head alone', () => {
+    const d = { ...cause([]), verdict: '사전에 맞는 후보가 없음', found: ['settle', 'radius'] } as unknown as Cause;
+    expect(reportText(d, name)).toBe('[원인 분석] EQ01 · 롤 3개 · 근거 수준 2\n- 판정: 사전에 맞는 후보가 없음 · 찾은 모양 2가지');
+    expect(copyText(d, name)).toBe(rc8(d)); // (rc8's own bytes unchanged)
   });
   it('the Markdown is the same text', () => {
     const d = cause([fam()]);
