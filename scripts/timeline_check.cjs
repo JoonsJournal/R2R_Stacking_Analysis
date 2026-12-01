@@ -67,7 +67,18 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       side: !!document.querySelector(`${sel} .tl-side`), notice: !!document.querySelector(`${sel} [data-testid=grade-notice]`) }), body);
     const rowsN = await p.evaluate((sel) => ({ tools: document.querySelector('.core-win')?.querySelectorAll('.core-win-tools').length ?? 0, heat: /히트맵/.test(document.querySelector(sel)?.textContent ?? '') }), body);
     check(`③ the window is its frame — shell ${frame.shell} · switch ${frame.view} · side panel ${frame.side} · notice ${frame.notice} · one tool row (the frame's ${rowsN.tools}) · 히트맵 ${rowsN.heat}`,
-      frame.shell === 0 && !frame.view && !frame.side && !frame.notice && rowsN.tools === 0 && !rowsN.heat, { frame, rowsN });
+      frame.shell === 0 && !frame.view && !frame.side && !frame.notice && rowsN.tools === 1 && !rowsN.heat, { frame, rowsN }); // (S7-57e: the frame's tool row — 색 · 처음 상태로)
+    { // (검토 S7-57e §2-1): rc8's 색 지수 and [처음 상태로] — the window's tool row
+      const tools = p.locator('.core-win').first().locator('.core-win-tools');
+      const word = async () => ((await tools.locator('[data-cmd="opt.eqtimeline.metric"]').first().textContent()) ?? '').trim();
+      const w0 = await word();
+      await tools.locator('[data-cmd="opt.eqtimeline.metric"]').first().click(); await p.waitForTimeout(300);
+      await p.locator('[data-list="opt.eqtimeline.metric"] [data-cmd="opt.eqtimeline.metric.score"]').first().click(); await p.waitForTimeout(1500);
+      const w1 = await word();
+      await tools.locator('[data-cmd="eqtimeline.full"]').first().click(); await p.waitForTimeout(1500);
+      const w2 = await word();
+      check(`S7-57e: 색 "${w0}" → 평균 품질 점수 "${w1}" → [처음 상태로] "${w2}"`, w0 !== w1 && /점수/.test(w1) && w2 === w0, { w0, w1, w2 });
+    }
     { const rolls = p.locator(`${body} [data-testid=tl-roll]`), before = await count();
       const picked = () => p.evaluate((sel) => [...document.querySelectorAll(`${sel} [data-testid=tl-roll]`)].filter((r) => Number(r.getAttribute('stroke-width')) === 3).length, body);
       await rolls.nth(0).click(); await p.waitForTimeout(400); const one = await picked(), after1 = await count();

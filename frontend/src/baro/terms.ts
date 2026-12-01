@@ -1,6 +1,6 @@
 // The process side's words (docs/v070/arch/ARCH_08 6.5 — keys under the app id `baro`). Korean UI text.
 import { registerTerms } from '../core/terms';
-import { MX_GROUPS } from '../lib/qualityMetrics';
+import { MX_GROUPS, TL_GROUPS } from '../lib/qualityMetrics';
 import { SHAPE_KO } from '../lib/format';
 
 registerTerms({
@@ -1049,6 +1049,7 @@ registerTerms({
   'baro.cards.noneN': '등급 없음 {n}',
   'baro.cards.meanScore': '평균 점수 {v}',
   ...Object.fromEntries(Object.entries(SHAPE_KO).map(([k, label]) => [`baro.shape.${k}`, label])), // (shape names — rc8's words, one list)
+  ...Object.fromEntries(TL_GROUPS.flatMap((g) => g.items).map(([k, label]) => [`baro.tlmetric.${k}`, label])), 'baro.opt.eqtimeline.metric': '색', 'baro.cmd.eqtimeline.full': '처음 상태로', 'baro.cmd.eqgrid.fit': '맞춤', 'baro.eqgrid.line.cell': '칸 {w}×{h} px', // (S7-57e: the timeline's colour index — rc8's words)
   ...Object.fromEntries(MX_GROUPS.flatMap((g) => g.items).map(([k, label]) => [`baro.metric.${k}`, label])), // (the matrix's index names — rc8's words, one list)
   'baro.kind.fpchart': 'FP 차트',
   'baro.kind.fpchart.one': 'bar 하나 · 카메라 하나의 층별 X · Y',

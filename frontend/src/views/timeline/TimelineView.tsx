@@ -104,7 +104,8 @@ export const TimelineScopeContext = createContext<TimelineScope | null>(null);
 export function TimelineScreen() {
   const [sp, setSp] = useSearchParams();
   const nav = useAppNav();
-  const metric = pickMetric(sp.get('metric'), 'r2r.metric.tl', METRIC_KEYS);
+  const scopeM = useContext(TimelineScopeContext)?.metric; // (S7-57e: a window's colour index — its option)
+  const metric = scopeM && METRIC_KEYS.includes(scopeM) ? scopeM : pickMetric(sp.get('metric'), 'r2r.metric.tl', METRIC_KEYS);
   const model = sp.get('model');
   const q = sp.get('q') ?? '';
   const cut: Cut = pickCut(sp.get('cut')); // H14 [B | C]
@@ -322,6 +323,8 @@ export function TimelineScreen() {
   };
   const toggleGroup = (m: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(m)) n.delete(m); else n.add(m); return n; });
 
+  const resetScreen = () => { forgetScreen('timeline', ds); setZoom(1); restored.current = true; box.current?.scrollTo(0, 0); setSp(new URLSearchParams(ds ? { dataset: ds } : {}), { replace: true }); };
+  if (scope?.reset) scope.reset.current = resetScreen; // (S7-57e: a window's [처음 상태로] — its tool row)
   const crumbs = (
     <>
       <span className="muted">② 적층 설비 보기{tl?.site ? ` — 사이트 ${tl.site}` : ''}</span>
@@ -337,7 +340,7 @@ export function TimelineScreen() {
         ))}
       </select>
       <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 색·정렬·검색·확대·스크롤을 처음 상태로"
-        onClick={() => { forgetScreen('timeline', ds); setZoom(1); restored.current = true; box.current?.scrollTo(0, 0); setSp(new URLSearchParams(ds ? { dataset: ds } : {}), { replace: true }); }}>처음 상태로</button>
+        onClick={resetScreen}>처음 상태로</button>
       <label htmlFor="tl-model" className="small">제품 모델</label>
       <select id="tl-model" className="select sm" value={model ?? ''} onChange={(e) => setParam('model', e.target.value || null)}>
         <option value="">전체</option>

@@ -137,8 +137,9 @@ export default function CauseView() {
       {missing.length > 0 && <div className="small warn" role="status" data-testid="cause-missing">롤 {rolls.length}개 가운데 {missing.length}개는 설비 {eq} 의 롤이 아니어서 뺌: {missing.join(', ')}</div>}
       {d && busy && <div className="small muted" role="status" data-testid="cause-busy">고른 롤로 다시 계산하는 중… 아래는 이전 결과</div>}{/* (RF10: the head said "R1 외 5개" while the body kept "롤 1개" for seconds, unsaid) */}
       {!useRolls.length ? (  // RC7 1-3 N8: no roll — nothing is computed, and the screen says what to do (it said "계산하는 중" for ever)
-        <div className="panel empty" role="status" data-testid="cause-norolls">원인 분석에 넣을 롤이 없습니다. 롤 보기에서 같은 설비의 롤을 고르세요{' '}
-          <button type="button" className="btn sm" data-testid="cause-norolls-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}`)}>롤 보기에서 고르기</button>{' '}
+        <div className="panel empty" role="status" data-testid="cause-norolls">{/* (검토 S7-57e §2-2: in a window the button went to a screen the window has not — the window lost its view; its rolls come from the explorer) */}
+          {inWindow ? <>원인 분석에 넣을 롤이 없습니다. 탐색기에서 같은 설비의 롤을 고르세요{' '}</> : <>원인 분석에 넣을 롤이 없습니다. 롤 보기에서 같은 설비의 롤을 고르세요{' '}
+          <button type="button" className="btn sm" data-testid="cause-norolls-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}`)}>롤 보기에서 고르기</button>{' '}</>}
           {allRolls.length > 0 && <button type="button" className="btn sm" data-testid="cause-norolls-recent" onClick={() => setRollList(allRolls.slice(-10).map((r) => r.roll))}>같은 설비의 최근 {Math.min(10, allRolls.length)}개로</button>}
           {list && !allRolls.length && <span className="muted"> — 이 설비에는 롤이 없습니다</span>}</div>
       ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중…" job={job} /> : (

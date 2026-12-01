@@ -89,6 +89,10 @@ export type TimelineScope = { eqs: ReadonlySet<string> | null; models: ReadonlyS
   rowMark?: (eq: string) => { text: string; reading: boolean } | null;
   records?: Record<string, { id: string; at: string; kind: string; memo: string }[]>;
   markPick?: { value: string; values: { id: string; label: string }[]; set: (v: string) => void };
+  /** 검토 S7-57e §2-1: the colour index — the window's option (its tool row); rc8's select is in the crumbs a window does not draw */
+  metric?: string;
+  /** S7-57e §2-1: rc8's [처음 상태로] — the screen puts its reset here; the window's tool-row command calls it */
+  reset?: { current: (() => void) | null };
   /** 걸음 5: each equipment's change point (C-or-worse share — the 관리도's answer) */
   changes?: Record<string, { t0: string; before: number; after: number }>;
   /** the rows drawn and the data set's equipment (the window's head: '설비 n / N' when fewer) */

@@ -4,7 +4,8 @@
 // option. Rows narrow the equipment (걸음 3's lines) · columns the models only (이 모델로 · 빼고). The MARGIN's middle is
 // better when higher — its scale is turned so the bad side stays red (U-155). A row or column picked here is the grid's own
 // (as map A's — the grid follows the set).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
@@ -86,6 +87,11 @@ export function makeGridBody(initial: string) {
     const p = periodLine(periodOf(fence));
     const whole = resolved.units.length > 0 && resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset')) ? t('baro.eqmap.line.whole', { n: resolved.units.length }) : null;
     // (검토 S7-34 §1-3: what is seen with the target — fewer rows drawn than equipment targeted when rows with no value are hidden)
+    // (검토 S7-57e §2-1: rc8's [맞춤] — the tool row's · its size words '칸 w×h px' in the head line)
+    const [fit, setFit] = useState(0), [cell, setCell] = useState<[number, number] | null>(null);
+    const handlers = useRef<Record<string, () => boolean | void>>({}); const fitNow = () => { setFit((n) => n + 1); }; handlers.current = { 'eqmapb.fit': fitNow, 'eqcompare.fit': fitNow };
+    useWindowHandlers(win, handlers);
+    const cellWords = cell ? t('baro.eqgrid.line.cell', { w: cell[0], h: cell[1] }) : null;
     const nShown = data?.rows.length ?? null, nAll = resolved.units.length;
     const shown = nShown != null && nShown < nAll ? t('baro.eqgrid.line.shown', { a: nShown, b: nAll }) : null;
     const l1 = colour.k === 'ph' && ans?.l1 && ans.l1.done < ans.l1.total ? t('baro.eqmap.line.l1', { a: ans.l1.done.toLocaleString(), b: ans.l1.total.toLocaleString() }) : null;
@@ -93,7 +99,7 @@ export function makeGridBody(initial: string) {
     const models = fence.only?.model?.length ? t('baro.eqgrid.line.models', { n: fence.only.model.length }) : null; // (S7-31 ②: the targets are equipment — the model filter said here)
     const cc = split ? canCount(split) : null; // (U-125: what the split can tell apart — or why nothing)
     const can = splitLine(split, cc); // (검토 S7-40a §2: near nothing told apart — why, and that a longer period helps)
-    useEffect(() => { report?.({ line: [name, shown ?? whole, models, can, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, shown, models, can, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { report?.({ line: [name, shown ?? whole, models, cellWords, can, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, shown, models, cellWords, can, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
     const [selR, setSelR] = useState<string[]>([]);
     const [selC, setSelC] = useState<string[]>([]);
     const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
@@ -120,7 +126,7 @@ export function makeGridBody(initial: string) {
           <div className="small" data-testid="split-to-rank" style={{ padding: '2px 0' }}>
             <button type="button" className="core-link small" data-cmd="open.eqrank" onClick={() => open('eqrank')}>{t('baro.split.toRank')}</button></div>)}
         <div style={{ flex: 1, minHeight: 0 }}>
-          {data && <EqGrid data={data} view={view} label={name} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
+          {data && <EqGrid data={data} view={view} label={name} fitNonce={fit} onCell={(w, h) => setCell((c) => (c && c[0] === w && c[1] === h ? c : [w, h]))} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
             tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
         </div>
         {cellAt && data && colour.k === 'ph' && <CellCard root={root} target={resolved.key} fence={fence} win={win} eq={cellAt.row} ph={colour.ph} model={cellAt.col}

@@ -50,6 +50,8 @@ import { BAR_DETAIL } from './barDetailParts';
 import { BARPROF_OPTIONS } from './barprofOptions';
 import { BARPROF_COMMANDS } from './barprofCommands';
 import { BARFPALL_COMMANDS } from './barfpallCommands';
+import { EQTIMELINE_COMMANDS } from './eqtimelineCommands';
+import { eqgridCommands } from './eqgridCommands';
 import { BAR3D_COMMANDS } from './bar3dCommands';
 import { BarLayerBody } from './barLayerBody';
 import { BARLAYER_OPTIONS } from './barlayerOptions';
@@ -315,7 +317,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon,
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), min: { w: 480, h: 320 }, map: GRID_MAP,
+    options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), commands: eqgridCommands(id), min: { w: 480, h: 320 }, map: GRID_MAP,
     ...(id === 'eqmapb' ? { carry: ['colour'] } : {}), // (걸음 4-3: opened from map A — the phenomenon of the cell entered)
     done: true, // (차례 1 끝 — 검토 S7-34 §1: 켬 · rc4 에 듦)
   })),
@@ -325,7 +327,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqtimeline', term: 'baro.kind.eqtimeline', one: 'baro.kind.eqtimeline.one', icon: 'a-timeline',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQTIMELINE_OPTIONS, Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's colours; 걸음 3: the marks laid on it)
+    options: EQTIMELINE_OPTIONS, commands: EQTIMELINE_COMMANDS, Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's colours; 걸음 3: the marks laid on it)
     min: { w: 640, h: 360 },
     done: true, // (차례 3 걸음 2 — 검토 S7-36 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },

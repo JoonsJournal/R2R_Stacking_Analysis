@@ -3,6 +3,8 @@
 // frame: components/Shell draws nothing of its own inside a window host). It opens on the data set whole, by name (the
 // user's way — §3a-2: '설비가 이름순 · 등급의 띠'); rc8's own tool row works inside (its address is the MemoryRouter's).
 // Step 2: the options to the window's tool row · the fence (U-152) · the clicks as the window's own picks · the menu.
+import { useWindowHandlers } from '../core/app/handlers';
+import { QUALITY_DEFAULT, TL_GROUPS } from '../lib/qualityMetrics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
@@ -34,6 +36,9 @@ export const EQTIMELINE_OPTIONS: OptionDef[] = [
   { key: 'records', term: 'baro.opt.eqtimeline.records', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true } },
   // (걸음 5 · S7-37 §2: the change point of each equipment's C-or-worse share — the 관리도's own answer, a dashed line)
   { key: 'changes', term: 'baro.opt.eqtimeline.changes', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true } },
+  // (검토 S7-57e §2-1 · NOTE_1201c: rc8's 색 — which index colours the roll bars; its values and words as rc8's select)
+  { key: 'metric', term: 'baro.opt.eqtimeline.metric', scope: 'window', type: 'pick', toolsOne: true, initial: QUALITY_DEFAULT, calc: false, onTarget: 'keep', place: { tools: 10, menu: true, detail: true },
+    values: TL_GROUPS.filter((g) => !g.disabled).flatMap((g) => g.items.map(([id]) => ({ id, term: `baro.tlmetric.${id}` }))) },
 ];
 
 export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, report }: BodyProps) {
@@ -51,6 +56,11 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
   //  one); a right click is the roll's quick menu (the frame's lines for a roll — 거르기 · 롤 분석 ▸ · 넘기기 ▸); a double
   //  click the detail pane. rc8's 선택한 롤 panel is not drawn in a window)
   const [mine, setMine] = useState<string[]>([]);
+  // (S7-57e §2-1: rc8's [처음 상태로] — the colour · order · search · zoom · scroll; on the tool row, a window command)
+  const resetR = useRef<(() => void) | null>(null);
+  const handlers = useRef<Record<string, () => boolean | void>>({});
+  handlers.current = { 'eqtimeline.full': () => { resetR.current?.(); setOpt('metric', QUALITY_DEFAULT); } };
+  useWindowHandlers(win, handlers);
   const pickedKey = mine.join('\n');
   const menuR = useRef(menu); menuR.current = menu;
   const onPickR = useRef((id: string, mods: { ctrl: boolean; shift: boolean }) => setMine((s) => (mods.ctrl ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : s.length === 1 && s[0] === id ? [] : [id])));
@@ -78,8 +88,9 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
     ...(recs ? { records: recs.records } : {}),
     ...(changes ? { changes } : {}),
     onCount: (shown, all) => setCount((c) => (c.shown === shown && c.all === all ? c : { shown, all })),
+    metric: typeof opt.metric === 'string' ? opt.metric : undefined, reset: resetR,
     markPick: { value: ph ?? 'nomark', values: [{ id: 'nomark', label: t('baro.opt.eqtimeline.mark.off') }, ...PH_B.map((id) => ({ id, label: t(`baro.eqmap.ph.${id}`) }))], set: (v: string) => setOptR.current('mark', v) } }),
-  [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root, ph, ix, recs, changes]); // eslint-disable-line react-hooks/exhaustive-deps
+  [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root, ph, ix, recs, changes, opt.metric]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's parts read the server's analysis settings first — as the other old-part windows)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   // (rc8's screen asks the server with the viewer's data set (api — set by the old app's gate before its children render); in the

@@ -22,6 +22,8 @@ const CB_H = 18, BAND_CHIP = 16;
 
 type Props = {
   data: GridData; view: View;
+  /** 검토 S7-57e §2-1: rc8's [맞춤] — a new number = back to the whole grid in the box (zoom 1) · the cell size told back (rc8's size words) */
+  fitNonce?: number; onCell?: (kx: number, ky: number) => void;
   /** Picked cells (cellKey) · rows · columns — drawn with the pick's ring. */
   picked?: { cells?: string[]; rows?: string[]; cols?: string[] };
   onPick?: (hit: GridHit, mods: GridMods) => void;
@@ -43,7 +45,7 @@ type Props = {
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, colBand, scale }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, colBand, scale, fitNonce = 0, onCell }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
   const sc = useMemo(() => scale ?? { lo: 0, hi: scaleTop(data, rows, cols), flip: false }, [scale, data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
@@ -59,6 +61,9 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
   const [z, setZ] = useState(1);
   const bw = band ? BAND_W : 0;
   const k = cellPx(size.w, size.h, rows.length, cols.length, z, bw), { kx, ky } = k;
+  useEffect(() => { if (fitNonce) { setZ(1); body.current?.scrollTo(0, 0); } }, [fitNonce]);
+  const onCellR = useRef(onCell); onCellR.current = onCell;
+  useEffect(() => { onCellR.current?.(Math.round(kx), Math.round(ky)); }, [kx, ky]);
   const W = cols.length * kx, H = rows.length * ky, WC = W + bw, HC = H + (colBand ? CB_H : 0); // (WC × HC: the body canvas — the cells, the row band, the column strip)
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const [cursor, setCursor] = useState<At | null>(null);
