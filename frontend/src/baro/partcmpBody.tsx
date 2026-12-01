@@ -1,0 +1,263 @@
+// 검토 S7-59a §2 · NOTE_1201e §5 (U-171): 성분 비교 — the FP run chart's '반복' and '흐름' gathered over groups (equipment ×
+// model, up to six) and rolls (up to twenty), from the roll trend's kept values (backend eqview/parts). Body = the drawing only:
+// eight small panels (the signals) · the groups in the frame's series colours (a roll: its group's colour, lighter or deeper).
+// A line pressed = that roll chosen (the group's view 'partSel') → the detail pane's 선택 항목. Rolls not made yet: made by the
+// job (asked once) · drawn as they come. A trial (시험): a new count — its thresholds (10 % · 60 %) are temporary.
+// Words never say a cause (U-131): '공통 모양' · '롤 사이의 차'.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useWindowHandlers } from '../core/app/handlers';
+import { useResult, type Question } from '../core/results';
+import { color, theme } from '../core/style/theme';
+import { t } from '../core/terms';
+import type { TargetRef } from '../core/targets/types';
+import type { BodyProps, DetailParts } from '../core/windows/kind';
+import { fmt } from '../lib/format';
+import { runXlsx } from './exportJob';
+import { partsQuery } from './partcmpOptions';
+import { splitParts } from './splitParts';
+import { baroTree } from './treeRef';
+
+type Num = number | null;
+type Band = { x: Num[]; lo: Num[]; hi: Num[] } | null;
+type FlowBar = { uid: string; label: string; x_cum: number; x_pos: number; x_bar: number; t0: string | null; gap: number | null; v: Num[]; lo: Num[]; hi: Num[] };
+type Roll = { roll: string; eq: string; product: string; n_bars: number; repeat: { k: Num[]; R: Num[][]; ma: Num[][]; band: Band[]; agree: Num[] }; flow: { bars: FlowBar[]; line: Num[][] } };
+type Group = { id: string; eq: string; product: string; n_rolls: number; n_bars: number; repeat: { k: Num[]; R: Num[][]; ma: Num[][]; band: Band[] };
+  v1: { R: Num; D: Num; e: Num }[]; v2: Num[]; v4: { judged: boolean; why: string | null; common: Num[]; lag1: Num[] }; rolls: Roll[] };
+export type Parts = { kind: string; signals: string[]; groups: Group[]; v3: { rolls: Num; eqs_same_model: Num; models_same_eq: Num }; missing: string[]; empty: string[]; n_rolls: number;
+  too_many?: { eps: number; rolls: number; max_eps: number; max_rolls: number }; job: { status: string; done?: number; total?: number } | null };
+type Sel = { g: string; roll: string } | null;
+
+const SERIES = ['series-1', 'series-2', 'series-3', 'series-4', 'series-5', 'series-6'];
+const DATUM_LAYERS = 20;
+const enc = (o: Record<string, string>) => new URLSearchParams(Object.entries(o).filter(([, x]) => x !== '')).toString();
+
+/** The window's groups (equipment × model) and the rolls picked, from what is picked (one group per equipment × model). */
+export function partsTarget(units: BodyProps['resolved']['units'], fence: BodyProps['fence']): { eps: string[]; rolls: string[] } {
+  const tree = baroTree();
+  const seen = new Map<string, TargetRef>();
+  for (const u of units) for (const f of (u.from?.length ? u.from : [u.ref])) seen.set(`${f.kind}:${f.id}`, f);
+  const parts = tree ? splitParts([...seen.values()], tree, fence) : [];
+  const eps: string[] = [], rolls: string[] = [];
+  for (const p of parts) {
+    const r0 = p[0];
+    if (!r0) continue;
+    const ep = r0.kind === 'product' ? r0.id : r0.id.split('|').slice(0, 2).join('|');
+    if (!eps.includes(ep)) eps.push(ep);
+    for (const r of p) if (r.kind === 'roll') rolls.push(r.id);
+  }
+  return { eps, rolls };
+}
+
+/** The question (the body and the detail parts ask the same — the parts under their own key). */
+export function usePartsData(p: BodyProps, key: string, tick = 0) {
+  const { resolved, opt, fence } = p;
+  const root = resolved.units[0]?.ref.root ?? '';
+  const tg = useMemo(() => partsTarget(resolved.units, fence), [resolved.key, fence]); // eslint-disable-line react-hooks/exhaustive-deps
+  const q = useMemo<Question | null>(() => (root && tg.eps.length ? { what: 'eqview.parts', root, target: resolved.key,
+    cond: { eps: tg.eps, rolls: tg.rolls, kind: String(opt.sig ?? 'cam'), ma: String(opt.ma ?? '31'), line: String(opt.fline ?? '5'), tick } } : null),
+  [root, resolved.key, tg.eps.join(','), tg.rolls.join(','), opt.sig, opt.ma, opt.fline, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useResult(key, q, 'sum');
+  return { root, tg, q, d: (r.cell?.data ?? null) as Parts | null, cell: r.cell };
+}
+
+const num = (x: Num | undefined): number => (x == null ? NaN : x);
+/** (K-1: no spread call — a long array would overflow the stack) */
+const maxOf = (a: number[], start = -Infinity) => a.reduce((m, x) => (x > m ? x : m), start);
+const minOf = (a: number[], start = Infinity) => a.reduce((m, x) => (x < m ? x : m), start);
+const shade = (_col: string, i: number, n: number) => (n <= 1 ? 1 : 0.45 + (0.55 * i) / (n - 1));
+
+type Line = { id: string; g: string; roll: string | null; color: string; opacity: number; xs: number[]; ys: number[]; band?: { xs: number[]; lo: number[]; hi: number[] }; pts?: { x: number; y: number; lo: number; hi: number; stop: boolean }[] };
+
+/** The odd and even layers' moving averages as one line (the stagger out — S7-59a: '홀짝' in 표시 draws them apart). */
+const unStagger = (y: number[]): number[] => y.map((v, i) => { const o = Number.isFinite(y[i + 1]) ? y[i + 1] : y[i - 1]; return Number.isFinite(v) && Number.isFinite(o) ? (v + o) / 2 : v; });
+
+function linesOf(d: Parts, s: number, opt: Record<string, unknown>): Line[] {
+  const part = String(opt.part ?? 'repeat'), byRoll = String(opt.line ?? 'group') === 'roll', ma = Number(opt.ma ?? 31) > 1;
+  const one = (y: number[]) => (opt.parity ? y : unStagger(y));
+  const out: Line[] = [];
+  d.groups.forEach((g, gi) => {
+    const col = color(SERIES[gi % SERIES.length]);
+    if (part === 'repeat') {
+      const pct = String(opt.xr ?? 'layer') === 'pct';
+      const xsOf = (k: Num[]) => { const mx = maxOf(k.map(num).filter(Number.isFinite), 1); return k.map((x) => (pct ? (100 * num(x)) / mx : num(x))); };
+      const bandOf = (b: Band | undefined, k: Num[]) => (b && opt.band !== false ? (() => { const mx = maxOf(k.map(num).filter(Number.isFinite), 1); return { xs: b.x.map((x) => (pct ? (100 * num(x)) / mx : num(x))), lo: b.lo.map(num), hi: b.hi.map(num) }; })() : undefined);
+      if (!byRoll) out.push({ id: g.id, g: g.id, roll: null, color: col, opacity: 1, xs: xsOf(g.repeat.k), ys: one((ma && g.repeat.ma[s]?.length ? g.repeat.ma[s] : g.repeat.R[s] ?? []).map(num)), band: bandOf(g.repeat.band[s], g.repeat.k) });
+      else g.rolls.forEach((r, ri) => out.push({ id: `${g.id}|${r.roll}`, g: g.id, roll: r.roll, color: col, opacity: shade(col, ri, g.rolls.length), xs: xsOf(r.repeat.k),
+        ys: one((ma && r.repeat.ma[s]?.length ? r.repeat.ma[s] : r.repeat.R[s] ?? []).map(num)), band: bandOf(r.repeat.band[s], r.repeat.k) }));
+    } else {
+      const xf = String(opt.xf ?? 'cum');
+      const xOf = (b: FlowBar) => (xf === 'pos' ? b.x_pos : xf === 'bar' ? b.x_bar : xf === 'time' ? (b.t0 ? Date.parse(b.t0) / 60000 : NaN) : b.x_cum);
+      g.rolls.forEach((r, ri) => {
+        const bs = r.flow.bars;
+        const gap = 30;
+        // (CLAUDE.md · the data: each camera's values are about its own image centre — a level is not comparable between
+        //  equipment, its movement is: each roll drawn about its own middle (the median of its bars' points = 0))
+        const vs = bs.map((b) => num(b.v[s])).filter(Number.isFinite).sort((a, b2) => a - b2);
+        const mid = vs.length ? vs[Math.floor(vs.length / 2)] : 0;
+        out.push({ id: `${g.id}|${r.roll}`, g: g.id, roll: r.roll, color: col, opacity: byRoll ? shade(col, ri, g.rolls.length) : 1, xs: bs.map(xOf), ys: (r.flow.line[s] ?? []).map((y) => num(y) - mid),
+          pts: bs.map((b) => ({ x: xOf(b), y: num(b.v[s]) - mid, lo: num(b.lo[s]) - mid, hi: num(b.hi[s]) - mid, stop: (b.gap ?? 0) > gap })) });
+      });
+    }
+  });
+  return out;
+}
+
+function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf }: { name: string; lines: Line[]; w: number; h: number; yr: [number, number] | null; datumX: number | null;
+  sel: Sel; onPick: (l: Line) => void; tipOf: (l: Line) => string }) {
+  const L = 34, R = 6, T = 18, B = 16;
+  const xsAll = lines.flatMap((l) => l.xs.concat(l.band?.xs ?? [])).filter(Number.isFinite);
+  // (the scale by the points · lines · bands — a few long whiskers would squash the rest; they are clipped at the panel's edge)
+  const ysAll = lines.flatMap((l) => l.ys.concat(l.band ? l.band.lo.concat(l.band.hi) : []).concat((l.pts ?? []).map((p) => p.y))).filter(Number.isFinite);
+  const [x0, x1] = xsAll.length ? [minOf(xsAll), maxOf(xsAll)] : [0, 1];
+  const [y0, y1] = yr ?? (ysAll.length ? [minOf(ysAll), maxOf(ysAll)] : [0, 1]);
+  const X = (x: number) => L + ((x - x0) / Math.max(1e-9, x1 - x0)) * (w - L - R);
+  const Y = (y: number) => T + (1 - (y - y0) / Math.max(1e-9, y1 - y0)) * (h - T - B);
+  const path = (xs: number[], ys: number[]) => xs.map((x, i) => (Number.isFinite(x) && Number.isFinite(ys[i]) ? `${X(x).toFixed(1)},${Y(ys[i]).toFixed(1)}` : null))
+    .reduce<string[]>((a, p) => { if (p) a.push((a.length && a[a.length - 1] !== 'M' ? 'L' : 'M') + p); else a.push('M'); return a; }, []).filter((p) => p !== 'M').join(' ');
+  const ink = color('chart-tick'), soft = color('chart-rule-faint');
+  return (
+    <svg width={w} height={h} data-testid="partcmp-panel" data-signal={name} style={{ display: 'block' }}>
+      <defs><clipPath id={`pc-${name.replace(/\W/g, '')}`}><rect x={L} y={T} width={w - L - R} height={h - T - B} /></clipPath></defs>
+      <text x={L} y={12} fontSize={12} fill={color('chart-label')} fontWeight={600}>{name}</text>
+      <rect x={L} y={T} width={w - L - R} height={h - T - B} fill="none" stroke={soft} />
+      {datumX != null && datumX > x0 && (
+        <rect data-testid="partcmp-datum" x={X(x0)} y={T} width={Math.max(0, X(Math.min(datumX, x1)) - X(x0))} height={h - T - B} fill={color('chart-fill-neutral')} opacity={0.35}>
+          <title>{t('baro.partcmp.datumTip')}</title></rect>)}
+      {y0 < 0 && y1 > 0 && <line x1={L} x2={w - R} y1={Y(0)} y2={Y(0)} stroke={soft} strokeDasharray="3 3" />}
+      <g clipPath={`url(#pc-${name.replace(/\W/g, '')})`}>
+      {lines.map((l) => l.band && (
+        <path key={`b${l.id}`} d={`${path(l.band.xs, l.band.hi)} ${path([...l.band.xs].reverse(), [...l.band.lo].reverse()).replace(/^M/, 'L')} Z`} fill={l.color} opacity={0.12 * l.opacity} stroke="none" />))}
+      {lines.map((l) => l.pts?.map((p, i) => Number.isFinite(p.x) && Number.isFinite(p.y) && (
+        <g key={`p${l.id}${i}`} opacity={0.55 * l.opacity}>
+          {Number.isFinite(p.lo) && Number.isFinite(p.hi) && <line x1={X(p.x)} x2={X(p.x)} y1={Y(p.lo)} y2={Y(p.hi)} stroke={l.color} strokeOpacity={0.3} />}
+          <circle cx={X(p.x)} cy={Y(p.y)} r={2} fill={l.color} />
+          {p.stop && <line x1={X(p.x) - 3} x2={X(p.x) - 3} y1={T} y2={T + 6} stroke={ink} />}
+        </g>)))}
+      {lines.map((l) => {
+        const on = sel && sel.g === l.g && (sel.roll === l.roll || l.roll == null);
+        return (
+          <path key={l.id} d={path(l.xs, l.ys)} fill="none" stroke={l.color} strokeOpacity={l.opacity} strokeWidth={on ? 3 : 1.6} style={{ cursor: 'pointer' }}
+            data-testid="partcmp-line" data-g={l.g} data-roll={l.roll ?? ''} onClick={() => onPick(l)}><title>{tipOf(l)}</title></path>);
+      })}
+      </g>
+      <text x={L - 3} y={T + 9} fontSize={12} fill={ink} textAnchor="end">{fmt(y1, 1)}</text>
+      <text x={L - 3} y={h - B} fontSize={12} fill={ink} textAnchor="end">{fmt(y0, 1)}</text>
+    </svg>
+  );
+}
+
+export function PartcmpBody(p: BodyProps) {
+  const { opt, win, view, report, say } = p;
+  const th = theme();
+  const [tick, setTick] = useState(0);
+  const { root, tg, d } = usePartsData(p, win, tick);
+  const running = !!d?.job && (d.job.status === 'running' || d.job.status === 'queued');
+  const asked = useRef('');
+  const tgKey = `${tg.eps.join(',')}|${tg.rolls.join(',')}`;
+  useEffect(() => { // (rolls not made yet: the job is asked once per target — what is made is drawn at once)
+    if (!d || running || !d.missing.length || asked.current === tgKey) return;
+    asked.current = tgKey;
+    void fetch(`/api/eqview/parts/make?${enc({ eps: tg.eps.join(','), rolls: tg.rolls.join(','), dataset: root })}`, { method: 'POST' }).then(() => setTick((x) => x + 1)).catch(() => {});
+  }, [d?.missing.length, running, tgKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!running) return undefined; const id = window.setInterval(() => setTick((x) => x + 1), 2000); return () => window.clearInterval(id); }, [running]);
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 1000, h: 520 });
+  const drawn = !!d && !d.too_many && tg.eps.length > 0;
+  useEffect(() => { const el = box.current; if (!el) return undefined; const ro = new ResizeObserver(() => setSize({ w: Math.max(480, el.clientWidth), h: Math.max(300, el.clientHeight) })); ro.observe(el); return () => ro.disconnect(); }, [drawn]); // (the box is there only once drawn)
+  const sel = (view.get('partSel') as Sel) ?? null;
+  const n = d ? d.groups.reduce((a, g) => a + g.n_rolls, 0) : 0;
+  useEffect(() => {
+    const parts = [t('baro.partcmp.trial'), d && !d.too_many ? t('baro.partcmp.head', { g: d.groups.length, r: n }) : null,
+      d?.missing.length ? t('baro.partcmp.making', { n: d.missing.length }) : null];
+    report?.({ line: parts.filter(Boolean).join(' · ') });
+  }, [d?.groups.length, n, d?.missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const xurl = `/api/eqview/parts.xlsx?${partsQuery({ eps: tg.eps, rolls: tg.rolls, kind: opt.sig, ma: opt.ma, line: opt.fline })}&${enc({ anon: opt.anon ? '1' : '', dataset: root })}`;
+  useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, 'parts.xlsx', (s) => say?.(s)).catch((e) => say?.(String(e instanceof Error ? e.message : e))); } }, (id) => id !== 'export.xlsx' || !!d?.groups.length);
+  const panels = useMemo(() => (d ? d.signals.map((name, s) => ({ name, lines: linesOf(d, s, opt) })) : []), [d, opt.part, opt.line, opt.xr, opt.xf, opt.band, opt.ma, opt.parity, th]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!tg.eps.length) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.pick')}</div>;
+  if (!d) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.loading')}</div>;
+  if (d.too_many) return <div className="t-body" data-testid="partcmp-body" data-too-many="1" style={{ padding: 12 }}>{t('baro.partcmp.tooMany', { g: d.too_many.eps, r: d.too_many.rolls })}</div>;
+  const yr: [number, number] | null = opt.sameY ? (() => { const ys = panels.flatMap((pp) => pp.lines.flatMap((l) => l.ys.concat(l.band ? l.band.lo.concat(l.band.hi) : []))).filter(Number.isFinite); return ys.length ? [minOf(ys), maxOf(ys)] : null; })() : null;
+  const repeat = String(opt.part ?? 'repeat') === 'repeat';
+  const datumX = repeat && opt.datum !== false ? (String(opt.xr ?? 'layer') === 'pct' ? null : DATUM_LAYERS) : null;
+  const legendH = 22, pw = Math.floor((size.w - 8) / 4), ph = Math.floor((size.h - legendH - 8) / 2);
+  const gName = (id: string) => { const g = d.groups.find((x) => x.id === id); return g ? `${g.eq} · ${g.product}` : id; };
+  const tipOf = (l: Line) => (l.roll ? `${gName(l.g)} · ${l.roll}` : t('baro.partcmp.groupTip', { g: gName(l.g), n: d.groups.find((x) => x.id === l.g)?.n_rolls ?? 0 }));
+  return (
+    <div ref={box} className="t-body" data-testid="partcmp-body" data-part={repeat ? 'repeat' : 'flow'} data-groups={d.groups.length} data-rolls={n} data-missing={d.missing.length}
+      data-running={running ? 1 : 0} style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: 4 }}>
+      <div className="row" data-testid="partcmp-legend" style={{ gap: 12, height: legendH, alignItems: 'center', flexWrap: 'nowrap', overflow: 'hidden' }}>
+        {d.groups.map((g, gi) => (<span key={g.id} style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 14, height: 4, background: color(SERIES[gi % SERIES.length]), verticalAlign: 'middle', marginRight: 4 }} />{g.eq} · {g.product} ({t('baro.partcmp.nRolls', { n: g.n_rolls })})</span>))}
+        {!repeat && <span style={{ color: color('chart-note') }}>{t('baro.partcmp.flowLegend')}</span>}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(4, ${pw}px)`, gap: 0 }}>
+        {panels.map((pp) => <Panel key={pp.name} name={pp.name} lines={pp.lines} w={pw} h={ph} yr={yr} datumX={datumX} sel={sel} tipOf={tipOf}
+          onPick={(l) => view.set('partSel', { g: l.g, roll: l.roll ?? d.groups.find((g) => g.id === l.g)?.rolls[0]?.roll ?? '' })} />)}
+      </div>
+    </div>
+  );
+}
+
+// ── the detail pane (S7-59a §2: 대상 = the groups' table · 선택 항목 = the line pressed · 결과 = V1 ~ V4 + a line a group) ──
+function GroupsPart(p: BodyProps) {
+  const { d } = usePartsData(p, `${p.win}:dt`);
+  if (!d || d.too_many) return null;
+  return (
+    <table className="t-body" data-testid="partcmp-target" style={{ borderCollapse: 'collapse', width: '100%' }}>
+      <thead><tr>{['', 'equip', 'model', 'rolls', 'bars'].map((k) => <th key={k} style={{ textAlign: 'left', fontWeight: 600 }}>{k ? t(`baro.partcmp.col.${k}`) : ''}</th>)}</tr></thead>
+      <tbody>{d.groups.map((g, gi) => (
+        <tr key={g.id}><td><span style={{ display: 'inline-block', width: 12, height: 12, background: color(SERIES[gi % SERIES.length]) }} /></td>
+          <td>{g.eq}</td><td>{g.product}</td><td>{g.n_rolls}</td><td>{g.n_bars}</td></tr>))}</tbody>
+    </table>
+  );
+}
+
+function PickedPart(p: BodyProps) {
+  const { d } = usePartsData(p, `${p.win}:dt`);
+  const sel = (p.view.get('partSel') as Sel) ?? null;
+  const g = d?.groups.find((x) => x.id === sel?.g);
+  const r = g?.rolls.find((x) => x.roll === sel?.roll) ?? g?.rolls[0];
+  if (!d || !g || !r) return <div className="t-body" data-testid="partcmp-picked" style={{ color: color('chart-note') }}>{t('baro.partcmp.pickLine')}</div>;
+  // (the frame's quick menu for that roll — its '롤 분석 ▸ FP 연속 차트' opens on the roll itself: a pick made here would go to
+  //  this window's own set, and the window's equipment would split into one FP window each)
+  const toFp = (e: { clientX: number; clientY: number }) => { p.menu({ root: p.resolved.units[0]?.ref.root ?? '', kind: 'roll', id: `${g.eq}|${g.product}|${r.roll}` }, e.clientX, e.clientY); };
+  return (
+    <div className="t-body" data-testid="partcmp-picked" data-roll={r.roll}>
+      <div style={{ fontWeight: 600 }}>{g.eq} · {g.product} · {r.roll}</div>
+      <div>{t('baro.partcmp.pickedLine', { b: r.n_bars, a: r.repeat.agree.filter((x) => x != null).length ? fmt(median(r.repeat.agree), 0) : '–' })}</div>
+      <button type="button" className="core-btn t-body" data-testid="partcmp-tofp" style={{ marginTop: 6 }} onClick={toFp}>{t('baro.partcmp.toFp')}</button>
+    </div>
+  );
+}
+
+const median = (a: Num[]): number => { const v = a.filter((x): x is number => x != null).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
+
+function ResultPart(p: BodyProps) {
+  const { d } = usePartsData(p, `${p.win}:dt`);
+  if (!d || d.too_many || !d.groups.length) return null;
+  const v3 = d.v3;
+  const n0 = (x: Num) => (x == null ? '–' : fmt(x, 0));
+  const cell = (x: Num, u = '%') => (x == null ? '–' : `${fmt(x, u === 'µm' ? 2 : 0)}${u === '%' ? ' %' : ` ${u}`}`);
+  return (
+    <div className="t-body" data-testid="partcmp-result">
+      <div style={{ color: color('chart-note'), marginBottom: 6 }}>{t('baro.partcmp.resultHead')}</div>
+      {d.groups.map((g) => {
+        const fin = g.repeat.R.flat().map(num).filter(Number.isFinite); const rep = maxOf(fin) - minOf(fin);
+        return (
+          <div key={g.id} data-testid="partcmp-groupline" style={{ marginBottom: 6 }}>
+            <b>{g.eq} · {g.product}</b> — {t('baro.partcmp.groupLine', { r: Number.isFinite(rep) ? fmt(rep, 1) : '–', a: Number.isNaN(median(g.v2)) ? '–' : fmt(median(g.v2), 0),
+              v1: Number.isNaN(median(g.v1.map((x) => x.R))) ? '–' : fmt(median(g.v1.map((x) => x.R)), 0), v4: g.v4.judged ? fmt(median(g.v4.common), 0) + ' %' : g.v4.why ?? '–' })}
+          </div>);
+      })}
+      <table style={{ borderCollapse: 'collapse', width: '100%', marginTop: 4 }} data-testid="partcmp-v1v2">
+        <thead><tr><th style={{ textAlign: 'left' }}>{t('baro.partcmp.col.signal')}<div style={{ fontWeight: 400, color: color('chart-note') }}>{t('baro.partcmp.cellHead')}</div></th>{d.groups.map((g) => <th key={g.id} style={{ textAlign: 'left' }}>{g.eq} · {g.product}</th>)}</tr></thead>
+        <tbody>{d.signals.map((s, i) => (
+          <tr key={s}><td style={{ whiteSpace: 'nowrap' }}>{s}</td>{d.groups.map((g) => <td key={g.id} style={{ whiteSpace: 'nowrap' }}>{t('baro.partcmp.cellV', { r: n0(g.v1[i].R), dd: n0(g.v1[i].D), e: n0(g.v1[i].e), a: n0(g.v2[i]) })}</td>)}</tr>))}</tbody>
+      </table>
+      <div data-testid="partcmp-v3" style={{ marginTop: 8 }}>{t('baro.partcmp.v3', { r: cell(v3.rolls, 'µm'), e: cell(v3.eqs_same_model, 'µm'), m: cell(v3.models_same_eq, 'µm') })}</div>
+      <div style={{ color: color('chart-note'), marginTop: 6 }}>{t('baro.partcmp.read')}</div>
+    </div>
+  );
+}
+
+export const PARTCMP_DETAIL: DetailParts = { target: GroupsPart, picked: PickedPart, result: ResultPart };

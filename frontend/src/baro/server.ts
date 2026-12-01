@@ -1,4 +1,5 @@
 import { AskError, type Answer, type Job, type Question, type Server } from '../core/results/types';
+import { EQVIEW_PARTS } from './partcmpOptions';
 import { unitsOfKey } from '../core/targets';
 import { EQVIEW_MAP, EQVIEW_QUALITY } from './eqview/question';
 import { EQVIEW_CELL } from './eqview/CellCard';
@@ -61,6 +62,7 @@ export const ANALYSES: Record<string, Analysis> = {
   'eqview.quality': EQVIEW_QUALITY, // (7단계 차례 1 걸음 4-2 — the grid's quality colour)
   'eqview.cell': EQVIEW_CELL, // (걸음 6 — a map cell's rolls)
   'eqview.rollmarks': EQVIEW_ROLLMARKS, 'eqview.records': EQVIEW_RECORDS, // (차례 3 걸음 3 — the timeline's marks)
+  'eqview.parts': EQVIEW_PARTS, // (검토 S7-59a — 성분 비교)
   'eqview.control': EQVIEW_CONTROL, 'eqview.changes': EQVIEW_CHANGES, 'eqview.beforeafter': EQVIEW_BEFOREAFTER, 'eqview.levels': EQVIEW_LEVELS, 'eqview.pareto': EQVIEW_PARETO, 'eqview.profiles': EQVIEW_PROFILES, 'eqview.candidates': EQVIEW_CANDIDATES, 'eqview.relation': EQVIEW_RELATION, 'eqview.relation.points': EQVIEW_RELPOINTS, 'eqview.flowmany': EQVIEW_FLOWMANY, // (걸음 5 — the control chart · the timeline's change points)
   // 7단계 차례 7 걸음 4 (R5 — 원인의 한 줄): the cause answer of a target's rolls, read only — a roll · Bar window shows its line
   // (7-나) and never starts the computation itself (its reader asks with { start: 'ask' }); the address is the old one

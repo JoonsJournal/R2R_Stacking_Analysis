@@ -52,6 +52,8 @@ import { BARPROF_COMMANDS } from './barprofCommands';
 import { BARFPALL_COMMANDS } from './barfpallCommands';
 import { EQTIMELINE_COMMANDS } from './eqtimelineCommands';
 import { eqgridCommands } from './eqgridCommands';
+import { PARTCMP_OPTIONS } from './partcmpOptions';
+import { PARTCMP_DETAIL, PartcmpBody } from './partcmpBody';
 import { BAR3D_COMMANDS } from './bar3dCommands';
 import { BarLayerBody } from './barLayerBody';
 import { BARLAYER_OPTIONS } from './barlayerOptions';
@@ -378,6 +380,15 @@ export const KINDS = defineKinds(withEmptyMenus([
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: RELATION_OPTIONS, Body: RelationBody, min: { w: 720, h: 360 },
     done: true, // (차례 6 — 검토 S7-51 §3: 셈 · 길 · 한눈표 켬 · rc4 에 듦; 점 그림 rc5)
+  },
+  // 검토 S7-59a (U-171 · NOTE_1201e §5): 성분 비교 — the FP run chart's 반복 · 흐름 over groups (equipment × model, up to six) and
+  // rolls (up to twenty) on one sheet — a window that lays many on one sheet, so never split; a trial (시험) in rc4.
+  {
+    id: 'partcmp', term: 'baro.kind.partcmp', one: 'baro.kind.partcmp.one', icon: 'a-compare',
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }, { tab: 'tab.roll', group: 'baro.g.flow' }],
+    takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree' },
+    options: PARTCMP_OPTIONS, Body: PartcmpBody, detail: PARTCMP_DETAIL, min: { w: 720, h: 420 },
+    done: true, // (S7-59a — 시험 표식 · 12/2 18:00 에 받히지 않으면 rc5)
   },
   // 7단계 차례 5 걸음 4 (S7_차례5_걸음4_걸음0_넓은레벨 · 검토 S7-54 §3): 원인 흐름 — the wide level's Sankey (counts · the third column
   // when asked · no probability). The data set whole at first.
