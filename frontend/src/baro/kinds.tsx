@@ -373,12 +373,13 @@ export const KINDS = defineKinds([
     done: true, // (차례 6 — 검토 S7-51 §3: 셈 · 길 · 한눈표 켬 · rc4 에 듦; 점 그림 rc5)
   },
   // 7단계 차례 5 걸음 4 (S7_차례5_걸음4_걸음0_넓은레벨 · 검토 S7-54 §3): 원인 흐름 — the wide level's Sankey (counts · the third column
-  // when asked · no probability). The data set whole at first. Not done yet.
+  // when asked · no probability). The data set whole at first.
   {
     id: 'causeflow', term: 'baro.kind.causeflow', one: 'baro.kind.causeflow.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
     options: [], Body: CauseflowBody, min: { w: 720, h: 360 },
+    done: true, // (차례 5 걸음 4 — 검토 S7-56 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
   // whole at first. New (rc8 had none) — not done yet.

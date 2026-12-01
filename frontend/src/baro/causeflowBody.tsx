@@ -50,12 +50,12 @@ export function CauseflowBody({ resolved, win, report }: BodyProps) {
     <div ref={box} className="small" data-testid="causeflow-body" data-done={d.eps_done} data-total={d.eps_total} data-running={running ? 1 : 0} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div className="row" style={{ gap: 10, alignItems: 'center', marginBottom: 4 }}>
         <span data-testid="causeflow-third" style={{ color: col('text-2'), fontWeight: d.eps_done < d.eps_total ? 700 : 400 }}>{thirdWords(d, running)}</span>
-        {d.eps_total > 0 && d.eps_done < d.eps_total && !running && <button type="button" className="btn sm" data-testid="causeflow-go" onClick={start}>{t('baro.causeflow.go', { n: d.eps_total - d.eps_done })}</button>}
+        {d.eps_total > 0 && d.eps_done < d.eps_total && !running && <button type="button" className="core-btn t-body" data-testid="causeflow-go" onClick={start}>{t('baro.causeflow.go', { n: d.eps_total - d.eps_done })}</button>}
       </div>
       <div style={{ color: soft, marginBottom: 4 }}>{t('baro.causeflow.head', { n: d.n_rolls, r: d.n_read })}</div>
       <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 4 }}>
         {d.hidden && <span data-testid="causeflow-hidden" style={{ color: col('text-2') }}>{t('baro.causeflow.hidden', { a: d.hidden.none, b: d.hidden.unread, e: d.hidden.eps })}</span>}
-        {(d.hidden || all) && <button type="button" className="btn sm" data-testid="causeflow-all" onClick={() => setAll((x) => !x)}>{t(all ? 'baro.causeflow.fold' : 'baro.causeflow.show')}</button>}
+        {(d.hidden || all) && <button type="button" className="core-btn t-body" data-testid="causeflow-all" onClick={() => setAll((x) => !x)}>{t(all ? 'baro.causeflow.fold' : 'baro.causeflow.show')}</button>}
       </div>
       {!d.enough ? <div data-testid="causeflow-short" style={{ padding: 14, border: `1px dashed ${soft}` }}><b>{t('baro.causeflow.short', { n: d.n_read })}</b></div>
         : !d.links.length ? <div data-testid="causeflow-nothing" style={{ padding: 14, color: soft }}>{t('baro.causeflow.nothing')}</div>
