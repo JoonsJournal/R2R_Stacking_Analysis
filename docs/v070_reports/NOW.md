@@ -1,3 +1,19 @@
+**다시 켬(20:50) · S7-61 받음 · 밤 시험 시작** — worktree prune(sp4 · r2r_wt_full 없어짐 · 남은 나무 넷: 저장소 · e2ewt · rc4wt · review · r2r_wt_rc8) · 디스크 빈 곳 **31 GiB**(18 → 31) · 스왑 0. 밤 시험 night.sh @ `6c9ec64e`(20:51 시작 · 검사의 백엔드 = rc4 의 8067 — night.sh 에 NIGHT_API 를 더함: 본 나무의 8062 는 rc4 의 셈이 없음). 다음: S7-61 §2 · §3(scratch 사본을 새로 만들어 8068 에서) → field_counts2.py 커밋 → 12/2 낮 ZIP 미리.
+
+**S7-61 §5 — `~/r2r_v070` 의 폴더(du -sh · 쓰는 곳 = tools · watch_review · rc4wt/scripts 에서 찾음)**
+
+| 폴더 | 크기 | 쓰는 곳 | 지워도 되는가 |
+|---|---|---|---|
+| `rc4wt` · `e2ewt` · `wip` · `tools` · `logs`(9.6 MB) · `watch_review.sh` · `review_seen.txt` | 439 MB · 429 MB · 0.6 MB · 0.4 MB | 지금 일 · 밤 시험 · gate_srv | **아니오** |
+| `review` · `review_data` | 390 MB · 2.2 GB | tools/review_srv.sh(검토자의 서버) | 검토자가 정함(review_srv 를 쓰지 않으면 예) |
+| `night_1201` | — | 오늘 밤 시험의 결과 | 아니오(내일 읽음) |
+| `baseline_T1` | 4.2 MB | rc4wt/scripts/old_frame_pix.cjs 의 설명(rc8 과 같았던 기준 사진 — A_DIR 로 줄 때) | 남기기를 권함(작음) |
+| `shots` | 40 MB | tools/lib.mjs · shot.mjs · review_ping.mjs 가 사진을 씀(지우면 다시 만들어짐) | 예 |
+| `baseline_CARDS` · `_CT` · `_CT_native_select_1126` · `_DT` · `_DT_1126` · `_FP4` · `_MX` · `_PM` · `_PM_before_1126_reboot` · `_PM_native_select_1126` · `_T2` | 0.1 ~ 8.4 MB(모두 ≈ 14 MB) | 없음 | 예 |
+| `extra_dry_1129` · `main_sweep_1129` · `night_1128` · `on_1129` · `rc3_night` · `rc4_order0_end` · `rc4_overlap` · `rc4_step25` · `rc4_step25b` · `rc4_sweep_*` 열넷 · `s0a` · `s1probe` · `spike` | 4 KB ~ 6.3 MB(모두 ≈ 13 MB) | 없음(지난 밤 · 검사의 결과 — NOW · 보고서에 수로 옮겨 둠) | 예 |
+
+- 크게 비울 것은 `review_data`(2.2 GB)뿐 — 나머지 옛 폴더를 다 지워도 ≈ 70 MB.
+
 **다시 켜도 됩니다(20:20 · S7-60a)** — 하던 일은 모두 커밋 · 푸시(rc4wt `6c9ec64e` · 저장소 NOW) · 커밋 안 한 것 없음(wip 패치도 필요 없음). 다시 켠 뒤 첫 일: `NOW.md 를 읽고 이어 간다.` → ① git worktree list(지운 나무 정리 · prune) ② 디스크 재기 ③ 밤 시험 night.sh(rc4wt HEAD) ④ S7-61 판정(성분 비교) 기다리며 12/2 ZIP 미리의 순서.
 - **서버**: 내가 띄운 scratch 8068 은 닫음. 그 밖에 떠 있는 것(8048 · 8050 · 8052 · 8056 · 8057 · 8058 vite preview · 8061 · 8062 · 8067 uvicorn)은 닫으려 했으나 자동 승인이 막음 — 맥을 다시 켜면 모두 닫힘.
 - **지금 쓰는 곳**(지우지 말 것): `~/r2r_v070/rc4wt` · `~/r2r_v070/e2ewt` · `~/r2r_v070/wip` · `~/r2r_v070/tools` · `~/r2r_v070/review_data` · `~/r2r_v070/review_seen.txt` · `~/r2r_wt_rc8` · 저장소 `data/datasets` · `backend/.venv` · `frontend/node_modules` · `release/Sherlock_BARo_ANDA_0.7.0-rc3.zip`(12/3 저녁 뒤).
