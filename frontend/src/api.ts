@@ -910,7 +910,7 @@ export const api = {
     get<DatumMap>(`/equipments/${encodeURIComponent(eq)}/datum-map${q({ product: p.product, rolls: p.rolls.join(','), a: p.a, b: p.b })}`),
   chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }, dataset: string | null = null) =>
     get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index, dataset })}`),
-  story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
+  story: (uid: string, index: string, dataset?: string | null) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index, ...(dataset ? { dataset } : {}) })}`), // (S7-56b §1-3: a 2판 window's data set)
   whatIf: (uid: string, drop: string[], dataset: string | null = null) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null, dataset })}`),
   marginCause: (uid: string, layer: number | null, dataset: string | null = null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer, dataset })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all', dataset?: string | null) => // (차례 5: a 2판 window asks in its data set)

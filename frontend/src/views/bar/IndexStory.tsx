@@ -5,7 +5,7 @@ import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { L } from '../../lib/labels';
-import { useUI } from '../../store';
+import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 
 const TITLE: Record<string, () => string> = {
   tilt: () => L('tilt'), bow: () => L('bow'), zigzag: () => L('zigzag'), scale: () => L('scale_profile'), twist: () => L('twist'),
@@ -14,9 +14,10 @@ const TITLE: Record<string, () => string> = {
 const KIND: Record<string, string> = { step: '계단', kink: '꺾임', spike: '튐', overlap: '교집합 변', margin: 'MARGIN 갱신', tilt: '경사 영향', bow: '휨 영향' };
 
 export function IndexStory({ detail }: { detail: BarDetail }) {
-  const index = useUI((s) => s.storyIndex);
-  const set = useUI((s) => s.set);
-  const [r, err, , retry] = useAsync(() => (index ? api.story(detail.uid, index) : Promise.resolve(null)), [detail.uid, index]);
+  const index = useBarUI('storyIndex'); // (S7-56b §1-3 · B4: the window's host in a 2판 window — the old store otherwise)
+  const set = useBarSet();
+  const ds = useBarDataset();
+  const [r, err, , retry] = useAsync(() => (index ? api.story(detail.uid, index, ds) : Promise.resolve(null)), [detail.uid, index, ds]);
   if (!index) return null;
   const go = (layer: number) => { const i = detail.layers.layer_idx.indexOf(layer); if (i >= 0) set({ selectedLayer: i }); };
   return (

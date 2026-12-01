@@ -4,8 +4,14 @@
 // group used (widened under 20 — said). No judgement words (weak · clear) until the user sets k and the percentiles (U-140).
 // Several bars (the window pages them): one table — a row per bar, a column per index (MADs from the usual, coloured), the
 // current bar's row marked, a last row of the median and the range of each column (PRECHECK_6 §2 ②).
-import { useBarMenu } from './barShared';
+import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import { useMemo } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { BarHostContext } from '../lib/barHost';
+import { cumulativeFromPrefix } from '../lib/stats';
+import { IndexCards } from '../views/bar/Panels';
+import { IndexStory } from '../views/bar/IndexStory';
+import './oldParts.css';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
@@ -39,7 +45,7 @@ export function u140Line(n: { clean?: boolean; why?: string | null; k?: number; 
   return n.labels?.length ? t('baro.bi.labels', { w: n.labels.map((l) => `${l.words} ${l.z_mad > 0 ? t('baro.bi.more') : t('baro.bi.less')}`).join(' · '), k, m }) : t('baro.bi.usualRange', { k, m });
 }
 
-export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
+export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, placeOf: (el) => { const tr = el.closest('tr[data-key]'); if (!tr) return null; const td = tr.querySelectorAll('td');
     return { place: 'cell', key: tr.getAttribute('data-key') ?? '', head: (td[0]?.textContent ?? '').trim(), value: (td[1]?.textContent ?? '').trim() }; } }); // (② a row of the bar's table — 이 값 복사) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const g = (opt.cols as string) ?? 'all'; // (걸음 7: the group of columns shown — the window's option)
@@ -54,10 +60,16 @@ export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
   const rAll = useResult(`${win}:all`, qAll, 'sum');
   const all = (rAll.cell?.state === 'ready' ? rAll.cell.data : null) as Norms | null;
   const d = (r.cell?.state === 'ready' ? r.cell.data : null) as Norm | null;
+  // (S7-56b §1-3 · B4: rc8's cards — one bar; the table for several (자동) — the cards read the bar's answer (rc8's detail) and its
+  //  결론 (rc8 IndexStory) through the window's host: the group's storyIndex)
+  const vw = (opt.view as string) ?? 'auto', cards = vw === 'card' || (vw === 'auto' && !many);
+  const { detail } = useBarDetail(cards ? resolved : { ...resolved, units: [] }, `${win}:bar`); // (its own result slot — the window's is the table's question)
+  const { host } = useBarHost(view, cards ? uid : null, cards ? detail : null, win, dataset);
+  const cum = useMemo(() => cumulativeFromPrefix(null, detail?.layers.layer_idx.length ?? 0), [detail]);
   const groupWords = (x: NormIndex) => (x.level === 'model' ? t('baro.bi.levelModel', { n: x.n }) : x.level === 'equip' ? t('baro.bi.levelEquip', { n: x.n, min: d?.min_group ?? 20 }) : x.level === 'all' ? t('baro.bi.levelAll', { n: x.n, min: d?.min_group ?? 20 }) : t('baro.bi.levelNone'));
   return (
     <div className="baro-index-body" data-testid="barindex-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-cols={g} data-n={d?.indices.length ?? undefined} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
-      {many && all && (() => { // (several bars: one table — a row per bar)
+      {many && all && !cards && (() => { // (several bars: one table — a row per bar)
         const keys = (all.bars[0]?.indices.map((x) => x.key) ?? []).filter((k) => inGroup(k, g));
         const head = (all.bars[0]?.indices ?? []).filter((x) => inGroup(x.key, g));
         const zOf = (b: Norm, k: string) => b.indices.find((x) => x.key === k) ?? null;
@@ -95,7 +107,13 @@ export function BarIndexBody({ resolved, win, opt, menu }: BodyProps) {
         <div className="t-body" data-testid="barindex-labels" data-n={d.labels?.length ?? 0} style={{ margin: '4px 0 6px', fontWeight: 600 }}>
           {u140Line(d)}
         </div>)}
-      {d && (
+      {cards && detail && (
+        <div data-testid="barindex-cards" className="baro-old" style={{ maxWidth: 520 }}>
+          <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts use the router's hooks — as the 원인 분석 window) */}
+            <BarHostContext.Provider value={host}><IndexCards detail={detail} cum={cum} head={null} /><IndexStory detail={detail} /></BarHostContext.Provider>
+          </MemoryRouter>
+        </div>)}
+      {d && !cards && (
         <table className="core-table t-body baro-index-table" data-testid="barindex-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr className="t-label">
             <th style={{ textAlign: 'left' }}>{t('baro.bi.index')}</th><th style={{ textAlign: 'right' }}>{t('baro.bi.value')}</th>

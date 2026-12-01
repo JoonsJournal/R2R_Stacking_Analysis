@@ -15,4 +15,8 @@ export const inGroup = (key: string, g: string): boolean => g === 'all' || INDEX
 export const BARINDEX_OPTIONS: OptionDef[] = [
   { key: 'cols', term: 'baro.opt.barindex.cols', scope: 'window', type: 'pick', values: ['all', 'shape', 'jitter'].map((id) => ({ id, term: `baro.opt.barindex.cols.${id}` })),
     initial: 'all', calc: false, onTarget: 'keep', place: { tools: 10, ribbon: true, menu: true } },
+  // 검토 S7-56b §1-3 (FEEDBACK_1201 B4 — rc8 의 '형상 · 핵심 지수'): rc8's cards (an index a card · its one line · pressed: its 결론) ·
+  // the table (now) — 자동: the cards for one bar, the table for several
+  { key: 'view', term: 'baro.opt.barindex.view', scope: 'window', type: 'pick', toolsOne: true, values: ['auto', 'card', 'table'].map((id) => ({ id, term: `baro.opt.barindex.view.${id}` })),
+    initial: 'auto', calc: false, onTarget: 'keep', place: { tools: 5, detail: true, menu: true } },
 ];

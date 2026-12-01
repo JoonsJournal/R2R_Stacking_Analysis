@@ -1121,6 +1121,7 @@ registerTerms({
   'baro.opt.bar3d.axesMode.auto': "자동",
   'baro.opt.bar3d.axesMode.always': "늘 화살표",
   'baro.opt.bar3d.axesMode.off': "끔",
+  'baro.opt.barindex.view': '보기', 'baro.opt.barindex.view.auto': '자동(bar 하나 = 카드)', 'baro.opt.barindex.view.card': '카드', 'baro.opt.barindex.view.table': '표',
   'baro.opt.barindex.cols': "보일 지수",
   'baro.opt.barindex.cols.all': "전부",
   'baro.opt.barindex.cols.shape': "형상",
