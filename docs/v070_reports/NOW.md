@@ -1,3 +1,5 @@
+**V19 답(S7-58b §1-25) — 앱의 결함 아님 · 시험의 결함** — 시험의 `series()` 가 화면의 `/fp-series` 요청을 resource timing 에서 찾는데, Bar 화면이 FP 전체를 묻기 전에 **브라우저가 지니는 250 개를 다 채움**(잼: 250) → 그 항목이 버려져 데이터 세트 없이 물음(422) → `d.cams` 없음. 고침: 이 spec 의 beforeEach 에서 `performance.setResourceTimingBufferSize(5000)`(시험만 · 패치) → rc6_bar_valuefit 6 passed. 같은 꼴을 쓰는 spec 둘(rc6_criteria · rc6_valuefit)은 지금 지남 — 손대지 않음(밤 전체 시험에서 지켜봄).
+
 **S7-58b 받음(일정 · U-169)** — CHECK_rc4 의 '아직' 70 ~ 74 를 rc5 의 번호로 고침(패치). 실험 셋의 첫 결과 `~/r2r_v070/wip/S9a_실험_1201.md`: 창 밖에 놓음 = 알 수 있음 · 놓은 뒤 0 ~ 1 초 window.open 열림 · 6 초 막힘(활성 ~5 초) · 막힘 = null 로 알 수 있음 / 놓은 좌표 · 창 사이 끌어 놓기 = 자동으로 못 잼(손 · 현장).
 - **물음(기본안으로 감)**: §1-24 '현장 수 세는 도구 둘째 판' — 누가? 기본안: 내가 `docs/v070_review/tools/field_counts2.py`(지수마다 벗어남 비율 · 기록 앞뒤 롤 수 · 이름 없이 수만) — 패치 커밋 뒤. 오늘 밤: V19 가르기(§1-25).
 
