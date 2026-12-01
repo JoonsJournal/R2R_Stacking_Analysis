@@ -20,6 +20,8 @@ import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody } from './relationBody';
 import { CauseflowBody } from './causeflowBody';
+import { withEmptyMenus } from './emptyMenu';
+import { KIND_LEVEL } from './levels';
 import { EqlevelsBody } from './eqlevelsBody';
 import { EqparetoBody } from './eqparetoBody';
 import { EQFACTORS_OPTIONS, EqfactorsBody } from './eqfactorsBody';
@@ -79,7 +81,8 @@ import './terms';
 const BAR_OFFER = { cmd: 'baro.go.bar', term: 'baro.pass.bars.short' };
 const BAR_TAKES: Takes = { unit: 'bar', way: 'page', fit: 'none', picks: ['bar'], max: 1, over: 'page', order: 'tree', pageMax: 100 };
 
-export const KINDS = defineKinds([
+// (차례 8 걸음 4: the 7단계 windows — a right click no part took gets the window's empty-place quick menu: baro/emptyMenu)
+export const KINDS = defineKinds(withEmptyMenus([
   {
     id: 'fprun',
     term: 'baro.kind.fprun',
@@ -420,4 +423,4 @@ export const KINDS = defineKinds([
     done: true, // (차례 4 걸음 1 — 검토 S7-46 §2: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'cause', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
-]);
+], Object.keys(KIND_LEVEL)));
