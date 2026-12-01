@@ -206,7 +206,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       await rollToBars(q, { keep: true });
       await q.locator('.core-win:has([data-testid=bar3d-body]) [data-cmd="win.close"]').click(); await q.waitForTimeout(800);
       await fr.locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await q.waitForTimeout(150);
-      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('.core-rbtn[data-cmd="open.fpchart"]');
+      await q.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await q.click('.core-rbtn[data-cmd="open.fpchart"]'); // (S7-58 §4: 홈 keeps four kinds — FP 차트 is on its Bar tab)
       const fcs = q.locator('.core-win', { has: q.locator('[data-testid=fpchart-body]') });
       await fcs.first().locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 });
       const c1 = fcs.nth(0);
@@ -261,10 +261,13 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const row = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await q.waitForTimeout(400);
       await row(4, 0).click(); await q.waitForTimeout(200); await rollToBars(q); /* (걸음 2-4: bars through 넘기기) */
-      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.waitForTimeout(150);
+      // (S7-58 §4: 홈 keeps four kinds — each read on its own tab: FP 연속 차트 on 롤 분석 · FP 차트 on Bar 분석)
       const fc = q.locator('.core-rbtn[data-cmd="open.fpchart"]'), fr = q.locator('.core-rbtn[data-cmd="open.fprun"]');
-      const marks = [await fc.locator('[data-badge]').getAttribute('data-badge').catch(() => null), await fr.locator('[data-badge]').count()];
-      await fc.click(); await q.waitForTimeout(2500);
+      await q.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await q.waitForTimeout(150);
+      const frBadges = await fr.first().locator('[data-badge]').count();
+      await q.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await q.waitForTimeout(150);
+      const marks = [await fc.first().locator('[data-badge]').getAttribute('data-badge').catch(() => null), frBadges];
+      await fc.first().click(); await q.waitForTimeout(2500);
       const where = new URL(q.url());
       const drawn = await q.locator('[data-testid=fpchart-body] [data-testid=fp-chart-x]').count();
       check(`step 15: a build given out — FP 차트 unmarked (${marks[0]}) opens here (${where.pathname} · drawn ${drawn}) · FP 연속 차트 unmarked (${marks[1]})`, marks[0] == null && marks[1] === 0 && where.pathname === '/' && drawn === 1, { marks, url: q.url(), drawn });

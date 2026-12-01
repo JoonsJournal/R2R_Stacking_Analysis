@@ -21,11 +21,11 @@ const BASE = process.argv[2];
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     // (rc8's rows' places — 홈 › 자주 쓰는 도구 · 롤 분석 › 층 흐름; 홈's 창 group lists every kind besides)
     const ones = [];
-    for (const [tab, group] of [['tab.home', '자주 쓰는 도구'], ['tab.roll', '층 흐름']]) {
+    for (const [tab, group] of [['tab.roll', '층 흐름']]) { // (S7-58 §4: 홈's '자주 쓰는 도구' group is gone — 롤 경향 lives on its tab)
       await p.click(`.core-ribbon-tabs [data-tab="${tab}"]`); await p.waitForTimeout(200);
       ones.push((await p.locator('.core-ribbon-panel .core-group', { has: p.locator('.core-group-name', { hasText: group }) }).locator('[data-cmd]').evaluateAll((l) => l.map((e) => [e.getAttribute('data-cmd'), (e.textContent ?? '').trim()]))).filter(([, w]) => w === '롤 경향').map(([c]) => c).join(','));
     }
-    check(`step 4: one 롤 경향 in 홈 › 자주 쓰는 도구 · 롤 분석 › 층 흐름 (${ones.join(' | ')}) — the old-frame rows gone`, ones.every((x) => x === 'open.rolltrend'), ones);
+    check(`step 4: one 롤 경향 in 롤 분석 › 층 흐름 (${ones.join(' | ')}) — the old-frame rows gone`, ones.every((x) => x === 'open.rolltrend'), ones);
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(300); await p.locator('[role=treeitem][aria-level="3"]').first().click();
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]');

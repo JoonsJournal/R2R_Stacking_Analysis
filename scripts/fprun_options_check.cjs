@@ -61,7 +61,7 @@ const BASE = process.argv[2];
       const tools = await wf(0).locator('.core-win-tools > [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
       // (review S7-10 §3: 전체 | 홀 | 짝 — one place, joined: 값 맞춤 back in the row, no ⋯ for the FP run window)
       const segs = await wf(0).locator('.core-win-tools > [data-seg]').evaluateAll((l) => l.map((e) => e.getAttribute('data-seg')));
-      check(`전체 | 홀 | 짝 side by side as one place (${segs.filter((x) => x === 'opt.fprun.parity').length} joined · the choices joined: ${[...new Set(segs)].join(' · ')}) · 값 맞춤 in the row (${tools.includes('fprun.valueFit')})`, segs.filter((x) => x === 'opt.fprun.parity').length === 3 && tools.includes('fprun.valueFit') && !tools.includes('win.toolsMore'), { segs, tools });
+      check(`전체 | 홀 | 짝 side by side as one place (${segs.filter((x) => x === 'opt.fprun.parity').length} joined · the choices joined: ${[...new Set(segs)].join(' · ')}) · 값 맞춤 in the row (${tools.includes('fprun.valueFit')})`, (await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity"]').count()) === 1 && segs.filter((x) => x === 'opt.fprun.parity').length === 0 /* (S7-57b: one button + its list, not three joined) */ && tools.includes('fprun.valueFit') && !tools.includes('win.toolsMore'), { segs, tools });
       check(`'옵션' is in the tool row itself (${tools.length} in the row · '⋯' ${tools.includes('win.toolsMore') ? 'there' : 'not needed'}) — before the '⋯'`,
         tools.includes('fprun.options') && (!tools.includes('win.toolsMore') || tools.indexOf('fprun.options') < tools.indexOf('win.toolsMore')), tools);
     }

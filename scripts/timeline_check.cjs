@@ -142,5 +142,5 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === (SCRATCH ? 9 : 8) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (SCRATCH ? 10 : 9) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

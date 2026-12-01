@@ -48,7 +48,7 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     };
     // E (several models): the roll matrix alone of 롤 분석 · E1 (one model): the roll windows · neither: a Bar window
     if (many) { await rowOf(2, many.equip).click(); await p.waitForTimeout(400);
-      judge(`an equipment of ${many.products.length} models`, await menuOf(rowOf(2, many.equip)), { bars: false, rolls: (r) => r.length === 1 && r[0] === 'open.rollmatrix', pass: [], noPass: ['baro.go.bar', 'baro.go.roll'] }); }
+      judge(`an equipment of ${many.products.length} models`, await menuOf(rowOf(2, many.equip)), { bars: false, rolls: (r) => (many.products.length <= 4 ? r.length >= 5 : r.length === 1 && r[0] === 'open.rollmatrix'), pass: [], noPass: ['baro.go.bar', 'baro.go.roll'] }); } // (U-166: 2 ~ 4 models — the roll windows split, listed · 5 or more — the matrix only)
     if (one) { await rowOf(2, one.equip).click(); await p.waitForTimeout(400);
       judge('an equipment of one model', await menuOf(rowOf(2, one.equip)), { bars: false, rolls: (r) => r.length >= 5, pass: [], noPass: ['baro.go.bar'] }); }
     // EP · R1 · R+ : under the first equipment (the pick let go first — a click inside a picked equipment only moves the current one)
