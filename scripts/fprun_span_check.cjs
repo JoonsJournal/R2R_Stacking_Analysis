@@ -44,6 +44,14 @@ const BASE = process.argv[2];
     await click(0.5);
     const inside = await pt(0), s2 = await span(0);
     check(`a click inside the span: a point there (${inside}) · the span stays (${s2})`, !!inside && s2 === s1, { inside, s2 });
+    { // (S7-65 §2 ①: a shortened note — the tooltip shows its whole words)
+      const n = winOf(0).locator('[data-note=sel][data-short]').first();
+      if (await n.count()) {
+        await n.hover(); await p.waitForTimeout(900);
+        const tipText = ((await p.locator('[role=tooltip], .core-tip').first().innerText().catch(() => '')) ?? '').replace(/\n/g, ' ');
+        check(`the span's note shortened ('선택') — its tooltip says it all ("${tipText.slice(0, 60)}")`, /층 ~ .*층/.test(tipText), { tipText });
+      } else console.log('  (the span note fits — not shortened here)');
+    }
     const o = [await pt(1), await span(1)];
     check(`the group's other window shows both (${o[0]} · ${o[1]})`, o[0] === inside && o[1] === s2, o);
     await click(0.85);

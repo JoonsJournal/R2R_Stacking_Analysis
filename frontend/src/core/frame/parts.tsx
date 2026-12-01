@@ -241,7 +241,7 @@ function SideNotes({ stale, notes, onRecalc, onTight }: { stale?: boolean; notes
       {stale && <span className="t-body core-stale">{t('core.win.stale')} <button type="button" className="core-link t-body" onClick={onRecalc}>{t('core.win.recalc')}</button></span>}
       {drawn.map(({ x, ic }) => ic
         ? <span key={x.id} className={x.short!.text ? 't-tick core-note core-note-short' : 'core-note-icon'} tabIndex={0} aria-label={x.text} data-note={x.id} data-short="1"
-            {...tip({ name: x.short!.name, one: x.short!.one })}>{x.short!.text ?? <Icon name="s-info" size={16} />}</span>
+            {...tip({ name: x.short!.name, one: x.short!.one ?? (x.text !== x.short!.name ? x.text : undefined) })}>{/* (S7-65 §2 ①: shortened — the tooltip says it all) */}{x.short!.text ?? <Icon name="s-info" size={16} />}</span>
         : <span key={x.id} className="t-tick core-note" data-note={x.id}>{x.text}</span>)}
     </span>
   );
