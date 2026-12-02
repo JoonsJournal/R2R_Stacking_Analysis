@@ -53,10 +53,19 @@ def scan_text(rel: str, text: str, groups: dict[str, list[re.Pattern]], allow: l
         for g, pats in groups.items():
             for p in pats:
                 for m in p.finditer(line):
-                    if not _allowed(rel, m.group(0), allow, line[max(0, m.start() - 20):m.end() + 20]):
+                    near = line[max(0, m.start() - 20):m.end() + 20]
+                    if not _allowed(rel, m.group(0), allow, near):
                         s = max(0, m.start() - 30)
-                        out.append(f"{rel}:{no} [{g}] …{line[s:m.end() + 30].strip()}…")
+                        out.append(f"{rel}:{no} [{g}] …{line[s:m.end() + 30].strip()}…" + _moved(rel, m.group(0), allow, near))
     return out
+
+
+def _moved(rel: str, hit: str, allow: list[dict], near: str) -> str:
+    """(검토 S7-79 §1) A hit an allow line would take in another file — the chunk it moved to, said (the line is not widened)."""
+    for a in allow:
+        if hit.lower() == str(a["text"]).lower() and a.get("around") and re.search(a["around"], near) and not fnmatch.fnmatch(rel, a["path"]):
+            return f" — 허락 줄 '{a['path']}' 의 글과 같음: 조각이 '{rel}' 로 옮겼음"
+    return ""
 
 
 def check_zip(zip_path: Path, words: Path = WORDS, home_hints: tuple[str, ...] = ()) -> list[str]:

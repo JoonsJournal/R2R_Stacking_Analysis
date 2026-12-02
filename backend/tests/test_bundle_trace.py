@@ -205,3 +205,13 @@ def test_an_rc_zip_must_carry_install_and_check(tmp_path):
     assert mb.check_bundle(_bundle(tmp_path, "b.zip", no_check), offline=False) == ["docs/CHECK_rc2.md 없음 — rc 의 ZIP 에는 그 판에서 시험할 것"]
     # (a build that is not an rc: no CHECK needed — the install text still is)
     assert mb.check_bundle(_bundle(tmp_path, "d.zip", {"VERSION": "0.7.0-d1124\n", "설치와_실행.txt": "x"}), offline=False) == []
+
+
+def test_moved_chunk_is_said_but_not_allowed():
+    """검토 S7-79 §1: text an allow line takes in another chunk still fails here — and the failure says where it moved."""
+    groups, allow, _ = tc.load(tc.WORDS)
+    line = "x See: https://" + W4 + ".com/react-spring/react-use-measure y"
+    out = tc.scan_text("frontend/dist/assets/Elsewhere-abc.js", line, groups, allow)
+    assert out and all("조각이 'frontend/dist/assets/Elsewhere-abc.js' 로 옮겼음" in o for o in out)
+    other = tc.scan_text("frontend/dist/assets/Elsewhere-abc.js", "a " + W4 + " page", groups, allow)
+    assert other and not any("옮겼음" in o for o in other)  # (the same word without the address: no such note)
