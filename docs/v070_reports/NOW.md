@@ -1,14 +1,14 @@
-## ⚠ 급함(04:18) — rc4 ZIP 이 흔적 검사에서 막힘 · 허락 줄 하나를 여쭘
+## ▶ rc4 냄(06:19) — https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc4
 
-- S7-78 의 차례 1 은 함: rc4 마지막 커밋 **`f5f75b07`**(CHECK_rc4 마무리 — '쓰는 중' 거둠 · 현장 조사 한 줄) · push.
-- 차례 2 에서 막힘: `make_bundle --ref f5f75b07 --version 0.7.0-rc4 --offline`(Python 3.12 — 시스템 python3 는 낡아 못 돎) → **`묶음 검사 실패 — frontend/dist/assets/EventRail-*.js:4262 … github.com/react-spring/react-use-me…`** — 이것 **하나뿐**.
-- 까닭: rc3 에서 받은 허락 줄(`c58898d1` · 검토 S7-28)은 3D 라이브러리(react-use-measure)의 오류 안내 주소가 **`FpAll-*.js` 조각**에 있을 때만. 그 뒤 rc4 의 커밋들로 조각 나눔이 바뀌어 같은 주소가 **`EventRail-*.js`** 로 옮겨 감(12/2 02:30 의 ZIP 미리 `d675649d` 때는 지났음).
-- **여쭐 것(한 줄)** — `config/trace_words.json` 의 allow 에:
-  `{"path": "frontend/dist/assets/EventRail-*.js", "text": "github", "around": "github\\.com/react-spring/", "why": "3D 라이브러리(react-use-measure)의 오류 안내 주소 — rc4 에서 이 조각에 묶임 · 바깥 글 (검토 S7-28 과 같은 꼴)"}`
-  (around 로 그 주소에서만 — rc3 의 줄과 같은 꼴). 받으시면 곧 ZIP · `--check` · 태그 · 묶음 가지 · 미리 보기 릴리스(10 분 안).
-- 아직 안 한 것: 태그 · 묶음 가지 · 릴리스 — **태그는 만들지 않았음**(한 번만이므로). 06:00 은 넘길 수 있음.
+- 미리 보기 릴리스 'Sherlock BARo ANDA 0.7.0-rc4' · 첨부 `Sherlock_BARo_ANDA_0.7.0-rc4.zip` **105,660,315 바이트 · 243 파일** · sha256 `1b718432db44b2be68106e1d4ab99fe375337620ba517376200ea46444f77718` — GitHub 에서 다시 받은 파일도 같음.
+- `--check` OK(흔적 검사 · VERSION `0.7.0-rc4` · 맨 위에 `설치와_실행.txt` · `docs/CHECK_rc4.md` · 자격 파일 0 — `secrets.example.yaml` 은 빈 본).
+- 태그 `v0.7.0-rc4`(annotated · 한 번) → `1a0130cd` · 묶음 가지 `bundle/v0.7.0-rc4` = `1a0130cd` · force 없음. rc4 의 마지막 둘: `f5f75b07` CHECK_rc4 마무리 · `1a0130cd` 허락 줄(S7-79).
+- 릴리스 글 = CHECK_rc4 에서 검토 · 규칙 번호를 뺀 것(흔적 낱말 0) + 받는 법 한 줄.
+- **내 잘못(04:18 의 급함)**: ZIP 을 **본 폴더**에서 만들어 본 폴더의 `config/trace_words.json`(FpAll 줄만)으로 검사함 — rc4 가지에는 12/2 ZIP 미리 때 넣은 넓은 줄(`609482f3` · `*.js` + 그 주소)이 이미 있어 rc4 나무에서 만들었으면 지났음. 그 탓에 두 시간 막힘. 받은 줄(`EventRail-*.js`)로 그 넓은 줄을 **바꿈**(넓히지 않음 — S7-79 §1). 다음부터 rc 의 ZIP 은 그 rc 의 나무에서(Python 3.12 — `backend/.venv/bin/python`).
+- 풀어 띄워 보기는 rc3 와 같이 하지 않음(바퀴가 Windows 의 것) · server_quiet 는 밤 시험에서 지남.
 
 ---
+
 
 ## ▶ 밤 시험 결과 — rc4 `efa19015` (01:30 · S7-77)
 
