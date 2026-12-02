@@ -69,7 +69,7 @@ export function EqTargetPart(p: BodyProps) {
       [t('baro.ed.models'), s.models.map((m) => `${m.name} (${t('baro.ed.rollsN', { n: m.rolls })})`).join(' · ')],
       [t('baro.ed.rolls'), `${s.rolls}`],
       [t('baro.ed.bars'), s.ng ? t('baro.ed.barsNg', { n: s.bars, ng: s.ng }) : `${s.bars}`],
-      [t('baro.ed.period'), s.from ? `${day(s.from)} ~ ${day(s.to)}` : '—'],
+      [t('baro.ed.period'), s.from ? `${day(s.from).slice(0, 5)} ~ ${day(s.to).slice(0, 5)}` : '—'], // (S7-72 §1 ①: dates only — the times wrapped the line)
       ...(grades ? [[t('baro.ed.grades'), grades] as [string, string]] : []),
       [t('baro.ed.records'), recs.length ? recs.slice(-3).reverse().map((r) => `${day(r.at)} ${KIND[r.kind] ?? r.kind}${r.memo ? ` — ${r.memo}` : ''}`).join(' · ') : rr.cell ? t('baro.ed.noRecords') : t('baro.ed.reading')],
     ] : [[t('baro.ed.eq'), one], [t('baro.ed.models'), t('baro.ed.reading')]];

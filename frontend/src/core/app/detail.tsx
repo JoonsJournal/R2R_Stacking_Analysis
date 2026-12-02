@@ -33,7 +33,7 @@ export function DetailArea({ def, W, S, D, source, nameOf, winLine }: { def: App
         .map((x) => ({ text: source?.info(x).label ?? x.id, run: source?.info(x).pick ? () => S.pickAll([x]) : undefined })) : []}
       pinned={!!pin} pin={() => D.setPin(pin ? null : { members: follow, win: followWin })} close={D.close}
       body={{
-        target: <>{follow.length ? <DetailRows rows={def.detailRows?.(follow) ?? follow.slice(0, 20).map((x) => [x.kind, nameOf(x)] as [string, string])} />
+        target: <>{follow.length && !parts.includes('target') /* (S7-72 §1 ①: a kind with its own '대상' says it — the rows were the same twice) */ ? <DetailRows rows={def.detailRows?.(follow) ?? follow.slice(0, 20).map((x) => [x.kind, nameOf(x)] as [string, string])} />
           : !parts.includes('target') && <DetailSay text={t('core.detail.none')} />}{slot('target')}</>,
         picked: parts.includes('picked') ? slot('picked') : follow.length ? (
           <ul className="core-detail-list t-body" data-testid="detail-picked">
