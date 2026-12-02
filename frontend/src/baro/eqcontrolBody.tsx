@@ -7,7 +7,7 @@ import { useResult } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
-import { beforeAfterQuestion, beforeAfterWords, type BeforeAfter, CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
+import { shownLimits, beforeAfterQuestion, beforeAfterWords, type BeforeAfter, CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
 import { niceTicks, timeTicks } from '../views/timeline/rows';
 import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
 
@@ -67,7 +67,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
   const models = [...new Set(c.points.map((p) => p.product))];
   const mcol = (m: string) => col(`series-${(models.indexOf(m) % 8) + 1}`);
   // (S7-75 §2: '모델마다' asked but every model under the server's 8 rolls — the equipment's limits drawn, and said so in the head)
-  const split = c.limits === 'model' && !!c.by_model;
+  const { split, eachFew } = shownLimits(c, models);
   const outRolls = new Set(split ? Object.values(c.by_model!).flatMap((m) => (m.out ?? []).map((i) => m.points[i]?.roll)) : []);
   const out = new Set(split ? c.points.flatMap((p, i) => (outRolls.has(p.roll) ? [i] : [])) : c.out ?? []);
   const changes = c.points.flatMap((p, i) => (i > 0 && c.points[i - 1].product !== p.product ? [p] : []));
@@ -76,11 +76,12 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
   const md = (t: number) => { const d = new Date(t); return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return (
-    <div ref={box} className="baro-eqcontrol" data-testid="eqcontrol-body" data-eq={eq} data-metric={metric} data-n={c.n} data-out={out.size} data-change={split ? '' : c.change?.roll ?? ''} data-limits={c.limits ?? 'eq'} data-models={models.length} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+    <div ref={box} className="baro-eqcontrol" data-testid="eqcontrol-body" data-eq={eq} data-metric={metric} data-n={c.n} data-out={out.size} data-change={split ? '' : c.change?.roll ?? ''} data-limits={eachFew ? 'eq-few' : c.limits ?? 'eq'} data-models={models.length} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       <div className="small" data-testid="eqcontrol-line" style={{ height: 24, padding: '4px 8px', color: col('text-2') }}>
         {split ? t('baro.eqcontrol.lineByModel', { what: words, unit: c.unit, out: out.size }) : t('baro.eqcontrol.line', { what: words, unit: c.unit, base: c.base_n ?? 0, c: num(c.centre ?? 0), s3: num(3 * (c.sigma ?? 0)), out: out.size })}
         {split ? ` · ${t('baro.eqcontrol.byModel', { n: models.length })}` : c.change ? ` · ${t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) })}` : ` · ${t('baro.eqcontrol.nochange')}`}
         {!split && models.length > 1 ? ` · ${t('baro.eqcontrol.mixed', { n: models.length })}` : ''}
+        {eachFew && <span data-testid="eqcontrol-each-few" style={{ color: col('text-1') }}>{` · ${t('baro.eqcontrol.eachFew', { n: 8 })}`}</span>}
         {' '}<span className="muted" data-testid="eqcontrol-help" style={{ cursor: 'help' }} title={t('baro.eqcontrol.help')}>[?]</span>{/* (검토 S7-41a §2-3) */}
       </div>
       {recAt && ( /* (걸음 3: the record's before / after — the words never say '효과 없음'; the caution always) */

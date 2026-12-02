@@ -53,3 +53,11 @@ export function scales(c: Control, w: number, h: number, pad = { l: 48, r: 12, t
   const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
   return { x, y, lo, hi, tmin, tmax, pad };
 }
+
+/** S7-75 §2: which limits a control chart draws — each model's own ('split'), or the equipment's; '모델마다' asked while every
+ *  model is under the server's 8 rolls (each 'few') falls back to the equipment's and says so ('eachFew'). Pure. */
+export function shownLimits(c: { limits?: string; by_model?: Record<string, { few?: boolean }> }, models: string[]): { split: boolean; eachFew: boolean } {
+  const model = c.limits === 'model' && !!c.by_model;
+  const eachFew = model && models.length > 0 && models.every((m) => c.by_model![m]?.few);
+  return { split: model && !eachFew, eachFew };
+}

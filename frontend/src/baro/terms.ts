@@ -658,6 +658,7 @@ registerTerms({
   'baro.eqtimeline.r.marks': '{ph} — 나온 롤 {a} / 볼 수 있던 롤 {b}',
   'baro.eqtimeline.rk.stop': '긴 정지', 'baro.eqtimeline.rk.maintenance': '유지보수', 'baro.eqtimeline.rk.camera': '카메라 조정', 'baro.eqtimeline.rk.consumable': '소모품 교체', 'baro.eqtimeline.rk.other': '기타',
   'baro.causeflow.pickNone': '이 그림에는 아직 누를 것이 없음 — 흐름은 \'결과\' 탭', 'baro.causeflow.r.read': '읽은 롤 {a} / {b}', 'baro.causeflow.r.third': '셋째 열', 'baro.causeflow.r.big': '큰 흐름',
+  'baro.eqcontrol.eachFew': '모델마다: 모델마다 롤이 {n} 개 아래라 설비 전체 한계로 그림',
   'baro.eqrank.pickHint': '설비를 누르면 그 줄의 값', 'baro.eqrank.p.at': '순위(나쁜 쪽부터)', 'baro.eqrank.p.atv': '{a} / {b}', 'baro.eqrank.p.trend': '날짜 추세',
   'baro.eqrank.r.say': '요약', 'baro.eqrank.r.datav': 'bar {b} · 설비 {e} · NG {ng} 별도', 'baro.relation.r.mind': '읽는 법',
   'baro.eqcand.r.cond': '조건', 'baro.eqcand.r.condv': '{cut} 이하 · {ph} · 줄 {a} / {b} · 판정된 설비 {j}',

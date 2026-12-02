@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesQuestion, controlQuestion, EQVIEW_CHANGES, EQVIEW_CONTROL, scales, type Control } from './control';
+import { shownLimits, changesQuestion, controlQuestion, EQVIEW_CHANGES, EQVIEW_CONTROL, scales, type Control } from './control';
 
 // 7단계 차례 3 걸음 5: the control chart's questions and scales.
 describe('control chart', () => {
@@ -33,5 +33,14 @@ describe('beforeAfterWords', () => {
     expect(beforeAfterWords({ ...base, diff: 0.5, ci_lo: -1, ci_hi: 2, p: 0.4 }, n2)).toEqual({ key: 'baro.eqcontrol.ba.cannot', slots: { a: 4, b: 4, d: '+0.50', lo: '-1.00', hi: '2.00', p: '0.400' } });
     expect(beforeAfterWords({ ...base, judged: false, why: 'near', n_before: 2 }, n2).key).toBe('baro.eqcontrol.ba.near');
     expect(beforeAfterWords({ ...base, judged: false, why: 'few', n_after: 1 }, n2).key).toBe('baro.eqcontrol.ba.few');
+  });
+});
+
+describe('shownLimits (S7-75 §2 — 모델마다 with few rolls)', () => {
+  it('model limits with a model of 8 rolls or more: split · all few: the equipment\'s, said · eq: neither', () => {
+    expect(shownLimits({ limits: 'model', by_model: { A: { few: false }, B: { few: true } } }, ['A', 'B'])).toEqual({ split: true, eachFew: false });
+    expect(shownLimits({ limits: 'model', by_model: { A: { few: true }, B: { few: true } } }, ['A', 'B'])).toEqual({ split: false, eachFew: true });
+    expect(shownLimits({ limits: 'eq' }, ['A', 'B'])).toEqual({ split: false, eachFew: false });
+    expect(shownLimits({ limits: 'model' }, ['A'])).toEqual({ split: false, eachFew: false }); // (no by_model — the rc4 server: the equipment's, nothing said)
   });
 });
