@@ -27,7 +27,7 @@ const RECORD_KIND: Record<string, string> = { stop: '긴 정지 (사유)', maint
 const num = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(1) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3));
 const when = (s: string) => s.replace('T', ' ').slice(0, 16);
 
-export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
+export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps) {
   const th = theme();
   const ref = resolved.units[0]?.ref ?? null;
   const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
@@ -45,8 +45,10 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
     const ro = new ResizeObserver(() => setSize({ w: Math.max(320, el.clientWidth), h: Math.max(200, el.clientHeight) }));
     ro.observe(el); return () => ro.disconnect();
   }, [!!c, c?.few]); // (the box is another element once the answer comes)
-  const [picked, setPicked] = useState<string[]>([]);
-  useEffect(() => setPicked([]), [eq]);
+  // (rc5 #3: the points pressed are the window's view — the detail pane's '선택 항목' reads them; another equipment: none)
+  const pv = view.get('eqcontrol.picked') as { eq: string; keys: string[] } | undefined;
+  const picked = pv && pv.eq === eq ? pv.keys : [];
+  const setPicked = (f: (s0: string[]) => string[]) => { if (eq) view.set('eqcontrol.picked', { eq, keys: f(picked) }); };
   // (걸음 3: a record pressed → its before / after over these rolls)
   const [recAt, setRecAt] = useState<string | null>(null);
   useEffect(() => setRecAt(null), [eq]);
@@ -133,4 +135,49 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
       </svg>
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 관리도의 세 탭): the same question as the body (the store answers once). */
+function useControl(p: BodyProps) {
+  const ref = p.resolved.units[0]?.ref ?? null;
+  const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
+  const metric = typeof p.opt.metric === 'string' ? p.opt.metric : 'le_c';
+  const limits = p.opt.limits === 'eq' ? 'eq' : p.opt.limits === 'each' ? 'model' : 'auto';
+  const q = useMemo(() => (root && eq ? controlQuestion(root, p.resolved.key, eq, metric, limits) : null), [root, eq, metric, limits, p.resolved.key]);
+  const r = useResult(p.win, q, 'sum');
+  return { eq, metric, c: (r.cell?.data ?? null) as Control | null };
+}
+const outOf = (c: Control): Set<number> => {
+  if (c.limits === 'model' && c.by_model) { const rolls = new Set(Object.values(c.by_model).flatMap((m) => (m.out ?? []).map((i) => m.points[i]?.roll))); return new Set(c.points.flatMap((x, i) => (rolls.has(x.roll) ? [i] : []))); }
+  return new Set(c.out ?? []);
+};
+/** '선택 항목': the points pressed — each roll's model · time · value (and whether outside). */
+export function EqcontrolPicked(p: BodyProps) {
+  const { eq, metric, c } = useControl(p);
+  const pv = p.view.get('eqcontrol.picked') as { eq: string; keys: string[] } | undefined;
+  if (!eq || !c || c.few) return null;
+  const keys = pv && pv.eq === eq ? pv.keys : [];
+  const out = outOf(c), words = t(`baro.opt.eqcontrol.metric.${metric}`);
+  const rows = c.points.flatMap((x, i) => (keys.includes(`${eq}|${x.product}|${x.roll}`) ? [{ x, bad: out.has(i) }] : []));
+  if (!rows.length) return <div className="t-body muted" data-testid="eqcontrol-picked" data-n={0}>{t('baro.eqcontrol.pickHint')}</div>;
+  return (
+    <table className="t-body" data-testid="eqcontrol-picked" data-n={rows.length} style={{ borderCollapse: 'collapse', width: '100%' }}>
+      <thead><tr><th className="t-label" style={{ textAlign: 'left' }}>{t('baro.eqcontrol.col.roll')}</th><th className="t-label" style={{ textAlign: 'left' }}>{t('baro.eqcontrol.col.when')}</th><th className="t-label" style={{ textAlign: 'right' }}>{words}</th></tr></thead>
+      <tbody>{rows.map(({ x, bad }) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right', fontWeight: bad ? 700 : 400 }}>{num(x.v)} {c.unit}{bad ? ` — ${t('baro.eqcontrol.outside')}` : ''}</td></tr>)}</tbody>
+    </table>);
+}
+/** '결과': the rolls outside the limits · the change point · per model (when split) — what the head line only counts. */
+export function EqcontrolResult(p: BodyProps) {
+  const { eq, metric, c } = useControl(p);
+  if (!eq || !c || c.few) return null;
+  const out = [...outOf(c)].map((i) => c.points[i]).filter(Boolean), words = t(`baro.opt.eqcontrol.metric.${metric}`);
+  const models = c.models ? Object.entries(c.models) : [];
+  return (
+    <div className="t-body" data-testid="eqcontrol-result" data-out={out.length}>
+      <div className="t-label">{t('baro.eqcontrol.res.out', { n: out.length })}</div>
+      {out.length ? <table style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{out.map((x) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right' }}>{num(x.v)} {c.unit}</td></tr>)}</tbody></table> : <div className="muted">{t('baro.eqcontrol.res.none')}</div>}
+      {c.limits !== 'model' && <div style={{ marginTop: 8 }}>{c.change ? t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) }) : t('baro.eqcontrol.nochange')}</div>}
+      {models.length > 1 && <div style={{ marginTop: 8 }} data-testid="eqcontrol-models">{models.map(([m, n]) => { const mc = c.by_model?.[m];
+        return <div key={m}>{m} · {t('baro.ed.rollsN', { n })}{mc && !mc.few && mc.centre != null ? ` · ${words} ${num(mc.centre)} ± ${num(3 * (mc.sigma ?? 0))}` : c.limits === 'model' ? ` · ${t('baro.eqcontrol.res.modelFew')}` : ''}</div>; })}</div>}
+    </div>);
 }

@@ -16,7 +16,7 @@ import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
-import { EQCONTROL_OPTIONS, EqcontrolBody } from './eqcontrolBody';
+import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody } from './relationBody';
@@ -351,7 +351,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqcontrol', term: 'baro.kind.eqcontrol', one: 'baro.kind.eqcontrol.one', icon: 'a-trend',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
-    options: EQCONTROL_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqcontrolBody, min: { w: 420, h: 280 },
+    options: EQCONTROL_OPTIONS, detail: { ...EQ_DETAIL, picked: EqcontrolPicked, result: EqcontrolResult } /* (rc5 #3: the equipment '대상' — one part · its own two) */, Body: EqcontrolBody, min: { w: 420, h: 280 },
     done: true, // (차례 3 걸음 5 — 검토 S7-41 §1: 켬 · rc4 에 듦; no old row — rc8 had no 관리도)
   },
   // 7단계 차례 2 걸음 1 (S7_차례2_걸음0_순위_기여): 설비 순위 — rc8 ②'s equipment effects [순위 | 깔때기] in a window; the data

@@ -632,6 +632,8 @@ registerTerms({
   'baro.opt.eqcontrol.limits': '한계', 'baro.opt.eqcontrol.limits.rule': '자동', 'baro.opt.eqcontrol.limits.eq': '설비 전체', 'baro.opt.eqcontrol.limits.each': '모델마다',
   'baro.eqcontrol.lineByModel': '{what} {unit} · 모델마다 가운데 ± 3σ(모델마다 앞 롤로) · 한계 밖 {out}', 'baro.eqcontrol.byModel': '모델 {n}개 — 한계는 모델마다 (점과 선의 색 = 모델)',
   'baro.eqcontrol.mixed': '모델 {n}개 섞임 — 모델이 바뀐 자리는 세로 표식', 'baro.eqcontrol.modelChange': '여기서 모델이 {m} 로 바뀜',
+  'baro.eqcontrol.pickHint': '점을 누르면 그 롤의 값 — Ctrl 로 여럿', 'baro.eqcontrol.col.roll': '롤 · 모델', 'baro.eqcontrol.col.when': '시작',
+  'baro.eqcontrol.res.out': '한계 밖 롤 {n}', 'baro.eqcontrol.res.none': '없음', 'baro.eqcontrol.res.modelFew': '롤이 적어 한계 판단 못 함',
   'baro.ed.eq': '설비', 'baro.ed.models': '제품 모델', 'baro.ed.rollsN': '롤 {n}', 'baro.ed.rolls': '롤', 'baro.ed.bars': 'bar', 'baro.ed.barsNg': '{n} (NG {ng} 따로)',
   'baro.ed.period': '기간', 'baro.ed.grades': '롤의 최종 등급', 'baro.ed.records': '최근 기록', 'baro.ed.noRecords': '기록 없음', 'baro.ed.reading': '읽는 중',
   'baro.ed.col.eq': '설비', 'baro.ed.col.models': '모델', 'baro.ed.col.rolls': '롤', 'baro.ed.col.bars': 'bar', 'baro.ed.col.period': '기간', 'baro.ed.more': '외 {n}개',
