@@ -53,6 +53,12 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   const noPick = !S.members.length;
   const order = allOf(W.w, W.host);
   // F2 ④: a window bound to its own set beside others of its group — "견줌 i / k" in its head (the frame's order)
+  const bandOf = (id: string): number => { // (rc5 #2: its place among the split windows of its group — 0: not split)
+    const h = W.w.windows[id];
+    if (!h || !h.binding || h.binding.set === 'follow' || W.w.sets[h.binding.set]?.origin.how === 'pin') return 0;
+    const all = order.filter((x) => W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow' && W.w.sets[W.w.windows[x]!.binding!.set]?.origin.how !== 'pin');
+    return all.length > 1 ? all.indexOf(id) + 1 : 0;
+  };
   const sideOf = (id: string): string | null => {
     const h = W.w.windows[id];
     if (!h || !h.binding || h.binding.set === 'follow') return null;
@@ -83,7 +89,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
               { name: (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }, side: kind.takes.mixed === 'refuse' && kind.takes.same?.length ? offerOf?.({ cmd: `side.${kind.id}`, term: r?.state.k === 'mixed' && r.state.groups.length > 4 ? 'core.state.sideFour' : 'core.state.sideOpen' }) ?? null : null });
           return (
-            <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} headDown={headDown}
+            <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} headDown={headDown} band={bandOf(id)}
               onMin={() => P.minimize(id)} onFloat={() => P.float(id)} onTab={() => P.toTab(id)} onHeadMenu={onTabMenu ? (x, y) => onTabMenu(id, x, y) : undefined} name={t(kind.term)} active={W.focused === id} summary={ledBy ? t('core.lead.follows', { name: targetOf(r) }) : sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
               line={r && !empty ? reports[id]?.line ?? undefined : undefined}

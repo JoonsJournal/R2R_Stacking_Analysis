@@ -57,10 +57,12 @@ const keys = (p) => p.evaluate(() => {
     const k3 = await keys(p);
     check(`③ both closed → their sets and the group go (sets ${newSets.filter((x) => k3.sets.includes(x)).length} · group ${newGroups.filter((g) => k3.groups.includes(g)).length}) · the explorer's group stays (${k0.groups.every((g) => k3.groups.includes(g))})`,
       newSets.every((x) => !k3.sets.includes(x)) && newGroups.every((g) => !k3.groups.includes(g)) && k0.groups.every((g) => k3.groups.includes(g)), { k0, k3 });
-    // ⑤ 다른 창 모두 닫기 (the pick is two models — each analysis opens split in two: six windows, the last pair arranged)
+    // ⑤ 다른 창 모두 닫기 (the pick is two models — each analysis opens split in two by the same groups: six windows in rows)
     for (const k of ['rollsum', 'rollstats', 'rolltrend']) { await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().click(); await p.waitForTimeout(600); }
     const all5 = await W.wins(p);
-    await p.locator(`[data-area=tabs] [data-tab-win="${all5[1].id}"]`).click({ button: 'right' }); await p.waitForTimeout(300);
+    { const h = p.locator(`section.core-win[data-win="${all5[1].id}"] .core-win-name`); // (rc5 #2: the same split three times — rows of an arrangement, no tabs: the head's menu)
+      if (await h.count()) await h.click({ button: 'right' }); else await p.locator(`[data-area=tabs] [data-tab-win="${all5[1].id}"]`).click({ button: 'right' }); }
+    await p.waitForTimeout(300);
     await p.locator('[data-testid=quick-menu] [data-cmd="win.closeOthers"]').first().click(); await p.waitForTimeout(500);
     const left = await W.wins(p);
     await p.locator('[data-testid=say-line] button').click(); await p.waitForTimeout(600);
@@ -70,7 +72,7 @@ const keys = (p) => p.evaluate(() => {
     const q = await ctx.newPage(); q.on('pageerror', (e) => errors.push(`(2nd) ${String(e).slice(0, 160)}`));
     await q.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1200);
     const gone = back[0].id;
-    await p.locator(`[data-area=tabs] [data-tab-win="${gone}"] [data-cmd="win.close"]`).click(); await p.waitForTimeout(1500);
+    await p.locator(`[data-area=tabs] [data-tab-win="${gone}"] [data-cmd="win.close"], section.core-win[data-win="${gone}"] [data-cmd="win.close"]`).first().click(); await p.waitForTimeout(1500);
     const inP = (await W.wins(p)).some((x) => x.id === gone);
     await q.reload({ waitUntil: 'networkidle' }); await q.waitForTimeout(1500);
     await p.waitForTimeout(800);

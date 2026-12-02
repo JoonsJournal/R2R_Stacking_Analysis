@@ -20,7 +20,7 @@ export type PlaceOf = {
   /** minimized · out: the state it goes back to */ was?: 'tab' | 'float';
   out?: { by: string; rect?: Rect };
 };
-export type Arr = { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[] };
+export type Arr = { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[]; /** tile: this many columns (rc5 #2 — columns = groups · rows = analyses) */ across?: number };
 
 /** S7-61b: a mixed pick split side by side — four at most. */
 export const SIDE_MAX = 4;
@@ -267,7 +267,7 @@ export function setCuts(w: W, o: { host: string; cols?: number[]; rows?: number[
   if (!a) return [];
   const fit = (xs?: number[]) => (xs?.length ? xs.map((v) => Math.round(Math.min(0.9, Math.max(0.1, Number.isFinite(v) ? v : 0.5)) * 1000) / 1000) : undefined);
   const cols = fit(o.cols), rows = fit(o.rows);
-  const next: Arr = { how: a.how, ...(cols ? { cols } : {}), ...(rows ? { rows } : {}) };
+  const next: Arr = { how: a.how, ...(cols ? { cols } : {}), ...(rows ? { rows } : {}), ...(a.across ? { across: a.across } : {}) };
   return JSON.stringify(next) === JSON.stringify(a) ? [] : [{ key: K.hostArr(o.host), value: next }];
 }
 
@@ -282,10 +282,15 @@ export function openSide(w: W, o: { host: string; kind: string; group: string; s
   const out: Change[] = o.sets.map((s) => ({ key: K.set(s.id), value: s }));
   o.sets.forEach((s, i) => out.push({ key: K.win(o.wins[i]), value: { kind: o.kind, group: o.group, binding: { set: s.id, pick: 'all' }, ...(o.link && Object.keys(o.link).length ? { link: o.link } : {}) } }));
   const before = arrangedOf(w, o.host);
-  for (const id of before) { const { arr: _a, ...rest } = placeOf(w, id)!; void _a; out.push(put(id, { ...rest, at: 'tab' })); }
+  // (rc5 #2 · rc5 #2 걸음 0 §2-2 ② ③: the arrangement holds analyses split by the same groups — rows of n, one per analysis —
+  //  this analysis is one row more: columns = groups · rows = analyses; else the arrangement before goes back to tabs — Q2)
+  const key = (set: TargetSet | undefined) => (set ? set.members.map((m) => `${m.root}|${m.kind}|${m.id}`).join(',') : '');
+  const parts = o.sets.map(key), rowsOf = before.length % n === 0 ? before.length / n : 0;
+  const same = rowsOf > 0 && rowsOf * n + n <= ARR_MAX && before.every((id, i) => key(w.sets[w.windows[id]?.binding?.set ?? '']) === parts[i % n]);
+  if (!same) for (const id of before) { const { arr: _a, ...rest } = placeOf(w, id)!; void _a; out.push(put(id, { ...rest, at: 'tab' })); }
   const top = topOrd(w, o.host);
   o.wins.forEach((id, i) => out.push(put(id, { host: o.host, at: 'float', arr: true, ord: top + 1 + i })));
-  out.push({ key: K.hostArr(o.host), value: { how: 'side' } });
+  out.push({ key: K.hostArr(o.host), value: same ? { how: 'tile', across: n } : { how: 'side' } });
   return out;
 }
 

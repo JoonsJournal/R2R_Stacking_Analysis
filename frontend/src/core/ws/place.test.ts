@@ -170,6 +170,14 @@ describe('arrangement · side by side', () => {
     f.act(ch);
     expect([floatsOf(f.w(), H), arrOf(f.w(), H)]).toEqual([[a], null]);
   });
+  it('rc5 #2: another analysis split by the same groups — one row more: columns = groups · rows = analyses', () => {
+    const f = frame();
+    f.act(openSide(f.w(), { host: H, kind: 'chart', group: 'g1x', sets: [set('A'), set('B')], wins: ['a1', 'b1'] }));
+    f.act(openSide(f.w(), { host: H, kind: 'trend', group: 'g2x', sets: [{ ...set('A'), id: 'A2' }, { ...set('B'), id: 'B2' }], wins: ['a2', 'b2'] }));
+    expect([arrOf(f.w(), H), arrangedOf(f.w(), H)]).toEqual([{ how: 'tile', across: 2 }, ['a1', 'b1', 'a2', 'b2']]);
+    f.act(openSide(f.w(), { host: H, kind: 'heat', group: 'g3x', sets: [set('C'), set('D')], wins: ['c3', 'd3'] })); // (other groups: the rows go back to tabs)
+    expect([arrOf(f.w(), H)?.how, arrangedOf(f.w(), H), tabsOf(f.w(), H)]).toEqual(['side', ['c3', 'd3'], ['a1', 'b1', 'a2', 'b2']]);
+  });
   it('S7-63 Q2: side by side — these windows arranged, the arrangement before goes back to tabs (one act)', () => {
     const f = frame();
     const a = f.open(), b = f.open();

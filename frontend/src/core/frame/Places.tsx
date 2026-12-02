@@ -97,18 +97,18 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
 }
 
 /** The arrangement's cells: side = columns · stack = rows · tile = the nearest square (the last row filled from its left). */
-export function cellsOf(how: 'tile' | 'side' | 'stack', n: number): { cols: number; rows: number } {
+export function cellsOf(how: 'tile' | 'side' | 'stack', n: number, across?: number): { cols: number; rows: number } {
   if (how === 'side') return { cols: n, rows: 1 };
   if (how === 'stack') return { cols: 1, rows: n };
-  const cols = Math.ceil(Math.sqrt(n));
+  const cols = across && across > 0 ? Math.min(across, n) : Math.ceil(Math.sqrt(n));
   return { cols, rows: Math.ceil(n / cols) };
 }
 
 /** The main area: one window (the tab shown) or the arrangement's cells, and the floating windows over it; `over`: the said
  *  line · the empty words. The cuts between the cells drag (one act when let go · a double click: even). */
-export function Main({ arr, n, children, floats, over, onCuts, mainRef }: { arr: { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[] } | null; n: number; children: ReactNode; floats?: ReactNode; over?: ReactNode;
+export function Main({ arr, n, children, floats, over, onCuts, mainRef }: { arr: { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[]; across?: number } | null; n: number; children: ReactNode; floats?: ReactNode; over?: ReactNode;
   onCuts?: (c: { cols?: number[]; rows?: number[] }) => void; mainRef?: React.RefObject<HTMLElement> }) {
-  const c = arr && n ? cellsOf(arr.how, n) : null;
+  const c = arr && n ? cellsOf(arr.how, n, arr.across) : null;
   const [drag, setDrag] = useState<{ cols?: number[]; rows?: number[] } | null>(null);
   const own = useRef<HTMLElement>(null);
   const el = mainRef ?? own;
