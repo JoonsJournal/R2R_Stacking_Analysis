@@ -6,15 +6,20 @@ import type { Results } from './store';
 import type { Cell, Piece, Question } from './types';
 
 export const ResultsContext = createContext<Results | null>(null);
+/** S7-75 §2 (가): a tag the frame puts around what draws beside a window (the detail pane's parts) — added to the window's key,
+ *  so a part never takes the body's watch (the store keeps one per key; the same question is still asked once). */
+export const ResultsScope = createContext('');
 
 export function useResult(win: string, q: Question | null, piece: Piece, o?: { start?: 'auto' | 'ask' }):
   { cell: Cell | null; start: () => void; leave: () => void } {
   const store = useContext(ResultsContext);
+  const tag = useContext(ResultsScope);
+  const w = tag ? `${win}${tag}` : win;
   const [cell, setCell] = useState<Cell | null>(null);
   const key = q ? `${JSON.stringify(q)}|${piece}|${o?.start ?? 'auto'}` : '';
   useEffect(() => {
     if (!store) return;
-    return store.watch(win, q, piece, setCell, o);
-  }, [store, win, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { cell, start: () => store?.start(win), leave: () => { void store?.leave(win); } };
+    return store.watch(w, q, piece, setCell, o);
+  }, [store, w, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { cell, start: () => store?.start(w), leave: () => { void store?.leave(w); } };
 }

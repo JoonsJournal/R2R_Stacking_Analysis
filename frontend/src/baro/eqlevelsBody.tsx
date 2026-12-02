@@ -5,7 +5,6 @@
 // first; the explorer's pick narrows the bars counted.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult, type Question } from '../core/results';
-import { usePartResult } from './partResult';
 import { DetailRows } from '../core/frame';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -62,13 +61,13 @@ export function EqlevelsBody({ resolved, win, view }: BodyProps) {
   );
 }
 
-/** rc5 #3 (S7_설비원인 §1 — 레벨 기여의 세 탭): the same question as the body (its own watch — partResult). */
+/** rc5 #3 (S7_설비원인 §1 — 레벨 기여의 세 탭): the same question as the body (the frame tags the part's key — S7-75 §2). */
 function useLevels(p: BodyProps): Levels | null {
   const root = p.resolved.units[0]?.ref.root ?? '';
   const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
   const eqKey = whole ? '' : p.resolved.units.map((u) => u.ref.id).join(',');
   const q = useMemo(() => (root ? levelsQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : []) : null), [root, p.resolved.key, eqKey]);
-  return (usePartResult(p.win, q, 'sum').cell?.data ?? null) as Levels | null;
+  return (useResult(p.win, q, 'sum').cell?.data ?? null) as Levels | null;
 }
 const biggest = (row: Levels['rows'][number]) => PARTS.reduce((a, b) => (row[b] > row[a] ? b : a), PARTS[0]);
 /** '선택 항목': the pressed index — the four levels' shares · the largest · its bars. */

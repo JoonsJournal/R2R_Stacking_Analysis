@@ -2,6 +2,7 @@
 // and the windows drawn — the tab shown, or the arrangement's cells (a hidden tab's body is taken down — S9a §5) — each
 // of the registered kinds: its head names what it draws (S4-12), its state from the resolve, with nothing chosen the
 // frame says it once in the window in use (UI_06 Q1 · S4-8).
+import { ResultsScope } from '../results';
 import { pickInOwnSet, setOfWindow } from './selection';
 import { stateOf } from './winState';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -154,5 +155,5 @@ function BodyWithParts({ Body, parts, ...p }: BodyProps & { Body: (p: BodyProps)
 function DetailPortals({ parts, p }: { parts: DetailParts; p: BodyProps }) {
   const nodes = { target: useDetailSlot('target'), picked: useDetailSlot('picked'), result: useDetailSlot('result') };
   // (each part a component of its own — its hooks are its own, whether the pane's node is there or not)
-  return <>{(['target', 'picked', 'result'] as const).map((k) => { const Part = parts[k]; return Part && nodes[k] ? <Fragment key={k}>{createPortal(<Part {...p} />, nodes[k]!)}</Fragment> : null; })}</>;
+  return <>{(['target', 'picked', 'result'] as const).map((k) => { const Part = parts[k]; return Part && nodes[k] ? <Fragment key={k}>{createPortal(<ResultsScope.Provider value={`#${k}`}><Part {...p} /></ResultsScope.Provider>, nodes[k]!)}</Fragment> : null; /* (S7-75 §2 (가): the part's own key) */ })}</>;
 }

@@ -11,7 +11,6 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { useResult } from '../core/results';
-import { usePartResult } from './partResult';
 import { DetailRows } from '../core/frame';
 import { baroTree } from './treeRef';
 import { PH_B } from './eqgridOptions';
@@ -128,7 +127,7 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
   );
 }
 
-/** rc5 #3 (S7_설비원인 §1 — 타임라인의 세 탭): the body's own three answers (records · changes · marks — their own watch). */
+/** rc5 #3 (S7_설비원인 §1 — 타임라인의 세 탭): the body's own three answers (records · changes · marks — the body's sub-keys; the frame tags the part's). */
 function useTimeline(p: BodyProps) {
   const root = p.resolved.units[0]?.ref.root ?? '';
   const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
@@ -137,9 +136,9 @@ function useTimeline(p: BodyProps) {
   const mq = useMemo(() => (root && ph ? marksQuestion(root, p.resolved.key, p.fence, eqList, ph) : null), [root, ph, p.resolved.key, p.fence, eqList]);
   const rq = useMemo(() => (root && p.opt.records !== false ? recordsQuestion(root, p.resolved.key, eqList) : null), [root, p.opt.records, p.resolved.key, eqList]);
   const cq = useMemo(() => (root && p.opt.changes !== false ? changesQuestion(root, p.resolved.key, 'le_c', eqList) : null), [root, p.opt.changes, p.resolved.key, eqList]);
-  const marks = (usePartResult(p.win, mq, 'sum').cell?.data ?? null) as RollMarks | null;
-  const recs = (usePartResult(p.win, rq, 'sum').cell?.data ?? null) as EquipRecords | null;
-  const changes = ((usePartResult(p.win, cq, 'sum').cell?.data ?? null) as { changes: Record<string, { t0: string; before: number; after: number }> } | null)?.changes ?? null;
+  const marks = (useResult(`${p.win}:marks`, mq, 'sum').cell?.data ?? null) as RollMarks | null;
+  const recs = (useResult(`${p.win}:records`, rq, 'sum').cell?.data ?? null) as EquipRecords | null;
+  const changes = ((useResult(`${p.win}:changes`, cq, 'sum').cell?.data ?? null) as { changes: Record<string, { t0: string; before: number; after: number }> } | null)?.changes ?? null;
   return { root, ph, marks: ph ? marks : null, recs: p.opt.records !== false ? recs : null, changes: p.opt.changes !== false ? changes : null };
 }
 const at = (s?: string | null) => (s ? s.replace('T', ' ').slice(5, 16) : '–');

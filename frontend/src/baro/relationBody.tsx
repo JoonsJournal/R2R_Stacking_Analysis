@@ -10,7 +10,6 @@ import { RelationPoints } from './relationPoints';
 import { useWindowHandlers } from '../core/app/handlers';
 import { runXlsx } from './exportJob';
 import { useResult, type Question } from '../core/results';
-import { usePartResult } from './partResult';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
@@ -124,7 +123,7 @@ function useRel(p: BodyProps) {
   const eqKey = whole ? '' : [...new Set(p.resolved.units.map((u) => u.ref.id.split('|')[0]))].join(',');
   const y = yOf(p.opt);
   const q = useMemo(() => (root ? relationQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : [], y) : null), [root, p.resolved.key, eqKey, y]);
-  return { d: (usePartResult(p.win, q, 'sum').cell?.data ?? null) as Relation | null, y };
+  return { d: (useResult(p.win, q, 'sum').cell?.data ?? null) as Relation | null, y };
 }
 const viewWords = (v: RelView) => [t(`baro.relation.state.${v.state}`) + (v.dir ? ` · ${t(`baro.relation.dir.${v.dir}`)}` : ''),
   v.rho != null ? `ρ ${fmt(v.rho, 2)}${v.lo != null && v.hi != null && v.state !== 'part' ? ` (${fmt(v.lo, 2)} ~ ${fmt(v.hi, 2)})` : ''}` : '',

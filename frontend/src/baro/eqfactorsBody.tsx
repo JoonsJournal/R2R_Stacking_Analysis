@@ -5,7 +5,6 @@
 // picked is the window's; a right click is the equipment's quick menu.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult, type Question } from '../core/results';
-import { usePartResult } from './partResult';
 import { DetailRows } from '../core/frame';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -78,7 +77,7 @@ function useProfiles(p: BodyProps): Profiles | null {
   const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
   const eqKey = whole ? '' : p.resolved.units.map((u) => u.ref.id).join(',');
   const q = useMemo(() => (root ? profilesQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : []) : null), [root, p.resolved.key, eqKey]);
-  return (usePartResult(p.win, q, 'sum').cell?.data ?? null) as Profiles | null;
+  return (useResult(p.win, q, 'sum').cell?.data ?? null) as Profiles | null;
 }
 const pp = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
 /** '선택 항목': the pressed equipment's factors told apart from the whole (the interval off 0), the largest first · its place. */

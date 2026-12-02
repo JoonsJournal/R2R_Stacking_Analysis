@@ -51,6 +51,16 @@ describe('asking (ARCH_04 6.3)', () => {
     expect([w.state('a'), w.state('b')]).toEqual(['ready', 'ready']);
   });
 
+  it('S7-75 §2 (가): one key, one watch — the later takes it; a tagged key (a part beside the window) keeps both, asked once', async () => {
+    const w = world();
+    w.watch('a', Q('t1'));
+    w.watch('a', Q('t1')); // (the same key again — the body's watch is replaced: what happened before the frame tagged the parts)
+    w.watch('a#picked', Q('t1'));
+    expect(w.fs.calls.ask).toBe(1);
+    w.fs.give({ v: 1 });
+    await flush();
+    expect([w.state('a'), w.state('a#picked')]).toEqual(['ready', 'ready']);
+  });
   it('a hidden window does not ask; shown, it asks', () => {
     const w = world();
     w.watch('a', Q('t1'), { visible: false });

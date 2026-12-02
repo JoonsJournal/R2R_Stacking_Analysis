@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
-import { usePartResult } from './partResult';
 import { DetailRows } from '../core/frame';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
@@ -169,13 +168,13 @@ function GridLegend({ colour, scale, data, split = false }: { colour: Colour; sc
   );
 }
 
-/** rc5 #3 (S7_설비원인 §1 — 현상 지도 B · 설비 × 모델 비교의 세 탭): the body's question (its own watch — partResult). */
+/** rc5 #3 (S7_설비원인 §1 — 현상 지도 B · 설비 × 모델 비교의 세 탭): the body's question (the frame tags the part's key — S7-75 §2). */
 function useGrid(p: BodyProps, initial: string): { d: GridData | null; colour: Colour } {
   const root = p.resolved.units[0]?.ref.root ?? '';
   const colour = useMemo(() => colourOf(p.opt, initial), [p.opt]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, p.resolved.key, p.fence, { kind: 'B', ph: colour.ph })
     : qualityQuestion(root, p.resolved.key, p.fence, colour.metric)), [root, p.resolved.key, p.fence, colour]);
-  return { d: ((usePartResult(p.win, q, 'grid').cell?.data ?? null) as Answer | null)?.map ?? null, colour };
+  return { d: ((useResult(p.win, q, 'grid').cell?.data ?? null) as Answer | null)?.map ?? null, colour };
 }
 const valOf = (c: Colour, v: number | null | undefined) => (c.k === 'q' && c.metric === 'mid' ? num(v) : pct(v));
 const told = (x: Cell | undefined) => !!x && x.state !== 'none' && x.state !== 'pending' && x.state !== 'short' && x.v != null;

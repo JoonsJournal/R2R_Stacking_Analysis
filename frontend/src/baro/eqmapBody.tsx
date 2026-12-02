@@ -8,7 +8,6 @@
 import { useEffect, useMemo } from 'react';
 import { CellSay, DetailRows } from '../core/frame';
 import { useResult, type Question } from '../core/results';
-import { usePartResult } from './partResult';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
@@ -118,7 +117,7 @@ function Legend({ hi }: { hi: number }) {
 function useMap(p: BodyProps): GridData | null {
   const root = p.resolved.units[0]?.ref.root ?? '';
   const q = useMemo<Question | null>(() => (root ? mapQuestion(root, p.resolved.key, p.fence, { kind: 'A' }) : null), [root, p.resolved.key, p.fence]);
-  return ((usePartResult(p.win, q, 'grid').cell?.data ?? null) as Answer | null)?.map ?? null;
+  return ((useResult(p.win, q, 'grid').cell?.data ?? null) as Answer | null)?.map ?? null;
 }
 const phName = (c: string) => t(`baro.eqmap.ph.${c}`);
 /** '선택 항목': the cell pressed — its numbers (the tooltip's) · the rows pressed — each one's phenomena with a share. */

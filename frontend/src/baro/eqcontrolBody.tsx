@@ -4,7 +4,6 @@
 // a click picks it in the window; a right click is the roll's quick menu. One equipment at a time (paged).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult } from '../core/results';
-import { usePartResult } from './partResult';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
@@ -67,6 +66,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
   // (rc5 #2 · S7-67 답 3: the models — a colour each (the points always) · each model's own limits when split)
   const models = [...new Set(c.points.map((p) => p.product))];
   const mcol = (m: string) => col(`series-${(models.indexOf(m) % 8) + 1}`);
+  // (S7-75 §2: '모델마다' asked but every model under the server's 8 rolls — the equipment's limits drawn, and said so in the head)
   const split = c.limits === 'model' && !!c.by_model;
   const outRolls = new Set(split ? Object.values(c.by_model!).flatMap((m) => (m.out ?? []).map((i) => m.points[i]?.roll)) : []);
   const out = new Set(split ? c.points.flatMap((p, i) => (outRolls.has(p.roll) ? [i] : [])) : c.out ?? []);
@@ -145,7 +145,7 @@ function useControl(p: BodyProps) {
   const metric = typeof p.opt.metric === 'string' ? p.opt.metric : 'le_c';
   const limits = p.opt.limits === 'eq' ? 'eq' : p.opt.limits === 'each' ? 'model' : 'auto';
   const q = useMemo(() => (root && eq ? controlQuestion(root, p.resolved.key, eq, metric, limits) : null), [root, eq, metric, limits, p.resolved.key]);
-  const r = usePartResult(p.win, q, 'sum');
+  const r = useResult(p.win, q, 'sum');
   return { eq, metric, c: (r.cell?.data ?? null) as Control | null };
 }
 const outOf = (c: Control): Set<number> => {
