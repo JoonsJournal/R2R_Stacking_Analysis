@@ -1,3 +1,15 @@
+## ⚠ 급함(04:18) — rc4 ZIP 이 흔적 검사에서 막힘 · 허락 줄 하나를 여쭘
+
+- S7-78 의 차례 1 은 함: rc4 마지막 커밋 **`f5f75b07`**(CHECK_rc4 마무리 — '쓰는 중' 거둠 · 현장 조사 한 줄) · push.
+- 차례 2 에서 막힘: `make_bundle --ref f5f75b07 --version 0.7.0-rc4 --offline`(Python 3.12 — 시스템 python3 는 낡아 못 돎) → **`묶음 검사 실패 — frontend/dist/assets/EventRail-*.js:4262 … github.com/react-spring/react-use-me…`** — 이것 **하나뿐**.
+- 까닭: rc3 에서 받은 허락 줄(`c58898d1` · 검토 S7-28)은 3D 라이브러리(react-use-measure)의 오류 안내 주소가 **`FpAll-*.js` 조각**에 있을 때만. 그 뒤 rc4 의 커밋들로 조각 나눔이 바뀌어 같은 주소가 **`EventRail-*.js`** 로 옮겨 감(12/2 02:30 의 ZIP 미리 `d675649d` 때는 지났음).
+- **여쭐 것(한 줄)** — `config/trace_words.json` 의 allow 에:
+  `{"path": "frontend/dist/assets/EventRail-*.js", "text": "github", "around": "github\\.com/react-spring/", "why": "3D 라이브러리(react-use-measure)의 오류 안내 주소 — rc4 에서 이 조각에 묶임 · 바깥 글 (검토 S7-28 과 같은 꼴)"}`
+  (around 로 그 주소에서만 — rc3 의 줄과 같은 꼴). 받으시면 곧 ZIP · `--check` · 태그 · 묶음 가지 · 미리 보기 릴리스(10 분 안).
+- 아직 안 한 것: 태그 · 묶음 가지 · 릴리스 — **태그는 만들지 않았음**(한 번만이므로). 06:00 은 넘길 수 있음.
+
+---
+
 ## ▶ 밤 시험 결과 — rc4 `efa19015` (01:30 · S7-77)
 
 | 것 | 결과 |
