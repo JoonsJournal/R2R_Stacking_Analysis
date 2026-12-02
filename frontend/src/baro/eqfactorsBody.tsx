@@ -5,6 +5,7 @@
 // picked is the window's; a right click is the equipment's quick menu.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult, type Question } from '../core/results';
+import { DetailRows } from '../core/frame';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
@@ -23,7 +24,7 @@ export const EQFACTORS_OPTIONS: OptionDef[] = [
 /** A cell's interval crosses 0 — not told apart from the whole (faded). */
 export const crosses = (c: { ci_lo: number; ci_hi: number }) => c.ci_lo < 0 && c.ci_hi > 0;
 
-export function EqfactorsBody({ resolved, win, opt, tip, menu, lead }: BodyProps) {
+export function EqfactorsBody({ resolved, win, opt, tip, menu, lead, view }: BodyProps) {
   const th = theme();
   const root = resolved.units[0]?.ref.root ?? '';
   const whole = resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
@@ -34,7 +35,9 @@ export function EqfactorsBody({ resolved, win, opt, tip, menu, lead }: BodyProps
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(420, el.clientWidth - 24))); ro.observe(el); return () => ro.disconnect(); }, []);
-  const [picked, setPicked] = useState<string | null>(null);
+  // (rc5 #3: the row pressed is the window's view — the detail pane's '선택 항목' reads it)
+  const picked = (view.get('eqfactors.picked') as string | null | undefined) ?? null;
+  const setPicked = (v: string | null) => view.set('eqfactors.picked', v);
   const col = (n: string) => color(n, th);
   const rows = d ? (opt.order === 'similar' ? d.similar : d.rank) : [];
   // (the colour's full strength at the 95th percentile of |diff| — one far cell would dim all the others; beyond it: full)
@@ -66,4 +69,43 @@ export function EqfactorsBody({ resolved, win, opt, tip, menu, lead }: BodyProps
       </>)}
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 설비 × 요인의 세 탭): the same question as the body (the store answers once). */
+function useProfiles(p: BodyProps): Profiles | null {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
+  const eqKey = whole ? '' : p.resolved.units.map((u) => u.ref.id).join(',');
+  const q = useMemo(() => (root ? profilesQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : []) : null), [root, p.resolved.key, eqKey]);
+  return (useResult(p.win, q, 'sum').cell?.data ?? null) as Profiles | null;
+}
+const pp = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+/** '선택 항목': the pressed equipment's factors told apart from the whole (the interval off 0), the largest first · its place. */
+export function EqfactorsPicked(p: BodyProps) {
+  const d = useProfiles(p);
+  const eq = (p.view.get('eqfactors.picked') as string | null | undefined) ?? null;
+  if (!d) return null;
+  if (!eq || !d.rows.includes(eq)) return <div className="t-body muted" data-testid="eqfactors-picked" data-eq="">{t('baro.eqfactors.pickHint')}</div>;
+  const cs = d.factors.map((f) => ({ f, c: d.cells[`${eq}|${f.factor}`] })).filter((x) => x.c);
+  const apart = cs.filter((x) => !crosses(x.c)).sort((a, b) => Math.abs(b.c.diff_pp) - Math.abs(a.c.diff_pp));
+  const at = d.rank.indexOf(eq);
+  const rows: [string, string][] = [
+    [t('baro.ed.eq'), eq],
+    ...(at >= 0 ? [[t('baro.eqfactors.p.at'), `${at + 1} / ${d.rank.length}`] as [string, string]] : []),
+    [t('baro.eqfactors.p.apart'), `${apart.length} / ${cs.length}`],
+    ...apart.slice(0, 6).map((x) => [x.f.name, `${pp(x.c.diff_pp)} %p (${pp(x.c.ci_lo)} ~ ${pp(x.c.ci_hi)}) · bar ${x.c.n}`] as [string, string]),
+  ];
+  return <div data-testid="eqfactors-picked" data-eq={eq} data-apart={apart.length}><DetailRows rows={rows} /></div>;
+}
+/** '결과': per factor — how many equipment are told apart (worse · better); the rows and factors. */
+export function EqfactorsResult(p: BodyProps) {
+  const d = useProfiles(p);
+  if (!d) return null;
+  const rows: [string, string][] = d.factors.map((f) => {
+    let lo = 0, hi = 0;
+    for (const e of d.rows) { const c = d.cells[`${e}|${f.factor}`]; if (c && !crosses(c)) { if (c.diff_pp < 0) lo += 1; else hi += 1; } }
+    return [f.name, t('baro.eqfactors.r.f', { lo, hi })] as [string, string];
+  });
+  rows.push([t('baro.relation.r.data'), t('baro.eqfactors.r.data', { e: d.rows.length, f: d.factors.length })]);
+  return <div data-testid="eqfactors-result" data-rows={d.rows.length} data-f={d.factors.length}><DetailRows rows={rows} /></div>;
 }

@@ -646,6 +646,8 @@ registerTerms({
   'baro.eqpareto.pickHint': '막대를 누르면 그 요인', 'baro.eqpareto.p.at': '차례(큰 쪽부터)', 'baro.eqpareto.p.factor': '요인', 'baro.eqpareto.p.mean': '평균 손실', 'baro.eqpareto.p.share': '몫',
   'baro.eqpareto.p.cum': '누적', 'baro.eqpareto.p.few': '80 % 안', 'baro.eqpareto.p.in': '듦(먼저 볼 것)', 'baro.eqpareto.p.out': '안 듦',
   'baro.eqpareto.r.few': '80 % 까지 {k} 개', 'baro.eqpareto.r.data': 'bar {n} · 설비 {e} · 요인 {f}',
+  'baro.eqfactors.pickHint': '설비 줄을 누르면 그 설비의 요인', 'baro.eqfactors.p.at': '차례(순위)', 'baro.eqfactors.p.apart': '전체와 다른 요인',
+  'baro.eqfactors.r.f': '다름 — 낮음 {lo} · 높음 {hi}', 'baro.eqfactors.r.data': '설비 {e} · 요인 {f}',
   'baro.eqrank.pickHint': '설비를 누르면 그 줄의 값', 'baro.eqrank.p.at': '순위(나쁜 쪽부터)', 'baro.eqrank.p.atv': '{a} / {b}', 'baro.eqrank.p.trend': '날짜 추세',
   'baro.eqrank.r.say': '요약', 'baro.eqrank.r.datav': 'bar {b} · 설비 {e} · NG {ng} 별도', 'baro.relation.r.mind': '읽는 법',
   'baro.eqcand.r.cond': '조건', 'baro.eqcand.r.condv': '{cut} 이하 · {ph} · 줄 {a} / {b} · 판정된 설비 {j}',

@@ -28,7 +28,7 @@ import { withEmptyMenus } from './emptyMenu';
 import { KIND_LEVEL } from './levels';
 import { EqlevelsBody } from './eqlevelsBody';
 import { EqparetoBody, EqparetoPicked, EqparetoResult } from './eqparetoBody';
-import { EQFACTORS_OPTIONS, EqfactorsBody } from './eqfactorsBody';
+import { EQFACTORS_OPTIONS, EqfactorsBody, EqfactorsPicked, EqfactorsResult } from './eqfactorsBody';
 import { CauseBody } from './causeBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
 import { MarginBody } from './marginBody';
@@ -427,7 +427,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqfactors', term: 'baro.kind.eqfactors', one: 'baro.kind.eqfactors.one', icon: 'a-heat',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQFACTORS_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqfactorsBody, min: { w: 420, h: 300 },
+    options: EQFACTORS_OPTIONS, detail: { ...EQ_DETAIL, picked: EqfactorsPicked, result: EqfactorsResult } /* (rc5 #3: the equipment '대상' · its own two) */, Body: EqfactorsBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-44 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 4 걸음 1 (S7_차례4_걸음0_원인분석): 원인 분석 — rc8's ⑤ in a window, one equipment × model at a time (paged; an
