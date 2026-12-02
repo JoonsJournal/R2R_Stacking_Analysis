@@ -102,6 +102,8 @@ export default function CauseView() {
   }, [fam]);
   useEffect(() => { if (host?.keep && famKey) host.keep.set('fam', famKey); }, [famKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (host?.keep) host.keep.set('tab', tab); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const keptTab = kept('tab'); // (rc5 #3: the window's tool row chooses the tab too — followed while open)
+  useEffect(() => { if (keptTab && keptTab !== tab) setTab(keptTab); }, [keptTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (host?.keep && !stairWant.current) host.keep.set('cand', stair?.id ?? ''); }, [stair]); // eslint-disable-line react-hooks/exhaustive-deps
   // v0.7.0 G2: the ribbon's 원인 분석 buttons are these same places (the verdict, the candidates, the tabs, [보고서 복사])
   const scrollTo = (sel: string) => window.setTimeout(() => showPlace(document.querySelector(sel)), 0);

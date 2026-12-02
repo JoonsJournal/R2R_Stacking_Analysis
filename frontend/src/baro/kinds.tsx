@@ -1,6 +1,9 @@
 // The app's one list of window kinds (ARCH_05 6.1 — fixed, checked at once). Stage 4 step 2 ①: the first kind only;
 // its body — rc8's chart given its rolls · options · view from outside — from 차례 4 걸음 4 (baro/fprunBody).
 import { EQ_DETAIL } from './eqDetailParts';
+
+/** 원인 분석's tabs in a window (views/CauseView — the evidence table first). */
+const CAUSE_TABS = ['evidence', 'fishbone', 'sankey', 'eq_roll', 'position', 'sway', 'camera', 'timeline', 'restart', 'jig', 'similar', 'impact', 'data'];
 import { FprunBody } from './fprunBody';
 import { FpchartBody } from './fpchartBody';
 import { FPRUN_COMMANDS, FPRUN_MAP } from './fprunCommands';
@@ -434,7 +437,12 @@ export const KINDS = defineKinds(withEmptyMenus([
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict', big: true }],
     follows: 'product' /* (rc5 #2: the frame's '지금 묶음' at its equipment × model) */, takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll'], part: 'marks', picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     // (1b: the choices inside the view, kept with the window — on no tool row · menu · detail pane; another target: reset)
-    options: (['fam', 'tab', 'cand'] as const).map((key) => ({ key, term: `baro.opt.causean.${key}`, scope: 'window' as const, initial: '', calc: false, onTarget: 'reset' as const, place: {} })),
+    options: [
+      // (rc5 #3 · S7_설비원인 §1: the tab chosen on the tool row — one button and its list; the family · the candidate stay the view's own)
+      { key: 'tab', term: 'baro.opt.causean.tab', scope: 'window' as const, type: 'pick' as const, toolsOne: true, initial: 'evidence', calc: false, onTarget: 'keep' as const, place: { tools: 5, menu: true },
+        values: CAUSE_TABS.map((id) => ({ id, term: `baro.opt.causean.tab.${id}` })) },
+      ...(['fam', 'cand'] as const).map((key) => ({ key, term: `baro.opt.causean.${key}`, scope: 'window' as const, initial: '', calc: false, onTarget: 'reset' as const, place: {} })),
+    ],
     Body: CauseBody, min: { w: 520, h: 360 },
     done: true, // (차례 4 걸음 1 — 검토 S7-46 §2: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'cause', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },

@@ -634,6 +634,7 @@ registerTerms({
   'baro.eqcontrol.mixed': '모델 {n}개 섞임 — 모델이 바뀐 자리는 세로 표식', 'baro.eqcontrol.modelChange': '여기서 모델이 {m} 로 바뀜',
   'baro.eqcontrol.pickHint': '점을 누르면 그 롤의 값 — Ctrl 로 여럿', 'baro.eqcontrol.col.roll': '롤 · 모델', 'baro.eqcontrol.col.when': '시작',
   'baro.eqcontrol.res.out': '한계 밖 롤 {n}', 'baro.eqcontrol.res.none': '없음', 'baro.eqcontrol.res.modelFew': '롤이 적어 한계 판단 못 함',
+  'baro.opt.causean.tab.evidence': '증거의 표', 'baro.opt.causean.tab.fishbone': '어골도', 'baro.opt.causean.tab.sankey': 'Sankey', 'baro.opt.causean.tab.eq_roll': '설비 대 롤', 'baro.opt.causean.tab.position': '롤 위치', 'baro.opt.causean.tab.sway': '사행', 'baro.opt.causean.tab.camera': '카메라', 'baro.opt.causean.tab.timeline': '설비 시간표', 'baro.opt.causean.tab.restart': '다시 시작', 'baro.opt.causean.tab.jig': '받침', 'baro.opt.causean.tab.similar': '비슷한 사례', 'baro.opt.causean.tab.impact': '먼저 확인할 것', 'baro.opt.causean.tab.data': '자료',
   'baro.ed.eq': '설비', 'baro.ed.models': '제품 모델', 'baro.ed.rollsN': '롤 {n}', 'baro.ed.rolls': '롤', 'baro.ed.bars': 'bar', 'baro.ed.barsNg': '{n} (NG {ng} 따로)',
   'baro.ed.period': '기간', 'baro.ed.grades': '롤의 최종 등급', 'baro.ed.records': '최근 기록', 'baro.ed.noRecords': '기록 없음', 'baro.ed.reading': '읽는 중',
   'baro.ed.col.eq': '설비', 'baro.ed.col.models': '모델', 'baro.ed.col.rolls': '롤', 'baro.ed.col.bars': 'bar', 'baro.ed.col.period': '기간', 'baro.ed.more': '외 {n}개',
