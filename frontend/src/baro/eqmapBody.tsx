@@ -128,7 +128,7 @@ export function EqmapPicked(p: BodyProps) {
   const at = (p.view.get('eqmap.cell') as { row: string; col: string } | null | undefined) ?? null;
   if (!d) return null;
   const rows = sel.filter((r) => d.rows.some((x) => x.id === r));
-  if (!rows.length) return <div className="t-body muted" data-testid="eqmap-picked" data-n={0}>{t('baro.eqmap.pickHint')}</div>;
+  if (!rows.length) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqmap-picked" data-n={0}>{t('baro.eqmap.pickHint')}</div>;
   const out: [string, string][] = [];
   const cell = at && rows.includes(at.row) ? d.cells[`${at.row}|${at.col}`] : undefined;
   if (at && cell) { const [head, ...more] = tipOf(d.rows.find((x) => x.id === at.row)!, { id: at.col }, cell); out.push([t('baro.eqmap.p.cell'), head], ...more.map((m) => ['', m] as [string, string])); }

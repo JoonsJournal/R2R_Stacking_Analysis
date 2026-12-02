@@ -77,7 +77,7 @@ export function EqlevelsPicked(p: BodyProps) {
   const k = (p.view.get('eqlevels.picked') as string | null | undefined) ?? null;
   if (!d) return null;
   const row = k ? d.rows.find((r) => r.index === k) : null;
-  if (!row) return <div className="t-body muted" data-testid="eqlevels-picked" data-index="">{t('baro.eqlevels.pickHint')}</div>;
+  if (!row) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqlevels-picked" data-index="">{t('baro.eqlevels.pickHint')}</div>;
   const rows: [string, string][] = [
     [t('baro.relation.p.y'), t(`baro.eqlevels.idx.${row.index}`)],
     ...PARTS.map((x) => [t(`baro.eqlevels.part.${x}`), `${row[x].toFixed(0)} %`] as [string, string]),

@@ -148,7 +148,7 @@ export function EqrankPicked(p: BodyProps) {
   const eq = (p.view.get('eqrank.picked') as string | null | undefined) ?? null;
   if (!r) return null;
   const x = eq ? r.effects.find((e) => e.equip === eq) : null;
-  if (!x) return <div className="t-body muted" data-testid="eqrank-picked" data-eq="">{t('baro.eqrank.pickHint')}</div>;
+  if (!x) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqrank-picked" data-eq="">{t('baro.eqrank.pickHint')}</div>;
   const f = (v: number | null | undefined, n = 2) => (v == null ? '–' : fmt(v, n));
   const at = [...r.effects].filter((e) => e.effect != null).sort((a, b) => (a.effect ?? 0) - (b.effect ?? 0)).findIndex((e) => e.equip === x.equip);
   const rows: [string, string][] = [

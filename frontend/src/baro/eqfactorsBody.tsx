@@ -86,7 +86,7 @@ export function EqfactorsPicked(p: BodyProps) {
   const d = useProfiles(p);
   const eq = (p.view.get('eqfactors.picked') as string | null | undefined) ?? null;
   if (!d) return null;
-  if (!eq || !d.rows.includes(eq)) return <div className="t-body muted" data-testid="eqfactors-picked" data-eq="">{t('baro.eqfactors.pickHint')}</div>;
+  if (!eq || !d.rows.includes(eq)) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqfactors-picked" data-eq="">{t('baro.eqfactors.pickHint')}</div>;
   const cs = d.factors.map((f) => ({ f, c: d.cells[`${eq}|${f.factor}`] })).filter((x) => x.c);
   const apart = cs.filter((x) => !crosses(x.c)).sort((a, b) => Math.abs(b.c.diff_pp) - Math.abs(a.c.diff_pp));
   const at = d.rank.indexOf(eq);

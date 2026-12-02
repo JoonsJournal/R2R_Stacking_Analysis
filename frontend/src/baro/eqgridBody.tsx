@@ -187,7 +187,7 @@ export function makeGridParts(initial: string) {
     const selR = ((p.view.get(`grid.${initial}.selR`) as string[] | undefined) ?? []).filter((r) => d.rows.some((x) => x.id === r));
     const selC = ((p.view.get(`grid.${initial}.selC`) as string[] | undefined) ?? []).filter((c) => d.cols.some((x) => x.id === c));
     const at = (p.view.get(`grid.${initial}.cell`) as { row: string; col: string } | null | undefined) ?? null;
-    if (!selR.length && !selC.length) return <div className="t-body muted" data-testid="eqgrid-picked" data-n={0}>{t('baro.eqgrid.pickHint')}</div>;
+    if (!selR.length && !selC.length) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqgrid-picked" data-n={0}>{t('baro.eqgrid.pickHint')}</div>;
     const out: [string, string][] = [];
     const cell = at && selR.includes(at.row) ? d.cells[`${at.row}|${at.col}`] : undefined;
     if (at && cell) { const [head, ...more] = gridTip(colour, d.rows.find((x) => x.id === at.row)!, d.cols.find((x) => x.id === at.col) ?? { id: at.col }, cell); out.push([t('baro.eqmap.p.cell'), head], ...more.map((m) => ['', m] as [string, string])); }

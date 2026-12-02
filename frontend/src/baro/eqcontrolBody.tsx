@@ -160,9 +160,9 @@ export function EqcontrolPicked(p: BodyProps) {
   const keys = pv && pv.eq === eq ? pv.keys : [];
   const out = outOf(c), words = t(`baro.opt.eqcontrol.metric.${metric}`);
   const rows = c.points.flatMap((x, i) => (keys.includes(`${eq}|${x.product}|${x.roll}`) ? [{ x, bad: out.has(i) }] : []));
-  if (!rows.length) return <div className="t-body muted" data-testid="eqcontrol-picked" data-n={0}>{t('baro.eqcontrol.pickHint')}</div>;
+  if (!rows.length) return <div className="t-body muted" data-testid="eqcontrol-picked" data-n={0} style={{ padding: '0 12px' }}>{t('baro.eqcontrol.pickHint')}</div>;
   return (
-    <table className="t-body" data-testid="eqcontrol-picked" data-n={rows.length} style={{ borderCollapse: 'collapse', width: '100%' }}>
+    <table className="t-body" data-testid="eqcontrol-picked" data-n={rows.length} style={{ borderCollapse: 'collapse', width: 'calc(100% - 24px)', margin: '0 12px' }}>
       <thead><tr><th className="t-label" style={{ textAlign: 'left' }}>{t('baro.eqcontrol.col.roll')}</th><th className="t-label" style={{ textAlign: 'left' }}>{t('baro.eqcontrol.col.when')}</th><th className="t-label" style={{ textAlign: 'right' }}>{words}</th></tr></thead>
       <tbody>{rows.map(({ x, bad }) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right', fontWeight: bad ? 700 : 400 }}>{num(x.v)} {c.unit}{bad ? ` — ${t('baro.eqcontrol.outside')}` : ''}</td></tr>)}</tbody>
     </table>);
@@ -174,7 +174,7 @@ export function EqcontrolResult(p: BodyProps) {
   const out = [...outOf(c)].map((i) => c.points[i]).filter(Boolean), words = t(`baro.opt.eqcontrol.metric.${metric}`);
   const models = c.models ? Object.entries(c.models) : [];
   return (
-    <div className="t-body" data-testid="eqcontrol-result" data-out={out.length}>
+    <div className="t-body" data-testid="eqcontrol-result" data-out={out.length} style={{ padding: '0 12px' }}>
       <div className="t-label">{t('baro.eqcontrol.res.out', { n: out.length })}</div>
       {out.length ? <table style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{out.map((x) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right' }}>{num(x.v)} {c.unit}</td></tr>)}</tbody></table> : <div className="muted">{t('baro.eqcontrol.res.none')}</div>}
       {c.limits !== 'model' && <div style={{ marginTop: 8 }}>{c.change ? t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) }) : t('baro.eqcontrol.nochange')}</div>}

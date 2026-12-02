@@ -82,7 +82,7 @@ export function EqTargetPart(p: BodyProps) {
 function EqTable({ root, ids, cur, lead }: { root: string; ids: string[]; cur: string | null; lead?: (r: TargetRef | null) => void }) {
   const shown = ids.slice(0, LIST_MAX);
   return (
-    <table className="t-body" data-testid="eq-target-table" style={{ borderCollapse: 'collapse', marginTop: 8, width: '100%' }}>
+    <table className="t-body" data-testid="eq-target-table" style={{ borderCollapse: 'collapse', margin: '8px 12px 0', width: 'calc(100% - 24px)' }}>
       <thead><tr>{['eq', 'models', 'rolls', 'bars', 'period'].map((k) => <th key={k} className="t-label" style={{ textAlign: k === 'eq' || k === 'period' ? 'left' : 'right', padding: '2px 6px' }}>{t(`baro.ed.col.${k}`)}</th>)}</tr></thead>
       <tbody>{shown.map((id) => { const s = eqSum(root, id); return (
         <tr key={id} data-eq={id} aria-current={id === cur || undefined} style={{ cursor: lead ? 'pointer' : undefined, fontWeight: id === cur ? 700 : 400 }} onClick={() => lead?.({ root, kind: 'eq', id })}>

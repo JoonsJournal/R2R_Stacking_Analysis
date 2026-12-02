@@ -50,7 +50,7 @@ export function EqsummaryBody({ resolved, tip, opt }: BodyProps) {
 
 /** rc5 #3 (S7_설비원인 §1 — 설비 요약의 세 탭): rc8's panel has nothing to press — '선택 항목' says so. */
 export function EqsummaryPicked() {
-  return <div className="t-body muted" data-testid="eqsummary-picked">{t('baro.eqsummary.pickNone')}</div>;
+  return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqsummary-picked">{t('baro.eqsummary.pickNone')}</div>;
 }
 /** '결과': rc8's own answer for the equipment in view (/compare/equip — the panel's; the server keeps it): its conclusion ·
  *  class · effect (95 %) · data · date trend. */
@@ -59,7 +59,7 @@ export function EqsummaryResult(p: BodyProps) {
   const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null, cut = p.opt.cut === 'B' ? 'B' : 'C';
   const [r] = useAsync(() => { if (!eq) return Promise.resolve(null); if (root && currentDataset() !== root) setApiDataset(root); return api.compareEquip(eq, cut); }, [root, eq, cut]);
   if (!eq || !r) return null;
-  if (!r.available) return <div className="t-body muted" data-testid="eqsummary-result" data-eq={eq}>{r.note}</div>;
+  if (!r.available) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqsummary-result" data-eq={eq}>{r.note}</div>;
   const e = r.effect, f = (v: number | null | undefined) => (v == null ? '–' : fmt(v, 2));
   const rows: [string, string][] = [
     [t('baro.ed.eq'), eq],

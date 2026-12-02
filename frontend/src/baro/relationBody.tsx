@@ -134,7 +134,7 @@ export function RelationPicked(p: BodyProps) {
   const { d, y } = useRel(p);
   if (!d) return null;
   const x = pickOf(p, y), row = x ? d.rows.find((r) => r.x === x) : null;
-  if (!row) return <div className="t-body muted" data-testid="relation-picked" data-x="">{t('baro.relation.pickHint')}</div>;
+  if (!row) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="relation-picked" data-x="">{t('baro.relation.pickHint')}</div>;
   const rows: [string, string][] = [
     [t('baro.relation.col.x'), d.xs.find((v) => v.key === row.x)?.name ?? row.x],
     [t('baro.relation.p.y'), t(yTerm(y))],

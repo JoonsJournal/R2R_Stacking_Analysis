@@ -160,7 +160,7 @@ export function EqcandPicked(p: BodyProps) {
   const eq = (p.view.get('eqcand.picked') as string | null | undefined) ?? null;
   if (!d) return null;
   const x = eq ? d.rows.find((r) => r.equip === eq) : null;
-  if (!x) return <div className="t-body muted" data-testid="eqcand-picked" data-eq="">{t('baro.eqcand.pickHint')}</div>;
+  if (!x) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqcand-picked" data-eq="">{t('baro.eqcand.pickHint')}</div>;
   const k = x.rank, f = (v: number | null | undefined, n = 2) => (v == null ? '–' : v.toFixed(n));
   const rows: [string, string][] = [
     [t('baro.ed.eq'), x.equip],

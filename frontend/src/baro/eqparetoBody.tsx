@@ -79,7 +79,7 @@ export function EqparetoPicked(p: BodyProps) {
   const k = (p.view.get('eqpareto.picked') as string | null | undefined) ?? null;
   if (!d) return null;
   const i = k ? d.factors.findIndex((x) => x.factor === k) : -1;
-  if (i < 0) return <div className="t-body muted" data-testid="eqpareto-picked" data-factor="">{t('baro.eqpareto.pickHint')}</div>;
+  if (i < 0) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqpareto-picked" data-factor="">{t('baro.eqpareto.pickHint')}</div>;
   const x = d.factors[i], few = vitalFew(d);
   const rows: [string, string][] = [
     [t('baro.eqpareto.p.factor'), x.name], [t('baro.eqpareto.p.at'), `${i + 1} / ${d.factors.length}`],
