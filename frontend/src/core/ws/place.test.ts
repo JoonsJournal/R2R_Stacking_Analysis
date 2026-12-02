@@ -147,6 +147,20 @@ describe('arrangement · side by side', () => {
     f.act(unarrange(f.w(), { host: H }));
     expect([arrOf(f.w(), H), arrangedOf(f.w(), H), tabsOf(f.w(), H)]).toEqual([null, [], [a, b, c, d]]);
   });
+  it('a tab pressed while arranged joins the arrangement — no room: it floats in front', () => {
+    const f = frame();
+    const a = f.open(), b = f.open(), c = f.open();
+    f.act(arrange(f.w(), { host: H, how: 'side', max: 2 }).changes);
+    const left = tabsOf(f.w(), H)[0];
+    f.act(pickTab(f.w(), { host: H, win: left, room: 3 }));
+    expect(arrangedOf(f.w(), H)).toContain(left);
+    f.act(unarrange(f.w(), { host: H }));
+    f.act(arrange(f.w(), { host: H, how: 'side', max: 2 }).changes);
+    const left2 = tabsOf(f.w(), H)[0];
+    f.act(pickTab(f.w(), { host: H, win: left2, room: 2 }));
+    expect([arrangedOf(f.w(), H).length, floatsOf(f.w(), H)]).toEqual([2, [left2]]);
+    void a; void b; void c;
+  });
   it('a window of the arrangement moved by hand leaves it; the last one out ends it', () => {
     const f = frame();
     const a = f.open();

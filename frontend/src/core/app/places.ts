@@ -78,7 +78,11 @@ export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: 
       const c = front(w, { host: W.host, win: to }); if (c.length) W.act(c);
       W.sync.focus(to);
     },
-    pick: (win: string) => { W.act(pickTab(view(W.ws.model), { host: W.host, win })); if (W.focused !== win) W.sync.focus(win); },
+    pick: (win: string) => {
+      const w = view(W.ws.model), main = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('main.core-main') : null, a = arrOf(w, W.host);
+      const room = a && main && kindMin ? roomFor(a.how, { w: main.clientWidth, h: main.clientHeight }, [...arrangedOf(w, W.host), win].map((id) => kindMin(w.windows[id].kind))) : undefined;
+      W.act(pickTab(w, { host: W.host, win, room })); if (W.focused !== win) W.sync.focus(win);
+    },
     close: (win: string) => {
       const w = view(W.ws.model), next = shownTab(w, W.host) === win ? null : W.focused;
       undoable(closeWindows(w, { host: W.host, wins: [win], keep: [GROUP] }), t('core.say.closed'));

@@ -105,8 +105,19 @@ export function front(w: W, o: { host: string; win: string }): Change[] {
   if (p.at === 'float' && !p.arr) return raise(w, o);
   return [];
 }
-/** A tab shown (pressed). */
-export const pickTab = (w: W, o: { host: string; win: string }): Change[] => (placeOf(w, o.win)?.at === 'tab' && shownTab(w, o.host) !== o.win ? [tabIs(o.host, o.win)] : []);
+/** A tab shown (pressed). The frame arranged (its cells cover the main area): the tab joins the arrangement — or, no room
+ *  (`room` cells), floats in front. */
+export function pickTab(w: W, o: { host: string; win: string; room?: number }): Change[] {
+  const p = placeOf(w, o.win);
+  if (p?.at !== 'tab') return [];
+  const arr = arrangedOf(w, o.host);
+  if (arrOf(w, o.host) && arr.length) {
+    const next = nextShown(w, o.host, o.win);
+    if (arr.length < Math.min(ARR_MAX, o.room ?? ARR_MAX)) return [put(o.win, { ...p, at: 'float', arr: true, ord: topOrd(w, o.host) + 1 }), tabIs(o.host, next)];
+    return toFloat(w, { host: o.host, win: o.win });
+  }
+  return shownTab(w, o.host) !== o.win ? [tabIs(o.host, o.win)] : [];
+}
 
 /** The tab to show when `win` leaves the tab row: its right neighbour, else its left one, else none. */
 function nextShown(w: W, host: string, win: string): string | null {

@@ -204,7 +204,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     if (presenting) setPresenting(false); // (⑦ — 발표 보기 is left last)
   };
   // rc5 #2 (S7-67 답 1): the frame's '지금 묶음' on the status line — no notice; a small [되돌리기] (the lead before) · ✕
-  const leadNow = leadOf(W.w, W.host, S.set ?? null);
+  const leadNow = leadOf(W.w, W.host);
   const leadKey = leadNow ? `${keyOf(leadNow.ref)}|${leadNow.win}` : '';
   const leadPrev = useRef<{ key: string; was: Lead | null; now: Lead | null }>({ key: '', was: null, now: null });
   if (leadPrev.current.key !== leadKey) leadPrev.current = { key: leadKey, was: leadPrev.current.now, now: leadNow };
@@ -236,7 +236,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           <Icon name={W.th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
         </button>) }} />
       {E.state.shown && (
-        <ExplorerArea def={def} S={S} roots={R.roots} E={E}
+        <ExplorerArea def={def} S={S} roots={R.roots} E={E} unlead={() => { if (W.w.hosts[W.host]?.lead) W.act([putLead(W.host, null)]); }}
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}

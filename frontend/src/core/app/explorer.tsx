@@ -14,6 +14,8 @@ export function ExplorerArea(p: {
   def: AppDef; S: Selection; roots: RootsState; E: ReturnType<typeof useExplorer>;
   run: { text: string; off?: string; go: () => void };
   onEnter: () => void; onDouble: (r: TargetRef) => void; onMenu: (r: TargetRef, x: number, y: number, opener: HTMLElement | null) => void;
+  /** rc5 #2: a pick here lets the frame's '지금 묶음' go (the explorer's pick is what the windows follow again). */
+  unlead?: () => void;
 }): ReactNode {
   const { def, S, roots } = p;
   const { state: X, view: v } = p.E;
@@ -36,14 +38,14 @@ export function ExplorerArea(p: {
         collapse={() => { if (root) v.put({ open: { ...v.ex.open, [root]: [keyOf(def.tree.rootRef(root))] } }); }}
         close={() => v.put({ shown: false })} />}
       under={<>
-        {def.Slice && root && <def.Slice root={root} fence={S.fence} setFence={S.setFence} where="explorer" pickRoot={() => S.pickAll([def.tree.rootRef(root)])} />}
+        {def.Slice && root && <def.Slice root={root} fence={S.fence} setFence={S.setFence} where="explorer" pickRoot={() => { p.unlead?.(); S.pickAll([def.tree.rootRef(root)]); }} />}
         {v.panel && <FilterPanel close={() => v.setPanel(false)} groups={(def.filters ?? []).map((f) => ({ id: f.id, name: t(f.term), value: v.filters[f.id] ?? '',
           options: f.options.map((o) => ({ id: o.id, text: t(o.term) })), set: (x: string) => v.put({ filters: { ...v.filters, [f.id]: x } }) }))} />}
         <Chips chips={chips} />
       </>}
       foot={<ExplorerFoot left={summary.left} right={summary.right} clear={S.members.length ? S.unpick : undefined} run={p.run} />}
       extra={<WidthGrip width={X.width ?? (window.innerWidth < 1400 ? 220 : 260)} min={220} max={420} set={(w) => v.put({ width: w })} />}>
-      {X.source && <TreePane source={X.source} open={X.openNodes} setOpen={X.setOpen} members={S.members} cur={S.set?.cur ?? null} pick={S.pick} pickAll={S.pickAll}
+      {X.source && <TreePane source={X.source} open={X.openNodes} setOpen={X.setOpen} members={S.members} cur={S.set?.cur ?? null} pick={(r, m) => { p.unlead?.(); S.pick(r, m); }} pickAll={S.pickAll}
         onEnter={p.onEnter} onDouble={p.onDouble} label={def.explorerLabel ? t(def.explorerLabel) : undefined} onMenu={p.onMenu}
         none={v.filter || filtered ? { text: t('core.explorer.none'), action: { text: t('core.explorer.unfilter'), run: unfilter } } : undefined} />}
       {!X.source && roots && 'list' in roots && !roots.list.length && def.emptyRoots && (

@@ -20,7 +20,7 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 import { runHandler } from './handlers';
-import { leadAt, leadOf, putLead } from './lead';
+import { leadAt, leadOf, putLead, within } from './lead';
 
 export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, detailWin = null }: { def: AppDef; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
   /** A tab's own menu (its right click — the window's lines: close · close the others · …). */ onTabMenu?: (win: string, x: number, y: number) => void;
@@ -42,7 +42,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   const drawn = P.arranged.length ? P.arranged : P.shown ? [P.shown] : []; // (the windows whose bodies are up — S9a §5 — and the floating ones)
   const anyWindow = drawn.length + P.floats.length > 0;
   const mainRef = useRef<HTMLElement>(null);
-  const lead = leadOf(W.w, W.host, S.set ?? null);
+  const lead = leadOf(W.w, W.host);
   // S9a §5-2: the windows that draw on a WebGL canvas — at most glMax at once (the window in use always); the least lately
   // used say so with [이 창을 그리기] (pressed: drawn — another rests)
   const used = useRef<string[]>([]);
@@ -72,8 +72,10 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           if (!win || !kind) return <section key={`gone-${id}`} className="core-win core-win-empty" aria-hidden="true" />;
           const own = setOfWindow(S.set, W.w.sets, win.binding); // (F2 ①: a bound window resolves against its own set)
           // (rc5 #2: a following window of a kind that reads a level of the frame's '지금 묶음' — that level, if the lead has it)
-          const ledBy = kind.follows && win.binding?.set === 'follow' && lead && lead.win !== id ? leadAt(def.tree, lead, kind.follows) : null;
-          const set = ledBy && own ? { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null } : own;
+          const at0 = kind.follows && win.binding?.set === 'follow' && lead && lead.win !== id ? leadAt(def.tree, lead, kind.follows) : null;
+          const ledBy = at0 && !(own?.cur && within(def.tree, own.cur, [at0])) ? at0 : null; // (its current one already there or below — as it is)
+          // (in the pick: its current one moves there — paging stays · outside it: the window draws that one)
+          const set = ledBy && own ? (within(def.tree, ledBy, own.members) ? { ...own, cur: ledBy } : { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null }) : own;
           const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined }) : null; // (a fresh workspace has no set yet)
           const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = glRest.has(id) ? { k: 'say', term: 'core.state.glRest', slots: { n: glMax }, tone: 'info', action: { term: 'core.state.glDraw', run: () => W.sync.focus(id) } } : empty
@@ -98,8 +100,8 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                   live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
-                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); if (c) W.act(c); else S.pick(ref, mods); }} menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at)} bound={!!win.binding && win.binding.set !== 'follow'}
-                lead={(ref) => W.act([putLead(W.host, ref ? { ref, win: id, set: S.set?.at ?? 0 } : null)])}
+                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, mods); }} /* (rc5 #2: a press in a window is the frame's '지금 묶음') */ menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at)} bound={!!win.binding && win.binding.set !== 'follow'}
+                lead={(ref) => W.act([putLead(W.host, ref ? { ref, win: id } : null)])}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
                 say={(text) => W.setSay({ text })} />}

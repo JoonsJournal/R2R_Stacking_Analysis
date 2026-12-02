@@ -28,21 +28,21 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const head = (k) => p.locator(`section.core-win[data-kind=${k}] .core-win-target`).first().innerText().catch(() => '');
     const status = () => p.locator('[data-area=status]').innerText().catch(() => '');
     const h0 = { sum: await head('eqsummary'), ctl: await head('eqcontrol'), rank: await head('eqrank') };
-    const rowsR = p.getByTestId('cmp-row'), eqA = await rowsR.nth(0).getAttribute('data-equip'), eqB = await rowsR.nth(1).getAttribute('data-equip');
+    const rowsR = p.getByTestId('cmp-row'), eqA = await rowsR.nth(1).getAttribute('data-equip'), eqB = await rowsR.nth(2).getAttribute('data-equip'); // (not the first — 설비 요약's current one already: nothing to follow)
     const n0 = asked.length;
-    await rowsR.nth(0).dispatchEvent('click'); await p.waitForTimeout(1500);
+    await rowsR.nth(1).dispatchEvent('click'); await p.waitForTimeout(1500);
     const h1 = { sum: await head('eqsummary'), ctl: await head('eqcontrol'), rank: await head('eqrank') }, st1 = await status();
     check(`① 설비 순위 '${eqA}' pressed → 설비 요약 "${h1.sum}" · 관리도 "${h1.ctl}" follow · status "${(st1.match(/지금: [^\n]*/) ?? [''])[0]}" · 설비 순위 keeps "${h1.rank}"`,
       h1.sum.includes('따름') && h1.sum.includes(eqA) && h1.ctl.includes('따름') && h1.ctl.includes(eqA) && st1.includes(`지금: ${eqA}`) && h1.rank === h0.rank, { h0, h1, st1 });
     check(`② never down: asked for rolls or bars after the press: ${asked.length - n0}`, asked.length === n0, { asked: asked.slice(n0) });
-    await rowsR.nth(1).dispatchEvent('click'); await p.waitForTimeout(1200);
+    await rowsR.nth(2).dispatchEvent('click'); await p.waitForTimeout(1200);
     const h2 = await head('eqsummary');
     await p.locator('[data-area=status] [data-cmd="lead.back"]').click(); await p.waitForTimeout(800);
     const h3 = await head('eqsummary');
     await p.locator('[data-area=status] [data-cmd="lead.clear"]').click(); await p.waitForTimeout(800);
     const h4 = await head('eqsummary'), st4 = await status();
     check(`③ '${eqB}' → "${h2}" · [되돌리기] → "${h3}" · ✕ → "${h4}" (the pick again — status without '지금')`, h2.includes(eqB) && h3.includes(eqA) && h4 === h0.sum && !st4.includes('지금:'), { h2, h3, h4, st4 });
-    await rowsR.nth(0).dispatchEvent('click'); await p.waitForTimeout(800);
+    await rowsR.nth(1).dispatchEvent('click'); await p.waitForTimeout(800);
     await rows.nth(3).click(); await p.waitForTimeout(1500); // (a new pick in the explorer)
     const h5 = await head('eqsummary'), st5 = await status();
     check(`④ a new pick in the explorer → the lead let go (설비 요약 "${h5}" · status without '지금': ${!st5.includes('지금:')})`, !h5.includes('따름') && !st5.includes('지금:'), { h5, st5 });
