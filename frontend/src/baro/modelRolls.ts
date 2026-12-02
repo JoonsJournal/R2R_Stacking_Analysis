@@ -21,7 +21,9 @@ export function useModelRolls(resolved: BodyProps['resolved'], _view: BodyProps[
   const period = periodOf(fence);
   const qM = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric: 'final_grade', col_mode: 'bar', ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const rM = useResult(`${win}:m`, qM, 'sum');
-  const m = (rM.cell?.data ?? null) as RollMatrix | null;
+  // (S7-78 §3 · night 12/2 scenario_walk: while the model changes the store shows the previous model's answer, marked `old` —
+  //  its rolls are another model's: a chain asked EQ011's model with EQ018's roll (404). Only this question's answer is read)
+  const m = (rM.cell && !rM.cell.old ? rM.cell.data ?? null : null) as RollMatrix | null;
   const rows = useMemo(() => m?.rows.map((r) => r.roll_id) ?? [], [m]);
   const rolls = useMemo(() => {
     if (!picked.length) return rows.length ? [rows[0]] : []; // (Q4: only the model — the period's first roll, rc8's)

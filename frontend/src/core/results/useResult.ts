@@ -15,11 +15,15 @@ export function useResult(win: string, q: Question | null, piece: Piece, o?: { s
   const store = useContext(ResultsContext);
   const tag = useContext(ResultsScope);
   const w = tag ? `${win}${tag}` : win;
-  const [cell, setCell] = useState<Cell | null>(null);
   const key = q ? `${JSON.stringify(q)}|${piece}|${o?.start ?? 'auto'}` : '';
+  // (the cell with the key it came for — the first draw after the question changes still holds the one before: given as `old`,
+  //  as the store marks it a moment later; S7-78 §3 · night 12/2: a part of the answer before was asked with the next target)
+  const [got, setGot] = useState<{ k: string; cell: Cell } | null>(null);
   useEffect(() => {
     if (!store) return;
-    return store.watch(w, q, piece, setCell, o);
+    const k = `${w}#${key}`;
+    return store.watch(w, q, piece, (c) => setGot({ k, cell: c }), o);
   }, [store, w, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cell = !got ? null : got.k === `${w}#${key}` ? got.cell : got.cell.data !== undefined ? { ...got.cell, old: true } : null;
   return { cell, start: () => store?.start(w), leave: () => { void store?.leave(w); } };
 }
