@@ -11,6 +11,9 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { useResult } from '../core/results';
+import { usePartResult } from './partResult';
+import { DetailRows } from '../core/frame';
+import { baroTree } from './treeRef';
 import { PH_B } from './eqgridOptions';
 import { changesQuestion } from './eqview/control';
 import { type EquipRecords, markIndex, marksQuestion, type RollMarks, recordsQuestion } from './eqview/timelineMarks';
@@ -63,7 +66,10 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
   //  off), the app's pick is not moved (the window keeps its equipment — a roll pick read up to its equipment would narrow it to
   //  one); a right click is the roll's quick menu (the frame's lines for a roll — 거르기 · 롤 분석 ▸ · 넘기기 ▸); a double
   //  click the detail pane. rc8's 선택한 롤 panel is not drawn in a window)
-  const [mine, setMine] = useState<string[]>([]);
+  // (rc5 #3: the rolls picked are the window's view — the detail pane's '선택 항목' reads them)
+  const mine = (view.get('eqtimeline.mine') as string[] | undefined) ?? [];
+  const mineR = useRef(mine); mineR.current = mine;
+  const setMine = (f: (s: string[]) => string[]) => view.set('eqtimeline.mine', f(mineR.current));
   // (rc5 #1 · remount_check R2: a hidden tab's body is taken down — rc8's screen settings (촘촘 · 묶기 · the folded groups) kept
   //  in the window's view, read back when the tab is pressed again)
   const kept = view.get('eqtimeline.screen') as { root?: string; search?: string; folded?: string[] } | undefined;
@@ -75,7 +81,8 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
   useWindowHandlers(win, handlers);
   const pickedKey = mine.join('\n');
   const menuR = useRef(menu); menuR.current = menu;
-  const onPickR = useRef((id: string, mods: { ctrl: boolean; shift: boolean }) => setMine((s) => (mods.ctrl ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : s.length === 1 && s[0] === id ? [] : [id])));
+  const onPickR = useRef<(id: string, mods: { ctrl: boolean; shift: boolean }) => void>(() => {});
+  onPickR.current = (id, mods) => setMine((s) => (mods.ctrl ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : s.length === 1 && s[0] === id ? [] : [id])); // (each draw — the view's setter of now)
   // (걸음 3: the marks' answers — asked for the target's equipment (none: the data set whole) · the fence)
   const eqList = useMemo(() => (eqKey ? eqKey.split(',') : []), [eqKey]);
   const ph = typeof opt.mark === 'string' && opt.mark !== 'nomark' ? opt.mark : null;
@@ -119,4 +126,51 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
       )}
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 타임라인의 세 탭): the body's own three answers (records · changes · marks — their own watch). */
+function useTimeline(p: BodyProps) {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
+  const eqList = useMemo(() => (whole ? [] : p.resolved.units.map((u) => u.ref.id)), [whole, p.resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ph = typeof p.opt.mark === 'string' && p.opt.mark !== 'nomark' ? p.opt.mark : null;
+  const mq = useMemo(() => (root && ph ? marksQuestion(root, p.resolved.key, p.fence, eqList, ph) : null), [root, ph, p.resolved.key, p.fence, eqList]);
+  const rq = useMemo(() => (root && p.opt.records !== false ? recordsQuestion(root, p.resolved.key, eqList) : null), [root, p.opt.records, p.resolved.key, eqList]);
+  const cq = useMemo(() => (root && p.opt.changes !== false ? changesQuestion(root, p.resolved.key, 'le_c', eqList) : null), [root, p.opt.changes, p.resolved.key, eqList]);
+  const marks = (usePartResult(p.win, mq, 'sum').cell?.data ?? null) as RollMarks | null;
+  const recs = (usePartResult(p.win, rq, 'sum').cell?.data ?? null) as EquipRecords | null;
+  const changes = ((usePartResult(p.win, cq, 'sum').cell?.data ?? null) as { changes: Record<string, { t0: string; before: number; after: number }> } | null)?.changes ?? null;
+  return { root, ph, marks: ph ? marks : null, recs: p.opt.records !== false ? recs : null, changes: p.opt.changes !== false ? changes : null };
+}
+const at = (s?: string | null) => (s ? s.replace('T', ' ').slice(5, 16) : '–');
+/** '선택 항목': the rolls picked — each one's equipment · model · time · bars (the explorer's tree) · its mark · its change. */
+export function EqtimelinePicked(p: BodyProps) {
+  const { root, ph, marks, changes } = useTimeline(p);
+  const mine = (p.view.get('eqtimeline.mine') as string[] | undefined) ?? [];
+  if (!mine.length) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqtimeline-picked" data-n={0}>{t('baro.eqtimeline.pickHint')}</div>;
+  const tree = baroTree(), ix = markIndex(marks);
+  const rows: [string, string][] = [];
+  for (const id of mine.slice(0, 12)) {
+    const i = tree?.describe({ root, kind: 'roll', id });
+    const [eq, product, roll] = id.split('|');
+    const st = ph ? ix.state(id) : null, ch = changes?.[id];
+    rows.push([(roll ?? id).split('@')[0], [`${eq ?? ''} · ${product ?? ''}`, i?.start ? at(i.start) : '', i?.count != null ? `bar ${i.count}` : '', i?.mark ?? '',
+      st ? `${t(`baro.eqmap.ph.${ph}`)} ${t(`baro.eqtimeline.st.${st}`)}` : '', ch ? t('baro.eqtimeline.p.change', { a: ch.before.toFixed(2), b: ch.after.toFixed(2) }) : ''].filter(Boolean).join(' · ')]);
+  }
+  if (mine.length > 12) rows.push(['', t('baro.ed.more', { n: mine.length - 12 })]);
+  return <div data-testid="eqtimeline-picked" data-n={mine.length}><DetailRows rows={rows} /></div>;
+}
+/** '결과': the equipment records by kind · the rolls where the control chart's level changed · the phenomenon's marks. */
+export function EqtimelineResult(p: BodyProps) {
+  const { ph, marks, recs, changes } = useTimeline(p);
+  const kinds: Record<string, number> = {};
+  for (const list of Object.values(recs?.records ?? {})) for (const r of list) kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
+  const nRec = Object.values(kinds).reduce((a, b) => a + b, 0), nCh = changes ? Object.keys(changes).length : null;
+  const hit = marks ? marks.rolls.filter((r) => r.state === 'hit').length : null, seen = marks ? marks.rolls.filter((r) => r.state === 'hit' || r.state === 'none').length : null;
+  const rows: [string, string][] = [
+    [t('baro.opt.eqtimeline.records'), recs ? (nRec ? `${nRec} — ${Object.entries(kinds).map(([k, n]) => `${t(`baro.eqtimeline.rk.${k}`)} ${n}`).join(' · ')}` : '0') : t('baro.eqtimeline.r.off')],
+    [t('baro.opt.eqtimeline.changes'), nCh == null ? t('baro.eqtimeline.r.off') : t('baro.eqtimeline.r.changes', { n: nCh })],
+    [t('baro.opt.eqtimeline.mark'), ph && marks ? t('baro.eqtimeline.r.marks', { ph: t(`baro.eqmap.ph.${ph}`), a: hit ?? 0, b: seen ?? 0 }) : t('baro.eqtimeline.r.off')],
+  ];
+  return <div data-testid="eqtimeline-result" data-rec={nRec} data-changes={nCh ?? ''}><DetailRows rows={rows} /></div>;
 }

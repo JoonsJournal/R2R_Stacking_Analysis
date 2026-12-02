@@ -17,7 +17,7 @@ import { PooledBody } from './pooledBody';
 import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
-import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
+import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
@@ -333,7 +333,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqtimeline', term: 'baro.kind.eqtimeline', one: 'baro.kind.eqtimeline.one', icon: 'a-timeline',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQTIMELINE_OPTIONS, commands: EQTIMELINE_COMMANDS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's colours; 걸음 3: the marks laid on it)
+    options: EQTIMELINE_OPTIONS, commands: EQTIMELINE_COMMANDS, detail: { ...EQ_DETAIL, picked: EqtimelinePicked, result: EqtimelineResult } /* (rc5 #3: '대상' · its own two) */, Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's colours; 걸음 3: the marks laid on it)
     min: { w: 640, h: 360 },
     done: true, // (차례 3 걸음 2 — 검토 S7-36 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
