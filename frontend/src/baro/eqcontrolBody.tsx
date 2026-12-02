@@ -149,8 +149,10 @@ function useControl(p: BodyProps) {
   const r = useResult(p.win, q, 'sum');
   return { eq, metric, c: (r.cell?.data ?? null) as Control | null };
 }
+const modelsOf = (c: Control) => [...new Set(c.points.map((p) => p.product))];
+/** The rolls outside — by the limits the body draws (shownLimits: '모델마다' with every model few → the equipment's). */
 const outOf = (c: Control): Set<number> => {
-  if (c.limits === 'model' && c.by_model) { const rolls = new Set(Object.values(c.by_model).flatMap((m) => (m.out ?? []).map((i) => m.points[i]?.roll))); return new Set(c.points.flatMap((x, i) => (rolls.has(x.roll) ? [i] : []))); }
+  if (shownLimits(c, modelsOf(c)).split && c.by_model) { const rolls = new Set(Object.values(c.by_model).flatMap((m) => (m.out ?? []).map((i) => m.points[i]?.roll))); return new Set(c.points.flatMap((x, i) => (rolls.has(x.roll) ? [i] : []))); }
   return new Set(c.out ?? []);
 };
 /** '선택 항목': the points pressed — each roll's model · time · value (and whether outside). */
@@ -178,7 +180,7 @@ export function EqcontrolResult(p: BodyProps) {
     <div className="t-body" data-testid="eqcontrol-result" data-out={out.length} style={{ padding: '0 12px' }}>
       <div className="t-label">{t('baro.eqcontrol.res.out', { n: out.length })}</div>
       {out.length ? <table style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{out.map((x) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right' }}>{num(x.v)} {c.unit}</td></tr>)}</tbody></table> : <div className="muted">{t('baro.eqcontrol.res.none')}</div>}
-      {c.limits !== 'model' && <div style={{ marginTop: 8 }}>{c.change ? t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) }) : t('baro.eqcontrol.nochange')}</div>}
+      {!shownLimits(c, modelsOf(c)).split && <div style={{ marginTop: 8 }}>{c.change ? t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) }) : t('baro.eqcontrol.nochange')}</div>}
       {models.length > 1 && <div style={{ marginTop: 8 }} data-testid="eqcontrol-models">{models.map(([m, n]) => { const mc = c.by_model?.[m];
         return <div key={m}>{m} · {t('baro.ed.rollsN', { n })}{mc && !mc.few && mc.centre != null ? ` · ${words} ${num(mc.centre)} ± ${num(3 * (mc.sigma ?? 0))}` : c.limits === 'model' ? ` · ${t('baro.eqcontrol.res.modelFew')}` : ''}</div>; })}</div>}
     </div>);

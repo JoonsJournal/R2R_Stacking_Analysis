@@ -28,11 +28,13 @@ const BASE = process.argv[2], OUT = process.argv[3];
     console.log('equipment', JSON.stringify(picked));
     if (!picked) throw new Error('no equipment with 8 rolls and two models in the first 60');
     await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(500);
-    // (limits stay '자동': on this data every model of an equipment is under 8 rolls — '모델마다' draws no model lines)
+    // (LIMITS=모델마다 — S7-81 §4: with the rc5 backend on 8067 · otherwise '자동')
+    if (process.env.LIMITS) { await p.locator('section.core-win[data-kind=eqcontrol] [data-cmd="opt.eqcontrol.limits"]').first().click(); await p.waitForTimeout(400);
+      await p.locator('[role=menuitem], [role=menuitemradio], [role=option]').filter({ hasText: process.env.LIMITS }).first().click(); await p.waitForTimeout(2500); }
     console.log('model limit groups', await p.getByTestId('eqcontrol-model-limits').count());
     await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(1500);
     await p.evaluate(() => { for (const x of document.querySelectorAll('[data-testid=say-line]')) x.style.visibility = 'hidden'; }); await p.mouse.move(5, 1000); await p.waitForTimeout(400);
-    await shot(p, { path: `${OUT}/S9d_eqcontrol_models_d1920.png` });
+    await shot(p, { path: `${OUT}/${process.env.LIMITS ? 'S9d_eqcontrol_each_d1920.png' : 'S9d_eqcontrol_models_d1920.png'}` });
   } catch (e) { errors.push(String(e).split('\n')[0]); }
   await b.close(); console.log('page errors', errors.length); errors.forEach((e) => console.log('  ' + e));
   process.exit(errors.length ? 1 : 0);
