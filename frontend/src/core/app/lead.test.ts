@@ -5,7 +5,7 @@ import { makeClock } from '../platform';
 import { makeTree, ref } from '../testkit/process';
 import { K, openWs } from '../ws/model';
 import { view } from '../ws/view';
-import { leadAt, leadOf, putLead, within } from './lead';
+import { leadAt, leadFor, leadOf, putLead, within } from './lead';
 
 
 describe('the frame\'s lead', () => {
@@ -27,6 +27,13 @@ describe('the frame\'s lead', () => {
     expect(leadAt(tree, { ...lead, ref: ref('shelf', 'B') }, 'box')).toBeNull(); // (above the level: the window stays as it is)
     expect(leadAt(tree, { ...lead, ref: ref('order', 'o1') }, 'box')).toBeNull(); // (another tree)
     expect(leadAt(tree, null, 'box')).toBeNull();
+  });
+  it('U-174: below the lead — the app\'s filler (none or null: as now); a ref given is marked rep', () => {
+    const lead = { ref: ref('shelf', 'A'), win: 'w9' };
+    expect(leadFor(tree, lead, 'box')).toBeNull();
+    expect(leadFor(tree, lead, 'box', () => null)).toBeNull();
+    expect(leadFor(tree, lead, 'box', (above, kind) => (above.id === 'A' && kind === 'box' ? ref('box', 'A2') : null))).toEqual({ ref: ref('box', 'A2'), rep: true });
+    expect(leadFor(tree, { ...lead, ref: ref('item', 'A1-x') }, 'box', () => ref('box', 'C1'))).toEqual({ ref: ref('box', 'A1'), rep: false }); // (upward first — the filler only below)
   });
   it('within the pick: a member or below one', () => {
     const tree = makeTree(undefined, { loaded: new Set(['A', 'B', 'C']) });

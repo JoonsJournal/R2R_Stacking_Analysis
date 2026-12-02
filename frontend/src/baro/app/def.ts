@@ -98,6 +98,8 @@ export function baroApp(): AppDef {
     id: 'baro',
     shape: 2, // (rc5 #1: the 작업판 became tabs — shape 1 is copied up once, never touched — S9a §1-4)
     ups: { 1: boardsToTabs },
+    // (U-174 · S7-71a: the representative below the '지금 묶음' — rc6 reckons it; rc5 holds the place, always none)
+    leadFill: { fill: () => null, term: 'baro.lead.rep' },
     title: 'baro.app',
     build: { name: String(import.meta.env.VITE_BUILD_NAME ?? 'dev'), made: Number(import.meta.env.VITE_BUILD_MADE ?? 0), shape: 2 },
     kinds: KINDS,

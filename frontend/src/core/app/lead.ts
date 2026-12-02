@@ -22,6 +22,17 @@ export function leadAt(tree: Pick<TreeView, 'parent'>, lead: Lead | null, kind: 
   for (let i = 0; r && i < 16; i++) { if (r.kind === kind) return r; r = tree.parent(r); }
   return null;
 }
+/** U-174 (S7-71a): the app's filler — a lead above a window's level gives one ref of that level (null: none — the window as it
+ *  is). Synchronous, from values already read: the frame starts no computation. */
+export type LeadFill = (above: TargetRef, kind: string) => TargetRef | null;
+/** What a following window reads of the lead at its level: the ref (filled upward by the tree) · else the app's filler from
+ *  above (`rep` — said on the head) · else none. */
+export function leadFor(tree: Pick<TreeView, 'parent'>, lead: Lead | null, kind: string, fill?: LeadFill): { ref: TargetRef; rep: boolean } | null {
+  const at = leadAt(tree, lead, kind);
+  if (at) return { ref: at, rep: false };
+  const f = lead && fill ? fill(lead.ref, kind) : null;
+  return f ? { ref: f, rep: true } : null;
+}
 export const putLead = (host: string, lead: Lead | null): Change => (lead ? { key: K.hostLead(host), value: lead } : { key: K.hostLead(host), gone: true });
 /** Whether a ref is one of the members or below one (the window's pick holds it — its current one moves; else it narrows). */
 export function within(tree: Pick<TreeView, 'parent'>, ref: TargetRef, members: TargetRef[]): boolean {

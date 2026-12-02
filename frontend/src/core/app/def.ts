@@ -2,6 +2,7 @@
 // storage shape, its window kinds, its tree (for the resolve and the explorer), its roots, and its own commands.
 // Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
 import type { Up } from '../ws/load';
+import type { LeadFill } from './lead';
 import type { ComponentType } from 'react';
 import type { CmdCtx, CommandDef, Off } from '../commands/types';
 import type { HeadPart } from '../frame';
@@ -29,6 +30,9 @@ export type AppDef = {
   ups?: Record<number, Up>;
   /** rc5 #1 (S9a §5-2 · S7-63 Q3): how many windows of a `gl` kind are drawn at once (none: 4). */
   glMax?: number;
+  /** U-174 (S7-71a): fills a following window's level below the frame's '지금 묶음' (lead.ts LeadFill) · `term`: the head's
+   *  words for it (`{name}` — the app's term). None: the window is left as it is. */
+  leadFill?: { fill: LeadFill; term: string };
   /** Term key of the app's name (the title line). */
   title: string;
   build?: Build;

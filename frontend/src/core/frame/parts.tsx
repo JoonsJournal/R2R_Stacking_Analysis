@@ -272,6 +272,8 @@ export function WindowBox(p: {
   /** a right press on the head: the window's own menu (S9a §3-1 — as its tab's) */ onHeadMenu?: (x: number, y: number) => void;
   /** rc5 #2 (rc5 #2 걸음 0 §2-2 ③): a window of a split — its group's place (1 …): a band of that series colour on its head. */
   band?: number;
+  /** U-174: drawn on what the app filled below the frame's '지금 묶음' — marked (data-rep). */
+  rep?: boolean;
   /** 걸음 3-3: the line under the head — the app's parts in their order (none: no line). */ under?: HeadPart[];
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
@@ -281,7 +283,7 @@ export function WindowBox(p: {
   const bodyEl = useRef<HTMLDivElement>(null);
   useScrollKept(p.id, bodyEl);
   return (
-    <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-kind={p.kind} data-at={p.at} data-arr={p.arr ? 1 : undefined} data-band={p.band || undefined} style={p.band ? { ['--win-band' as string]: `var(--series-${((p.band - 1) % 8) + 1})` } : undefined}>
+    <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-kind={p.kind} data-at={p.at} data-arr={p.arr ? 1 : undefined} data-band={p.band || undefined} data-rep={p.rep ? 1 : undefined} style={p.band ? { ['--win-band' as string]: `var(--series-${((p.band - 1) % 8) + 1})` } : undefined}>
       <div className="core-win-head" data-area="win-head" onPointerDown={(e) => { if (p.headDown && e.button === 0 && !(e.target as HTMLElement).closest('button, input, select, a')) p.headDown(e); }}
         onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button, input, select, a')) return; if (p.at === 'float') p.onTab?.(); else p.onFloat?.(); }} style={p.headDown ? { cursor: 'move' } : undefined}
         onContextMenu={(e) => { if (p.onHeadMenu && !(e.target as HTMLElement).closest('button, input, select, a')) { e.preventDefault(); p.onHeadMenu(e.clientX, e.clientY); } }}>

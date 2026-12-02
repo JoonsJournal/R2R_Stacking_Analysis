@@ -20,7 +20,7 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 import { runHandler } from './handlers';
-import { leadAt, leadOf, putLead, within } from './lead';
+import { leadFor, leadOf, putLead, within } from './lead';
 
 export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, detailWin = null }: { def: AppDef; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
   /** A tab's own menu (its right click — the window's lines: close · close the others · …). */ onTabMenu?: (win: string, x: number, y: number) => void;
@@ -78,8 +78,10 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           if (!win || !kind) return <section key={`gone-${id}`} className="core-win core-win-empty" aria-hidden="true" />;
           const own = setOfWindow(S.set, W.w.sets, win.binding); // (F2 ①: a bound window resolves against its own set)
           // (rc5 #2: a following window of a kind that reads a level of the frame's '지금 묶음' — that level, if the lead has it)
-          const at0 = kind.follows && win.binding?.set === 'follow' && lead && lead.win !== id ? leadAt(def.tree, lead, kind.follows) : null;
+          const lf = kind.follows && win.binding?.set === 'follow' && lead && lead.win !== id ? leadFor(def.tree, lead, kind.follows, def.leadFill?.fill) : null; // (U-174: below — the app's one)
+          const at0 = lf?.ref ?? null;
           const ledBy = at0 && !(own?.cur && within(def.tree, own.cur, [at0])) ? at0 : null; // (its current one already there or below — as it is)
+          const rep = !!ledBy && !!lf?.rep;
           // (in the pick: its current one moves there — paging stays · outside it: the window draws that one)
           const set = ledBy && own ? (within(def.tree, ledBy, own.members) ? { ...own, cur: ledBy } : { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null }) : own;
           const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined }) : null; // (a fresh workspace has no set yet)
@@ -89,8 +91,8 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
               { name: (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }, side: kind.takes.mixed === 'refuse' && kind.takes.same?.length ? offerOf?.({ cmd: `side.${kind.id}`, term: r?.state.k === 'mixed' && r.state.groups.length > 4 ? 'core.state.sideFour' : 'core.state.sideOpen' }) ?? null : null });
           return (
-            <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} headDown={headDown} band={bandOf(id)}
-              onMin={() => P.minimize(id)} onFloat={() => P.float(id)} onTab={() => P.toTab(id)} onHeadMenu={onTabMenu ? (x, y) => onTabMenu(id, x, y) : undefined} name={t(kind.term)} active={W.focused === id} summary={ledBy ? t('core.lead.follows', { name: targetOf(r) }) : sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
+            <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} headDown={headDown} band={bandOf(id)} rep={rep}
+              onMin={() => P.minimize(id)} onFloat={() => P.float(id)} onTab={() => P.toTab(id)} onHeadMenu={onTabMenu ? (x, y) => onTabMenu(id, x, y) : undefined} name={t(kind.term)} active={W.focused === id} summary={ledBy ? (rep && def.leadFill ? t(def.leadFill.term, { name: targetOf(r) }) : t('core.lead.follows', { name: targetOf(r) })) : sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
               line={r && !empty ? reports[id]?.line ?? undefined : undefined}
               lineClear={r && !empty && reports[id]?.lineClear ? { tip: t(reports[id]!.lineClear!.term), run: () => { runHandler(id, reports[id]!.lineClear!.cmd); } } : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
