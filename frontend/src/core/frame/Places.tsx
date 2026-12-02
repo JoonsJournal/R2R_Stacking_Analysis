@@ -183,8 +183,16 @@ export function FloatBox({ id, rect, z, min, main, onRect, onRaise, children }: 
       return { x, y, w, h };
     };
     let moved = false;
-    const move = (ev: PointerEvent) => { if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return; moved = true; setLive(at(ev)); };
-    const up = (ev: PointerEvent) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setLive(null); if (moved) onRect(keep(at(ev))); };
+    // (S9a §3-1 · §8-6 반쪽 맞춤: the head let go at the main area's left · right edge — that half)
+    const half = (ev: PointerEvent): Rect | null => {
+      if (how !== 'move') return null;
+      const m = main.current?.getBoundingClientRect(); if (!m) return null;
+      if (ev.clientX <= m.left + 12) return { x: 0, y: 0, w: Math.round(box.w / 2), h: box.h };
+      if (ev.clientX >= m.right - 12) return { x: Math.round(box.w / 2), y: 0, w: box.w - Math.round(box.w / 2), h: box.h };
+      return null;
+    };
+    const move = (ev: PointerEvent) => { if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return; moved = true; setLive(half(ev) ?? at(ev)); };
+    const up = (ev: PointerEvent) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setLive(null); if (moved) onRect(keep(half(ev) ?? at(ev))); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
   return (

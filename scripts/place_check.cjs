@@ -47,13 +47,22 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const r2 = await fb.boundingBox();
     check(`  moved by its head (${Math.round(r1.x - r0.x)}, ${Math.round(r1.y - r0.y)}) · sized by its corner (${Math.round(r2.width - r1.width)}, ${Math.round(r2.height - r1.height)})`,
       Math.abs(r1.x - r0.x - 100) < 3 && Math.abs(r1.y - r0.y - 60) < 3 && Math.abs(r2.width - r1.width + 120) < 3 && Math.abs(r2.height - r1.height + 80) < 3, { r0, r1, r2 });
+    // ④b 반쪽 맞춤 (S9a §8-6): the head let go at the main area's right edge — the right half
+    const mb = await p.locator('main.core-main').boundingBox(), hh = await p.locator(`[data-float-win="${a}"] .core-win-name`).boundingBox();
+    await p.mouse.move(hh.x + 4, hh.y + 6); await p.mouse.down(); await p.mouse.move(mb.x + mb.width - 4, hh.y + 40, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(400);
+    const hf = await fb.boundingBox();
+    check(`④b 반쪽 맞춤: let go at the right edge → the right half (${Math.round(hf.x - mb.x)} · ${Math.round(hf.width)} of ${Math.round(mb.width)} px)`, Math.abs(hf.x - (mb.x + mb.width / 2)) < 4 && Math.abs(hf.width - mb.width / 2) < 4, { hf, mb });
+    // (back to a small box for the rest)
+    const hh2 = await p.locator(`[data-float-win="${a}"] .core-win-name`).boundingBox();
+    await p.mouse.move(hh2.x + 4, hh2.y + 6); await p.mouse.down(); await p.mouse.move(r2.x + 4, r2.y + 6, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(300);
     if (OUT) await shot(p, { path: `${OUT}/S9a_place_float_d1920.png` });
     // ⑤ ▁ → minimized row · back
+    const rb = await fb.boundingBox();
     await p.locator(`section.core-win[data-win="${a}"] [data-cmd="win.min"]`).click(); await p.waitForTimeout(400);
     const m5 = await p.locator(`[data-area=mins] [data-min-win="${a}"]`).count(), d5 = (await W.drawn(p)).length;
     await p.locator(`[data-area=mins] [data-min-win="${a}"] [data-cmd="win.restore"]`).click(); await p.waitForTimeout(500);
     const r5 = await fb.boundingBox();
-    check(`⑤ ▁ → the minimized row (${m5}) · drawn ${d5} · pressed → floating again at its place (${Math.round(r5?.x ?? -1)} = ${Math.round(r2.x)})`, m5 === 1 && d5 === 1 && !!r5 && Math.abs(r5.x - r2.x) < 2, { m5, d5, r5, r2 });
+    check(`⑤ ▁ → the minimized row (${m5}) · drawn ${d5} · pressed → floating again at its place (${Math.round(r5?.x ?? -1)} = ${Math.round(rb.x)})`, m5 === 1 && d5 === 1 && !!r5 && Math.abs(r5.x - rb.x) < 2 && Math.abs(r5.width - rb.width) < 2, { m5, d5, r5, rb });
     // ⑥ the tab shown dragged down into the main area → floats there
     const shownNow = await p.locator('[data-area=tabs] [aria-selected=true]').getAttribute('data-tab-win');
     const st = await tb(shownNow);
@@ -76,5 +85,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 10 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 11 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
