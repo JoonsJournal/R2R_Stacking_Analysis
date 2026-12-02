@@ -16,7 +16,7 @@ import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
 import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
-import { makeGridBody } from './eqgridBody';
+import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
@@ -323,7 +323,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon,
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), detail: EQ_DETAIL, commands: eqgridCommands(id), min: { w: 480, h: 320 }, map: GRID_MAP,
+    options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), detail: { ...EQ_DETAIL, ...makeGridParts(initial) } /* (rc5 #3: '대상' · its own two) */, commands: eqgridCommands(id), min: { w: 480, h: 320 }, map: GRID_MAP,
     ...(id === 'eqmapb' ? { carry: ['colour'] } : {}), // (걸음 4-3: opened from map A — the phenomenon of the cell entered)
     done: true, // (차례 1 끝 — 검토 S7-34 §1: 켬 · rc4 에 듦)
   })),

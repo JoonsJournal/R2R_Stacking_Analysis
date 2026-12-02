@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
+import { usePartResult } from './partResult';
+import { DetailRows } from '../core/frame';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
@@ -57,7 +59,7 @@ export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): s
 }
 
 export function makeGridBody(initial: string) {
-  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open }: BodyProps) {
+  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open, view: wv }: BodyProps) {
     const root = resolved.units[0]?.ref.root ?? '';
     const colour = useMemo(() => colourOf(opt, initial), [opt]);
     const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, resolved.key, fence, { kind: 'B', ph: colour.ph })
@@ -100,12 +102,15 @@ export function makeGridBody(initial: string) {
     const cc = split ? canCount(split) : null; // (U-125: what the split can tell apart — or why nothing)
     const can = splitLine(split, cc); // (검토 S7-40a §2: near nothing told apart — why, and that a longer period helps)
     useEffect(() => { report?.({ line: [name, shown ?? whole, models, cellWords, can, l1, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [name, whole, shown, models, cellWords, can, l1, p]); // eslint-disable-line react-hooks/exhaustive-deps
-    const [selR, setSelR] = useState<string[]>([]);
-    const [selC, setSelC] = useState<string[]>([]);
+    // (rc5 #3: the rows · columns · cell pressed are the window's view — the detail pane's '선택 항목' reads them; keyed by the
+    //  grid's colour — the group's view is shared, and 현상 지도 B · 설비 × 모델 비교 are two grids of one group)
+    const selR = (wv.get(`grid.${initial}.selR`) as string[] | undefined) ?? [], selC = (wv.get(`grid.${initial}.selC`) as string[] | undefined) ?? [];
+    const setSelR = (f: (s: string[]) => string[]) => wv.set(`grid.${initial}.selR`, f(selR)), setSelC = (f: (s: string[]) => string[]) => wv.set(`grid.${initial}.selC`, f(selC));
     const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
       const modelRef = (m: string): TargetRef => ({ root, kind: 'model', id: `*|${m}` }); // (a column: the model across equipment — its own kind, no tree node: the lines for a tree's model row do not take it)
     const toggle = (s: string[], id: string, add: boolean) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : [id]);
-    const [cellAt, setCellAt] = useState<{ row: string; col: string } | null>(null); // (걸음 6: the card's cell — a phenomenon's colour)
+    const cellAt = (wv.get(`grid.${initial}.cell`) as { row: string; col: string } | null | undefined) ?? null; // (걸음 6: the card's cell — a phenomenon's colour)
+    const setCellAt = (c: { row: string; col: string } | null) => wv.set(`grid.${initial}.cell`, c);
     const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
       if (h.kind === 'col') { setSelC((s) => toggle(s, h.col, m.ctrl)); return; }
       if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
@@ -162,4 +167,51 @@ function GridLegend({ colour, scale, data, split = false }: { colour: Colour; sc
         </span>)}
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 현상 지도 B · 설비 × 모델 비교의 세 탭): the body's question (its own watch — partResult). */
+function useGrid(p: BodyProps, initial: string): { d: GridData | null; colour: Colour } {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const colour = useMemo(() => colourOf(p.opt, initial), [p.opt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, p.resolved.key, p.fence, { kind: 'B', ph: colour.ph })
+    : qualityQuestion(root, p.resolved.key, p.fence, colour.metric)), [root, p.resolved.key, p.fence, colour]);
+  return { d: ((usePartResult(p.win, q, 'grid').cell?.data ?? null) as Answer | null)?.map ?? null, colour };
+}
+const valOf = (c: Colour, v: number | null | undefined) => (c.k === 'q' && c.metric === 'mid' ? num(v) : pct(v));
+const told = (x: Cell | undefined) => !!x && x.state !== 'none' && x.state !== 'pending' && x.state !== 'short' && x.v != null;
+export function makeGridParts(initial: string) {
+  /** '선택 항목': the cell pressed (the tooltip's lines) · each row and column pressed with its highest cells. */
+  function Picked(p: BodyProps) {
+    const { d, colour } = useGrid(p, initial);
+    if (!d) return null;
+    const selR = ((p.view.get(`grid.${initial}.selR`) as string[] | undefined) ?? []).filter((r) => d.rows.some((x) => x.id === r));
+    const selC = ((p.view.get(`grid.${initial}.selC`) as string[] | undefined) ?? []).filter((c) => d.cols.some((x) => x.id === c));
+    const at = (p.view.get(`grid.${initial}.cell`) as { row: string; col: string } | null | undefined) ?? null;
+    if (!selR.length && !selC.length) return <div className="t-body muted" data-testid="eqgrid-picked" data-n={0}>{t('baro.eqgrid.pickHint')}</div>;
+    const out: [string, string][] = [];
+    const cell = at && selR.includes(at.row) ? d.cells[`${at.row}|${at.col}`] : undefined;
+    if (at && cell) { const [head, ...more] = gridTip(colour, d.rows.find((x) => x.id === at.row)!, d.cols.find((x) => x.id === at.col) ?? { id: at.col }, cell); out.push([t('baro.eqmap.p.cell'), head], ...more.map((m) => ['', m] as [string, string])); }
+    const line = (ids: { id: string; x: Cell | undefined }[]) => { const h = ids.filter((y) => told(y.x)).sort((a, b) => (b.x!.v ?? 0) - (a.x!.v ?? 0)).slice(0, 4);
+      return h.length ? h.map((y) => `${y.id} ${valOf(colour, y.x!.v)}`).join(' · ') : t('baro.eqgrid.p.none'); };
+    for (const r of selR.slice(0, 10)) out.push([r, line(d.cols.map((c) => ({ id: c.id, x: d.cells[`${r}|${c.id}`] })))]);
+    for (const c of selC.slice(0, 6)) out.push([c, line(d.rows.map((r) => ({ id: r.id, x: d.cells[`${r.id}|${c}`] })))]);
+    return <div data-testid="eqgrid-picked" data-n={selR.length + selC.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}><DetailRows rows={out} /></div>;
+  }
+  /** '결과': the colour · rows × columns · the cells by state · the highest and lowest cell told. */
+  function Result(p: BodyProps) {
+    const { d, colour } = useGrid(p, initial);
+    if (!d) return null;
+    const st: Record<string, number> = {};
+    const vs: { k: string; v: number }[] = [];
+    for (const k of Object.keys(d.cells)) { const x = d.cells[k]; st[x.state] = (st[x.state] ?? 0) + 1; if (told(x)) vs.push({ k, v: x.v! }); }
+    vs.sort((a, b) => b.v - a.v);
+    const rows: [string, string][] = [
+      [t('baro.eqgrid.r.colour'), colourName(colour)],
+      [t('baro.relation.r.data'), t('baro.eqgrid.r.size', { r: d.rows.length, c: d.cols.length })],
+      [t('baro.eqmap.r.cells'), ['some', 'zero', 'short', 'pending', 'none'].filter((k) => st[k]).map((k) => `${colour.k === 'q' && k === 'some' ? t('baro.eqgrid.r.val') : t(`baro.eqmap.r.st.${k}`)} ${st[k]}`).join(' · ')],
+      ...(vs.length ? [[t('baro.eqgrid.r.hi'), `${vs[0].k.replace('|', ' · ')} ${valOf(colour, vs[0].v)}`] as [string, string], [t('baro.eqgrid.r.lo'), `${vs[vs.length - 1].k.replace('|', ' · ')} ${valOf(colour, vs[vs.length - 1].v)}`] as [string, string]] : []),
+    ];
+    return <div data-testid="eqgrid-result" data-rows={d.rows.length} data-cols={d.cols.length}><DetailRows rows={rows} /></div>;
+  }
+  return { picked: Picked, result: Result };
 }
