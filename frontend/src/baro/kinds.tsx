@@ -20,7 +20,7 @@ import { makeGridBody } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
-import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
+import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
 import { CauseflowBody } from './causeflowBody';
@@ -363,7 +363,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqrank', term: 'baro.kind.eqrank', one: 'baro.kind.eqrank.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQRANK_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqrankBody, min: { w: 400, h: 320 },
+    options: EQRANK_OPTIONS, detail: { ...EQ_DETAIL, picked: EqrankPicked, result: EqrankResult } /* (rc5 #3: the equipment '대상' · its own two) */, Body: EqrankBody, min: { w: 400, h: 320 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },

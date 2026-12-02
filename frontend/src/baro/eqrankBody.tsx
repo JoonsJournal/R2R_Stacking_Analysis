@@ -10,7 +10,8 @@ import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinHostContext, type WinHost } from '../lib/winStore';
-import { api, currentDataset, setApiDataset } from '../api';
+import { api, currentDataset, setApiDataset, type CompareResult } from '../api';
+import { DetailRows } from '../core/frame';
 import { useAsync } from '../hooks';
 import { LoadState } from '../components/LoadState';
 import { CLS_COLOR, Funnel, JUDGED, type Ok } from '../views/timeline/CompareView';
@@ -64,9 +65,18 @@ export function narrow(r: Ok, keep: ReadonlySet<string> | null): Ok {
   return { ...r, effects: r.effects.filter((e) => keep.has(e.equip)), funnel: { ...r.funnel, points: r.funnel.points.filter((p) => keep.has(p.equip)) } };
 }
 
+/** rc5 #3: one answer per data set × cut for the body and the detail pane's parts (the server's /compare — asked once). */
+const ASKED = new Map<string, Promise<CompareResult>>();
+export function compareOnce(root: string, cut: string): Promise<CompareResult> {
+  const k = `${root}|${cut}`;
+  let x = ASKED.get(k);
+  if (!x) { x = api.compare(cut); x.catch(() => ASKED.delete(k)); ASKED.set(k, x); if (ASKED.size > 4) ASKED.delete(ASKED.keys().next().value as string); }
+  return x;
+}
+
 function Rank({ cut, view, keep, picked, onPick, onMenu, onCount, width }: { cut: 'B' | 'C'; view: 'rank' | 'funnel'; keep: ReadonlySet<string> | null; picked: string | null; width: number;
   onPick: (e: string) => void; onMenu: (e: string, x: number, y: number) => void; onCount: (shown: number, all: number) => void }) {
-  const [r, err, , retry] = useAsync(() => api.compare(cut), [cut]);
+  const [r, err, , retry] = useAsync(() => compareOnce(currentDataset() ?? '', cut), [cut]);
   const ok = r && r.available ? (r as Ok) : null;
   const shown = useMemo(() => (ok ? narrow(ok, keep) : null), [ok, keep]);
   useEffect(() => { if (ok && shown) onCount(shown.effects.length, ok.effects.length); }, [ok, shown]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,7 +100,7 @@ function Rank({ cut, view, keep, picked, onPick, onMenu, onCount, width }: { cut
   );
 }
 
-export function EqrankBody({ lead, resolved, opt, tip, menu, report }: BodyProps) {
+export function EqrankBody({ lead, resolved, opt, tip, menu, report, view: wv }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
@@ -100,7 +110,9 @@ export function EqrankBody({ lead, resolved, opt, tip, menu, report }: BodyProps
   const cut = opt.cut === 'B' ? 'B' : 'C', view = opt.view === 'funnel' ? 'funnel' : 'rank';
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true }), []);
-  const [picked, setPicked] = useState<string | null>(null);
+  // (rc5 #3: the equipment pressed is the window's view — the detail pane's '선택 항목' reads it)
+  const picked = (wv.get('eqrank.picked') as string | null | undefined) ?? null;
+  const setPicked = (v: string | null) => wv.set('eqrank.picked', v);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [count, setCount] = useState({ shown: 0, all: 0 });
@@ -121,4 +133,45 @@ export function EqrankBody({ lead, resolved, opt, tip, menu, report }: BodyProps
       )}
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 설비 순위의 세 탭): the body's answer (compareOnce — the same one). */
+function useRank(p: BodyProps): Ok | null {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const cut = p.opt.cut === 'B' ? 'B' : 'C';
+  const [r] = useAsync(() => (root ? compareOnce(root, cut) : Promise.resolve(null)), [root, cut]);
+  return r && r.available ? (r as Ok) : null;
+}
+/** '선택 항목': the pressed equipment's line of the ranking — its class · effect (95 %) · q · the share under the cut · its data · trend. */
+export function EqrankPicked(p: BodyProps) {
+  const r = useRank(p);
+  const eq = (p.view.get('eqrank.picked') as string | null | undefined) ?? null;
+  if (!r) return null;
+  const x = eq ? r.effects.find((e) => e.equip === eq) : null;
+  if (!x) return <div className="t-body muted" data-testid="eqrank-picked" data-eq="">{t('baro.eqrank.pickHint')}</div>;
+  const f = (v: number | null | undefined, n = 2) => (v == null ? '–' : fmt(v, n));
+  const at = [...r.effects].filter((e) => e.effect != null).sort((a, b) => (a.effect ?? 0) - (b.effect ?? 0)).findIndex((e) => e.equip === x.equip);
+  const rows: [string, string][] = [
+    [t('baro.ed.eq'), x.equip],
+    [t('baro.eqcand.p.cls'), x.cls],
+    [t('baro.eqcand.p.effect'), x.effect == null ? '–' : `${x.effect >= 0 ? '+' : ''}${f(x.effect)} %p (${f(x.ci_lo)} ~ ${f(x.ci_hi)})${x.q != null ? ` · q ${f(x.q, 3)}` : ''}`],
+    ...(at >= 0 ? [[t('baro.eqrank.p.at'), t('baro.eqrank.p.atv', { a: at + 1, b: r.effects.filter((e) => e.effect != null).length })] as [string, string]] : []),
+    [t('baro.eqcand.p.bad'), x.bad_ratio == null ? '–' : `${f(x.bad_ratio * 100, 1)} %`],
+    [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: x.n_bars, r: x.n_rolls })],
+    ...(x.trend ? [[t('baro.eqrank.p.trend'), x.trend] as [string, string]] : []),
+  ];
+  return <div data-testid="eqrank-picked" data-eq={x.equip}><DetailRows rows={rows} /></div>;
+}
+/** '결과': the classes' counts (rc8's) · rc8's one-line summary · the data. */
+export function EqrankResult(p: BodyProps) {
+  const r = useRank(p);
+  if (!r) return null;
+  const by: Record<string, number> = {};
+  for (const e of r.effects) by[e.cls] = (by[e.cls] ?? 0) + 1;
+  const rows: [string, string][] = [
+    ...['문제', '보통', '우수', '표본 적음', '자료 부족'].filter((k) => by[k]).map((k) => [k, String(by[k])] as [string, string]),
+    [t('baro.eqrank.r.say'), r.summary],
+    [t('baro.relation.r.data'), t('baro.eqrank.r.datav', { b: r.n_bars, e: r.n_equipments, ng: r.n_ng })],
+  ];
+  return <div data-testid="eqrank-result" data-n={r.effects.length}><DetailRows rows={rows} /></div>;
 }
