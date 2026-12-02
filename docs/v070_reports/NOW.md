@@ -1,3 +1,11 @@
+**점검 요청(11:40) — rc5 #2 걸음 2 `15348991` 창 안의 누름 = 지금 묶음 · 롤 · Bar 창도 따름**
+- 몸의 누름(pick)이 곧 lead(몸마다 코드 없음) · 탐색기의 고름이 lead 를 놓음 · 따르는 창: 읽는 레벨이 제 고름 안이면 '지금 것'만 옮김(넘겨 보기 그대로) · 밖이면 그 하나 · 제 지금 것이 이미 그 안이면 그대로. Bar 창 아홉 = bar · 롤 창 = 설비 × 모델.
+- 고침 하나(검사가 찾음): **배열 중에 남은 탭을 누르면 아무것도 안 보였음** → 그 탭이 배열의 칸으로(칸이 없으면 떠 있는 창으로 앞에).
+- 검사: lead_level 4 / 0(나뉜 FP 연속 차트 오른쪽의 bar → 설비 요약 '따름: EQ002') · eq_sync 4 / 0 · place 11 · arrange 7 · tabs 6 · 큰 데이터 옛 검사 열여섯 지남(go_bars · bar3d · fpchart · fprun_frame · bar_sync · bar_menu · side_by_side · matrix_bands · cards · detail_menu · late_settings · play · struct · bar_detail · barindex_cards · fprun_window).
+- 줄 수(잰 값): core 소스 **+47 −20** · baro **+18 −18**. rc5 core 누계는 검토자 셈으로.
+- 적을 것: 나뉘지 않은 흔한 흐름에서는 lead 가 보이는 것을 바꾸지 않음(누름이 이미 고름의 지금 것을 옮김) — 상태 줄의 '지금: …' 만. '따름' 은 나뉜 창에서 누를 때 드러남.
+- 다음(#2 걸음 3): 탐색기의 짙게 · 다른 설비 창의 누름(현상 지도 · Pareto · 레벨 기여 — 지금은 창 안 useState) · 나뉜 창 ② ③(같은 묶음 · 색 띠 — split_pair_check).
+
 **점검 요청(11:17) — rc5 #2 걸음 1 `3e35b6ec` 지금 묶음(lead)**
 - 틀(host)의 값 하나 `host.<h>.lead`(누른 것 · 그 창 · 그때의 고름) · 종류가 읽는 레벨 `WindowKind.follows`(트리의 종류) — lead 에서 위로 채워 읽음 · 위면 그대로(아래로 안 내려감) · 탐색기의 새 고름에 놓임. 따르는 창 머리 '따름: …' · 상태 줄 '지금: …' + 작은 [되돌리기] · ✕(S7-67 답 1 · 2).
 - baro: 설비 요약 · 관리도 follows 'eq' · 원인 분석 'product' · 설비 순위의 줄 누름 = lead.
