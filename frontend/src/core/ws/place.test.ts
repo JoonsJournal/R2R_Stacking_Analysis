@@ -3,7 +3,7 @@
 // key by key never lose a window nor put one in two places (§1-3). The invented process only (L-4).
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { allOf, arrange, arrangedOf, arrOf, cloneFrame, cloneWindow, closeOthers, closeWindow, floatsOf, front, frontOf, minimize, minsOf, moveHost, openSide, openWindow, pickTab, pinWindow, raise, reorder, restore, setCuts, setRect, shownTab, tabsOf, toFloat, toTab, unarrange } from './place';
+import { allOf, arrange, arrangeThese, arrangedOf, arrOf, cloneFrame, cloneWindow, closeOthers, closeWindow, floatsOf, front, frontOf, minimize, minsOf, moveHost, openSide, openWindow, pickTab, pinWindow, raise, reorder, restore, setCuts, setRect, shownTab, tabsOf, toFloat, toTab, unarrange } from './place';
 import { K, openWs, type Envelope } from './model';
 import { view } from './view';
 import { ref } from '../testkit/process';
@@ -160,6 +160,21 @@ describe('arrangement · side by side', () => {
     f.act(pickTab(f.w(), { host: H, win: left2, room: 2 }));
     expect([arrangedOf(f.w(), H).length, floatsOf(f.w(), H)]).toEqual([2, [left2]]);
     void a; void b; void c;
+  });
+  it('S7-71 §3 ①: [나란히] — these two side by side; the others arranged before go back to tabs', () => {
+    const f = frame();
+    const a = f.open(), b = f.open(), c = f.open();
+    f.act(arrange(f.w(), { host: H, how: 'tile', max: 2 }).changes);
+    f.act(arrangeThese(f.w(), { host: H, wins: [c, a], how: 'side' }));
+    expect([arrOf(f.w(), H)?.how, arrangedOf(f.w(), H), tabsOf(f.w(), H)]).toEqual(['side', [c, a], [b]]);
+  });
+  it('S7-71 §2 b: arranged again with fewer cells — the rest go back to tabs', () => {
+    const f = frame();
+    const ids = [f.open(), f.open(), f.open(), f.open()];
+    f.act(arrange(f.w(), { host: H, how: 'side' }).changes);
+    f.act(arrange(f.w(), { host: H, how: 'stack', max: 3 }).changes);
+    expect([arrangedOf(f.w(), H).length, tabsOf(f.w(), H).length]).toEqual([3, 1]);
+    void ids;
   });
   it('a window of the arrangement moved by hand leaves it; the last one out ends it', () => {
     const f = frame();

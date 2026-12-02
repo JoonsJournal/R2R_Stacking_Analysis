@@ -80,7 +80,7 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
   it('the app\'s gate gives parts → the open line opens them side by side, said · its label says how many (S7-57d — the frame judges nothing)', () => {
     const app = testApp(), k = app.kinds.list[0].id, parts = [[ref('item', 'A1')], [ref('item', 'B1')]];
     const opened: unknown[] = [], said: string[] = [];
-    const c = defineCommands(frameCommands(deps({ def: { ...app, gate: (kind) => (kind === k ? { off: null, hide: false, side: parts } : null) }, offFor: () => 'test.resolve.why', openSide: (kk, p) => opened.push([kk.id, p.length]) })));
+    const c = defineCommands(frameCommands(deps({ def: { ...app, gate: (kind) => (kind === k ? { off: null, hide: false, side: parts } : null) }, offFor: () => 'test.resolve.why', openSide: (kk, p) => { opened.push([kk.id, p.length]); } })));
     const ctx = { win: null, members: [ref('item', 'A1'), ref('item', 'B1')], say: (x: string) => said.push(x) };
     const line = c.get(`open.${k}`)!;
     expect(line.when?.(ctx)).toBeNull(); // (not the resolve's refusal)

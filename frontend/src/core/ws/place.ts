@@ -249,9 +249,24 @@ export function arrange(w: W, o: { host: string; how: Arr['how']; max?: number; 
   const was = arrOf(w, o.host);
   const out: Change[] = [{ key: K.hostArr(o.host), value: { how: o.how, ...(was?.how === o.how && was.cols ? { cols: was.cols } : {}), ...(was?.how === o.how && was.rows ? { rows: was.rows } : {}) } }];
   for (const id of take) { const p = placeOf(w, id)!; if (!(p.at === 'float' && p.arr)) { const { was: _w, ...rest } = p; void _w; out.push(put(id, { ...rest, at: 'float', arr: true })); } }
-  const tabs = tabsOf(w, o.host).filter((id) => !take.includes(id));
+  // (S7-71 §2 b: fewer cells than were arranged — the rest go back to tabs, never left arranged out of sight)
+  for (const id of arr) if (!take.includes(id)) { const { arr: _a, ...rest } = placeOf(w, id)!; void _a; out.push(put(id, { ...rest, at: 'tab' })); }
+  const tabs = [...tabsOf(w, o.host), ...arr.filter((id) => !take.includes(id))].filter((id) => !take.includes(id));
   if (tabs.length) out.push(tabIs(o.host, tabs.includes(shownTab(w, o.host) ?? '') ? shownTab(w, o.host) : tabs[0]));
   return { changes: out, left: order.length - take.length };
+}
+/** S7-71 §3 ①: these windows (in this order) arranged `how` — the others arranged before go back to tabs. */
+export function arrangeThese(w: W, o: { host: string; wins: string[]; how: Arr['how'] }): Change[] {
+  const wins = o.wins.filter((id) => placeOf(w, id) && placeOf(w, id)!.host === o.host);
+  if (!wins.length) return [];
+  const out: Change[] = [];
+  for (const id of arrangedOf(w, o.host)) if (!wins.includes(id)) { const { arr: _a, ...rest } = placeOf(w, id)!; void _a; out.push(put(id, { ...rest, at: 'tab' })); }
+  const top = topOrd(w, o.host);
+  wins.forEach((id, i) => { const { was: _w, ...rest } = placeOf(w, id)!; void _w; out.push(put(id, { ...rest, at: 'float', arr: true, ord: top + 1 + i })); });
+  out.push({ key: K.hostArr(o.host), value: { how: o.how } });
+  const tabs = tabsOf(w, o.host).filter((id) => !wins.includes(id));
+  if (tabs.length) out.push(tabIs(o.host, tabs.includes(shownTab(w, o.host) ?? '') ? shownTab(w, o.host) : tabs[0]));
+  return out;
 }
 /** 모두 탭으로: the arrangement ends — its windows (and the floating ones) become tabs in their order. */
 export function unarrange(w: W, o: { host: string }): Change[] {
@@ -276,7 +291,7 @@ export function setCuts(w: W, o: { host: string; cols?: number[]; rows?: number[
  * windows only (an arrangement before goes back to tabs — S7-63 Q2), in ONE act: the sets first, then the windows (each
  * bound to its set · all in the one new sync group · `link` = the keys each keeps to itself), the places last.
  */
-export function openSide(w: W, o: { host: string; kind: string; group: string; sets: TargetSet[]; wins: string[]; link?: Record<string, boolean> }): Change[] {
+export function openSide(w: W, o: { host: string; kind: string; group: string; sets: TargetSet[]; wins: string[]; link?: Record<string, boolean>; /** the rows the main area holds (S7-71 §1 ①) */ rows?: number }): Change[] {
   const n = o.sets.length;
   if (!n || n > SIDE_MAX || o.wins.length !== n) return [];
   const out: Change[] = o.sets.map((s) => ({ key: K.set(s.id), value: s }));
@@ -286,7 +301,7 @@ export function openSide(w: W, o: { host: string; kind: string; group: string; s
   //  this analysis is one row more: columns = groups · rows = analyses; else the arrangement before goes back to tabs — Q2)
   const key = (set: TargetSet | undefined) => (set ? set.members.map((m) => `${m.root}|${m.kind}|${m.id}`).join(',') : '');
   const parts = o.sets.map(key), rowsOf = before.length % n === 0 ? before.length / n : 0;
-  const same = rowsOf > 0 && rowsOf * n + n <= ARR_MAX && before.every((id, i) => key(w.sets[w.windows[id]?.binding?.set ?? '']) === parts[i % n]);
+  const same = rowsOf > 0 && rowsOf * n + n <= ARR_MAX && rowsOf + 1 <= (o.rows ?? ARR_MAX) && before.every((id, i) => key(w.sets[w.windows[id]?.binding?.set ?? '']) === parts[i % n]);
   if (!same) for (const id of before) { const { arr: _a, ...rest } = placeOf(w, id)!; void _a; out.push(put(id, { ...rest, at: 'tab' })); }
   const top = topOrd(w, o.host);
   o.wins.forEach((id, i) => out.push(put(id, { host: o.host, at: 'float', arr: true, ord: top + 1 + i })));

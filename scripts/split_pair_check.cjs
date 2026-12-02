@@ -39,8 +39,18 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rolldatum"]').first().click(); await p.waitForTimeout(1500);
     const c3 = await cells();
     check(`③ one model → its window does not join the rows (cells ${c3.length} · ${c3.map((c) => c.kind).join(' ')})`, c3.some((c) => c.kind === 'rolldatum') && c3.filter((c) => c.band).length === 4 && c3.length === 5, c3);
+    // ④ (S7-71 §1 ①) at 1366 × 768, four groups: a second row would be under the windows' smallest bodies — the first row goes back to
+    //    tabs, said with [되돌리기]
+    await p.setViewportSize({ width: 1366, height: 768 }); await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
+    await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+    for (const [eq, mod] of [['EQ001', []], ['EQ002', [MOD]], ['EQ003', [MOD]], ['EQ005', [MOD]]]) { await box.fill(eq); await p.waitForTimeout(500); if ((await tr(2, 0).getAttribute('aria-expanded')) !== 'true') await tr(2, 0).locator('.core-fold').click(); await p.waitForTimeout(400); await tr(3, 0).click({ modifiers: mod }); await p.waitForTimeout(300); }
+    await box.fill(''); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.fprun"]').first().click(); await p.waitForTimeout(1200);
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rollheat"]').first().click(); await p.waitForTimeout(1500);
+    const c4 = await cells(), arr4 = await p.locator('main.core-main').getAttribute('data-arr'), say4 = (await p.locator('[data-testid=say-line]').innerText().catch(() => '')).replace(/\n/g, ' ');
+    check(`④ 1366 · four groups × two analyses: the second row would be under the smallest bodies → '${arr4}' of ${c4.map((c) => c.kind).join(' · ')} · said "${say4}"`, arr4 === 'side' && c4.length === 4 && c4.every((c) => c.kind === 'rollheat') && /탭으로/.test(say4) && /되돌리기/.test(say4), { c4, say4 });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 3 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

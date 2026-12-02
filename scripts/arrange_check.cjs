@@ -39,7 +39,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await W.arrange(p, 'stack'); await p.waitForTimeout(800);
     const k1 = await boxes();
     const oneCol = new Set(k1.cells.map((c) => c.x)).size === 1;
-    check(`① 좌우 ${s1.cells.length} in one row (${oneRow}) · 바둑판 2 × 2 (${grid}) · 상하 one column (${oneCol})`, s1.arr === 'side' && s1.cells.length === 4 && oneRow && t1.arr === 'tile' && grid && k1.arr === 'stack' && k1.cells.length === 4 && oneCol, { s1, t1, k1 });
+    check(`① 좌우 ${s1.cells.length} in one row (${oneRow}) · 바둑판 2 × 2 (${grid}) · 상하 one column of three — S7-71 §2 b (${k1.cells.length} · ${oneCol})`, s1.arr === 'side' && s1.cells.length === 4 && oneRow && t1.arr === 'tile' && grid && k1.arr === 'stack' && k1.cells.length === 3 && oneCol, { s1, t1, k1 });
     if (OUT) { await W.arrange(p, 'tile'); await p.waitForTimeout(3000); await shot(p, { path: `${OUT}/S9a_arrange_tile_d1920.png` }); }
     // ② the cut
     await W.arrange(p, 'side'); await p.waitForTimeout(600);

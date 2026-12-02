@@ -18,7 +18,7 @@ import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText, newId } from '../platform';
-import { allOf, cloneWindow, moveHost, openSide, pinWindow, reorder } from '../ws/place';
+import { allOf, arrangedOf, arrangeThese, cloneWindow, moveHost, openSide, pinWindow, reorder } from '../ws/place';
 import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
@@ -123,10 +123,19 @@ export function FrameApp({ def }: { def: AppDef }) {
       const at = Date.now(), by = windowId(def.id);
       const sets: TargetSet[] = parts.map((members) => ({ id: newId(), origin: { how: 'side' }, members, cur: null, span: null, fence: {}, kept: true, at, by }));
       const wins = parts.map(() => newId());
-      W.act(openSide(view(W.ws.model), { host: W.host, kind: k.id, group: newId(), sets, wins,
-        link: Object.fromEntries((k.ownWhenBound ?? []).map((x) => [x, false])) }));
+      const w0 = view(W.ws.model), before = arrangedOf(w0, W.host);
+      // (S7-71 §1 ①: the rows the main area holds — a row's cells not under the windows' smallest bodies)
+      const main = document.querySelector<HTMLElement>('main.core-main'), mins = [k, ...before.map((id) => def.kinds.get(w0.windows[id]?.kind ?? ''))].map((x) => x?.min);
+      const mw = Math.max(240, ...mins.map((m) => m?.w ?? 0)), mh = Math.max(160, ...mins.map((m) => m?.h ?? 0));
+      const rows = main && main.clientWidth / parts.length - 8 >= mw ? Math.max(1, Math.floor((main.clientHeight + 8) / (mh + 8))) : 1;
+      const c = openSide(w0, { host: W.host, kind: k.id, group: newId(), sets, wins, rows,
+        link: Object.fromEntries((k.ownWhenBound ?? []).map((x) => [x, false])) });
+      const back = c.map((x) => { const e = W.ws.model.get(x.key); return e && !e.gone ? { key: x.key, value: e.value } : { key: x.key, gone: true as const }; });
+      W.act(c);
+      const toTabs = before.filter((id) => !arrangedOf(view(W.ws.model), W.host).includes(id)).length;
       W.sync.focus(wins[0]);
-      W.setSay({ text: t('core.say.sideBySide', { n: parts.length }) });
+      W.setSay(toTabs ? { text: t('core.say.sideRowsFull', { n: toTabs }), undo: () => { W.act(back); W.setSay(undefined); } } : { text: t('core.say.sideBySide', { n: parts.length }) });
+      return toTabs > 0;
     },
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
     offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words, (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }); },
@@ -241,7 +250,11 @@ export function FrameApp({ def }: { def: AppDef }) {
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
       <BoardArea def={def} W={W} S={S} P={P} onTabMenu={(win, x, y) => setMenu({ x, y, ref: null, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, win, tab: true, head: (() => { const k = def.kinds.get(W.w.windows[win]?.kind ?? ''); return k ? t(k.term) : ''; })() })} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
-        setMenu('kind' in at ? { x, y, ref: at, opener, win } : { x, y, ref: at.ref ?? null, opener, win, place: at.place, refs: at.refs, head: at.head }); }} onLook={(ref) => D.lookAt(ref)} onOpen={(k, at) => { openAt.current = at ?? null; run(`open.${k}`); openAt.current = null; }} cover={<>
+        setMenu('kind' in at ? { x, y, ref: at, opener, win } : { x, y, ref: at.ref ?? null, opener, win, place: at.place, refs: at.refs, head: at.head }); }} onLook={(ref) => D.lookAt(ref)} onOpen={(k, at, from) => { openAt.current = at ?? null; const before = new Set(allOf(view(W.ws.model), W.host)); run(`open.${k}`); openAt.current = null;
+          // (S7-71 §3 ①: a window a body opens is a tab — [나란히] puts the two side by side)
+          const w2 = view(W.ws.model), to = allOf(w2, W.host).find((x) => !before.has(x) && w2.windows[x]?.kind === k) ?? allOf(w2, W.host).find((x) => w2.windows[x]?.kind === k && x !== from);
+          if (from && to && to !== from && !(w2.windows[to]?.place?.arr && w2.windows[from]?.place?.arr)) { const kd = def.kinds.get(k);
+            W.setSay({ text: t('core.say.openedTab', { name: kd ? t(kd.term) : k }), act: { term: 'core.say.sideTwo', run: () => { W.act(arrangeThese(view(W.ws.model), { host: W.host, wins: [from, to], how: 'side' })); W.sync.focus(to); } } }); } }} cover={<>
       {start && (
         <>
           <StartPanel close={() => setStart(false)} cards={(def.start ?? []).map((x) => { const c = cmds.get(x.cmd); return c ? { id: x.cmd, text: c.label?.(ctx()) ?? t(c.term), one: c.one ? t(c.one) : '', icon: x.icon, unit: x.unit,

@@ -32,7 +32,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   reports: Record<string, WinReport>; setReports: (f: (m: Record<string, WinReport>) => Record<string, WinReport>) => void;
   /** The frame's quick menu (a window's body asks it for a target — step 6; the window it came from — S4-55). */ onMenu?: (at: TargetRef | MenuAt, x: number, y: number, win?: string) => void;
   /** The detail pane looks at a target (a double click in a window — U-43, step 8). */ onLook?: (ref: TargetRef) => void;
-  /** A body opens a window of another kind (review S5-11 (다) — the ribbon's open.<kind>). */ onOpen?: (kind: string, at?: Record<string, unknown>) => void;
+  /** A body opens a window of another kind (review S5-11 (다) — the ribbon's open.<kind>); `from` — that body's window. */ onOpen?: (kind: string, at?: Record<string, unknown>, from?: string) => void;
   /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
   /** What covers the board (the start panel · a dialog — UI_08 4장). */ cover?: ReactNode }): ReactNode {
   // (the windows resolve against the tree: a node it reads later — a pick kept over a reload whose parent the app reads
@@ -106,7 +106,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                   live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
-                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, mods); }} /* (rc5 #2: a press in a window is the frame's '지금 묶음') */ menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at)} bound={!!win.binding && win.binding.set !== 'follow'}
+                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, mods); }} /* (rc5 #2: a press in a window is the frame's '지금 묶음') */ menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at, id)} bound={!!win.binding && win.binding.set !== 'follow'}
                 lead={(ref) => W.act([putLead(W.host, ref ? { ref, win: id } : null)])}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
@@ -116,11 +116,11 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
         };
   const line = (id: string): TabLine => {
     const x = W.w.windows[id], k = x ? def.kinds.get(x.kind) : undefined;
-    return { id, kind: x?.kind ?? '', icon: k?.icon ?? 'info', name: k ? t(k.term) : x?.kind ?? id, at: x?.place?.at ?? 'tab' };
+    return { id, kind: x?.kind ?? '', icon: k?.icon ?? 'info', name: k ? t(k.term) : x?.kind ?? id, at: x?.place?.at ?? 'tab', arr: !!x?.place?.arr };
   };
   return (
     <div className="core-board-wrap" data-area="board">
-      <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu}
+      <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu} onList={(id) => P.bring(id)}
         onMove={(id, before) => P.move(id, before)} onFloatAt={(id, x, y) => { const m = mainRef.current?.getBoundingClientRect(); P.float(id, m ? { x: x - m.left - 40, y: y - m.top - 12 } : undefined); }} />
       <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} mainRef={mainRef} onCuts={P.cuts}
         floats={[...P.floats].sort().map((id) => { const pl = W.w.windows[id]?.place; const kd = def.kinds.get(W.w.windows[id]?.kind ?? ''); const k = P.floats.indexOf(id); return pl ? ( // (drawn in a steady order, stacked by z only — moved in the page between press and click, a button's click was lost)

@@ -51,11 +51,13 @@ export type Side = {
   ribbon?: { folded?: boolean };
 };
 
+/** The said line: words · [되돌리기] · (S7-71 §3 ①) one more button of its own. */
+export type Say = { text: string; undo?: () => void; act?: { term: string; run: () => void } };
 export type World = {
   ws: Ws; sync: Sync; host: string; w: Workspace;
   act(changes: Change[]): void;
   focused: string | null;
-  say: { text: string; undo?: () => void } | undefined; setSay(s: { text: string; undo?: () => void } | undefined): void;
+  say: Say | undefined; setSay(s: Say | undefined): void;
   th: Theme; toTheme(n: Theme): void;
   side: Side;
   /** One part of the frame's memory changed (read fresh — the other parts are kept). */
@@ -68,7 +70,7 @@ export type World = {
 export function useWorld(def: AppDef): World {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [focused, setFocused] = useState<string | null>(null);
-  const [say, setSay] = useState<{ text: string; undo?: () => void } | undefined>(undefined);
+  const [say, setSay] = useState<Say | undefined>(undefined);
   const world = useRef<Started | null>(null);
   const lives = useRef(new Map<string, unknown>());
   const liveSubs = useRef(new Map<string, Set<() => void>>());

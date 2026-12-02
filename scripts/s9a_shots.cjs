@@ -48,6 +48,15 @@ const errors = [], made = [];
       await snap(p, 'S9a_mins_d1920.png');
       for (const id of [ws[2].id, ws[3].id]) { await p.locator(`[data-area=mins] [data-min-win="${id}"] [data-cmd="win.restore"]`).click(); await p.waitForTimeout(300); await p.locator(`section.core-win[data-win="${id}"] [data-cmd="win.tab"]`).click(); await p.waitForTimeout(300); }
       for (const how of ['tile', 'side', 'stack']) { await W.arrange(p, how); await p.waitForTimeout(3500); await snap(p, `S9a_arrange_${how}_d1920.png`); }
+      // (S7-71 §2 c: the ▾ list — every window with its place: 배열 · 떠 있음 · 내림 · 탭)
+      await W.arrange(p, 'tile'); await p.waitForTimeout(1500);
+      const arr = (await W.drawn(p)).filter((x) => x.arr).map((x) => x.id);
+      await p.locator(`section.core-win[data-win="${arr[3]}"] [data-cmd="win.min"]`).click(); await p.waitForTimeout(400);
+      await p.locator(`section.core-win[data-win="${arr[2]}"] .core-win-name`).click({ button: 'right' }); await p.waitForTimeout(200);
+      await p.keyboard.press('Escape'); await quiet(p);
+      await p.locator('[data-cmd="tabs.list"]').click(); await p.waitForTimeout(400);
+      await shot(p, { path: `${OUT}/S9a_list_states_d1920.png` }); made.push('S9a_list_states_d1920.png');
+      await p.keyboard.press('Escape');
       await W.arrange(p, 'none'); await ctx.close();
     }
     { // ⑤ 1366: overflow, the list open
@@ -81,5 +90,5 @@ const errors = [], made = [];
   await b.close();
   console.log(`shots ${made.length}: ${made.join(' · ')}`);
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(made.length === 9 && !errors.length ? 0 : 1);
+  process.exit(made.length === 10 && !errors.length ? 0 : 1);
 })();

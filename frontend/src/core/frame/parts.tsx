@@ -353,19 +353,20 @@ function HeadLine({ parts }: { parts: HeadPart[] }) {
 export const SAY_MS = 6000;
 /** rc5 #1: a line that can be taken back stays this long (unless the pointer is on it). */
 export const SAY_UNDO_MS = 15000;
-export function SayLine({ say, done }: { say?: { text: string; undo?: () => void }; done?: () => void }) {
+export function SayLine({ say, done }: { say?: { text: string; undo?: () => void; act?: { term: string; run: () => void } }; done?: () => void }) {
   const [over, setOver] = useState(false);
   const d = useRef(done); d.current = done;
   useEffect(() => {
     if (!say || over || !d.current) return;
     // (rc5 #1: a line with [되돌리기] — closing · arranging say one often — goes too, after longer: it covered the windows' tops)
-    const k = setTimeout(() => d.current?.(), say.undo ? SAY_UNDO_MS : SAY_MS);
+    const k = setTimeout(() => d.current?.(), say.undo || say.act ? SAY_UNDO_MS : SAY_MS);
     return () => clearTimeout(k);
   }, [say, over]);
   if (!say) return null;
   return (
     <div className="core-say-float" role="status" data-testid="say-line" onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}>
       <span className="t-body">{say.text}</span>
+      {say.act && <button type="button" className="core-link t-body" data-cmd="say.act" onClick={() => { say.act!.run(); d.current?.(); }}>{t(say.act.term)}</button>}
       {say.undo && <button type="button" className="core-link t-body" onClick={say.undo}>{t('core.say.undo')}</button>}
     </div>
   );

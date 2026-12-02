@@ -243,10 +243,12 @@ registerTerms({
   'core.cmd.winSwapNext': '다음 칸과 바꾸기',
   // rc5 #1 창과 탭 (S9a §2 · §3)
   'core.tabs': '창', 'core.tabs.left': '왼쪽 탭', 'core.tabs.right': '오른쪽 탭', 'core.tabs.list': '창 목록',
-  'core.tabs.at.float': '떠 있음', 'core.tabs.at.min': '내림', 'core.tabs.at.out': '별도 창',
+  'core.tabs.at.tab': '탭', 'core.tabs.at.arr': '배열', 'core.tabs.at.float': '떠 있음', 'core.tabs.at.min': '내림', 'core.tabs.at.out': '별도 창',
   'core.group.arrange': '창 배열',
   'core.cmd.arrange.side': '좌우', 'core.cmd.arrange.tile': '바둑판', 'core.cmd.arrange.stack': '상하', 'core.cmd.arrange.none': '모두 탭으로',
   'core.say.arranged': '창 {n}개를 배열 — {how}', 'core.say.arrangeLeft': '창 {n}개 — {a}개를 배열 · {b}개는 탭에', 'core.say.unarranged': '모두 탭으로 — 창 {n}개',
+  'core.say.sideRowsFull': '앞의 배열 창 {n}개는 탭으로 — 이 창들만 나란히',
+  'core.say.openedTab': '{name} — 탭으로 열었습니다', 'core.say.sideTwo': '나란히',
   'core.say.closed': '창을 닫았습니다', 'core.say.closedN': '창 {n}개를 닫았습니다',
   'core.cmd.winCloseOthers': '다른 창 모두 닫기', 'core.cmd.winClone': '새 창으로 복제',
   'core.state.glRest': '3D 는 한 번에 {n}개까지 그립니다 — 이 창은 쉬는 중', 'core.state.glDraw': '이 창을 그리기',

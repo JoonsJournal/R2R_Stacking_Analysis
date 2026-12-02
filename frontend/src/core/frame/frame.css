@@ -365,3 +365,6 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-row.led { background-image: linear-gradient(90deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%); }
 /* rc5 #2 (rc5 #2 걸음 0 §2-2 ③): a split window's group — a band of its series colour along the head */
 .core-win[data-band] > .core-win-head { box-shadow: inset 0 3px 0 var(--win-band); }
+/* S7-71 §2: a floating window always has a light edge and its shadow (the one in use: the accent edge) */
+.core-float > .core-win { border: 1px solid var(--stroke-2); }
+.core-float > .core-win.active { border-color: var(--accent); }

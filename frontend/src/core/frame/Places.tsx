@@ -8,9 +8,10 @@ import { Icon } from './Icon';
 import { tip } from './tipProps';
 import { useOnTop } from './onTop';
 
-export type TabLine = { id: string; kind: string; icon: string; name: string; target?: string; at: 'tab' | 'float' | 'min' | 'out' };
+export type TabLine = { id: string; kind: string; icon: string; name: string; target?: string; at: 'tab' | 'float' | 'min' | 'out'; arr?: boolean };
 
-export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
+export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt, onList }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
+  /** a line of the ▾ list pressed — that window forward, whatever its place (S7-71 §2 c) */ onList?: (id: string) => void;
   /** the tab's own menu (a right click · Shift + F10 on it) */ onMenu?: (id: string, x: number, y: number) => void;
   /** a tab dragged along the row and let go: before `before` (null: the end) */ onMove?: (id: string, before: string | null) => void;
   /** a tab dragged down into the main area and let go there (client x · y): it floats there */ onFloatAt?: (id: string, x: number, y: number) => void }) {
@@ -82,11 +83,11 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
         {list && (
           <div className="core-menu core-tabs-menu" role="menu" aria-label={t('core.tabs.list')}>
             {all.map((x) => (
-              <div key={x.id} role="menuitem" tabIndex={-1} className="core-menu-line t-body" data-win-line={x.id} onClick={() => { setList(false); onPick(x.id); reveal(x.id); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { setList(false); onPick(x.id); reveal(x.id); } }}>
+              <div key={x.id} role="menuitem" tabIndex={-1} className="core-menu-line t-body" data-win-line={x.id} onClick={() => { setList(false); (onList ?? onPick)(x.id); reveal(x.id); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setList(false); (onList ?? onPick)(x.id); reveal(x.id); } }}>
                 <span className="core-menu-mark" aria-hidden="true">{x.id === shown ? '✓' : ''}</span><Icon name={x.icon} size={16} />
                 <span className="core-grow">{x.name}{x.target ? ` — ${x.target}` : ''}</span>
-                <span className="t-tick core-tabs-at">{x.at === 'tab' ? '' : t(`core.tabs.at.${x.at}`)}</span>
+                <span className="t-tick core-tabs-at" data-at={x.at === 'float' && x.arr ? 'arr' : x.at}>{t(`core.tabs.at.${x.at === 'float' && x.arr ? 'arr' : x.at}`)}</span>
               </div>
             ))}
           </div>

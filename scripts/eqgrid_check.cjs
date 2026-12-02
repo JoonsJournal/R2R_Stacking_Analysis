@@ -112,6 +112,12 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     const colB = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-colour').catch(() => null);
     const nW = (await Win.wins(p)).length; // (rc5 #1: B opens as a tab right of A — shown)
     check(`⑤ a map A cell (간격) double-clicked → 현상 지도 B (a tab beside A, shown), coloured by it (${colB}) · windows ${nW}`, colB === 'radius' && nW === 2 && (await p.locator('section.core-win.active').getAttribute('data-kind')) === 'eqmapb', colB);
+    // ⑤+ (S7-71 §3 ①): the said line offers [나란히] — pressed: A and B side by side
+    const act = p.locator('[data-testid=say-line] [data-cmd="say.act"]');
+    const offered = (await act.count()) > 0 ? ((await act.innerText()) ?? '') : '';
+    if (offered) { await act.click(); await p.waitForTimeout(1500); }
+    const side = await p.evaluate(() => ({ arr: document.querySelector('main.core-main')?.getAttribute('data-arr'), kinds: [...document.querySelectorAll('main.core-main > section.core-win')].map((e) => e.getAttribute('data-kind')) }));
+    check(`⑤+ the said line offers [${offered}] → A and B side by side (${side.arr} · ${side.kinds.join(' · ')})`, offered === '나란히' && side.arr === 'side' && side.kinds.includes('eqmap') && side.kinds.includes('eqmapb'), side);
     if (OUT) { await p.mouse.move(960, 10); await shot(p, { path: `${OUT}/S7_1_4_eqmap_to_b_d1920.png` }); }
     // ⑤b 걸음 5: map B's split — its answer came (data-split) and the head says what can be told apart, or why nothing
     await p.waitForFunction(() => !!document.querySelector('[data-testid=eqgrid-body]')?.getAttribute('data-split'), null, { timeout: 30000 }).catch(() => {});
@@ -165,5 +171,5 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === (DB ? 12 : 11) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (DB ? 13 : 12) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

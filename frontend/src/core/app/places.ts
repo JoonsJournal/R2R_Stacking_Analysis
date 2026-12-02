@@ -12,9 +12,10 @@ import type { World } from './world';
 /** How many windows the main area holds arranged `how` (S9a §2-11): the most n whose cells are not under the kinds' smallest
  *  bodies — the windows in the frame's order (`mins` theirs). (The head and the tool row are not counted: a body a little
  *  under its smallest scrolls — what 2 × 2 did in rc4.) */
+export const STACK_MAX = 3; // (S7-71 §2 b: four rows of ≈ 210 px — the bodies were cut; 상하 holds three)
 export function roomFor(how: Arr['how'], size: { w: number; h: number }, mins: ({ w: number; h: number } | undefined)[]): number {
   let n = 0;
-  for (let k = 1; k <= Math.min(ARR_MAX, mins.length); k++) {
+  for (let k = 1; k <= Math.min(how === 'stack' ? STACK_MAX : ARR_MAX, mins.length); k++) {
     const c = cellsOf(how, k), cw = size.w / c.cols - 8, ch = size.h / c.rows - 8;
     let nw = 240, nh = 160;
     for (const x of mins.slice(0, k)) { nw = Math.max(nw, x?.w ?? 0); nh = Math.max(nh, x?.h ?? 0); }
@@ -69,6 +70,15 @@ export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: 
       const r = openWindow(w, { host: W.host, kind, group: GROUP, win: newId() });
       W.act([...r.changes, ...(seed?.(w, r.win) ?? []), ...atC]);
       W.sync.focus(r.win);
+    },
+    /** S7-71 §2 c: a window forward whatever its place — a tab shown (or into the arrangement) · minimized: back · floating: front. */
+    bring: (win: string) => {
+      const w = view(W.ws.model), at = w.windows[win]?.place?.at;
+      if (at === 'tab') { const main = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('main.core-main') : null, a = arrOf(w, W.host);
+        const room = a && main && kindMin ? roomFor(a.how, { w: main.clientWidth, h: main.clientHeight }, [...arrangedOf(w, W.host), win].map((id) => kindMin(w.windows[id].kind))) : undefined;
+        W.act(pickTab(w, { host: W.host, win, room })); }
+      else { const c = front(w, { host: W.host, win }); if (c.length) W.act(c); }
+      W.sync.focus(win);
     },
     /** S9a §3-2 (Alt + PageDown · PageUp): the next · previous window in the frame's order (the minimized skipped) — shown. */
     step: (d: 1 | -1) => {

@@ -21,7 +21,8 @@ export type Deps = {
   open(kind: string, from?: string | null, fresh?: boolean): void;
   /** F2 ⑤: the members split by the kind's `same` (null: not known yet) · open one bound window per part on a new board. */
   split?(kind: WindowKind, refs: TargetRef[]): TargetRef[][] | null;
-  openSide?(kind: WindowKind, parts: TargetRef[][]): void;
+  /** true: it said its own line (S7-71 §1 ① — the rows before went to tabs) */
+  openSide?(kind: WindowKind, parts: TargetRef[][]): boolean | void;
   pick(ref: TargetRef, mods: { ctrl?: boolean }): void;
   pickAll(refs: TargetRef[]): void;
   isMember(r: TargetRef): boolean;
@@ -100,7 +101,7 @@ export function frameCommands(d: Deps): Command[] {
       ...(k.done || !k.toOld ? {} : { badge: old ? def.oldBadge : 'core.badge.making' }),
       when: (c) => k.off ?? def.gate?.(k.id, c)?.off ?? (old || def.gate?.(k.id, c)?.side ? null : d.offFor(subject(c), k)), hide: (c) => !!def.gate?.(k.id, c)?.hide,
       // (검토 S7-57c · 57d: the app's gate gives the parts to open side by side — a window each, said; the frame judges nothing)
-      run: (c) => { if (old) { k.toOld!(c); return; } const p = def.gate?.(k.id, c)?.side; if (p?.length) { d.openSide?.(k, p); c.say?.(t('core.say.splitOpen', { n: p.length })); return; } openOn(k.id, c); },
+      run: (c) => { if (old) { k.toOld!(c); return; } const p = def.gate?.(k.id, c)?.side; if (p?.length) { if (!d.openSide?.(k, p)) c.say?.(t('core.say.splitOpen', { n: p.length })); return; } openOn(k.id, c); },
       place: { ribbon: [...(!def.homeKinds || def.homeKinds.includes(k.id) ? [{ tab: H.tab, group: H.windows, big: true }] : []), ...(k.ribbon ?? [])], menu: 'open', search: true } }; }),
     // F2 ⑤ (rc1 field): what a kind refuses as mixed (its `same` — e.g. two groups above) — one window per part, side by
     // side on a new board, each bound to its part (up to the four slots)
@@ -142,7 +143,7 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'win.prev', term: 'core.cmd.winPrev', scope: 'app', run: () => d.stepWin?.(-1), place: { key: 'Alt+PageUp', search: true } },
     // rc5 #1 (S9a §2 · 11 · 13): 창 배열 — the tabs and the floating windows into cells · 모두 탭으로
     ...(['side', 'tile', 'stack', 'none'] as const).map((l): Command => ({ id: `arrange.${l}`, term: `core.cmd.arrange.${l}`, icon: { none: 'l1', side: 'llr', tile: 'l22', stack: 'ltb' }[l], scope: 'app',
-      on: () => (l === 'none' ? !d.arr : d.arr === l), run: () => d.arrange(l), place: { ribbon: { tab: H.tab, group: H.arrange }, search: true } })),
+      on: () => (l === 'none' ? !d.arr : d.arr === l), run: () => d.arrange(l), place: { ribbon: [{ tab: H.tab, group: H.arrange }, { tab: V.tab, group: H.arrange }], search: true } })), // (S7-71 §2 a: 보기 too — U-168)
     { id: 'cmd.explorer', term: 'core.explorer.show', icon: 'sbl', scope: 'app', on: () => d.explorerShown, run: () => d.toggleExplorer(), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
     { id: 'cmd.detail', term: 'core.cmd.detailToggle', icon: 'sbr', scope: 'app', on: () => d.detailOpen, run: () => d.toggleDetail(),
       place: { ribbon: { tab: V.tab, group: V.group }, key: 'Ctrl+.', search: true } }, // (the candidate key — UI_06 B-28)
