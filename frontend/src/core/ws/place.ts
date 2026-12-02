@@ -55,6 +55,8 @@ export function shownTab(w: W, host: string): string | null {
   const t = w.hosts[host]?.tab;
   return typeof t === 'string' && tabs.includes(t) ? t : tabs[tabs.length - 1] ?? null;
 }
+/** S7-73 §2 ①: the window in sight when none is in use — the first arranged one, else the tab shown (read only). */
+export const seenOf = (w: W, host: string): string | null => arrangedOf(w, host)[0] ?? shownTab(w, host);
 
 const put = (id: string, p: PlaceOf | null): Change => ({ key: K.winPlace(id), value: p });
 const tabIs = (host: string, id: string | null): Change => (id ? { key: K.hostTab(host), value: id } : { key: K.hostTab(host), gone: true });

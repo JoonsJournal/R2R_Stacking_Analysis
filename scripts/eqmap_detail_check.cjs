@@ -37,12 +37,16 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     check(`③ '결과': rows ${rows} = the grid's ${gRows} · "${rtxt.slice(0, 120)}"`, rows === gRows && /칸/.test(rtxt), { rows, gRows, rtxt });
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
-    await p.waitForSelector('[data-testid=eqgrid][data-ready="1"]', { timeout: 120000 }); await p.waitForTimeout(800);
-    // (the pane follows the focused window — not kept over a reload: the window's head clicked first · NOW 의 찾은 것)
-    await p.locator('section.core-win[data-kind=eqmap] .core-win-head').first().click(); await p.waitForTimeout(600);
+    await p.waitForSelector('[data-testid=eqgrid][data-ready="1"]', { timeout: 60000 }).catch(async (e) => {
+      console.log('  (grid not ready:', JSON.stringify(await p.evaluate(() => ({ grid: [...document.querySelectorAll('[data-testid=eqgrid]')].map((g) => g.getAttribute('data-ready') + ':' + g.getAttribute('data-rows')),
+        body: (document.querySelector('section.core-win[data-kind=eqmap] .core-win-body') || {}).innerText?.slice(0, 160), parts: [...document.querySelectorAll('[data-testid^=detail-part]')].map((x) => x.getAttribute('data-testid')) }))), ')'); throw e; });
+    await p.waitForTimeout(800);
+    // (S7-73 §2 ①: no window in use after a reload — the pane follows the one in sight; nothing clicked)
     await tab('picked');
+    const mapWin = await p.locator('section.core-win[data-kind=eqmap]').first().getAttribute('data-win');
+    const partWin = await p.locator('[data-testid=detail-part-picked]').first().getAttribute('data-win').catch(() => null);
     const n2 = await p.getByTestId('eqmap-picked').getAttribute('data-n'), c2 = await p.getByTestId('eqmap-picked').getAttribute('data-cell');
-    check(`④ a reload keeps what was pressed — the window's head clicked (${n2} rows · ${c2})`, n2 === '2' && c2 === cell, { n2, c2 });
+    check(`④ a reload keeps what was pressed (${n2} rows · ${c2}) · the pane follows the map unclicked (${partWin} = ${mapWin})`, n2 === '2' && c2 === cell && !!mapWin && partWin === mapWin, { n2, c2, partWin, mapWin });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));

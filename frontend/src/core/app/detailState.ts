@@ -6,6 +6,7 @@ import type { DetailTab } from '../frame';
 import type { TargetRef } from '../targets';
 import type { Selection } from './selection';
 import type { World } from './world';
+import { seenOf } from '../ws/place';
 
 export type DetailState = ReturnType<typeof useDetail>;
 
@@ -16,7 +17,8 @@ export function useDetail(W: World, S: Selection) {
   const put = (more: NonNullable<typeof W.side.detail>) => W.putSide('detail', more);
   const follow = pin?.members ?? (look && look.of === S.membersKey ? [look.ref] : S.members);
   return {
-    open: !!dt.open, dt, pin, setPin, follow, followWin: pin ? pin.win : W.focused, put,
+    // (S7-73 §2 ①: none in use — e.g. after a reload, the focus is not kept — the one in sight)
+    open: !!dt.open, dt, pin, setPin, follow, followWin: pin ? pin.win : W.focused && W.w.windows[W.focused] ? W.focused : seenOf(W.w, W.host), put,
     show: (tab?: DetailTab) => put({ open: true, ...(tab ? { tab } : {}) }),
     toggle: () => put({ open: !dt.open }),
     close: () => { put({ open: false }); setPin(null); },

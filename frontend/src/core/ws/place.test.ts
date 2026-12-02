@@ -3,7 +3,7 @@
 // key by key never lose a window nor put one in two places (§1-3). The invented process only (L-4).
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { allOf, arrange, arrangeThese, arrangedOf, arrOf, cloneFrame, cloneWindow, closeOthers, closeWindow, floatsOf, front, frontOf, minimize, minsOf, moveHost, openSide, openWindow, pickTab, pinWindow, raise, reorder, restore, setCuts, setRect, shownTab, tabsOf, toFloat, toTab, unarrange } from './place';
+import { allOf, seenOf, arrange, arrangeThese, arrangedOf, arrOf, cloneFrame, cloneWindow, closeOthers, closeWindow, floatsOf, front, frontOf, minimize, minsOf, moveHost, openSide, openWindow, pickTab, pinWindow, raise, reorder, restore, setCuts, setRect, shownTab, tabsOf, toFloat, toTab, unarrange } from './place';
 import { K, openWs, type Envelope } from './model';
 import { view } from './view';
 import { ref } from '../testkit/process';
@@ -128,6 +128,20 @@ describe('order · float · minimize', () => {
     expect(shownTab(f.w(), H)).toBe(a);
     f.act(restore(f.w(), { host: H, win: b }));
     expect(shownTab(f.w(), H)).toBe(b);
+  });
+});
+
+describe('the window in sight (S7-73 §2 ①)', () => {
+  it('none: null · tabs: the tab shown · arranged: the first arranged one', () => {
+    const f = frame();
+    expect(seenOf(f.w(), H)).toBeNull();
+    const a = f.open(), b = f.open(), c = f.open();
+    f.act(pickTab(f.w(), { host: H, win: b }));
+    expect(seenOf(f.w(), H)).toBe(b);
+    f.act(arrange(f.w(), { host: H, how: 'side', max: 2 }).changes);
+    expect(seenOf(f.w(), H)).toBe(arrangedOf(f.w(), H)[0]);
+    expect([a, b]).toContain(seenOf(f.w(), H));
+    expect(c).not.toBe(seenOf(f.w(), H));
   });
 });
 
