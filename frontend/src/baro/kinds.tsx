@@ -264,7 +264,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'bar3d', term: 'baro.kind.bar3d', one: 'baro.kind.bar3d.one', icon: 'a-3d',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }], unit: 'baro-unit-bar', // (S7-58 §4: 홈's own line — homeKinds)
     takes: BAR_TAKES, words: { unfit: 'baro.level.unfit.bar' }, offer: BAR_OFFER,
-    options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 }, commands: BAR3D_COMMANDS, // (S7-14 §2 — 층 재생)
+    options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 }, gl: true /* (rc5 #1: the frame draws four at once) */, commands: BAR3D_COMMANDS, // (S7-14 §2 — 층 재생)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
     Body: Bar3DBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)

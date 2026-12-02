@@ -1,9 +1,10 @@
 // Stage 4 차례 7 — the structure tests (V070_PLAN2 4-3 · START_S4 7), in the 2판 frame: ① two FP 연속 차트 windows with
 // different value kinds · ② one sent to a new browser tab (the tab takes it — the same window, the same group: a point
 // chosen in the first tab is the moved window's too) · ③ three bars chosen — the detail pane gives their sum and each.
-// (④ the workspace to text and back: core/ws/board.test.ts "structure tests ② · ④".)
+// (④ the workspace to text and back: core/ws/place.test.ts · model.test (structure tests ② · ④).)
 // Usage: NODE_PATH=frontend/node_modules node scripts/struct_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { menuLine } = require('./lib/menuLine.cjs');
 
@@ -23,7 +24,7 @@ const [BASE, OUT] = process.argv.slice(2);
     await row(p, 2, 0).locator('.core-fold').click(); await row(p, 3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(p, 4, 0).click(); await row(p, 4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
-    for (let i = 0; i < 2; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); }
+    await W.openN(p, 'fprun', 2); // (rc5 #1: one, then 새 창으로 복제 — the ribbon brings an open one forward)
     const wins = p.locator('.core-win:has([data-testid=fprun-body])');
     for (let i = 0; i < 2; i++) await wins.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
     await p.waitForTimeout(1500);

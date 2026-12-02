@@ -42,7 +42,7 @@ const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27', ROLLS = 'R09701000@20261109T0
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
     await p.click('.core-rbtn[data-cmd="open.fprun"]');
     await p.locator('[data-testid=fprun-body] [data-testid=fprun-chart]').first().waitFor({ timeout: 30000 });
-    await p.click('.core-rbtn[data-cmd="open.fprun"]');
+    await p.locator('section.core-win .core-win-name').first().click({ button: 'right' }); await p.waitForTimeout(150); await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click(); await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.waitForTimeout(300); // (rc5 #1: a second window of the kind = 새 창으로 복제, beside it)
     await p.locator('[data-testid=fprun-body]').nth(1).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 });
     await p.waitForTimeout(2000);
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);

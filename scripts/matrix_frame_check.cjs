@@ -7,6 +7,7 @@
 // no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/matrix_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const Win = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const [BASE, OUT] = process.argv.slice(2);
@@ -34,9 +35,9 @@ const SCENES = [
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
       await row(3, 0).click(); // (the model)
       const n = sc.open.length;
-      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click(`[data-cmd="layout.${n >= 3 ? 'four' : n === 2 ? 'two' : 'one'}"]`);
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click(`[data-cmd="arrange.${n >= 3 ? 'tile' : n === 2 ? 'side' : 'none'}"]`);
       await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
-      for (const id of sc.open) { await p.click(`.core-ribbon [data-cmd="open.${id}"]`); await p.waitForTimeout(400); }
+      await Win.openSeq(p, sc.open); // (rc5 #1: a kind twice — the second is a copy of the first)
       await p.waitForTimeout(3000); await p.mouse.move(sc.w / 2, 8); await p.waitForTimeout(300);
       const m = await p.locator('.core-win:has([data-testid=matrix-body])').evaluateAll((ws) => ws.map((w) => {
         const body = w.querySelector('.core-win-body').getBoundingClientRect(), mx = w.querySelector('[data-testid=matrix-body]');

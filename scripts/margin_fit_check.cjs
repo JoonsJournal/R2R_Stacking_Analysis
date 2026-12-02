@@ -4,6 +4,7 @@
 // (Four at 1366 too — the narrowest: a factor's name is cut there.)
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/margin_fit_check.cjs <base url>
 const { chromium } = require('playwright');
+const Win = require('./lib/win.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -20,8 +21,8 @@ const BASE = process.argv[2];
       const row = (l, k) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(k);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
       await row(4, 0).click();
-      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click(`[data-cmd="layout.${layout}"]`); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
-      for (let i = 0; i < n; i++) { await p.click('.core-ribbon [data-cmd="open.rollmargin"]'); await p.waitForTimeout(300); }
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click(`[data-cmd="arrange.${layout === 'four' ? 'tile' : 'side'}"]`); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+      await Win.openN(p, 'rollmargin', n); await p.waitForTimeout(300); // (rc5 #1: one, then 새 창으로 복제)
       await p.getByTestId('margin-body').nth(n - 1).getByTestId('mg-ranking').waitFor({ timeout: 60000 }); await p.waitForTimeout(2000);
       const g = await p.evaluate(() => {
         const out = { wins: 0, scopeShown: 0, ms: 0, wrapped: [], cut: [], heads: [] };

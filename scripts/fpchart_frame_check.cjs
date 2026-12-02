@@ -5,6 +5,7 @@
 // at least the kind's smallest size (280 × 220) · no 4xx · 5xx asked · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { rollToBars } = require('./lib/pickBars.cjs');
 
@@ -33,9 +34,9 @@ const TOOLS = ['opt.fpchart.cam', 'opt.fpchart.value', 'fpchart.full', 'fpchart.
       const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
       await row(4, 0).click(); await p.waitForTimeout(300); await rollToBars(p); /* (걸음 2-4: bars through 넘기기) */ await p.click('.core-ribbon-tabs [data-tab="tab.home"]');
-      await p.click(`[data-cmd="layout.${sc.n === 4 ? 'four' : sc.n === 2 ? 'two' : 'one'}"]`).catch(() => {});
+      await p.click(`[data-cmd="arrange.${sc.n === 4 ? 'tile' : sc.n === 2 ? 'side' : 'none'}"]`).catch(() => {});
       await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
-      for (let i = 0; i < sc.n; i++) { await p.click('.core-rbtn[data-cmd="open.fpchart"]'); await p.waitForTimeout(500); }
+      await W.openN(p, 'fpchart', sc.n); await p.waitForTimeout(500); // (rc5 #1: one, then 새 창으로 복제 — the ribbon brings an open one forward)
       const wins = p.locator('.core-win:has([data-testid=fpchart-body])');
       await wins.nth(sc.n - 1).locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
       await p.mouse.move(sc.w / 2, 8); await p.waitForTimeout(300);

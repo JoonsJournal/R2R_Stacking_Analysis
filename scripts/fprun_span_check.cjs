@@ -5,6 +5,7 @@
 // point · the span — their words also in the notes' tips when a window is narrow).
 // Usage: NODE_PATH=frontend/node_modules node scripts/fprun_span_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -21,7 +22,7 @@ const BASE = process.argv[2];
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
-    for (let i = 0; i < 2; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); }
+    await W.openN(p, 'fprun', 2); // (rc5 #1: one, then 새 창으로 복제 — the ribbon brings an open one forward)
     const bodies = p.locator('[data-testid=fprun-body]');
     for (let i = 0; i < 2; i++) await bodies.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
     await p.waitForTimeout(2000);

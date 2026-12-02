@@ -157,7 +157,7 @@ export function TimelineScreen() {
     const fromUrl = decodePick(sp.get('pick'));
     if (fromUrl.length && ds) setUI({ rollPick: { dataset: ds, items: fromUrl } });
   }, [ds]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(scope?.folded?.first ?? []));
   const box = useRef<HTMLDivElement>(null);
   const [vp, setVp] = useState({ left: 0, top: 0, w: 1000, h: 600 });
   const setParam = (k: string, v: string | null) => setSp((cur) => {  // from the latest URL, not this render's
@@ -321,7 +321,7 @@ export function TimelineScreen() {
     el.scrollLeft = Math.max(0, fx * svgW - (el.clientWidth - LABEL_W - DIST_W) / 2);
     el.scrollTop = Math.max(0, fy * fullH - (el.clientHeight - AXIS_H) / 2);
   };
-  const toggleGroup = (m: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(m)) n.delete(m); else n.add(m); return n; });
+  const toggleGroup = (m: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(m)) n.delete(m); else n.add(m); scope?.folded?.set([...n]); return n; });
 
   const resetScreen = () => { forgetScreen('timeline', ds); setZoom(1); restored.current = true; box.current?.scrollTo(0, 0); setSp(new URLSearchParams(ds ? { dataset: ds } : {}), { replace: true }); };
   if (scope?.reset) scope.reset.current = resetScreen; // (S7-57e: a window's [처음 상태로] — its tool row)

@@ -130,7 +130,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
     offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words, (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
-    arr: P.arr?.how ?? null, arrange: (how) => P.arrange(how),
+    arr: P.arr?.how ?? null, arrange: (how) => P.arrange(how), stepWin: (d) => P.step(d),
     page: (d) => { // (UI_02 B-21: the window in use, if it pages — its units; at an end, said)
       const w = W.focused ? W.w.windows[W.focused] : undefined, k = w ? def.kinds.get(w.kind) : undefined;
       const ws = w ? setOfWindow(S.set, W.w.sets, w.binding) : null; // (F2 ①)
@@ -176,10 +176,12 @@ export function FrameApp({ def }: { def: AppDef }) {
   const winPlaceLine = (id?: string) => {
     if (!id || !W.w.windows[id]) return [];
     const pinned = W.w.sets[W.w.windows[id].binding?.set ?? '']?.origin.how === 'pin', cur = SNow.current.set; // (걸음 3-4 📌)
-    const arr = P.arranged, i = arr.indexOf(id), others = allOf(W.w, W.host).length > 1;
+    const arr = P.arranged, i = arr.indexOf(id), others = allOf(W.w, W.host).length > 1, at = W.w.windows[id].place?.at;
     const rows = [
       ...(pinned || cur ? [{ id: 'win.pin', text: t(pinned ? 'core.cmd.winUnpin' : 'core.cmd.winPin'), run: () => W.act(pinWindow(W.w, { win: id, set: pinned || !cur ? null : { ...cur, id: newId(), origin: { how: 'pin' }, kept: true } })) }] : []),
       ...(arr.length > 1 && i >= 0 ? [{ id: 'win.swapNext', text: t('core.cmd.winSwapNext'), run: () => W.act(reorder(view(W.ws.model), { host: W.host, win: id, before: i + 2 < arr.length ? arr[i + 2] : i + 1 < arr.length ? null : arr[0] })) }] : []),
+      ...(at === 'tab' || (at === 'float' && !W.w.windows[id].place?.arr) ? [{ id: 'win.min', text: t('core.cmd.winMin'), run: () => P.minimize(id) }] : []),
+      ...(at === 'float' ? [{ id: 'win.tab', text: t('core.cmd.winTab'), run: () => P.toTab(id) }] : at === 'tab' ? [{ id: 'win.float', text: t('core.cmd.winFloat'), run: () => P.float(id) }] : []),
       { id: 'win.clone', text: t('core.cmd.winClone'), run: () => { const to = newId(); W.act(cloneWindow(view(W.ws.model), { host: W.host, win: id, to })); W.sync.focus(to); } },
       { id: 'win.closeIt', text: t('core.cmd.close'), run: () => P.close(id) },
       ...(others ? [{ id: 'win.closeOthers', text: t('core.cmd.winCloseOthers'), run: () => P.closeOthers(id) }] : []),

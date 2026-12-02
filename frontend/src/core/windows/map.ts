@@ -24,6 +24,11 @@ export const FRAME_MAP: { keys: string; does: string }[] = [
   { keys: 'Ctrl+C', does: 'core.map.copy' },
   { keys: 'Ctrl+K', does: 'core.map.find' },
   { keys: 'Ctrl+.', does: 'core.map.detail' },
+  // rc5 #1 창과 탭 (S9a §3-4 — the window's place, the same in every window)
+  { keys: 'core.map.k.tab', does: 'core.map.tab' },
+  { keys: 'core.map.k.tabDrag', does: 'core.map.tabDrag' },
+  { keys: 'core.map.k.head', does: 'core.map.head' },
+  { keys: 'Alt+PageDown · Alt+PageUp', does: 'core.map.winStep' },
 ];
 
 /** The grid kinds' map (UI_02 2.2b — rows × cells of a process's things): one object every grid kind lists as its `map` —

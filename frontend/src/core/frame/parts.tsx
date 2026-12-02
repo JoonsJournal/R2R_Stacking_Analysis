@@ -269,6 +269,7 @@ export function WindowBox(p: {
   /** rc5 #1 (S9a §2 · 3 · 4 · 5): ▁ minimize · ❐ float (a tab) · ☐ back to a tab (a floating one); a double click on the head
    *  does ❐ / ☐ too. `headDown`: a press on the head (not on a button) — a floating window moves with it. */
   onMin?: () => void; onFloat?: () => void; onTab?: () => void; headDown?: (e: React.PointerEvent) => void;
+  /** a right press on the head: the window's own menu (S9a §3-1 — as its tab's) */ onHeadMenu?: (x: number, y: number) => void;
   /** 걸음 3-3: the line under the head — the app's parts in their order (none: no line). */ under?: HeadPart[];
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
@@ -280,7 +281,8 @@ export function WindowBox(p: {
   return (
     <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-kind={p.kind} data-at={p.at} data-arr={p.arr ? 1 : undefined}>
       <div className="core-win-head" data-area="win-head" onPointerDown={(e) => { if (p.headDown && e.button === 0 && !(e.target as HTMLElement).closest('button, input, select, a')) p.headDown(e); }}
-        onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button, input, select, a')) return; if (p.at === 'float') p.onTab?.(); else p.onFloat?.(); }} style={p.headDown ? { cursor: 'move' } : undefined}>
+        onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button, input, select, a')) return; if (p.at === 'float') p.onTab?.(); else p.onFloat?.(); }} style={p.headDown ? { cursor: 'move' } : undefined}
+        onContextMenu={(e) => { if (p.onHeadMenu && !(e.target as HTMLElement).closest('button, input, select, a')) { e.preventDefault(); p.onHeadMenu(e.clientX, e.clientY); } }}>
         <Icon name={p.icon} size={20} />
         <span className={`${p.active ? 't-value' : 't-label'} core-win-name`}>{p.name}</span>
         {/* review S3-40: when the head is narrow the conclusion gives way first, then the count, the target last — cut

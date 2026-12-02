@@ -4,6 +4,7 @@
 // Headless Chrome against a built app (`?shell=v07`). Exit code 0 only when every check holds.
 // Usage: NODE_PATH=frontend/node_modules node scripts/search_check.cjs <base url>
 const { chromium } = require('playwright');
+const Win = require('./lib/win.cjs');
 // (S4-61: a roll's NG bars are said apart — "롤 1 · bar 42 · NG 3")
 const ngOf = (r) => (r.n_all > r.n_bars ? ` · NG ${r.n_all - r.n_bars}` : '');
 
@@ -92,7 +93,7 @@ const BASE = process.argv[2];
     await typeFind(a, code);
     for (let i = 0; i < rollIdx; i++) await a.keyboard.press('ArrowDown');
     await a.keyboard.press('Control+Enter'); await a.waitForTimeout(500);
-    check('Q-12: Ctrl + Enter picks it and opens the default (a window more)', (await a.locator('.core-win:not(.core-win-empty)').count()) === 2);
+    check('Q-12: Ctrl + Enter picks it and opens the default — the FP 연속 차트 open comes forward (U-172 ②: no second one)', (await Win.wins(a)).length === 1 && (await a.locator('section.core-win.active').getAttribute('data-kind')) === 'fprun');
     await typeFind(a, code);
     await a.keyboard.press('Tab'); await a.waitForTimeout(300);
     check('Q-13 · E-35: Tab gives the text to the explorer\'s filter', (await a.inputValue('[data-testid=explorer-filter]')) === code);

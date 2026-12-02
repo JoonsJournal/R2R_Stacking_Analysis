@@ -40,3 +40,14 @@
 
 - 차례(권고): R1 은 '탭 = 창'(첫 커밋)과 함께 — 탭을 누를 때마다 떼기 시작하는 바로 그 커밋. R2 · R3 은 단추 셋 · 떠 있는 겹 다음.
 - 검사: `remount_check` 를 R1 ~ R3 뒤에 다시 돌려 '잃는 종류 0'(만진 것 기준) — rc5 의 받는 값에 한 줄.
+
+## 4. 한 것 (12/2 오전 — rc5)
+
+| # | 한 것 | 잰 값 |
+|---|---|---|
+| R1 | 틀이 몸의 굴린 자리를 기억(`core/frame/parts.tsx` `useScrollKept` — 틀의 기억 · 모델에 안 씀 · 창을 닫으면 지움) | `remount_check` rolltrend · barindex: 잃음 0 |
+| R2 | eqtimeline: rc8 화면의 주소(촘촘 · 묶기 · 상자)와 접은 묶음을 창의 보기 `eqtimeline.screen` 에 | `remount_check eqtimeline`: 잃음 0(만진 것 6) |
+| R3 | eqcand 의 줄 세우기(`eqcand.by`) · rollmatrix 의 손으로 펼친 띠(`rollmatrix.open` — 같은 띠들일 때만) | 일반 손길이 닿지 않음 — 코드로 봄 |
+| 남김 | eqmap · eqmapb 의 확대(EqGrid 의 `z`) · 누른 줄 · 고른 점(R4) | — |
+
+- 적을 것: 보기 값은 동기화 묶음의 것 — 같은 묶음의 eqtimeline 창 둘은 화면 설정을 함께 씀(다른 보기 값과 같음).

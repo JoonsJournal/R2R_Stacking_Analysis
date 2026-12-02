@@ -40,7 +40,7 @@ const BASE = process.argv[2];
     const diagText = await wf(0).locator('.core-win-line').first().textContent().catch(() => null);
     check(`the diagnosis line comes (${((Date.now() - t0) / 1000).toFixed(1)} s${sawWait ? ' — the frame\'s words while it was asked' : ''}): "${(diagText ?? '').slice(0, 50)}"`, !!diagText, diagText);
     // a second window of the group
-    await p.click('.core-rbtn[data-cmd="open.fprun"]');
+    await p.locator('section.core-win .core-win-name').first().click({ button: 'right' }); await p.waitForTimeout(150); await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click(); await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.waitForTimeout(300); // (rc5 #1: a second window of the kind = 새 창으로 복제, beside it)
     await w(1).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 });
     await wf(1).locator('.core-win-line').first().waitFor({ timeout: 60000 });
     await p.waitForTimeout(800);

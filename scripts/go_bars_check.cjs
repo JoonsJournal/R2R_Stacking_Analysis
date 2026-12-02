@@ -6,6 +6,7 @@
 // no other window) · two rolls: the words, no button · the start card of the 3D is off while a roll is picked.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/go_bars_check.cjs <base url>
 const { chromium } = require('playwright');
+const Win = require('./lib/win.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -27,7 +28,7 @@ const BASE = process.argv[2];
     const picked = () => p.locator('[role=treeitem][aria-selected=true]').evaluateAll((l) => l.map((e) => `${e.getAttribute('aria-level')}:${(e.innerText || '').split('\n')[0]}`));
     const head3d = async () => ((await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').first().textContent().catch(() => '')) ?? '');
     const drawn = () => p.waitForFunction(() => Number(document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-layers') ?? 0) > 0, null, { timeout: 60000 });
-    const wins = () => p.locator('.core-win:not(.core-win-empty)').count();
+    const wins = async () => (await Win.wins(p)).length; // (rc5 #1: every window — a hidden tab has no .core-win)
 
     // ── down, from the roll's quick menu ──
     await row(4, 0).click(); await p.waitForTimeout(400);
@@ -58,6 +59,7 @@ const BASE = process.argv[2];
       up.length === 1 && up[0] === `4:${rollName}` && (await p.getByTestId('fprun-body').count()) === 1, up);
 
     // ── a Bar window that meets a roll: its words and the button ──
+    await Win.winOf(p, 'bar3d'); // (rc5 #1: the 3D is a tab behind the roll window just opened — its tab pressed)
     const w3 = p.locator('.core-win:has([data-testid=bar3d-body]), .core-win:has-text("3D 보기")').first();
     const said = ((await w3.innerText()) ?? '').replace(/\s+/g, ' ');
     const btn = w3.locator('button', { hasText: '이 롤의 bar 들로' });
@@ -125,9 +127,10 @@ const BASE = process.argv[2];
       const nA = many.products[0].rolls.length; // (the first model's rolls come first in the list)
       await rolls.nth(0).click(); await p.waitForTimeout(250); await rolls.nth(nA).click({ modifiers: ['Meta'] }); await p.waitForTimeout(400);
       await rolls.nth(0).click({ button: 'right' }); await p.waitForTimeout(400);
-      const side = p.locator('[data-testid=quick-menu] [data-cmd="side.fprun"]');
-      if (!(await side.count())) { for (const h of await p.locator('[data-testid=quick-menu] [data-cmd^="open.in."]').all()) { await h.dispatchEvent('click'); await p.waitForTimeout(300); if (await side.count()) break; } }
-      await side.first().click(); await p.waitForTimeout(600);
+      // (S7-64 · fb64b7ac: the menu's FP 연속 차트 splits a mixed pick itself — side.<kind> is in the search only)
+      const side = p.locator('[data-testid=quick-menu] [data-cmd="open.fprun"]:visible');
+      if (!(await side.count())) { for (const h of await p.locator('[data-testid=quick-menu] [data-sub]').all()) { await h.hover(); await p.waitForTimeout(300); if (await p.locator('[data-cmd="open.fprun"]:visible').count()) break; } }
+      await p.locator('[data-cmd="open.fprun"]:visible').first().click(); await p.waitForTimeout(600);
       await p.locator('[data-testid=fprun-chart] canvas').nth(1).waitFor({ timeout: 90000 }); await p.waitForTimeout(1500);
       const heads = () => p.locator('.core-win:has([data-testid=fprun-body]) .core-win-head').evaluateAll((l) => l.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').slice(0, 70)));
       const h0 = await heads();

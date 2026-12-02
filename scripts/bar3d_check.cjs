@@ -6,6 +6,7 @@
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/bar3d_check.cjs <base url>
 const { chromium } = require('playwright');
 const { rollToBars, openDetail } = require('./lib/pickBars.cjs');
+const W = require('./lib/win.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -115,6 +116,7 @@ const BASE = process.argv[2];
     const paged = Date.now() - t1; const i1 = await info();
     check(`PageDown → the next bar (${i1.uid?.split('|')[3]}) · ${paged} ms`, /Bar2\|/.test(i1.uid ?? '') && paged < 5000, { i1, paged });
     // the group's layer: chosen on the FP run chart (its click picks a bar · layer — the group's selection)
+    await W.arrange(p, 'side'); // (rc5 #1: the 3D stays drawn beside the FP run chart — a new tab would hide it)
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
     const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
@@ -125,8 +127,10 @@ const BASE = process.argv[2];
     const wantK = idx.indexOf(Number(i2.layer));
     check(`a bar · layer chosen on the FP run chart → the 3D's selected layer: number ${i2.layer} → its place in this bar ${i2.k} (the bar's own list: ${wantK})`, i2.layer != null && wantK >= 0 && Number(i2.k) === wantK, { i2, wantK });
     { // PRECHECK_6 §3 ② · ④ (measured — numbers, loose doors): the canvas while a split is dragged · frames while the 3D is turned
+      // (rc5 #1: a cut is between two cells — a second window beside the 3D, arranged 좌우)
+      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barindex"]').first().click().catch(() => {}); await p.waitForTimeout(800);
       await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]').catch(() => {}); await p.waitForTimeout(800);
-      const sp = p.getByTestId('board-split-x');
+      const sp = p.getByTestId('arr-cut-x').first();
       if (await sp.count()) {
         await p.evaluate(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); window.__rs = 0; window.__ro = new ResizeObserver(() => { window.__rs++; }); if (c) window.__ro.observe(c); });
         const sb = await sp.boundingBox(); const bb = await p.locator('.core-board').first().boundingBox();
@@ -146,17 +150,21 @@ const BASE = process.argv[2];
       const fps = await turning;
       check(`④ frames per second — still ${frames} · while turned ${fps} (headless software drawing: a floor, not the field's)`, fps > 5, { frames, fps });
     }
-    // WebGL contexts: six 3D windows, opened and closed ten times
-    let lost = 0;
+    // WebGL contexts: six 3D windows (rc5 #1: the ribbon brings the open one forward — U-172 ② — so the copies come from its
+    // tab's 새 창으로 복제, then 바둑판: the frame draws four at once — S9a §5-2), opened and closed ten times
+    let lost = 0, resting = 0;
     for (let r = 0; r < 10; r++) {
-      while (await p.locator('.core-win [data-cmd="win.close"]').count()) { await p.locator('.core-win [data-cmd="win.close"]').first().click(); await p.waitForTimeout(80); }
-      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
-      for (let k = 0; k < 6; k++) { await p.locator('.core-ribbon [data-cmd="open.bar3d"]').click(); await p.waitForTimeout(150); }
+      await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
+      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').click(); await p.waitForTimeout(300);
+      const id3 = (await W.wins(p)).find((x) => x.kind === 'bar3d')?.id;
+      for (let k = 1; k < 6 && id3; k++) { await p.locator(`[data-area=tabs] [data-tab-win="${id3}"]`).click({ button: 'right' }); await p.waitForTimeout(120); await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click(); await p.waitForTimeout(150); }
+      await W.arrange(p, 'tile');
       await p.waitForTimeout(1200);
       lost += await p.evaluate(() => [...document.querySelectorAll('[data-testid=bar3d-body] canvas')].filter((c) => { const g = c.getContext('webgl2') || c.getContext('webgl'); return !g || g.isContextLost(); }).length);
+      resting = Math.max(resting, await p.locator('section.core-win[data-kind=bar3d] .core-say').count());
     }
     const shown = await p.locator('[data-testid=bar3d-body] canvas').count();
-    check(`six 3D windows opened and closed ten times: lost live contexts ${lost} · the browser's 'too many contexts' ${warns.length} · contexts given back on close ${released.n} · canvases on the board shown ${shown} (the other four on the next board)`, lost === 0 && warns.length === 0 && released.n > 0 && shown >= 2, { lost, warns: warns.slice(0, 3), released: released.n, shown });
+    check(`six 3D windows opened and closed ten times: lost live contexts ${lost} · the browser's 'too many contexts' ${warns.length} · contexts given back on close ${released.n} · canvases drawn ${shown} (four at once — S9a §5-2) · two resting with their words (${resting})`, lost === 0 && warns.length === 0 && released.n > 0 && shown === 4 && resting === 2, { lost, warns: warns.slice(0, 3), released: released.n, shown, resting });
     // the theme: the 3D's paper follows (a corner pixel of the canvas)
     const corner = async () => { const c = p.locator('[data-testid=bar3d-body] canvas').first(); const bx = await c.boundingBox(); const shot = await p.screenshot({ clip: { x: bx.x + 4, y: bx.y + 4, width: 4, height: 4 } }); return p.evaluate(async (src) => { const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode(); const cv = document.createElement('canvas'); cv.width = 4; cv.height = 4; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(1, 1, 1, 1).data; return d[0] + d[1] + d[2]; }, shot.toString('base64')); };
     const dark = await corner();

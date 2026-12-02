@@ -6,7 +6,7 @@
 import { useWindowHandlers } from '../core/app/handlers';
 import { QUALITY_DEFAULT, TL_GROUPS } from '../lib/qualityMetrics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
@@ -25,6 +25,14 @@ import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
 
 /** The timeline's first address: the data set in use, by name (rc8's first sort is 'C 이하 비율' — the user asked for names). */
+/** The screen's address (its settings) kept in the window's view as it changes (rc5 #1 · R2). */
+function KeepScreen({ root, keep }: { root: string; keep: (v: { root: string; search: string }) => void }) {
+  const { search } = useLocation();
+  const k = useRef(keep); k.current = keep;
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } k.current({ root, search }); }, [root, search]);
+  return null;
+}
 export const timelineEntry = (root: string) => `/timeline?${new URLSearchParams({ dataset: root, sort: 'name' })}`;
 
 /** 걸음 3 (검토 S7-37 §2): what is laid on rc8's timeline — a phenomenon's marks (끔 at first — a phenomenon picked turns
@@ -41,7 +49,7 @@ export const EQTIMELINE_OPTIONS: OptionDef[] = [
     values: TL_GROUPS.filter((g) => !g.disabled).flatMap((g) => g.items.map(([id]) => ({ id, term: `baro.tlmetric.${id}` }))) },
 ];
 
-export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, report }: BodyProps) {
+export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, report, view }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
@@ -56,6 +64,10 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
   //  one); a right click is the roll's quick menu (the frame's lines for a roll — 거르기 · 롤 분석 ▸ · 넘기기 ▸); a double
   //  click the detail pane. rc8's 선택한 롤 panel is not drawn in a window)
   const [mine, setMine] = useState<string[]>([]);
+  // (rc5 #1 · remount_check R2: a hidden tab's body is taken down — rc8's screen settings (촘촘 · 묶기 · the folded groups) kept
+  //  in the window's view, read back when the tab is pressed again)
+  const kept = view.get('eqtimeline.screen') as { root?: string; search?: string; folded?: string[] } | undefined;
+  const keptR = useRef(kept); keptR.current = kept;
   // (S7-57e §2-1: rc8's [처음 상태로] — the colour · order · search · zoom · scroll; on the tool row, a window command)
   const resetR = useRef<(() => void) | null>(null);
   const handlers = useRef<Record<string, () => boolean | void>>({});
@@ -89,6 +101,7 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
     ...(changes ? { changes } : {}),
     onCount: (shown, all) => setCount((c) => (c.shown === shown && c.all === all ? c : { shown, all })),
     metric: typeof opt.metric === 'string' ? opt.metric : undefined, reset: resetR,
+    folded: { first: kept?.folded ?? [], set: (f: string[]) => view.set('eqtimeline.screen', { ...(keptR.current ?? {}), folded: f }) },
     markPick: { value: ph ?? 'nomark', values: [{ id: 'nomark', label: t('baro.opt.eqtimeline.mark.off') }, ...PH_B.map((id) => ({ id, label: t(`baro.eqmap.ph.${id}`) }))], set: (v: string) => setOptR.current('mark', v) } }),
   [eqKey, fence.only?.model?.join(','), p?.from, p?.to, pickedKey, root, ph, ix, recs, changes, opt.metric]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's parts read the server's analysis settings first — as the other old-part windows)
@@ -99,7 +112,8 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
   return (
     <div className="baro-eqtimeline-body baro-old" data-testid="eqtimeline-body" data-ds={root} data-scope={whole ? 'all' : resolved.units.length} data-picked={mine.length} data-count={`${count.shown}/${count.all}`} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {root && (
-        <MemoryRouter key={root} initialEntries={[timelineEntry(root)]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <MemoryRouter key={root} initialEntries={[kept?.root === root && kept.search ? `/timeline${kept.search}` : timelineEntry(root)]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <KeepScreen root={root} keep={(v) => view.set('eqtimeline.screen', v)} />
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><TimelineScopeContext.Provider value={scope}><TimelineScreen /></TimelineScopeContext.Provider></WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}

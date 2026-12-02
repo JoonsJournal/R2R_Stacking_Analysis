@@ -7,6 +7,7 @@
 // scrolls sideways · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const [BASE, OUT] = process.argv.slice(2);
@@ -35,7 +36,7 @@ const SCENES = [
       await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
       if (sc.n === 2) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); }
       if (sc.n === 4) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); }
-      for (let i = 0; i < sc.n; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); }
+      await W.openN(p, 'fprun', sc.n); // (rc5 #1: one, then 새 창으로 복제 — the ribbon brings an open one forward)
       const bodies = p.locator('[data-testid=fprun-body]');
       for (let i = 0; i < sc.n; i++) await bodies.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
       await p.waitForTimeout(2500);
@@ -107,7 +108,7 @@ const SCENES = [
       await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
       await row(4, 0).click();
       await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]');
-      for (let i = 0; i < 4; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(150); }
+      await W.openN(p, 'fprun', 4);
       await p.locator('[data-testid=fprun-body] [data-testid=fprun-chart]').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
       const n = await p.evaluate(() => [...document.querySelectorAll('.core-win-body')].map((e) => ({ w: e.clientWidth, sw: e.scrollWidth, min: e.firstElementChild?.getBoundingClientRect().width | 0 })));
       check(`1024 × 768 · four windows: a body narrower than 420 (${n.map((x) => x.w).join(' · ')}) keeps 420 and scrolls sideways (${n.map((x) => x.sw).join(' · ')})`, n.length === 4 && n.every((x) => x.w < 420 && x.min >= 420 && x.sw >= 420), n);

@@ -22,7 +22,7 @@ const BASE = process.argv[2];
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     return { p, asked };
   };
-  const setOf = (p) => p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws1.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws1.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
+  const setOf = (p) => p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws2.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws2.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
   const matrix = async (p) => {
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.none"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
@@ -91,7 +91,7 @@ const BASE = process.argv[2];
     check(`S7-12 §1: the head's own lines first (${items.slice(0, 2).join(' · ')})`, items[0] === 'pick.these' && items[1] === 'matrix.bandFold', items);
       // the head pressed: its model the current one — the bands stay (a member of the set)
       await body.locator('[data-testid=mx-band-head]').nth(0).click({ position: { x: 120, y: 8 } }); await p.waitForTimeout(800);
-      const setNow = await p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws1.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws1.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
+      const setNow = await p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws2.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws2.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
       const still = await body.getAttribute('data-bands');
       check(`step 4: the head pressed — its model the current one (${setNow?.cur}) · the set's two models kept (${setNow?.members.join(' · ')}) · the bands stay (${still})`,
         setNow?.cur === 'EQ001|CM03' && setNow.members.length === 2 && still === '2', { setNow, still });

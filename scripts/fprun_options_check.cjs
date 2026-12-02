@@ -6,6 +6,7 @@
 // fails · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_options_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { menuLine } = require('./lib/menuLine.cjs');
 
 // (the frame shows ten tool buttons, the rest behind '⋯' — core/frame/parts: a command may sit in either; 5f73d22 gave the
@@ -36,7 +37,7 @@ const BASE = process.argv[2];
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]');
-    await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); await p.click('.core-rbtn[data-cmd="open.fprun"]');
+    await W.openN(p, 'fprun', 2); // (rc5 #1: one, then 새 창으로 복제 — the ribbon brings an open one forward)
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);
     const wf = (i) => p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).nth(i);
     for (const i of [0, 1]) await w(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 });

@@ -81,7 +81,10 @@ const BASE = process.argv[2];
       check(`step 6: Ctrl + a row head adds its roll (foot "${foot2.slice(0, 30)}" · drawn ${rolls2})`, /^롤 2 /.test(foot2) && (rolls2 ?? '').split(',').length === 2, { foot2, rolls2 });
       // a second matrix (the cards' windows closed — the board has room): the pointer from the first
       for (let k = 0; k < 3; k++) { const w = p.locator('.core-win:has(.baro-cards-body)').first(); if (await w.count()) { await w.locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(200); } }
-      await p.click('.core-ribbon [data-cmd="open.rollmatrix"]'); await p.waitForTimeout(2000);
+      // (rc5 #1: the ribbon brings the open matrix forward — the second is its 새 창으로 복제, beside it)
+      await p.locator('section.core-win:has([data-testid=matrix-body]) .core-win-name').first().click({ button: 'right' }); await p.waitForTimeout(150);
+      await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click();
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(2000);
       const mxs = p.getByTestId('matrix-body');
       const m1 = await mxs.nth(0).getByTestId('mx-main').boundingBox();
       await p.mouse.move(m1.x + 10, m1.y + 12); await p.mouse.move(m1.x + 12, m1.y + 12); await p.waitForTimeout(500);

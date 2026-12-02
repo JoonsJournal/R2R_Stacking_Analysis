@@ -68,7 +68,7 @@ export function sortRows(rows: CandRow[], by: { k: Key; dir: 1 | -1 } | null): C
     return (typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number)) * by.dir; });
 }
 
-export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say }: BodyProps) {
+export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, view }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
   const root = resolved.units[0]?.ref.root ?? '';
@@ -81,7 +81,9 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say }:
   // (걸음 3: the ribbon's 'Excel 로' — the server writes the same rows: sheets 후보 · 조건)
   const xurl = `/api/eqview/candidates.xlsx?${enc({ cut, ph, eqs: eqKey, by: rowBy === 'ep' ? 'ep' : '', dataset: root })}`;
   useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, `experiment_candidates_${cut}${rowBy === 'ep' ? '_ep' : ''}.xlsx`, (s) => say?.(s)); } }, (id) => id !== 'export.xlsx' || !!d);
-  const [by, setBy] = useState<{ k: Key; dir: 1 | -1 } | null>(null);
+  // (rc5 #1 · remount_check R3: the table's order is kept in the view — a hidden tab's body is taken down)
+  const by = (view.get('eqcand.by') as { k: Key; dir: 1 | -1 } | null | undefined) ?? null;
+  const setBy = (f: (b: { k: Key; dir: 1 | -1 } | null) => { k: Key; dir: 1 | -1 } | null) => view.set('eqcand.by', f(by));
   const [picked, setPicked] = useState<string | null>(null);
   const rows = useMemo(() => sortRows((d?.rows ?? []).filter((x) => !opt.judged || (x.rank && !SAMPLE.has(x.rank.cls))), by), [d, by, opt.judged]);
   useEffect(() => { report?.({ line: d ? t(d.by === 'ep' ? 'baro.eqcand.lineEp' : 'baro.eqcand.line', { a: d.rows.length, b: d.n_all }) : null }); }, [d?.rows.length, d?.n_all, d?.by, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps

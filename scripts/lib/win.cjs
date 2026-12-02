@@ -58,3 +58,42 @@ async function closeAll(p) {
   }
 }
 module.exports = { wins, drawn, opened, show, win, winOf, arrange, closeAll };
+
+/** n windows of one kind (rc5 #1 — U-172 ②: the ribbon brings an open one forward): the ribbon once (its tab `tab`), then
+ *  새 창으로 복제 from the newest one's head (an arranged frame: each copy takes a cell). Returns their ids. */
+async function openN(p, kind, n, tab = null) {
+  if (tab) { await p.click(`.core-ribbon-tabs [data-tab="${tab}"]`); await p.waitForTimeout(100); }
+  const first = await opened(p, async () => { await p.locator(`.core-ribbon [data-cmd="open.${kind}"]`).first().click(); }, 5000);
+  const ids = first ? [first] : [];
+  for (let k = 1; k < n && ids.length; k++) {
+    const last = ids[ids.length - 1];
+    const id = await opened(p, async () => {
+      const head = p.locator(`section.core-win[data-win="${last}"] .core-win-name`);
+      if (await head.count()) await head.click({ button: 'right' }); else await p.locator(`[data-area=tabs] [data-tab-win="${last}"]`).click({ button: 'right' });
+      await p.waitForTimeout(150);
+      await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click();
+    }, 5000);
+    if (id) ids.push(id);
+  }
+  return ids;
+}
+module.exports.openN = openN;
+
+/** Open kinds in order on the ribbon tab shown; a kind already opened in this run comes as a copy of it (새 창으로 복제 —
+ *  rc5 #1: the ribbon would bring it forward). Returns the ids. */
+async function openSeq(p, kinds) {
+  const byKind = new Map(), ids = [];
+  for (const k of kinds) {
+    const from = byKind.get(k);
+    const id = await opened(p, async () => {
+      if (!from) { await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().click(); return; }
+      const head = p.locator(`section.core-win[data-win="${from}"] .core-win-name`);
+      if (await head.count()) await head.click({ button: 'right' }); else await p.locator(`[data-area=tabs] [data-tab-win="${from}"]`).click({ button: 'right' });
+      await p.waitForTimeout(150); await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click();
+    }, 5000);
+    if (id) { ids.push(id); if (!from) byKind.set(k, id); }
+    await p.waitForTimeout(400);
+  }
+  return ids;
+}
+module.exports.openSeq = openSeq;

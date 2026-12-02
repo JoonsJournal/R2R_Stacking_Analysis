@@ -54,7 +54,9 @@ const BASE = process.argv[2];
     check(`Q · E in the 3D: front ${f0} → E ${f1} → Q ${f2}`, !!f0 && f1 !== f0 && f2 === f0, { f0, f1, f2 });
     // ── S7-17 §1: two 3D windows — Q · E turn the pressed window alone (rc8 had one 3D; the request now names its window) ──
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.waitForTimeout(300);
-    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').first().click(); await p.waitForTimeout(4000);
+    // (rc5 #1: the ribbon brings the open 3D forward — the second 3D is its 새 창으로 복제, taking a cell)
+    await p.locator('section.core-win:has([data-testid=bar3d-body]) .core-win-name').first().click({ button: 'right' }); await p.waitForTimeout(150);
+    await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click(); await p.waitForTimeout(4000);
     const bodies = p.getByTestId('bar3d-body'); const n3 = await bodies.count();
     const frs = async () => { const out = []; for (let i = 0; i < n3; i++) out.push(await bodies.nth(i).getAttribute('data-front')); return out; };
     const bA = await bodies.nth(0).boundingBox();

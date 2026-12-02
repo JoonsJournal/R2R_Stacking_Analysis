@@ -78,7 +78,9 @@ const [BASE, SHOTS] = process.argv.slice(2);
     // a second window of the kind (the same picked rolls)
     await p.waitForTimeout(800);
     const n0 = asked.length;
-    await p.click('.core-rbtn[data-cmd="open.fprun"]');
+    // (rc5 #1: the ribbon brings the open one forward — U-172 ②; the second is 새 창으로 복제, drawn beside it)
+    await p.locator('section.core-win .core-win-name').first().click({ button: 'right' }); await p.waitForTimeout(150); await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click();
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.waitForTimeout(300);
     await p.locator('[data-testid=fprun-body]').nth(1).waitFor({ timeout: 15000 });
     await p.waitForTimeout(1500);
     const n1 = asked.length;

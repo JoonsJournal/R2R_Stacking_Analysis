@@ -225,11 +225,14 @@ function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
     const read = v.filter((st) => st !== 'pending').length;
     return read < v.length ? t('baro.matrix.ph.bandReading', { a: read, b: v.length }) : t('baro.matrix.ph.band', { k: v.filter((st) => st === 'hit').length, n: v.filter((st) => st === 'hit' || st === 'none').length }); };
   const openAll = b.total <= BAND_OPEN_ALL;
-  const [open, setOpen] = useState<Set<string>>(() => new Set(openAll ? b.bands.map((x) => x.model.id) : []));
   // (the open bands start again only when the bands change — not when the current one moves inside them: the resolve's key
   //  holds the current one, and a press in a band of a large pick folded every band again — 걸음 7's measure caught it)
   const bandsKey = b.bands.map((x) => x.model.id).join(',');
-  useEffect(() => { setOpen(new Set(openAll ? b.bands.map((x) => x.model.id) : [])); }, [bandsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (rc5 #1 · remount_check R3: the bands opened by hand are kept in the view for these bands — a hidden tab's body is taken down)
+  const keptOpen = props.view.get('rollmatrix.open') as { bands?: string; open?: string[] } | undefined;
+  const [open, setOpen] = useState<Set<string>>(() => new Set(keptOpen?.bands === bandsKey && keptOpen.open ? keptOpen.open : openAll ? b.bands.map((x) => x.model.id) : []));
+  const firstBands = useRef(true);
+  useEffect(() => { if (firstBands.current) { firstBands.current = false; return; } setOpen(new Set(openAll ? b.bands.map((x) => x.model.id) : [])); }, [bandsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ms, setMs] = useState<Record<string, RollMatrix | null>>({});
   const onM = useMemo(() => (id: string, m: RollMatrix | null) => setMs((p) => (p[id] === m ? p : { ...p, [id]: m })), []);
   const apis = useRef(new Map<string, BandApi>()).current;
@@ -275,7 +278,7 @@ function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
   useWindowHandlers(win, handlers);
   const pLine = periodLine(period);
   useEffect(() => { report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toggle = (id: string) => setOpen((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggle = (id: string) => { const n = new Set(open); if (n.has(id)) n.delete(id); else n.add(id); setOpen(n); props.view.set('rollmatrix.open', { bands: bandsKey, open: [...n] }); };
   // 걸음 5 (S5-6b ①): one period bar for the bands — their histograms joined (the loaded ones; the range note says how many)
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps

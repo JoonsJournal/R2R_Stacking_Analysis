@@ -40,6 +40,7 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
   };
   const [over, setOver] = useState(false); // (the row is wider than its place: ◂ ▸ show)
   const [list, setList] = useState(false);
+  const aim = useRef<number | null>(null);
   useOnTop(list, () => setList(false));
   useLayoutEffect(() => {
     const e = row.current; if (!e) return undefined;
@@ -50,7 +51,14 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
     const e = row.current?.querySelector<HTMLElement>(`[data-tab-win="${shown}"]`); e?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [shown]);
   if (!all.length) return null;
-  const by = (d: number) => row.current?.scrollBy({ left: d * 160, behavior: 'smooth' });
+  // (◂ ▸ step from where the row is going, not where it is — quick presses add up while it glides)
+  const by = (d: number) => {
+    const e = row.current; if (!e) return;
+    const from = aim.current ?? e.scrollLeft, to = Math.max(0, Math.min(e.scrollWidth - e.clientWidth, from + d * 160));
+    aim.current = to; e.scrollTo({ left: to, behavior: 'smooth' });
+    window.setTimeout(() => { if (aim.current === to) aim.current = null; }, 600);
+  };
+  const reveal = (id: string) => row.current?.querySelector<HTMLElement>(`[data-tab-win="${id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   return (
     <div className="core-tabs" data-area="tabs">
       {over && <button type="button" className="core-tbtn" aria-label={t('core.tabs.left')} {...tip({ name: t('core.tabs.left') })} onClick={() => by(-1)} data-cmd="tabs.left"><span aria-hidden="true">◂</span></button>}
@@ -74,8 +82,8 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
         {list && (
           <div className="core-menu core-tabs-menu" role="menu" aria-label={t('core.tabs.list')}>
             {all.map((x) => (
-              <div key={x.id} role="menuitem" tabIndex={-1} className="core-menu-line t-body" data-win-line={x.id} onClick={() => { setList(false); onPick(x.id); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { setList(false); onPick(x.id); } }}>
+              <div key={x.id} role="menuitem" tabIndex={-1} className="core-menu-line t-body" data-win-line={x.id} onClick={() => { setList(false); onPick(x.id); reveal(x.id); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setList(false); onPick(x.id); reveal(x.id); } }}>
                 <span className="core-menu-mark" aria-hidden="true">{x.id === shown ? '✓' : ''}</span><Icon name={x.icon} size={16} />
                 <span className="core-grow">{x.name}{x.target ? ` — ${x.target}` : ''}</span>
                 <span className="t-tick core-tabs-at">{x.at === 'tab' ? '' : t(`core.tabs.at.${x.at}`)}</span>

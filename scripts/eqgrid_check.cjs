@@ -17,6 +17,7 @@
 // set with its L1 labels done; [db base]: a work build over a DB data set (final MARGIN — e.g. 8058 → 8068).
 // Usage: NODE_PATH=frontend/node_modules node scripts/eqgrid_check.cjs <base url> [img dir] [db base url]
 const { chromium } = require('playwright');
+const Win = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 
 const BASE = process.argv[2], OUT = process.argv[3] || null, DB = process.argv[4] || null;
@@ -109,11 +110,12 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
       await p.mouse.dblclick(bb.x + x2 * 1.5, bb.y + y2 * 0.5); }
     await p.waitForSelector('[data-testid=eqgrid-body] [data-testid=eqgrid][data-ready="1"]', { timeout: 20000 }).catch(() => {});
     const colB = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-colour').catch(() => null);
-    check(`⑤ a map A cell (간격) double-clicked → 현상 지도 B beside it, coloured by it (${colB}) · windows ${await p.locator('.core-win').count()}`, colB === 'radius' && (await p.locator('.core-win').count()) === 2, colB);
+    const nW = (await Win.wins(p)).length; // (rc5 #1: B opens as a tab right of A — shown)
+    check(`⑤ a map A cell (간격) double-clicked → 현상 지도 B (a tab beside A, shown), coloured by it (${colB}) · windows ${nW}`, colB === 'radius' && nW === 2 && (await p.locator('section.core-win.active').getAttribute('data-kind')) === 'eqmapb', colB);
     if (OUT) { await p.mouse.move(960, 10); await shot(p, { path: `${OUT}/S7_1_4_eqmap_to_b_d1920.png` }); }
     // ⑤b 걸음 5: map B's split — its answer came (data-split) and the head says what can be told apart, or why nothing
     await p.waitForFunction(() => !!document.querySelector('[data-testid=eqgrid-body]')?.getAttribute('data-split'), null, { timeout: 30000 }).catch(() => {});
-    const sp = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-split').catch(() => ''), headB = await p.locator('.core-win').nth(1).innerText().catch(() => '');
+    const sp = await p.locator('[data-testid=eqgrid-body]').getAttribute('data-split').catch(() => ''), headB = await p.locator('section.core-win[data-kind=eqmapb]').first().innerText().catch(() => '');
     check(`⑤b 현상 지도 B's split (${sp}) — the head says it: "${(headB.match(/가를 수[^\n]*/) ?? [''])[0].slice(0, 60)}"`, !!sp && /가를 수 (있는 설비 \d+ \/ \d+|없습니다)/.test(headB), { sp, headB: headB.slice(0, 200) });
     // ⑤c (S7-40a §2 ②): when the split cannot stand — a button to 설비 순위 (the same equipment)
     { const weak = /없습니다|거의 겹쳐/.test(headB), btn = p.locator('[data-testid=split-to-rank] button');

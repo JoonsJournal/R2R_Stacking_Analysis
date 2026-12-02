@@ -70,6 +70,14 @@ export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: 
       W.act([...r.changes, ...(seed?.(w, r.win) ?? []), ...atC]);
       W.sync.focus(r.win);
     },
+    /** S9a §3-2 (Alt + PageDown · PageUp): the next · previous window in the frame's order (the minimized skipped) — shown. */
+    step: (d: 1 | -1) => {
+      const w = view(W.ws.model), order = allOf(w, W.host).filter((id) => { const a = w.windows[id].place?.at; return a === 'tab' || a === 'float'; });
+      if (order.length < 2) return;
+      const i = W.focused ? order.indexOf(W.focused) : -1, to = order[((i < 0 ? 0 : i + d) + order.length) % order.length];
+      const c = front(w, { host: W.host, win: to }); if (c.length) W.act(c);
+      W.sync.focus(to);
+    },
     pick: (win: string) => { W.act(pickTab(view(W.ws.model), { host: W.host, win })); if (W.focused !== win) W.sync.focus(win); },
     close: (win: string) => {
       const w = view(W.ws.model), next = shownTab(w, W.host) === win ? null : W.focused;
@@ -93,6 +101,7 @@ export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: 
       const r = arrange(w, { host: W.host, how, max: room, first: W.focused });
       const all = allOf(w, W.host).filter((id) => { const a = w.windows[id].place?.at; return a === 'tab' || a === 'float'; }).length;
       if (arrOf(w, W.host)?.how === how && arrangedOf(w, W.host).length === all) return; // (the same arrangement of them all — nothing to do)
+      if (!all) { W.act(r.changes); return; } // (no window yet: the windows opened next take the cells — nothing to say)
       undoable(r.changes, r.left ? t('core.say.arrangeLeft', { n: all, a: all - r.left, b: r.left }) : t('core.say.arranged', { how: t(`core.cmd.arrange.${how}`), n: all }));
     },
   };

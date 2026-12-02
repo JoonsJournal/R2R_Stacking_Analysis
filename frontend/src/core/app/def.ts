@@ -27,6 +27,8 @@ export type AppDef = {
   shape: number;
   /** The steps up from an older shape (`ups[n]`: n → n + 1 — rc5 #1: 1 → 2, the 작업판 become tabs). */
   ups?: Record<number, Up>;
+  /** rc5 #1 (S9a §5-2 · S7-63 Q3): how many windows of a `gl` kind are drawn at once (none: 4). */
+  glMax?: number;
   /** Term key of the app's name (the title line). */
   title: string;
   build?: Build;

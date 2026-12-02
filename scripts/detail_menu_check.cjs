@@ -3,6 +3,7 @@
 // Headless Chrome against a built app (`?shell=v07`). Exit code 0 only when every check holds.
 // Usage: NODE_PATH=frontend/node_modules node scripts/detail_menu_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { menuLine } = require('./lib/menuLine.cjs');
 // (S4-61: a roll's NG bars are said apart — "롤 1 · bar 42 · NG 3")
 const ngOf = (r) => (r.n_all > r.n_bars ? ` · NG ${r.n_all - r.n_bars}` : '');
@@ -33,7 +34,7 @@ const BASE = process.argv[2];
     async getAttribute(n) { return (await this.open()).first().getAttribute(n); },
     async click(o) { return (await this.open()).first().click(o); },
     async count() { return (await this.open()).count(); } }; };
-  const windows = (p) => p.locator('.core-win:not(.core-win-empty)').count();
+  const windows = async (p) => (await W.wins(p)).length; // (rc5 #1: a hidden tab has no .core-win — the tab row counts)
   try {
     const a = await page();
     const api = await a.evaluate(async () => {
@@ -57,7 +58,7 @@ const BASE = process.argv[2];
     await run.click(); await a.waitForTimeout(300);
     check('E-75: pressing it opens a window on the set', (await windows(a)) === w0 + 1, { w0, after: await windows(a) });
     await row(a, 4, 0).click(); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
-    check('E-48: Enter in the tree runs the same command', (await windows(a)) === w0 + 2);
+    check('E-48: Enter in the tree runs the same command — U-172 ②: the FP 연속 차트 open comes forward (no second one)', (await windows(a)) === w0 + 1 && (await a.locator('section.core-win.active').getAttribute('data-kind')) === 'fprun', { w0, after: await windows(a) });
     // over the kind's limit (20 rolls, refuse): off with the resolve's words
     const eqs = [...api.equipments].sort((x, y) => byName(x.equip, y.equip));
     let need = 0, k = 0;
@@ -108,14 +109,13 @@ const BASE = process.argv[2];
     // the open line runs on the pressed row: the set becomes it, a window opens
     const w1 = await windows(a);
     await row(a, 4, 0).click({ button: 'right' }); await line(a, 'open.fprun').click(); await a.waitForTimeout(300);
-    check('E-62: the open line opens on the pressed row (the set becomes it)', (await windows(a)) === w1 + 1 && (await foot(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)}`, await foot(a));
-    // E-65 (review S4-11): "새 작업판에서 열기" — a new board, in use, with that row's window
-    const boards0 = (await a.locator('.core-board-tabs [role=tab]').count()) || 1; // (one board: no tab row)
-    await row(a, 4, 0).click({ button: 'right' }); await line(a, 'open.newBoard').click(); await a.waitForTimeout(400);
-    const boards1 = await a.locator('.core-board-tabs [role=tab]').count();
-    check('E-65: "새 작업판에서 열기" makes a board (in use) with that row\'s window', boards1 === boards0 + 1 && (await a.locator('.core-win:not(.core-win-empty)').count()) === 1
-      && (await a.locator('.core-board-tabs [role=tab]').last().getAttribute('aria-selected')) === 'true', { boards0, boards1 });
-    await a.locator('.core-board-tabs [role=tab]').first().click(); await a.waitForTimeout(200);
+    check('E-62: the open line opens on the pressed row (the set becomes it) — the FP 연속 차트 open comes forward (U-172 ②)', (await windows(a)) === w1 && (await foot(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)}`, { foot: await foot(a), w1, now: await windows(a) });
+    // E-65 (review S4-11) → rc5 #1: "새 창으로 열기" — a new window of that row's default kind even when one is open, shown
+    const n0 = await windows(a);
+    await row(a, 4, 0).click({ button: 'right' }); await line(a, 'open.newWin').click(); await a.waitForTimeout(400);
+    const n1 = await windows(a), sel = await a.locator('[data-area=tabs] [aria-selected=true]').getAttribute('data-tab-win').catch(() => null);
+    const last = (await W.wins(a)).filter((x) => x.at === 'tab').map((x) => x.id);
+    check('E-65: "새 창으로 열기" opens one more window (in use · shown) though one of the kind is open', n1 === n0 + 1 && !!sel && (await a.locator('section.core-win.active').getAttribute('data-win')) === sel, { n0, n1, sel, last });
     // pick below: a model's rolls (against the server)
     await row(a, 3, 0).click({ button: 'right' }); await line(a, 'pick.below').click(); await a.waitForTimeout(300);
     check('E-66: "아래 모두 선택" on a model picks its rolls', (await foot(a)).startsWith(`롤 ${p0.rolls.length} · bar ${p0.rolls.reduce((n, r) => n + r.n_bars, 0)}`), await foot(a));

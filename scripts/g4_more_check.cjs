@@ -11,6 +11,7 @@
 // Times across the tabs: performance.timeOrigin + now (one machine — one clock). Headless Chrome.
 // Usage: NODE_PATH=frontend/node_modules node scripts/g4_more_check.cjs <base url> [out json]
 const { chromium } = require('playwright');
+const Win = require('./lib/win.cjs');
 const fs = require('fs');
 
 const [BASE, OUT] = process.argv.slice(2);
@@ -88,9 +89,9 @@ const spy = () => { // (every tab: when each window's point note and each chart'
     A = await tab('A'); B = await tab('B');
     await roll(A, 0).click(); await roll(A, 1).click({ modifiers: ['Meta'] }); await A.waitForTimeout(300);
     await A.click('.core-ribbon-tabs [data-tab="tab.home"]'); await A.click('[data-cmd="arrange.tile"]');
-    for (let i = 0; i < 4; i++) { await A.click('.core-rbtn[data-cmd="open.fprun"]'); await A.waitForTimeout(200); }
+    await Win.openN(A, 'fprun', 4); // (rc5 #1: one, then 새 창으로 복제)
     await B.bringToFront(); await B.click('.core-ribbon-tabs [data-tab="tab.home"]'); await B.click('[data-cmd="arrange.side"]');
-    for (let i = 0; i < 2; i++) { await B.click('.core-rbtn[data-cmd="open.fprun"]'); await B.waitForTimeout(200); }
+    await Win.openN(B, 'fprun', 2);
     for (const [p, n] of [[A, 4], [B, 2]]) for (let i = 0; i < n; i++) await p.locator('[data-testid=fprun-body]').nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
     await A.bringToFront(); await A.waitForTimeout(2500);
     const cv = await A.locator('[data-testid=fprun-body]').first().locator('[data-testid=fprun-chart] canvas').first().boundingBox();
@@ -126,7 +127,7 @@ const spy = () => { // (every tab: when each window's point note and each chart'
     const M = await tab('M');
     const h0 = await heap(M);
     await roll(M, 0).click(); await M.click('.core-ribbon-tabs [data-tab="tab.home"]'); await M.click('[data-cmd="arrange.tile"]');
-    const openSix = async () => { for (let i = 0; i < 6; i++) { await M.click('.core-rbtn[data-cmd="open.fprun"]'); await M.waitForTimeout(150); } await M.locator('[data-testid=fprun-body] [data-testid=fprun-chart]').first().waitFor({ timeout: 60000 }); await M.waitForTimeout(1500); };
+    const openSix = async () => { await Win.openN(M, 'fprun', 6); await M.locator('[data-testid=fprun-body] [data-testid=fprun-chart]').first().waitFor({ timeout: 60000 }); await M.waitForTimeout(1500); };
     const closeAll = async () => { for (let k = 0; k < 10; k++) { const x = M.locator('.core-win [aria-label="창 닫기"], .core-win [data-cmd="win.close"]').first(); if (!(await x.count())) break; await x.click(); await M.waitForTimeout(80); } };
     await openSix(); const h1 = await heap(M);
     for (let r = 0; r < 20; r++) { await closeAll(); await openSix(); }

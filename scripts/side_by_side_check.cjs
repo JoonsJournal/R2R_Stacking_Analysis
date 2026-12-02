@@ -1,7 +1,7 @@
-// F2 ⑤ (rc1 field · review S5-17): rolls of two equipment × model groups picked → the quick menu's "FP 연속 차트 — 묶음마다 나란히 열기 (2)"
-// → a new board with two FP run charts, each bound to its own model's rolls (①: it resolves against its own set) · a bar
-// clicked in one window moves only that window's set (②: the explorer's pick stays the two rolls) · after a reload the
-// board and its two windows are there.
+// F2 ⑤ (rc1 field · review S5-17): rolls of two equipment × model groups picked → the quick menu's FP 연속 차트 '(2개로 나눠 엶)' (S7-64)
+// → two FP run charts arranged side by side (rc5 #1 — before: a new 작업판), each bound to its own model's rolls (①: it
+// resolves against its own set) · a bar clicked in one window moves only that window's set (②: the explorer's pick stays
+// the two rolls) · after a reload the two windows are there, still side by side.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/side_by_side_check.cjs <base url>
 const { chromium } = require('playwright');
 
@@ -33,16 +33,18 @@ const za0Short = (z) => (z ? z.split('-').map((x) => Number(x).toFixed(1)).join(
     const picked = async () => p.locator('[role=treeitem][aria-selected=true]').evaluateAll((l) => l.map((e) => (e.textContent ?? '').trim().slice(0, 14)));
     const before = await picked();
     await r2.click({ button: 'right' }); await p.waitForTimeout(400);
-    const row = p.locator('[data-testid=quick-menu] [data-cmd="side.fprun"]');
+    // (S7-64 · fb64b7ac: the menu's open line splits a mixed pick itself — '(2개로 나눠 엶)'; side.<kind> is in the search only)
+    let row = p.locator('[data-testid=quick-menu] [data-cmd="open.fprun"]');
+    if (!(await row.isVisible().catch(() => false))) { const subs = p.locator('[data-testid=quick-menu] [data-sub]'); for (let k = 0; k < await subs.count() && !(await p.locator('[data-cmd="open.fprun"]:visible').count()); k++) { await subs.nth(k).hover(); await p.waitForTimeout(250); } row = p.locator('[data-cmd="open.fprun"]:visible').first(); }
     const label = ((await row.textContent().catch(() => '')) ?? '').trim();
-    check(`two models' rolls picked (${before.join(' · ')}) → the quick menu offers "${label}"`, before.length === 2 && /나란히 열기 \(2\)/.test(label) && (await row.getAttribute('aria-disabled')) !== 'true', label);
+    check(`two models' rolls picked (${before.join(' · ')}) → the quick menu's FP 연속 차트 says "${label}"`, before.length === 2 && /2개로 나눠 엶/.test(label) && (await row.getAttribute('aria-disabled')) !== 'true', label);
     await row.click(); await p.waitForTimeout(800);
     const bodies = p.getByTestId('fprun-body');
     await bodies.nth(1).waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(8000);
     const heads = await p.locator('.core-win').evaluateAll((l) => l.map((w) => (w.querySelector('.core-win-sum, .core-win-summary, [data-sum]')?.textContent ?? w.textContent ?? '').replace(/\s+/g, ' ').slice(0, 60)));
-    const tabs = await p.locator('[data-board]').count();
-    check(`a new board (tabs ${tabs}) with two FP run charts (${await bodies.count()}) — each its own model (${heads.join(' | ')})`,
-      tabs === 2 && (await bodies.count()) === 2 && heads.length === 2 && heads[0] !== heads[1], heads);
+    const side = await p.locator('main.core-main').getAttribute('data-arr');
+    check(`two FP run charts side by side (${side}) (${await bodies.count()}) — each its own model (${heads.join(' | ')})`,
+      side === 'side' && (await bodies.count()) === 2 && heads.length === 2 && heads[0] !== heads[1], heads);
     // ②: a bar clicked in the first window — its own set moves; the explorer's pick (the two rolls) stays
     const cv = bodies.nth(0).locator('canvas'); let box = null;
     for (let i = 0; i < await cv.count(); i++) { const bx = await cv.nth(i).boundingBox(); if (bx && bx.height > 100) { box = bx; break; } }
@@ -70,8 +72,8 @@ const za0Short = (z) => (z ? z.split('-').map((x) => Number(x).toFixed(1)).join(
       await w0.locator('.core-win-tools [data-cmd="opt.fprun.xmode"]').click(); await p.locator('[data-list="opt.fprun.xmode"] [data-cmd="opt.fprun.xmode.join"]').click(); await p.waitForTimeout(1500);
     }
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(6000);
-    check(`after a reload: the board's two windows are there (${await p.getByTestId('fprun-body').count()} · tabs ${await p.locator('[data-board]').count()})`,
-      (await p.getByTestId('fprun-body').count()) === 2 && (await p.locator('[data-board]').count()) === 2, null);
+    check(`after a reload: the two windows are there (${await p.getByTestId('fprun-body').count()} · ${await p.locator('main.core-main').getAttribute('data-arr')})`,
+      (await p.getByTestId('fprun-body').count()) === 2 && (await p.locator('main.core-main').getAttribute('data-arr')) === 'side', null);
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

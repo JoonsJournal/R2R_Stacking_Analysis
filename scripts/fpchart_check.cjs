@@ -213,8 +213,9 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const v1 = (await c1.locator('.core-win-tools [data-cmd="opt.fpchart.value"]').textContent())?.trim();
       check(`step 6: opened from the FP 연속 차트 (value "${frValue}") — the FP 차트 takes it ("${v1}" — U-27)`, !!frValue && v1 === frValue && frValue.includes('측정'), { frValue, v1 });
       // a second FP 차트 (from the first in use) — camera FP2
-      await c1.locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await q.waitForTimeout(150);
-      await q.click('.core-rbtn[data-cmd="open.fpchart"]');
+      // (rc5 #1: the ribbon brings the open FP 차트 forward — U-172 ②; a second one is its 새 창으로 복제 from the head)
+      await c1.locator('.core-win-name').click({ button: 'right' }); await q.waitForTimeout(150); await q.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click();
+      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('[data-cmd="arrange.tile"]'); await q.waitForTimeout(300); // (three windows: 2 × 2 — as rc4's grown layout)
       await fcs.nth(1).locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 });
       const c2 = fcs.nth(1);
       await c2.locator('.core-win-tools [data-cmd="opt.fpchart.cam"]').click(); await q.waitForTimeout(200);

@@ -32,6 +32,8 @@ export type Deps = {
   lookAt(ref: TargetRef | undefined): void;
   /** rc5 #1: the frame's arrangement (null: tabs) · 보기 › 창 배열. */
   arr: Arr['how'] | null; arrange(how: Arr['how'] | 'none'): void;
+  /** S9a §3-2: the next · previous window (Alt + PageDown · PageUp). */
+  stepWin?(d: 1 | -1): void;
   /** PageUp · PageDown (UI_02 B-21 — a paged window: the group's current one ± 1). */
   page(d: 1 | -1): void;
   /** The quick menu of the window in use, by the keyboard (Shift + F10 — 7단계 차례 0 걸음 2-5: a window whose body takes no
@@ -135,6 +137,9 @@ export function frameCommands(d: Deps): Command[] {
       .map((x) => ({ ...x, of: k.id }))),
     { id: 'detail.props', term: 'core.menu.props', scope: 'app', when: (c) => (c.hit && def.detailKinds && !def.detailKinds.includes(c.hit.kind) ? 'core.off.nextBuild' : null),
       run: (c) => d.lookAt(c.hit), place: { menu: 'other' } },
+    // rc5 #1 (S9a §3-2): the next · previous window — the browser's own keys (Ctrl + Tab · Ctrl + PageDown …) are left to it
+    { id: 'win.next', term: 'core.cmd.winNext', scope: 'app', run: () => d.stepWin?.(1), place: { key: 'Alt+PageDown', search: true } },
+    { id: 'win.prev', term: 'core.cmd.winPrev', scope: 'app', run: () => d.stepWin?.(-1), place: { key: 'Alt+PageUp', search: true } },
     // rc5 #1 (S9a §2 · 11 · 13): 창 배열 — the tabs and the floating windows into cells · 모두 탭으로
     ...(['side', 'tile', 'stack', 'none'] as const).map((l): Command => ({ id: `arrange.${l}`, term: `core.cmd.arrange.${l}`, icon: { none: 'l1', side: 'llr', tile: 'l22', stack: 'ltb' }[l], scope: 'app',
       on: () => (l === 'none' ? !d.arr : d.arr === l), run: () => d.arrange(l), place: { ribbon: { tab: H.tab, group: H.arrange }, search: true } })),

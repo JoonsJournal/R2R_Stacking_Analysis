@@ -84,6 +84,8 @@ export type WindowKind = {
   Body: (p: BodyProps) => ReactNode;
   /** The smallest size — below it the box scrolls (REQ-본-8). */
   min: { w: number; h: number };
+  /** rc5 #1 (S9a §5-2): it draws on a WebGL canvas — the frame draws at most `AppDef.glMax` of these at once. */
+  gl?: true;
   /** Term keys: a kind not in this build stays in its place, off with its reason (U-46); its one-line meaning. */
   off?: string; one?: string;
   /** Window options a new window of this kind takes from the window it is opened from (the same key — a window option of
