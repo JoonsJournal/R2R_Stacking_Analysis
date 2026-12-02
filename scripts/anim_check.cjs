@@ -3,6 +3,7 @@
 // tool row's 값 종류 reaches rc8's (the window's option) · the group's parity reaches it · rc8's link buttons are not drawn.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/anim_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { menuLine } = require('./lib/menuLine.cjs');
 
 const BASE = process.argv[2];
@@ -71,6 +72,7 @@ const BASE = process.argv[2];
       // another window in use: the keys are not the animation's
       await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollheat"]');
       await p.getByTestId('heat-body').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
+      await W.arrange(p, 'side'); await p.waitForTimeout(1500); // (rc5 #1: a new window is a tab — the animation's body is taken down; side by side both are drawn)
       await p.locator('.core-win:has([data-testid=heat-body]) .core-win-head').click(); await p.waitForTimeout(200);
       const before = await pos();
       await p.keyboard.press('ArrowRight'); await p.keyboard.press('Space'); await p.waitForTimeout(700);
