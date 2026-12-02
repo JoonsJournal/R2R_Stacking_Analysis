@@ -109,7 +109,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
       <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu}
         onMove={(id, before) => P.move(id, before)} onFloatAt={(id, x, y) => { const m = mainRef.current?.getBoundingClientRect(); P.float(id, m ? { x: x - m.left - 40, y: y - m.top - 12 } : undefined); }} />
       <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} mainRef={mainRef} onCuts={P.cuts}
-        floats={P.floats.map((id, k) => { const pl = W.w.windows[id]?.place; const kd = def.kinds.get(W.w.windows[id]?.kind ?? ''); return pl ? (
+        floats={[...P.floats].sort().map((id) => { const pl = W.w.windows[id]?.place; const kd = def.kinds.get(W.w.windows[id]?.kind ?? ''); const k = P.floats.indexOf(id); return pl ? ( // (drawn in a steady order, stacked by z only — moved in the page between press and click, a button's click was lost)
           <FloatBox key={id} id={id} z={k + 1} main={mainRef} min={kd?.min} rect={pl.rect ?? P.defaultRect(k)} onRect={(r) => P.setRect(id, r)} onRaise={() => { P.raise(id); if (W.focused !== id) W.sync.focus(id); }}>
             {(down) => box(id, down)}
           </FloatBox>) : null; })}

@@ -346,14 +346,18 @@ function HeadLine({ parts }: { parts: HeadPart[] }) {
 
 // ── status line ─────────────────────────────────────────────────────────────────────────────────────────────────────
 /** One line at the top centre of the work board (UI_04 Q5): what just changed, with [되돌리기]. It goes by itself after
- *  SAY_MS (review S7-10 §3 — it stayed and covered a window's head) — unless it carries a button, or the pointer is on it. */
+ *  SAY_MS (review S7-10 §3 — it stayed and covered a window's head) — SAY_UNDO_MS when it carries [되돌리기] (rc5 #1) —
+ *  not while the pointer is on it. */
 export const SAY_MS = 6000;
+/** rc5 #1: a line that can be taken back stays this long (unless the pointer is on it). */
+export const SAY_UNDO_MS = 15000;
 export function SayLine({ say, done }: { say?: { text: string; undo?: () => void }; done?: () => void }) {
   const [over, setOver] = useState(false);
   const d = useRef(done); d.current = done;
   useEffect(() => {
-    if (!say || say.undo || over || !d.current) return;
-    const k = setTimeout(() => d.current?.(), SAY_MS);
+    if (!say || over || !d.current) return;
+    // (rc5 #1: a line with [되돌리기] — closing · arranging say one often — goes too, after longer: it covered the windows' tops)
+    const k = setTimeout(() => d.current?.(), say.undo ? SAY_UNDO_MS : SAY_MS);
     return () => clearTimeout(k);
   }, [say, over]);
   if (!say) return null;
