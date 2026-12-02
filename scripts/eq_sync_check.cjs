@@ -32,6 +32,8 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const n0 = asked.length;
     await rowsR.nth(1).dispatchEvent('click'); await p.waitForTimeout(1500);
     const h1 = { sum: await head('eqsummary'), ctl: await head('eqcontrol'), rank: await head('eqrank') }, st1 = await status();
+    const led = await p.locator('[role=tree] [data-lead]').evaluateAll((l) => l.map((e) => (e.textContent ?? '').trim().slice(0, 8)));
+    check(`①b the explorer marks it (${led.join(' · ')}) — the pick unchanged`, led.length >= 1 && led.some((x) => x.startsWith(eqA)), { led });
     check(`① 설비 순위 '${eqA}' pressed → 설비 요약 "${h1.sum}" · 관리도 "${h1.ctl}" follow · status "${(st1.match(/지금: [^\n]*/) ?? [''])[0]}" · 설비 순위 keeps "${h1.rank}"`,
       h1.sum.includes('따름') && h1.sum.includes(eqA) && h1.ctl.includes('따름') && h1.ctl.includes(eqA) && st1.includes(`지금: ${eqA}`) && h1.rank === h0.rank, { h0, h1, st1 });
     check(`② never down: asked for rolls or bars after the press: ${asked.length - n0}`, asked.length === n0, { asked: asked.slice(n0) });
@@ -49,5 +51,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

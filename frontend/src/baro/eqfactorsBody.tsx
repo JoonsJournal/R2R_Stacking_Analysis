@@ -23,7 +23,7 @@ export const EQFACTORS_OPTIONS: OptionDef[] = [
 /** A cell's interval crosses 0 — not told apart from the whole (faded). */
 export const crosses = (c: { ci_lo: number; ci_hi: number }) => c.ci_lo < 0 && c.ci_hi > 0;
 
-export function EqfactorsBody({ resolved, win, opt, tip, menu }: BodyProps) {
+export function EqfactorsBody({ resolved, win, opt, tip, menu, lead }: BodyProps) {
   const th = theme();
   const root = resolved.units[0]?.ref.root ?? '';
   const whole = resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
@@ -52,7 +52,7 @@ export function EqfactorsBody({ resolved, win, opt, tip, menu }: BodyProps) {
         <svg width={NAME + cw * d.factors.length + 4} height={HEAD + rows.length * RH + 4} role="img" aria-label={t('baro.kind.eqfactors')}>
           {d.factors.map((f, j) => <text key={f.factor} x={NAME + j * cw + cw / 2} y={HEAD - 6} fontSize={11} fill={col('text-2')} transform={`rotate(-40 ${NAME + j * cw + cw / 2} ${HEAD - 6})`}>{f.name}</text>)}
           {rows.map((e, i) => (
-            <g key={e} data-testid="eqfactors-row" data-equip={e} data-picked={picked === e ? 1 : 0} style={{ cursor: 'pointer' }} onClick={() => setPicked((p) => (p === e ? null : e))}
+            <g key={e} data-testid="eqfactors-row" data-equip={e} data-picked={picked === e ? 1 : 0} style={{ cursor: 'pointer' }} onClick={() => { const off = picked === e; setPicked(off ? null : e); lead?.(off ? null : { root, kind: 'eq', id: e }); }}
               onContextMenu={(ev) => { ev.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'eq', id: e }, ev.clientX, ev.clientY); }}>
               <text x={NAME - 6} y={HEAD + i * RH + RH - 3} fontSize={11} textAnchor="end" fontWeight={picked === e ? 700 : 400} fill={col('text-1')}>{e}</text>
               {d.factors.map((f, j) => { const c = d.cells[`${e}|${f.factor}`]; return c && (

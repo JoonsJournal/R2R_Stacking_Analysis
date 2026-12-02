@@ -83,6 +83,8 @@ export type TreePaneProps = {
   setOpen: (keys: string[]) => void;
   members: TargetRef[];
   cur: TargetRef | null;
+  /** rc5 #2: the frame's '지금 묶음' and the nodes above it — those rows drawn marked (the pick is not changed). */
+  lead?: TargetRef[];
   pick: (ref: TargetRef, mods: Mods) => void;
   /** The set becomes these (Ctrl + A — UI_07 E-50). */
   pickAll?: (refs: TargetRef[]) => void;
@@ -109,6 +111,7 @@ export function TreePane(p: TreePaneProps) {
   const anchor = useRef<TargetRef | null>(null);
   const members = useMemo(() => new Set(p.members.map(keyOf)), [p.members]);
   const curKey = p.cur ? keyOf(p.cur) : null;
+  const leadKeys = useMemo(() => new Set((p.lead ?? []).map(keyOf)), [p.lead]);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -233,7 +236,7 @@ export function TreePane(p: TreePaneProps) {
           const i = l.info;
           return (
             <div key={l.key} id={`tree-${l.key}`} role="treeitem" aria-level={l.depth + 1} aria-selected={i.pick ? picked : undefined} aria-expanded={l.leaf ? undefined : l.open}
-              className={`core-row${picked ? ' picked' : ''}${cur ? ' cur' : ''}${focusKey === l.key ? ' focus' : ''}${i.dim ? ' dim' : ''}`} style={{ top, paddingLeft: pad }}
+              className={`core-row${picked ? ' picked' : ''}${cur ? ' cur' : ''}${leadKeys.has(l.key) ? ' led' : ''}${focusKey === l.key ? ' focus' : ''}${i.dim ? ' dim' : ''}`} style={{ top, paddingLeft: pad }} data-lead={leadKeys.has(l.key) ? 1 : undefined}
               data-key={l.key} {...tip({ name: i.full ?? i.label, onlyCut: !i.full })}
               onClick={(e: MouseEvent) => { if (i.go) i.go(); else if (i.pick) choose(l.ref, e); else { setFocus(l.key); toggle(l.key); } }}
               onDoubleClick={() => { if (i.pick && p.onDouble) p.onDouble(l.ref); else toggle(l.key); }}
@@ -242,7 +245,7 @@ export function TreePane(p: TreePaneProps) {
                 {l.leaf ? null : <Icon name={l.open ? 'cd' : 'cr'} size={16} />}
               </span>
               {i.icon && <span className="core-row-icon" style={i.iconColor ? { color: `var(--${i.iconColor})` } : undefined}><Icon name={i.icon} size={16} /></span>}
-              <MidText className={`${picked || cur ? 't-value' : 't-body'} core-row-label`} text={i.label} /> {/* (S4-49: cut in the middle — names that differ at the end stay apart) */}
+              <MidText className={`${picked || cur || leadKeys.has(l.key) ? 't-value' : 't-body'} core-row-label`} text={i.label} /> {/* (S4-49: cut in the middle — names that differ at the end stay apart) */}
               {i.mark && <span className="t-mark core-row-mark" style={i.mark.color ? { color: `var(--${i.mark.color})` } : undefined}>{i.mark.text}</span>}
               {i.count && <span className="t-tick core-row-count" {...(i.countTip ? tip({ name: i.countTip }) : {})}>{i.count}</span>}
             </div>

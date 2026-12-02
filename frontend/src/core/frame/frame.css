@@ -361,3 +361,5 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-min-name { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-1); padding: 2px 6px; cursor: pointer; max-width: 200px; }
 .core-min-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .core-min-name:hover { background: var(--fill-hover); }
+/* rc5 #2: the frame's '지금 묶음' and the rows above it — marked, the pick unchanged */
+.core-row.led { background-image: linear-gradient(90deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%); }

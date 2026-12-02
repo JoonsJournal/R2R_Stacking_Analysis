@@ -36,7 +36,7 @@ export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
-export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open }: BodyProps) {
+export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open, lead }: BodyProps) {
   const root = resolved.units[0]?.ref.root ?? '';
   const q = useMemo<Question | null>(() => (root ? mapQuestion(root, resolved.key, fence, { kind: 'A' }) : null), [root, resolved.key, fence]);
   const r = useResult(win, q, 'grid');
@@ -63,6 +63,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
     if (h.kind === 'col') return; // (a phenomenon is not a target)
     if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
     setSel((s) => (m.ctrl ? (s.includes(h.row) ? s.filter((x) => x !== h.row) : s.concat(h.row)) : [h.row]));
+    if (!m.ctrl) lead?.({ root, kind: 'eq', id: h.row }); // (rc5 #2: the row pressed — the frame's '지금 묶음')
   };
   const onMenu = (at: GridMenu, x: number, y: number) => {
     const rows = at.place === 'cell' && sel.includes(at.rows[0]) ? sel : at.rows; // (a picked row's cell: the picked ones — as the head's menu)

@@ -236,7 +236,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           <Icon name={W.th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
         </button>) }} />
       {E.state.shown && (
-        <ExplorerArea def={def} S={S} roots={R.roots} E={E} unlead={() => { if (W.w.hosts[W.host]?.lead) W.act([putLead(W.host, null)]); }}
+        <ExplorerArea def={def} S={S} roots={R.roots} E={E} unlead={() => { if (W.w.hosts[W.host]?.lead) W.act([putLead(W.host, null)]); }} lead={leadOf(W.w, W.host)?.ref ?? null}
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}

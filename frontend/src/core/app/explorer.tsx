@@ -1,7 +1,7 @@
 // The explorer's view around the registered tree (review S4-14 — FrameApp split; UI_07): head buttons · panel · chips ·
 // foot with the run button · width grip · tree · no data. Its memory and source are explorerState.ts.
 import type { useExplorer } from './explorerState';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Chips, Explorer, ExplorerFoot, ExplorerTools, FilterPanel, TreePane, WidthGrip, type Chip } from '../frame';
 import type { TargetRef } from '../targets';
 import { keyOf } from '../targets/types';
@@ -16,6 +16,8 @@ export function ExplorerArea(p: {
   onEnter: () => void; onDouble: (r: TargetRef) => void; onMenu: (r: TargetRef, x: number, y: number, opener: HTMLElement | null) => void;
   /** rc5 #2: a pick here lets the frame's '지금 묶음' go (the explorer's pick is what the windows follow again). */
   unlead?: () => void;
+  /** rc5 #2: the frame's '지금 묶음' — its rows (and those above it) marked. */
+  lead?: TargetRef | null;
 }): ReactNode {
   const { def, S, roots } = p;
   const { state: X, view: v } = p.E;
@@ -30,6 +32,7 @@ export function ExplorerArea(p: {
   const head = roots === null ? <span className="t-label">{t('core.roots.loading')}</span>
     : 'err' in roots ? <span className="t-label">{t('core.roots.failed', { why: roots.err })}</span> : null;
   const root = S.root;
+  const leadChain = useMemo(() => { const out: TargetRef[] = []; let r: TargetRef | null | undefined = p.lead; for (let i = 0; r && i < 16; i++) { out.push(r); r = def.tree.parent(r); } return out; }, [p.lead ? keyOf(p.lead) : '', def.tree]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Explorer rows={[]} onRow={() => {}} onToggle={() => {}} head={head} filter={v.filter} onFilter={v.setFilter} filterRef={X.filterRef}
       tools={<ExplorerTools filtered={filtered} panel={v.panel} togglePanel={() => v.setPanel(!v.panel)} sortOn={v.sort !== (v.sorts[0]?.id ?? '')}
@@ -45,7 +48,7 @@ export function ExplorerArea(p: {
       </>}
       foot={<ExplorerFoot left={summary.left} right={summary.right} clear={S.members.length ? S.unpick : undefined} run={p.run} />}
       extra={<WidthGrip width={X.width ?? (window.innerWidth < 1400 ? 220 : 260)} min={220} max={420} set={(w) => v.put({ width: w })} />}>
-      {X.source && <TreePane source={X.source} open={X.openNodes} setOpen={X.setOpen} members={S.members} cur={S.set?.cur ?? null} pick={(r, m) => { p.unlead?.(); S.pick(r, m); }} pickAll={S.pickAll}
+      {X.source && <TreePane source={X.source} open={X.openNodes} setOpen={X.setOpen} members={S.members} cur={S.set?.cur ?? null} pick={(r, m) => { p.unlead?.(); S.pick(r, m); }} lead={leadChain} pickAll={S.pickAll}
         onEnter={p.onEnter} onDouble={p.onDouble} label={def.explorerLabel ? t(def.explorerLabel) : undefined} onMenu={p.onMenu}
         none={v.filter || filtered ? { text: t('core.explorer.none'), action: { text: t('core.explorer.unfilter'), run: unfilter } } : undefined} />}
       {!X.source && roots && 'list' in roots && !roots.list.length && def.emptyRoots && (
