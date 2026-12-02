@@ -4,7 +4,7 @@ import { changesQuestion, controlQuestion, EQVIEW_CHANGES, EQVIEW_CONTROL, scale
 // 7단계 차례 3 걸음 5: the control chart's questions and scales.
 describe('control chart', () => {
   it('asks one equipment and a metric; the changes of many', () => {
-    expect(EQVIEW_CONTROL.url(controlQuestion('ds', 'k', 'EQ1', 'Tilt'), 'sum')).toBe('/eqview/control?eq=EQ1&metric=Tilt');
+    expect(EQVIEW_CONTROL.url(controlQuestion('ds', 'k', 'EQ1', 'Tilt'), 'sum')).toBe('/eqview/control?eq=EQ1&metric=Tilt&limits=auto');
     expect(EQVIEW_CHANGES.url(changesQuestion('ds', 'k', 'le_c', ['EQ1', 'EQ2']), 'sum')).toBe('/eqview/changes?metric=le_c&eqs=EQ1%2CEQ2');
     expect(EQVIEW_CHANGES.url(changesQuestion('ds', 'k', 'le_c', []), 'sum')).toBe('/eqview/changes?metric=le_c');
   });

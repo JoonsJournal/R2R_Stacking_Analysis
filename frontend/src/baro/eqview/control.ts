@@ -6,15 +6,17 @@ import type { Analysis } from '../server';
 export type ControlPoint = { roll: string; product: string; t0: string; v: number };
 export type Control = { eq: string; metric: string; unit: string; n: number; points: ControlPoint[]; few: boolean; need?: number; base_n?: number;
   centre?: number; sigma?: number; ucl?: number; lcl?: number; ewma?: number[]; ewma_ucl?: number; ewma_lcl?: number; out?: number[];
-  change?: { at: number; roll: string; t0: string; before: number; after: number; size: number } | null };
+  change?: { at: number; roll: string; t0: string; before: number; after: number; size: number } | null;
+  /** rc5 #2 (S7-67 답 3): the models and their rolls · the limits used · each model's own chart when 'model' */
+  models?: Record<string, number>; limits?: 'eq' | 'model'; by_model?: Record<string, Control> };
 
 /** The metrics (rc8's timeline colour list — the same roll values): the quality shares first. */
 export const CONTROL_METRICS = ['le_c', 'le_b', 'score', 'final_margin', 'Tilt', 'Bow', 'Zigzag', 'Twist', 'Scale', 'Envelope'] as const;
 
-export function controlQuestion(root: string, target: string, eq: string, metric: string): Question {
-  return { what: 'eqview.control', root, target, cond: { eq, metric } };
+export function controlQuestion(root: string, target: string, eq: string, metric: string, limits = 'auto'): Question {
+  return { what: 'eqview.control', root, target, cond: { eq, metric, limits } };
 }
-export const EQVIEW_CONTROL: Analysis = { url: (q) => `/eqview/control?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), metric: String(q.cond?.metric ?? 'le_c') })}` };
+export const EQVIEW_CONTROL: Analysis = { url: (q) => `/eqview/control?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), metric: String(q.cond?.metric ?? 'le_c'), limits: String(q.cond?.limits ?? 'auto') })}` };
 export function changesQuestion(root: string, target: string, metric: string, eqs: string[]): Question {
   return { what: 'eqview.changes', root, target, cond: { metric, ...(eqs.length ? { eqs } : {}) } };
 }

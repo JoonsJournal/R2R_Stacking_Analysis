@@ -1517,16 +1517,23 @@ def eqview_rollmarks(ph: str, eqs: str = "", models: str = "", frm: str | None =
 
 
 @data.get("/eqview/control")
-def eqview_control(eq: str, metric: str = "le_c"):
+def eqview_control(eq: str, metric: str = "le_c", limits: str = "auto"):
     """7단계 차례 3 걸음 5: one equipment's control chart — rc8's timeline roll values of `metric` (the same numbers) with
-    the centre · limits from its earlier rolls, the EWMA and rc8's change point (eqview.control)."""
+    the centre · limits from its earlier rolls, the EWMA and rc8's change point (eqview.control). rc5 #2 (S7-67 답 3):
+    `limits` eq | model | auto — the models and their roll counts always; each model's own chart when 'model'."""
     from .eqview import control
     if metric not in agg.METRICS and metric not in agg.QUALITY_METRICS:
         raise HTTPException(422, f"metric must be one of {[*agg.QUALITY_METRICS, *agg.METRICS]}")
+    if limits not in ("auto", "eq", "model"):
+        raise HTTPException(422, "limits must be auto, eq or model")
     tl = agg.timeline(metric, detail="roll", eqs=[eq])
     rows = next((e for e in tl["equipments"] if e["equip_id"] == eq), None)
     unit = _control_unit(metric)
-    return {"eq": eq, "metric": metric, "unit": unit, **control.chart(_control_rolls(rows), bounded=unit == "%", nonneg=metric in _NONNEG)}
+    rolls = _control_rolls(rows)
+    kw = {"bounded": unit == "%", "nonneg": metric in _NONNEG}
+    chosen = control.choose_limits(rolls, limits)
+    return {"eq": eq, "metric": metric, "unit": unit, **control.chart(rolls, **kw), "models": control.models_of(rolls),
+            "limits": chosen, **({"by_model": control.by_model(rolls, **kw)} if chosen == "model" else {})}
 
 
 def _control_rolls(row: dict | None) -> list[dict]:

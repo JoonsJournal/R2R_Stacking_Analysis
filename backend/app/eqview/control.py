@@ -48,3 +48,29 @@ def chart(rolls: list[dict], bounded: bool = False, nonneg: bool = False) -> dic
             "ewma": [float(v) for v in z], "ewma_ucl": centre + w, "ewma_lcl": max(0.0, centre - w) if (bounded or nonneg) else centre - w,
             "out": [i for i, v in enumerate(y) if v > ucl or v < lcl],
             "change": None if cp is None else {**cp, "roll": out["points"][cp["at"]]["roll"], "t0": out["points"][cp["at"]]["t0"]}}
+
+
+def models_of(rolls: list[dict]) -> dict[str, int]:
+    """The models among the rolls with a value, and how many rolls each (rc5 #2 · S7-67 답 3)."""
+    out: dict[str, int] = {}
+    for r in rolls:
+        if r.get("t0") and r.get("v") is not None and math.isfinite(r["v"]):
+            out[r["product"]] = out.get(r["product"], 0) + 1
+    return out
+
+
+def choose_limits(rolls: list[dict], asked: str = "auto") -> str:
+    """'eq' (the equipment whole) or 'model' (each model its own centre and limits). auto (S7-67 답 3): two models or more
+    and every model at least MIN_ROLLS rolls → 'model'; else 'eq'."""
+    if asked in ("eq", "model"):
+        return asked
+    m = models_of(rolls)
+    return "model" if len(m) >= 2 and all(n >= MIN_ROLLS for n in m.values()) else "eq"
+
+
+def by_model(rolls: list[dict], bounded: bool = False, nonneg: bool = False) -> dict[str, dict]:
+    """Each model's own chart — the same chart() over its rolls (no new computation); a model under MIN_ROLLS says few."""
+    groups: dict[str, list[dict]] = {}
+    for r in rolls:
+        groups.setdefault(r["product"], []).append(r)
+    return {p: chart(rs, bounded=bounded, nonneg=nonneg) for p, rs in groups.items()}

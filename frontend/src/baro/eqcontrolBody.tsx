@@ -14,6 +14,9 @@ import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
 export const EQCONTROL_OPTIONS: OptionDef[] = [
   { key: 'metric', term: 'baro.opt.eqcontrol.metric', scope: 'window', type: 'pick', toolsOne: true, initial: 'le_c', calc: true, onTarget: 'keep', place: { tools: 5, menu: true },
     values: CONTROL_METRICS.map((id) => ({ id, term: `baro.opt.eqcontrol.metric.${id}` })) },
+  // (rc5 #2 · S7-67 답 3: 자동 = two models or more, each 8 rolls or more → each model its own limits; else the equipment whole)
+  { key: 'limits', term: 'baro.opt.eqcontrol.limits', scope: 'window', type: 'pick', toolsOne: true, initial: 'rule', calc: true, onTarget: 'keep', place: { tools: 7, menu: true }, // (ids not 'auto' · 'model' — core holds those words · L-2)
+    values: [{ id: 'rule', term: 'baro.opt.eqcontrol.limits.rule' }, { id: 'eq', term: 'baro.opt.eqcontrol.limits.eq' }, { id: 'each', term: 'baro.opt.eqcontrol.limits.each' }] },
   { key: 'ewma', term: 'baro.opt.eqcontrol.ewma', scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { tools: 10, menu: true } },
   // (걸음 3 · S7-45 §2-3: a record's before / after — the rolls a side)
   { key: 'ban', term: 'baro.opt.eqcontrol.ban', scope: 'window', type: 'pick', toolsOne: true, initial: '4', calc: true, onTarget: 'keep', place: { tools: 15, menu: true },
@@ -29,7 +32,8 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
   const ref = resolved.units[0]?.ref ?? null;
   const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
   const metric = typeof opt.metric === 'string' ? opt.metric : 'le_c';
-  const q = useMemo(() => (root && eq ? controlQuestion(root, resolved.key, eq, metric) : null), [root, eq, metric, resolved.key]);
+  const limits = opt.limits === 'eq' ? 'eq' : opt.limits === 'each' ? 'model' : 'auto'; // (the server's words)
+  const q = useMemo(() => (root && eq ? controlQuestion(root, resolved.key, eq, metric, limits) : null), [root, eq, metric, limits, resolved.key]);
   const rq = useMemo(() => (root && eq ? recordsQuestion(root, resolved.key, [eq]) : null), [root, eq, resolved.key]);
   const r = useResult(win, q, 'sum'), rr = useResult(`${win}:records`, rq, 'sum');
   const c = (r.cell?.data ?? null) as Control | null;
@@ -57,16 +61,23 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
   if (c.few) return <div ref={box} className="small" data-testid="eqcontrol-body" data-eq={eq} data-few="1" style={{ position: 'absolute', inset: 0, padding: 12 }}>{t('baro.eqcontrol.few', { need: c.need ?? 8, n: c.n })}</div>;
   const s = scales(c, size.w, size.h - 28);
   const rollKey = (p: { roll: string; product: string }) => `${eq}|${p.product}|${p.roll}`;
-  const out = new Set(c.out ?? []);
+  // (rc5 #2 · S7-67 답 3: the models — a colour each (the points always) · each model's own limits when split)
+  const models = [...new Set(c.points.map((p) => p.product))];
+  const mcol = (m: string) => col(`series-${(models.indexOf(m) % 8) + 1}`);
+  const split = c.limits === 'model' && !!c.by_model;
+  const outRolls = new Set(split ? Object.values(c.by_model!).flatMap((m) => (m.out ?? []).map((i) => m.points[i]?.roll)) : []);
+  const out = new Set(split ? c.points.flatMap((p, i) => (outRolls.has(p.roll) ? [i] : [])) : c.out ?? []);
+  const changes = c.points.flatMap((p, i) => (i > 0 && c.points[i - 1].product !== p.product ? [p] : []));
   const plotH = size.h - 28, x0 = s.pad.l, x1 = size.w - s.pad.r, yTop = s.pad.t, yBot = plotH - s.pad.b;
   const tt = timeTicks(s.tmin, s.tmax, x1 - x0), yt = niceTicks(s.lo, s.hi, 6); // (S7-40 §2: the timeline's time rule · round values with a faint grid)
   const md = (t: number) => { const d = new Date(t); return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return (
-    <div ref={box} className="baro-eqcontrol" data-testid="eqcontrol-body" data-eq={eq} data-metric={metric} data-n={c.n} data-out={out.size} data-change={c.change?.roll ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+    <div ref={box} className="baro-eqcontrol" data-testid="eqcontrol-body" data-eq={eq} data-metric={metric} data-n={c.n} data-out={out.size} data-change={split ? '' : c.change?.roll ?? ''} data-limits={c.limits ?? 'eq'} data-models={models.length} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       <div className="small" data-testid="eqcontrol-line" style={{ height: 24, padding: '4px 8px', color: col('text-2') }}>
-        {t('baro.eqcontrol.line', { what: words, unit: c.unit, base: c.base_n ?? 0, c: num(c.centre ?? 0), s3: num(3 * (c.sigma ?? 0)), out: out.size })}
-        {c.change ? ` · ${t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) })}` : ` · ${t('baro.eqcontrol.nochange')}`}
+        {split ? t('baro.eqcontrol.lineByModel', { what: words, unit: c.unit, out: out.size }) : t('baro.eqcontrol.line', { what: words, unit: c.unit, base: c.base_n ?? 0, c: num(c.centre ?? 0), s3: num(3 * (c.sigma ?? 0)), out: out.size })}
+        {split ? ` · ${t('baro.eqcontrol.byModel', { n: models.length })}` : c.change ? ` · ${t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) })}` : ` · ${t('baro.eqcontrol.nochange')}`}
+        {!split && models.length > 1 ? ` · ${t('baro.eqcontrol.mixed', { n: models.length })}` : ''}
         {' '}<span className="muted" data-testid="eqcontrol-help" style={{ cursor: 'help' }} title={t('baro.eqcontrol.help')}>[?]</span>{/* (검토 S7-41a §2-3) */}
       </div>
       {recAt && ( /* (걸음 3: the record's before / after — the words never say '효과 없음'; the caution always) */
@@ -82,10 +93,16 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
           <text x={s.x(t) + 3} y={yBot + 14} fontSize={11} fill={col('text-2')}>{md(t)}</text></g>)}
         {tt.hours.map((t) => <g key={`h${t}`}><line x1={s.x(t)} x2={s.x(t)} y1={yTop} y2={yBot} stroke={col('stroke-1')} strokeDasharray="1 3" />
           <text x={s.x(t) + 3} y={yBot + 14} fontSize={10} fill={col('text-3')}>{hm(t)}</text></g>)}
-        {([['ucl', c.ucl], ['centre', c.centre], ['lcl', c.lcl]] as const).map(([k, v]) => v != null && <text key={k} x={x1 - 2} y={s.y(v) - 3} textAnchor="end" fontSize={10} fill={k === 'centre' ? col('text-2') : col('rank-5')}>{num(v)}</text>)}
-        {c.ucl != null && <line data-testid="eqcontrol-ucl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.ucl)} y2={s.y(c.ucl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
-        {c.lcl != null && <line data-testid="eqcontrol-lcl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.lcl)} y2={s.y(c.lcl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
-        {c.centre != null && <line data-testid="eqcontrol-centre" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.centre)} y2={s.y(c.centre)} stroke={col('text-2')} />}
+        {!split && ([['ucl', c.ucl], ['centre', c.centre], ['lcl', c.lcl]] as const).map(([k, v]) => v != null && <text key={k} x={x1 - 2} y={s.y(v) - 3} textAnchor="end" fontSize={10} fill={k === 'centre' ? col('text-2') : col('rank-5')}>{num(v)}</text>)}
+        {split && models.map((m) => { const mc = c.by_model![m]; return mc && !mc.few && mc.ucl != null && mc.lcl != null && mc.centre != null && (
+          <g key={`m${m}`} data-testid="eqcontrol-model-limits" data-model={m}>
+            <line x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(mc.ucl)} y2={s.y(mc.ucl)} stroke={mcol(m)} strokeDasharray="5 3" />
+            <line x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(mc.lcl)} y2={s.y(mc.lcl)} stroke={mcol(m)} strokeDasharray="5 3" />
+            <line x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(mc.centre)} y2={s.y(mc.centre)} stroke={mcol(m)} strokeOpacity={0.7} /></g>); })}
+        {changes.map((p) => { const x = s.x(Date.parse(p.t0)); return <line key={`mc${p.roll}`} data-testid="eqcontrol-model-change" x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={mcol(p.product)} strokeDasharray="2 2" strokeOpacity={0.8}><title>{t('baro.eqcontrol.modelChange', { m: p.product })}</title></line>; })}
+        {!split && c.ucl != null && <line data-testid="eqcontrol-ucl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.ucl)} y2={s.y(c.ucl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
+        {!split && c.lcl != null && <line data-testid="eqcontrol-lcl" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.lcl)} y2={s.y(c.lcl)} stroke={col('rank-5')} strokeDasharray="5 3" />}
+        {!split && c.centre != null && <line data-testid="eqcontrol-centre" x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.centre)} y2={s.y(c.centre)} stroke={col('text-2')} />}
         {c.base_n != null && c.points[c.base_n - 1] && (() => { const x = s.x(Date.parse(c.points[c.base_n - 1].t0)); return <line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('stroke-2')} strokeDasharray="1 3"><title>{t('baro.eqcontrol.base', { n: c.base_n })}</title></line>; })()}
         {recs.map((rec) => { const x = s.x(Date.parse(rec.at)); return Number.isFinite(x) && x >= s.pad.l && (
           <g key={rec.id} data-testid="eqcontrol-record"><line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('text-2')} strokeWidth={1.5} />
@@ -96,7 +113,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
             <line x1={s.x(Date.parse(ba.t_before[0]))} x2={s.x(Date.parse(ba.t_before[1]))} y1={s.y(ba.mean_before)} y2={s.y(ba.mean_before)} stroke={col('rank-2')} strokeWidth={4} strokeOpacity={0.8} />
             <line x1={s.x(Date.parse(ba.t_after[0]))} x2={s.x(Date.parse(ba.t_after[1]))} y1={s.y(ba.mean_after)} y2={s.y(ba.mean_after)} stroke={col('rank-4')} strokeWidth={4} strokeOpacity={0.8} />
           </g>)}
-        {c.change && (() => { const x = s.x(Date.parse(c.change.t0)); return (
+        {!split && c.change && (() => { const x = s.x(Date.parse(c.change.t0)); return (
           <g data-testid="eqcontrol-cp"><line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('accent')} strokeDasharray="6 4" strokeWidth={1.5} />
             <text x={x + 4} y={s.pad.t + 12} fontSize={11} fill={col('accent')}>{`${num(c.change.before)} → ${num(c.change.after)}`}</text></g>); })()}
         <polyline points={c.points.map((p) => `${s.x(Date.parse(p.t0))},${s.y(p.v)}`).join(' ')} fill="none" stroke={col('text-3')} strokeWidth={1} />
@@ -106,8 +123,8 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu }: BodyProps) {
             {c.ewma_lcl != null && <line x1={s.pad.l} x2={size.w - s.pad.r} y1={s.y(c.ewma_lcl)} y2={s.y(c.ewma_lcl)} stroke={col('accent')} strokeDasharray="2 3" />}</g>)}
         {c.points.map((p, i) => {
           const k = rollKey(p), on = picked.includes(k), bad = out.has(i);
-          return <circle key={k + i} data-testid="eqcontrol-pt" data-roll={p.roll} data-out={bad ? 1 : 0} data-picked={on ? 1 : 0} cx={s.x(Date.parse(p.t0))} cy={s.y(p.v)} r={on ? 6 : 4}
-            fill={bad ? col('rank-5') : col('surface-1')} stroke={bad ? col('rank-5') : on ? col('accent') : col('text-1')} strokeWidth={on ? 2.5 : 1.5} style={{ cursor: 'pointer' }}
+          return <circle key={k + i} data-testid="eqcontrol-pt" data-roll={p.roll} data-model={p.product} data-out={bad ? 1 : 0} data-picked={on ? 1 : 0} cx={s.x(Date.parse(p.t0))} cy={s.y(p.v)} r={on ? 6 : 4}
+            fill={bad ? col('rank-5') : models.length > 1 ? mcol(p.product) : col('surface-1')} stroke={bad ? col('rank-5') : on ? col('accent') : models.length > 1 ? mcol(p.product) : col('text-1')} strokeWidth={on ? 2.5 : 1.5} style={{ cursor: 'pointer' }}
             onMouseMove={(e) => tip([`${p.roll.split('@')[0]} · ${p.product}`, when(p.t0), `${words} ${num(p.v)} ${c.unit}`.trim(), ...(bad ? [t('baro.eqcontrol.outside')] : [])], e.clientX, e.clientY)}
             onMouseLeave={() => tip(null, 0, 0)}
             onClick={(e) => setPicked((s0) => (e.ctrlKey || e.metaKey ? (s0.includes(k) ? s0.filter((x) => x !== k) : s0.concat(k)) : s0.length === 1 && s0[0] === k ? [] : [k]))}

@@ -47,3 +47,21 @@ def test_an_index_that_cannot_be_below_zero_has_no_limit_below_zero():
     rolls = [{"roll": f"r{i}", "product": "M", "t0": f"2026-11-{i + 1:02d}", "v": v} for i, v in enumerate([0.2, 1.5, 0.1, 1.8, 0.3, 1.6, 0.2, 1.7, 0.4, 1.5])]
     a, b = chart(rolls, nonneg=True), chart(rolls)
     assert b["lcl"] < 0 and a["lcl"] == 0.0 and a["ucl"] == b["ucl"] and a["ewma_lcl"] >= 0.0 and b["ewma_lcl"] < 0
+
+
+def test_models_limits_auto_and_each_models_chart():
+    """rc5 #2 · S7-67 답 3: two models whose means differ only — the equipment whole sees a change at the model boundary;
+    each model on its own does not (§4's test, computed apart)."""
+    from app.eqview.control import by_model, choose_limits, models_of
+    rng = np.random.default_rng(3)
+    rolls = [{"roll": f"a{i}", "product": "MA", "t0": f"2026-01-{i + 1:02d}T00:00", "v": float(10 + rng.normal(0, 0.2))} for i in range(10)]
+    rolls += [{"roll": f"b{i}", "product": "MB", "t0": f"2026-02-{i + 1:02d}T00:00", "v": float(14 + rng.normal(0, 0.2))} for i in range(10)]
+    assert models_of(rolls) == {"MA": 10, "MB": 10}
+    assert choose_limits(rolls) == "model" and choose_limits(rolls, "eq") == "eq"
+    assert choose_limits(rolls[:10] + rolls[10:15]) == "eq"  # (a model under 8 rolls: the equipment whole)
+    assert choose_limits(rolls[:10]) == "eq"  # (one model)
+    whole = control.chart(rolls)
+    each = by_model(rolls)
+    assert whole["change"] is not None and whole["change"]["roll"] == "b0"
+    assert all(each[m]["change"] is None for m in ("MA", "MB")), {m: each[m]["change"] for m in each}
+    assert not any(each[m]["out"] for m in ("MA", "MB"))
