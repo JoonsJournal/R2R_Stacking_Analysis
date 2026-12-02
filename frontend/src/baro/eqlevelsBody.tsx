@@ -5,6 +5,8 @@
 // first; the explorer's pick narrows the bars counted.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult, type Question } from '../core/results';
+import { usePartResult } from './partResult';
+import { DetailRows } from '../core/frame';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
@@ -18,7 +20,7 @@ export function levelsQuestion(root: string, target: string, eqs: string[]): Que
 export const PARTS = ['eq', 'model', 'roll', 'bar'] as const;
 const PART_COLOR: Record<(typeof PARTS)[number], string> = { eq: 'accent', model: 'rank-2', roll: 'rank-4', bar: 'stroke-3' };
 
-export function EqlevelsBody({ resolved, win }: BodyProps) {
+export function EqlevelsBody({ resolved, win, view }: BodyProps) {
   const th = theme();
   const root = resolved.units[0]?.ref.root ?? '';
   const whole = resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
@@ -27,6 +29,8 @@ export function EqlevelsBody({ resolved, win }: BodyProps) {
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Levels | null;
   const col = (n: string) => color(n, th);
+  // (rc5 #3: the row pressed is the window's view — the detail pane's '선택 항목' reads it)
+  const picked = (view.get('eqlevels.picked') as string | null | undefined) ?? null;
   const box = useRef<HTMLDivElement>(null);
   const [bw, setBw] = useState(720);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setBw(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, [!!d, d?.rows.length]); // (S7-43 §1: the bars about half the window)
@@ -40,7 +44,8 @@ export function EqlevelsBody({ resolved, win }: BodyProps) {
       </div>
       <table style={{ borderCollapse: 'collapse' }}><tbody>
         {d.rows.map((row) => { let x = 0; return (
-          <tr key={row.index} data-testid="eqlevels-row" data-index={row.index} data-eq={row.eq.toFixed(1)}>
+          <tr key={row.index} data-testid="eqlevels-row" data-index={row.index} data-eq={row.eq.toFixed(1)} data-picked={picked === row.index ? 1 : 0}
+            onClick={() => view.set('eqlevels.picked', picked === row.index ? null : row.index)} style={{ cursor: 'pointer', background: picked === row.index ? col('surface-2') : undefined }}>
             <td style={{ paddingRight: 8, whiteSpace: 'nowrap', color: col('text-2') }}>{t(`baro.eqlevels.idx.${row.index}`)}</td>
             <td><svg width={W} height={14} aria-label={t(`baro.eqlevels.idx.${row.index}`)}>
               {PARTS.map((p) => { const w = (row[p] / 100) * W, x0 = x; x += w; return (<g key={p}><rect x={x0} y={1} width={Math.max(0, w)} height={12} fill={col(PART_COLOR[p])}><title>{`${t(`baro.eqlevels.part.${p}`)} ${row[p].toFixed(0)} %`}</title></rect>
@@ -55,4 +60,41 @@ export function EqlevelsBody({ resolved, win }: BodyProps) {
       </div>
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 레벨 기여의 세 탭): the same question as the body (its own watch — partResult). */
+function useLevels(p: BodyProps): Levels | null {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
+  const eqKey = whole ? '' : p.resolved.units.map((u) => u.ref.id).join(',');
+  const q = useMemo(() => (root ? levelsQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : []) : null), [root, p.resolved.key, eqKey]);
+  return (usePartResult(p.win, q, 'sum').cell?.data ?? null) as Levels | null;
+}
+const biggest = (row: Levels['rows'][number]) => PARTS.reduce((a, b) => (row[b] > row[a] ? b : a), PARTS[0]);
+/** '선택 항목': the pressed index — the four levels' shares · the largest · its bars. */
+export function EqlevelsPicked(p: BodyProps) {
+  const d = useLevels(p);
+  const k = (p.view.get('eqlevels.picked') as string | null | undefined) ?? null;
+  if (!d) return null;
+  const row = k ? d.rows.find((r) => r.index === k) : null;
+  if (!row) return <div className="t-body muted" data-testid="eqlevels-picked" data-index="">{t('baro.eqlevels.pickHint')}</div>;
+  const rows: [string, string][] = [
+    [t('baro.relation.p.y'), t(`baro.eqlevels.idx.${row.index}`)],
+    ...PARTS.map((x) => [t(`baro.eqlevels.part.${x}`), `${row[x].toFixed(0)} %`] as [string, string]),
+    [t('baro.eqlevels.p.big'), t(`baro.eqlevels.part.${biggest(row)}`)],
+    [t('baro.relation.r.data'), `bar ${row.n.toLocaleString()}`],
+  ];
+  return <div data-testid="eqlevels-picked" data-index={row.index} data-big={biggest(row)}><DetailRows rows={rows} /></div>;
+}
+/** '결과': per level, the indices where it is the largest · the data · the two notes. */
+export function EqlevelsResult(p: BodyProps) {
+  const d = useLevels(p);
+  if (!d) return null;
+  const by: Record<string, string[]> = {};
+  for (const r of d.rows) (by[biggest(r)] ??= []).push(t(`baro.eqlevels.idx.${r.index}`));
+  const rows: [string, string][] = [
+    ...PARTS.map((x) => [t('baro.eqlevels.r.big', { p: t(`baro.eqlevels.part.${x}`) }), by[x]?.length ? `${by[x].length} — ${by[x].slice(0, 4).join(' · ')}${by[x].length > 4 ? ' …' : ''}` : '0'] as [string, string]),
+    [t('baro.relation.r.data'), t('baro.eqlevels.r.data', { n: d.n_bars.toLocaleString(), e: d.n_eq, k: d.rows.length })],
+  ];
+  return <div data-testid="eqlevels-result" data-n={d.rows.length}><DetailRows rows={rows} /></div>;
 }

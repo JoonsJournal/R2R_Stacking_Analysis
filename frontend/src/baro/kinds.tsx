@@ -26,7 +26,7 @@ import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from '
 import { CauseflowBody } from './causeflowBody';
 import { withEmptyMenus } from './emptyMenu';
 import { KIND_LEVEL } from './levels';
-import { EqlevelsBody } from './eqlevelsBody';
+import { EqlevelsBody, EqlevelsPicked, EqlevelsResult } from './eqlevelsBody';
 import { EqparetoBody, EqparetoPicked, EqparetoResult } from './eqparetoBody';
 import { EQFACTORS_OPTIONS, EqfactorsBody, EqfactorsPicked, EqfactorsResult } from './eqfactorsBody';
 import { CauseBody } from './causeBody';
@@ -409,7 +409,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqlevels', term: 'baro.kind.eqlevels', one: 'baro.kind.eqlevels.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: [], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqlevelsBody, min: { w: 420, h: 300 },
+    options: [], detail: { ...EQ_DETAIL, picked: EqlevelsPicked, result: EqlevelsResult } /* (rc5 #3: the equipment '대상' · its own two) */, Body: EqlevelsBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 5 (PRECHECK_7 E): 손실 Pareto — the factors' margin use in order with the running share; the data set

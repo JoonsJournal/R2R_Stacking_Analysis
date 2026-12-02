@@ -648,6 +648,8 @@ registerTerms({
   'baro.eqpareto.r.few': '80 % 까지 {k} 개', 'baro.eqpareto.r.data': 'bar {n} · 설비 {e} · 요인 {f}',
   'baro.eqfactors.pickHint': '설비 줄을 누르면 그 설비의 요인', 'baro.eqfactors.p.at': '차례(순위)', 'baro.eqfactors.p.apart': '전체와 다른 요인',
   'baro.eqfactors.r.f': '다름 — 낮음 {lo} · 높음 {hi}', 'baro.eqfactors.r.data': '설비 {e} · 요인 {f}',
+  'baro.eqlevels.pickHint': '지수 줄을 누르면 그 지수의 레벨 몫', 'baro.eqlevels.p.big': '가장 큰 레벨', 'baro.eqlevels.r.big': '가장 큼: {p}',
+  'baro.eqlevels.r.data': 'bar {n} · 설비 {e} · 지수 {k}',
   'baro.eqrank.pickHint': '설비를 누르면 그 줄의 값', 'baro.eqrank.p.at': '순위(나쁜 쪽부터)', 'baro.eqrank.p.atv': '{a} / {b}', 'baro.eqrank.p.trend': '날짜 추세',
   'baro.eqrank.r.say': '요약', 'baro.eqrank.r.datav': 'bar {b} · 설비 {e} · NG {ng} 별도', 'baro.relation.r.mind': '읽는 법',
   'baro.eqcand.r.cond': '조건', 'baro.eqcand.r.condv': '{cut} 이하 · {ph} · 줄 {a} / {b} · 판정된 설비 {j}',
