@@ -186,7 +186,7 @@ export function PartcmpBody(p: BodyProps) {
   }, [d?.groups.length, n, d?.missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const xurl = `/api/eqview/parts.xlsx?${partsQuery({ eps: tg.eps, rolls: tg.rolls, kind: opt.sig, ma: opt.ma, line: opt.fline })}&${enc({ anon: opt.anon ? '1' : '', dataset: root })}`;
   useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, 'parts.xlsx', (s) => say?.(s)).catch((e) => say?.(String(e instanceof Error ? e.message : e))); } }, (id) => id !== 'export.xlsx' || !!d?.groups.length);
-  const panels = useMemo(() => (d ? d.signals.map((name, s) => ({ name, lines: linesOf(d, s, opt) })) : []), [d, opt.part, opt.line, opt.xr, opt.xf, opt.band, opt.ma, opt.parity, th]); // eslint-disable-line react-hooks/exhaustive-deps
+  const panels = useMemo(() => (d && !d.too_many && d.signals ? d.signals.map((name, s) => ({ name, lines: linesOf(d, s, opt) })) : []), [d, opt.part, opt.line, opt.xr, opt.xf, opt.band, opt.ma, opt.parity, th]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!tg.eps.length) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.pick')}</div>;
   if (!d) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.loading')}</div>;
   if (d.too_many) return <div className="t-body" data-testid="partcmp-body" data-too-many="1" style={{ padding: 12 }}>{t('baro.partcmp.tooMany', { g: d.too_many.eps, r: d.too_many.rolls })}</div>;
