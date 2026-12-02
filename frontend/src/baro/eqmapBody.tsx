@@ -5,8 +5,8 @@
 // scale strip, the states, '함께 나온다 ≠ 때문이다' and what the period counts (S7-23 §3 — the rolls overlapping it).
 // The head's line: '계산 a / b' while the data set's L1 job runs (§1-5). A row picked in the map is the map's own (3-4 —
 // its menu narrows the fence: 이 설비들로 · 빼고); Enter → map B is 걸음 4.
-import { useEffect, useMemo, useState } from 'react';
-import { CellSay } from '../core/frame';
+import { useEffect, useMemo } from 'react';
+import { CellSay, DetailRows } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
@@ -36,7 +36,7 @@ export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
-export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open, lead }: BodyProps) {
+export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open, lead, view: wv }: BodyProps) {
   const root = resolved.units[0]?.ref.root ?? '';
   const q = useMemo<Question | null>(() => (root ? mapQuestion(root, resolved.key, fence, { kind: 'A' }) : null), [root, resolved.key, fence]);
   const r = useResult(win, q, 'grid');
@@ -57,8 +57,11 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   const enterB = (ph: string) => { if (!PH7.includes(ph) || !open) return; setOpt('colour', ph); setTimeout(() => open('eqmapb'), 0); };
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
   //  equipment there would shrink the map to it. Ctrl adds · a plain click picks one · the menu on a picked row acts on all)
-  const [sel, setSel] = useState<string[]>([]);
-  const [cellAt, setCellAt] = useState<{ row: string; col: string } | null>(null); // (걸음 6: the card's cell)
+  // (rc5 #3: the rows and the cell pressed are the window's view — the detail pane's '선택 항목' reads them)
+  const sel = (wv.get('eqmap.sel') as string[] | undefined) ?? [];
+  const setSel = (f: (s: string[]) => string[]) => wv.set('eqmap.sel', f(sel));
+  const cellAt = (wv.get('eqmap.cell') as { row: string; col: string } | null | undefined) ?? null; // (걸음 6: the card's cell)
+  const setCellAt = (c: { row: string; col: string } | null) => wv.set('eqmap.cell', c);
   const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
     if (h.kind === 'col') return; // (a phenomenon is not a target)
     if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
@@ -108,4 +111,43 @@ function Legend({ hi }: { hi: number }) {
         title={[t('baro.eqmap.legend.cell'), t('baro.eqmap.legend.states'), t('baro.eqmap.legend.period'), t('baro.eqmap.legend.help'), t('baro.eqmap.legend.cause')].join('\n')}>[?]</span>
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 현상 지도의 세 탭): the same question as the body (the store answers once). */
+function useMap(p: BodyProps): GridData | null {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const q = useMemo<Question | null>(() => (root ? mapQuestion(root, p.resolved.key, p.fence, { kind: 'A' }) : null), [root, p.resolved.key, p.fence]);
+  return ((useResult(p.win, q, 'grid').cell?.data ?? null) as Answer | null)?.map ?? null;
+}
+const phName = (c: string) => t(`baro.eqmap.ph.${c}`);
+/** '선택 항목': the cell pressed — its numbers (the tooltip's) · the rows pressed — each one's phenomena with a share. */
+export function EqmapPicked(p: BodyProps) {
+  const d = useMap(p);
+  const sel = (p.view.get('eqmap.sel') as string[] | undefined) ?? [];
+  const at = (p.view.get('eqmap.cell') as { row: string; col: string } | null | undefined) ?? null;
+  if (!d) return null;
+  const rows = sel.filter((r) => d.rows.some((x) => x.id === r));
+  if (!rows.length) return <div className="t-body muted" data-testid="eqmap-picked" data-n={0}>{t('baro.eqmap.pickHint')}</div>;
+  const out: [string, string][] = [];
+  const cell = at && rows.includes(at.row) ? d.cells[`${at.row}|${at.col}`] : undefined;
+  if (at && cell) { const [head, ...more] = tipOf(d.rows.find((x) => x.id === at.row)!, { id: at.col }, cell); out.push([t('baro.eqmap.p.cell'), head], ...more.map((m) => ['', m] as [string, string])); }
+  for (const r of rows.slice(0, 12)) {
+    const hits = d.cols.map((c) => ({ c: c.id, x: d.cells[`${r}|${c.id}`] })).filter((h) => h.x && (h.x.state === 'some')).sort((a, b) => (b.x!.v ?? 0) - (a.x!.v ?? 0));
+    out.push([r, hits.length ? hits.slice(0, 4).map((h) => `${phName(h.c)} ${pct(h.x!.v)}${h.x!.trend ? ' ↗' : ''}`).join(' · ') : t('baro.eqmap.p.nothing')]);
+  }
+  return <div data-testid="eqmap-picked" data-n={rows.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}><DetailRows rows={out} /></div>;
+}
+/** '결과': per phenomenon — the equipment with a share · the highest one; the cells by state. */
+export function EqmapResult(p: BodyProps) {
+  const d = useMap(p);
+  if (!d) return null;
+  const st: Record<string, number> = {};
+  for (const k of Object.keys(d.cells)) st[d.cells[k].state] = (st[d.cells[k].state] ?? 0) + 1;
+  const rows: [string, string][] = d.cols.map((c) => {
+    const xs = d.rows.map((r) => ({ r: r.id, x: d.cells[`${r.id}|${c.id}`] })).filter((h) => h.x?.state === 'some');
+    const top = xs.sort((a, b) => (b.x!.v ?? 0) - (a.x!.v ?? 0))[0];
+    return [phName(c.id), xs.length ? t('baro.eqmap.r.ph', { n: xs.length, eq: top.r, v: pct(top.x!.v) }) : t('baro.eqmap.p.nothing')] as [string, string];
+  });
+  rows.push([t('baro.eqmap.r.cells'), ['some', 'zero', 'short', 'pending', 'none'].filter((k) => st[k]).map((k) => `${t(`baro.eqmap.r.st.${k}`)} ${st[k]}`).join(' · ')]);
+  return <div data-testid="eqmap-result" data-rows={d.rows.length} data-cells={Object.keys(d.cells).length}><DetailRows rows={rows} /></div>;
 }

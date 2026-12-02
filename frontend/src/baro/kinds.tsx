@@ -14,7 +14,7 @@ import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
-import { EqmapBody } from './eqmapBody';
+import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
@@ -313,7 +313,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqmap', term: 'baro.kind.eqmap', one: 'baro.kind.eqmap.one', icon: 'a-matrix',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' }, // (D: nothing picked — the data set whole · S7-29 §3)
-    options: [...EQMAP_OPTIONS, EQMAP_CARRY], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqmapBody, min: { w: 480, h: 320 }, map: GRID_MAP, // (걸음 4-3: the entered cell's phenomenon — 현상 지도 B carries it)
+    options: [...EQMAP_OPTIONS, EQMAP_CARRY], detail: { ...EQ_DETAIL, picked: EqmapPicked, result: EqmapResult } /* (rc5 #3: the equipment '대상' · its own two) */, Body: EqmapBody, min: { w: 480, h: 320 }, map: GRID_MAP, // (걸음 4-3: the entered cell's phenomenon — 현상 지도 B carries it)
     done: true, // (차례 1 끝 — 검토 S7-34 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 1 걸음 4-2 (S7_차례1_걸음4_걸음0 §1 · S7-30 §3): the equipment × model grid — two ribbon lines, one body; they
