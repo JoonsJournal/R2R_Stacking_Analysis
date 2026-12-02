@@ -21,7 +21,7 @@ import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
-import { EQCAND_OPTIONS, EqcandBody } from './eqcandBody';
+import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody } from './relationBody';
 import { CauseflowBody } from './causeflowBody';
 import { withEmptyMenus } from './emptyMenu';
@@ -373,7 +373,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqcand', term: 'baro.kind.eqcand', one: 'baro.kind.eqcand.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQCAND_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqcandBody, min: { w: 640, h: 320 },
+    options: EQCAND_OPTIONS, detail: { ...EQ_DETAIL, picked: EqcandPicked, result: EqcandResult } /* (rc5 #3: the equipment '대상' · its own two) */, Body: EqcandBody, min: { w: 640, h: 320 },
     done: true, // (차례 6 — 검토 S7-48 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 6 (S7_차례6_걸음0_관계보기 · 검토 S7-47 §2): 관계 보기 — rc4 = the 한눈표 (one index against every parameter ·

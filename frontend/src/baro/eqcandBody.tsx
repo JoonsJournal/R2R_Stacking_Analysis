@@ -5,7 +5,8 @@
 // ranking's; a column head sorts by it (rows without a value stay at the bottom). The ranking columns are the data set's
 // computation ('전체 기준' — the pick narrows the rows only, as 설비 순위); the phenomena · split are the target's. A row
 // pressed is the window's; a right click is the equipment's quick menu; a double click: the detail pane looks at it.
-import { useEffect, useMemo, useState } from 'react';
+import { DetailRows } from '../core/frame';
+import { useEffect, useMemo } from 'react';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -84,7 +85,9 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, v
   // (rc5 #1 · remount_check R3: the table's order is kept in the view — a hidden tab's body is taken down)
   const by = (view.get('eqcand.by') as { k: Key; dir: 1 | -1 } | null | undefined) ?? null;
   const setBy = (f: (b: { k: Key; dir: 1 | -1 } | null) => { k: Key; dir: 1 | -1 } | null) => view.set('eqcand.by', f(by));
-  const [picked, setPicked] = useState<string | null>(null);
+  // (rc5 #3: the row pressed is the window's view — the detail pane's '선택 항목' reads it)
+  const picked = (view.get('eqcand.picked') as string | null | undefined) ?? null;
+  const setPicked = (v: string | null) => view.set('eqcand.picked', v);
   const rows = useMemo(() => sortRows((d?.rows ?? []).filter((x) => !opt.judged || (x.rank && !SAMPLE.has(x.rank.cls))), by), [d, by, opt.judged]);
   useEffect(() => { report?.({ line: d ? t(d.by === 'ep' ? 'baro.eqcand.lineEp' : 'baro.eqcand.line', { a: d.rows.length, b: d.n_all }) : null }); }, [d?.rows.length, d?.n_all, d?.by, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <div className="small muted" data-testid="eqcand-body" style={{ padding: 12 }}>{t('baro.eqcand.loading')}</div>;
@@ -138,4 +141,46 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, v
       <div style={{ marginTop: 8, color: col('text-3') }} data-testid="eqcand-legend">{t('baro.eqcand.legend', { cut })}</div>
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 실험 후보의 세 탭): the same question as the body (the store answers once). */
+function useCands(p: BodyProps) {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
+  const eqKey = whole ? '' : p.resolved.units.map((u) => u.ref.id).join(',');
+  const cut = p.opt.cut === 'B' ? 'B' : 'C', ph = PH7.includes(String(p.opt.ph)) ? String(p.opt.ph) : 'settle', rowBy: 'eq' | 'ep' = p.opt.by === 'ep' ? 'ep' : 'eq';
+  const q = useMemo(() => (root ? candQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : [], cut, ph, rowBy) : null), [root, p.resolved.key, eqKey, cut, ph, rowBy]);
+  const r = useResult(p.win, q, 'sum');
+  return (r.cell?.data ?? null) as Cands | null;
+}
+/** '선택 항목': the pressed row's grounds — its class · effect (95 %) · the share under the cut · the phenomena · the split · what to check next. */
+export function EqcandPicked(p: BodyProps) {
+  const d = useCands(p);
+  const eq = (p.view.get('eqcand.picked') as string | null | undefined) ?? null;
+  if (!d) return null;
+  const x = eq ? d.rows.find((r) => r.equip === eq) : null;
+  if (!x) return <div className="t-body muted" data-testid="eqcand-picked" data-eq="">{t('baro.eqcand.pickHint')}</div>;
+  const k = x.rank, f = (v: number | null | undefined, n = 2) => (v == null ? '–' : v.toFixed(n));
+  const rows: [string, string][] = [
+    [t('baro.ed.eq'), x.equip],
+    ...(k ? [[t('baro.eqcand.p.cls'), k.cls] as [string, string], [t('baro.eqcand.p.effect'), `${f(k.effect)} %p (${f(k.ci_lo)} ~ ${f(k.ci_hi)})`] as [string, string],
+      [t('baro.eqcand.p.bad'), `${f(k.bad_ratio == null ? null : k.bad_ratio * 100, 1)} %`] as [string, string], [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: k.n_bars, r: k.n_rolls })] as [string, string]] : []),
+    ...(x.phen.length ? [[t('baro.eqcand.p.phen'), x.phen.map((h) => `${t(`baro.eqmap.ph.${h.ph}`)} ${f(h.v * 100, 0)} % (${h.hit}/${h.seen})${h.trend ? ' ↗' : ''}`).join(' · ')] as [string, string]] : []),
+    ...(x.split ? [[t('baro.eqcand.p.split'), `${x.split.word}${x.split.why ? ` — ${x.split.why}` : ''}`] as [string, string]] : []),
+    ...(x.next.length ? [[t('baro.eqcand.p.next'), nextWords(x.next, false).join(' · ')] as [string, string]] : []),
+  ];
+  return <div data-testid="eqcand-picked" data-eq={x.equip}><DetailRows rows={rows} /></div>;
+}
+/** '결과': the rows by class · the conditions (cut · phenomenon · judged · rows of all). */
+export function EqcandResult(p: BodyProps) {
+  const d = useCands(p);
+  if (!d) return null;
+  const by: Record<string, number> = {};
+  for (const r of d.rows) { const c = r.rank?.cls ?? t('baro.eqcand.p.none'); by[c] = (by[c] ?? 0) + 1; }
+  const rows: [string, string][] = [
+    ...CLS_ORDER.filter((c) => by[c]).map((c) => [c, String(by[c])] as [string, string]),
+    ...Object.keys(by).filter((c) => !CLS_ORDER.includes(c)).map((c) => [c, String(by[c])] as [string, string]),
+    [t('baro.eqcand.r.cond'), t('baro.eqcand.r.condv', { cut: d.cut, ph: t(`baro.eqmap.ph.${d.ph}`), a: d.rows.length, b: d.n_all, j: d.judged })],
+  ];
+  return <div data-testid="eqcand-result" data-n={d.rows.length}><DetailRows rows={rows} /></div>;
 }
