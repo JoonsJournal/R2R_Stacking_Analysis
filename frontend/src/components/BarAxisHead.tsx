@@ -12,6 +12,12 @@ import { usePointer } from '../lib/link';
 
 export const HEAD_H = 34;
 
+/** S7-71 §3 ②: the bars in view as numbers (data-n · data-first · data-last — the checks read the axis, not its picture). */
+function seen(axis: BarAxis): Record<string, number> {
+  let first = -1, last = -1;
+  axis.bars.forEach((_, i) => { if (axis.x(i + 1) > 0 && axis.x(i) < axis.plotW) { if (first < 0) first = i; last = i; } });
+  return { 'data-n': axis.bars.length, 'data-first': first, 'data-last': last };
+}
 export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarContext }: {
   axis: BarAxis; pauses?: Record<string, number | null>; selUid?: string | null; testid?: string;
   onBarContext?: (bi: number, uid: string, x: number, y: number) => void; // RC6 3 ⑥ a right click on a bar's name
@@ -69,7 +75,7 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
     });
   }, [axis, pauses, selUid, hover, pc, pf, on, H]);
   return (
-    <div className="axis-head" style={{ marginLeft: AXIS_L }} data-testid={testid} data-sel-uid={selUid ?? ''}>
+    <div className="axis-head" style={{ marginLeft: AXIS_L }} data-testid={testid} data-sel-uid={selUid ?? ''} {...seen(axis)}>
       <canvas ref={ref} onContextMenu={onBarContext ? (e) => {
         const r = e.currentTarget.getBoundingClientRect(), k = Math.floor(axis.u(e.clientX - r.left));
         const b = axis.bars[k];
