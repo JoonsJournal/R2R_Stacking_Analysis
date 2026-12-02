@@ -27,7 +27,7 @@ import { CauseflowBody } from './causeflowBody';
 import { withEmptyMenus } from './emptyMenu';
 import { KIND_LEVEL } from './levels';
 import { EqlevelsBody } from './eqlevelsBody';
-import { EqparetoBody } from './eqparetoBody';
+import { EqparetoBody, EqparetoPicked, EqparetoResult } from './eqparetoBody';
 import { EQFACTORS_OPTIONS, EqfactorsBody } from './eqfactorsBody';
 import { CauseBody } from './causeBody';
 import { EQCOMPARE_OPTIONS, EQMAPB_OPTIONS } from './eqgridOptions';
@@ -418,7 +418,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqpareto', term: 'baro.kind.eqpareto', one: 'baro.kind.eqpareto.one', icon: 'a-water',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: [], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqparetoBody, min: { w: 420, h: 300 },
+    options: [], detail: { ...EQ_DETAIL, picked: EqparetoPicked, result: EqparetoResult } /* (rc5 #3: the equipment '대상' · its own two) */, Body: EqparetoBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 6 (S7_차례2_걸음6_걸음0_설비요인): 설비 × 요인 — every equipment's factor profile (rc8 설비 진단's) in one
