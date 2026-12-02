@@ -1,5 +1,6 @@
 // The app's one list of window kinds (ARCH_05 6.1 — fixed, checked at once). Stage 4 step 2 ①: the first kind only;
 // its body — rc8's chart given its rolls · options · view from outside — from 차례 4 걸음 4 (baro/fprunBody).
+import { EQ_DETAIL } from './eqDetailParts';
 import { FprunBody } from './fprunBody';
 import { FpchartBody } from './fpchartBody';
 import { FPRUN_COMMANDS, FPRUN_MAP } from './fprunCommands';
@@ -309,7 +310,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqmap', term: 'baro.kind.eqmap', one: 'baro.kind.eqmap.one', icon: 'a-matrix',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' }, // (D: nothing picked — the data set whole · S7-29 §3)
-    options: [...EQMAP_OPTIONS, EQMAP_CARRY], Body: EqmapBody, min: { w: 480, h: 320 }, map: GRID_MAP, // (걸음 4-3: the entered cell's phenomenon — 현상 지도 B carries it)
+    options: [...EQMAP_OPTIONS, EQMAP_CARRY], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqmapBody, min: { w: 480, h: 320 }, map: GRID_MAP, // (걸음 4-3: the entered cell's phenomenon — 현상 지도 B carries it)
     done: true, // (차례 1 끝 — 검토 S7-34 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 1 걸음 4-2 (S7_차례1_걸음4_걸음0 §1 · S7-30 §3): the equipment × model grid — two ribbon lines, one body; they
@@ -319,7 +320,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon,
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product'], picks: ['dataset', 'eq', 'product'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), commands: eqgridCommands(id), min: { w: 480, h: 320 }, map: GRID_MAP,
+    options: id === 'eqmapb' ? EQMAPB_OPTIONS : EQCOMPARE_OPTIONS, Body: makeGridBody(initial), detail: EQ_DETAIL, commands: eqgridCommands(id), min: { w: 480, h: 320 }, map: GRID_MAP,
     ...(id === 'eqmapb' ? { carry: ['colour'] } : {}), // (걸음 4-3: opened from map A — the phenomenon of the cell entered)
     done: true, // (차례 1 끝 — 검토 S7-34 §1: 켬 · rc4 에 듦)
   })),
@@ -329,7 +330,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqtimeline', term: 'baro.kind.eqtimeline', one: 'baro.kind.eqtimeline.one', icon: 'a-timeline',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview', big: true }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQTIMELINE_OPTIONS, commands: EQTIMELINE_COMMANDS, Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's colours; 걸음 3: the marks laid on it)
+    options: EQTIMELINE_OPTIONS, commands: EQTIMELINE_COMMANDS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqtimelineBody, // (S7-35a: no 띠의 색 option — rc8's colours; 걸음 3: the marks laid on it)
     min: { w: 640, h: 360 },
     done: true, // (차례 3 걸음 2 — 검토 S7-36 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
@@ -340,7 +341,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqsummary', term: 'baro.kind.eqsummary', one: 'baro.kind.eqsummary.one', icon: 'info',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
-    options: EQSUMMARY_OPTIONS, Body: EqsummaryBody, min: { w: 360, h: 320 },
+    options: EQSUMMARY_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqsummaryBody, min: { w: 360, h: 320 },
     done: true, // (차례 3 걸음 4 — 검토 S7-40 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
@@ -350,7 +351,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqcontrol', term: 'baro.kind.eqcontrol', one: 'baro.kind.eqcontrol.one', icon: 'a-trend',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
-    options: EQCONTROL_OPTIONS, Body: EqcontrolBody, min: { w: 420, h: 280 },
+    options: EQCONTROL_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqcontrolBody, min: { w: 420, h: 280 },
     done: true, // (차례 3 걸음 5 — 검토 S7-41 §1: 켬 · rc4 에 듦; no old row — rc8 had no 관리도)
   },
   // 7단계 차례 2 걸음 1 (S7_차례2_걸음0_순위_기여): 설비 순위 — rc8 ②'s equipment effects [순위 | 깔때기] in a window; the data
@@ -359,7 +360,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqrank', term: 'baro.kind.eqrank', one: 'baro.kind.eqrank.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQRANK_OPTIONS, Body: EqrankBody, min: { w: 400, h: 320 },
+    options: EQRANK_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqrankBody, min: { w: 400, h: 320 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
@@ -369,7 +370,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqcand', term: 'baro.kind.eqcand', one: 'baro.kind.eqcand.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQCAND_OPTIONS, Body: EqcandBody, min: { w: 640, h: 320 },
+    options: EQCAND_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqcandBody, min: { w: 640, h: 320 },
     done: true, // (차례 6 — 검토 S7-48 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 6 (S7_차례6_걸음0_관계보기 · 검토 S7-47 §2): 관계 보기 — rc4 = the 한눈표 (one index against every parameter ·
@@ -378,7 +379,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'relation', term: 'baro.kind.relation', one: 'baro.kind.relation.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: RELATION_OPTIONS, Body: RelationBody, min: { w: 720, h: 360 },
+    options: RELATION_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: RelationBody, min: { w: 720, h: 360 },
     done: true, // (차례 6 — 검토 S7-51 §3: 셈 · 길 · 한눈표 켬 · rc4 에 듦; 점 그림 rc5)
   },
   // 검토 S7-59a (U-171 · NOTE_1201e §5): 성분 비교 — the FP run chart's 반복 · 흐름 over groups (equipment × model, up to six) and
@@ -396,7 +397,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'causeflow', term: 'baro.kind.causeflow', one: 'baro.kind.causeflow.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: [], Body: CauseflowBody, min: { w: 720, h: 360 },
+    options: [], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: CauseflowBody, min: { w: 720, h: 360 },
     done: true, // (차례 5 걸음 4 — 검토 S7-56 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
@@ -405,7 +406,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqlevels', term: 'baro.kind.eqlevels', one: 'baro.kind.eqlevels.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: [], Body: EqlevelsBody, min: { w: 420, h: 300 },
+    options: [], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqlevelsBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 5 (PRECHECK_7 E): 손실 Pareto — the factors' margin use in order with the running share; the data set
@@ -414,7 +415,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqpareto', term: 'baro.kind.eqpareto', one: 'baro.kind.eqpareto.one', icon: 'a-water',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: [], Body: EqparetoBody, min: { w: 420, h: 300 },
+    options: [], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqparetoBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-43 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 6 (S7_차례2_걸음6_걸음0_설비요인): 설비 × 요인 — every equipment's factor profile (rc8 설비 진단's) in one
@@ -423,7 +424,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqfactors', term: 'baro.kind.eqfactors', one: 'baro.kind.eqfactors.one', icon: 'a-heat',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: EQFACTORS_OPTIONS, Body: EqfactorsBody, min: { w: 420, h: 300 },
+    options: EQFACTORS_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqfactorsBody, min: { w: 420, h: 300 },
     done: true, // (차례 2 — 검토 S7-44 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 4 걸음 1 (S7_차례4_걸음0_원인분석): 원인 분석 — rc8's ⑤ in a window, one equipment × model at a time (paged; an
