@@ -2,7 +2,8 @@
 // models (the busiest 12 by name · the rest folded) → the phenomenon types (L1 marks — map A's counts) → the side of each EP's
 // cause verdict. Counts only (outside the 원인 분석 window: no probability — rule 144). The third column is made only when
 // asked ([판정의 쪽까지 계산] — one job · stoppable · the EPs of 3 rolls or more · the EPs done so far drawn, the head says how many).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { DetailRows } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -24,6 +25,17 @@ export function thirdWords(d: Pick<FlowMany, 'eps_total' | 'eps_done' | 'eps_sho
   return t(running ? 'baro.causeflow.third.running' : 'baro.causeflow.third.some', { a: d.eps_done, b: d.eps_total, s: d.eps_short });
 }
 
+/** rc5 #3: the body's answer shared with the detail pane's parts in this page (its question changes each poll while the job runs —
+ *  a part asking on its own would read an older one) · never sent out (the view's live values go over the channel). */
+const shared = new Map<string, FlowMany>(), heard = new Map<string, Set<() => void>>();
+const publish = (win: string, d: FlowMany) => { shared.set(win, d); heard.get(win)?.forEach((f) => f()); };
+function useShared(win: string): FlowMany | null {
+  return useSyncExternalStore((f) => { if (!heard.has(win)) heard.set(win, new Set()); heard.get(win)!.add(f); return () => { heard.get(win)?.delete(f); }; }, () => shared.get(win) ?? null);
+}
+
+/** A node's words (the body's and the '결과' tab's — one rule). */
+export const flowWord = (d: FlowMany, id: string) => (id === 'ep:…other' ? t('baro.causeflow.other', { n: d.nodes.find((x) => x.id === id)?.folded ?? 0 }) : id.startsWith('ep:') ? id.slice(3).replace('|', ' · ') : d.words[id] ?? id);
+
 export function CauseflowBody({ resolved, win, report }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
@@ -37,6 +49,7 @@ export function CauseflowBody({ resolved, win, report }: BodyProps) {
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as FlowMany | null;
   const running = !!d?.job && (d.job.status === 'running' || d.job.status === 'queued');
+  useEffect(() => { if (d) publish(win, d); }, [win, d]);
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(560, el.clientWidth))); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -45,7 +58,7 @@ export function CauseflowBody({ resolved, win, report }: BodyProps) {
   const start = () => { void fetch(`/api/eqview/flowmany/verdicts?${enc({ eqs: eqs.join(','), dataset: root })}`, { method: 'POST' }).then(() => setTick((x) => x + 1)).catch(() => {}); };
   if (!d) return <div className="small muted" data-testid="causeflow-body" style={{ padding: 12 }}>{t('baro.causeflow.loading')}</div>;
   const soft = col('text-3');
-  const word = (id: string) => (id === 'ep:…other' ? t('baro.causeflow.other', { n: d.nodes.find((x) => x.id === id)?.folded ?? 0 }) : id.startsWith('ep:') ? id.slice(3).replace('|', ' · ') : d.words[id] ?? id);
+  const word = (id: string) => flowWord(d, id);
   return (
     <div ref={box} className="small" data-testid="causeflow-body" data-done={d.eps_done} data-total={d.eps_total} data-running={running ? 1 : 0} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div className="row" style={{ gap: 10, alignItems: 'center', marginBottom: 4 }}>
@@ -63,4 +76,22 @@ export function CauseflowBody({ resolved, win, report }: BodyProps) {
       <div style={{ color: soft, marginTop: 4 }}>{t('baro.causeflow.legend')}</div>
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 원인 흐름의 세 탭): the flow has nothing to press yet — '선택 항목' says so. */
+export function CauseflowPicked() {
+  return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="causeflow-picked">{t('baro.causeflow.pickNone')}</div>;
+}
+/** '결과': the rolls read · the third column's state (EPs judged) · the largest flows (the body's answer — shared). */
+export function CauseflowResult(p: BodyProps) {
+  const d = useShared(p.win);
+  if (!d) return null;
+  const name = (id: string) => flowWord(d, id);
+  const big = [...d.links].sort((a, b) => b.value - a.value).slice(0, 4);
+  const rows: [string, string][] = [
+    [t('baro.relation.r.data'), t('baro.causeflow.r.read', { a: d.n_read, b: d.n_rolls })],
+    [t('baro.causeflow.r.third'), thirdWords(d, !!d.job && (d.job.status === 'running' || d.job.status === 'queued'))],
+    ...(d.enough ? big.map((l, i) => [i === 0 ? t('baro.causeflow.r.big') : '', `${name(l.from)} → ${name(l.to)} · ${l.value}`] as [string, string]) : [[t('baro.causeflow.r.big'), t('baro.causeflow.short', { n: d.n_read })] as [string, string]]),
+  ];
+  return <div data-testid="causeflow-result" data-read={d.n_read} data-links={d.links.length}><DetailRows rows={rows} /></div>;
 }

@@ -26,7 +26,8 @@ const KINDS = ['eqmap', 'eqmapb', 'eqcompare', 'eqtimeline', 'eqsummary', 'eqcon
     const got = [];
     for (const k of KINDS) {
       await p.click('.core-ribbon-tabs [data-tab="tab.eq"]');
-      const btn = p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first();
+      let btn = p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first();
+      if (!(await btn.count())) { await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); btn = p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first(); } // (원인 흐름 is on 원인 분석)
       if (!(await btn.count()) || (await btn.getAttribute('aria-disabled')) === 'true') { got.push({ k, off: true }); continue; }
       await btn.click(); await p.waitForTimeout(1500);
       await p.locator('[role=tab][id=dtab-target]').first().click().catch(() => {}); await p.waitForTimeout(500);

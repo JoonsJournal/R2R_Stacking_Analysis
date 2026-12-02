@@ -23,7 +23,7 @@ import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } fr
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
-import { CauseflowBody } from './causeflowBody';
+import { CauseflowBody, CauseflowPicked, CauseflowResult } from './causeflowBody';
 import { withEmptyMenus } from './emptyMenu';
 import { KIND_LEVEL } from './levels';
 import { EqlevelsBody, EqlevelsPicked, EqlevelsResult } from './eqlevelsBody';
@@ -400,7 +400,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'causeflow', term: 'baro.kind.causeflow', one: 'baro.kind.causeflow.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: [], detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: CauseflowBody, min: { w: 720, h: 360 },
+    options: [], detail: { ...EQ_DETAIL, picked: CauseflowPicked, result: CauseflowResult } /* (rc5 #3: '대상' · its own two) */, Body: CauseflowBody, min: { w: 720, h: 360 },
     done: true, // (차례 5 걸음 4 — 검토 S7-56 §1: 켬 · rc4 에 듦)
   },
   // 7단계 차례 2 걸음 4 (D2 8.6 · S7-41a §2-2): 레벨 기여 — each index's variation in four parts counted in order; the data set
