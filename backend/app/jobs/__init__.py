@@ -705,6 +705,45 @@ def file_source(job: Job) -> list[formats.RawFile]:
     return raws
 
 
+class _Beat:
+    """검토 S7-70 §2 (현장 rc3 — '7) bar 지수 계산' 이 375 초 넘게 진행 0): while a step stays at 0 the line says what it is
+    doing and for how long (the engine tells nothing before its first bar); no bar in 60 s — one line in the log. Only the
+    words change (stage_n is never touched — the engine's own progress takes the line as soon as it moves)."""
+
+    def __init__(self, job: "Job", every: float = 2.0, first_bar_s: float = 60.0):
+        self.job, self.every, self.first_bar_s = job, every, first_bar_s
+        self.what, self.t0, self.since = "", time.time(), time.time()
+        self.warned, self.stop = False, threading.Event()
+        self.th = threading.Thread(target=self._run, daemon=True)
+
+    def doing(self, what: str) -> None:
+        self.what, self.since = what, time.time()
+        self._say()
+
+    def _say(self) -> None:
+        j = self.job
+        with j.lock:
+            if j.stage == "compute" and j.stage_n == 0 and self.what:  # (grouping has its own line — not touched)
+                j.current = f"{self.what} · 경과 {int(time.time() - self.since)}초"
+
+    def _run(self) -> None:
+        while not self.stop.wait(self.every):
+            self._say()
+            j = self.job
+            if not self.warned and j.stage == "compute" and j.stage_n == 0 and time.time() - self.t0 >= self.first_bar_s:
+                self.warned = True
+                nw = store.settings.n_workers
+                j.log("warn", f"bar 지수 계산: {int(time.time() - self.t0)}초 동안 첫 bar 가 끝나지 않음 — 지금: {self.what or '-'}"
+                              f" · 계산 일꾼 {nw if nw else '자동'}개 (작업 관리자에서 python 의 CPU · 메모리를 보세요)")
+
+    def __enter__(self) -> "_Beat":
+        self.th.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.stop.set()
+
+
 def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, activate: bool = True) -> None:
     """Stages shared by every source: restart split → duplicates → indices → grouping → save → summary."""
     # 4) restart split / NG
@@ -812,43 +851,45 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
     total_new = sum(len(res.accepted) for _, res in targets)
     results = []
     job.enter("compute", 0)
-    for k, (base, res) in enumerate(targets):
-        if isinstance(base, _SegmentsOnly):  # (F11 (나): read whole only to add to it; nothing new — its bar tables only)
-            nothing = not res.accepted and not res.replace_hashes
-            job.step(0, current=f"추가 대상 '{base.info.get('name')}' 읽는 중" + ("" if nothing else " (층 표 포함)"))
-            base = dataset.load(base.path, lazy=nothing)
-            targets[k] = (base, res)
-            if job.cancel:
-                raise InterruptedError
-        if not res.accepted and not res.replace_hashes:
-            if base.info.get("files"):
-                results.append((base, res, base, False))
-            continue
+    with _Beat(job) as beat:  # (검토 S7-70 §2: what it does while the count stays 0)
+        for k, (base, res) in enumerate(targets):
+            if isinstance(base, _SegmentsOnly):  # (F11 (나): read whole only to add to it; nothing new — its bar tables only)
+                nothing = not res.accepted and not res.replace_hashes
+                beat.doing(f"추가 대상 '{base.info.get('name')}' 읽는 중" + ("" if nothing else " (층 표 포함)"))
+                base = dataset.load(base.path, lazy=nothing)
+                targets[k] = (base, res)
+                if job.cancel:
+                    raise InterruptedError
+            if not res.accepted and not res.replace_hashes:
+                if base.info.get("files"):
+                    results.append((base, res, base, False))
+                continue
 
-        def prog(i, n, label, _b=base):
-            job.step(i, n, f"{_b.info['name']} · {label}")
+            def prog(i, n, label, _b=base):
+                job.step(i, n, f"{_b.info['name']} · {label}")
 
-        def stage(name):
-            job.enter("group", 1)
-            job.step(0, current="롤 추정 · 층수 일관성 · epoch · R1")
+            def stage(name):
+                job.enter("group", 1)
+                job.step(0, current="롤 추정 · 층수 일관성 · epoch · R1")
 
-        if job.source == "db" and not base.info.get("files") and not res.replace_hashes and len(targets) == 1:
-            # rc4 memory: a new DB dataset is computed in equipment pieces, each piece's layer tables written at
-            # once (the day's layer tables are never held); the normalised files are released as they are done
-            acc, res.accepted = res.accepted, [_Done(r.content_hash) for r in res.accepted]
-            job.raws.clear()
-            raws.clear()
-            cand = None  # noqa: F841 — (the dedup loop's last list)
-            spill = Path(store.settings.datasets_dir) / ".staging" / f"stream-{job.id}-{uuid.uuid4().hex[:6]}"
-            job.db["spill_dir"] = str(spill)
-            new = dataset.ingest_stream(base, acc, meta, spill, n_workers=store.settings.n_workers, progress=prog,
-                                        stage=stage, cancelled=lambda: job.cancel)
-            del acc
-        else:
-            new = dataset.ingest(base, res.accepted, meta, remove_hashes=res.replace_hashes,
-                                 n_workers=store.settings.n_workers, progress=prog, stage=stage,
-                                 cancelled=lambda: job.cancel)
-        results.append((base, res, new, True))
+            beat.doing(f"{base.info['name']} · bar 나누기 · 계산 일꾼 {store.settings.n_workers or '자동'}개 띄우는 중 (첫 bar 가 끝나면 수가 오름)")
+            if job.source == "db" and not base.info.get("files") and not res.replace_hashes and len(targets) == 1:
+                # rc4 memory: a new DB dataset is computed in equipment pieces, each piece's layer tables written at
+                # once (the day's layer tables are never held); the normalised files are released as they are done
+                acc, res.accepted = res.accepted, [_Done(r.content_hash) for r in res.accepted]
+                job.raws.clear()
+                raws.clear()
+                cand = None  # noqa: F841 — (the dedup loop's last list)
+                spill = Path(store.settings.datasets_dir) / ".staging" / f"stream-{job.id}-{uuid.uuid4().hex[:6]}"
+                job.db["spill_dir"] = str(spill)
+                new = dataset.ingest_stream(base, acc, meta, spill, n_workers=store.settings.n_workers, progress=prog,
+                                            stage=stage, cancelled=lambda: job.cancel)
+                del acc
+            else:
+                new = dataset.ingest(base, res.accepted, meta, remove_hashes=res.replace_hashes,
+                                     n_workers=store.settings.n_workers, progress=prog, stage=stage,
+                                     cancelled=lambda: job.cancel)
+            results.append((base, res, new, True))
     if job.stage == "compute":
         job.enter("group", 1)
     job.log("info", f"신규 파일 {total_new}개 계산")
