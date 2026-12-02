@@ -18,7 +18,7 @@ import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody } from './eqtimelineBody';
-import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
+import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
@@ -344,7 +344,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'eqsummary', term: 'baro.kind.eqsummary', one: 'baro.kind.eqsummary.one', icon: 'info',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
-    options: EQSUMMARY_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: EqsummaryBody, min: { w: 360, h: 320 },
+    options: EQSUMMARY_OPTIONS, detail: { ...EQ_DETAIL, picked: EqsummaryPicked, result: EqsummaryResult } /* (rc5 #3: '대상' · its own two) */, Body: EqsummaryBody, min: { w: 360, h: 320 },
     done: true, // (차례 3 걸음 4 — 검토 S7-40 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },

@@ -652,6 +652,7 @@ registerTerms({
   'baro.eqlevels.r.data': 'bar {n} · 설비 {e} · 지수 {k}',
   'baro.eqgrid.pickHint': '설비 줄 · 모델 열 · 칸을 누르면 그 값', 'baro.eqgrid.p.none': '값 있는 칸 없음', 'baro.eqgrid.r.colour': '색', 'baro.eqgrid.r.val': '값 있음',
   'baro.eqgrid.r.size': '설비 {r} × 모델 {c}', 'baro.eqgrid.r.hi': '가장 높은 칸', 'baro.eqgrid.r.lo': '가장 낮은 칸',
+  'baro.eqsummary.pickNone': '이 창에는 누를 것이 없음 — 결론은 \'결과\' 탭', 'baro.eqsummary.r.say': '결론',
   'baro.eqrank.pickHint': '설비를 누르면 그 줄의 값', 'baro.eqrank.p.at': '순위(나쁜 쪽부터)', 'baro.eqrank.p.atv': '{a} / {b}', 'baro.eqrank.p.trend': '날짜 추세',
   'baro.eqrank.r.say': '요약', 'baro.eqrank.r.datav': 'bar {b} · 설비 {e} · NG {ng} 별도', 'baro.relation.r.mind': '읽는 법',
   'baro.eqcand.r.cond': '조건', 'baro.eqcand.r.condv': '{cut} 이하 · {ph} · 줄 {a} / {b} · 판정된 설비 {j}',
