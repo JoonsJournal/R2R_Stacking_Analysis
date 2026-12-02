@@ -254,6 +254,7 @@ registerTerms({
   'core.map.k.tabDrag': '탭 끌기', 'core.map.tabDrag': '좌우: 차례를 바꿈 · 아래로 끌어 놓기: 떠 있는 창',
   'core.map.k.head': '창 머리: ▁ ❐ ☐ · 두 번 클릭 · 끌기', 'core.map.head': '내림 · 떠 있는 창 / 탭으로 · (떠 있을 때) 옮김 — 가장자리를 끌면 크기',
   'core.map.winStep': '다음 · 앞 창(내린 창은 건너뜀)',
+  'core.lead.follows': '따름: {name}', 'core.lead.now': '지금: {name}', 'core.lead.back': '되돌리기', 'core.lead.clear': '지금 묶음 놓기',
   'core.cmd.winNext': '다음 창', 'core.cmd.winPrev': '앞 창',
   'core.cmd.winMin': '내리기', 'core.cmd.winFloat': '떠 있는 창으로', 'core.cmd.winTab': '탭으로', 'core.mins': '내린 창', 'core.cmd.winRestore': '올리기',
   'core.arr.cut': '칸의 경계', 'core.arr.cutTip': '끌어 넓이를 바꿈 — 두 번 누르면 고르게',

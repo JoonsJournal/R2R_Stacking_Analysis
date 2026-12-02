@@ -20,6 +20,7 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 import { runHandler } from './handlers';
+import { leadAt, leadOf, putLead } from './lead';
 
 export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, detailWin = null }: { def: AppDef; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
   /** A tab's own menu (its right click — the window's lines: close · close the others · …). */ onTabMenu?: (win: string, x: number, y: number) => void;
@@ -41,6 +42,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   const drawn = P.arranged.length ? P.arranged : P.shown ? [P.shown] : []; // (the windows whose bodies are up — S9a §5 — and the floating ones)
   const anyWindow = drawn.length + P.floats.length > 0;
   const mainRef = useRef<HTMLElement>(null);
+  const lead = leadOf(W.w, W.host, S.set ?? null);
   // S9a §5-2: the windows that draw on a WebGL canvas — at most glMax at once (the window in use always); the least lately
   // used say so with [이 창을 그리기] (pressed: drawn — another rests)
   const used = useRef<string[]>([]);
@@ -68,7 +70,10 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           const win = W.w.windows[id];
           const kind = win ? def.kinds.get(win.kind) : undefined;
           if (!win || !kind) return <section key={`gone-${id}`} className="core-win core-win-empty" aria-hidden="true" />;
-          const set = setOfWindow(S.set, W.w.sets, win.binding); // (F2 ①: a bound window resolves against its own set)
+          const own = setOfWindow(S.set, W.w.sets, win.binding); // (F2 ①: a bound window resolves against its own set)
+          // (rc5 #2: a following window of a kind that reads a level of the frame's '지금 묶음' — that level, if the lead has it)
+          const ledBy = kind.follows && win.binding?.set === 'follow' && lead && lead.win !== id ? leadAt(def.tree, lead, kind.follows) : null;
+          const set = ledBy && own ? { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null } : own;
           const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined }) : null; // (a fresh workspace has no set yet)
           const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = glRest.has(id) ? { k: 'say', term: 'core.state.glRest', slots: { n: glMax }, tone: 'info', action: { term: 'core.state.glDraw', run: () => W.sync.focus(id) } } : empty
@@ -77,7 +82,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
               { name: (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }, side: kind.takes.mixed === 'refuse' && kind.takes.same?.length ? offerOf?.({ cmd: `side.${kind.id}`, term: r?.state.k === 'mixed' && r.state.groups.length > 4 ? 'core.state.sideFour' : 'core.state.sideOpen' }) ?? null : null });
           return (
             <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} headDown={headDown}
-              onMin={() => P.minimize(id)} onFloat={() => P.float(id)} onTab={() => P.toTab(id)} onHeadMenu={onTabMenu ? (x, y) => onTabMenu(id, x, y) : undefined} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
+              onMin={() => P.minimize(id)} onFloat={() => P.float(id)} onTab={() => P.toTab(id)} onHeadMenu={onTabMenu ? (x, y) => onTabMenu(id, x, y) : undefined} name={t(kind.term)} active={W.focused === id} summary={ledBy ? t('core.lead.follows', { name: targetOf(r) }) : sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
               line={r && !empty ? reports[id]?.line ?? undefined : undefined}
               lineClear={r && !empty && reports[id]?.lineClear ? { tip: t(reports[id]!.lineClear!.term), run: () => { runHandler(id, reports[id]!.lineClear!.cmd); } } : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
@@ -94,6 +99,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
                 pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); if (c) W.act(c); else S.pick(ref, mods); }} menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at)} bound={!!win.binding && win.binding.set !== 'follow'}
+                lead={(ref) => W.act([putLead(W.host, ref ? { ref, win: id, set: S.set?.at ?? 0 } : null)])}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
                 say={(text) => W.setSay({ text })} />}

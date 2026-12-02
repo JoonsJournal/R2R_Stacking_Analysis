@@ -43,6 +43,8 @@ export const K = {
   hostTab: (id: string) => `host.${P(id)}.tab`,
   /** rc5 #1: the frame's arrangement (none: not arranged). */
   hostArr: (id: string) => `host.${P(id)}.arr`,
+  /** rc5 #2: the frame's '지금 묶음' — what was last pressed in one of its windows (the following windows read their level of it). */
+  hostLead: (id: string) => `host.${P(id)}.lead`,
   hostAt: (id: string) => `host.${P(id)}.at`,
   hostSide: (id: string) => `host.${P(id)}.side`,
 };

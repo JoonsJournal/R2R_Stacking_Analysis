@@ -90,7 +90,7 @@ function Rank({ cut, view, keep, picked, onPick, onMenu, onCount, width }: { cut
   );
 }
 
-export function EqrankBody({ resolved, opt, tip, menu, report }: BodyProps) {
+export function EqrankBody({ lead, resolved, opt, tip, menu, report }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
@@ -114,7 +114,7 @@ export function EqrankBody({ resolved, opt, tip, menu, report }: BodyProps) {
       {root && (
         <MemoryRouter key={root} initialEntries={['/equipment?view=compare']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}>
-            <Rank cut={cut} view={view} keep={keep} picked={picked} onPick={(e) => setPicked((p) => (p === e ? null : e))}
+            <Rank cut={cut} view={view} keep={keep} picked={picked} onPick={(e) => { const off = picked === e; setPicked(off ? null : e); lead?.(off ? null : { root, kind: 'eq', id: e }); }}
               width={width} onMenu={(e, x, y) => menu({ root, kind: 'eq', id: e }, x, y)} onCount={(shown, all) => setCount((c) => (c.shown === shown && c.all === all ? c : { shown, all }))} />
           </WinHostContext.Provider></PaintProvider>
         </MemoryRouter>

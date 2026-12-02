@@ -23,6 +23,7 @@ import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
 import { usePlaces } from './places';
+import { leadOf, putLead, type Lead } from './lead';
 import { firstOfKind, frameCommands, MENU_MAX, menuGroups, tabsOf } from './commands';
 import type { AppDef } from './def';
 import { DetailArea } from './detail';
@@ -202,6 +203,16 @@ export function FrameApp({ def }: { def: AppDef }) {
     if (D.open && document.activeElement?.closest('.core-detail')) { D.put({ open: false }); return; }
     if (presenting) setPresenting(false); // (⑦ — 발표 보기 is left last)
   };
+  // rc5 #2 (S7-67 답 1): the frame's '지금 묶음' on the status line — no notice; a small [되돌리기] (the lead before) · ✕
+  const leadNow = leadOf(W.w, W.host, S.set ?? null);
+  const leadKey = leadNow ? `${keyOf(leadNow.ref)}|${leadNow.win}` : '';
+  const leadPrev = useRef<{ key: string; was: Lead | null; now: Lead | null }>({ key: '', was: null, now: null });
+  if (leadPrev.current.key !== leadKey) leadPrev.current = { key: leadKey, was: leadPrev.current.now, now: leadNow };
+  const leadItems = leadNow ? [
+    t('core.lead.now', { name: def.who?.(leadNow.ref) ?? source?.info(leadNow.ref).label ?? leadNow.ref.id }),
+    ...(leadPrev.current.was ? [{ id: 'lead.back', text: t('core.lead.back'), run: () => W.act([putLead(W.host, leadPrev.current.was)]) }] : []),
+    { id: 'lead.clear', text: '✕', run: () => W.act([putLead(W.host, null)]) },
+  ] : [];
   keys.now.current = { cmds, ctx, esc, cur: () => S.set?.cur ?? null };
   const run = keys.run;
   const nameOf = (r: TargetRef) => def.who?.(r) ?? source?.info(r).label ?? r.id;
@@ -247,7 +258,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           // (… and last, still over twelve: the frame's window lines one line '창' — U-129)
           const over = own.reduce((n, g) => n + g.length, 0) + nFrame > MENU_MAX && nFrame > 1;
           return [...own, ...(over ? [[{ id: 'win', text: t('core.menu.win'), run: () => {}, sub: frameLines.flat() }]] : frameLines)]; })()} close={closeMenu} />}
-      <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
+      <StatusLine items={[t('core.status.ready'), ...leadItems, { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (
         <Dialog title={t('core.jobs.title')} close={() => setJobsOpen(false)} testid="jobs-dialog">

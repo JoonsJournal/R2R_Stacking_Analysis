@@ -11,7 +11,7 @@ export type Place = PlaceOf | null;
 export type WinHead = { kind: string; group: string; link?: Record<string, boolean>; binding: Binding };
 export type Win = WinHead & { place: Place; opt: Record<string, unknown>; view: { for: string; v: unknown } | null; own?: Record<string, unknown> };
 /** A frame: the tab in use · the arrangement (rc5 #1 — no list of tabs: each window holds its order). */
-export type Host = { frame: boolean; at: unknown; side: unknown; tab?: string; arr?: unknown };
+export type Host = { frame: boolean; at: unknown; side: unknown; tab?: string; arr?: unknown; lead?: unknown };
 
 export type Workspace = {
   app: Record<string, unknown>;
@@ -67,6 +67,7 @@ export function view(m: Model): Workspace {
         else if (p[2] === 'side') h.side = v;
         else if (p[2] === 'tab') h.tab = typeof v === 'string' ? v : undefined;
         else if (p[2] === 'arr') h.arr = v;
+        else if (p[2] === 'lead') h.lead = v;
         break;
       }
       default: break; // a key this build does not know: kept in the model and in storage, never dropped (ARCH_01 6.6)

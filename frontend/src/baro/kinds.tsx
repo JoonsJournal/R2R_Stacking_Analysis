@@ -339,7 +339,7 @@ export const KINDS = defineKinds(withEmptyMenus([
   {
     id: 'eqsummary', term: 'baro.kind.eqsummary', one: 'baro.kind.eqsummary.one', icon: 'info',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
-    takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
+    follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: EQSUMMARY_OPTIONS, Body: EqsummaryBody, min: { w: 360, h: 320 },
     done: true, // (차례 3 걸음 4 — 검토 S7-40 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
@@ -349,7 +349,7 @@ export const KINDS = defineKinds(withEmptyMenus([
   {
     id: 'eqcontrol', term: 'baro.kind.eqcontrol', one: 'baro.kind.eqcontrol.one', icon: 'a-trend',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
-    takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
+    follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: EQCONTROL_OPTIONS, Body: EqcontrolBody, min: { w: 420, h: 280 },
     done: true, // (차례 3 걸음 5 — 검토 S7-41 §1: 켬 · rc4 에 듦; no old row — rc8 had no 관리도)
   },
@@ -431,7 +431,7 @@ export const KINDS = defineKinds(withEmptyMenus([
   {
     id: 'causean', term: 'baro.kind.causean', one: 'baro.kind.causean.one', icon: 'a-verdict', // (not 'cause' — core holds that word · L-2)
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict', big: true }],
-    takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll'], part: 'marks', picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
+    follows: 'product' /* (rc5 #2: the frame's '지금 묶음' at its equipment × model) */, takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll'], part: 'marks', picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     // (1b: the choices inside the view, kept with the window — on no tool row · menu · detail pane; another target: reset)
     options: (['fam', 'tab', 'cand'] as const).map((key) => ({ key, term: `baro.opt.causean.${key}`, scope: 'window' as const, initial: '', calc: false, onTarget: 'reset' as const, place: {} })),
     Body: CauseBody, min: { w: 520, h: 360 },

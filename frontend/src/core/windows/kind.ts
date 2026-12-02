@@ -26,6 +26,9 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   open?: (kind: string, at?: Record<string, unknown>) => void; // (at: the group's view values the window opens on — review S7-57b #6)
   /** F2 ④: the window is bound to its own set (opened side by side with others of its group) — what only such windows share. */
   bound?: boolean;
+  /** rc5 #2 (rc5 #2 걸음 0 §2): what was pressed here becomes the frame's '지금 묶음' — the following windows read their level of
+   *  it (null: let it go). The window's own pick is not changed by it. */
+  lead?: (ref: TargetRef | null) => void;
   /** The frame's tooltip for what is under the pointer in the drawing (step 8 — `hit` · `tip`): lines, or null. */
   tip: (lines: string[] | null, x: number, y: number) => void;
   /** What the frame shows for the window (step 11 — ARCH_05 6.5): the head's conclusion · the notes at the tool row's right
@@ -86,6 +89,10 @@ export type WindowKind = {
   min: { w: number; h: number };
   /** rc5 #1 (S9a §5-2): it draws on a WebGL canvas — the frame draws at most `AppDef.glMax` of these at once. */
   gl?: true;
+  /** rc5 #2 (rc5 #2 걸음 0 §2-1): the tree kind this window reads of the frame's '지금 묶음' — a following window draws that
+   *  level of it (filled upward by the tree) instead of the pick; the lead without that level (above it) leaves the window
+   *  as it is. None: the window does not follow the lead. */
+  follows?: string;
   /** Term keys: a kind not in this build stays in its place, off with its reason (U-46); its one-line meaning. */
   off?: string; one?: string;
   /** Window options a new window of this kind takes from the window it is opened from (the same key — a window option of
