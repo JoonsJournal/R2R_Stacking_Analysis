@@ -8,6 +8,7 @@
 import { DetailRows } from '../core/frame';
 import { useEffect, useMemo } from 'react';
 import { useResult, type Question } from '../core/results';
+import { usePartResult } from './partResult';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
@@ -150,7 +151,7 @@ function useCands(p: BodyProps) {
   const eqKey = whole ? '' : p.resolved.units.map((u) => u.ref.id).join(',');
   const cut = p.opt.cut === 'B' ? 'B' : 'C', ph = PH7.includes(String(p.opt.ph)) ? String(p.opt.ph) : 'settle', rowBy: 'eq' | 'ep' = p.opt.by === 'ep' ? 'ep' : 'eq';
   const q = useMemo(() => (root ? candQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : [], cut, ph, rowBy) : null), [root, p.resolved.key, eqKey, cut, ph, rowBy]);
-  const r = useResult(p.win, q, 'sum');
+  const r = usePartResult(p.win, q, 'sum');
   return (r.cell?.data ?? null) as Cands | null;
 }
 /** '선택 항목': the pressed row's grounds — its class · effect (95 %) · the share under the cut · the phenomena · the split · what to check next. */

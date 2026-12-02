@@ -3,6 +3,7 @@
 // whole at first; the explorer's pick narrows the bars counted.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult, type Question } from '../core/results';
+import { usePartResult } from './partResult';
 import { DetailRows } from '../core/frame';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -70,7 +71,7 @@ function usePareto(p: BodyProps): Pareto | null {
   const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
   const eqKey = whole ? '' : p.resolved.units.map((u) => u.ref.id).join(',');
   const q = useMemo(() => (root ? paretoQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : []) : null), [root, p.resolved.key, eqKey]);
-  return (useResult(p.win, q, 'sum').cell?.data ?? null) as Pareto | null;
+  return (usePartResult(p.win, q, 'sum').cell?.data ?? null) as Pareto | null;
 }
 /** '선택 항목': the pressed factor — its place · mean %p · share · running share · inside the vital few or not. */
 export function EqparetoPicked(p: BodyProps) {

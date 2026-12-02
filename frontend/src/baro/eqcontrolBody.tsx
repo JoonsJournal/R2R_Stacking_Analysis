@@ -4,6 +4,7 @@
 // a click picks it in the window; a right click is the roll's quick menu. One equipment at a time (paged).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult } from '../core/results';
+import { usePartResult } from './partResult';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
@@ -144,7 +145,7 @@ function useControl(p: BodyProps) {
   const metric = typeof p.opt.metric === 'string' ? p.opt.metric : 'le_c';
   const limits = p.opt.limits === 'eq' ? 'eq' : p.opt.limits === 'each' ? 'model' : 'auto';
   const q = useMemo(() => (root && eq ? controlQuestion(root, p.resolved.key, eq, metric, limits) : null), [root, eq, metric, limits, p.resolved.key]);
-  const r = useResult(p.win, q, 'sum');
+  const r = usePartResult(p.win, q, 'sum');
   return { eq, metric, c: (r.cell?.data ?? null) as Control | null };
 }
 const outOf = (c: Control): Set<number> => {
