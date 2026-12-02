@@ -4,7 +4,8 @@
 // interval and 'n · 유효 약 n_eff · 칸 G'; rows grouped by the whole view's state (강 → 약 → 없음 → 판단 불가), the largest |ρ|
 // first. What cannot be judged is hatched with what is missing (never a colour alone — rule 144). The head always says
 // '함께 나온다 ≠ 때문이다' and '층 수가 섞였을 수 있음'. The points' drawings are rc5.
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo } from 'react';
+import { DetailRows } from '../core/frame';
 import { RelationPoints } from './relationPoints';
 import { useWindowHandlers } from '../core/app/handlers';
 import { runXlsx } from './exportJob';
@@ -51,7 +52,15 @@ export function whyWords(v: RelView): string {
   return (v.hi ?? 0) - (v.lo ?? 0) > 0.6 ? t('baro.relation.why.wide') : t('baro.relation.why.draws');
 }
 
-export function RelationBody({ resolved, win, opt, report, say }: BodyProps) {
+/** rc5 #3: the row pressed is the window's view — kept with the Y and target it was pressed under (another: none). */
+type RelPick = { x: string; y: string; key: string };
+const pickOf = (p: Pick<BodyProps, 'view' | 'resolved'>, y: string): string | null => {
+  const v = p.view.get('relation.px') as RelPick | null | undefined;
+  return v && v.y === y && v.key === p.resolved.key ? v.x : null;
+};
+const yOf = (opt: BodyProps['opt']) => (REL_Y.includes(String(opt.y)) ? String(opt.y) : 'final_margin');
+
+export function RelationBody({ resolved, win, opt, report, say, view }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
   const root = resolved.units[0]?.ref.root ?? '';
@@ -65,8 +74,9 @@ export function RelationBody({ resolved, win, opt, report, say }: BodyProps) {
   // (차례 8 걸음 3: the ribbon's 'Excel 로' — the same answer as a file, the table's order and words · on once the table is here)
   const xurl = `/api/eqview/relation.xlsx?${enc({ y, eqs: eqKey, dataset: root })}`;
   useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, `relation_${y}.xlsx`, (s) => say?.(s)).catch((e) => say?.(String(e instanceof Error ? e.message : e))); } }, (id) => id !== 'export.xlsx' || !!d);
-  const [px, setPx] = useState<string | null>(null); // (차례 6 걸음 3: the row pressed — its points' drawing above the table)
-  useEffect(() => { setPx(null); }, [y, resolved.key]);
+  // (차례 6 걸음 3: the row pressed — its points' drawing above the table · rc5 #3: kept in the view, the detail pane reads it)
+  const px = pickOf({ view, resolved }, y);
+  const setPx = (f: string | null | ((p: string | null) => string | null)) => { const x = typeof f === 'function' ? f(px) : f; view.set('relation.px', x ? { x, y, key: resolved.key } : null); };
   useEffect(() => { report?.({ line: d ? t('baro.relation.line', { n: d.n_points, g: d.n_cells }) : null }); }, [d?.n_points, d?.n_cells, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <div className="small muted" data-testid="relation-body" style={{ padding: 12 }}>{t('baro.relation.loading')}</div>;
   const name = (k: string) => d.xs.find((x) => x.key === k)?.name ?? k;
@@ -104,4 +114,49 @@ export function RelationBody({ resolved, win, opt, report, say }: BodyProps) {
       <div style={{ marginTop: 8, color: col('text-3') }} data-testid="relation-legend">{t('baro.relation.legend')}</div>
     </div>
   );
+}
+
+/** rc5 #3 (S7_설비원인 §1 — 관계 보기의 세 탭): the same question as the body (the store answers once). */
+function useRel(p: BodyProps) {
+  const root = p.resolved.units[0]?.ref.root ?? '';
+  const whole = p.resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset'));
+  const eqKey = whole ? '' : [...new Set(p.resolved.units.map((u) => u.ref.id.split('|')[0]))].join(',');
+  const y = yOf(p.opt);
+  const q = useMemo(() => (root ? relationQuestion(root, p.resolved.key, eqKey ? eqKey.split(',') : [], y) : null), [root, p.resolved.key, eqKey, y]);
+  return { d: (useResult(p.win, q, 'sum').cell?.data ?? null) as Relation | null, y };
+}
+const viewWords = (v: RelView) => [t(`baro.relation.state.${v.state}`) + (v.dir ? ` · ${t(`baro.relation.dir.${v.dir}`)}` : ''),
+  v.rho != null ? `ρ ${fmt(v.rho, 2)}${v.lo != null && v.hi != null && v.state !== 'part' ? ` (${fmt(v.lo, 2)} ~ ${fmt(v.hi, 2)})` : ''}` : '',
+  v.state === 'cannot' ? whyWords(v) : '', t('baro.relation.n', { n: v.n, e: v.n_eff != null ? Math.round(v.n_eff) : '–', g: v.units ?? '–' })].filter(Boolean).join(' · ');
+/** '선택 항목': the pressed row — its three views in words · its ρ with the layers · its note. */
+export function RelationPicked(p: BodyProps) {
+  const { d, y } = useRel(p);
+  if (!d) return null;
+  const x = pickOf(p, y), row = x ? d.rows.find((r) => r.x === x) : null;
+  if (!row) return <div className="t-body muted" data-testid="relation-picked" data-x="">{t('baro.relation.pickHint')}</div>;
+  const rows: [string, string][] = [
+    [t('baro.relation.col.x'), d.xs.find((v) => v.key === row.x)?.name ?? row.x],
+    [t('baro.relation.p.y'), t(yTerm(y))],
+    [t('baro.relation.view.all'), viewWords(row.views.all)],
+    [t('baro.relation.view.within'), viewWords(row.views.within)],
+    [t('baro.relation.view.layers'), viewWords(row.views.layers)],
+    [t('baro.relation.col.layers'), row.layers_rho == null ? '—' : `ρ ${fmt(row.layers_rho, 2)}`],
+    ...(row.note ? [[t('baro.relation.p.note'), t(`baro.relation.note.${row.note}`)] as [string, string]] : []),
+    ...(row.flag ? [[t('baro.relation.p.flag'), t('baro.relation.flag', { a: row.flag.with, b: row.flag.without })] as [string, string]] : []),
+  ];
+  return <div data-testid="relation-picked" data-x={row.x}><DetailRows rows={rows} /></div>;
+}
+/** '결과': the parameters by the whole view's state · the points and cells · the words that always go with it. */
+export function RelationResult(p: BodyProps) {
+  const { d, y } = useRel(p);
+  if (!d) return null;
+  const main = d.rows.filter((r) => !r.part), by: Record<string, number> = {};
+  for (const r of main) by[r.views.all.state] = (by[r.views.all.state] ?? 0) + 1;
+  const rows: [string, string][] = [
+    [t('baro.relation.p.y'), t(yTerm(y))],
+    ...(['strong', 'weak', 'none', 'cannot'] as const).filter((k) => by[k]).map((k) => [t(`baro.relation.state.${k}`), String(by[k])] as [string, string]),
+    [t('baro.relation.r.data'), t('baro.relation.line', { n: d.n_points, g: d.n_cells })],
+    [t('baro.relation.r.mind'), t('baro.relation.notCause')],
+  ];
+  return <div data-testid="relation-result" data-n={main.length} data-strong={by.strong ?? 0}><DetailRows rows={rows} /></div>;
 }

@@ -22,7 +22,7 @@ import { EQSUMMARY_OPTIONS, EqsummaryBody } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { EQRANK_OPTIONS, EqrankBody } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
-import { RELATION_OPTIONS, RelationBody } from './relationBody';
+import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
 import { CauseflowBody } from './causeflowBody';
 import { withEmptyMenus } from './emptyMenu';
 import { KIND_LEVEL } from './levels';
@@ -382,7 +382,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'relation', term: 'baro.kind.relation', one: 'baro.kind.relation.one', icon: 'a-index',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['dataset', 'eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree', empty: 'root' },
-    options: RELATION_OPTIONS, detail: EQ_DETAIL /* (rc5 #3: the equipment '대상' — one part) */, Body: RelationBody, min: { w: 720, h: 360 },
+    options: RELATION_OPTIONS, detail: { ...EQ_DETAIL, picked: RelationPicked, result: RelationResult } /* (rc5 #3: the equipment '대상' · its own two) */, Body: RelationBody, min: { w: 720, h: 360 },
     done: true, // (차례 6 — 검토 S7-51 §3: 셈 · 길 · 한눈표 켬 · rc4 에 듦; 점 그림 rc5)
   },
   // 검토 S7-59a (U-171 · NOTE_1201e §5): 성분 비교 — the FP run chart's 반복 · 흐름 over groups (equipment × model, up to six) and

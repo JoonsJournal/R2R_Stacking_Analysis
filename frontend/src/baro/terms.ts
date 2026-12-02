@@ -638,6 +638,8 @@ registerTerms({
   'baro.lead.rep': '대표: {name}',
   'baro.eqcand.pickHint': '줄을 누르면 그 설비의 근거', 'baro.eqcand.p.cls': '판정', 'baro.eqcand.p.effect': '설비 효과(95 %)', 'baro.eqcand.p.bad': '기준 아래 bar',
   'baro.eqcand.p.n': '자료', 'baro.eqcand.p.nv': 'bar {b} · 롤 {r}', 'baro.eqcand.p.phen': '현상', 'baro.eqcand.p.split': '가를 수', 'baro.eqcand.p.next': '다음에 볼 것', 'baro.eqcand.p.none': '판정 없음',
+  'baro.relation.pickHint': '줄을 누르면 그 변수의 세 보기', 'baro.relation.p.y': '지수', 'baro.relation.p.note': '주의', 'baro.relation.p.flag': '있음 · 없음',
+  'baro.relation.r.data': '자료', 'baro.relation.r.mind': '읽는 법',
   'baro.eqcand.r.cond': '조건', 'baro.eqcand.r.condv': '{cut} 이하 · {ph} · 줄 {a} / {b} · 판정된 설비 {j}',
   'baro.ed.eq': '설비', 'baro.ed.models': '제품 모델', 'baro.ed.rollsN': '롤 {n}', 'baro.ed.rolls': '롤', 'baro.ed.bars': 'bar', 'baro.ed.barsNg': '{n} (NG {ng} 따로)',
   'baro.ed.period': '기간', 'baro.ed.grades': '롤의 최종 등급', 'baro.ed.records': '최근 기록', 'baro.ed.noRecords': '기록 없음', 'baro.ed.reading': '읽는 중',
