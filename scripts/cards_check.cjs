@@ -41,7 +41,7 @@ const IDS = ['rollsum', 'rollcmp', 'rollstats'];
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     const m0 = asked.matrix;
     for (const id of IDS) { await p.click(`.core-ribbon [data-cmd="open.${id}"]`); await p.waitForTimeout(400); }
-    const sum = p.getByTestId('cards-body-sum'), cmp = p.getByTestId('cards-body-cmp'), st = p.getByTestId('cards-body-stats');
+    const sum = p.getByTestId('cards-body-sum'), cmp = p.getByTestId('rollcmp-body') /* (rc5 #4: 프로파일 비교's 2판 body) */, st = p.getByTestId('cards-body-stats');
     await sum.getByTestId('roll-summary').waitFor({ timeout: 30000 }); await st.getByTestId('roll-stats').waitFor({ timeout: 30000 }); await p.waitForTimeout(1000);
     const t0 = (await sum.getByTestId('roll-summary-title').textContent())?.trim();
     const share0 = await st.getByTestId('roll-stats').getAttribute('data-share-roll');
@@ -52,11 +52,12 @@ const IDS = ['rollsum', 'rollcmp', 'rollstats'];
       if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await p.click('.core-merged-right [data-cmd="theme"]'); await p.waitForTimeout(400); }
       const look = await p.evaluate(() => {
         const panels = [...document.querySelectorAll('.baro-cards-body .panel')].map((e) => getComputedStyle(e).backgroundColor);
+        const cmp = document.querySelectorAll('[data-testid=rollcmp-body]').length; // (rc5 #4: 프로파일 비교 is a 2판 body — no rc8 paper)
         let small = 0;
-        for (const el of document.querySelectorAll('.baro-cards-body *')) if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12) small++;
-        return { panels, small };
+        for (const el of document.querySelectorAll('.baro-cards-body *, [data-testid=rollcmp-body] *')) if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12) small++;
+        return { panels, small, cmp };
       });
-      check(`step 12: dark — the cards' paper (${[...new Set(look.panels)].join(' · ')}) not white · words under 12 px ${look.small}`, look.panels.length >= 3 && look.panels.every((c) => c !== 'rgb(255, 255, 255)') && look.small === 0, look);
+      check(`step 12: dark — the cards' paper (${[...new Set(look.panels)].join(' · ')}) not white · words under 12 px ${look.small}`, look.panels.length >= 2 && look.cmp === 1 && look.panels.every((c) => c !== 'rgb(255, 255, 255)') && look.small === 0, look);
     }
     check(`step 4: three windows of one model — the matrix asked ${asked.matrix - m0} time(s) (the frame's store)`, asked.matrix - m0 === 1, asked);
     // two rolls picked
@@ -64,16 +65,16 @@ const IDS = ['rollsum', 'rollcmp', 'rollstats'];
     await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.locator('[data-testid=explorer-foot] [data-cmd="explorer.unpick"]').click(); await p.waitForTimeout(300);
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(2500);
     const t1 = (await sum.getByTestId('roll-summary-title').textContent())?.trim();
-    const lines = await cmp.locator('.recharts-line').count();
+    const lines = await cmp.locator('[data-testid=rollcmp-line]').count();
     const share1 = await st.getByTestId('roll-stats').getAttribute('data-share-roll');
     check(`step 4: two rolls picked — 롤 요약 "${t1}" · 프로파일 비교 ${lines} lines · 롤 비교 the same (roll share ${share0} → ${share1} — not the rolls picked)`, /^선택 롤 .+·.+ 요약$/.test(t1 ?? '') && lines === 2 && share1 === share0, { t1, lines, share0, share1 });
     // all five rolls of the model (five at most — the model has five: more is the frame's refusal, in the unit tests)
     for (let i = 2; i < 5; i++) await row(4, i).click({ modifiers: ['Meta'] });
     await p.waitForTimeout(2000);
-    const five = await cmp.locator('.recharts-line').count();
+    const five = await cmp.locator('[data-testid=rollcmp-line]').count();
     check(`step 4: five rolls — 프로파일 비교 five lines (${five})`, five === 5, five);
     { // 걸음 8: the pointer over 프로파일 비교 — the frame's tooltip (the position · a line per roll) · Recharts' own box not drawn
-      const g = await cmp.locator('.recharts-surface').first().boundingBox();
+      const g = await cmp.locator('[data-testid=rollcmp-svg]').first().boundingBox();
       await p.mouse.move(g.x + g.width * 0.4, g.y + g.height * 0.5); await p.mouse.move(g.x + g.width * 0.42, g.y + g.height * 0.5); await p.waitForTimeout(800);
       const tip = ((await p.locator('.core-tip').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
       const own = await cmp.locator('.recharts-default-tooltip').count();

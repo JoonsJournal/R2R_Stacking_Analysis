@@ -30,7 +30,7 @@ const nums = (s) => (s.match(/-?\d+(\.\d+)?/g) ?? []).join(' ');
       cards: await root.locator('[data-testid=roll-summary] .card').evaluateAll((l) => l.map((e) => e.textContent ?? '')),
       share: await root.locator('[data-testid=roll-stats]').getAttribute('data-share-roll'),
       pts: await root.locator('[data-testid=roll-stats-pt] circle').evaluateAll((l, a) => l.map((e) => e.getAttribute(a) || e.querySelector('title')?.textContent || ''), tipAttr),
-      lines: await root.locator('.recharts-line path.recharts-line-curve, .recharts-line path.recharts-curve').evaluateAll((l) => l.map((e) => ((e.getAttribute('d') ?? '').match(/[ML]/g) ?? []).length)), // (each line's points — the commands of its path)
+      lines: await root.locator('.recharts-line path.recharts-line-curve, .recharts-line path.recharts-curve, [data-testid=rollcmp-line]').evaluateAll((l) => l.map((e) => (e.tagName === 'polyline' ? (e.getAttribute('points') ?? '').trim().split(/\s+/).length : ((e.getAttribute('d') ?? '').match(/[ML]/g) ?? []).length))), // (rc5 #4: 프로파일 비교's 2판 polyline — a point each) // (each line's points — the commands of its path)
     });
     const a = await read(p, p.locator('.core-board, body').first(), 'data-tip');
     // rc8: the roll screen of the same model and rolls (the cards under the matrix)

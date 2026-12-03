@@ -22,10 +22,10 @@ describe('③ cards as windows — steps 1 ~ 3', () => {
     expect([METRIC.scope, METRIC.initial, METRIC.values?.length]).toEqual(['group', 'final_grade', 22]);
     expect([t('baro.metric.final_grade'), t('baro.metric.Tilt')]).toEqual(['최종 등급', 'Tilt 크기 |g| (µm/100층)']);
   });
-  it('what they take: 요약 · 비교 — rolls of one model (a model → its rolls · bars → their rolls), 비교 five at most; 롤 비교 — the model (a roll or bar goes up)', () => {
+  it('what they take: 요약 · 비교 — rolls of one model (a model → its rolls · bars → their rolls), 비교 groups split (rc5 #4); 롤 비교 — the model (a roll or bar goes up)', () => {
     const [s, c, st] = ids.map((id) => KINDS.get(id)!.takes);
     expect([s.unit, s.fit, s.same, s.max]).toEqual(['roll', 'both', ['product'], undefined]);
-    expect([c.unit, c.max, c.over]).toEqual(['roll', 5, 'refuse']);
+    expect([c.unit, c.max, c.mixed]).toEqual(['roll', undefined, 'split']); // (rc5 #4 · 검토 S7-81: groups on one sheet — five rolls a group in the body, six groups by the level table)
     expect([st.unit, st.fit, st.downFrom, st.max, st.over]).toEqual(['product', 'both', ['eq'], 1, 'refuse']); // (7단계 차례 0 걸음 2: 'both' · downFrom ['eq'] — an equipment of one model reads down to it; several: the level table's gate)
   });
 });

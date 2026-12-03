@@ -37,10 +37,11 @@ const SCENES = [
       await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
       await Win.openSeq(p, sc.open); // (rc5 #1: a kind twice — the second is a copy of the first)
       await p.waitForTimeout(3000); await p.mouse.move(sc.w / 2, 8); await p.waitForTimeout(300);
-      const m = await p.locator('.core-win:has(.baro-cards-body)').evaluateAll((ws) => ws.map((w) => {
-        const body = w.querySelector('.core-win-body').getBoundingClientRect(), card = w.querySelector('.baro-cards-body');
-        const kind = card.getAttribute('data-testid').replace('cards-body-', '');
-        const pic = card.querySelector('.recharts-surface, [data-testid=roll-stats] svg')?.getBoundingClientRect();
+      // (rc5 #4: 프로파일 비교 is a 2판 body now — rollcmp-body · its svg)
+      const m = await p.locator('.core-win:has(.baro-cards-body), .core-win:has([data-testid=rollcmp-body])').evaluateAll((ws) => ws.map((w) => {
+        const body = w.querySelector('.core-win-body').getBoundingClientRect(), card = w.querySelector('.baro-cards-body, [data-testid=rollcmp-body]');
+        const kind = card.getAttribute('data-testid') === 'rollcmp-body' ? 'cmp' : card.getAttribute('data-testid').replace('cards-body-', '');
+        const pic = card.querySelector('.recharts-surface, [data-testid=roll-stats] svg, [data-testid=rollcmp-svg]')?.getBoundingClientRect();
         return { kind, share: pic ? Math.round((100 * pic.height) / body.height) : null, w: Math.round(body.width), h: Math.round(body.height),
           titles: card.querySelectorAll('[title]').length, inner: card.querySelectorAll('.chart-tools').length,
           tools: [...w.querySelectorAll('.core-win-tools [data-cmd]')].map((x) => x.getAttribute('data-cmd')) };

@@ -23,8 +23,8 @@ const BASE = process.argv[2];
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] });
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.tile"]'); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     for (const id of ['rollsum', 'rollcmp', 'rollstats']) { await p.click(`.core-ribbon [data-cmd="open.${id}"]`); await p.waitForTimeout(400); }
-    const w = p.getByTestId('cards-body-cmp');
-    await p.getByTestId('cards-body-sum').getByTestId('roll-summary').waitFor({ timeout: 30000 }); await w.locator('.recharts-surface').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
+    const w = p.getByTestId('rollcmp-body'); // (rc5 #4: 프로파일 비교's 2판 body)
+    await p.getByTestId('cards-body-sum').getByTestId('roll-summary').waitFor({ timeout: 30000 }); await w.locator('[data-testid=rollcmp-svg]').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     const scan = async (where, sel) => {
       const got = await p.evaluate((s) => {
         const out = [];
@@ -47,8 +47,8 @@ const BASE = process.argv[2];
       }, sel);
       for (const x of got) found.set(`${where} · ${x}`, (found.get(`${where} · ${x}`) ?? 0) + 1);
     };
-    const winSel = '.core-win:has(.baro-cards-body)';
-    const plot = await w.locator('.recharts-surface').first().boundingBox();
+    const winSel = '.core-win:has(.baro-cards-body), .core-win:has([data-testid=rollcmp-body])'; // (rc5 #4: 프로파일 비교's 2판 body)
+    const plot = await w.locator('[data-testid=rollcmp-svg]').first().boundingBox(); // (rc5 #4: the 2판 drawing)
     await scan('window', winSel);
     await p.mouse.move(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5); await p.mouse.move(plot.x + plot.width * 0.42, plot.y + plot.height * 0.5); await p.waitForTimeout(900);
     await scan('tooltip', '.core-tip');
@@ -63,6 +63,7 @@ const BASE = process.argv[2];
     await p.locator(`${winSel} [data-cmd="win.help"]`).first().click(); await p.waitForTimeout(400);
     await scan('[?]', '[data-testid=win-help]');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    await p.locator('.core-win:has([data-testid=rollcmp-body]) .core-win-head').first().click(); await p.waitForTimeout(300); // (its kind tab shows while it is in use)
     await p.click('.core-ribbon-tabs [data-tab="win.rollcmp"]'); await p.waitForTimeout(300);
     await scan('kind tab', '.core-ribbon');
     // (롤 요약's one line is the server's sentence (roll-conclusion — its chips) — no key to give yet: counted apart, named)

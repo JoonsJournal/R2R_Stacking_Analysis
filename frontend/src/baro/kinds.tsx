@@ -20,6 +20,7 @@ import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
+import { ROLLCMP_OPTIONS, RollcmpBody } from './rollcmpBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
@@ -137,13 +138,21 @@ export const KINDS = defineKinds(withEmptyMenus([
     min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
   },
   // 5단계 차례 2 (S5_차례2_걸음0_Cards.md): ③'s cards as windows — rc8's card drawn in the window (걸음 4 — baro/cardsBody). The rolls: a model picked → its rolls · bars → their rolls · one model (the matrix's).
-  ...(['rollsum', 'rollcmp'] as const).map((id): WindowKind => ({
-    id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollsum' ? 'a-report' : 'a-compare',
+  ...(['rollsum'] as const).map((id): WindowKind => ({
+    id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: 'a-report',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
-    follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'refuse', order: 'tree',
-      ...(id === 'rollcmp' ? { max: 5, over: 'refuse' as const } : {}) }, // (프로파일 비교: five at most — rc8's 행 머리글 rule)
-    options: CARDS_OPTIONS, Body: makeCardsBody(id === 'rollsum' ? 'sum' : 'cmp'), min: { w: 320, h: 220 }, done: true, // (걸음 4 — rc8's card · 15 켬)
+    follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'refuse', order: 'tree' },
+    options: CARDS_OPTIONS, Body: makeCardsBody('sum'), min: { w: 320, h: 220 }, done: true, // (걸음 4 — rc8's card · 15 켬)
   })),
+  {
+    // rc5 #4 ① (S9d 걸음 0 §3-1 · 검토 S7-81 — U-164 (가)): 프로파일 비교 — several groups (equipment × model) on one sheet: a
+    // mixed pick split into its groups (the frame's `mixed: 'split'`), each group's rolls (five a group — rc8's rule, the body
+    // says what is not drawn); the level table opens it for six groups at most (levels.ts groupsRow)
+    id: 'rollcmp', term: 'baro.kind.rollcmp', one: 'baro.kind.rollcmp.one', icon: 'a-compare',
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
+    follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'split', order: 'tree' },
+    options: ROLLCMP_OPTIONS, Body: RollcmpBody, min: { w: 420, h: 260 }, done: true,
+  },
   {
     // 롤 비교: every roll of the model — not the rolls chosen (V070_13b2 O ②: rc8 drew it beside the chosen rolls' card): a
     // roll or a bar picked goes up to its model (fit up)
