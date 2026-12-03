@@ -66,9 +66,9 @@ function AFlow({ g, width, height, expand, onExpand }: { g: AGraph; width: numbe
 }
 
 function CaseSankey({ f, level, n, picked, onPick, onTab, contrib }: { f: CauseFamily | null; level: number; n: number; picked: string | null; onPick: (c: CauseCand) => void; onTab: (tab: string) => void; contrib?: CauseContrib | null }) {
-  // (차례 5 걸음 3 — 꺼 둠: the A · A′ layer only in a work build (the frame's 'unfinished') until the rc5 decision · S7-84 §4)
+  // (U-176 ① · 검토 S7-87b §2 · S7-90: 켬 — the A · A′ layer in every 2판 window (the old frame's Sankey as it was))
   const host = useContext(WinHostContext);
-  const showA = !!host?.unfinished;
+  const showA = !!host;
   const expand = host?.keep?.get('expandSmall') === true;
   const { pc } = usePaint();
   const box = useRef<HTMLDivElement>(null);
