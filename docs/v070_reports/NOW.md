@@ -1,3 +1,8 @@
+**09:44 — 패치(미점검 넷이라): `~/r2r_v070/wip/rc5_after_1e5981ce.patch` — rc5 #4 ③ 겹쳐 보기 창**
+- 새 종류 `rolloverlay`(롤 분석 › 분포): 고른 롤의 bar 를 층의 축에 겹침 — 줄 [카메라별 | 모드별] · 가로축 [층 번호 | 같은 길이(%)] · 묶음마다 색(groupColor) — bar 는 가늘게(많을수록 옅게), **가운데 선**(층마다 그 묶음 bar 의 가운데값 — S7-81 Q4 의 이름) 굵게 · 가운데 절반 띠 · 지금 bar(묶음의 `sel`) 굵게 · 누름 = 그 bar 가 묶음의 지금 bar. 묶음 4 · 묶음마다 10 롤 · bar 600(넘는 것 · 카메라가 다른 줄은 머리에 말). 데이터 = 묶음마다 `/fp-layers`(결과 저장소의 물음 `fplayers` — 새 셈 0). FP 연속 차트의 `fprun.overlay`('아직') → 이 창을 같은 롤로 엶. 레벨 표 `over4`.
+- overlay_check(새) 5 / 0(큰 데이터 — bar 242 = 서버 242 · 줄 8 · 그리는 데 약 5 초 · 누름 → 지금 bar · 설비 둘 → 묶음 둘 · 색 둘 · FP 연속 차트에서 엶 · 가로축 %) · group_cmp 6 / 0 · remount(38 종류 · 잃음 0) · 단위 770. 사진(scratch 에만) `~/r2r_v070/shots/s9e_1203/S9e_overlay_two_d1920.png`.
+- 남은 것(③ 의 나머지 · ④ ⑤): '이 구간 겹쳐 보기'(FP 연속 차트의 구간) · 두 탭('선택 항목' · '결과' — 튀는 bar 다섯은 `deviations` 로 준비됨) · 그리는 시간 5 초(서버 2.8 초 + 9.8 MB) 줄일지.
+
 **점검 요청(09:29) — rc5 #4 ① ② · 관리도 '결과' 고침** · 미점검 넷: `ef4b4317` · `ec18535d` · `68a1afda` · `1e5981ce`
 - `1e5981ce` ② 롤 비교: 모델 여섯까지 한 창에 — 블록마다 색 띠 · 이름 · rc8 `RollStats` 그대로(새 셈 0) · [같은 눈금](처음 켬). rc8 부품은 셈을 순수 함수 `rollStatsOf` 로 꺼내고 고를 수 있는 `domain` · `dot`(옛 틀은 안 줌 — 그대로: 옛 틀 e2e `roll_lower` · `v070_cards_window` 12 지남). **설비 하나에 모델 둘이면 이제 나눠 열지 않고 한 창에 둘**(U-164 (가) — 레벨 시험을 그렇게 고침). 롤 비교의 블록이 몸을 채우게 CSS 한 줄.
 - 검사: `group_cmp_check` 6 / 0(① ~ ⑥ — 큰 데이터) · cards(큰 데이터) 11 / 0 · cards_frame 23 / 0 · cards_words 3 / 0 · cards_same 은 이 일 없이도 같은 짐(scratch 의 점 6 개). 새 몸을 따라 고친 시험: cards · cards_frame · cards_same · cards_words · e2e `v070_cards_window`.
