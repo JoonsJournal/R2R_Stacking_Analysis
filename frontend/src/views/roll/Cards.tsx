@@ -23,12 +23,13 @@ import { currentCut } from '../../lib/qualityCut';
 import { L as catName } from '../../lib/labels';
 
 export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; lim: Limits | null }) {
+  const w = useWinWords(); // (밤 12/3 가름 · matrix_words: rc5 #6 shows this legend as text in '결과' — the terms' words there; the old frame's as they were)
   if (m.kind === 'grade') {
     return (
       <div className="panel">
-        <span className="panel-title">색 범례 — {m.label} (A~E, 셀 = bar)</span>
+        <span className="panel-title">{w('baro.mxleg.titleGrade', { label: m.label }, `색 범례 — ${m.label} (A~E, 셀 = bar)`)}</span>
         <GradeLegend />
-        <div className="small muted">층 등급 = DB GRADE, 없으면 우리 계산(A~D). 최종 등급 = 그 bar 의 마지막 층 등급. 층 등급 띠 = 아래부터 A·B·C·D·E 층 비율</div>
+        <div className="small muted">{w('baro.mxleg.gradeNote', {}, '층 등급 = DB GRADE, 없으면 우리 계산(A~D). 최종 등급 = 그 bar 의 마지막 층 등급. 층 등급 띠 = 아래부터 A·B·C·D·E 층 비율')}</div>
       </div>
     );
   }
@@ -36,9 +37,9 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
     const kinds = [...new Set(m.cells.shape)].filter((k) => k !== 'unusable');
     return (
       <div className="panel">
-        <span className="panel-title">색 범례 — {m.metric === 'main_factor' ? m.label : '형상 유형'} (범주)</span>
+        <span className="panel-title">{w('baro.mxleg.titleCat', { label: m.metric === 'main_factor' ? m.label : w('baro.mxleg.shapeType', {}, '형상 유형') }, `색 범례 — ${m.metric === 'main_factor' ? m.label : '형상 유형'} (범주)`)}</span>
         <div className="row small" style={{ gap: 10 }}>
-          {kinds.map((k) => <span key={k} className="row" style={{ gap: 4 }}><span className="sw" style={{ background: shapeCss(k) }} />{k === 'none' ? '분해 없음' : SHAPE_KO[k] ?? catName(k)}</span>)}
+          {kinds.map((k) => <span key={k} className="row" style={{ gap: 4 }}><span className="sw" style={{ background: shapeCss(k) }} />{k === 'none' ? w('baro.mxleg.noSplit', {}, '분해 없음') : SHAPE_KO[k] ?? catName(k)}</span>)}
         </div>
       </div>
     );
@@ -50,16 +51,16 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
   const inv = (x: number) => (m.lower_is_worse ? W - x : x);
   const ticks: [number, string, string][] = [];
   const signs = div ? [-1, 1] : [1];
-  if (m.floor != null) signs.forEach((s) => ticks.push([s * m.floor!, '#1C1F24', `하한 ${fmt(s * m.floor!, 2).replace(/\.?0+$/, '')}`]));
+  if (m.floor != null) signs.forEach((s) => ticks.push([s * m.floor!, '#1C1F24', w('baro.mxleg.floor', { v: fmt(s * m.floor!, 2).replace(/\.?0+$/, '') }, `하한 ${fmt(s * m.floor!, 2).replace(/\.?0+$/, '')}`)]));
   if (lim) signs.forEach((s) => {
-    ticks.push([s * lim.caution, '#B45309', `주의 ${s * lim.caution}`]);
-    ticks.push([s * lim.warning, '#B91C1C', `경고 ${s * lim.warning}`]);
+    ticks.push([s * lim.caution, '#B45309', w('baro.mxleg.caution', { v: s * lim.caution }, `주의 ${s * lim.caution}`)]);
+    ticks.push([s * lim.warning, '#B91C1C', w('baro.mxleg.warning', { v: s * lim.warning }, `경고 ${s * lim.warning}`)]);
   });
   const inRange = ticks.filter(([v]) => scale && v >= scale.lo && v <= scale.hi);
   return (
     <div className="panel">
-      <span className="panel-title">색 범례 — {m.label} ({div ? '발산형, 0 중심' : '순차'})</span>
-      <svg viewBox={`0 0 ${W} 44`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="색 막대와 한계값 눈금">
+      <span className="panel-title">{div ? w('baro.mxleg.titleDiv', { label: m.label }, `색 범례 — ${m.label} (발산형, 0 중심)`) : w('baro.mxleg.titleSeq', { label: m.label }, `색 범례 — ${m.label} (순차)`)}</span>
+      <svg viewBox={`0 0 ${W} 44`} style={{ width: '100%', height: 'auto' }} role="img" aria-label={w('baro.mxleg.bar', {}, '색 막대와 한계값 눈금')}>
         <defs>
           <linearGradient id="mxg" x1={m.lower_is_worse ? 1 : 0} x2={m.lower_is_worse ? 0 : 1}>
             {stops.map((c, k) => <stop key={c} offset={k / 2} stopColor={c} />)}
@@ -74,8 +75,8 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
         {scale && <text x={W} y={33} textAnchor="end" fontSize={9} fill="#5B6470" fontFamily="system-ui">{fmt(m.lower_is_worse ? scale.lo : scale.hi, 1)}</text>}
       </svg>
       <span className="small muted">
-        {div ? '파랑 = −, 흰색 = 0, 빨강 = +' : m.lower_is_worse ? '낮을수록 진함(나쁨)' : '클수록 진함'} · 단위 {m.unit || '무차원'}
-        {' · '}부호 있는 지수(Scale-profile, Tilt 성분)는 0 중심 발산형, 형상 유형은 범주색으로 자동 전환
+        {div ? w('baro.mxleg.divNote', {}, '파랑 = −, 흰색 = 0, 빨강 = +') : m.lower_is_worse ? w('baro.mxleg.lowWorse', {}, '낮을수록 진함(나쁨)') : w('baro.mxleg.highDark', {}, '클수록 진함')}{w('baro.mxleg.unit', { u: m.unit || w('baro.mxleg.noUnit', {}, '무차원') }, ` · 단위 ${m.unit || '무차원'}`)}
+        {w('baro.mxleg.autoNote', {}, ' · 부호 있는 지수(Scale-profile, Tilt 성분)는 0 중심 발산형, 형상 유형은 범주색으로 자동 전환')}
       </span>
     </div>
   );
@@ -83,20 +84,21 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
 
 export function CellLegend({ m }: { m: RollMatrix }) {
   const ngOwn = m.col_mode === 'cum' && m.axis.ng_consumed;
+  const w = useWinWords(); // (밤 12/3 가름 · matrix_words — as Legend)
   return (
     <div className="panel">
-      <span className="panel-title">셀 표시</span>
+      <span className="panel-title">{w('baro.mxleg.cells', {}, '셀 표시')}</span>
       <div className="mx-celllegend">
         <svg viewBox="0 0 26 20" aria-hidden="true"><rect width="26" height="20" rx="3" fill="#F2A65A" /><path d="M0 3 Q0 0 3 0 L11 0 L0 11 Z" fill="#5B6470" /></svg>
-        <span>재시작 있었던 bar — 좌상단 삼각형. 셀 색은 완주분, 중단분(NG)은 툴팁 목록{ngOwn ? '' : ' · [누적 층수] 보기에서는 별도 회색 셀'}</span>
+        <span>{ngOwn ? w('baro.mxleg.restart', {}, '재시작 있었던 bar — 좌상단 삼각형. 셀 색은 완주분, 중단분(NG)은 툴팁 목록') : w('baro.mxleg.restartCum', {}, '재시작 있었던 bar — 좌상단 삼각형. 셀 색은 완주분, 중단분(NG)은 툴팁 목록 · [누적 층수] 보기에서는 별도 회색 셀')}</span>
         <svg viewBox="0 0 26 20" aria-hidden="true"><rect width="26" height="20" rx="3" fill="rgba(156,163,175,0.35)" /><text x="13" y="13" fontSize="8" textAnchor="middle" fill="#5B6470">NG</text></svg>
-        <span>NG 세그먼트 — {ngOwn ? '자기 층수 폭의 반투명 회색 셀 (웹 소비로 계산 중, 설정 count_ng_layers_as_consumed)' : '[누적 층수] 보기에서만 칸을 차지'}</span>
+        <span>{ngOwn ? w('baro.mxleg.ngOwn', {}, 'NG 세그먼트 — 자기 층수 폭의 반투명 회색 셀 (웹 소비로 계산 중, 설정 count_ng_layers_as_consumed)') : w('baro.mxleg.ngCum', {}, 'NG 세그먼트 — [누적 층수] 보기에서만 칸을 차지')}</span>
         <svg viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="1" width="24" height="18" rx="3" fill="#F2A65A" stroke="#1C1F24" strokeDasharray="3 2" /></svg>
-        <span>층수 불일치 — 점선 테두리 (툴팁에 N/기준층)</span>
+        <span>{w('baro.mxleg.layers', {}, '층수 불일치 — 점선 테두리 (툴팁에 N/기준층)')}</span>
         <svg viewBox="0 0 26 20" aria-hidden="true"><rect width="26" height="20" rx="3" fill="#F2A65A" /><text x="20" y="9" fontSize="9" textAnchor="middle" fill="#1C1F24" fontWeight="700">?</text></svg>
-        <span>epoch 불확실 — 우상단 ? · 보라 점선 = 행 사이 epoch 변경</span>
+        <span>{w('baro.mxleg.epoch', {}, 'epoch 불확실 — 우상단 ? · 보라 점선 = 행 사이 epoch 변경')}</span>
         <svg viewBox="0 0 26 20" aria-hidden="true"><rect width="26" height="20" rx="3" fill="#F2A65A" opacity="0.45" /></svg>
-        <span>흐린 셀 — 약한 신호 / 유의하지 않음 (토글)</span>
+        <span>{w('baro.mxleg.weak', {}, '흐린 셀 — 약한 신호 / 유의하지 않음 (토글)')}</span>
       </div>
     </div>
   );

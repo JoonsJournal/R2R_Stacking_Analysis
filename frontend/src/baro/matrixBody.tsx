@@ -203,14 +203,17 @@ const BAND_SHORT = 30, BAND_ROW_SHORT = 10; // (more than 30 rolls open: rows of
 type LegendData = { m: RollMatrix; scale: ReturnType<typeof scaleFor> | null; lim: ReturnType<typeof limitsFor> | null };
 const legends = new Map<string, LegendData>(), heardL = new Map<string, Set<() => void>>();
 const publishLegend = (win: string, d: LegendData) => { legends.set(win, d); heardL.get(win)?.forEach((f) => f()); };
+/** 밤 12/3 가름 · matrix_words: the legends in '결과' are outside the window's host — a host with the terms' words only, so
+ *  rc8's legends speak the terms here (the old frame keeps its own words). */
+const WORDS_ONLY: WinHost = { w: (key, slots) => t(key, slots) };
 export function MatrixLegendPart(p: BodyProps) {
   const d = useSyncExternalStore((f) => { if (!heardL.has(p.win)) heardL.set(p.win, new Set()); heardL.get(p.win)!.add(f); return () => { heardL.get(p.win)?.delete(f); }; }, () => legends.get(p.win) ?? null);
   if (!d) return null;
   return (
-    <div className="baro-old" data-testid="matrix-legend-part" style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <WinHostContext.Provider value={WORDS_ONLY}><div className="baro-old" data-testid="matrix-legend-part" style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Legend m={d.m} scale={d.scale} lim={d.lim} />
       <CellLegend m={d.m} />
-    </div>
+    </div></WinHostContext.Provider>
   );
 }
 

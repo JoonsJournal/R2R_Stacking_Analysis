@@ -16,14 +16,15 @@ function useGradeColor() {
 
 export function GradeLegend({ compact = false }: { compact?: boolean }) {
   const gc = useGradeColor();
+  const w = useWinWords(); // (밤 12/3 가름 · matrix_words: in a 2판 window the terms' words — the old frame's as they were)
   return (
-    <span className="grade-legend row small" data-testid="grade-legend" aria-label="등급 범례">
+    <span className="grade-legend row small" data-testid="grade-legend" aria-label={w('baro.mxleg.grades', {}, '등급 범례')}>
       {GRADES.map((g) => (
-        <span key={g} className="row" style={{ gap: 3 }} title={g === 'E' ? E_LEGEND : `${g} 등급`}>
+        <span key={g} className="row" style={{ gap: 3 }} title={g === 'E' ? w('baro.mxleg.e', {}, E_LEGEND) : w('baro.mxleg.grade', { g }, `${g} 등급`)}>
           <i className="sw" style={{ background: gc(g) }} />{g}
         </span>
       ))}
-      <span className="row" style={{ gap: 3 }} title="등급 값 없음(1~20층 없음 등)"><i className="sw" style={{ background: gc('none') }} />{compact ? '없음' : '값 없음'}</span>
+      <span className="row" style={{ gap: 3 }} title={w('baro.mxleg.noneTip', {}, '등급 값 없음(1~20층 없음 등)')}><i className="sw" style={{ background: gc('none') }} />{compact ? w('baro.mxleg.noneShort', {}, '없음') : w('baro.mxleg.none', {}, '값 없음')}</span>
     </span>
   );
 }
