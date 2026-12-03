@@ -11,6 +11,9 @@ import threading
 from pathlib import Path
 
 DIR = "partsbase"
+# U-176 · 검토 S7-87b §3-2 — the one switch (repOn): off → nothing is made or written (no L1-end step · make refused);
+# the reads answer what is kept (none). On in the rc6 branch; merged into rc5 off until its four steps are accepted.
+ON = True
 _lock = threading.Lock()
 _ver = {"n": 0}
 _cache: dict[str, tuple[float, dict]] = {}

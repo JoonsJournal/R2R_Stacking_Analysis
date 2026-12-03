@@ -1538,6 +1538,8 @@ def _base_material(eq: str, model: str) -> tuple[list[dict], list[str], list[str
 def _base_make(eq: str, model: str) -> bool:
     """The base of one equipment × model from its kept roll files — made again only when their stamp moved. True: written."""
     from . import partsbase
+    if not partsbase.ON:  # (repOn off — S7-87b §3-2)
+        return False
     from .eqview import base as bs
     from .eqview import job
     from .rolltrend.settings import settings as rt_settings
@@ -1570,8 +1572,9 @@ def _base_refresh() -> None:
 
 
 def _hook_base() -> None:
+    from . import partsbase
     from .eqview import job as l1job
-    l1job.ON_END = _base_refresh
+    l1job.ON_END = _base_refresh if partsbase.ON else None  # (repOn off: the bases are never made at the L1 end — S7-87b §3-2)
 
 
 _hook_base()
@@ -1613,8 +1616,10 @@ def eqview_base_rep(frm: str | None = Query(None, alias="from"), to: str | None 
 def eqview_base_make(eps: str = "", waiter: str | None = None):
     """rc6 parts.make (걸음 0 §3 ②): the chosen equipment × models — their rolls without a kept file made (the roll trend's own
     step · stoppable) → their bases. A job (progress · stop)."""
-    from . import compjobs
+    from . import compjobs, partsbase
     from .rolltrend import heavy
+    if not partsbase.ON:  # (repOn off: nothing made · nothing written in the data set's folder — S7-87b §3-2)
+        raise HTTPException(409, "성분 바탕이 꺼져 있음")
     groups = [tuple(x.split("|", 1)) for x in eps.split(",") if "|" in x]
     if not groups:
         raise HTTPException(422, "eps= is required (eq|model, …)")

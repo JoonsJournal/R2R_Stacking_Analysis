@@ -65,3 +65,25 @@ def test_refresh_at_the_l1_end(kept):
     tmp, _d = kept
     main._base_refresh()
     assert partsbase.read(tmp, "EQ1", "M1") is not None and partsbase.read(tmp, "EQ2", "M9") is None
+
+
+def test_off_writes_nothing(kept, monkeypatch):
+    """S7-87b §3-2: repOn off — the L1 end does not make bases · make is refused · nothing in <data set>/partsbase/."""
+    from fastapi import HTTPException
+    tmp, _d = kept
+    monkeypatch.setattr(partsbase, "ON", False)
+    main._hook_base()
+    assert job.ON_END is None
+    assert main._base_make("EQ1", "M1") is False
+    try:
+        main.eqview_base_make("EQ1|M1")
+    except HTTPException as e:
+        assert e.status_code == 409
+    else:
+        raise AssertionError("make was not refused")
+    assert not (tmp / partsbase.DIR).exists()
+    assert main.eqview_base_rep(None, None)["groups"]["EQ1|M1"]["why"] == "missing"  # (the read answers what is kept — none)
+    monkeypatch.setattr(partsbase, "ON", True)
+    main._hook_base()
+    assert job.ON_END is not None
+
