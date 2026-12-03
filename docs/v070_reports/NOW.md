@@ -1,3 +1,9 @@
+**13:53 — rc5 #6 표 8 · 9 (패치에 더함 · 문서만)**
+- **표 8 'FP 모두의 카메라 강조' → 하지 않음(권고로 진행 · U-137 ③)**: rc8 FpAll 에 강조가 없음 — 카메라 제목 누름 = 그 카메라의 FP 창(`views/bar/FpAll.tsx` onTitle → openFp · 2판은 fpchart 창 — 대조 72 줄 '옮김'). 3D 의 굵은 카메라(`focusCam`)는 요인 폭포에서만(`CausePanel.tsx:86`). 새 기능을 지어내지 않음 — 표의 줄을 고침. 원하시면 rc6 의 표로.
+- **표 9 모름 11 정리 끝**: 아홉 줄 코드로 가림 — 빠짐 6(PointerChip · hint-3d · SaveViewDefault(데이터 세트 기본값 저장) · 롤 reset-view · fprun-range-row · 조작 안내 넷) · 옮김 3(ViewHead → 상세 창 '대상' · fp-pin → 틀의 '이 창 고정' · rolls-not-here → 카드 '(기간 밖)' · 창 나눔; sel-out-of-set 은 U-153 으로 일부러 뺌) · 설비 · 원인의 둘은 12/1 에 이미 됨. 요약 표 숫자 고침(모름 0). 새 빠짐 여섯은 rc6 의 표로 — 그중 [?] 지도 `map` 다섯 줄(3D · 롤 경향 · 롤 사슬 · Datum · 층 히트맵)은 작음.
+- rc5 #6 표: 1 ~ 4 커밋 · 5 ~ 7 패치(아직 안 봄) · 8 하지 않음 · 9 끝. 패치 지금 +131 −29.
+- 다음: rc5 백엔드 전체 시험이 지나면 merge `b8609ff9` push · 그다음 rc5 의 남은 것(NOW 의 rc5 목록) · 12/4 20:50 손 실험 준비.
+
 **13:49 — 검토 S7-84b 고침(rc4 가지) · 표 7 패치에 더함 · 점검 요청**
 - **S7-84b §1 결함 고침** rc4 가지 `4da3146f`(push) → rc5 로 merge `b8609ff9`(rc5 백엔드 전체 시험 중 — 지나면 push):
   - 까닭 확인: 고치기 전 코드에서 새 시험이 **현장과 같은 줄**을 찍음 — `L1 cam_step failed on 7 rolls: ValueError … inhomogeneous`.
