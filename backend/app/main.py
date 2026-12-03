@@ -1292,6 +1292,14 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
     res = _cause(eq, rl, ex)
+    try:  # (U-175 · 검토 S7-85c §4: the cause ledger's entry — the maps' chip; a failure here never fails the answer)
+        from . import causeledger
+        from .eqview import job as l1job
+        prods = [r.get("model") for r in res.get("rolls") or [] if r.get("model")]
+        used = [r for r in rl if r not in set(res.get("unread") or [])]
+        causeledger.write(l1job.ds_path(), l1job.stamp(), eq, causeledger.summary(res, str(prods[0]) if prods else "", used, bool(ex)))
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("r2r.cause").warning("원인 장부에 쓰지 못함(%s) — %s", eq, f"{type(e).__name__}: {e}"[:200])
     return _json_response({"equip_id": eq, **res}, head)
 
 
@@ -1492,12 +1500,19 @@ def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: st
     sp = lambda x: [v for v in x.split(",") if v]  # noqa: E731
     st, p = job.stamp(), job.ds_path()
 
+    from . import causeledger
+
     def make():
         rows = phenom.read(p, st) if p is not None else pd.DataFrame()
         s = job.status()
-        return api.answer(job.rolls(), rows, kind, ph, sp(eqs), sp(models), frm, to, st, digest(), s["state"], piece)
+        out = api.answer(job.rolls(), rows, kind, ph, sp(eqs), sp(models), frm, to, st, digest(), s["state"], piece)
+        if isinstance(out, dict) and isinstance(out.get("map"), dict):  # (U-175: the cause ledger's verdicts of the rows' equipment)
+            led = causeledger.read(p, st)
+            ids = {str(r.get("id")) for r in out["map"].get("rows") or []}
+            out["cause"] = {eq_: e for eq_, e in led.items() if eq_ in ids}
+        return out
     try:
-        return store.memo(("eqview.map", kind, ph, eqs, models, frm, to, piece, st, job.moved(), store.key), make)
+        return store.memo(("eqview.map", kind, ph, eqs, models, frm, to, piece, st, job.moved(), causeledger.version(), store.key), make)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
 
@@ -2657,7 +2672,8 @@ def _set_stamps() -> dict[str, str]:
     d = digest()
     from .eqview import job as l1job
     from . import compare as _cmp
-    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}",  # (7단계 차례 1: L1 rows came — the maps ask again)
+    from . import causeledger
+    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}|{causeledger.version()}",  # (U-175: a new verdict — the maps ask again)  # (7단계 차례 1: L1 rows came — the maps ask again)
             "eqview.quality": "|".join(str(v) for v in _cmp.levels().values())}  # (걸음 4: rc8's two sample levels — the screen's overrides)
 
 

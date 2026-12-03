@@ -12,6 +12,7 @@ import { compareOnce } from './eqrankBody';
 import { useAsync } from '../hooks';
 import { DetailRows } from '../core/frame';
 import { t } from '../core/terms';
+import { type CauseMark, useCauseMarks } from './eqview/causeMarks';
 import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
 import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
@@ -25,7 +26,7 @@ import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 
-type Answer = { map: GridData; l1?: { done: number; total: number } };
+type Answer = { map: GridData; l1?: { done: number; total: number }; cause?: Record<string, CauseMark> }; // (U-175: the cause ledger's verdicts — map B)
 const pct = (v: number | undefined | null) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
 const num = (v: number | undefined | null) => (v == null ? '–' : v.toFixed(2));
 
@@ -60,13 +61,14 @@ export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): s
 }
 
 export function makeGridBody(initial: string) {
-  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open, view: wv }: BodyProps) {
+  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open, view: wv, pick }: BodyProps) {
     const root = resolved.units[0]?.ref.root ?? '';
     const colour = useMemo(() => colourOf(opt, initial), [opt]);
     const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, resolved.key, fence, { kind: 'B', ph: colour.ph })
       : qualityQuestion(root, resolved.key, fence, colour.metric)), [root, resolved.key, fence, colour]);
     const r = useResult(win, q, 'grid');
     const ans = (r.cell?.data ?? null) as Answer | null;
+    const marks = useCauseMarks(colour.k === 'ph' ? ans?.cause : null, root, pick, open, colour.k === 'ph' ? colour.ph : undefined); // (U-175 · map B: the phenomenon shown)
     // (걸음 5: map B's split — the same question's other piece; the quality colour has none)
     const rs = useResult(`${win}:split`, colour.k === 'ph' ? q : null, 'split');
     const split = colour.k === 'ph' ? ((rs.cell?.data as { split?: Split } | null)?.split ?? null) : null;
@@ -136,7 +138,7 @@ export function makeGridBody(initial: string) {
           <div className="small" data-testid="split-to-rank" style={{ padding: '2px 0' }}>
             <button type="button" className="core-link small" data-cmd="open.eqrank" onClick={() => open('eqrank')}>{t('baro.split.toRank')}</button></div>)}
         <div style={{ flex: 1, minHeight: 0 }}>
-          {data && <EqGrid data={data} view={view} label={name} fitNonce={fit} onCell={(w, h) => setCell((c) => (c && c[0] === w && c[1] === h ? c : [w, h]))} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand}
+          {data && <EqGrid data={data} view={view} label={name} fitNonce={fit} onCell={(w, h) => setCell((c) => (c && c[0] === w && c[1] === h ? c : [w, h]))} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand} verdict={marks.verdict} rings={marks.rings}
             tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
         </div>
         {cellAt && data && colour.k === 'ph' && <CellCard root={root} target={resolved.key} fence={fence} win={win} eq={cellAt.row} ph={colour.ph} model={cellAt.col}

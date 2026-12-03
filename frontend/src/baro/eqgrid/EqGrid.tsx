@@ -18,7 +18,7 @@ export type GridMenu = { place: 'cell' | 'row' | 'col' | 'region' | 'empty'; row
 export type GridMods = { ctrl: boolean; shift: boolean };
 /** A word in a band: its text and how strongly it is said. */
 export type Mark = { text: string; tone: 'strong' | 'mid' | 'muted' };
-const CB_H = 18, BAND_CHIP = 16;
+const CB_H = 18, BAND_CHIP = 16, VERD_W = 168; // (U-175: the cause verdict's column — a chip a row)
 
 type Props = {
   data: GridData; view: View;
@@ -39,13 +39,18 @@ type Props = {
   band?: { title: string; of?: (l: Line) => number | null; label?: (l: Line) => Mark | null; tip?: (l: Line) => string[] };
   /** A strip under the cells (걸음 5): one mark per column (the split's column words) and its tooltip. */
   colBand?: { label: (l: Line) => Mark | null; tip?: (l: Line) => string[] };
+  /** U-175 (검토 S7-85c §4): the cause analysis's latest verdict a row — a chip at the rows' right (its side's sign + short
+   *  words — not by colour alone) · its tooltip · pressed: onPress (the cause window on its rolls). */
+  verdict?: { title: string; of: (l: Line) => { icon: string; text: string } | null; tip?: (l: Line) => string[]; onPress?: (l: Line) => void };
+  /** U-175: the cells the verdict's phenomena point at (cellKey) — a small ring in the cell's corner. */
+  rings?: Set<string>;
   /** The scale (걸음 4-2): lo ~ hi of the values; `flip` when higher is better (the bad side stays red — U-155). None: 0 ~ the largest share. */
   scale?: { lo: number; hi: number; flip?: boolean };
 };
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, colBand, scale, fitNonce = 0, onCell }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, colBand, scale, fitNonce = 0, onCell, verdict, rings }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
   const sc = useMemo(() => scale ?? { lo: 0, hi: scaleTop(data, rows, cols), flip: false }, [scale, data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
@@ -59,12 +64,12 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
     return () => ro.disconnect();
   }, []);
   const [z, setZ] = useState(1);
-  const bw = band ? BAND_W : 0;
-  const k = cellPx(size.w, size.h, rows.length, cols.length, z, bw), { kx, ky } = k;
+  const bw = band ? BAND_W : 0, vw = verdict ? VERD_W : 0;
+  const k = cellPx(size.w, size.h, rows.length, cols.length, z, bw + vw), { kx, ky } = k;
   useEffect(() => { if (fitNonce) { setZ(1); body.current?.scrollTo(0, 0); } }, [fitNonce]);
   const onCellR = useRef(onCell); onCellR.current = onCell;
   useEffect(() => { onCellR.current?.(Math.round(kx), Math.round(ky)); }, [kx, ky]);
-  const W = cols.length * kx, H = rows.length * ky, WC = W + bw, HC = H + (colBand ? CB_H : 0); // (WC × HC: the body canvas — the cells, the row band, the column strip)
+  const W = cols.length * kx, H = rows.length * ky, WC = W + bw + vw, HC = H + (colBand ? CB_H : 0); // (WC × HC: the body canvas — the cells, the row band, the column strip)
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const [cursor, setCursor] = useState<At | null>(null);
   const [reg, setReg] = useState<Region | null>(null);
@@ -100,6 +105,10 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
         if (lk.dashed && small >= 6) { g.save(); g.setLineDash([2, 2]); g.strokeStyle = soft; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); g.restore(); }
         if (lk.label && small >= 14) { g.fillStyle = lk.hatch ? text : labelOn(lk.fill, text); g.fillText(lk.label, x + w / 2, y + h / 2); }
         if (pc.has(cellKey(r.id, c.id))) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+        if (rings?.has(cellKey(r.id, c.id)) && small >= 6) { // (U-175: the verdict points here — a ring on a white halo, seen on any fill)
+          const rr = Math.max(2, Math.min(4, small / 4)), cx = x + w - rr - 2, cy = y + rr + 2;
+          g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = text; g.stroke();
+        }
       }));
       rows.forEach((r, i) => { if (pr.has(r.id)) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(1, i * ky + 1, W - 2, Math.max(1, ky - 2)); } });
       cols.forEach((c, j) => { if (pk.has(c.id)) { g.strokeStyle = PICK; g.lineWidth = 2; g.strokeRect(j * kx + 1, 1, Math.max(1, kx - 2), H - 2); } });
@@ -125,6 +134,14 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
           g.fillStyle = seq(floor() + (1 - floor()) * Math.max(0, Math.min(1, v)), 0, 1); g.fillRect(x0, i * ky + (ky > 6 ? 1 : 0), Math.max(1, len * v), ky - (ky > 6 ? 2 : 0));
           if (ky >= 10) { g.fillStyle = text; g.fillText(`${Math.round(v * 100)} %`, x0 + len + 4, i * ky + ky / 2); } });
       }
+      if (verdict) { // (U-175: the chip — sign + words, cut to the column)
+        const x0 = W + bw + 6, room = vw - 10;
+        g.textAlign = 'left'; g.font = `${Math.min(11, Math.max(8, ky - 2))}px system-ui`;
+        rows.forEach((r, i) => { const v = verdict.of(r); if (!v) return;
+          let s = `${v.icon} ${v.text}`;
+          while (s.length > 2 && g.measureText(s).width > room) s = `${s.slice(0, -2)}…`;
+          g.fillStyle = text; g.fillText(s, x0, i * ky + ky / 2); });
+      }
     }
     const t = prep(top.current, WC, HEAD_H);
     if (t) {
@@ -136,6 +153,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
         t.save(); t.translate(j * kx + kx / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.label ?? c.id, 0, 0); t.restore();
       });
       if (band) { t.fillStyle = ink('#5B6470'); t.textBaseline = 'bottom'; t.fillText(band.title, W + 8, HEAD_H - 4); }
+      if (verdict) { t.fillStyle = ink('#5B6470'); t.textBaseline = 'bottom'; t.fillText(verdict.title, W + bw + 6, HEAD_H - 4); }
     }
     const l = prep(left.current, NAME_W, H);
     if (l) {
@@ -147,7 +165,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       });
     }
     setReady((x) => x + 1);
-  }, [data, rows, cols, sc, kx, ky, W, WC, H, HC, pc, pr, pk, reg, cursor, band, colBand]);
+  }, [data, rows, cols, sc, kx, ky, W, WC, H, HC, pc, pr, pk, reg, cursor, band, colBand, verdict, rings, bw, vw]);
 
   const zoomTo = (nz: number, ax = (size.w - NAME_W) / 2, ay = (size.h - HEAD_H) / 2) => { // (the point under (ax, ay) stays)
     const el = body.current, z2 = Math.max(1, Math.min(MAX_Z, nz)), k2 = cellPx(size.w, size.h, rows.length, cols.length, z2);
@@ -182,6 +200,12 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
     else onMenu({ place: 'empty', rows: [], cols: [] }, x, y);
   };
   const drag = useRef<{ from: At; x: number; y: number; moved: boolean } | null>(null);
+  /** U-175: the row whose verdict chip is under (x, y) — the column right of the band. */
+  const verdictAt = (e: { clientX: number; clientY: number }): Line | null => {
+    if (!verdict) return null;
+    const rr = cv.current?.getBoundingClientRect(), x = e.clientX - (rr?.left ?? 0), i = Math.floor((e.clientY - (rr?.top ?? 0)) / ky);
+    return x >= W + bw && x < W + bw + vw && rows[i] && verdict.of(rows[i]) ? rows[i] : null;
+  };
   const shown = WC > size.w - NAME_W || HC > size.h - HEAD_H;
   const lineAt = (e: React.MouseEvent<HTMLCanvasElement>, axis: 'row' | 'col') => {
     const rr = e.currentTarget.getBoundingClientRect(), v = axis === 'row' ? e.clientY - rr.top : e.clientX - rr.left;
@@ -235,11 +259,12 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
           data-states={JSON.stringify(n)} data-first-row={rows[0]?.id ?? ''} data-first-col={cols[0]?.id ?? ''}
           data-picked={(picked?.cells?.length ?? 0) + (picked?.rows?.length ?? 0) + (picked?.cols?.length ?? 0)}
           data-region={reg ? `${reg.i1 - reg.i0 + 1}x${reg.j1 - reg.j0 + 1}` : ''} data-cursor={cursor ? `${cursor.i},${cursor.j}` : ''}
-          data-ready={ready > 0 ? '1' : '0'} style={{ display: 'block', touchAction: 'none' }}
+          data-ready={ready > 0 ? '1' : '0'} data-verdicts={verdict ? rows.filter((r) => verdict.of(r)).length : undefined} data-rings={rings?.size}
+          style={{ display: 'block', touchAction: 'none' }}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             const a = at(e);
-            if (!a) return;
+            if (!a) { const vr = verdictAt(e); if (vr) verdict?.onPress?.(vr); return; } // (U-175: the chip pressed → the cause window)
             drag.current = { from: a, x: e.clientX, y: e.clientY, moved: false };
             e.currentTarget.setPointerCapture(e.pointerId);
           }}
@@ -251,6 +276,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
             }
             if (!a && colBand?.tip && tip) { const rr = cv.current?.getBoundingClientRect(), y = e.clientY - (rr?.top ?? 0), j = Math.floor((e.clientX - (rr?.left ?? 0)) / kx);
               if (y >= H && cols[j]) { tip(colBand.tip(cols[j]), e.clientX, e.clientY); return; } }
+            if (!a && verdict?.tip && tip) { const vr = verdictAt(e); if (vr) { tip(verdict.tip(vr), e.clientX, e.clientY); return; } }
             if (!a && band?.tip && tip) { const rr = cv.current?.getBoundingClientRect(), x = e.clientX - (rr?.left ?? 0), i = Math.floor((e.clientY - (rr?.top ?? 0)) / ky);
               if (x >= W && rows[i]) { tip(band.tip(rows[i]), e.clientX, e.clientY); return; } }
             if (!a || !tip) { tip?.(null, 0, 0); return; }

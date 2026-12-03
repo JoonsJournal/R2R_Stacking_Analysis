@@ -17,12 +17,14 @@ import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion } from './eqview/question';
 import { CellCard } from './eqview/CellCard';
 import { PH7, viewOf } from './eqmapOptions';
+import { type CauseMark, useCauseMarks } from './eqview/causeMarks';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 
 /** The phenomena (the columns — the server's order): their short head and their full name. */
 export const PHENOMENA = ['settle', 'radius', 'sway', 'cam_noise', 'jig', 'cam_flip', 'cam_step', 'other'];
-type Answer = { map: GridData; l1: { done: number; total: number; state: string; capped?: boolean } };
+type Answer = { map: GridData; l1: { done: number; total: number; state: string; capped?: boolean }; cause?: Record<string, CauseMark> }; // (U-175: the cause ledger's verdicts)
+
 
 const pct = (v: number | undefined) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
 
@@ -36,7 +38,7 @@ export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
-export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open, lead, view: wv }: BodyProps) {
+export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open, lead, view: wv, pick }: BodyProps) {
   const root = resolved.units[0]?.ref.root ?? '';
   const q = useMemo<Question | null>(() => (root ? mapQuestion(root, resolved.key, fence, { kind: 'A' }) : null), [root, resolved.key, fence]);
   const r = useResult(win, q, 'grid');
@@ -53,6 +55,8 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   const whole = resolved.units.length > 0 && resolved.units.every((u) => u.from.some((f) => f.kind === 'dataset')) ? t('baro.eqmap.line.whole', { n: resolved.units.length }) : null;
   useEffect(() => { report?.({ line: [whole, own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [whole, own, p]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
+  // U-175: the cause ledger's verdict a row (a chip) · its phenomena's cells (a ring) · pressed → the cause window on its rolls
+  const { verdict: verdictCol, rings } = useCauseMarks(ans?.cause, root, pick, open);
   // (걸음 4-3 · 설계 §8: a cell entered → 현상 지도 B of that phenomenon for the same target — one step at a time: A → B → the matrix)
   const enterB = (ph: string) => { if (!PH7.includes(ph) || !open) return; setOpt('colour', ph); setTimeout(() => open('eqmapb'), 0); };
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
@@ -84,6 +88,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
         {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
+          verdict={verdictCol} rings={rings}
           onDouble={(h) => { if (h.kind === 'cell') enterB(h.col); else if (h.kind === 'row') look(eqRef(h.row)); }} onEnter={(h) => { if (h.kind === 'cell') enterB(h.col); }} />}
       </div>
       {cellAt && data && PH7.includes(cellAt.col) && <CellCard root={root} target={resolved.key} fence={fence} win={win} eq={cellAt.row} ph={cellAt.col}
