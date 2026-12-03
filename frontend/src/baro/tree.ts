@@ -101,6 +101,8 @@ export class BaroTree implements TreeView {
   get version(): number { return this.stamp; }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private tell() { this.stamp++; for (const f of this.listeners) f(); }
+  /** rc6 걸음 2: an answer the windows read came (the representative bars — baro/rep) — the windows read again. */
+  poke() { this.tell(); }
 
   static key = (r: TargetRef) => `${r.root}/${r.kind}:${r.id}`;
   rootRef = (root: string): TargetRef => ({ root, kind: 'dataset', id: root });

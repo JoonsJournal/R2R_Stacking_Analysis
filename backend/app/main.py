@@ -1517,6 +1517,134 @@ def eqview_map(kind: str = "A", ph: str | None = None, eqs: str = "", models: st
         raise HTTPException(422, str(e)) from None
 
 
+def _base_material(eq: str, model: str) -> tuple[list[dict], list[str], list[str], int]:
+    """rc6 성분 바탕: one equipment × model's kept roll files — read only (never made here · no layer read: 시험 ④).
+    → (kept rolls in time order, their heavy keys, the rolls without a kept file, all its rolls)."""
+    from .eqview import job
+    from .rolltrend import heavy
+    rt = job.rolls()
+    mine = rt[(rt["eq"].astype(str) == eq) & (rt["product"].astype(str) == model)] if len(rt) else rt
+    hs, keys, missing = [], [], []
+    for r in mine.itertuples():
+        h = heavy._read(heavy._path(eq, model, str(r.roll)))
+        if h is None:
+            missing.append(str(r.roll))
+            continue
+        hs.append(h)
+        keys.append(heavy.key(eq, model, str(r.roll)))
+    return hs, keys, missing, len(mine)
+
+
+def _base_make(eq: str, model: str) -> bool:
+    """The base of one equipment × model from its kept roll files — made again only when their stamp moved. True: written."""
+    from . import partsbase
+    if not partsbase.ON:  # (repOn off — S7-87b §3-2)
+        return False
+    from .eqview import base as bs
+    from .eqview import job
+    from .rolltrend.settings import settings as rt_settings
+    hs, keys, _missing, total = _base_material(eq, model)
+    if not hs:
+        return False
+    st = partsbase.stamp_of(keys, bs.BASE_VERSION)
+    p = job.ds_path()
+    old = partsbase.read(p, eq, model)
+    if old and old.get("stamp") == st:
+        return False
+    b = bs.build([bs.reduce(h) for h in hs], float(rt_settings().get("gap_minutes", 30)))
+    ms = [float(h["ms"]) for h in hs if isinstance(h.get("ms"), (int, float))]
+    b["ms_med"] = float(np.median(ms)) if ms else None  # (a roll file's making time — the 'missing' answer's '약 m초')
+    return partsbase.write(p, eq, model, st, b, len(hs), total)
+
+
+def _base_refresh() -> None:
+    """At the L1 job's end (걸음 0 §3 ①): the bases whose kept files moved — read only · its time said in one log line."""
+    from .eqview import job
+    t0 = time.time()
+    n = 0
+    rt = job.rolls()
+    for (eq, model), _g in (rt.groupby(["eq", "product"], sort=False) if len(rt) else []):
+        try:
+            n += bool(_base_make(str(eq), str(model)))
+        except Exception as e:  # noqa: BLE001 — one group failing never stops the rest
+            logging.getLogger("r2r.eqview").warning("성분 바탕: %s · %s 를 셈하지 못함 — %s", eq, model, f"{type(e).__name__}: {e}"[:200])
+    logging.getLogger("r2r.eqview").info("성분 바탕: 묶음 %d 개를 새로 셈 · %.1f 초", n, time.time() - t0)
+
+
+def _hook_base() -> None:
+    from . import partsbase
+    from .eqview import job as l1job
+    l1job.ON_END = _base_refresh if partsbase.ON else None  # (repOn off: the bases are never made at the L1 end — S7-87b §3-2)
+
+
+_hook_base()
+
+
+@data.get("/eqview/base/rep")
+def eqview_base_rep(frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """rc6 parts.rep (걸음 0 §3): per equipment × model its representative bar · most different bar · ★ · ◆/◇ roll · per roll
+    its own — picked from the kept bases (no reckoning · GET never makes one: none → 'missing' with the rolls and about
+    how long). from · to: the explorer's period — the candidates only (the common shape is the data set's whole)."""
+    from . import partsbase
+    from .eqview import base as bs
+    from .eqview import job
+
+    def make():
+        p, rt = job.ds_path(), job.rolls()
+        out: dict = {}
+        groups = list(rt.groupby(["eq", "product"], sort=False)) if len(rt) else []
+        recs = {(str(eq), str(model)): partsbase.read(p, str(eq), str(model)) for (eq, model), _g in groups}
+        ms = [r["base"].get("ms_med") for r in recs.values() if r and r.get("base", {}).get("ms_med")]
+        per = float(np.median(ms)) / 1000 if ms else None
+        for (eq, model), g in groups:
+            k = f"{eq}|{model}"
+            rec = recs[(str(eq), str(model))]
+            if rec is None:
+                out[k] = {"why": "missing", "n_rolls": len(g), "est_s": round(len(g) * per, 1) if per is not None else None}
+                continue
+            inside = None
+            if frm or to:
+                t0, t1 = g["t0"].astype(str), g["t1"].astype(str)
+                ok = (t1 >= (frm or "")) & ((t0 <= to) if to else True)
+                inside = set(g.loc[ok, "roll"].astype(str))
+            out[k] = {**bs.rep(rec.get("base"), inside), "used": rec.get("used"), "total": rec.get("total")}
+        return {"groups": out, "version": partsbase.version()}
+    return store.memo(("eqview.base.rep", frm, to, job.stamp(), partsbase.version(), store.key), make)
+
+
+@data.post("/eqview/base/make")
+def eqview_base_make(eps: str = "", waiter: str | None = None):
+    """rc6 parts.make (걸음 0 §3 ②): the chosen equipment × models — their rolls without a kept file made (the roll trend's own
+    step · stoppable) → their bases. A job (progress · stop)."""
+    from . import compjobs, partsbase
+    from .rolltrend import heavy
+    if not partsbase.ON:  # (repOn off: nothing made · nothing written in the data set's folder — S7-87b §3-2)
+        raise HTTPException(409, "성분 바탕이 꺼져 있음")
+    groups = [tuple(x.split("|", 1)) for x in eps.split(",") if "|" in x]
+    if not groups:
+        raise HTTPException(422, "eps= is required (eq|model, …)")
+
+    def work(job) -> None:
+        todo = [(eq, model, r) for eq, model in groups for r in _base_material(eq, model)[2]]
+        job.enter("heavy", max(1, len(todo)))
+        for i, (eq, model, r) in enumerate(todo):
+            job.check()
+            job.note = r
+            heavy.features(eq, model, r)
+            job.step(i + 1, r)
+        job.enter("base", len(groups))
+        for i, (eq, model) in enumerate(groups):
+            job.check()
+            _base_make(eq, model)
+            job.step(i + 1, f"{eq} · {model}")
+    key = f"basemake|{store.key}|{eps}"
+    job = compjobs.start("basemake", key, [("heavy", "롤마다 큰 계산"), ("base", "성분 바탕")], work, _job_ctx(), [0.9, 0.1],
+                         root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    if waiter:
+        compjobs.attach(job, waiter[:80])
+    return job.snapshot()
+
+
 @data.get("/eqview/cell")
 def eqview_cell(eq: str, ph: str, model: str | None = None, frm: str | None = Query(None, alias="from"), to: str | None = None):
     """7단계 차례 1 걸음 6: one map cell's rolls (the detail card) — read · seen · came out · size, newest first."""
