@@ -59,7 +59,10 @@ function AFlow({ g, width, height, expand, onExpand }: { g: AGraph; width: numbe
         {g.nodes.map((nd) => { const p = at.get(nd.id)!; const x = L0 + p.x, cy = p.y + p.h / 2, c = nd.part ? col[nd.part] : nd.kind === 'fam' ? ink : soft; return (
           <g key={nd.id} data-testid="sankey-a-node" data-id={nd.id} data-kind={nd.kind}>
             <rect x={x} y={p.y} width={10} height={p.h} fill={c} stroke={c} />
-            <text x={x + 14} y={cy + 4} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke">{nd.label}</text>
+            {/* (검토 S7-92 · 1366: a label longer than the room before the next column — its '— …' part left out, the whole in the tooltip) */}
+            {(() => { const next = L.nodes.filter((q) => q.col === (p as { col?: number }).col! + 1).reduce((m, q) => Math.min(m, q.x), Infinity);
+              const room = Number.isFinite(next) ? next - p.x - 18 : Infinity, short = nd.label.length * 7 > room ? nd.label.replace(/ — .*?(\d+ %)$/, ' $1') : nd.label;
+              return <text x={x + 14} y={cy + 4} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke" data-short={short !== nd.label ? 1 : undefined}>{short}<title>{nd.label}</title></text>; })()}
           </g>); })}
       </g>
     </svg>);
@@ -100,7 +103,7 @@ function CaseSankey({ f, level, n, picked, onPick, onTab, contrib }: { f: CauseF
       </div>
       {gA?.head && <div style={{ color: soft, marginBottom: 2 }} data-testid="sankey-a-head">{gA.head}{gA.why ? ` · ${gA.why}` : ''}</div>}
       {gA && !gA.head && gA.why && <div style={{ color: soft, marginBottom: 2 }} data-testid="sankey-a-head">{gA.why}</div>}
-      <div className="row" style={{ alignItems: 'flex-start', gap: 0 }}>
+      <div className="row" style={{ alignItems: 'flex-start', gap: 0, rowGap: 14 /* (검토 S7-92: B under A when narrow — a line between them) */ }}>
       {gA && <AFlow g={gA} width={wA} height={H} expand={expand} onExpand={host?.keep ? () => host.keep!.set('expandSmall', !expand) : undefined} />}
       {gA && <div data-testid="sankey-cut" style={{ width: CUT, alignSelf: 'stretch', borderLeft: `1px dashed ${soft}`, padding: '18px 6px 0', color: soft, fontSize: 11 }}>눈금 바뀜 — 여기부터 추정(이 유형 = 100)</div>}
       <svg width={L0 + L.nodes.reduce((m, x) => Math.max(m, x.x), 0) + 10 + R0} height={L.height + 24} role="img" aria-label="한 건의 기여 Sankey" data-testid="sankey-svg">

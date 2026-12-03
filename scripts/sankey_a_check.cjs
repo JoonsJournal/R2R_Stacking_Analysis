@@ -1,16 +1,17 @@
 // U-176 ① (검토 S7-87b §2 · S7-90): Sankey A · A′ on — in a release build (not 'unfinished'), the cause window's Sankey tab on
 // three equipments of the big data draws the A layer (where · what shape: drawn, or folded with [그래도 펼쳐 보기]) beside B, or
 // says why not (no family · an old answer) · no page error. The equipments: EQS=EQ001,EQ002 or the first three with 8+ rolls.
-// Usage: [EQS=…] [SMALL=EQ066:CM02] node scripts/sankey_a_check.cjs <base> [outDir — the first drawn one's picture, the explorer hidden]
+// Usage: [EQS=…] [SMALL=EQ066:CM02] [VIEW=1366x768] node scripts/sankey_a_check.cjs <base> [outDir — the first drawn one's picture, the explorer hidden]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3];
+const [VW, VH] = (process.env.VIEW || '1920x1065').split('x').map(Number), D = `d${VW}`; // (VIEW=1366x768 — the pictures named by width)
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+  const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage();
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   const seen = [];
   try {
@@ -39,11 +40,13 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       const a = p.getByTestId('sankey-a').first();
       const kind = (await a.count()) ? ((await a.evaluate((e) => e.tagName.toLowerCase())) === 'svg' ? 'drawn' : 'folded') : (await p.getByTestId('sankey-none').count()) ? 'no-family' : (await p.getByTestId('sankey-old').count()) ? 'old' : 'none';
       const bands = await p.getByTestId('sankey-a-band').count();
-      seen.push({ eq, a: kind, bands, expand: await p.getByTestId('sankey-a-expand').count() });
+      seen.push({ eq, a: kind, bands, expand: await p.getByTestId('sankey-a-expand').count(), short: await p.locator('[data-testid=sankey-a-node] text[data-short]').count(),
+        gap: await p.evaluate(() => { const a = document.querySelector('svg[data-testid=sankey-a]')?.getBoundingClientRect(), s = document.querySelector('[data-testid=sankey-svg]')?.getBoundingClientRect(); return a && s && s.top >= a.bottom ? Math.round(s.top - a.bottom) : null; }) });
       if (OUT && !pictured && kind === 'drawn') {
         await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(600);
         await p.locator('[data-testid=say-line]').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {}); // (the frame's line — '창을 닫았습니다' — goes by itself; not over the head)
-        await shot(p, { path: `${OUT}/U176_sankeyA_d1920.png` }); pictured = true;
+        if (VW < 1600) { await p.getByTestId('sankey-svg').first().scrollIntoViewIfNeeded(); await p.waitForTimeout(400); } // (1366: A's foot and B's head in the picture — the gap between them)
+        await shot(p, { path: `${OUT}/U176_sankeyA_${D}.png` }); pictured = true;
         await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(600);
       }
     }
@@ -62,7 +65,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       if (OUT && folded) {
         await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(600);
         await p.locator('[data-testid=say-line]').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {}); // (the frame's line — '창을 닫았습니다' — goes by itself; not over the head)
-        await shot(p, { path: `${OUT}/U176_sankeyA_small_d1920.png` });
+        await shot(p, { path: `${OUT}/U176_sankeyA_small_${D}.png` });
         await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(600);
       }
       if (btn) { await p.getByTestId('sankey-a-expand').first().click(); await p.waitForTimeout(1200); }
