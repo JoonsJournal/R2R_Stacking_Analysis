@@ -25,8 +25,10 @@ def _p(est: np.ndarray, draws: np.ndarray) -> np.ndarray:
     """Two-sided p of 'not 0': the estimate against the draws' spread (z = est / sd → the normal tail). Counting the draws
     instead floors p at 2 / (n + 1) — with 400 draws and 48 cells BH could then never go under 0.24 (found 11/29). Draws
     that never move say nothing (p = 1) — with them read as certain, 7.2 % of rows · columns were flagged with nothing planted."""
+    import warnings
     from scipy.stats import norm
-    with np.errstate(all="ignore"):
+    with np.errstate(all="ignore"), warnings.catch_warnings():  # (S7-84b §2: one draw — 'Degrees of freedom <= 0' is a warning, not an FP error)
+        warnings.simplefilter("ignore", RuntimeWarning)
         sd = np.nanstd(draws, axis=0, ddof=1)
         z = np.where(sd > 0, np.abs(est) / sd, 0.0)  # (draws that never move — e.g. a cell of all 0 — tell nothing: p = 1)
     return 2 * norm.sf(z)

@@ -88,6 +88,14 @@ def _bars(feat: dict) -> list[dict]:
     return [b for b in feat["bars"] if "f" in b and not b.get("skip")]
 
 
+def _usable_rolls(rolls: list[dict]) -> tuple[list[dict], list[int]]:
+    """The rolls with at least one bar to read, and their places in `rolls` (review S7-84b §1: a roll whose bars are all
+    left out — camera OFF · too few layers — gives _cam_step one NaN among its rows of eight → ValueError / IndexError, and
+    the whole equipment's 'start value jumps' was lost). Called before _cam_step; _cam_step itself is rc8's, unchanged."""
+    idx = [i for i, r in enumerate(rolls) if _bars(r["feat"])]
+    return [rolls[i] for i in idx], idx
+
+
 def _share(m: list[float]) -> dict:
     """5.7 the size's shares: common = the rolls' median, spread = 1.4826 × MAD; common share = common² ÷ (common² + spread²)."""
     v = np.asarray([x for x in m if x is not None and np.isfinite(x)], float)
@@ -469,7 +477,10 @@ def _noise_ratio(rs: list[dict]) -> np.ndarray | None:
         return None
     S = np.nanmedian(np.concatenate(sig), axis=0)
     per = np.array([np.nanmean([S[c], S[c + 4]]) for c in range(4)])
-    return per / np.nanmedian(per)
+    med = np.nanmedian(per)
+    if not np.isfinite(med) or med == 0:  # (review S7-84b §2: the cameras' jitter all empty or 0 — no ratio, not NaN ÷ 0)
+        return None
+    return per / med
 
 
 def _cam_noise(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
@@ -657,18 +668,25 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         for fn in (_settle, _radius, _sway, _cam_relation, _cam_noise, _cam_step, _jig):
+            # (review S7-84b §1: the start value's jump is read over the rolls that have bars — the others left out, said)
+            rs, idx = _usable_rolls(rolls) if fn is _cam_step else (rolls, list(range(len(rolls))))
             try:
-                f = fn(rolls, s, cfg)
+                f = fn(rs, s, cfg)
             except Exception:  # noqa: BLE001 — one tab's measurement failing never stops the others
                 f = None
             if f:
                 if f["key"] == "cam_step" and records:  # (the step's two rolls: a maintenance or camera record between their starts)
                     at = f["tests"]["step"]["at_roll"]
-                    t = [(_bars(r["feat"])[0].get("t0") or "") if _bars(r["feat"]) else "" for r in rolls]
+                    t = [(_bars(r["feat"])[0].get("t0") or "") if _bars(r["feat"]) else "" for r in rs]
                     if 0 < at < len(t) and t[at - 1] and t[at] and any(x.get("kind") in ("maintenance", "camera") and t[at - 1] <= str(x.get("at", "")) <= t[at] for x in records):
                         f["facts"]["record_at_step"] = True
+                if f["key"] == "cam_step" and len(rs) < len(rolls):  # (the place back on the given rolls · the ones left out)
+                    f["tests"]["step"]["at_roll"] = idx[f["tests"]["step"]["at_roll"]]
+                    f["tests"]["step"]["left_out"] = [r["roll"] for i, r in enumerate(rolls) if i not in idx]
                 cands = _score(f, level)
                 f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok, short_why))
+                if f["tests"].get("step", {}).get("left_out"):
+                    f["note"] = f"쓸 bar 가 없는 롤 {len(f['tests']['step']['left_out'])}개는 빼고 봄"
                 fams.append(f)
     flip = next((f for f in fams if f["key"] == "cam_flip"), None)
     if flip:  # (6.4 the camera first: one camera moving against the others makes the other phenomena of its axis — they wait)
