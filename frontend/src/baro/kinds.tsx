@@ -20,6 +20,7 @@ import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
+import { ROLL_DETAIL } from './rollDetailParts';
 import { ROLLCMP_OPTIONS, RollcmpBody, RollcmpPicked, RollcmpResult } from './rollcmpBody';
 import { ROLLSTATS_OPTIONS, RollstatsBody } from './rollstatsBody';
 import { ROLLOVERLAY_OPTIONS, RolloverlayBody, RolloverlayPicked, RolloverlayResult } from './rolloverlayBody';
@@ -95,7 +96,12 @@ const BAR_OFFER = { cmd: 'baro.go.bar', term: 'baro.pass.bars.short' };
 const BAR_TAKES: Takes = { unit: 'bar', way: 'page', fit: 'none', picks: ['bar'], max: 1, over: 'page', order: 'tree', pageMax: 100 };
 
 // (차례 8 걸음 4: the 7단계 windows — a right click no part took gets the window's empty-place quick menu: baro/emptyMenu)
-export const KINDS = defineKinds(withEmptyMenus([
+/** rc5 #5 (U-165 L1): every roll window's '대상' is 롤 요약 (rollDetailParts) — a kind's own '대상' wins · 롤 요약 itself is the card. */
+function withRollTarget<K extends WindowKind>(list: K[]): K[] {
+  return list.map((k) => (k.unit === 'baro-unit-roll' && k.id !== 'rollsum' && !k.detail?.target ? { ...k, detail: { ...ROLL_DETAIL, ...(k.detail ?? {}) } } : k));
+}
+
+export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
   {
     id: 'fprun',
     term: 'baro.kind.fprun',
@@ -467,4 +473,4 @@ export const KINDS = defineKinds(withEmptyMenus([
     done: true, // (차례 4 걸음 1 — 검토 S7-46 §2: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'cause', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
-], Object.keys(KIND_LEVEL)));
+], Object.keys(KIND_LEVEL))));

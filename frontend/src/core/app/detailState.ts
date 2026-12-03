@@ -18,6 +18,8 @@ export function useDetail(W: World, S: Selection) {
   const follow = pin?.members ?? (look && look.of === S.membersKey ? [look.ref] : S.members);
   return {
     // (S7-73 §2 ①: none in use — e.g. after a reload, the focus is not kept — the one in sight)
+    /** rc5 #5: what a double click asked to see (D-2) — the frame's rows for it come first, above a kind's own '대상'. */
+    looking: !pin && !!look && look.of === S.membersKey,
     open: !!dt.open, dt, pin, setPin, follow, followWin: pin ? pin.win : W.focused && W.w.windows[W.focused] ? W.focused : seenOf(W.w, W.host), put,
     show: (tab?: DetailTab) => put({ open: true, ...(tab ? { tab } : {}) }),
     toggle: () => put({ open: !dt.open }),
