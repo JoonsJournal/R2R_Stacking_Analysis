@@ -9,6 +9,7 @@ The roll's input (main.py's heavy step · light step · layers) is given by the 
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Callable
 
@@ -18,8 +19,12 @@ from .. import compjobs
 from ..store import store
 from . import phenom
 
+log = logging.getLogger("r2r.eqview")
+
 KIND = "phenom"
 STAGES = [("list", "셈할 롤 찾기"), ("rolls", "롤마다 현상 표지")]
+# rc6 성분 바탕 (걸음 0 §3 ①): what runs when the job ends — main sets it (the bases whose kept files moved · read only)
+ON_END: Callable[[], None] | None = None
 _hold: set[str] = set()  # data sets whose job the user stopped (server memory — §1-3)
 _last: dict[str, str] = {}  # data set → its last job id
 _moved = {"n": 0, "at": 0}  # the set stamp's counter (S7_차례1_걸음0 §1-5 · §6 ①): moves every BUMP new rows or at a job's end
@@ -128,6 +133,11 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
     try:
         out = phenom.run(p, st, r, labels_of, eq_pass, step=step, check=job.check, front=front, all_=all_, on_write=_wrote)
         _wrote(len(out), end=True)
+        if ON_END is not None:
+            try:
+                ON_END()
+            except Exception as e:  # noqa: BLE001 — the bases are a step after; the map's job is done
+                log.warning("성분 바탕을 셈하지 못함 — %s", f"{type(e).__name__}: {e}"[:200])
     finally:
         _moved["at"] = 0
 
