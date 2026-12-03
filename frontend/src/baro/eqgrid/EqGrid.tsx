@@ -231,7 +231,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
             menuAt(cursor, (rr?.left ?? 0) + cursor.j * kx + kx / 2, (rr?.top ?? 0) + cursor.i * ky + ky / 2);
           }
         }}>
-        <canvas ref={cv} data-testid="eqgrid" data-rows={rows.length} data-cols={cols.length} data-k={`${kx}x${ky}`} data-z={z.toFixed(2)}
+        <canvas ref={cv} data-testid="eqgrid" data-rows={rows.length} data-cols={cols.length} data-first={rows.slice(0, 5).map((r) => r.id).join(',')} data-k={`${kx}x${ky}`} data-z={z.toFixed(2)}
           data-states={JSON.stringify(n)} data-first-row={rows[0]?.id ?? ''} data-first-col={cols[0]?.id ?? ''}
           data-picked={(picked?.cells?.length ?? 0) + (picked?.rows?.length ?? 0) + (picked?.cols?.length ?? 0)}
           data-region={reg ? `${reg.i1 - reg.i0 + 1}x${reg.j1 - reg.j0 + 1}` : ''} data-cursor={cursor ? `${cursor.i},${cursor.j}` : ''}

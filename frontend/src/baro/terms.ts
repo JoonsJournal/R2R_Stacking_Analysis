@@ -1186,6 +1186,7 @@ registerTerms({
   'baro.rollcmp.pickHint': '선을 누르면 그 롤', 'baro.rollcmp.p.roll': '롤', 'baro.rollcmp.p.n': '점', 'baro.rollcmp.p.mean': '평균', 'baro.rollcmp.p.range': '범위',
   'baro.rollcmp.r.group': '롤 {n} · 평균의 가운데 {m} {u} · 평균의 폭 {s} {u}',
   'baro.rolltarget.first': '묶음 {n} — 첫 묶음 {g} 의 요약',
+  'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
   'baro.rollcmp.line': '묶음 {g} · 롤 {r}', 'baro.rollcmp.moreGroups': '묶음 {n} — 앞의 {m} 만 그림', 'baro.rollcmp.moreRolls': '롤 {n} 은 안 그림(묶음마다 {m} 까지)',
   'baro.rollcmp.rolls': '롤 {n}', 'baro.rollcmp.pickRolls': '롤을 고르면 선', 'baro.rollcmp.categorical': '형상 유형은 선 비교 없음 — 연속 지수를 고르세요', 'baro.rollcmp.loading': '롤 매트릭스를 읽는 중…',
   'baro.level.why.parts': '설비 × 모델 {n}개 · 롤 {r}개 — 성분 비교는 여섯 · 스물까지 한 장에',

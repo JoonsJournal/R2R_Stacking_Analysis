@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
+import { compareOnce } from './eqrankBody';
+import { useAsync } from '../hooks';
 import { DetailRows } from '../core/frame';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
@@ -77,7 +79,11 @@ export function makeGridBody(initial: string) {
     }, [ans, canOnly, split]);
     const band = useMemo(() => (split ? { title: t('baro.split.band'), label: (l: Line) => rowMark(split.rows[l.id]), tip: (l: Line) => rowTip(l.id, split.rows[l.id]) } : undefined), [split]);
     const colBand = useMemo(() => (split ? { label: (l: Line) => colMark(split.cols[l.id]), tip: (l: Line) => colTip(l.id, split.cols[l.id]) } : undefined), [split]);
-    const view = useMemo(() => gridView(opt), [opt]);
+    // (rc5 #6: 제품 모델끼리 묶기 · 설비 효과 순 — the rows' place in rc8's effects: 설비 순위's answer (compareOnce — asked once))
+    const byRank = opt.order === 'bymodel' || opt.order === 'byeffect';
+    const [cmp] = useAsync(() => (byRank && root ? compareOnce(root, 'C') : Promise.resolve(null)), [byRank, root]);
+    const rank = useMemo(() => (cmp && cmp.available ? new Map(cmp.effects.map((e, i) => [e.equip, i])) : undefined), [cmp]);
+    const view = useMemo(() => ({ ...gridView(opt), ...(rank ? { rank } : {}) }), [opt, rank]);
     // the scale: shares from 0 (the default) · the MARGIN's middle lo ~ hi, turned (higher is better)
     const scale = useMemo(() => {
       if (!data || colour.k !== 'q' || colour.metric !== 'mid') return undefined;

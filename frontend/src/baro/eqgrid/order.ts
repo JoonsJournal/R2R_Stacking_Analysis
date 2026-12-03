@@ -3,8 +3,8 @@
 // · find (a part of a name → those lines). Pure: the grid draws what this returns.
 import { cellKey, type Cell, type GridData, type Line } from './types';
 
-export type Order = 'name' | 'bad' | 'n';
-export type View = { order: Order; hideEmpty: boolean; hideShort: boolean; find: string; keepCols?: boolean }; // (keepCols: the columns in the answer's order — map A's phenomena)
+export type Order = 'name' | 'bad' | 'n' | 'bymodel' | 'byeffect'; // (rc5 #6 · rc8 CompareGrid: 제품 모델끼리 묶기 · 설비 효과 순 — the two grids)
+export type View = { order: Order; hideEmpty: boolean; hideShort: boolean; find: string; keepCols?: boolean; /** the rows' place in rc8's equipment effects (설비 순위's order) */ rank?: ReadonlyMap<string, number> }; // (keepCols: the columns in the answer's order — map A's phenomena)
 export const VIEW0: View = { order: 'name', hideEmpty: true, hideShort: false, find: '' };
 
 const valued = (c: Cell | undefined) => !!c && (c.state === 'zero' || c.state === 'some');
@@ -33,5 +33,19 @@ export function arrange(d: GridData, view: View): { rows: Line[]; cols: Line[] }
     if (rows.some(hit)) rows = rows.filter(hit);
     else if (cols.some(hit)) cols = cols.filter(hit);
   }
+  if (view.order === 'byeffect' || view.order === 'bymodel') return byModelOrEffect(d, rows, cols, view.order, view.rank);
   return { rows: sortLines(rows, view.order), cols: view.keepCols ? cols : sortLines(cols, view.order) };
+}
+
+/** rc8's CompareGrid (rc5 #6): 설비 효과 순 — the rows in the effects' order (none: after, by name) · 제품 모델끼리 묶기 — the columns by how
+ *  many rows run them (a value cell), each row under its main column (the one of most bars), by effect within; the columns as
+ *  rc8's in both. Pure. */
+export function byModelOrEffect(d: GridData, rows: Line[], cols: Line[], order: 'bymodel' | 'byeffect', rank?: ReadonlyMap<string, number>): { rows: Line[]; cols: Line[] } {
+  const name = (a: Line, b: Line) => a.id.localeCompare(b.id, undefined, { numeric: true });
+  const r = (l: Line) => rank?.get(l.id) ?? 1e9;
+  const nRun = (c: Line) => rows.filter((x) => valued(d.cells[cellKey(x.id, c.id)])).length;
+  const cs = [...cols].sort((a, b) => nRun(b) - nRun(a) || name(a, b));
+  if (order === 'byeffect') return { rows: [...rows].sort((a, b) => r(a) - r(b) || name(a, b)), cols: cs };
+  const main = (x: Line) => { let best = -1, n = -1; cs.forEach((c, i) => { const cell = d.cells[cellKey(x.id, c.id)]; if (valued(cell) && (cell!.n ?? 0) > n) { n = cell!.n ?? 0; best = i; } }); return best < 0 ? 1e9 : best; };
+  return { rows: [...rows].sort((a, b) => main(a) - main(b) || r(a) - r(b) || name(a, b)), cols: cs };
 }

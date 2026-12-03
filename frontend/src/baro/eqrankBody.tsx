@@ -70,7 +70,8 @@ const ASKED = new Map<string, Promise<CompareResult>>();
 export function compareOnce(root: string, cut: string): Promise<CompareResult> {
   const k = `${root}|${cut}`;
   let x = ASKED.get(k);
-  if (!x) { x = api.compare(cut); x.catch(() => ASKED.delete(k)); ASKED.set(k, x); if (ASKED.size > 4) ASKED.delete(ASKED.keys().next().value as string); }
+  if (!x) { if (root && currentDataset() !== root) setApiDataset(root); x = api.compare(cut); // (the asked data set — the grids call it too, rc5 #6)
+    x.catch(() => ASKED.delete(k)); ASKED.set(k, x); if (ASKED.size > 4) ASKED.delete(ASKED.keys().next().value as string); }
   return x;
 }
 
