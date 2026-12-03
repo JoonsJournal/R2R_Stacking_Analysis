@@ -145,7 +145,10 @@ export function FrameApp({ def }: { def: AppDef }) {
       const w = W.focused ? W.w.windows[W.focused] : undefined, k = w ? def.kinds.get(w.kind) : undefined;
       const ws = w ? setOfWindow(S.set, W.w.sets, w.binding) : null; // (F2 ①)
       const r = k && k.takes.over === 'page' && ws ? resolve(ws, k.takes, w!.binding, def.tree) : null;
+      const to = r?.pages?.[(r.cur.index ?? 0) + d]; // (물음 ① · 밤 12/3: a paging press is a press in the window — a following window's
+      // standing lead (another window's press) moves to the unit paged to, else it draws the lead again and the step is not seen)
       if (r?.pages && r.pages.length > 1 && !S.step(r.pages, r.cur.index ?? 0, d)) W.setSay({ text: t(d > 0 ? 'core.say.pageLast' : 'core.say.pageFirst') });
+      else if (to && w!.binding?.set === 'follow' && leadOf(W.w, W.host)) W.act([putLead(W.host, { ref: to, win: W.focused! })]);
     },
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,
     detailOpen: D.open, toggleDetail: D.toggle, th: W.th, toTheme: W.toTheme,
