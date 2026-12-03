@@ -1181,6 +1181,8 @@ registerTerms({
   'baro.rolloverlay.bars': 'bar {n}', 'baro.rolloverlay.layer': '층 {n}', 'baro.rolloverlay.mid': '가운데 선',
   'baro.rolloverlay.legend': '가로 = bar 안의 층(1 ~ {n}) · 세로 = Datum 상대값(µm) · 가는 선 = bar(먼저 쌓은 것 옅게) · 굵은 선 = 묶음의 가운데 선 · 띠 = 가운데 절반 · 누름 = 그 bar',
   'baro.rolloverlay.noModes': '모서리 카메라 넷이 없어 모드로 나눌 수 없음 — [카메라별] 로 보세요', 'baro.rolloverlay.noRows': '겹칠 값이 없음',
+  'baro.rollcmp.pickHint': '선을 누르면 그 롤', 'baro.rollcmp.p.roll': '롤', 'baro.rollcmp.p.n': '점', 'baro.rollcmp.p.mean': '평균', 'baro.rollcmp.p.range': '범위',
+  'baro.rollcmp.r.group': '롤 {n} · 평균의 가운데 {m} {u} · 평균의 폭 {s} {u}',
   'baro.rollcmp.line': '묶음 {g} · 롤 {r}', 'baro.rollcmp.moreGroups': '묶음 {n} — 앞의 {m} 만 그림', 'baro.rollcmp.moreRolls': '롤 {n} 은 안 그림(묶음마다 {m} 까지)',
   'baro.rollcmp.rolls': '롤 {n}', 'baro.rollcmp.pickRolls': '롤을 고르면 선', 'baro.rollcmp.categorical': '형상 유형은 선 비교 없음 — 연속 지수를 고르세요', 'baro.rollcmp.loading': '롤 매트릭스를 읽는 중…',
   'baro.level.why.parts': '설비 × 모델 {n}개 · 롤 {r}개 — 성분 비교는 여섯 · 스물까지 한 장에',

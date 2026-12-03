@@ -41,6 +41,13 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.mouse.click(bb.x + pt[0], bb.y + pt[1]); await p.waitForTimeout(800);
     const marked = await p.locator('[data-testid=rollcmp-line][data-picked="1"]').count(), st = await p.locator('[data-area=status]').innerText().catch(() => '');
     check(`③ a line pressed → marked (${marked}) · status "${(st.match(/지금: [^\n]*/) ?? [''])[0]}"`, marked === 1 && /지금: /.test(st), { marked, st });
+    await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(500);
+    await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(700);
+    const prl = await p.getByTestId('rollcmp-picked').getAttribute('data-roll'), mk = await p.locator('[data-testid=rollcmp-line][data-picked="1"]').getAttribute('data-roll');
+    await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(700);
+    const rg = await p.getByTestId('rollcmp-result').getAttribute('data-groups'), rtx = (await p.getByTestId('rollcmp-result').innerText()).replace(/\s+/g, ' ');
+    check(`⑦ '선택 항목' — the roll pressed (${prl} = ${mk}) · '결과' groups ${rg} · "${rtx.slice(0, 90)}"`, !!prl && prl === mk && rg === '2' && /평균의 폭/.test(rtx), { prl, mk, rg, rtx });
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     // ⑤ 롤 비교 — two models of two equipment: one window, a block each, their colours, one scale · [같은 눈금] off → each its own
     await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {}); await p.waitForTimeout(300);
     const m1 = eqs.nth(0).locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]'), m2 = eqs.nth(1).locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]');
@@ -64,5 +71,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

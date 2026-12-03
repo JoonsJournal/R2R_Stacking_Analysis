@@ -2,7 +2,8 @@
 // (equipment × model) on one sheet. Each group is asked its own roll matrix (the same question the roll matrix · the cards
 // ask — nothing new reckoned) · a colour each (groupColor) and its rolls lighter → darker · up to six groups and five rolls a
 // group (the rest said, never cut silently). Drawn here (2판) — rc8's one-model card stays in the old frame.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { DetailRows } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
@@ -38,6 +39,15 @@ export function profileOf(m: RollMatrix, roll: string): { x: number; y: number }
   return out.sort((a, b) => a.x - b.x);
 }
 
+/** The body's lines shared with the detail pane's parts in this page (nothing asked again · never sent out). */
+type Shared = { series: { group: string; roll: string; ys: number[] }[]; unit: string };
+const shared = new Map<string, Shared>(), heard = new Map<string, Set<() => void>>();
+const publish = (win: string, s: Shared) => { shared.set(win, s); heard.get(win)?.forEach((f) => f()); };
+function useShared(win: string): Shared | null {
+  return useSyncExternalStore((f) => { if (!heard.has(win)) heard.set(win, new Set()); heard.get(win)!.add(f); return () => { heard.get(win)?.delete(f); }; }, () => shared.get(win) ?? null);
+}
+const mean = (ys: number[]) => (ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : NaN);
+
 /** One group's roll matrix — the same question as the cards · the roll matrix (asked once for all of them). */
 function GroupAsk({ win, g, q, onData }: { win: string; g: Group; q: Question | null; onData: (key: string, m: RollMatrix | null) => void }) {
   const r = useResult(`${win}:g:${g.key}`, q, 'sum');
@@ -64,6 +74,9 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
   const more = taken.reduce((a, x) => a + x.more, 0), noRolls = taken.filter((x) => !x.rolls.length).length;
   const cat = groups.some((g) => mats[g.key]?.kind === 'categorical');
   const picked = (view.get('rollcmp.picked') as string | null | undefined) ?? null;
+  const unit = groups.map((g) => mats[g.key]?.unit).find(Boolean) ?? '';
+  const sig = series.map((s) => `${s.group.key}|${s.roll}|${s.pts.length}`).join(',');
+  useEffect(() => { publish(win, { series: series.map((s) => ({ group: s.group.key, roll: s.roll, ys: s.pts.map((q) => q.y) })), unit }); }, [win, sig, unit]); // eslint-disable-line react-hooks/exhaustive-deps
   // the head: groups · rolls · what is not drawn (said — never cut silently)
   useEffect(() => { report?.({ line: [t('baro.rollcmp.line', { g: groups.length, r: series.length }), all.length > GROUP_MAX ? t('baro.rollcmp.moreGroups', { n: all.length, m: GROUP_MAX }) : null,
     more ? t('baro.rollcmp.moreRolls', { n: more, m: ROLLS_PER_GROUP }) : null].filter(Boolean).join(' · ') }); }, [groups.length, series.length, all.length, more]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -112,4 +125,26 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
           </svg>}
     </div>
   );
+}
+
+/** rc5 #4 ⑤ (S9d §3-1): '선택 항목' — the roll pressed: its group · its points · mean · lowest · highest. */
+export function RollcmpPicked(p: BodyProps) {
+  const sh = useShared(p.win), id = (p.view.get('rollcmp.picked') as string | null | undefined) ?? null;
+  if (!sh) return null;
+  const s = id ? sh.series.find((x) => `${x.group}|${x.roll}` === id) : undefined;
+  if (!s) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="rollcmp-picked" data-roll="">{t('baro.rollcmp.pickHint')}</div>;
+  const lo = s.ys.reduce((a, b) => Math.min(a, b), Infinity), hi = s.ys.reduce((a, b) => Math.max(a, b), -Infinity);
+  const rows: [string, string][] = [[t('baro.rolloverlay.p.group'), s.group.replace('|', ' · ')], [t('baro.rollcmp.p.roll'), s.roll.split('@')[0]], [t('baro.rollcmp.p.n'), `${s.ys.length}`],
+    [t('baro.rollcmp.p.mean'), `${fmt(mean(s.ys), 2)} ${sh.unit}`], [t('baro.rollcmp.p.range'), `${fmt(lo, 2)} ~ ${fmt(hi, 2)} ${sh.unit}`]];
+  return <div data-testid="rollcmp-picked" data-roll={s.roll}><DetailRows rows={rows} /></div>;
+}
+/** '결과': per group — its rolls · the middle of their means · their spread (the highest mean − the lowest). */
+export function RollcmpResult(p: BodyProps) {
+  const sh = useShared(p.win);
+  if (!sh) return null;
+  const by = new Map<string, number[]>();
+  for (const s of sh.series) by.set(s.group, [...(by.get(s.group) ?? []), mean(s.ys)]);
+  const rows: [string, string][] = [...by.entries()].map(([g, ms]) => { const sorted = [...ms].sort((a, b) => a - b);
+    return [g.replace('|', ' · '), t('baro.rollcmp.r.group', { n: ms.length, m: fmt(sorted[Math.floor(sorted.length / 2)], 2), s: fmt(sorted[sorted.length - 1] - sorted[0], 2), u: sh.unit })] as [string, string]; });
+  return <div data-testid="rollcmp-result" data-groups={by.size}><DetailRows rows={rows.length ? rows : [[t('baro.rollcmp.line', { g: 0, r: 0 }), '—']]} /></div>;
 }

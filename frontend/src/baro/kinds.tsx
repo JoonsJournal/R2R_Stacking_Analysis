@@ -20,7 +20,7 @@ import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
-import { ROLLCMP_OPTIONS, RollcmpBody } from './rollcmpBody';
+import { ROLLCMP_OPTIONS, RollcmpBody, RollcmpPicked, RollcmpResult } from './rollcmpBody';
 import { ROLLSTATS_OPTIONS, RollstatsBody } from './rollstatsBody';
 import { ROLLOVERLAY_OPTIONS, RolloverlayBody, RolloverlayPicked, RolloverlayResult } from './rolloverlayBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
@@ -153,7 +153,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'rollcmp', term: 'baro.kind.rollcmp', one: 'baro.kind.rollcmp.one', icon: 'a-compare',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'split', order: 'tree' },
-    options: ROLLCMP_OPTIONS, Body: RollcmpBody, min: { w: 420, h: 260 }, done: true,
+    options: ROLLCMP_OPTIONS, Body: RollcmpBody, detail: { picked: RollcmpPicked, result: RollcmpResult }, min: { w: 420, h: 260 }, done: true,
   },
   {
     // 롤 비교: every roll of the model — not the rolls chosen (V070_13b2 O ②: rc8 drew it beside the chosen rolls' card): a
