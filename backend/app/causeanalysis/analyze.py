@@ -127,6 +127,14 @@ def _size_fact(sh: dict, cfg: dict, n_rolls: int) -> dict:
 
 
 # ---------------------------------------------------------------- the families
+def _settle_fit(bars: list[dict], y: np.ndarray, cfg: dict) -> tuple[int, dict | None]:
+    """The settling fit of one roll — its start alone: the bars before the first stop (6 ~ 12) and the approach on them.
+    (Split out for the variation's split — causeanalysis/contrib; _settle itself is as it was.)"""
+    first_stop = next((j for j in range(1, len(bars)) if (bars[j].get("gap_before_min") or 0) >= cfg["stop"]["min_minutes"]), len(bars))
+    k0 = max(6, min(first_stop, 12))  # (the roll's start alone — a restart later would bend the fit)
+    return k0, approach(np.arange(k0, dtype=float), y[:k0])
+
+
 def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     """6.2 · 6.6 settling at the roll's start: the start values approach their level (an approach fits better than a line,
     most of the change in the first third) — per roll its size A; T5 (sizes), T13 (shapes), T4 (after a stop again), T14
@@ -149,9 +157,7 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
                 return None
             mode = best[0]
         y = np.asarray(D[mode], float)
-        first_stop = next((j for j in range(1, len(bars)) if (bars[j].get("gap_before_min") or 0) >= cfg["stop"]["min_minutes"]), len(bars))
-        k0 = max(6, min(first_stop, 12))  # (the roll's start alone — a restart later would bend the fit)
-        ap = approach(np.arange(k0, dtype=float), y[:k0])
+        _k0, ap = _settle_fit(bars, y, cfg)
         per.append(ap["A"] if ap and abs(ap["A"]) >= 0.3 * me else 0.0)
         k = min(12, len(y))
         curves.append((y[:k] - np.nanmedian(y[k // 2:])) / (abs(per[-1]) or 1.0))
@@ -188,11 +194,18 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     return {"key": "settle", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "stops": len(stops), "curves": ys}
 
 
-def _shape_fits(y: np.ndarray, s_: np.ndarray, C: float | None) -> dict:
-    """6.2 the roll position's shapes on y(s): a line, the end only, the start only, 1/r (when the roll's sizes are known)."""
+def _shape_basis(s_: np.ndarray, C: float | None) -> dict:
+    """The roll position's shapes g(s): a line, the end only, the start only, 1/r (when the roll's sizes are known).
+    (Split out for the variation's split — causeanalysis/contrib.)"""
     fits = {"linear": s_, "end_only": np.exp(-(1 - s_) / 0.07), "early_only": np.exp(-s_ / 0.1)}
     if C is not None:
         fits["radius"] = 1 / np.sqrt(np.maximum(1 - C * s_, 1e-6))
+    return fits
+
+
+def _shape_fits(y: np.ndarray, s_: np.ndarray, C: float | None) -> dict:
+    """6.2 the roll position's shapes on y(s) — each shape's leftover sum of squares (_shape_basis)."""
+    fits = _shape_basis(s_, C)
     out = {}
     for k, g in fits.items():
         X = np.column_stack([np.ones(len(s_)), g])
@@ -740,6 +753,14 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
             "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음"),
             "bounds": list(rtmargin.bounds(_rt_settings()))}  # (U-34: the 없음 | 작음 | 큼 | 등급 한 칸 bounds the table says)
     out["tabs"] = tab_marks(out)
+    # (차례 5 걸음 3 · S7-56a: the variation's split for Sankey A · A′ — a new field; failing → null, the answer as it was)
+    try:
+        from .contrib import contribution
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            out["contrib"] = contribution(rolls, fams, s, cfg)
+    except Exception:  # noqa: BLE001
+        out["contrib"] = None
     return out
 
 
