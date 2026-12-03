@@ -128,7 +128,7 @@ export function analysisCell(a: Analysis, p: Picked): Seen {
 }
 
 // ── the conditions of ○ ───────────────────────────────────────────────────────────────────────────────────────────
-type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6' | 'stats6';
+type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6' | 'stats6' | 'over4';
 const PARTS_EPS = 6, PARTS_ROLLS = 20;
 const CMP_EPS = 6, CMP_ROLLS = 5; // (rc5 #4 — 프로파일 비교: groups · rolls a group · 검토 S7-81 Q1) // (검토 S7-59a §2 — 성분 비교: equipment × model 1 ~ 6 · rolls up to 20 on one sheet)
 const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups(p.n.ep) : whyOff({ how: 'pick', what: 'model' })));
@@ -147,6 +147,7 @@ const COND: Record<Cond, (p: Picked) => Seen> = {
   // (rc5 #4 · 검토 S7-81 Q2: 프로파일 비교 — groups 1 ~ 6 · rolls up to six five's: opening past it is off, said)
   cmp6: (p) => (p.n.ep >= 1 && p.n.ep <= CMP_EPS && p.n.roll <= CMP_EPS * CMP_ROLLS ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: CMP_EPS } })),
   stats6: (p) => (p.n.ep >= 1 && p.n.ep <= CMP_EPS ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: CMP_EPS } })), // (롤 비교 — models up to six)
+  over4: (p) => (p.n.ep >= 1 && p.n.ep <= 4 && p.n.roll <= 40 ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: 4 } })), // (겹쳐 보기 — four groups · ten rolls each: 검토 S7-81 Q1 · 12/3 잼)
   upTo6: (p) => (p.n.ep >= 1 && p.n.ep <= PARTS_EPS && p.n.roll <= PARTS_ROLLS ? seen('open') : seen('none', { term: 'baro.level.why.parts', slots: { n: p.n.ep, r: p.n.roll } })),
 };
 
@@ -220,6 +221,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
     if (s7) return [{ ...s7, id: k.id }]; // (7단계: the kind's own row of the stage's table)
     if (k.id === 'partcmp') return [partsRow(k.id)]; // (S7-59a: many groups on one sheet)
     if (k.id === 'rollcmp') return [groupsRow(k.id)]; // (rc5 #4: groups on one sheet — U-164 (가))
+    if (k.id === 'rolloverlay') return [groupsRow(k.id, 'over4')]; // (rc5 #4 ③)
     if (k.id === 'rollstats') return [groupsRow(k.id, 'stats6')]; // (rc5 #4 ②: models up to six — a block each)
     if (KIND_LEVEL[k.id] === 'eq') return [analysisRow(k.id, 'eq')]; // (차례 3: the timeline — 설비 분석's own column, as its old row read)
     const of = k.unit ? UNIT[k.unit] : undefined;

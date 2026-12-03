@@ -22,6 +22,7 @@ import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } fr
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { ROLLCMP_OPTIONS, RollcmpBody } from './rollcmpBody';
 import { ROLLSTATS_OPTIONS, RollstatsBody } from './rollstatsBody';
+import { ROLLOVERLAY_OPTIONS, RolloverlayBody } from './rolloverlayBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
@@ -189,6 +190,14 @@ export const KINDS = defineKinds(withEmptyMenus([
   // 5단계 차례 5 (S5_차례5_걸음0_사슬_진단_경향.md · review S5-10): 품질 사슬 · 롤 경향 · 진단 — off, their places kept and why
   // said (U-46), until their bodies come (걸음 4). One model at a time — several: paged; the rolls picked are marks (none: the
   // period's first roll — Q4, rc8's). 롤 경향 · 진단 carry the group's analysis condition (the FP run chart's).
+  {
+    // rc5 #4 ③ (S9d 걸음 0 §3-3 · 검토 S7-81 — U-165 L8): 겹쳐 보기 — the picked rolls' bars on one layer axis (rc8's overlay as a
+    // window) · groups (equipment × model) split on one sheet, four at most (levels.ts 'over4') · ten rolls a group · 600 bars
+    id: 'rolloverlay', term: 'baro.kind.rolloverlay', one: 'baro.kind.rolloverlay.one', icon: 'a-layers',
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.dist' }], unit: 'baro-unit-roll',
+    follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'split', order: 'tree' },
+    options: ROLLOVERLAY_OPTIONS, Body: RolloverlayBody, min: { w: 520, h: 320 }, done: true,
+  },
   ...(['rollchain', 'rolltrend', 'rolldiag'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollchain' ? 'a-chain' : id === 'rolltrend' ? 'a-trend' : 'info',
     // (rc8's rows' places and sizes — 품질 사슬 · 롤 경향 big, 진단 small; a big one goes before the small ones of its group)

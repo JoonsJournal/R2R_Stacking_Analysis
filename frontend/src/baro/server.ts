@@ -102,6 +102,8 @@ export const ANALYSES: Record<string, Analysis> = {
   margingrade: { url: (q) => { const m = modelOf(q)!; const rs = ((q.opt?.rolls as string[]) ?? []).join(','); return `/equipments/${enc(m.eq)}/margin-grade?${new URLSearchParams({ product: m.product, metric: String(q.opt?.metric ?? 'Tilt'), ...(rs ? { rolls: rs } : {}) })}`; } },
   // 5단계 차례 5: 품질 사슬 — one roll's (the conclusion's roll first; the others with its answer's index — rc8's)
   qualitychain: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/quality-chain?${new URLSearchParams({ roll: String(q.opt?.roll ?? ''), product: m.product, ...(q.opt?.metric ? { metric: String(q.opt.metric) } : {}) })}`; } },
+  // rc5 #4 ③ (S9d 걸음 0 §3-3): 겹쳐 보기 — a group's bars' layer values (rc8's /fp-layers · the rolls in the question's opt)
+  fplayers: { url: (q) => { const o = (q.opt ?? {}) as { eq?: string; product?: string; rolls?: string[] }; return `/equipments/${enc(o.eq ?? '')}/fp-layers?${new URLSearchParams({ rolls: (o.rolls ?? []).join(','), product: o.product ?? '' })}`; } },
   // 5단계 차례 6: Datum 추세 — the rolls' Datum components (one question for the rolls) · two bars' camera move (when two are picked)
   datumtrend: { url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/datum-trend?${new URLSearchParams({ product: r.product, rolls: r.rolls.join(',') })}`; } },
   datummap: { url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/datum-map?${new URLSearchParams({ product: r.product, rolls: r.rolls.join(','), a: String(q.opt?.a ?? 0), b: String(q.opt?.b ?? 0) })}`; } },

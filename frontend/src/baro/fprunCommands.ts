@@ -35,8 +35,9 @@ export const FPRUN_COMMANDS: CommandDef[] = [
   // the open commands the chart's tool row had (UI_05 3장 — 애니메이션 · 겹쳐 보기 → 여는 명령): kept off with the reason (U-46)
   { id: 'fprun.anim', term: 'baro.cmd.fprun.anim', icon: 'a-anim', scope: 'window', later: 'baro.fprun.animLater',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.open' }, search: true }, run: () => {} },
-  { id: 'fprun.overlay', term: 'baro.cmd.fprun.overlay', icon: 'a-layers', scope: 'window', later: 'baro.cmd.fprun.overlayLater',
-    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.open' }, search: true }, run: () => {} },
+  // (rc5 #4 ③: the overlay is a window now — opened on the same rolls)
+  { id: 'fprun.overlay', term: 'baro.cmd.fprun.overlay', icon: 'a-layers', scope: 'window',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.open' }, search: true }, run: (c) => { c.open?.('rolloverlay'); } },
   { id: 'fprun.openBar', term: 'baro.cmd.fprun.openBar', one: 'baro.cmd.fprun.openBarOne', scope: 'window', targets: ['bar'], badge: 'baro.badge.old',
     place: { menu: 'open' },
     when: (c) => (c.hit ? null : 'baro.cmd.fprun.noBar'),
