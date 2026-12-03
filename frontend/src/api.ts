@@ -1,5 +1,6 @@
 // Typed client for backend/app (JSON). GET responses are memoised per URL until the dataset changes.
 import { useSyncExternalStore } from 'react';
+import { alignCams } from './lib/fpLayersAlign';
 import type { AppSettings } from './lib/appSettings';
 
 export type Features = Record<string, number | string | boolean | null>;
@@ -526,7 +527,7 @@ export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: bo
   records?: EquipRecord[]; roll_dims?: { core_mm: number; outer_mm: number; n: number } | null };
 export type CauseCase = { id: string; eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */
-export type FpLayersBar = { uid: string; label: string; roll: string; ng: boolean; t0: string | null; t1: string | null; layer: number[]; odd: boolean[];
+export type FpLayersBar = { channels?: string[]; uid: string; label: string; roll: string; ng: boolean; t0: string | null; t1: string | null; layer: number[]; odd: boolean[];
   raw: (number | null)[][][]; actual: (number | null)[][][]; rel: (number | null)[][][]; datum_odd: (number | null)[][]; datum_even: (number | null)[][] };
 export type FpLayers = { equip_id: string; product: string; rolls: string[]; cams: { name: string; corner: string | null; xy: [number, number] }[]; bars: FpLayersBar[] };
 /** RC6 4-5 진단 (design 8.1 — GET /equipments/{eq}/roll-diagnosis). */
@@ -900,7 +901,7 @@ export const api = {
     send<{ deleted: string }>('DELETE', withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases/${encodeURIComponent(id)}`))
       .then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }),
   fpLayers: (eq: string, p: { product?: string | null; rolls: string[]; dataset?: string | null }) =>
-    get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
+    get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`).then(alignCams), // (S7-85b: each bar's cameras by name)
   rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) => viaJob('diagnosis', eq, p, () =>
     get<Diagnosis>(`/equipments/${encodeURIComponent(eq)}/roll-diagnosis${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
   /** RC6 롤 경향 분석기 (D16): per roll the analysis and the tab's series; exclude = bar uids left out, part = "from-to" */

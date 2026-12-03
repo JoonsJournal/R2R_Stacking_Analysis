@@ -1,3 +1,4 @@
+import logging
 import asyncio
 import json
 import os
@@ -1240,21 +1241,34 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
         prod_of = {str(r): str(p) for r, p in bf[["roll_id", "product"]].drop_duplicates().itertuples(index=False)} if bf is not None and len(bf) else {}
         first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min() if bf is not None and len(bf) else {}
         order = sorted(rl, key=lambda r: (str(first.get(r, "")) if len(first) else "", r))
-        out = []
+        out, left, unread = [], 0, []
         for r in order:
-            prod = prod_of.get(r) or _product(eq, None)
-            f = heavy.features(eq, prod, r)
-            if ex:  # (the analysis condition: the bars left out are left out of every measurement — not only the roll trend's)
-                f = {**f, "bars": [b for b in f["bars"] if b.get("uid") not in ex]}
-            a = _rt_one(eq, prod, r, ex, None)
-            lay = fprun.fp_layers(eq, prod, [r], store.key)
-            names = [c["name"] for c in lay["cams"]]
-            idx = [names.index(ch) for ch in (f.get("channels") or []) if ch in names]
-            layers = [{"layer": b["layer"], "odd": b["odd"], "v": np.asarray(b["actual"], dtype=float)[:, idx, :] if len(idx) == 4 else np.asarray(b["actual"], dtype=float)}
-                      for b in lay["bars"] if b["uid"] not in ex]
+            # (review S7-85b §2-4: one roll that cannot be read is left out and said — the others are analysed, not a 500)
+            try:
+                prod = prod_of.get(r) or _product(eq, None)
+                f = heavy.features(eq, prod, r)
+                if ex:  # (the analysis condition: the bars left out are left out of every measurement — not only the roll trend's)
+                    f = {**f, "bars": [b for b in f["bars"] if b.get("uid") not in ex]}
+                a = _rt_one(eq, prod, r, ex, None)
+                lay = fprun.fp_layers(eq, prod, [r], store.key)
+                layers, n_left = fprun.four_by_name(lay, f.get("channels"), ex)  # (S7-85b: by the bar's own camera names)
+            except Exception as e:  # noqa: BLE001
+                unread.append(r)
+                logging.getLogger("r2r.cause").warning("원인 분석: 롤 %s 를 읽지 못해 빼고 봄 — %s", r, f"{type(e).__name__}: {e}"[:200])
+                continue
+            left += n_left
             out.append({"roll": r, "model": prod, "feat": f, "analysis": a, "layers": layers})
+        if not out and unread:
+            raise HTTPException(500, f"원인 분석: 고른 롤 {len(unread)}개를 모두 읽지 못함")
         hist = rec.history(eq, rl)
-        return {**cause.analyze(out, settings(), cfg, records=rec.records(eq), n_history=sum(1 for v in hist.values() if v)), "records": rec.records(eq), "roll_dims": dims}
+        res = {**cause.analyze(out, settings(), cfg, records=rec.records(eq), n_history=sum(1 for v in hist.values() if v)), "records": rec.records(eq), "roll_dims": dims}
+        notes = ([f"카메라가 빠진 bar {left}개는 층 자료에서 뺌"] if left else []) + ([f"읽지 못한 롤 {len(unread)}개는 빼고 봄"] if unread else [])
+        if notes:
+            res["notes"], res["unread"] = notes, unread
+            for fam in res.get("families", []):
+                if fam.get("key") == "sway" and left:  # (the meander reads the layers — its note says the bars left out)
+                    fam["note"] = " · ".join(x for x in (fam.get("note"), notes[0]) if x)
+        return res
     return store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest()), make)
 
 
@@ -1431,10 +1445,7 @@ def _l1_labels(eq: str, prod: str, roll: str) -> dict:
     f = {**f, "bars": [b for b in f["bars"] if b.get("uid") not in ex]}
     a = _rt_one(eq, prod, roll, ex, None)
     lay = fprun.fp_layers(eq, prod, [roll], store.key)
-    names = [c["name"] for c in lay["cams"]]
-    idx = [names.index(ch) for ch in (f.get("channels") or []) if ch in names]
-    layers = [{"layer": b["layer"], "odd": b["odd"], "v": np.asarray(b["actual"], dtype=float)[:, idx, :] if len(idx) == 4 else np.asarray(b["actual"], dtype=float)}
-              for b in lay["bars"] if b["uid"] not in ex]
+    layers, _left = fprun.four_by_name(lay, f.get("channels"), ex)  # (review S7-85b: by the bar's own camera names)
     return measure({"roll": roll, "model": prod, "feat": f, "analysis": a, "layers": layers}, settings(), cfg)
 
 

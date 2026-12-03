@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import time
 from pathlib import Path
@@ -19,6 +20,8 @@ from typing import Callable
 import pandas as pd
 
 from .measure import FAMILIES
+
+log = logging.getLogger("r2r.eqview")
 
 FILE = "phenom.parquet"
 PHENOM_VERSION = 1
@@ -161,7 +164,11 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
             if check:
                 check()
             t = time.time()
-            lab = labels_of(eq, prod, roll)
+            try:  # (review S7-85b §3 (나): one roll that cannot be read is that roll's '읽지 못함' — the pass goes on)
+                lab = labels_of(eq, prod, roll)
+            except Exception as e:  # noqa: BLE001
+                lab = {k: {"seen": False, "err": True} for k in FAMILIES}
+                log.warning("현상 지도: 롤 %s 를 읽지 못함(그 롤만 '판단 못 함') — %s", roll, f"{type(e).__name__}: {e}"[:200])
             x = info[roll]
             rows[roll] = flat(eq, prod, roll, x.row_fp, x.t0, int(x.n_bars), lab, (time.time() - t) * 1000)
             touched.append(eq)
