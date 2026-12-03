@@ -24,6 +24,7 @@ import { readDatasets, realServer } from '../server';
 import '../terms';
 import { BaroTree, fenced } from '../tree';
 import { setBaroTree } from '../treeRef';
+import { onRepCame, repFill } from '../rep';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
 function where(m: TargetRef[]): string {
@@ -94,12 +95,14 @@ export function baroApp(): AppDef {
   const server = realServer(); // (the one adapter — S4-31)
   const names = new Map<string, string>(); // root id → its name (the jobs' list)
   setBaroTree(tree); // (step 6: a window's way to the old frame)
+  onRepCame(() => tree.poke()); // (rc6 걸음 2: the windows read again when the representative bars come)
   return {
     id: 'baro',
     shape: 2, // (rc5 #1: the 작업판 became tabs — shape 1 is copied up once, never touched — S9a §1-4)
     ups: { 1: boardsToTabs },
     // (U-174 · S7-71a: the representative below the '지금 묶음' — rc6 reckons it; rc5 holds the place, always none)
-    leadFill: { fill: () => null, term: 'baro.lead.rep' },
+    // (rc6 걸음 2: the representative bar of the '지금 묶음' for the following Bar windows — baro/rep · repOn)
+    leadFill: { fill: repFill, term: 'baro.lead.rep' },
     title: 'baro.app',
     build: { name: String(import.meta.env.VITE_BUILD_NAME ?? 'dev'), made: Number(import.meta.env.VITE_BUILD_MADE ?? 0), shape: 2 },
     kinds: KINDS,
