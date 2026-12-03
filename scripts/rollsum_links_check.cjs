@@ -3,6 +3,7 @@
 // Usage: node scripts/rollsum_links_check.cjs http://127.0.0.1:8057 [outDir]
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
+const W = require('./lib/win.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8057', OUT = process.argv[3];
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
@@ -42,9 +43,9 @@ const KIND = { L1: '마진·Grade', L2: '마진·Grade', L3: '층 히트맵', L4
     const done = new Set();
     for (let i = 0; i < rules.length; i++) {
       const r = rules[i]; if (done.has(KIND[r] ?? r)) continue; done.add(KIND[r] ?? r);
-      const n0 = await p.locator('.core-win[data-win]').count();
+      const n0 = (await W.wins(p)).length; // (rc5 #1: a new window is the tab shown — every window, not the drawn ones)
       await p.locator('[data-testid=roll-conclusion-frag]:not([disabled])').nth(i).click(); await p.waitForTimeout(3500);
-      const n1 = await p.locator('.core-win[data-win]').count();
+      const n1 = (await W.wins(p)).length;
       const title = ((await p.locator('.core-win.active').first().textContent().catch(() => '')) ?? '').slice(0, 40);
       const want = KIND[r];
       let extra = '', ok = n1 === n0 + 1 && !!want && title.includes(want);
@@ -55,7 +56,7 @@ const KIND = { L1: '마진·Grade', L2: '마진·Grade', L3: '층 히트맵', L4
         if (OUT) { await p.waitForTimeout(4000); await shot(p, { path: `${OUT}/S7_57b_rollsum_link_heat_d1920.png` }); }
       }
       check(`${r} pressed → a new window "${want}" (windows ${n0} → ${n1} · active "${title.slice(0, 20)}")${extra}`, ok, { r, n0, n1, title });
-      await p.locator('.core-win').filter({ has: p.locator('[data-testid=roll-summary]') }).first().click({ position: { x: 40, y: 10 } }).catch(() => {});
+      await W.winOf(p, 'rollsum'); await p.waitForTimeout(1500); // (rc5 #1: the new window is the tab shown — 롤 요약's tab brought back)
     }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
