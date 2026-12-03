@@ -1,3 +1,21 @@
+**12/4 02:19 — 밤 시험 23 가름(내 서버 8070 · 8071 scratch rc5 · 8072 rc5 빌드 → 8067)**
+| 가름 | 수 | 것 | 한 일 |
+|---|---|---|---|
+| **검사 탓 — rc5 '탭 = 창'** | 9 | barcause · barconcl · barfpall · barlayer · barprof · partcmp · detail_menu · grid_enter · fprun_keys | 나란히 배열 · 탭으로 보이기 · 탭까지 세기 · 이미 열린 첫 창은 앞으로 · 틀 지도 26 줄 · Enter = 이 틀의 bar 첫 창(FP 차트) — `d24f8cb3` `ec6a807e`(스크립트만 · 코드 0) |
+| 검사 탓 — 종류의 가장 작은 몸 | 1 | arrange | rollcmp · fprun 의 몸 420 > 좌우 넷 407 → roomFor 가 셋(옳음) → 넷째를 rollchain — `fea4b8f6` · ① ~ ⑦ 지남 |
+| 데이터 탓 — 개발 데이터용 검사 | 5 | lead_level · remount · split_open · split_pair · win_close | scratch 8071 에서 모두 지남(8067 의 나무에 안 맞음) — **밤 목록에서 이 다섯은 scratch 로** |
+| 한 번 느림 | 1 | timeline | 8067 첫 goto 30 초 → 8072 에서 9 ok |
+| scratch 의 장부가 남음 | 1 | eqmap_verdict | scratch 의 `cause_ledger.json` 을 옆으로 옮김(지움 아님 · `scratch_l1/cause_ledger_before_1204.json`) → 0 → 1 · 지남. **밤 시험 앞에 scratch 장부를 비울 것** |
+| rc5 백엔드만의 길 | 1 | eqcontrol_each | rc4 백엔드는 `by_model` 을 안 줌 → 'eq-few' 없음. 큰 데이터 + rc5 백엔드가 있어야 함 — **물음 ②** |
+| rc4 에서도 아님(상태 · 크기) | 2 | l1_progress(라벨이 안 끝난 세트를 바람) · causeflow(큰 데이터의 138 칸이 31 초 안에 안 끝남 · scratch 지남) | 그대로 |
+| **진짜 — 따르는 창의 PageDown** | (3) | barlayer · barfpall · barprof 의 남은 한 줄 | FP 차트를 누르면 지금 묶음 = 그 bar → 층 상세가 '따름: Bar 1' — **PageDown 이 안 넘어감**(머리 1 / 45 그대로). 창의 고름은 넘어가나 남은 지금 묶음이 다시 덮음. 혼자 연 창은 넘어감(Bar1 → Bar2). **물음 ①** |
+| **진짜 — 말이 열쇠에서 안 옴** | 2 | matrix_words(16) · cards_words(4) | matrix: rc5 #6(내 것)의 '결과' 범례 = rc8 의 박힌 한국말(`views/roll` Legend · CellLegend) — 캔버스 → 글이 되어 셈에 듦. 낮에 terms 로(옛 틀 e2e 같이). cards: `baro.rollcmp.r.group` 의 글이 ⟦ ⟧ 밖으로 쪼개짐 — 낮에 봄 |
+
+물음(검토자):
+1. **따르는 창의 PageDown**: 권고 — 넘김(PageUp · PageDown)은 '창 안의 누름'이니 **지금 묶음을 넘긴 그 bar 로 옮김**(rc5 #2 의 '창 안의 누름 = 지금 묶음'과 같은 규칙 · 다른 따르는 창도 함께 넘어감). `FrameApp.tsx` 의 `page` 에서 걸음 뒤 `putLead` 한 줄 ~ 세 줄(core). 다른 길: 넘기면 지금 묶음을 놓음(따르는 창들은 제 고름으로).
+2. **eqcontrol_each**: 큰 데이터의 scratch 복사(크기 확인 뒤) + 내 포트의 rc5 백엔드로 낮에 한 번 — 또는 rc5 를 현장에서(CHECK 줄). 권고: 뒤의 것(복사가 크면).
+- 그 다음: U-178 브라우저 · 사진 → 전체 시험 → 커밋 / matrix · cards 말 / 물음 ①의 답대로.
+
 **12/4 01:43 — 밤 시험 끝(rc5 `39855e2c` · 01:34) — 처음 도는 rc5 의 전체 훑기**
 - e2e(옛 틀): **883 passed · 8 skipped · 1 flaky · 실패 0**. 훑기: **141 지남 · 23 아님 · 11 건너뜀(준비)**. (12/2 밤 = rc4 `efa19015` 125 / 8 / 11 — 비교는 rc4 → rc5 전부.)
 - 23 의 첫 가름(로그만 읽음 — 아직 다시 돌리지 않음):
