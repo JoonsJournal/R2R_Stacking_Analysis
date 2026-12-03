@@ -12,7 +12,7 @@
 | 5 | 3D 배지들 — 규격(한 변 mm / 미지정) · 측정의심 · 기본 설계값 · 카메라 배치 · OFF 주의 · 실제 비율 | `BarView.tsx:561–581` | 없음 | 창 머리 아래 줄(틀의 headLine)에 rc8 의 말 그대로 — 있는 것만 | bar3d 검사 |
 | 6 | MarginCard(MARGIN 카드) | `BarView.tsx:633` | 없음 | Bar 창의 상세 창 '결과'(BAR_DETAIL) 맨 위에 rc8 카드 | bar_detail |
 | 7 | FP 연속 차트의 구간 단추 다섯 — 이 구간 이어 보기 · 구간 값 맞춤 · 재생 · 이 구간 원인 · 구간 xlsx | `RollFpRun.tsx:918–925` | 구간 메뉴가 틀에서 버려짐 | 구간이 있을 때 켜지는 창 명령 다섯(도구 줄 ▾ '구간') — 손이 가는 일은 rc8 의 함수 그대로 | fprun_span |
-| 8 | FP 모두의 카메라 강조 | (rc8 FpAll 의 카메라 줄 누름) | 없음 | 카메라 줄을 누르면 그 카메라 강조 · 다른 것 옅게(창의 보기) | fpall 검사 |
-| 9 | 모름 11 정리 | 대조 §0 '모름' | — | 줄마다 코드에서 가려 '빠짐 / 옮김 / 일부러 뺌'으로 — 대조 문서를 고침 | — |
+| 8 | ~~FP 모두의 카메라 강조~~ → **하지 않음 — rc8 에 없음**(12/3 코드로 가림) | rc8 FpAll 의 카메라 제목 누름 = 그 카메라의 FP 창 열기(`views/bar/FpAll.tsx` `onTitle` → `openFp`) · 3D 의 굵은 카메라(`focusCam`)는 요인 폭포에서만(`CausePanel.tsx:86`) | 제목 누름 → `fpchart` 창(대조 72 줄 '옮김') | 없음(새 기능을 지어내지 않음 — CLAUDE.md) | — |
+| 9 | 모름 11 정리 — **끝(12/3)** | 대조 §0 '모름' | — | 아홉 줄: 빠짐 6(PointerChip · hint-3d · SaveViewDefault · reset-view · fprun-range-row · 조작 안내 넷) · 옮김 3(ViewHead · fp-pin · rolls-not-here — sel-out-of-set 은 일부러 뺌) · 둘은 12/1 에 이미 됨 · 새 빠짐 여섯은 rc6 의 표로(map 넷 · 3D 는 한 줄씩이라 작음) | — |
 
 **하지 않는 것(이 표 밖)**: 대조 §5 의 나머지(EventRail · IndexStory · ParityDiff · DetailIndices · face-chip · gfx-banner · 줄 · 축 오른쪽 메뉴 · 점 단추 · [선택 영역 확대] · 롤 경향의 이 구간 애니메이션 · 규격 칩 · 롤 나누기 배지 · GradeNotice)는 rc6 의 표로 — 여기서 하나라도 되면 그 줄에 적음.

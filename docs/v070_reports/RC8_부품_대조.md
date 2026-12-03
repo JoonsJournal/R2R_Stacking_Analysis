@@ -12,11 +12,13 @@
 
 | 화면 | 줄 | 그대로 | 옮김 | 빠짐 | 일부러 뺌 | 모름 |
 |---|---|---|---|---|---|---|
-| ④ Bar (`BarView.tsx` · `views/bar/*`) | 74 | 10 | 27 | 25 | 7 | 5 |
-| ③ 롤 (`RollView.tsx` · `views/roll/*`) | 125 | 24 | 69 | 13 | 15 | 4 |
-| ② 설비 (`timeline/*` — 타임라인 · 설비 비교) | 28 | 10 | 9 | 3 | 5 | 1 |
-| ⑤ 원인 (`CauseView.tsx` · `views/cause/*`) | 17 | 12 | 0 | 0 | 4 | 1 |
-| 합 | 244 | 56 | 105 | 41 | 31 | 11 |
+| ④ Bar (`BarView.tsx` · `views/bar/*`) | 74 | 10 | 29 | 28 | 7 | 0 |
+| ③ 롤 (`RollView.tsx` · `views/roll/*`) | 125 | 24 | 70 | 16 | 15 | 0 |
+| ② 설비 (`timeline/*` — 타임라인 · 설비 비교) | 28 | 10 | 10 | 3 | 5 | 0 |
+| ⑤ 원인 (`CauseView.tsx` · `views/cause/*`) | 17 | 13 | 0 | 0 | 4 | 0 |
+| 합 | 244 | 57 | 109 | 47 | 31 | 0 |
+
+(12/3 · rc5 #6 표 9: 모름 11 을 코드로 가림 — 아홉 줄은 위 표에(빠짐 6 · 옮김 3 · 그중 한 줄은 일부러 뺌 + 옮김 — 옮김으로 셈) · 설비 `reset-view` 는 12/1 되살림 → 옮김 · 원인 `cause-norolls-roll` 은 12/1 고침 → 그대로. 빠짐의 숫자는 표 1 ~ 7 로 되살린 것을 빼지 않은 값 — rc5 #6 표 `S9f_빠짐_나머지.md` 가 그 차례.)
 
 (줄 수 = 표의 줄 — 자잘한 test id 는 한 줄에 묶었으므로 부품 수와 다름. 빠짐 목록(5장)은 같은 까닭의 줄을 한 항목으로 묶음.)
 
@@ -31,7 +33,7 @@
 | 머리줄 `bar-pos` · `bar-prev` · `bar-next` | 롤 안 이전 · 다음 bar, 몇 번째 | **옮김** — 틀의 쪽 넘기기 ‹ i / k ›(고른 bar 들 사이만; 롤 이웃으로는 안 감) | baro/bar3dBody.tsx:1–2 · baro/barStore.ts:51(barChain) |
 | `bar-chain` | 고른 n 개 중 몇 번째 | **옮김** — 같은 쪽 넘기기 | baro/barStore.ts:51 |
 | `bar-dummy` | 더미 층 알림 | **옮김** — 3D 창의 `dummy-note` 배지 | baro/bar3dBody.tsx:128–129 |
-| PointerChip `bar-pointer-chip` · `bar-pointer-open` | 다른 창이 가리키는 bar · [열기] | **모름** — 묶음의 가리킴(ptr)이 대신하는지, 칩 자체는 2판에 없음 | views/BarView.tsx:468 · baro/barStore.ts:16 |
+| PointerChip `bar-pointer-chip` · `bar-pointer-open` | 다른 창이 가리키는 bar · [열기] | **빠짐(작음 · 12/3 가림)** — 2판 Bar 창은 가리킴이 **제 bar** 일 때만 그림(`barShared` hoverNow: `ptr.uid === uid`) · 다른 bar 를 가리킬 때의 칩 · [열기] 없음 · 까닭 주석 없음 | views/BarView.tsx:468 · baro/barStore.ts:16 |
 | `follow-windows` | 별도 창 따라가기 | **일부러 뺌** — 'the group does' | baro/barStore.ts:52 |
 | `to-roll` | 롤 보기로 | **옮김** — 리본 넘기기 `go.roll` | baro/ribbon.ts:59 |
 | ParitySelect(`bar-tools`) | 홀짝 | **옮김** — `bar3d` 옵션 `parity`(묶음) | baro/bar3dOptions.ts:24 |
@@ -39,7 +41,7 @@
 | RefSelect(좌표 표시) | 상대 · 보정값 · 둘 다 | **옮김** — `barprof` · `barlayer` 옵션 `coord`(3D 창에는 없음 — barStore.ts:27 은 bar3d 도 주인으로 적음) | baro/barprofOptions.ts:11 · baro/barlayerOptions.ts:11 |
 | 색 select(색 = …) | 층 색의 값 | **옮김** — `bar3d` 옵션 `color` | baro/bar3dOptions.ts:16 |
 | RangeSelect `bar-range` | 색 범위 | **옮김** — `bar3d` 옵션 `range`(상세) | baro/bar3dOptions.ts:21 |
-| ViewHead `view-head` 제목 · 형상 이름 · 층 수 | bar 이름 · 형상 라벨 | **모름** — 창 머리가 형상 이름(shapeName)까지 말하는지 확인 | views/BarView.tsx:514–515 |
+| ViewHead `view-head` 제목 · 형상 이름 · 층 수 | bar 이름 · 형상 라벨 | **옮김(12/3 가림)** — 창 머리는 bar 이름 · 롤 · 설비 · 모델 · n/N, 형상 이름 · 층 수는 상세 창 '대상'(`barDetailParts.tsx` BarTargetPart 의 형상 · 층 줄) | views/BarView.tsx:514–515 |
 | `face-chip` | 보는 면 · 방위 | **빠짐** — 3D 창은 `data-face` 만, 보이는 칩 없음 | baro/bar3dBody.tsx:117 · views/bar/ViewTools.tsx:31 |
 | 미리 정한 보기(등각 · 앞 · 옆 · 위) | 카메라 방향 | **옮김** — `bar3d` 옵션 `preset`(도구 줄) | baro/bar3dOptions.ts:23 |
 | `rot-ccw` · `rot-cw` ⟲ ⟳ | 90° 돌리기 | **빠짐** — Q · E 키만(창을 누른 때); 단추 · 명령 없음 | views/bar/ViewTools.tsx:41–42 · baro/bar3dBody.tsx:76–77 · baro/bar3dCommands.ts:8–13 |
@@ -66,7 +68,7 @@
 | `scale-badge` | 편차 확대 · Z | **그대로** | baro/bar3dBody.tsx:127 |
 | 그 밖의 배지 `true-scale-note` · `size-badge`/`size-chip`(규격 미지정) · `abs-badge` · `off-zero-note` · `off-raw-note` · 측정의심 · 기본 설계값 · `cam-badge` · `gfx-auto` · AnalysisBadges · `badge-more` | 그림 읽는 법 · 규격 · 카메라 배치 | **빠짐** — 3D 창 배지는 scale · dummy · split 셋뿐 | views/BarView.tsx:561–581 · baro/bar3dBody.tsx:126–134 |
 | `legend` | 색 범례 | **그대로** | baro/bar3dBody.tsx:136 |
-| `hint-3d` | 3D 조작 안내 | **모름** — 틀의 [?] 지도에 3D 의 끌기 · 휠이 있는지 확인(bar3d 에 `map` 없음) | views/BarView.tsx:585 · baro/kinds.tsx:258–264 |
+| `hint-3d` | 3D 조작 안내 | **빠짐(작음 · 12/3 가림)** — bar3d 에 `map` 없음 → 틀의 [?] 에 3D 의 끌기 · 휠 · 오른쪽 끌기 없음(`map` 한 줄이면 됨) | views/BarView.tsx:585 · baro/kinds.tsx:258–264 |
 | CamPanel `cam-toggle` · FP 선(앞 · 모두 · 없음) | 카메라 선 방식 | **옮김** — `fpMode` | baro/bar3dOptions.ts:27 |
 | CamPanel `cam-grid` · `cam-chip` | 카메라별 선 켜기 · 끄기 | **빠짐** — 주인 표는 bar3d `fpOff`, 옵션 없음 | views/bar/ViewTools.tsx:200–209 · baro/barStore.ts:46 |
 | CamPanel `cam-fp` | 카메라 FP 창 열기 | **옮김** — `fpchart` 창(FP 모두의 열 제목이 엶) | baro/barFpAllBody.tsx:45 |
@@ -83,7 +85,7 @@
 | ScaleControl | 편차 확대 · Z 배율 | **옮김** — `factor` · `z` | baro/bar3dOptions.ts:18–19 |
 | `xy-auto` | 자동 맞춤 | **옮김** — `auto`(도구 줄) | baro/bar3dOptions.ts:17 |
 | `xy-one` (×1) | 실제 비율 | **옮김** — `auto` 끔 + `factor` 1(단추 하나는 없음) | baro/bar3dOptions.ts:17–18 |
-| SaveViewDefault | 이 보기를 기본으로 | **모름** — kind 옵션 저장(틀)이 대신하는지 확인 | views/BarView.tsx:625 |
+| SaveViewDefault | 이 보기를 기본으로 | **빠짐(12/3 가림)** — rc8 은 이동평균을 **데이터 세트의 기본값**으로 서버에 저장(`components/ViewSettings.tsx:97` · `api.saveViewSettings`) — 2판 어디도 부르지 않음(kind 옵션은 이 브라우저의 것) | views/BarView.tsx:625 |
 | CompPicker `comp3d` · `comp3d-all` · `comp3d-part-*` · `comp3d-<성분>` | 3D 를 층 성분만으로 | **빠짐** — 3D 창의 그림 바꿈은 홀짝 갈라짐뿐 | views/BarView.tsx:626,691–712 · baro/bar3dBody.tsx:105 |
 | FpDock `fp-dock` · `fp-dock-drag/fold/tab/side` | FP 창을 아래 띠에 | **일부러 뺌** — 'the board' | baro/barStore.ts:48 |
 | MarginCard `card-margin` · `margin-no-datum` | MARGIN 카드(맨 위) | **빠짐** — 어느 Body 도 안 씀(요인 폭포 · 층 상세의 margin 표가 일부 대신) | views/BarView.tsx:633 |
@@ -94,7 +96,7 @@
 | FpWindows → FpWindow `fp-window` · `fp-title` · `fp-close` | 떠 있는 FP 차트 | **옮김** — `fpchart` 창 | baro/kinds.tsx:110–126 |
 | FpWindow 도구 줄(값 · 도구 · PNG · xlsx · `fp-ma-on` · `fp-datum-on` · `fp-lim-on` · `fp-autofit` · `fp-xscale` · `fp-ov-*`) | FP 차트 설정 | **옮김** — `fpchart` 옵션 value · tool · maOn · datumOn · lim · autoFit · xScale · overlays, 명령 full · valueFit · png · xlsx | views/bar/FpWindow.tsx:272 · baro/fpchartOptions.ts · baro/fpchartCommands.ts |
 | FpWindow `fp-link` · `fp-sel` · `fp-sel-range` · `fp-sel-clear` | 3D 와 층 범위 묶기 · 고른 범위 | **그대로** | views/bar/FpWindow.tsx:290–296 |
-| FpWindow `fp-pin` | 이 bar 로 고정 | **모름** — 2판 창 대상 고정과 같은지 확인 | views/bar/FpWindow.tsx:291 |
+| FpWindow `fp-pin` | 이 bar 로 고정 | **옮김(12/3 가림)** — 틀의 '이 창 고정'(`win.pin` · `core/app/FrameApp.tsx:191` — 창이 지금 대상을 지님) · 코드 주석 'a 2판 window: the frame's binding' | views/bar/FpWindow.tsx:291 |
 | CausePanel `cause-panel` · `cause-drops` · `cause-cams` · `whatif*` · `cause-datum` · `datum-cloud` · `cause-waterfall` · `datum-flow` | 요인 폭포 · 만약 · Datum | **그대로** — `barcause` | baro/barCauseBody.tsx:37 |
 | LayerDetail `layer-detail` · 배지 · `ld-drawing` · `cam-table` · `margin-table` | 층 상세 | **그대로** — `barlayer` | baro/barLayerBody.tsx:34 |
 | `ld-box` · `ld-split` | 상자 ↔ 분해 | **옮김** — `barlayer` 옵션 `view` | views/bar/Panels.tsx:303 · baro/barlayerOptions.ts:10 |
@@ -116,9 +118,9 @@
 | `pick-chip` · `only-rolls` | ② 에서 고른 롤만 | **일부러 뺌** — 고름은 탐색기 | views/RollView.tsx:405–406 |
 | `no-equipment` | 설비 없음 알림 | **옮김** — 틀의 CellSay | baro/matrixBody.tsx:187 |
 | `roll-size-chip` | 규격 미지정 — µm 만 | **빠짐** — 2판에 `nominal_default` 를 읽는 곳 없음 | views/RollView.tsx:409 |
-| `reset-view` | 처음 상태로 | **모름** — 틀에 창 옵션 되돌리기가 있는지 확인(OptionForm 에 없음) | views/RollView.tsx:410 |
+| `reset-view` | 처음 상태로 | **빠짐(작음 · 12/3 가림)** — 창의 옵션을 처음 값으로 돌리는 명령 없음(틀의 [되돌리기]는 고름 · 자리만) | views/RollView.tsx:410 |
 | RollBadge `roll-badge` | 롤 나누기 규칙 | **빠짐** — 2판에 `rollRuleText` 쓰는 곳 없음 | views/roll/RollControl.tsx:17–26 |
-| `look-notices` · `sel-out-of-set` · `sel-add-roll` · `rolls-not-here` | 고른 bar 의 롤이 묶음 밖 · [그 롤 더하기] | **모름** — 2판은 bar 를 그 롤 밑에 놓음(heatBody.tsx:80–83); 같은 알림이 필요한지 확인 | views/RollView.tsx:418–423 |
+| `look-notices` · `sel-out-of-set` · `sel-add-roll` · `rolls-not-here` | 고른 bar 의 롤이 묶음 밖 · [그 롤 더하기] | **일부러 뺌**(sel-out-of-set · sel-add-roll — 롤 창은 고른 bar 의 롤을 스스로 읽어 그림: `baro/levels.ts:111` U-153 · 그 상황이 생기지 않음) · **옮김**(rolls-not-here — 카드의 '(기간 밖)' `baro.cards.outPeriod` · 섞인 고름은 설비 × 모델마다 창이 나뉨 `ec18535d`) — 12/3 가림 | views/RollView.tsx:418–423 |
 | `follow-notice` · `follow-back` · `follow-toggle` | Bar 보기 따라가기 | **일부러 뺌** — 'following (the frame's sync)' | baro/matrixOptions.ts:5 |
 | RollFoldBar | 1판 새 틀의 접기 줄 | **일부러 뺌** — 1판 틀 전용 | shell/RollFoldBar.tsx:1–4 |
 | PeriodFilter `period-brush` · `brush-range` · `period-count` | 기간 고르기 | **그대로** — `rollmatrix`(띠 여럿이면 위에 하나) | baro/matrixBody.tsx:167,306 |
@@ -179,7 +181,7 @@
 | `fprun-anim` | ▶ 애니메이션 보기 | **옮김** — `rollanim` 창(리본); 차트의 단추 · 명령은 later | baro/fprunCommands.ts:36 · baro/fprunLink.ts:77–78 |
 | `fprun-overlay` · OverlayView `overlay` · `overlay-row` · `overlay-canvas` | 겹쳐 보기 창 | **빠짐** — later '겹쳐 보기 창은 아직 새 틀에 없습니다' | baro/fprunCommands.ts:38 · baro/terms.ts:200 |
 | 표시 ▾ — `mark-choice` · `fp-join-all` · `fprun-ma-on/ma` · `fprun-datum-on` · `fprun-grid(-step)` · `fprun-lim` · `fprun-band` · `fprun-camsegs` · `fprun-summary` · `fprun-autofit` · `fprun-equal` · `fprun-comps` · `fprun-rt-outmode-*` · `fprun-rtshow-*` · `fprun-two` · 높이 | 그림 설정 | **옮김** — `fpMark` · `fpJoinAll` · `maOn` · `ma` · `datumOn` · `grid` · `gridStep` · `lim` · `band` · `camsegs` · `summary` · `autoFit` · `common` · `comps` · `rtOut` · `rt.band/reset/out` · `two` · `lineRowH` | baro/fprunOptions.ts:16–67 |
-| `fprun-range-row` | 값 축 범위 직접 입력 | **모름** — 2판도 RangeEdit 를 그리나(862) 여는 길(줄 메뉴)이 uid 없어 버려짐 — 확인 | views/roll/RollFpRun.tsx:639–640,862 · baro/fprunLink.ts:81 |
+| `fprun-range-row` | 값 축 범위 직접 입력 | **빠짐(12/3 가림)** — RangeEdit 를 여는 길은 줄 메뉴의 '범위 입력'(780)뿐인데 2판의 다리는 bar uid 가 없는 메뉴를 버림(`baro/fprunLink.ts:81`) · 대신할 옵션 · 명령 없음 | views/roll/RollFpRun.tsx:639–640,862 · baro/fprunLink.ts:81 |
 | 줄 이름 · 값 축 오른쪽 메뉴(이 줄만 · 숨김 · 모두 / 이 줄 값 맞춤 · 같은 눈금 · 범위 입력 · 자동 맞춤) | 줄 · 축 메뉴 | **빠짐** — 메뉴에 uid 가 없어 틀이 버림; 주석의 'window's commands (step 9)' 는 명령 표에 없음(일부는 옵션 shown · common · autoFit) | views/roll/RollFpRun.tsx:761–777 · baro/fprunLink.ts:8–9,81 |
 | `fprun-bundle-*` · `fprun-chip` | 줄 고르기 | **옮김** — `shown` | baro/fprunOptions.ts:23 |
 | 상태 줄 `fprun-chip-zoom` · `fprun-chip-sel` · `fprun-sel-stats` · `fprun-point` · `fprun-chip-stitch` · `fprun-hidden-ng` · `fprun-rt-cond` · `fprun-copied` | 확대 · 선택 · 점 · 조건 | **옮김** — 창 상태 줄 notes | views/roll/RollFpRun.tsx:843–852 |
@@ -194,7 +196,7 @@
 
 | 옛 화면 · 부품(data-testid 또는 부품 이름) | 하는 일 | 2판의 어디 | 근거(file:line) |
 |---|---|---|---|
-| 조작 안내 줄 `rt-hint` · `chain-hint` · `datum-hint` · `lh-hint` | 휠 · 끌기 안내 | **모름** — 2판에서 안 그림; rolltrend · rollchain · rolldatum · rollheat 에는 `map` 이 없음 — 틀 공통 지도로 족한지 확인 | views/roll/RollTrend.tsx:175 · views/roll/QualityChain.tsx:191 · views/roll/RollDatum.tsx:145 · views/roll/LayerHeatmaps.tsx:366 · baro/kinds.tsx:99,153,294 |
+| 조작 안내 줄 `rt-hint` · `chain-hint` · `datum-hint` · `lh-hint` | 휠 · 끌기 안내 | **빠짐(작음 · 12/3 가림)** — 넷 모두 `map` 없음 → 틀의 [?] 에 그 차트의 휠 · 끌기 없음(hint-3d 와 같은 꼴 — `map` 한 줄씩) | views/roll/RollTrend.tsx:175 · views/roll/QualityChain.tsx:191 · views/roll/RollDatum.tsx:145 · views/roll/LayerHeatmaps.tsx:366 · baro/kinds.tsx:99,153,294 |
 | RollTrend 그림 `roll-trend` · `rt-rows` · `rt-row-*` · `rt-band` · `rt-cell` · `rt-out` · `rt-axis` · `rt-head` · `rt-hover` · `rt-found` · `rt-case-*` · `rt-not-judged` · `rt-position` | 롤 경향 | **그대로** — `rolltrend` | baro/trendBody.tsx:86 |
 | RollTrend `rt-diag` | 진단 한 줄 | **일부러 뺌** — 'the diagnosis is its own window — Q2' | views/roll/RollTrend.tsx:140 |
 | `rt-view-cams` · `rt-view-modes` | 줄 종류 | **옮김** — `view` | views/roll/RollTrend.tsx:155 · baro/order5Options.ts:20–28 |
