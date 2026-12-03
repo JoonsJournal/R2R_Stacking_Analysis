@@ -1187,6 +1187,8 @@ registerTerms({
   'baro.rollcmp.r.group': '롤 {n} · 평균의 가운데 {m} {u} · 평균의 폭 {s} {u}',
   'baro.rolltarget.first': '묶음 {n} — 첫 묶음 {g} 의 요약',
   'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
+  'baro.opt.bar3d.camOn': '보이는 카메라 선', 'baro.opt.bar3d.camOn.TL': '왼쪽 위', 'baro.opt.bar3d.camOn.TR': '오른쪽 위', 'baro.opt.bar3d.camOn.ML': '왼쪽 가운데',
+  'baro.opt.bar3d.camOn.MR': '오른쪽 가운데', 'baro.opt.bar3d.camOn.BL': '왼쪽 아래', 'baro.opt.bar3d.camOn.BR': '오른쪽 아래',
   'baro.opt.bar3d.speed': '재생 속도', 'baro.opt.bar3d.speed.s30': '30 층/초', 'baro.opt.bar3d.speed.s60': '60 층/초', 'baro.opt.bar3d.speed.s120': '120 층/초', 'baro.opt.bar3d.speed.s300': '300 층/초',
   'baro.cmd.bar3d.stop': '멈춤 ■', 'baro.cmd.bar3d.stopOne': '재생을 멈추고 재생 머리를 지움', 'baro.off.bar3d.stop': '재생 머리가 없음', 'baro.bar3d.playAt': '재생 {n}층',
   'baro.rollcmp.line': '묶음 {g} · 롤 {r}', 'baro.rollcmp.moreGroups': '묶음 {n} — 앞의 {m} 만 그림', 'baro.rollcmp.moreRolls': '롤 {n} 은 안 그림(묶음마다 {m} 까지)',

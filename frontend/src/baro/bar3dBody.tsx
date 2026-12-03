@@ -73,7 +73,8 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: Bod
   // (걸음 7 part 2: rc8's Bar3D inside — the preset · FP lines · … — this window's options through the host)
   const setO = useRef(setOpt); setO.current = setOpt;
   const optKey = JSON.stringify(opt);
-  const opts = useMemo<WinOpts>(() => ({ get: (k) => opt[k], set: (k, v) => setO.current(k, v) }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (rc5 #6 · S9f 4: rc8's fpOff — the camera positions not in '보이는 카메라 선')
+  const opts = useMemo<WinOpts>(() => ({ get: (k) => (k === 'fpOff' ? (Array.isArray(opt.camOn) ? ['TL', 'TR', 'ML', 'MR', 'BL', 'BR'].filter((x) => !(opt.camOn as string[]).includes(x)).join(',') : '') : opt[k]), set: (k, v) => setO.current(k, v) }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset, opts);
   // (S7-14 §2: the play head → the group's pointer — the other windows follow it; the 3D itself plays from the old store)
   const liR = useRef<number[] | null>(null); liR.current = detail?.layers.layer_idx ?? null;
@@ -153,7 +154,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: Bod
   }, [hov, hxy, detail]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div ref={bodyEl} className="baro-bar3d-body baro-old" data-testid="bar3d-body" {...barMenu} tabIndex={-1} onKeyDown={layerKeys} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-dev={shown ? maxDeviation(shown.layers.d).toFixed(2) : undefined} data-comp={comp.join(',') || undefined} data-part={part} data-section={section} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div ref={bodyEl} className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-fpoff={String(opts?.get('fpOff') ?? '')} {...barMenu} tabIndex={-1} onKeyDown={layerKeys} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-dev={shown ? maxDeviation(shown.layers.d).toFixed(2) : undefined} data-comp={comp.join(',') || undefined} data-part={part} data-section={section} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
