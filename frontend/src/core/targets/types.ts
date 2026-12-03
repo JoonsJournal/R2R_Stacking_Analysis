@@ -114,7 +114,7 @@ export type State =
   | { k: 'empty' }
   | { k: 'few'; min: number }
   | { k: 'over'; n: number; max: number }
-  | { k: 'mixed'; by: KindId; groups: string[] }
+  | { k: 'mixed'; by: KindId; groups: string[]; /** the kind draws the groups on one sheet (`mixed: 'split'`) — drawable */ split?: true }
   | { k: 'gone'; refs: TargetRef[] }
   | { k: 'otherRoot' }
   | { k: 'unfit'; refs: TargetRef[] };

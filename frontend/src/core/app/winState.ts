@@ -9,7 +9,7 @@ export function stateOf(r: Resolved | null, showPicked: () => void, words: Parti
   mixed: { name: (kind: string) => string; side: { term: string; run: () => void } | null } | null = null): WinState {
   if (!r) return { k: 'ok' };
   const s = r.state;
-  if (s.k === 'ok') return { k: 'ok' };
+  if (s.k === 'ok' || (s.k === 'mixed' && s.split)) return { k: 'ok' }; // (rc5 #4: a split kind draws the groups itself)
   // (review S5-5 ⑧: nothing picked — the body's own word; something picked but nothing of it here — said, never a blank body
   //  nor a wait: "loading" is only for what is still being read)
   if (s.k === 'empty') return r.n.picked > 0 ? { k: 'say', term: 'core.state.none', tone: 'info' } : { k: 'ok' };

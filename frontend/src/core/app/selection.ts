@@ -31,7 +31,7 @@ export function emptiedModel(tm: TargetsModel, group: string, id: () => string):
 
 /** A resolve's state as a command's reason (ARCH_05 6.4): null = it can be drawn (empty · loading too). */
 export function offForState(st: State, words: Partial<Record<string, string>> = {}, kindName?: (kind: string) => string): Off | null {
-  if (st.k === 'ok' || st.k === 'empty' || st.k === 'loading') return null;
+  if (st.k === 'ok' || st.k === 'empty' || st.k === 'loading' || (st.k === 'mixed' && st.split)) return null; // (rc5 #4: groups drawn on one sheet)
   const own = words[st.k];
   if (own) return { term: own, slots: 'n' in st ? { n: st.n as number } : {} };
   if (st.k === 'over') return { term: 'core.state.over', slots: { n: st.n, max: st.max } };

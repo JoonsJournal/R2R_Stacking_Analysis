@@ -58,7 +58,7 @@ describe('resolve — the table of states', () => {
     const s = set([ref('box', 'A1'), ref('box', 'B1')]);
     const t: Takes = { unit: 'box', way: 'tiles', fit: 'none', same: ['shelf'] };
     const split = resolve(s, { ...t, mixed: 'split' }, ALL, tree);
-    expect([split.state, keys(split)]).toEqual([{ k: 'mixed', by: 'shelf', groups: ['st1/shelf:A', 'st1/shelf:B'] }, ['A1', 'B1']]);
+    expect([split.state, keys(split)]).toEqual([{ k: 'mixed', by: 'shelf', groups: ['st1/shelf:A', 'st1/shelf:B'], split: true }, ['A1', 'B1']]); // (rc5 #4: marked drawable)
     expect(resolve(s, { ...t, mixed: 'refuse' }, ALL, tree).units).toEqual([]);
   });
   it('outside the fence: not drawn, told in left.outside', () => {

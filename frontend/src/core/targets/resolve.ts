@@ -118,7 +118,7 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
       groups.set(g, [...(groups.get(g) ?? []), u]);
     }
     if (groups.size > 1) {
-      state = { k: 'mixed', by, groups: [...groups.keys()] };
+      state = { k: 'mixed', by, groups: [...groups.keys()], ...(t.mixed === 'split' ? { split: true as const } : {}) };
       if ((t.mixed ?? 'refuse') === 'refuse') units = [];
       break;
     }

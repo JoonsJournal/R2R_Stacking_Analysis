@@ -39,6 +39,10 @@ describe('a resolve state as a reason (ARCH_05 6.4)', () => {
     expect(offForState({ k: 'few', min: 2 })).toEqual({ term: 'core.state.few', slots: { min: 2 } });
     expect(offForState({ k: 'otherRoot' })).toBe('core.state.otherRoot');
   });
+  it('rc5 #4: mixed groups a kind splits on one sheet can run; refused ones say why', () => {
+    expect(offForState({ k: 'mixed', by: 'shelf', groups: ['a', 'b'], split: true })).toBeNull();
+    expect(offForState({ k: 'mixed', by: 'shelf', groups: ['a', 'b'] })).toEqual({ term: 'core.state.mixed', slots: { kind: 'shelf', n: 2 } });
+  });
 });
 
 describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
