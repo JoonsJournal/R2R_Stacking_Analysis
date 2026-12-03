@@ -1,3 +1,12 @@
+**12/4 01:43 — 밤 시험 끝(rc5 `39855e2c` · 01:34) — 처음 도는 rc5 의 전체 훑기**
+- e2e(옛 틀): **883 passed · 8 skipped · 1 flaky · 실패 0**. 훑기: **141 지남 · 23 아님 · 11 건너뜀(준비)**. (12/2 밤 = rc4 `efa19015` 125 / 8 / 11 — 비교는 rc4 → rc5 전부.)
+- 23 의 첫 가름(로그만 읽음 — 아직 다시 돌리지 않음):
+  - (가) **8067 = rc4 백엔드라 rc5 만의 길이 없음**: `eqmap_verdict`(U-175 원인 장부) · `causeflow`(rc4 에서도 아님) · `l1_progress`(rc4 에서도 아님) · `eqcontrol_each`(새 것) 넷.
+  - (나) **탐색기 줄을 못 찾고 멈춤**(레벨 2 · 4 의 줄 — 개발 데이터에서 쓴 검사가 큰 데이터의 나무에 안 맞는 듯): `lead_level` · `remount` · `split_pair` · `win_close` · `split_open`(rc4 에서도 아님) · `timeline`(page.goto 30 초) · `partcmp`.
+  - (다) **다른 창을 연 뒤 첫 창의 몸이 없음**(rc5 '탭 = 창' — 안 보이는 탭은 그리지 않는 듯): `barcause` · `barconcl` · `barfpall` · `barlayer` · `barprof` · `detail_menu` · `grid_enter`(Enter 로 창이 늘지 않음 1 → 1).
+  - (라) **말 · 배열 · 글쇠**: `cards_words`(4) · `fpchart_words`(3) · `matrix_words`(16) — 글쇠에서 오는 창의 말 · `arrange`(넷 — 칸 너비) · `fprun_keys`(둘 — [?] 창 지도 0 줄).
+- 다음(지금부터): 내 포트 8070(scratch · rc5 백엔드) · 8071 로 23 을 다시 돌려 (가) · (나) 를 가름 → 남는 것을 검사 탓 / 퇴행으로 나눠 고침 → U-178 브라우저 · 사진 → 전체 시험 → 커밋.
+
 **22:00 — 밤 시험 시작 · S7-88b 받음 · U-178 ①을 따로 나무에서**
 - 밤 시험: `NIGHT_API=8067 night.sh 39855e2c ~/r2r_v070/night_1203`(e2ewt 머리 `39855e2c` 확인 · e2e 로그 쌓이는 중). 21:50 에 내 서버 8070 · 8071 · 8072 닫음(8067 · 8059 그대로).
 - U-178 은 rc5wt 밖의 나무 `~/r2r_v070/u178wt`(가지 `wip/u178` · `39855e2c` + 패치)에서. §1-①: **core +3 −0**(`windows/kind.ts` `BodyProps.leadRef` 읽기 전용 2 줄 · `app/windows.tsx` 따를 때만 넘김 1 줄 · 공정 낱말 0) → core 누계 **+1,220 −574**. 몸은 `marksOf` — 따를 때 지금 묶음(그 설비 아래의 모델 · 롤)이 표식. 시험 `marksOf`(롤 → 그 롤 · 모델 → 그 모델 · 다른 설비 · 없음 → 제 표식). tsc 지남 · 세 시험 파일 39 지남.
