@@ -30,7 +30,11 @@ export function EqparetoBody({ resolved, win, tip, view }: BodyProps) {
   const picked = (view.get('eqpareto.picked') as string | null | undefined) ?? null;
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 400 });
-  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: Math.max(360, el.clientWidth - 20), h: Math.max(240, el.clientHeight - 60) })); ro.observe(el); return () => ro.disconnect(); }, []);
+  // (검토 S7-87d §3: the drawing's own cell is measured — not the body that scrolls: its bars changed what was measured, which
+  //  changed the drawing, which brought them back — the flicker. No constants: the line and the note are outside the cell.)
+  const cell = useRef<HTMLDivElement>(null);
+  const hasCell = !!d && (d.factors ?? []).length > 0;
+  useEffect(() => { const el = cell.current; if (!el) return; const ro = new ResizeObserver(() => setSize((o) => { const w = Math.max(360, Math.floor(el.clientWidth)), h = Math.max(240, Math.floor(el.clientHeight)); return o.w === w && o.h === h ? o : { w, h }; })); ro.observe(el); return () => ro.disconnect(); }, [hasCell]);
   const col = (n: string) => color(n, th);
   const f = d?.factors ?? [];
   const L = 52, R = 44, T = 14, B = 92, W = size.w, H = size.h, pw = W - L - R, ph = H - T - B;
@@ -38,11 +42,12 @@ export function EqparetoBody({ resolved, win, tip, view }: BodyProps) {
   const yv = (v: number) => T + (1 - Math.max(0, v) / top) * ph, yc = (c: number) => T + (1 - c / 100) * ph;
   const bw = f.length ? pw / f.length : pw, few = d ? vitalFew(d) : 0;
   return (
-    <div ref={box} className="small" data-testid="eqpareto-body" data-n={f.length} data-few={few} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
+    <div ref={box} className="small" data-testid="eqpareto-body" data-n={f.length} data-few={few} style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: 10, display: 'flex', flexDirection: 'column' }}>
       {!d ? <div className="muted">{t('baro.eqpareto.loading')}</div> : !f.length ? <div data-testid="eqpareto-none">{t('baro.eqpareto.none')}</div> : (<>
         <div data-testid="eqpareto-line" style={{ color: col('text-2'), marginBottom: 4 }}>
           {t('baro.eqpareto.line', { n: d.n_bars.toLocaleString(), e: d.n_eq, k: few, top: f.slice(0, few).map((x) => x.name).join(' · ') })}</div>
-        <svg width={W} height={H} role="img" aria-label={t('baro.kind.eqpareto')}>
+        <div ref={cell} data-testid="eqpareto-cell" style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto' }}>
+        <svg width={W} height={H} role="img" aria-label={t('baro.kind.eqpareto')} style={{ display: 'block' }}>
           {niceTicks(0, top, 5).map((v) => <g key={v}><line x1={L} x2={L + pw} y1={yv(v)} y2={yv(v)} stroke={col('stroke-1')} />
             <text x={L - 4} y={yv(v)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={col('text-3')}>{v}</text></g>)}
           <text x={L - 4} y={T - 4} textAnchor="end" fontSize={10} fill={col('text-3')}>%p</text>
@@ -58,6 +63,7 @@ export function EqparetoBody({ resolved, win, tip, view }: BodyProps) {
           <polyline data-testid="eqpareto-cum" points={f.map((x, i) => `${L + i * bw + bw / 2},${yc(x.cum)}`).join(' ')} fill="none" stroke={col('text-1')} strokeWidth={1.5} />
           {f.map((x, i) => <circle key={x.factor} cx={L + i * bw + bw / 2} cy={yc(x.cum)} r={3} fill={col('text-1')} />)}
         </svg>
+        </div>
         <div style={{ color: col('text-3') }} data-testid="eqpareto-note">{t('baro.eqpareto.note')}</div>
       </>)}
     </div>

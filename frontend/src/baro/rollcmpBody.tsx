@@ -82,7 +82,9 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
     more ? t('baro.rollcmp.moreRolls', { n: more, m: ROLLS_PER_GROUP }) : null].filter(Boolean).join(' · ') }); }, [groups.length, series.length, all.length, more]); // eslint-disable-line react-hooks/exhaustive-deps
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 640, h: 300 });
-  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: Math.max(320, el.clientWidth - 16), h: Math.max(200, el.clientHeight - 56) })); ro.observe(el); return () => ro.disconnect(); }, []);
+  // (검토 S7-87d §3: the drawing's own cell measured — the legend above it may take two lines · no constants)
+  const cell = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = cell.current; if (!el) return; const ro = new ResizeObserver(() => setSize((o) => { const w = Math.max(320, Math.floor(el.clientWidth)), h = Math.max(200, Math.floor(el.clientHeight)); return o.w === w && o.h === h ? o : { w, h }; })); ro.observe(el); return () => ro.disconnect(); }, []);
   const L = 52, R = 12, T = 10, B = 26, W = size.w, H = size.h;
   const xs = series.flatMap((s) => s.pts.map((p) => p.x)), ys = series.flatMap((s) => s.pts.map((p) => p.y));
   const x0 = 0, x1 = xs.length ? xs.reduce((a, b) => Math.max(a, b)) : 1, y0 = ys.length ? ys.reduce((a, b) => Math.min(a, b)) : 0, y1 = ys.length ? ys.reduce((a, b) => Math.max(a, b)) : 1; // (K-1: no spread)
@@ -93,7 +95,7 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
   const posWord = (s: Series, x: number) => (pct ? `${fmt(x, 0)} %` : (mats[s.group.key] ? axisLabel(mats[s.group.key]!, colMode === 'bar' ? Math.floor(x) : x) : fmt(x, 1)));
   const ticks = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
   return (
-    <div ref={box} className="t-label" data-testid="rollcmp-body" data-groups={groups.length} data-series={series.length} data-xby={pct ? 'xpct' : 'xpos'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: 8 }}>
+    <div ref={box} className="t-label" data-testid="rollcmp-body" data-groups={groups.length} data-series={series.length} data-xby={pct ? 'xpct' : 'xpos'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: 8, display: 'flex', flexDirection: 'column' }}>
       {groups.map((g) => <GroupAsk key={g.key} win={win} g={g} q={qOf(g)} onData={onData} />)}
       <div className="row" data-testid="rollcmp-legend" style={{ gap: 14, flexWrap: 'wrap', marginBottom: 4, color: col('text-2') }}>
         {taken.map(({ g, rolls }) => (
@@ -101,9 +103,10 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
             <span style={{ display: 'inline-block', width: 14, height: 4, background: col(g.color), verticalAlign: 'middle', marginRight: 4 }} />
             {g.eq} · {g.product} <span className="muted">{rolls.length ? t('baro.rollcmp.rolls', { n: rolls.length }) : t('baro.rollcmp.pickRolls')}</span></span>))}
       </div>
+      <div ref={cell} data-testid="rollcmp-cell" style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto' }}>
       {cat ? <div className="muted" data-testid="rollcmp-cat">{t('baro.rollcmp.categorical')}</div>
         : !series.length ? <div className="muted" data-testid="rollcmp-none">{noRolls ? t('baro.cards.cmpEmpty') : t('baro.rollcmp.loading')}</div>
-        : <svg width={W} height={H} role="img" aria-label={t('baro.kind.rollcmp')} data-testid="rollcmp-svg"
+        : <svg width={W} height={H} role="img" aria-label={t('baro.kind.rollcmp')} data-testid="rollcmp-svg" style={{ display: 'block' }}
             onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), px = e.clientX - r.left; // (rc8's tooltip — 위치 · each line's value there)
               if (px < L || px > W - R) { tip(null, 0, 0); return; }
               const xv = x0 + ((px - L) / Math.max(1e-9, W - L - R)) * (x1 - x0), first = series[0];
@@ -123,6 +126,7 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
               <polyline key={id} data-testid="rollcmp-line" data-group={s.group.key} data-roll={s.roll} data-picked={picked === id ? 1 : 0} points={s.pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(' ')}
                 fill="none" stroke={col(s.group.color)} strokeOpacity={s.shade} strokeWidth={picked === id ? 3 : 1.6} />); })}
           </svg>}
+      </div>
     </div>
   );
 }
