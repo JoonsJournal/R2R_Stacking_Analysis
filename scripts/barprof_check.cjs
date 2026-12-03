@@ -4,6 +4,7 @@
 // host's set: place → number; sending the place would give one less) · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barprof_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { rollToBars, openDetail } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
@@ -52,7 +53,7 @@ const BASE = process.argv[2];
       { const m2 = p.locator('[data-testid=detail-options] input[data-opt="ma"]').first(); if (await m2.count()) { await m2.fill('31'); await m2.press('Enter'); await p.waitForTimeout(500); } }
     }
     // the group's layer from the FP run chart
-    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]'); await W.arrange(p, 'side'); // (rc5 탭 = 창: a window put behind as a tab is not drawn — the two side by side, as a person reads both)
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
     const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     { // review S6-4 §5 · PRECHECK_6 §2 ③: the pointer's layer is the group's (not rc8's old store) — both ways

@@ -160,6 +160,9 @@ const BASE = process.argv[2];
     check('D-26 · ② 라: an aside with four tabs (대상 · 선택 항목 · 결과 · 옵션), one selected', (await detail(a).getAttribute('aria-label')) === '상세 창'
       && tabs.map((x) => x[0]).join() === '대상,선택 항목,결과,옵션' && tabs.filter((x) => x[1] === 'true').length === 1, tabs);
     check('D-6: it follows the set — the head names it ("롤 1 · bar N · EQ · model")', (await head(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)} · ${e0.equip} · ${p0.product}`, await head(a));
+    // (rc5 #5 · 검토 S7-83 §2: with a roll window drawn '대상' is its roll summary card — roll_target_check holds that; these
+    // D-steps are the frame's own rows for the explorer's pick: the FP windows opened above closed first)
+    await W.closeAll(a); await a.waitForTimeout(400);
     const rowsText = await a.locator('[data-testid=detail-body] .core-detail-rows').textContent();
     const [code, when] = r0.roll.split('@');
     check('D-22 · S4-15: the target tab — the roll\'s summary (its code and its time on two lines · bars · grade)', rowsText.includes(`롤${code}`) && rowsText.includes(when.replace('T', ' ')) && rowsText.includes(String(r0.n_bars)), rowsText);
@@ -206,6 +209,7 @@ const BASE = process.argv[2];
     check('D-7 · Q2: pinned — a new pick does not move it (aria-pressed); unpinned — it follows again', whilePinned === pinnedHead && pressed === 'true' && (await head(a)) !== pinnedHead,
       { pinnedHead, whilePinned, pressed, after: await head(a) });
     // pinned with a window in use, that window closed → said + [고정 풀기]
+    if (!(await a.locator('.core-win:not(.core-win-empty)').count())) { await a.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await a.click('.core-ribbon [data-cmd="open.fprun"]'); await a.waitForTimeout(1500); } // (the windows were closed for the D-steps)
     await a.locator('.core-win:not(.core-win-empty)').first().click(); await a.waitForTimeout(100);
     await a.click('[data-cmd="detail.pin"]');
     await a.locator('.core-win:not(.core-win-empty)').first().locator('[data-cmd="win.close"]').click(); await a.waitForTimeout(200);

@@ -3,6 +3,7 @@
 // LayerDetail took the number's place in this bar — the host: number → place, PRECHECK_6 §2 ①) · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barlayer_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
@@ -26,7 +27,7 @@ const BASE = process.argv[2];
     const title0 = (await body.locator('[data-testid=layer-detail] .panel-title').first().textContent()) ?? '';
     check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · no layer chosen: says how ("${(await body.getByTestId('barlayer-pick').textContent().catch(() => ''))?.slice(0, 24)}…") · title "${title0}"`,
       /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && (await body.getByTestId('barlayer-pick').count()) === 1 && title0 === '층 상세', null);
-    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]'); await W.arrange(p, 'side'); // (rc5 탭 = 창: a window put behind as a tab is not drawn — the two side by side, as a person reads both)
     const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
     const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(cv.x + cv.width * 0.02, cv.y + cv.height / 2); await p.waitForTimeout(1500);

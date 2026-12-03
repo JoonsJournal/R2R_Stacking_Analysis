@@ -4,6 +4,7 @@
 // it ⑥ 결과: a line per group · V3 ⑦ 신호 = 모드: panels Tx … ⑧ the file: 200 · names hidden when asked.
 // Usage: node scripts/partcmp_check.cjs http://127.0.0.1:8058 [outDir]   (scratch — a DB copy with equipment of two rolls)
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8058', OUT = process.argv[3];
 const res = [], errors = [];
@@ -56,7 +57,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await line.click(); await p.waitForTimeout(3000);
     const w1 = await p.locator('.core-win[data-win]').count(), act = ((await p.locator('.core-win.active').first().innerText().catch(() => '')) ?? '').slice(0, 60);
     check(`⑤ a line pressed → 선택 항목 roll "${roll}" → [FP 연속 차트로 ▸] › FP 연속 차트 on that one roll ("${act.replace(/\n/g, ' ').slice(0, 50)}")`, !!roll && /FP 연속 차트/.test(act) && /1개/.test(act), { roll, w0, w1, act });
-    await p.locator('.core-win').filter({ has: p.getByTestId('partcmp-body') }).first().click({ position: { x: 300, y: 10 } }); await p.waitForTimeout(400);
+    await W.winOf(p, 'partcmp'); await p.waitForTimeout(400); // (rc5 탭 = 창: 성분 비교 went behind as a tab — its tab pressed)
     await tab('result'); const gl = await p.getByTestId('partcmp-groupline').count(), v3 = (await p.getByTestId('partcmp-v3').innerText().catch(() => '')) ?? '';
     const gNow = (await at()).g; // (the FP window picked the roll — 성분 비교 follows the pick: its groups now)
     if (OUT) { await p.waitForTimeout(7000); } if (OUT) await shot(p, { path: `${OUT}/S7_59a_partcmp_result_d1920.png` });

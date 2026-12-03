@@ -4,6 +4,7 @@
 // (its NUMBER) → the layer detail window says that very number (it converts to its place itself) · PageDown: the next bar.
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barconcl_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const { rollToBars } = require('./lib/pickBars.cjs');
 
@@ -77,7 +78,7 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
     if (withLayer) {
       while ((await body.getAttribute('data-uid')) !== withLayer) { await p.keyboard.press('PageUp'); await p.waitForTimeout(400); }
       await body.getByTestId('barconcl-list').waitFor({ timeout: 30000 });
-      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barlayer"]');
+      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barlayer"]'); await W.arrange(p, 'side'); // (rc5 탭 = 창: the conclusion and the layer detail side by side)
       const ld = p.getByTestId('barlayer-body').first(); await ld.getByTestId('layer-detail').waitFor({ timeout: 60000 });
       // (the new window pages the same roll — bring it to the same bar)
       await p.locator('.core-win:has([data-testid=barlayer-body]) .core-win-head').click();

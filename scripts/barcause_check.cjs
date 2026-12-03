@@ -4,6 +4,7 @@
 // what-if (asked with dataset=) · unchecked → gone · and the 3D's layer click now reaches the group (its setter through the host).
 // Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barcause_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 const { rollToBars } = require('./lib/pickBars.cjs');
 
 const BASE = process.argv[2];
@@ -52,7 +53,7 @@ const BASE = process.argv[2];
     check(`a grade-change layer pressed ("${text}" on ${(await body.getAttribute('data-uid'))?.split('|')[3]}) → the group's layer ${await body.getAttribute('data-layer')}`, n != null && (await body.getAttribute('data-layer')) === n, { text, layer: await body.getAttribute('data-layer') });
     // review S6-5 §3: the waterfall's choices are the group's — a layer-profiles window of the same group sees them (as rc8's Bar
     // screen) · read back by the waterfall itself through the group (its chip · its check)
-    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barprof"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barprof"]'); await W.arrange(p, 'side'); // (rc5 탭 = 창: a window put behind as a tab is not drawn — the two side by side, as a person reads both)
     const prof = p.getByTestId('barprof-body').first(); await prof.getByTestId('layer-profiles').waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
     check(`a layer-profiles window of the group on the same bar (${(await prof.getAttribute('data-uid'))?.split('|')[3]})`, (await prof.getAttribute('data-uid')) === (await body.getAttribute('data-uid')), null);
     const chip = body.getByTestId('cause-cam').first(); const pos = await chip.getAttribute('data-pos');
@@ -73,7 +74,7 @@ const BASE = process.argv[2];
     check(`what-if checked → asked with dataset= (${wi.length} · ${wi[0]?.status}) · the profiles' margin column dashes it (${on.filter((x) => x === '1').length}) · unchecked → gone (${off.filter((x) => x === '1').length})`,
       wi.length > 0 && wi.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200) && on.includes('1') && !off.includes('1'), { wi: wi.slice(0, 1), on, off });
     // the 3D's layer click reaches the group now (Bar3D's setter through the host)
-    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.bar3d"]');
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.bar3d"]'); await W.arrange(p, 'side'); // (rc5 탭 = 창: a window put behind as a tab is not drawn — the two side by side, as a person reads both)
     const d3 = p.getByTestId('bar3d-body').first(); await p.waitForFunction(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); return !!c && c.width > 10; }, null, { timeout: 60000 }); await p.waitForTimeout(2000);
     const before = await d3.getAttribute('data-layer');
     const cv = await d3.locator('canvas').first().boundingBox(); let after = before;
