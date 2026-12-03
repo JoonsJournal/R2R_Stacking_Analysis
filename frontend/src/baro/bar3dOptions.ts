@@ -34,5 +34,8 @@ export const BAR3D_OPTIONS: OptionDef[] = [
   { key: 'hiddenDash', term: T('hiddenDash'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'gfx', term: T('gfx'), scope: 'app', type: 'pick', values: v('gfx', ['auto', 'hq', 'lite']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'axesMode', term: T('axesMode'), scope: 'app', type: 'pick', values: v('axesMode', ['auto', 'always', 'off']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
+  // (rc5 #6 · S9f 3 · rc8 BarView: the play speed — layers a second · rc8's four)
+  { key: 'speed', term: T('speed'), scope: 'kind', type: 'pick', initial: 's120', calc: false, onTarget: 'keep', place: { menu: true, detail: true },
+    values: ['s30', 's60', 's120', 's300'].map((id) => ({ id, term: `baro.opt.bar3d.speed.${id}` })) },
   { key: 'splitClosed', term: T('splitClosed'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
 ];

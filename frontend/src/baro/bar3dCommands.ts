@@ -10,6 +10,10 @@ export const BAR3D_COMMANDS: CommandDef[] = [
     place: { ribbon: { tab: kindTab('bar3d'), group: 'baro.cmd.fprun.g.look' }, tools: 45, menu: 'other', search: true },
     // (no pressed look — the frame's tool row is not drawn again on the old store's play: as 데이텀's ▶; the tip says 다시 누르면 멈춤)
     when: (c) => (c.can?.('bar3d.play') ? null : 'baro.off.bar3d.play') },
+  // (rc5 #6 · S9f 3 · rc8's ■: stops the play and lets the head go — on while a head is there)
+  { id: 'bar3d.stop', term: 'baro.cmd.bar3d.stop', one: 'baro.cmd.bar3d.stopOne', scope: 'window', needs: 'view', // (no icon of its own — the words '멈춤 ■')
+    place: { ribbon: { tab: kindTab('bar3d'), group: 'baro.cmd.fprun.g.look' }, menu: 'other', search: true }, // (not on the tool row — ten at most · R2)
+    when: (c) => (c.can?.('bar3d.stop') ? null : 'baro.off.bar3d.stop') },
   // 검토 S7-56b §1-1 (FEEDBACK_1201 B11 — rc8 의 ⟲ ⟳): a 90° turn about the layer axis — the keys Q · E did it alone (no button)
   ...(['l', 'r'] as const).map((d): CommandDef => ({ id: `bar3d.rot${d}`, term: `baro.cmd.bar3d.rot${d}`, one: `baro.cmd.bar3d.rot${d}One`, icon: d === 'l' ? 'rotl' : 'rotr', scope: 'window', needs: 'view',
     place: { ribbon: { tab: kindTab('bar3d'), group: 'baro.cmd.fprun.g.look' }, tools: d === 'l' ? 31 : 32, menu: 'other', search: true },

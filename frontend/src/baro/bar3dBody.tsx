@@ -45,18 +45,27 @@ export function Bar3DBody(p: BodyProps) {
   return <Bar3DInner {...p} />;
 }
 
-function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip }: BodyProps) {
+function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
     // (S7-14 §2: 층 재생 — rc8's ▶: from the layer in use · pressed again: stopped)
-    more: { 'bar3d.play': () => { const n = detail?.layers.layer_idx.length ?? 0; if (!n) return false; const s = useUI.getState();
+    more: { 'bar3d.stop': () => { useUI.getState().set({ playing: false, playLayer: null }); }, // (rc5 #6: rc8's ■)
+      'bar3d.play': () => { const n = detail?.layers.layer_idx.length ?? 0; if (!n) return false; const s = useUI.getState();
       if (s.playing) s.set({ playing: false }); else s.set({ playing: true, playLayer: k >= 0 && k < n - 1 ? k : 0 }); },
       // (S7-56b §1-1 · B11: rc8's ⟲ ⟳ — the same 90° turn the keys Q · E make, this window's alone)
       'bar3d.rotl': () => { useUI.getState().set({ rotate: { step: -1, nonce: Date.now(), win } }); }, 'bar3d.rotr': () => { useUI.getState().set({ rotate: { step: 1, nonce: Date.now(), win } }); },
       // (RC8 부품 대조 46 · CHECK_rc4 70: rc8's ViewHead [맞춤] — the camera back on the stack's box)
       'bar3d.fit': () => { setFit3((n) => n + 1); } },
-    canMore: (id) => (id === 'bar3d.play' || id === 'bar3d.rotl' || id === 'bar3d.rotr' || id === 'bar3d.fit' ? !!detail?.layers.layer_idx.length : true) }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+    canMore: (id) => (id === 'bar3d.stop' ? useUI.getState().playLayer != null : id === 'bar3d.play' || id === 'bar3d.rotl' || id === 'bar3d.rotr' || id === 'bar3d.fit' ? !!detail?.layers.layer_idx.length : true) }); // (② the layer pressed — as a person reads it) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settings = useOldSettings();
   const { uid, dataset, detail, r: rBar } = useBarDetail(resolved, win);
+  // (rc5 #6 · S9f 3: the speed — the 3D reads rc8's store; '재생 N층' on the head while a head is there, said at most four times a second)
+  useEffect(() => { const sp = Number(String(opt.speed ?? 's120').slice(1)); if (sp > 0 && useUI.getState().playSpeed !== sp) useUI.getState().set({ playSpeed: sp }); }, [opt.speed]);
+  const playAt = useUI((s) => s.playLayer);
+  const saidAt = useRef(0), sayR = useRef<number | null>(null), nowN = useRef<number | null>(null);
+  useEffect(() => { nowN.current = playAt != null ? detail?.layers.layer_idx[playAt] ?? null : null;
+    const say = () => { saidAt.current = Date.now(); sayR.current = null; const n = nowN.current; report?.({ line: n != null ? t('baro.bar3d.playAt', { n: shownLayer(n, detail?.dummy ?? 0) }) : null }); }; // (the latest — a late call never says an old layer)
+    if (nowN.current == null) { if (sayR.current != null) { window.clearTimeout(sayR.current); sayR.current = null; } say(); }
+    else if (Date.now() - saidAt.current > 250) say(); else if (sayR.current == null) sayR.current = window.setTimeout(say, 250); }, [playAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)
   const o = { color: (opt.color as LayerColor) ?? 's', auto: opt.auto !== false, factor: Number(opt.factor ?? 200), z: Number(opt.z ?? 1), ma: Number(opt.ma ?? 31), range: (opt.range as RangeMode) ?? 'auto' };
   const ui = { layerColor: o.color, ma: o.ma, rangeMode: o.range, xyAuto: o.auto, exaggeration: o.factor, zScale: o.z };
