@@ -100,7 +100,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
               onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => P.close(id)} moreOff={t('core.win.moreLater')}
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}
               under={r && !empty ? def.headLine?.({ win: id, kind: kind.id, units: r.units.map((u) => u.ref), members: set?.members ?? [], root: S.root, fence: set?.fence ?? {}, setFence: S.setFence,
-                pinned: set?.origin.how === 'pin', unpin: () => W.act(pinWindow(W.w, { win: id, set: null })) }) : undefined}>
+                pinned: set?.origin.how === 'pin', unpin: () => W.act(pinWindow(W.w, { win: id, set: null })), pick: (ref) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, {}); } }) : undefined}>
               {r && <BodyWithParts Body={kind.Body} parts={id === detailWin ? kind.detail : undefined} resolved={r} fence={set?.fence ?? {}} setFence={S.setFence} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
                 view={{
                   // step 12 (`keep`): a kept value carries what it was for — another target does not use it

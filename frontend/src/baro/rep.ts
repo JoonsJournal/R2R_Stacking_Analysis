@@ -6,7 +6,7 @@ import type { TargetRef } from '../core/targets/types';
 
 /** U-176 · S7-87b §3-2: the one switch of the 성분 바탕 screens — on in the rc6 branch, merged into rc5 off. */
 /** The one switch (repOn — with backend partsbase.ON). rc5: merged off — U-176 · S7-87b §3: on once its steps are accepted. */
-export const REP = { on: false };
+export const REP = { on: true }; // (the rc6 branch: on — rc5 has it off)
 
 export type RepBar = { uid: string; roll?: string; label: string; r: number; size?: number | null; n_cand: number; weak: boolean };
 export type RepGroup = { why: string | null; n_rolls: number; n_bars: number; agree?: number | null; bar?: RepBar; far?: { uid: string; roll?: string; label: string; s: number };
@@ -30,6 +30,17 @@ export function repOf(ans: RepAnswer | null | undefined, ref: TargetRef): RepOf 
   if (groups.length !== 1) return { why: groups.length ? 'many' : 'none' }; // (an equipment of several models: no one bar)
   const g = ans.groups[groups[0]];
   return g?.bar ? bar(g.bar, 'model', groups[0]) : { why: g?.why ?? 'missing', group: groups[0] };
+}
+
+/** 걸음 2 뒤 절반 (걸음 0 §4-3): a bar → what it is the representative of (its equipment × model, or one roll of it) — none: null.
+ *  The head line reads it (the window holds one bar; whether the bar came by the filler or was picked, it is the same bar). */
+export function repWhose(ans: RepAnswer | null | undefined, uid: string): { group: string; g: RepGroup; info: RepBar; of: 'model' | 'roll'; roll?: string } | null {
+  if (!ans) return null;
+  for (const [group, g] of Object.entries(ans.groups)) {
+    if (g.bar?.uid === uid) return { group, g, info: g.bar, of: 'model' };
+    for (const [roll, r] of Object.entries(g.rolls ?? {})) if (r.bar?.uid === uid) return { group, g, info: r.bar, of: 'roll', roll };
+  }
+  return null;
 }
 
 // the answers already read — per data set (the frame's filler is synchronous: it reads what is here, never waits)
