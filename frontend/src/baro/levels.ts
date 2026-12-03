@@ -128,7 +128,7 @@ export function analysisCell(a: Analysis, p: Picked): Seen {
 }
 
 // ── the conditions of ○ ───────────────────────────────────────────────────────────────────────────────────────────
-type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6';
+type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6' | 'stats6';
 const PARTS_EPS = 6, PARTS_ROLLS = 20;
 const CMP_EPS = 6, CMP_ROLLS = 5; // (rc5 #4 — 프로파일 비교: groups · rolls a group · 검토 S7-81 Q1) // (검토 S7-59a §2 — 성분 비교: equipment × model 1 ~ 6 · rolls up to 20 on one sheet)
 const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups(p.n.ep) : whyOff({ how: 'pick', what: 'model' })));
@@ -146,6 +146,7 @@ const COND: Record<Cond, (p: Picked) => Seen> = {
   nRule: (p) => (p.n.ep === 1 ? seen('open') : side(p)),
   // (rc5 #4 · 검토 S7-81 Q2: 프로파일 비교 — groups 1 ~ 6 · rolls up to six five's: opening past it is off, said)
   cmp6: (p) => (p.n.ep >= 1 && p.n.ep <= CMP_EPS && p.n.roll <= CMP_EPS * CMP_ROLLS ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: CMP_EPS } })),
+  stats6: (p) => (p.n.ep >= 1 && p.n.ep <= CMP_EPS ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: CMP_EPS } })), // (롤 비교 — models up to six)
   upTo6: (p) => (p.n.ep >= 1 && p.n.ep <= PARTS_EPS && p.n.roll <= PARTS_ROLLS ? seen('open') : seen('none', { term: 'baro.level.why.parts', slots: { n: p.n.ep, r: p.n.roll } })),
 };
 
@@ -205,8 +206,8 @@ export const partsRow = (id: string): KindRow => ({ id, of: 'eq', cells: cells('
   cond: { F: 'upTo6', 'E+': 'upTo6', E1: 'upTo6', P: 'upTo6', 'R+': 'upTo6' } });
 /** rc5 #4 (검토 S7-81 §3 ②): 프로파일 비교's row — nothing picked off · groups up to six (opening past it off · said) · a bar goes
  *  up to its roll (U-153). */
-export const groupsRow = (id: string): KindRow => ({ id, of: 'roll', cells: cells('✕ ○ ○ ○ ○ ● ○ ● ●'), why: { how: 'pick', what: 'model' },
-  cond: { F: 'cmp6', 'E+': 'cmp6', E1: 'cmp6', P: 'cmp6', 'R+': 'cmp6' } });
+export const groupsRow = (id: string, c: Cond = 'cmp6'): KindRow => ({ id, of: 'roll', cells: cells('✕ ○ ○ ○ ○ ● ○ ● ●'), why: { how: 'pick', what: 'model' },
+  cond: { F: c, 'E+': c, E1: c, P: c, 'R+': c } });
 /** A Bar 분석 kind's row: a bar picked, nothing else (걸음 0 §4 · §10 물음 1 — no way down from a roll). */
 export const barRow = (id: string): KindRow => ({ id, of: 'bar', cells: cells('✕ ✕ ✕ ✕ ✕ ✕ ✕ ✕ ●'), why: { how: 'pick', what: 'bar' } });
 
@@ -219,6 +220,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
     if (s7) return [{ ...s7, id: k.id }]; // (7단계: the kind's own row of the stage's table)
     if (k.id === 'partcmp') return [partsRow(k.id)]; // (S7-59a: many groups on one sheet)
     if (k.id === 'rollcmp') return [groupsRow(k.id)]; // (rc5 #4: groups on one sheet — U-164 (가))
+    if (k.id === 'rollstats') return [groupsRow(k.id, 'stats6')]; // (rc5 #4 ②: models up to six — a block each)
     if (KIND_LEVEL[k.id] === 'eq') return [analysisRow(k.id, 'eq')]; // (차례 3: the timeline — 설비 분석's own column, as its old row read)
     const of = k.unit ? UNIT[k.unit] : undefined;
     return of === 'bar' ? [barRow(k.id)] : of === 'roll' ? [rollRow(k.id, k.takes.unit === 'product' && k.takes.way === 'one' && (k.takes.max ?? 1) > 1)] : []; });

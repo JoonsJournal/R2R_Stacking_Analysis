@@ -21,6 +21,7 @@ import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult 
 import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } from './eqsummaryBody';
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { ROLLCMP_OPTIONS, RollcmpBody } from './rollcmpBody';
+import { ROLLSTATS_OPTIONS, RollstatsBody } from './rollstatsBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
@@ -157,8 +158,9 @@ export const KINDS = defineKinds(withEmptyMenus([
     // 롤 비교: every roll of the model — not the rolls chosen (V070_13b2 O ②: rc8 drew it beside the chosen rolls' card): a
     // roll or a bar picked goes up to its model (fit up)
     id: 'rollstats', term: 'baro.kind.rollstats', one: 'baro.kind.rollstats.one', icon: 'a-pool', ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
-    follows: 'product', takes: { unit: 'product', way: 'one', fit: 'both', downFrom: ['eq'], picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
-    options: CARDS_OPTIONS, Body: makeCardsBody('stats'), min: { w: 320, h: 220 }, done: true, // (15 켬)
+    // (rc5 #4 ② · 검토 S7-81: up to six models on one sheet — a block each · the level table opens it for six at most)
+    follows: 'product', takes: { unit: 'product', way: 'one', fit: 'both', downFrom: ['eq'], picks: ['eq', 'product', 'roll', 'bar'], max: 6, over: 'refuse', mixed: 'refuse', order: 'tree' },
+    options: ROLLSTATS_OPTIONS, Body: RollstatsBody, min: { w: 320, h: 220 }, done: true, // (15 켬)
   },
   {
     // 5단계 차례 3-가 (S5_차례3가_걸음0_매트릭스.md · NOTE_1125): the roll matrix — the model's rolls whole (part: whole —

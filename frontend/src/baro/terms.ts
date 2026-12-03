@@ -1169,6 +1169,7 @@ registerTerms({
   'baro.partcmp.read': '읽는 법: 반복의 몫 10 % 아래 = 공통 모양이 적음 · 일치도 60 % 아래 = 대표로 쓰지 말 것(두 갈래일 수 있음) · 롤 사이 ≪ 설비 사이 = 설비마다의 공통 모양 · 세 몫은 서로 독립이 아닐 수 있음',
   'baro.level.why.sheet': '설비 × 모델 {n}개 — 이 창은 {m}개까지 한 장에',
   'baro.opt.rollcmp.xby': '가로축', 'baro.opt.rollcmp.xby.xpos': '롤의 위치', 'baro.opt.rollcmp.xby.xpct': '같은 길이(%)',
+  'baro.opt.rollstats.samescale': '같은 눈금', 'baro.rollstats.lineGroups': '모델 {g} · 롤 {n} — 고른 롤과 무관',
   'baro.rollcmp.line': '묶음 {g} · 롤 {r}', 'baro.rollcmp.moreGroups': '묶음 {n} — 앞의 {m} 만 그림', 'baro.rollcmp.moreRolls': '롤 {n} 은 안 그림(묶음마다 {m} 까지)',
   'baro.rollcmp.rolls': '롤 {n}', 'baro.rollcmp.pickRolls': '롤을 고르면 선', 'baro.rollcmp.categorical': '형상 유형은 선 비교 없음 — 연속 지수를 고르세요', 'baro.rollcmp.loading': '롤 매트릭스를 읽는 중…',
   'baro.level.why.parts': '설비 × 모델 {n}개 · 롤 {r}개 — 성분 비교는 여섯 · 스물까지 한 장에',

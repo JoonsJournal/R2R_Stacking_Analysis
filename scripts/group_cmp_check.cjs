@@ -1,7 +1,7 @@
 // rc5 #4 ① (S9d 걸음 0 §4 · 검토 S7-81): 프로파일 비교 with groups — ① a roll of each of two equipment's models picked →
 // opened (no refusal) · two groups · two colours · a line each ② 가로축 [같은 길이(%)] on the tool row → the axis in % ③ a
 // line pressed → that roll is the window's (marked) · the frame's '지금' ④ seven models picked → the ribbon's 프로파일 비교
-// off with its why (the level table) · page errors 0.  Usage: node scripts/group_cmp_check.cjs <base>
+// off with its why (the level table) ⑤ 롤 비교 two models of two equipment — a block each, one scale ⑥ [같은 눈금] off · page errors 0.  Usage: node scripts/group_cmp_check.cjs <base>
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const BASE = process.argv[2];
@@ -41,6 +41,18 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.mouse.click(bb.x + pt[0], bb.y + pt[1]); await p.waitForTimeout(800);
     const marked = await p.locator('[data-testid=rollcmp-line][data-picked="1"]').count(), st = await p.locator('[data-area=status]').innerText().catch(() => '');
     check(`③ a line pressed → marked (${marked}) · status "${(st.match(/지금: [^\n]*/) ?? [''])[0]}"`, marked === 1 && /지금: /.test(st), { marked, st });
+    // ⑤ 롤 비교 — two models of two equipment: one window, a block each, their colours, one scale · [같은 눈금] off → each its own
+    await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {}); await p.waitForTimeout(300);
+    const m1 = eqs.nth(0).locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]'), m2 = eqs.nth(1).locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]');
+    await m1.click(); await m2.click({ modifiers: [MOD] }); await p.waitForTimeout(400);
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rollstats"]').first().click();
+    await p.waitForSelector('[data-testid=rollstats-block] [data-testid=roll-stats]', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(1500);
+    const stb = p.getByTestId('cards-body-stats'), blocks = await p.getByTestId('rollstats-block').evaluateAll((l) => l.map((e) => e.getAttribute('data-color')));
+    const same1 = await stb.getAttribute('data-same');
+    check(`⑤ 롤 비교 — two models of two equipment: one window · blocks ${blocks.length} (${blocks.join(' · ')}) · one scale (${same1})`, blocks.length === 2 && new Set(blocks).size === 2 && same1 === '1', { blocks, same1 });
+    await p.locator('section.core-win[data-kind=rollstats] [data-cmd="opt.rollstats.samescale"]').first().click(); await p.waitForTimeout(800);
+    const same2 = await stb.getAttribute('data-same');
+    check(`⑥ [같은 눈금] off → each block its own scale (${same2})`, same2 === '0', { same2 });
     // ④ seven models → off with why
     await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {}); await p.waitForTimeout(300);
     await p.locator('[role=treeitem][aria-level="1"]').first().locator('.core-fold').click().catch(() => {}); await p.waitForTimeout(300); // (folded back to the root)
@@ -52,5 +64,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

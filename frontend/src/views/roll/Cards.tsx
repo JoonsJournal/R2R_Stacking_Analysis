@@ -264,7 +264,24 @@ function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; 
 /** C9 롤 비교: each roll's mean of the matrix value ± 95 % CI (bars of the period, NG and unusable left out) and how
  *  the bar-to-bar variance splits into 롤 (between the roll means) and bar (within the rolls). One model on ③ —
  *  the 설비 · 제품 모델 shares are in ② 설비 비교. */
-export function RollStats({ m, fill = false }: { m: RollMatrix; fill?: boolean }) {
+/** The rolls' means ± 95 % CI, the roll share and their range (pure — RollStats's numbers; rc5 #4: 롤 비교's blocks share one scale). */
+export function rollStatsOf(m: RollMatrix) {
+  const c = m.cells;
+  const per = m.rows.map((row, r) => {
+    const v: number[] = [];
+    for (let i = 0; i < c.uid.length; i++) if (c.row[i] === r && c.use[i] && c.value[i] != null && !(c.flags[i] & FLAG.NG)) v.push(c.value[i]!);
+    const n = v.length, mean = n ? v.reduce((a, b) => a + b, 0) / n : NaN;
+    const sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : NaN;
+    return { roll: row.roll_id, n, mean, ci: n > 1 ? (1.96 * sd) / Math.sqrt(n) : NaN, v };
+  }).filter((x) => x.n > 0);
+  const all = per.flatMap((x) => x.v), g = all.length ? all.reduce((a, b) => a + b, 0) / all.length : NaN;
+  const ssT = all.reduce((a, b) => a + (b - g) ** 2, 0), ssR = per.reduce((a, x) => a + x.n * (x.mean - g) ** 2, 0);
+  const lo = per.reduce((a, x) => Math.min(a, x.mean - (Number.isFinite(x.ci) ? x.ci : 0)), Infinity), hi = per.reduce((a, x) => Math.max(a, x.mean + (Number.isFinite(x.ci) ? x.ci : 0)), -Infinity);
+  return { per, all, g, shareR: ssT > 0 ? ssR / ssT : 0, lo, hi };
+}
+
+export function RollStats({ m, fill = false, domain, dot }: { m: RollMatrix; fill?: boolean; /** rc5 #4: the scale shared by 롤 비교's blocks (none: its own — the old frame) */ domain?: [number, number];
+  /** rc5 #4: the group's colour for its means (none: rc8's) */ dot?: string }) {
   const w = useWinWords(), wn = useWinWordsNode(); // (5단계 차례 2 걸음 13: the terms' words in a 2판 window — rc8's in the old frame, its JSX as it was)
   const { pc } = usePaint(); // (차례 2 걸음 12 — the old frame: rc8's colours)
   // (차례 2 걸음 12 · `fill` — a 2판 window: drawn at the box's own size, not rc8's 360 × 120 picture scaled — its words stay 12 px)
@@ -278,19 +295,9 @@ export function RollStats({ m, fill = false }: { m: RollMatrix; fill?: boolean }
     return () => ro.disconnect();
   }, [fill]);
   if (m.kind === 'categorical') return null;
-  const c = m.cells;
-  const per = m.rows.map((row, r) => {
-    const v: number[] = [];
-    for (let i = 0; i < c.uid.length; i++) if (c.row[i] === r && c.use[i] && c.value[i] != null && !(c.flags[i] & FLAG.NG)) v.push(c.value[i]!);
-    const n = v.length, mean = n ? v.reduce((a, b) => a + b, 0) / n : NaN;
-    const sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : NaN;
-    return { roll: row.roll_id, n, mean, ci: n > 1 ? (1.96 * sd) / Math.sqrt(n) : NaN, v };
-  }).filter((x) => x.n > 0);
+  const st = rollStatsOf(m), { per, all, g, shareR } = st;
   if (per.length < 2) return null;
-  const all = per.flatMap((x) => x.v), g = all.reduce((a, b) => a + b, 0) / all.length;
-  const ssT = all.reduce((a, b) => a + (b - g) ** 2, 0), ssR = per.reduce((a, x) => a + x.n * (x.mean - g) ** 2, 0);
-  const shareR = ssT > 0 ? ssR / ssT : 0;
-  const lo = Math.min(...per.map((x) => x.mean - (Number.isFinite(x.ci) ? x.ci : 0))), hi = Math.max(...per.map((x) => x.mean + (Number.isFinite(x.ci) ? x.ci : 0)));
+  const [lo, hi] = domain ?? [st.lo, st.hi];
   const W = sz?.w ?? 360, H = sz?.h ?? 120, P = fill ? 48 : 28, X = (i: number) => P + (per.length > 1 ? (i / (per.length - 1)) * (W - 2 * P) : (W - 2 * P) / 2);
   const Y = (v: number) => H - 18 - ((v - lo) / (hi - lo || 1)) * (H - 30);
   const ids = m.rows.map((x) => x.roll_id);
@@ -301,7 +308,7 @@ export function RollStats({ m, fill = false }: { m: RollMatrix; fill?: boolean }
       {per.map((x, i) => (
         <g key={x.roll} data-testid="roll-stats-pt">
           {Number.isFinite(x.ci) && <line x1={X(i)} x2={X(i)} y1={Y(x.mean - x.ci)} y2={Y(x.mean + x.ci)} stroke={pc('chart-mark-muted', '#5B6470')} strokeWidth={2} />}
-          <circle cx={X(i)} cy={Y(x.mean)} r={3.5} fill={pc('baro-compare-0', '#1F5FBF')}><title>{`${rollLabel(x.roll, ids)}: ${fmt(x.mean, 3)} ± ${fmt(x.ci, 3)} ${m.unit} (bar ${x.n})`}</title></circle>
+          <circle cx={X(i)} cy={Y(x.mean)} r={3.5} fill={dot ?? pc('baro-compare-0', '#1F5FBF')}><title>{`${rollLabel(x.roll, ids)}: ${fmt(x.mean, 3)} ± ${fmt(x.ci, 3)} ${m.unit} (bar ${x.n})`}</title></circle>
           <text x={X(i)} y={H - 4} fontSize={8} textAnchor="middle" fill={pc('chart-tick', '#5B6470')}>{rollLabel(x.roll, ids).split(' ')[0]}</text>
         </g>))}
     </svg>

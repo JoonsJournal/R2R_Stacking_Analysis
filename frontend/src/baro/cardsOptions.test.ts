@@ -26,7 +26,7 @@ describe('③ cards as windows — steps 1 ~ 3', () => {
     const [s, c, st] = ids.map((id) => KINDS.get(id)!.takes);
     expect([s.unit, s.fit, s.same, s.max]).toEqual(['roll', 'both', ['product'], undefined]);
     expect([c.unit, c.max, c.mixed]).toEqual(['roll', undefined, 'split']); // (rc5 #4 · 검토 S7-81: groups on one sheet — five rolls a group in the body, six groups by the level table)
-    expect([st.unit, st.fit, st.downFrom, st.max, st.over]).toEqual(['product', 'both', ['eq'], 1, 'refuse']); // (7단계 차례 0 걸음 2: 'both' · downFrom ['eq'] — an equipment of one model reads down to it; several: the level table's gate)
+    expect([st.unit, st.fit, st.downFrom, st.max, st.over]).toEqual(['product', 'both', ['eq'], 6, 'refuse']); // (rc5 #4 ②: six models a block each) // (7단계 차례 0 걸음 2: 'both' · downFrom ['eq'] — an equipment of one model reads down to it; several: the level table's gate)
   });
 });
 

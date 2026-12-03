@@ -14,6 +14,8 @@
 /* ③ cards (5단계 차례 2): a chart card fills its window — rc8's card had a fixed 140 px chart (프로파일 비교) · a 360 × 120
    picture (롤 비교 — drawn at its box's size: `RollStats fill`); 롤 요약 is a list of cards (its own height — the body scrolls) */
 .baro-cards-fill > .panel { height: 100%; box-sizing: border-box; }
+/* rc5 #4 ②: 롤 비교's blocks — each block's panel fills the block (a column) */
+.baro-rollstats-block > .panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; }
 .baro-cards-fill > .panel > div[style*="height: 140px"] { flex: 1 1 auto; height: auto !important; min-height: 140px; }
 /* the roll matrix (5단계 차례 3-가 걸음 12 — review S5-4 ⑦): rc8's 10 px captions over its canvases — the frame's 12 px */
 .baro-old .mx-headcols, .baro-old .mx-headcols span, .baro-old .mx-proflab, .baro-old .mx-proflab span, .baro-old .mx-mini, .baro-old .mx-mini span { font-size: 12px; }

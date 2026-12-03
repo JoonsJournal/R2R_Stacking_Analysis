@@ -54,11 +54,16 @@ describe('what the kinds take after the table (걸음 0 §4)', () => {
   });
   it('걸음 2: the one-model windows of 롤 분석 — an equipment of one model reads down to it (the table\'s small rule, wired) · of two: the gate says "제품 모델을 고르세요" before the resolve · a bar still reads up', () => {
     const rows = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
-    for (const id of ['rollstats', 'rollpooled', 'rollmargin', 'rollchain', 'rolltrend', 'rolldiag', 'rolldatum', 'rollheat', 'rollanim']) {
+    for (const id of ['rollpooled', 'rollmargin', 'rollchain', 'rolltrend', 'rolldiag', 'rolldatum', 'rollheat', 'rollanim']) {
       const one = state(id, [eq('EQ2')]), up = state(id, [bar('b1')]);
       expect([id, one.state.k, one.units.map((u) => u.ref.id), up.state.k, up.units.map((u) => u.ref.id)]).toEqual([id, 'ok', ['EQ2|CM01'], 'ok', ['EQ1|CM01']]);
       expect([id, kindGate(rows.get(id), levelOf([eq('EQ2')], tree)), kindGate(rows.get(id), levelOf([eq('EQ1')], tree), () => splitParts([eq('EQ1')], tree))?.side?.length]).toEqual([id, null, 2]); // (U-166: of two models — split)
     }
+  });
+  it('rc5 #4 ②: 롤 비교 — an equipment of two models opens one window with both (a block each, not split) · seven models off', () => {
+    const rows = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
+    const two = state('rollstats', [eq('EQ1')]);
+    expect([two.state.k, two.units.map((u) => u.ref.id), kindGate(rows.get('rollstats'), levelOf([eq('EQ1')], tree))]).toEqual(['ok', ['EQ1|CM01', 'EQ1|CM02'], null]);
   });
   it('the roll matrix: an equipment → its models as bands (down from an equipment only) · rolls · bars go up as before', () => {
     const one = state('rollmatrix', [eq('EQ1')]), two = state('rollmatrix', [eq('EQ1'), eq('EQ2')]);

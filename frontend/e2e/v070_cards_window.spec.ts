@@ -26,7 +26,7 @@ test('2판: ③ cards — model · two rolls · 롤 비교 apart · the index fo
   await page.locator('[data-cmd="arrange.tile"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
   for (const id of ['rollsum', 'rollcmp', 'rollstats']) await page.locator(`.core-ribbon [data-cmd="open.${id}"]`).click();
-  const sum = page.getByTestId('cards-body-sum'), cmp = page.getByTestId('cards-body-cmp'), st = page.getByTestId('cards-body-stats');
+  const sum = page.getByTestId('cards-body-sum'), cmp = page.getByTestId('rollcmp-body') /* (rc5 #4: 프로파일 비교 is a 2판 body) */, st = page.getByTestId('cards-body-stats');
   await expect(sum.getByTestId('roll-summary-title')).toHaveText(/^표시 중 롤 3개 요약$/, { timeout: 60_000 });
   // the index from one window's tool row — the group's option: the three follow (Tilt: the fixture has no final grades —
   // 롤 비교 needs two rolls with values)
@@ -44,13 +44,13 @@ test('2판: ③ cards — model · two rolls · 롤 비교 apart · the index fo
   await row(page, 4, 'R2').click({ modifiers: [MOD] });
   await expect(sum.getByTestId('roll-summary-title')).toHaveText(/^선택 롤 R1·R2 요약$/, { timeout: 30_000 });
   await expect(sum.getByTestId('roll-conclusion')).toBeVisible({ timeout: 30_000 }); // (G9: one line for 1 ~ 5 rolls)
-  await expect(cmp.locator('.recharts-line')).toHaveCount(2, { timeout: 30_000 });
+  await expect(cmp.locator('[data-testid=rollcmp-line]')).toHaveCount(2, { timeout: 30_000 });
   expect(await st.getByTestId('roll-stats').getAttribute('data-share-roll')).toBe(share); // (O ②: not the rolls picked)
 
   // reloaded: the windows and the index come back
   await page.reload();
   await settled(page);
   await expect(page.getByTestId('cards-body-stats').getByTestId('roll-stats')).toContainText('Tilt', { timeout: 60_000 });
-  expect(await page.locator('.core-win:has(.baro-cards-body)').count()).toBe(3);
+  expect(await page.locator('.core-win:has(.baro-cards-body), .core-win:has([data-testid=rollcmp-body])').count()).toBe(3); // (rc5 #4: 프로파일 비교's 2판 body)
   expect(problems).toEqual([]);
 });
