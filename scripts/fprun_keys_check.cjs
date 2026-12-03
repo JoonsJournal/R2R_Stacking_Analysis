@@ -5,6 +5,7 @@
 // request fails · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_keys_check.cjs <base url>
 const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
 
 const BASE = process.argv[2];
 (async () => {
@@ -52,11 +53,11 @@ const BASE = process.argv[2];
     await p.locator('.core-win', { has: w }).first().locator('[data-cmd="win.help"]').click(); await p.waitForTimeout(400);
     const help = p.locator('[data-testid=win-help]');
     const nk = await help.locator('[data-map=kind] dt').count(), nf = await help.locator('[data-map=frame] dt').count();
-    const enterRow = await help.locator('[data-map=frame] dd').allTextContents();
+    const enterRow = await help.locator('dd').allTextContents(); // (rc5 #1: the frame's rows are in groups — the Enter row looked for in the whole map)
     const lastSeen = await help.evaluate((el) => { el.scrollTop = el.scrollHeight; const r = el.getBoundingClientRect(), l = [...el.querySelectorAll('dd')].pop().getBoundingClientRect(); return l.bottom <= r.bottom + 1 && l.bottom <= window.innerHeight; });
     check('[?]: its last row is reached (the table scrolls inside the dialog)', lastSeen, lastSeen);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    check(`[?] shows the window's map (UI_02 — S4-54): ${nk} rows where it does otherwise (S4-23 (나): none) · ${nf} of the frame's (Enter = 엶) · Esc closes it`, nk === 0 && nf === 22 && enterRow.some((x) => x.startsWith('엶')) && (await help.count()) === 0, { nk, nf, enterRow: enterRow.slice(0, 3) });
+    check(`[?] shows the window's map (UI_02 — S4-54): ${nk} rows where it does otherwise (S4-23 (나): none) · ${nf} of the frame's (Enter = 엶) · Esc closes it`, nk === 0 && nf === 26 /* (22 + rc5 #1's four window rows: 탭 · 탭 끌기 · 머리 · Alt + PageDown) */ && enterRow.some((x) => x.startsWith('엶')) && (await help.count()) === 0, { nk, nf, enterRow: enterRow.slice(0, 3) });
     // S4-23 (나) · UI_02 B-22: Home — both axes back (a row's value axis made by hand goes back too)
     await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);
     await p.keyboard.down('Shift'); for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, -60); await p.waitForTimeout(40); } await p.keyboard.up('Shift'); await p.waitForTimeout(600);
@@ -73,12 +74,14 @@ const BASE = process.argv[2];
     const zb = await w.locator('[data-testid=fprun]').getAttribute('data-zoom');
     check(`keep: the zoom (${za ? 'zoomed' : 'none'}) is the rolls' — other rolls chosen, the whole run (${zb || 'whole'})`, !!za && !zb, { za, zb });
     await p.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5); await p.waitForTimeout(900);
-    const url0 = p.url(), pages0 = ctx.pages().length;
+    const url0 = p.url(), pages0 = ctx.pages().length, wins0 = await W.wins(p);
     const head0 = await p.locator('[data-testid=detail-head]').textContent().catch(() => null);
     await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
     const pages = ctx.pages(), last = pages[pages.length - 1];
     const where = pages.length > pages0 ? last.url() : p.url();
-    check(`Enter opens that bar (the old frame's Bar screen — ${where.replace(BASE, '').slice(0, 90)})`, where !== url0 && /\/bar\//.test(where), { url0, where, pages: pages.length, head0 });
+    // (rc5: Enter = 엶 — the bar's first window (a Bar window) in this frame; the old frame's Bar screen was rc4's way)
+    const wins1 = await W.wins(p), added = wins1.filter((x) => !wins0.some((y) => y.id === x.id)).map((x) => x.kind);
+    check(`Enter opens that bar — a Bar window here (${added.join(' · ') || 'none'}) or the old frame's Bar screen (${where.replace(BASE, '').slice(0, 60)})`, (added.length === 1 && /^(bar|fpchart)/.test(added[0])) /* (FP 차트 is the bar's first window — as grid_enter) */ || (where !== url0 && /\/bar\//.test(where)), { url0, where, added, head0 });
     check(`no request failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
