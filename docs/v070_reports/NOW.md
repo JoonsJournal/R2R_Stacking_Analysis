@@ -1,3 +1,9 @@
+**점검 요청(09:29) — rc5 #4 ① ② · 관리도 '결과' 고침** · 미점검 넷: `ef4b4317` · `ec18535d` · `68a1afda` · `1e5981ce`
+- `1e5981ce` ② 롤 비교: 모델 여섯까지 한 창에 — 블록마다 색 띠 · 이름 · rc8 `RollStats` 그대로(새 셈 0) · [같은 눈금](처음 켬). rc8 부품은 셈을 순수 함수 `rollStatsOf` 로 꺼내고 고를 수 있는 `domain` · `dot`(옛 틀은 안 줌 — 그대로: 옛 틀 e2e `roll_lower` · `v070_cards_window` 12 지남). **설비 하나에 모델 둘이면 이제 나눠 열지 않고 한 창에 둘**(U-164 (가) — 레벨 시험을 그렇게 고침). 롤 비교의 블록이 몸을 채우게 CSS 한 줄.
+- 검사: `group_cmp_check` 6 / 0(① ~ ⑥ — 큰 데이터) · cards(큰 데이터) 11 / 0 · cards_frame 23 / 0 · cards_words 3 / 0 · cards_same 은 이 일 없이도 같은 짐(scratch 의 점 6 개). 새 몸을 따라 고친 시험: cards · cards_frame · cards_same · cards_words · e2e `v070_cards_window`.
+- 줄 수(잰 값): `ec18535d` core +4 −4 · `68a1afda` baro +166 −7 · `1e5981ce` baro +93 −4 · views +20 −15 · `ef4b4317` baro +8 −4.
+- U-번호와 부딪치는 줄: U-153 ③(섞이면 나란히)이 프로파일 비교 · 롤 비교에서 (가)로 바뀜 — U-164 가 정함. 다음(점검 기다리며 패치로): ③ 겹쳐 보기 창.
+
 **09:02 — rc5 #4 ① 프로파일 비교 묶음** · 미점검 셋: `ef4b4317` · `ec18535d` · `68a1afda`
 - `ec18535d` **틀(core +4 −4 — 걸음 0 의 'core 0' 과 다름 · 알림)**: `mixed: 'split'` 이어도 섞인 상태라 리본 · 창 머리가 '{kind} 하나만 — 지금 n종류' 로 끄고 있었음(split 을 쓰는 종류가 지금까지 없어 드러나지 않음) → 섞인 상태에 `split: true` · 그러면 그릴 수 있음. 시험 1.
 - `68a1afda` 프로파일 비교: 2판 그림 · 묶음마다 롤 매트릭스 물음(새 셈 0) · 색 = `groupColor`(한 곳 — S7-81 §3 ①) · 묶음마다 5 롤 · 가로축 [롤의 위치 | 같은 길이(%)] · rc8 툴팁 · 누름 = 지금 묶음 · 퀵 메뉴 · 레벨 표 `cmp6`(묶음 6 넘으면 꺼짐과 까닭 — 같은 키의 낱말이 이미 있어 덮였던 것을 `why.sheet` 로 바로잡음). group_cmp_check 4 / 0 · cards(큰 데이터) 11 / 0 · cards_frame 23 / 0 · cards_words 3 / 0 · cards_same 은 이 커밋 없이도 같은 짐(scratch 의 롤 점 6 개) · remount 37 · 잃음 0.
