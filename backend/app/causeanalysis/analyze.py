@@ -96,6 +96,13 @@ def _usable_rolls(rolls: list[dict]) -> tuple[list[dict], list[int]]:
     return [rolls[i] for i in idx], idx
 
 
+def _layered_rolls(rolls: list[dict]) -> tuple[list[dict], list[int]]:
+    """The rolls with layer data, and their places (review S7-85 §1 ②: _sway — rc8's, unchanged — gives None for the whole
+    family when one roll has none; called with these, the others are read and the left-out said)."""
+    idx = [i for i, r in enumerate(rolls) if r.get("layers")]
+    return [rolls[i] for i in idx], idx
+
+
 def _share(m: list[float]) -> dict:
     """5.7 the size's shares: common = the rolls' median, spread = 1.4826 × MAD; common share = common² ÷ (common² + spread²)."""
     v = np.asarray([x for x in m if x is not None and np.isfinite(x)], float)
@@ -669,7 +676,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
         warnings.simplefilter("ignore", RuntimeWarning)
         for fn in (_settle, _radius, _sway, _cam_relation, _cam_noise, _cam_step, _jig):
             # (review S7-84b §1: the start value's jump is read over the rolls that have bars — the others left out, said)
-            rs, idx = _usable_rolls(rolls) if fn is _cam_step else (rolls, list(range(len(rolls))))
+            rs, idx = _usable_rolls(rolls) if fn is _cam_step else _layered_rolls(rolls) if fn is _sway else (rolls, list(range(len(rolls))))
             try:
                 f = fn(rs, s, cfg)
             except Exception:  # noqa: BLE001 — one tab's measurement failing never stops the others
@@ -680,13 +687,21 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                     t = [(_bars(r["feat"])[0].get("t0") or "") if _bars(r["feat"]) else "" for r in rs]
                     if 0 < at < len(t) and t[at - 1] and t[at] and any(x.get("kind") in ("maintenance", "camera") and t[at - 1] <= str(x.get("at", "")) <= t[at] for x in records):
                         f["facts"]["record_at_step"] = True
-                if f["key"] == "cam_step" and len(rs) < len(rolls):  # (the place back on the given rolls · the ones left out)
+                left = [r["roll"] for i, r in enumerate(rolls) if i not in idx]
+                if f["key"] == "cam_step" and left:  # (the place back on the given rolls · the ones left out)
                     f["tests"]["step"]["at_roll"] = idx[f["tests"]["step"]["at_roll"]]
-                    f["tests"]["step"]["left_out"] = [r["roll"] for i, r in enumerate(rolls) if i not in idx]
+                    f["tests"]["step"]["left_out"] = left
+                if f["key"] == "sway" and left:  # (per roll again on the given rolls — a left-out roll: none)
+                    at = dict(zip(idx, range(len(idx)), strict=True))
+                    f["per_roll"] = [f["per_roll"][at[i]] if i in at else None for i in range(len(rolls))]
+                    f["ridges"] = [f["ridges"][at[i]] if i in at else [] for i in range(len(rolls))]
+                    f["left_out"] = left
                 cands = _score(f, level)
                 f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok, short_why))
                 if f["tests"].get("step", {}).get("left_out"):
                     f["note"] = f"쓸 bar 가 없는 롤 {len(f['tests']['step']['left_out'])}개는 빼고 봄"
+                if f.get("left_out") and f["key"] == "sway":
+                    f["note"] = f"층 자료가 없는 롤 {len(f['left_out'])}개는 빼고 봄"
                 fams.append(f)
     flip = next((f for f in fams if f["key"] == "cam_flip"), None)
     if flip:  # (6.4 the camera first: one camera moving against the others makes the other phenomena of its axis — they wait)
