@@ -1,3 +1,17 @@
+**13:49 — 검토 S7-84b 고침(rc4 가지) · 표 7 패치에 더함 · 점검 요청**
+- **S7-84b §1 결함 고침** rc4 가지 `4da3146f`(push) → rc5 로 merge `b8609ff9`(rc5 백엔드 전체 시험 중 — 지나면 push):
+  - 까닭 확인: 고치기 전 코드에서 새 시험이 **현장과 같은 줄**을 찍음 — `L1 cam_step failed on 7 rolls: ValueError … inhomogeneous`.
+  - `_usable_rolls`(쓸 bar 가 있는 롤 · 그 자리) 하나로 eqpass · analyze 의 cam_step 앞에서만 거름 — rc8 `_cam_step` 셈 그대로 · barshape 0. 뺀 롤 = seen 아님('쓸 bar 가 없음') · 넷 아래 = '판단 못 함 — 쓸 bar 가 있는 롤 n개(넷부터)' · analyze 는 at_roll 을 원래 롤 자리로 · 계열 note '쓸 bar 가 없는 롤 n개는 빼고 봄'(원인 창이 이미 그리는 note 줄).
+  - 알릴 것: 칸의 저장 꼴은 seen · hit · v · x 만이라 '왜' 는 현상 지도 칸까지 가지 않음(판단 못 함 으로만 보임).
+  - §2 경고 셋: `_noise_ratio` 가운데 0 · NaN → None · **'Degrees of freedom <= 0' 의 자리 = `eqview/split.py` `_p` 의 nanstd(ddof=1)** — `np.errstate` 로 감쌌으나 이것은 경고라 안 막힘(재어 봄) → catch_warnings · features.py sigma 셋 둘레 catch_warnings.
+  - 훑음: 다른 rc8 셈은 이미 거름. **`_sway` 는 롤 하나라도 층 자료가 없으면 계열 전체 None** — 고치지 않고 알림(빈 롤에서 층 자료도 비는지 모름).
+  - 시험: test_eqview_empty_roll(새) 5 — 고치기 전 5 짐 · 뒤 5 지남 · rc4 백엔드 1116 passed · 9 skipped · 2 xfailed. 8070 의 scratch 로 현장 줄을 다시 내 보려 했으나 L1 결과가 이미 저장돼 있어 다시 셈하지 않음(지우지 않음).
+  - CHECK_rc5 에 넣을 줄: '현장의 L1 cam_step failed 줄이 사라졌는지'.
+- **표 7 FP 연속 차트 구간 단추 다섯** → 창 명령(창 메뉴 '편집' · 찾기 — 도구 줄은 열 개 끝): 이 구간 이어 보기(한 bar 안일 때) · 구간 값 맞춤 · 구간 재생(**꺼짐 — rc8 의 애니메이션이 2판에 아직 없음: fprun.anim 과 같은 까닭**) · 이 구간 원인 · 구간 xlsx — rc8 칩의 함수 그대로. fprun_span_cmds_check(새) 4 / 0 · fprun_span 7 · fprun_options 12 · 단위 775.
+- 아직 안 본 것: `4dd0dbac` · `4da3146f`(+ merge `b8609ff9`) · 패치 `~/r2r_v070/wip/rc5_after_b8609ff9.patch` +113 −13(표 5 · 6 · 7).
+- **사용자께(검토 S7-84b §3 · 급하지 않음)**: 오늘 쓰신 데이터 세트에서 그 설비들의 롤 가운데 bar 가 모두 '카메라 OFF' 로 보이는 롤(탐색기에서 bar 0 이거나 모두 회색)이 있었는지.
+- 다음: 표 8(FP 모두의 카메라 강조). U-번호와 부딪치는 줄: 없음.
+
 **13:23 — 점검 요청 (검토 S7-84 §1 · §2 끝)**
 - **§1 표 1 ~ 4 주제마다 커밋 · push**: `1c4a078e` ① 격자 차례 · `951c8c25` ② 매트릭스 범례 · `2f34d831` ③ 3D 재생 속도 · ■ · `1d10c22f` ④ 카메라 선(사진 S9f_bar3d_cams 둘). 넷 모두 임시 worktree 에서 커밋마다 tsc · 단위 775 지남을 보고 push(지움).
 - **§2 가름 — 셋 모두 앱의 회귀 아님, 검사가 옮겨지지 않은 것** `4dd0dbac`(앱 소스 0):
