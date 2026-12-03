@@ -61,8 +61,24 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.locator('.core-ribbon [data-cmd="fprun.overlay"]').first().click(); await p.waitForTimeout(1500);
     const opened = await p.locator('section.core-win[data-kind=rolloverlay]').count();
     check(`④ the FP 연속 차트's 겹쳐 보기 → the window opens (${opened})`, opened === 1, { opened });
+    // ⑧ 이 구간 겹쳐 보기: a span dragged on the FP 연속 차트 → the overlay draws the span's bars only · 구간만 off → all
+    await W.closeAll(p);
+    await (await modelOf(0)).click(); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.fprun"]').first().click();
+    const ch = p.locator('[data-testid=fprun-body] [data-testid=fprun-chart] canvas').first(); await ch.waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
+    const cb = await ch.boundingBox(), at = (f) => ({ x: cb.x + cb.width * f, y: cb.y + cb.height / 2 });
+    await p.mouse.move(at(0.3).x, at(0.3).y); await p.mouse.down(); await p.mouse.move(at(0.45).x, at(0.45).y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(1200);
+    await p.locator('section.core-win[data-kind=fprun] .core-win-head').first().click(); await p.waitForTimeout(300);
+    const tab2 = p.locator('.core-ribbon-tabs [data-tab="win.fprun"]'); if (await tab2.count()) { await tab2.click(); await p.waitForTimeout(300); }
+    await p.locator('.core-ribbon [data-cmd="fprun.overlay"]').first().click();
+    await p.getByTestId('overlay-canvas').first().waitFor({ timeout: 90000 }); await p.waitForTimeout(1500);
+    const ob = p.getByTestId('rolloverlay-body'), spanN = await ob.getAttribute('data-span'), barsS = Number(await ob.getAttribute('data-bars'));
+    await p.locator('section.core-win[data-kind=rolloverlay] [data-cmd="opt.rolloverlay.spanOnly"]').first().click(); await p.waitForTimeout(1500);
+    const barsAll = Number(await ob.getAttribute('data-bars')), span2 = await ob.getAttribute('data-span');
+    check(`⑧ a span on the FP 연속 차트 → 겹쳐 보기 draws its bars only (${spanN} · ${barsS}) · 구간만 off → all (${barsAll} · span "${span2}")`,
+      !!spanN && Number(spanN) > 0 && barsS === Number(spanN) && barsAll > barsS && span2 === '', { spanN, barsS, barsAll, span2 });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 8 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

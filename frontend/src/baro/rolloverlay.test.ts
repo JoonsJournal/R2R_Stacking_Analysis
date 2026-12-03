@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deviations, repeatLayers, type OverRow } from './rolloverlayBody';
+import { deviations, repeatLayers, spanBars, type OverRow } from './rolloverlayBody';
 
 const row = (bars: number[][]): OverRow => ({ key: 'r', name: 'FP1 X', groups: [{ key: 'EQ1|CM1', color: 'series-1', name: 'EQ1 · CM1', bars: bars.map((v, i) => ({ uid: `b${i}`, label: `Bar${i}`, roll: 'R1@t', v })) }] });
 
@@ -11,5 +11,15 @@ describe('rc5 #4 ③ 겹쳐 보기 — the 튐 of a bar and the repeat layers (p
   });
   it('the repeat layers: the middle line\'s largest |value| first, a layer once', () => {
     expect(repeatLayers([row([[0, 5, -7], [0, 5, -7], [1, 4, -6]])], 'EQ1|CM1', 2).map((x) => x.layer)).toEqual([3, 2]);
+  });
+});
+
+describe('이 구간 겹쳐 보기 — the bars of a span (pure)', () => {
+  const d = { equip_id: 'EQ1', product: 'CM1', rolls: [], cams: [], bars: ['a', 'b', 'c', 'd'].map((uid) => ({ uid })) } as unknown as Parameters<typeof spanBars>[0];
+  it('first · last in either order → the bars between · none of this group → [] · no span → null', () => {
+    expect(spanBars(d, ['b', 'c'])!.map((b) => b.uid)).toEqual(['b', 'c']);
+    expect(spanBars(d, ['d', 'b'])!.map((b) => b.uid)).toEqual(['b', 'c', 'd']);
+    expect(spanBars(d, ['x', 'y'])).toEqual([]);
+    expect(spanBars(d, null)).toBeNull();
   });
 });

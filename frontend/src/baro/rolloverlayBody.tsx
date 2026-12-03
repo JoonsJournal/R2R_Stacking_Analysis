@@ -23,7 +23,17 @@ export const ROLLOVERLAY_OPTIONS: OptionDef[] = [
     values: [{ id: 'bycam', term: 'baro.opt.rolloverlay.rowsBy.bycam' }, { id: 'bymode', term: 'baro.opt.rolloverlay.rowsBy.bymode' }] },
   // (S9d §2: groups of different layer counts — the layer number, or the same length (each bar's layers stretched to the width))
   { key: 'xby', term: 'baro.opt.rollcmp.xby', scope: 'window', type: 'pick', toolsOne: true, initial: 'xpos', calc: false, onTarget: 'keep', place: { tools: 20, menu: true },
-    values: [{ id: 'xpos', term: 'baro.opt.rolloverlay.xby.xpos' }, { id: 'xpct', term: 'baro.opt.rollcmp.xby.xpct' }] }];
+    values: [{ id: 'xpos', term: 'baro.opt.rolloverlay.xby.xpos' }, { id: 'xpct', term: 'baro.opt.rollcmp.xby.xpct' }] },
+  // (S9d §3-3 '이 구간 겹쳐 보기': the group's span of bars (the FP 연속 차트's) — only those bars while on · off: all)
+  { key: 'spanOnly', term: 'baro.opt.rolloverlay.spanOnly', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { tools: 30, menu: true } }];
+
+/** The bars of a span (first · last uid — in the data's order) of the group that has both; the others none. null: no span. */
+export function spanBars(d: FpLayers, span: [string, string] | null | undefined): FpLayers['bars'] | null {
+  if (!span) return null;
+  const a = d.bars.findIndex((b) => b.uid === span[0]), z = d.bars.findIndex((b) => b.uid === span[1]);
+  if (a < 0 || z < 0) return [];
+  return d.bars.slice(Math.min(a, z), Math.max(a, z) + 1);
+}
 const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
 const NO_SEL: Selection = { roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 };
 
@@ -149,23 +159,26 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }:
     opt: { eq: g.eq, product: g.product, rolls } });
   const [data, setData] = useState<Record<string, FpLayers | null>>({});
   const onData = useMemo(() => (key: string, d: FpLayers | null) => setData((s) => (s[key] === d ? s : { ...s, [key]: d })), []);
-  const have = taken.filter((x) => data[x.g.key]).map((x) => ({ g: x.g, d: data[x.g.key]! }));
-  const { rows, cut, notCommon } = useMemo(() => overRows(have, by), [have.map((h) => h.g.key).join(','), have.map((h) => h.d.bars.length).join(','), by]); // eslint-disable-line react-hooks/exhaustive-deps
+  const span = opt.spanOnly !== false ? ((view.get('sel') as Selection | undefined) ?? NO_SEL).span?.bars ?? null : null;
+  const have = taken.filter((x) => data[x.g.key]).map((x) => { const d = data[x.g.key]!, sb = spanBars(d, span); return { g: x.g, d: sb ? { ...d, bars: sb } : d }; })
+    .filter((h) => !span || h.d.bars.length > 0); // (a span: only the group that holds it — the others said)
+  const spanN = span ? have.reduce((a, h) => a + h.d.bars.length, 0) : 0;
+  const { rows, cut, notCommon } = useMemo(() => overRows(have, by), [have.map((h) => h.g.key).join(','), have.map((h) => h.d.bars.length).join(','), by, span?.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const nL = rows.reduce((a, r) => r.groups.reduce((a2, g) => g.bars.reduce((a3, b) => Math.max(a3, b.v.length), a2), a), 1); // (K-1: no spread)
   const nBars = have.reduce((a, h) => a + h.d.bars.length, 0) - cut;
   useEffect(() => { publish(win, rows); }, [win, rows]);
   const sel = ((view.get('sel') as Selection | undefined) ?? NO_SEL).uid;
   const moreRolls = taken.reduce((a, x) => a + x.more, 0);
-  useEffect(() => { report?.({ line: [t('baro.rolloverlay.line', { g: groups.length, b: nBars }), all.length > OVER_GROUPS ? t('baro.rollcmp.moreGroups', { n: all.length, m: OVER_GROUPS }) : null,
+  useEffect(() => { report?.({ line: [span ? t('baro.rolloverlay.span', { n: spanN }) : null, t('baro.rolloverlay.line', { g: groups.length, b: nBars }), all.length > OVER_GROUPS ? t('baro.rollcmp.moreGroups', { n: all.length, m: OVER_GROUPS }) : null,
     moreRolls ? t('baro.rollcmp.moreRolls', { n: moreRolls, m: OVER_ROLLS }) : null, cut ? t('baro.rolloverlay.cut', { n: cut, m: OVER_BARS }) : null,
-    notCommon ? t('baro.rolloverlay.notCommon', { n: notCommon }) : null].filter(Boolean).join(' · ') }); }, [groups.length, nBars, all.length, moreRolls, cut, notCommon]); // eslint-disable-line react-hooks/exhaustive-deps
+    notCommon ? t('baro.rolloverlay.notCommon', { n: notCommon }) : null].filter(Boolean).join(' · ') }); }, [groups.length, nBars, all.length, moreRolls, cut, notCommon, spanN, !!span]); // eslint-disable-line react-hooks/exhaustive-deps
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(360, el.clientWidth - 20))); ro.observe(el); return () => ro.disconnect(); }, []);
   const pick = (b: OverBar) => { const was = (view.get('sel') as Selection | undefined) ?? NO_SEL; // (the group's current bar — the other windows follow: rc8's onBar)
     view.set('sel', { ...was, roll: b.roll, uid: b.uid, layer: null, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection); };
   return (
-    <div ref={box} className="t-label" data-testid="rolloverlay-body" data-groups={groups.length} data-bars={nBars} data-rows={rows.length} data-by={by} data-xby={pct ? 'xpct' : 'xpos'} data-sel={sel ?? ''}
+    <div ref={box} className="t-label" data-testid="rolloverlay-body" data-groups={groups.length} data-bars={nBars} data-rows={rows.length} data-by={by} data-xby={pct ? 'xpct' : 'xpos'} data-span={span ? spanN : ''} data-sel={sel ?? ''}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}
       onContextMenu={(e) => { const g = groups[0]; if (!g) return; e.preventDefault(); menu({ root: g.units[0].ref.root, kind: 'product', id: g.key }, e.clientX, e.clientY); }}>
       {taken.map(({ g, rolls }) => <Ask key={g.key} win={win} g={g} q={qOf(g, rolls)} onData={onData} />)}

@@ -1176,6 +1176,7 @@ registerTerms({
   'baro.rolloverlay.pickHint': '선을 누르면 그 bar — 묶음의 가운데 선에서 얼마나 떨어졌는지', 'baro.rolloverlay.p.group': '묶음', 'baro.rolloverlay.p.bar': 'bar',
   'baro.rolloverlay.p.dev': '가운데 선과의 거리(층 평균)', 'baro.rolloverlay.p.at': '묶음 안 차례(먼 쪽부터)',
   'baro.rolloverlay.r.far': '가장 튀는 bar', 'baro.rolloverlay.r.repeat': '{g} 의 반복 층', 'baro.rolloverlay.r.layer': '층 {n}({row} {v})',
+  'baro.opt.rolloverlay.spanOnly': '구간만', 'baro.rolloverlay.span': '구간의 bar {n} 만(구간만 — 끄면 전부)',
   'baro.rolloverlay.line': '묶음 {g} · bar {b}', 'baro.rolloverlay.cut': 'bar {n} 은 안 그림({m} 까지)', 'baro.rolloverlay.notCommon': '카메라 수가 달라 공통 줄만(빠진 줄 {n})',
   'baro.rolloverlay.bars': 'bar {n}', 'baro.rolloverlay.layer': '층 {n}', 'baro.rolloverlay.mid': '가운데 선',
   'baro.rolloverlay.legend': '가로 = bar 안의 층(1 ~ {n}) · 세로 = Datum 상대값(µm) · 가는 선 = bar(먼저 쌓은 것 옅게) · 굵은 선 = 묶음의 가운데 선 · 띠 = 가운데 절반 · 누름 = 그 bar',
