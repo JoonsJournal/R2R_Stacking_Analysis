@@ -82,6 +82,28 @@ def test_cause_analysis_keeps_the_family():
     assert "left_out" not in plain["cam_step"]["tests"]["step"] and "note" not in plain["cam_step"]
 
 
+def _scene(sid: str) -> list[dict]:
+    warnings.simplefilter("ignore")
+    fs = sy.scene_rolls(sid, size=10, seed=0)
+    return [{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]} for f in fs]
+
+
+def test_sway_roll_without_layers_left_out():
+    """Review S7-85 §1 ②: a roll without layer data no longer takes the meander family away for all."""
+    rolls = _scene("X5")  # (X5: the meander planted)
+    plain = {f["key"]: f for f in ca.analyze(rolls, S, C)["families"]}
+    assert "sway" in plain and "note" not in plain["sway"] and "left_out" not in plain["sway"]
+    direct = ca._sway(rolls, S, C)
+    assert plain["sway"]["per_roll"] == direct["per_roll"]  # (no roll left out — the answer as before)
+    bare = {**copy.deepcopy(rolls[3]), "roll": "NOLAYERS", "layers": []}
+    mixed = rolls[:3] + [bare] + rolls[3:]
+    assert ca._sway(mixed, S, C) is None  # (rc8's own: one roll without layers — the family gone)
+    got = {f["key"]: f for f in ca.analyze(mixed, S, C)["families"]}
+    assert "sway" in got and got["sway"]["left_out"] == ["NOLAYERS"] and "1개는 빼고 봄" in got["sway"]["note"]
+    assert len(got["sway"]["per_roll"]) == len(mixed) and got["sway"]["per_roll"][3] is None and got["sway"]["ridges"][3] == []
+    assert [x for i, x in enumerate(got["sway"]["per_roll"]) if i != 3] == plain["sway"]["per_roll"]
+
+
 def test_known_warnings_quiet():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
