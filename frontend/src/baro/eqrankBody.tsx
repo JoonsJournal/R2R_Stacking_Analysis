@@ -123,7 +123,7 @@ export function EqrankBody({ lead, resolved, opt, tip, menu, report, view: wv }:
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (root && currentDataset() !== root) setApiDataset(root);
   return (
-    <div ref={box} className="baro-eqrank-body baro-old" data-testid="eqrank-body" data-ds={root} data-cut={cut} data-picked={picked ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div ref={box} className="baro-eqrank-body baro-old" data-testid="eqrank-body" data-ds={root} data-cut={cut} data-picked={picked ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', scrollbarGutter: 'stable' /* (검토 S7-88 §2-1: the bar's room always kept — the width measured never moves when a bar comes) */, padding: 8 }}>
       {root && (
         <MemoryRouter key={root} initialEntries={['/equipment?view=compare']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}>

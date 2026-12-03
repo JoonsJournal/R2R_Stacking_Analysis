@@ -196,7 +196,7 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }:
     view.set('sel', { ...was, roll: b.roll, uid: b.uid, layer: null, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection); };
   return (
     <div ref={box} className="t-label" data-testid="rolloverlay-body" data-groups={groups.length} data-bars={nBars} data-rows={rows.length} data-by={by} data-xby={pct ? 'xpct' : 'xpos'} data-span={span ? spanN : ''} data-sel={sel ?? ''}
-      style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}
+      style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10, scrollbarGutter: 'stable' /* (검토 S7-88 §2-1: the bar's room always kept) */ }}
       onContextMenu={(e) => { const g = groups[0]; if (!g) return; e.preventDefault(); menu({ root: g.units[0].ref.root, kind: 'product', id: g.key }, e.clientX, e.clientY); }}>
       {taken.map(({ g, rolls }) => <Ask key={g.key} win={win} g={g} q={qOf(g, rolls)} onData={onData} />)}
       <div className="row" data-testid="overlay-legend" style={{ gap: 14, flexWrap: 'wrap', marginBottom: 6, color: col('text-2') }}>

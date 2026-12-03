@@ -45,7 +45,7 @@ export function EqfactorsBody({ resolved, win, opt, tip, menu, lead, view }: Bod
   const wash = (v: number, faded: boolean) => `color-mix(in srgb, var(--${v < 0 ? 'chart-neg' : 'chart-pos'}) ${Math.round(Math.min(1, Math.abs(v) / lim) * (faded ? 25 : 85))}%, transparent)`;
   const NAME = 70, HEAD = 96, RH = 14, cw = d && d.factors.length ? Math.max(28, Math.min(90, (w - NAME) / d.factors.length)) : 40;
   return (
-    <div ref={box} className="small" data-testid="eqfactors-body" data-n={rows.length} data-order={opt.order === 'similar' ? 'similar' : 'rank'} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
+    <div ref={box} className="small" data-testid="eqfactors-body" data-n={rows.length} data-order={opt.order === 'similar' ? 'similar' : 'rank'} style={{ position: 'absolute', inset: 0, overflow: 'auto', scrollbarGutter: 'stable' /* (검토 S7-88 §2-1: the bar's room always kept — the width measured never moves when a bar comes) */, padding: 10 }}>
       {!d ? <div className="muted">{t('baro.eqfactors.loading')}</div> : !rows.length ? <div data-testid="eqfactors-none">{t('baro.eqfactors.none')}</div> : (<>
         <div className="row" data-testid="eqfactors-legend" style={{ gap: 12, alignItems: 'center', marginBottom: 4, color: col('text-2') }}>
           <span>{t('baro.eqfactors.legend', { m: lim.toFixed(1) })}</span>
