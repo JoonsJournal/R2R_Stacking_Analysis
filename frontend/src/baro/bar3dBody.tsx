@@ -29,6 +29,7 @@ import { useUI, type LayerColor } from '../store';
 import Bar3D, { type ViewState } from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
+import { offCornerIdx } from '../lib/camoff';
 import { useBarDetail, useBarHost, useGroupHover, type WinOpts, useBarMenu } from './barShared';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers, type Part, PART_KO, PARTS } from '../lib/components';
 import type { BarResults } from '../api';
@@ -166,6 +167,17 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: Bod
         <div className="viewport" data-testid="bar3d-over" style={{ position: 'absolute', inset: 0, height: 'auto', background: 'none', borderRadius: 0, pointerEvents: 'none' }}>{/* (rc8's overlay rules · not its paper — the 3D shows through) */}
           <div className="overlay tl" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
             <span className="badge accent" data-testid="scale-badge" title="3D = 표시용 설계 사각형 + 편차 × 확대 — 사각형 크기는 실제 규격과 무관, 편차 크기는 눈금자">편차 확대 ×{exag}{ui.xyAuto ? (split?.draws ? ` ${t('baro.b3.autoSplit')}` : ' (자동)') : ''} · Z ×{ui.zScale}{closedView && split?.draws ? ` · ${t('baro.b3.closed')}` : ''}</span>
+            {/* (rc5 #6 · S9f 5 · rc8 BarView's BadgeRow: what the picture is — its scale · the size · the measurement · the nominal · the cameras) */}
+            {exag === 1 && <span className="badge" data-testid="true-scale-note">{t('baro.b3.trueScale')}</span>}
+            {detail.size_mm ? <span className="badge" data-testid="size-badge" title={t('baro.b3.sizeTip')}>{t('baro.b3.size', { mm: Math.round(detail.size_mm) })}</span>
+              : <span className="badge muted" data-testid="size-chip" title={t('baro.b3.noSizeTip')}>{t('baro.b3.noSize')}</span>}
+            {offCornerIdx(detail.nominal).length > 0 && opts?.get('offMode') === 'zero' && <span className="badge warn" data-testid="off-zero-note">{t('baro.b3.offZero')}</span>}
+            {offCornerIdx(detail.nominal).length > 0 && opts?.get('offMode') === 'raw' && <span className="badge warn" data-testid="off-raw-note">{t('baro.b3.offRaw')}</span>}
+            {detail.measurement_suspect && <span className="badge suspect" data-testid="suspect-badge">{t('baro.b3.suspect')}</span>}
+            {detail.nominal.is_default && <span className="badge warn" data-testid="nominal-default" title="pattern_nominal/default.json">{t('baro.b3.nominalDefault')}</span>}
+            {detail.nominal.cameras && <span className="badge" data-testid="cam-badge" title={t('baro.b3.camTip')}>{[t('baro.b3.cams', { n: detail.nominal.cameras.layout }),
+              ...(detail.nominal.cameras.points.some((q) => q.off) ? [t('baro.b3.camsOff', { c: detail.nominal.cameras.points.filter((q) => q.off).map((q) => q.channel).join(',') })] : []),
+              ...(detail.nominal.cameras.stacking === 'Y' ? [t('baro.b3.stackY', { v: Math.round(detail.nominal.cameras.ab_stack[1]) })] : detail.nominal.cameras.stacking === 'X' ? [t('baro.b3.stackX')] : [])].join(' · ')}</span>}
             {detail && dummyNote(detail.dummy) && ( // (⑨ — the dummies are not drawn; the layer numbers the machine's)
               <span className="badge" data-testid="dummy-note" data-n={detail.dummy}>{t('baro.b3.dummy', dummyNote(detail.dummy)!)}</span>)}
             {split?.draws && split.s && (

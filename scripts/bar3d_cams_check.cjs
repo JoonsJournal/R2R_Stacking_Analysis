@@ -25,6 +25,8 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.waitForFunction(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); return !!c && c.width > 10; }, null, { timeout: 60000 }); await p.waitForTimeout(2500);
     await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(500);
     await p.locator('[role=tab][id=dtab-option]').first().click(); await p.waitForTimeout(500);
+    const badges = await p.getByTestId('bar3d-body').first().locator('[data-testid=size-badge], [data-testid=size-chip], [data-testid=cam-badge], [data-testid=nominal-default], [data-testid=suspect-badge]').evaluateAll((l) => l.map((e) => `${e.getAttribute('data-testid')}:${(e.textContent ?? '').trim()}`));
+    check(`⓪ the 3D's badges (S9f 5) — ${badges.join(' | ')}`, badges.some((b) => /^size-(badge|chip):/.test(b)), { badges });
     const o0 = await off(), p0 = await pic();
     check(`① all at first — the 3D reads none off ("${o0}")`, o0 === '', { o0 });
     if (OUT) await shot(p, { path: `${OUT}/S9f_bar3d_cams_all_d1920.png` });
@@ -41,5 +43,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 3 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
