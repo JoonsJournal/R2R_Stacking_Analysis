@@ -6,11 +6,13 @@
 // 몫 → '먼저 확인할 것'. A (어디서) · A′ (어떤 꼴) come in step 3.
 // 걸음 1 ((a) 집단): [집단 | 한 건] — the EP's rolls → the phenomenon types (L1 marks — map A's counts) → the side of this
 // window's cause answer, as wide as the rolls (counts — solid); fewer than 5 rolls read: no bands, '판단 불가'.
-import { useEffect, useRef, useState } from 'react';
-import { api, type CauseCand, type CauseFamily, type CauseFlow } from '../../api';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { api, type CauseCand, type CauseContrib, type CauseFamily, type CauseFlow } from '../../api';
 import { useAsync } from '../../hooks';
 import { usePaint } from '../../lib/chartPaint';
 import { Lko } from '../../lib/labels';
+import { WinHostContext } from '../../lib/winStore';
+import { sankeyA, type AGraph } from './sankeyA';
 import { layout, type SLink, type SNode } from './sankeyLayout';
 
 type Side = 'equip' | 'roll' | 'camera';
@@ -32,7 +34,42 @@ export function sankeyB(f: CauseFamily): { nodes: (SNode & { label: string; kind
   return { nodes, links };
 }
 
-function CaseSankey({ f, level, n, picked, onPick, onTab }: { f: CauseFamily | null; level: number; n: number; picked: string | null; onPick: (c: CauseCand) => void; onTab: (tab: string) => void }) {
+/** 차례 5 걸음 3 (S7-56a §2-4): the measured layer — where → modes → this phenomenon's share · the rest; solid, its own scale
+ *  (the variation = 100). Folded: one hatched node and its words · a variation under the floor: [그래도 펼쳐 보기] (S7-86 §2). */
+function AFlow({ g, width, height, expand, onExpand }: { g: AGraph; width: number; height: number; expand: boolean; onExpand?: () => void }) {
+  const { pc } = usePaint();
+  const ink = pc('text-1', 'currentColor'), soft = pc('text-3', '#888');
+  const col: Record<string, string> = { roll: pc('series-1', '#1F5FBF'), bar: pc('series-2', '#C2410C'), rb: pc('series-1', '#1F5FBF'), layer: pc('series-3', '#2E7D32'), fam: ink, rest: soft };
+  if (g.nodes.length === 1 && g.nodes[0].kind === 'fold') return (
+    <div data-testid="sankey-a" data-fold="all" style={{ width, padding: 12, border: `1px dashed ${soft}`, background: `repeating-linear-gradient(45deg, color-mix(in srgb, ${soft} 18%, transparent) 0 3px, transparent 3px 9px)` }}>
+      <b>{g.nodes[0].label}</b>
+      {onExpand && /변동이 작음/.test(g.nodes[0].label) && <button type="button" className="btn sm" style={{ marginLeft: 8 }} data-testid="sankey-a-expand" onClick={onExpand}>{expand ? '접기' : '그래도 펼쳐 보기'}</button>}
+    </div>);
+  const L0 = 8, R0 = 190;
+  const L = layout(g.nodes, g.links, { width: Math.max(160, width - L0 - R0), height, nodeW: 10, gap: 10, minPx: 2 });
+  const at = new Map(L.nodes.map((x) => [x.id, x]));
+  return (
+    <svg width={width} height={L.height + 24} role="img" aria-label="어디서 · 어떤 꼴" data-testid="sankey-a" data-fold={g.nodes.some((x) => x.part === 'rb') ? 'merge' : 'none'}>
+      <text x={L0} y={10} fill={soft}>어디서 — 잰 것</text>
+      {L.nodes.some((x) => x.col === 1) && <text x={L0 + L.nodes.find((x) => x.col === 1)!.x} y={10} fill={soft}>어떤 꼴</text>}
+      <g transform="translate(0,18)">
+        {L.links.map((l) => { const part = g.links.find((x) => x.from === l.from && x.to === l.to)!.part; return (
+          <path key={`${l.from}>${l.to}`} d={l.path} transform={`translate(${L0},0)`} fill="none" stroke={col[part] ?? soft} strokeOpacity={0.45} strokeWidth={l.w}
+            data-testid="sankey-a-band" data-from={l.from} data-to={l.to} data-v={l.value}><title>{`${l.from.replace(/^[wmf]:/, '')} → ${l.to.replace(/^[wmf]:/, '')} ${Math.round(l.value)} % — 잰 것`}</title></path>); })}
+        {g.nodes.map((nd) => { const p = at.get(nd.id)!; const x = L0 + p.x, cy = p.y + p.h / 2, c = nd.part ? col[nd.part] : nd.kind === 'fam' ? ink : soft; return (
+          <g key={nd.id} data-testid="sankey-a-node" data-id={nd.id} data-kind={nd.kind}>
+            <rect x={x} y={p.y} width={10} height={p.h} fill={c} stroke={c} />
+            <text x={x + 14} y={cy + 4} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke">{nd.label}</text>
+          </g>); })}
+      </g>
+    </svg>);
+}
+
+function CaseSankey({ f, level, n, picked, onPick, onTab, contrib }: { f: CauseFamily | null; level: number; n: number; picked: string | null; onPick: (c: CauseCand) => void; onTab: (tab: string) => void; contrib?: CauseContrib | null }) {
+  // (차례 5 걸음 3 — 꺼 둠: the A · A′ layer only in a work build (the frame's 'unfinished') until the rc5 decision · S7-84 §4)
+  const host = useContext(WinHostContext);
+  const showA = !!host?.unfinished;
+  const expand = host?.keep?.get('expandSmall') === true;
   const { pc } = usePaint();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
@@ -40,10 +77,12 @@ function CaseSankey({ f, level, n, picked, onPick, onTab }: { f: CauseFamily | n
   if (!f) return <div className="small muted" data-testid="sankey-none">찾은 것이 없어 그림이 없음</div>;
   const g = sankeyB(f);
   if (!g) return <div className="small muted" data-testid="sankey-old">이 답에는 몫의 수가 없음 — 다시 계산하면 그려짐</div>;
+  const gA = showA ? sankeyA(contrib, f.key, expand) : null;
+  const wA = gA ? Math.round(w * 0.46) : 0, CUT = gA ? 96 : 0, wB = w - wA - CUT;
   const ink = pc('text-1', 'currentColor'), soft = pc('text-3', '#888');
   const color: Record<string, string> = { equip: pc('accent', '#1F5FBF'), roll: pc('rank-4', '#C2410C'), camera: pc('rank-2', '#7CB342'), other: soft, undecided: pc('stroke-3', '#999') };
   const L0 = 150, R0 = 400, H = Math.max(200, Math.min(420, 30 * g.nodes.filter((x) => x.col === 2).length + 60));
-  const L = layout(g.nodes, g.links, { width: Math.max(240, w - L0 - R0), height: H, nodeW: 10, gap: 10, minPx: 2 });
+  const L = layout(g.nodes, g.links, { width: Math.max(240, wB - L0 - R0), height: H, nodeW: 10, gap: 10, minPx: 2 });
   const at = new Map(L.nodes.map((x) => [x.id, x]));
   const press = (id: string) => { const nd = g.nodes.find((x) => x.id === id); if (!nd) return;
     if (nd.kind === 'cand' && nd.c) { onPick(nd.c); onTab('fishbone'); }
@@ -57,8 +96,13 @@ function CaseSankey({ f, level, n, picked, onPick, onTab }: { f: CauseFamily | n
     <div ref={box} data-testid="sankey" data-kind="case" style={{ fontSize: 11 }}>
       <div className="row" style={{ gap: 8, alignItems: 'baseline', marginBottom: 4 }}>
         <b style={{ fontSize: 13 }}>한 건의 기여 — {f.title}</b><span style={{ color: soft }}>{f.verdict}{one ? ` · 롤 ${n}개 — 쪽을 가를 수 없어 범위만 굳음` : ''}</span>
-        <span style={{ marginLeft: 'auto', color: soft }} data-testid="sankey-layers">추정의 겹만 보임</span>
+        <span style={{ marginLeft: 'auto', color: soft }} data-testid="sankey-layers">{gA ? '잰 것(왼쪽) · 추정(오른쪽) — 눈금이 다름' : '추정의 겹만 보임'}</span>
       </div>
+      {gA?.head && <div style={{ color: soft, marginBottom: 2 }} data-testid="sankey-a-head">{gA.head}{gA.why ? ` · ${gA.why}` : ''}</div>}
+      {gA && !gA.head && gA.why && <div style={{ color: soft, marginBottom: 2 }} data-testid="sankey-a-head">{gA.why}</div>}
+      <div className="row" style={{ alignItems: 'flex-start', gap: 0 }}>
+      {gA && <AFlow g={gA} width={wA} height={H} expand={expand} onExpand={host?.keep ? () => host.keep!.set('expandSmall', !expand) : undefined} />}
+      {gA && <div data-testid="sankey-cut" style={{ width: CUT, alignSelf: 'stretch', borderLeft: `1px dashed ${soft}`, padding: '18px 6px 0', color: soft, fontSize: 11 }}>눈금 바뀜 — 여기부터 추정(이 유형 = 100)</div>}
       <svg width={L0 + L.nodes.reduce((m, x) => Math.max(m, x.x), 0) + 10 + R0} height={L.height + 24} role="img" aria-label="한 건의 기여 Sankey" data-testid="sankey-svg">
         <defs>{Object.entries(color).map(([k, c]) => (
           <pattern key={k} id={`sk-h-${k}`} patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">
@@ -84,7 +128,8 @@ function CaseSankey({ f, level, n, picked, onPick, onTab }: { f: CauseFamily | n
             </g>); })}
         </g>
       </svg>
-      <div style={{ color: soft, marginTop: 4 }} data-testid="sankey-note">빗금 · 흐린 채움 = 추정 · 띠의 굵기 = 추정 확률 · 수염 = 범위(띠와 같은 눈금 — 근거 하나씩 빼 보고 사전 몫을 바꿔 본 것) · ※ 근거 하나에 크게 기댐<br />
+      </div>
+      <div style={{ color: soft, marginTop: 4 }} data-testid="sankey-note">{gA ? <>왼쪽 = 잰 것(채움 · 변동 전체 = 100 · 띠의 굵기 = 제곱합의 몫) — 곧게 자란 몫만 · 층의 흔들림 · 굽음은 밖<br /></> : null}빗금 · 흐린 채움 = 추정 · 띠의 굵기 = 추정 확률 · 수염 = 범위(띠와 같은 눈금 — 근거 하나씩 빼 보고 사전 몫을 바꿔 본 것) · ※ 근거 하나에 크게 기댐<br />
         추정 확률 = 근거를 센 점수의 가능성 — 확정된 원인의 비율이 아님 · 함께 나온다 ≠ 때문이다 · 후보 · 쪽을 누르면 어골도 · 아직 가르지 못한 몫 › 먼저 확인할 것</div>
     </div>
   );
@@ -116,14 +161,14 @@ function GroupSankey({ eq, model, rolls, exclude, onFam, fams }: { eq: string; m
 }
 
 export function SankeyTab(p: { f: CauseFamily | null; level: number; n: number; picked: string | null; onPick: (c: CauseCand) => void; onTab: (tab: string) => void;
-  eq: string; model: string; rolls: string[]; exclude: string[]; fams: string[]; onFam: (k: string) => void }) {
+  eq: string; model: string; rolls: string[]; exclude: string[]; fams: string[]; onFam: (k: string) => void; contrib?: CauseContrib | null }) {
   const [view, setView] = useState<'case' | 'group'>('case');
   const btn = (v: 'case' | 'group', label: string) => <button type="button" className={`btn sm${view === v ? ' on' : ''}`} aria-pressed={view === v} data-testid={`sankey-view-${v}`} onClick={() => setView(v)}>{label}</button>;
   return (
     <div>
       <div className="row" style={{ gap: 4, marginBottom: 6 }}>{btn('group', '집단')}{btn('case', '한 건')}</div>
       {view === 'group' ? <GroupSankey eq={p.eq} model={p.model} rolls={p.rolls} exclude={p.exclude} fams={new Set(p.fams)} onFam={(k) => { p.onFam(k); setView('case'); }} />
-        : <CaseSankey f={p.f} level={p.level} n={p.n} picked={p.picked} onPick={p.onPick} onTab={p.onTab} />}
+        : <CaseSankey f={p.f} level={p.level} n={p.n} picked={p.picked} onPick={p.onPick} onTab={p.onTab} contrib={p.contrib} />}
     </div>
   );
 }

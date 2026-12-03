@@ -471,6 +471,8 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
       { key: 'tab', term: 'baro.opt.causean.tab', scope: 'window' as const, type: 'pick' as const, toolsOne: true, initial: 'evidence', calc: false, onTarget: 'keep' as const, place: { tools: 5, menu: true },
         values: CAUSE_TABS.map((id) => ({ id, term: `baro.opt.causean.tab.${id}` })) },
       ...(['fam', 'cand'] as const).map((key) => ({ key, term: `baro.opt.causean.${key}`, scope: 'window' as const, initial: '', calc: false, onTarget: 'reset' as const, place: {} })),
+      // (차례 5 걸음 3 · S7-86 §2: Sankey A's [그래도 펼쳐 보기] — kept with the window · pressed in the folded picture · off at first)
+      { key: 'expandSmall', term: 'baro.opt.causean.expandSmall', scope: 'window' as const, type: 'flag' as const, initial: false, calc: false, onTarget: 'keep' as const, place: {} },
     ],
     Body: CauseBody, min: { w: 520, h: 360 },
     done: true, // (차례 4 걸음 1 — 검토 S7-46 §2: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
