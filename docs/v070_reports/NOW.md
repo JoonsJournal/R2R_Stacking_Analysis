@@ -1,3 +1,18 @@
+**16:57 — 점검 요청: rc6 '성분 바탕' 걸음 1(셈) · 걸음 0 §5 의 답**
+- 가지 `feat/v0.7-rc6`(rc5 `6d2b7dc7` 에서) · 새 나무 `~/r2r_v070/rc6wt`(디스크 빈 곳 24 GiB · 스왑 3.0 / 4 GB — rc5wt 는 rc5 고침 · 밤 시험용으로 그대로) · 백엔드 venv 따로. rc5 가지에는 넣지 않음.
+- **`1767419a`(push)** — `eqview/base.py`(순수) · `partsbase.py` · GET `/eqview/base/rep` · POST `/eqview/base/make`(일) · 현상 지도의 뒤 일 끝에 도장이 바뀐 묶음만(`eqview/job.ON_END`) · D2 §8.9 · 부록 D v0.3.50. barshape 0.
+  - 시험 ① 합성 6(대표 = 잡음이 가장 작은 bar · 두 갈래 split · 다시 시작 · 크기 비 · 층 수 다름 · 다수 판정 · 층 수 부족 뒤 · LOO · ★ ◆ ◇ · 롤 둘 표식 없음 · few) · **② scratch 로 조사 코드의 I 줄 · D 줄이 바탕의 수와 같음(지남)** · ③ 카메라 = 모드(상관 · 배수 같음 · 거리 ½) · ④ 층을 읽으면 지는 시험(`store.frame` · `bar_cams` 가 던지게 해 둠) · 남김 · 같으면 다시 안 셈 · rep · missing · 기간.
+  - **⑤ 잰 값**(큰 데이터의 롤 파일을 **읽기만** · 결과는 /tmp — 데이터 폴더에 `partsbase` 없음 확인): 롤 882 · 묶음 357 · bar 26,991 — 읽기 2.2 초 + 셈 2.1 초 = **4.3 초**(10 초 안 → ① 뒤의 일 끝에 셈 그대로) · 파일 12.5 MB · 읽어 들임 0.09 초 · rep 고르기 24 ms · 답 250 kB. 묶음의 까닭: 대표 있음 138 · few 63 · **split 143** · none 13 · ★ 이 서는 묶음 98 — 개발 큰 데이터는 합성이라 현장(60 % 아래 8 %)과 다름(문턱은 그대로).
+  - **바로잡음 — 내 차례 어김**: 커밋 뒤 '전체 시험을 돌린 뒤 push' 라 해 놓고 커밋 · push 를 한 줄로 이어 **전체 시험 앞에 push** 함(닿는 시험 30 / 0 만 본 뒤). 전체 시험은 지금 도는 중 — 지면 곧 고치고 알림.
+- **걸음 0 §5 의 답(코드로)**:
+  1. 대표 bar 의 uid 로 Bar 창 아홉 — 지금 길 그대로 열림(bar 를 고르면 그 bar · 고칠 것 0). '무엇의 대표인가' = 창이 지니는 옵션 하나(place 없음 · 원인 창의 fam · cand 와 같은 꼴).
+  2. **Bar 종류의 대상 풀기**: 따르는 창은 앱만으로 됨 — Bar 종류 아홉이 모두 `follows: 'bar'` 라 rc5 의 `leadFill.fill`(core/app/lead.ts `leadFor`)이 대표 bar 를 넣음(core 0). 다만 **따르지 않는 Bar 창이 bar 아닌 고름을 스스로 푸는 것**(§4-2 의 2)은 core `targets/resolve.ts resolve()` 에 앱의 고리가 없음 → 권고: ResolveOpt 에 같은 채우는 함수를 받는 자리 하나(core 약 15 줄 · 공정 낱말 0) — 또는 Bar 창은 '따르는 창'일 때만 대표를 받기로(core 0). 걸음 2 앞에 정해 주세요(권고: core 0 쪽 — 리본으로 연 Bar 창은 이미 따르는 창).
+  3. `barRow` · `ANALYSIS` 는 `baro/levels.ts` 의 앱 표 · `side`(splitParts)는 묶음 수(`p.n.ep`)로 돎 — R+(롤 수로 나눔)는 앱의 새 조건 하나(`p.n.roll` 2 ~ 4 → 롤마다)로 됨.
+  4. 사용자가 뺀 bar = 묶음의 옵션 `rtOut` · `rtPick`(`lib/winRt.ts`) — rep 의 `excluded` 로 넘김.
+  5. `follows: 'roll'` 인 종류 없음(bar 9 · product 11 · eq 2) → 아래 칸은 bar 만.
+  6. 탐색기 상태 줄 = `core/frame/ExplorerBits.tsx` 의 `core-explorer-foot` — 앱의 말 한 줄을 넣는 자리가 core 에 있는지는 걸음 4 에서(없으면 core 몇 줄 — 그때 알림).
+- 다음: 20:05 저녁 점검 · 22:00 rc5 가지 밤 시험 · 12/4 걸음 2(§5 의 2 답 뒤). U-번호와 부딪치는 줄: 없음.
+
 **16:38 — S7-87 받음 → 커밋 셋(push)**
 - `f21190ec` U-175 원인 장부 → 지도 A · B(사진 `U175_eqmap_verdict` · 백엔드의 닿는 시험 35 / 0) · `960635cd` Sankey A · A′ 화면(꺼 둔 채 — 일하는 판에서만) · `6d2b7dc7` CHECK_rc5 초안. 셋 모두 임시 worktree 에서 커밋마다 tsc · 단위(778 · 781 · 781) 지남을 보고 push(지움).
 - 규칙 지킴(S7-87 §2): 쓰는 기능이 든 rc5 코드는 scratch 사본 + 내 포트로만 · 8067 은 rc4 코드로만.
