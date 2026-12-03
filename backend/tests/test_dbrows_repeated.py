@@ -1,0 +1,98 @@
+"""U-177 (검토 S7-87c §3): rows the DB holds twice (BarsDataIndex only differs) are dropped before the bars are made —
+① a bar's rows all put in again → the same bars · pieces · statuses as without them (and without the drop: NG pieces, as on
+site) ② a few layers twice → the same ③ the same place with other values → kept · counted · the cut as before ④ joined with
+held rows (stitch.union) → the same as one load ⑥ speed — the drop on many rows."""
+from __future__ import annotations
+
+import time
+from datetime import datetime, timedelta
+
+import numpy as np
+import pandas as pd
+
+from app.dbrows import drop_repeated
+from barshape import segments
+from barshape.dbsource import normalize, stitch
+
+COLS = ["index", "equip_id", "equip_name", "model", "time", "roll", "bar_no", "layer_no", "layer_name", "total_layer", "ab_stack_x", "ab_stack_y", "grade"] + \
+    [f"fp{i}_{k}" for i in range(1, 5) for k in ("dx", "dy", "enable")]
+T0 = datetime(2026, 11, 20, 8, 0, 0)
+RNG = np.random.default_rng(1)
+
+
+def rows(n_bars: int = 3, n_layers: int = 60) -> pd.DataFrame:
+    out, idx = [], 1000
+    for b in range(1, n_bars + 1):
+        for k in range(1, n_layers + 1):
+            t = T0 + timedelta(minutes=(b - 1) * (n_layers + 5) + k)
+            r = [idx, 1, "EQA", "M1", t, "R7", b, k, "true" if k % 2 else "false", n_layers, 0, 0, "A"]
+            for _i in range(4):
+                r += [float(RNG.normal(0, 3)), float(RNG.normal(0, 3)), 1]
+            out.append(r)
+            idx += 1
+    return pd.DataFrame(out, columns=COLS)
+
+
+def bars_of(df: pd.DataFrame) -> list[tuple]:
+    raws, _rep = normalize.normalize(COLS, df, "test", n_channels=4, now=T0 + timedelta(days=2), gap_min=180.0)
+    out = []
+    for r in sorted(raws, key=lambda x: (x.bar_no, x.time.min())):
+        segs = segments.split(r, "last_valid", 20)
+        out.append((r.bar_no, len(r.time), tuple((s.status, int(s.n_layers) if hasattr(s, "n_layers") else len(getattr(s, "layers", []))) for s in segs)))
+    return out
+
+
+def again(df: pd.DataFrame, where) -> pd.DataFrame:
+    extra = df[where].copy()
+    extra["index"] = extra["index"] + 100_000  # (put in again — new numbers, the rest the same)
+    return pd.concat([df, extra], ignore_index=True)
+
+
+def test_a_bar_put_in_again_gives_the_same_bars():
+    clean = rows()
+    twice = again(clean, clean["bar_no"] == 2)
+    want = bars_of(clean)
+    assert bars_of(twice) != want  # (without the drop — the bar breaks into pieces, as on site)
+    kept, rep = drop_repeated(twice)
+    assert rep == {"duplicate_rows": 60, "duplicate_bars": 1, "same_place_other_values": 0}
+    assert bars_of(kept) == want
+    assert sorted(kept["index"]) == sorted(clean["index"])  # (the first ones — the smallest numbers — kept)
+
+
+def test_a_few_layers_twice_and_spaces():
+    clean = rows()
+    twice = again(clean, (clean["bar_no"] == 1) & clean["layer_no"].between(10, 14))
+    twice.loc[twice["index"] >= 100_000, "equip_name"] = " EQA "  # (words: their outer spaces cut)
+    kept, rep = drop_repeated(twice)
+    assert rep["duplicate_rows"] == 5 and bars_of(kept) == bars_of(clean)
+
+
+def test_the_same_place_with_other_values_is_kept_and_counted():
+    clean = rows()
+    other = again(clean, (clean["bar_no"] == 3) & (clean["layer_no"] == 30))
+    other.loc[other["index"] >= 100_000, "fp1_dx"] += 5.0  # (another value at the same place — not ours to choose)
+    kept, rep = drop_repeated(other)
+    assert rep["duplicate_rows"] == 0 and rep["same_place_other_values"] == 2 and len(kept) == len(other)
+    assert bars_of(kept) == bars_of(other)  # (the cut as before)
+
+
+def test_joined_with_held_rows_is_one_load():
+    clean = rows()
+    twice = again(clean, clean["bar_no"] >= 2)
+    first, second = twice[twice["time"] < T0 + timedelta(minutes=90)], twice[twice["time"] >= T0 + timedelta(minutes=90)]
+    work, rest = stitch.union(second, first)  # (to normalise: the new rows ∪ the held rows of the bars they touch · rest: held as it is)
+    kept, _rep = drop_repeated(work)
+    touched = set(kept["bar_no"])
+    assert touched == {2, 3} and set(rest["bar_no"]) == {1}
+    assert bars_of(kept) == [b for b in bars_of(clean) if b[0] in touched]  # (the same as one load of those bars)
+
+
+def test_speed_on_many_rows():
+    big = rows(n_bars=40, n_layers=600)  # (24,000 rows)
+    big = again(big, big["bar_no"] % 4 == 0)
+    t = time.perf_counter()
+    _kept, rep = drop_repeated(big)
+    per_row = (time.perf_counter() - t) / len(big)
+    assert rep["duplicate_rows"] == 6000
+    print(f"drop: {per_row * 1e6:.2f} µs a row → 10,000,000 rows ≈ {per_row * 1e7:.0f} s")
+    assert per_row * 1e7 < 120  # (ten million rows in two minutes at most)

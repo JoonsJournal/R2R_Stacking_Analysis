@@ -613,7 +613,10 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.log("info", f"이어 붙이기: 데이터셋에 있던 같은 bar 의 {len(work) - len(new_rows):,}행과 합쳐 정규화")
     job.db["db_rows"] = pd.concat([rest, work], ignore_index=True) if held is not None else work
     del new_rows, held, rest
+    from ..dbrows import drop_repeated
+    work, dup = drop_repeated(work)  # (U-177 · S7-87c: rows the DB holds twice — before the bars are made)
     raws, rep = normalize.normalize(names, work, site.id, f, tz=site.tz)
+    rep.update(dup)
     del work
     gc.collect()
     _spill_db_rows(job)  # rc4: written now, moved in at save — not held through the computation
@@ -625,6 +628,10 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.log("info", dummy_estimated_line(rep.get("dummy_estimated", 0), rep.get("dummy_estimated_rows", 0), rep.get("dummy_estimate_unconfirmed", 0)))
     if rep.get("dummy_unknown"):  # (review S5-13 §3: NULL is "not written then", never "no dummy")
         job.log("info", dummy_unknown_line(rep["dummy_unknown"]))
+    if rep.get("duplicate_rows"):  # (U-177 · S7-87c: said)
+        job.log("warn", f"DB 에 두 번 들어간 행 {rep['duplicate_rows']}개를 뺌(BarsDataIndex 만 다름) — bar {rep.get('duplicate_bars', 0)}개")
+    if rep.get("same_place_other_values"):
+        job.log("warn", f"같은 때 · 같은 층에 값이 다른 행 {rep['same_place_other_values']}개 — 다시 시작으로 셈함")
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
     for k, msg in (("head_cut", "앞 잘림 롤"), ("in_progress", "진행 중 롤")):
         if rep[k]:
