@@ -195,6 +195,8 @@ registerTerms({
   'baro.cmd.fprun.xlsxOne': '이 창의 값을 Excel 표로 — 서버가 만들고 아래 줄의 계산에 보입니다',
   'baro.cmd.fprun.onlySel': '고른 구간의 bar 들만으로 분석',
   'baro.cmd.fprun.noSel': '먼저 차트에서 구간을 끌어 고릅니다',
+  'baro.cmd.fprun.spanStitch': '이 구간 이어 보기', 'baro.cmd.fprun.spanFit': '구간 값 맞춤', 'baro.cmd.fprun.spanPlay': '구간 재생',
+  'baro.cmd.fprun.spanCause': '이 구간 원인', 'baro.cmd.fprun.spanXlsx': '구간 xlsx', 'baro.cmd.fprun.noSelOne': '한 bar 안에서 구간을 끌어 고릅니다',
   'baro.cmd.fprun.anim': '애니메이션 보기',
   'baro.cmd.fprun.overlay': '겹쳐 보기',
   'baro.cmd.fprun.overlayLater': '겹쳐 보기 창은 아직 새 틀에 없습니다 — 옛 틀의 롤 화면에서 봅니다',

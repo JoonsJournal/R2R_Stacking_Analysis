@@ -24,6 +24,11 @@ export const FPRUN_COMMANDS: CommandDef[] = [
   // S4-50: the analysis on the chosen span's bars only (rc8's [이 bar 들만] of the span) — off until a span is chosen
   { id: 'fprun.onlySel', term: 'baro.cmd.fprun.onlySel', scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
     when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel') },
+  // rc5 #6 · S9f 7 (rc8 RollFpRun's span chip): 이 구간 이어 보기 · 구간 값 맞춤 · 재생 · 이 구간 원인 · 구간 xlsx — on while a span is chosen
+  // (the window's menu · search; the tool row is at ten — R2). 재생: rc8's animation is not in 2판 yet (fprun.anim's reason).
+  ...([['spanStitch', 'baro.cmd.fprun.noSelOne'], ['spanFit', 'baro.cmd.fprun.noSel'], ['spanPlay', 'baro.fprun.animLater'], ['spanCause', 'baro.cmd.fprun.noSel'], ['spanXlsx', 'baro.cmd.fprun.noSel']] as const)
+    .map(([k, off]): CommandDef => ({ id: `fprun.${k}`, term: `baro.cmd.fprun.${k}`, scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
+      when: (c) => (c.can?.(`fprun.${k}`) ? null : off) })),
   // U-109: the picture as seen (the same command as the ribbon's [그림으로] — two places)
   { id: 'fprun.png', term: 'baro.cmd.fprun.png', one: 'baro.cmd.fprun.pngOne', icon: 'img', scope: 'window', needs: 'view',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.export' }, menu: 'other', search: true },

@@ -212,6 +212,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   // step 9: what the window's commands that need the drawing do here (the same as the chart's own buttons)
   useEffect(() => { Lr.current.handle({ 'fprun.full': () => setZoom(null), 'fprun.valueFit': () => { setVaxes({}); setFit((n) => n + 1); },
     ...(sel ? { 'fprun.onlySel': () => { RTr.current.set({ only: selBars().map((i) => d!.bars[i].uid), drop: [] }); setSel(null); } } : {}),
+    // (rc5 #6 · S9f 7: the span chip's buttons as the window's commands — each the chip's own action, as it is)
+    ...(sel && selBar && selBar[0] === selBar[1] ? { 'fprun.spanStitch': () => { setStitch(`${ends(sel)[0]}-${ends(sel)[1]}`); setZoom(null); setSel(null); } } : {}),
+    ...(sel ? { 'fprun.spanFit': () => { fitSpan(sel.a, sel.b); },
+      'fprun.spanCause': () => { RTr.current.set({ only: selBars().map((i) => d!.bars[i].uid), drop: [] }); setSel(null); toCause(); } } : {}),
+    ...(sel && Lr.current.anim ? { 'fprun.spanPlay': () => { Lr.current.anim?.open(animCtx(), animSpan(sel)); } } : {}),
+    ...(sel && Lr.current.exportXlsx && d ? { 'fprun.spanXlsx': () => { Lr.current.exportXlsx!(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: sel.a, x1: sel.b }), 'fp-run.xlsx'); } } : {}),
     ...(Lr.current.hosted && d ? { 'export.img': () => { exportPng(box.current, eq, paintR.current.pc('chart-paper', ink('#fff'))); } } : {}), // (U-109: the picture as seen — the chart's canvases, not the window's head)
     ...(Lr.current.exportXlsx && d ? { 'export.xlsx': () => { Lr.current.exportXlsx!(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity }), 'fp-run.xlsx'); } } : {}) }); }); // (S4-50: the span's bars only · 12-나: the xlsx — the same file as the old [xlsx])
   const RT = useWinRt(eq, product, rolls); // (step 7: the analysis condition and its reads through the window — the old frame's shared ones without a host)
