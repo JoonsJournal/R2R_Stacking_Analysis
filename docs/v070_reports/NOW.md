@@ -1,3 +1,7 @@
+**17:35 — rc6 걸음 2 의 앞 절반(셈 없이 · 브라우저 확인은 12/4)**
+- `f4d73dc0`(push) — `baro/rep.ts`: repOf(이미 읽은 parts.rep, 고른 것) · 데이터 세트마다 한 번 묻고 남김 · 답이 오면 트리가 창들에 다시 읽으라 함(`BaroTree.poke` — 앱) · `leadFill.fill = repFill`(Bar 종류만 · 기다리지 않음 · 따르지 않는 Bar 창은 그대로 — S7-87b §5-2 의 core 0). 스위치 `REP_ON`. 시험 rep.test 3 · 단위 784 · tsc 깨끗. 머리 줄(headLine) · 거르개의 기간 · 사람이 보는 확인은 뒤 절반(12/4 — 오늘 밤 시험 앞에 서버를 더 띄우지 않음).
+- **바로잡음 — 같은 실수 두 번째**: 메시지의 '앞단 +6 −1' 은 새 파일을 빠뜨린 수 — 커밋의 앞단은 **+102 −1**(core 0 은 맞음). 앞으로 수는 `git add` 뒤 `git diff --cached --numstat` 로만(기억에 남김).
+
 **17:33 — rc6 가지: 전체 시험 · repOn 스위치(S7-87b §3-2)**
 - 첫 전체 시험(16:58 push 뒤)은 **997 passed · 163 skipped** — 새 나무에 로컬 설정 파일(config · docker 의 링크 — 커밋하지 않는 것)이 없어 DB · 설정이 드는 시험이 건너뛰어짐(같은 판이 아님). `ws_check.sh` 가 말한 링크 일곱을 만들고(git 은 여전히 무시) 다시 돌림.
 - `bca87008` **repOn**(`partsbase.ON` 한 줄): 끄면 L1 끝의 바탕 셈을 걸지 않음 · `_base_make` 는 아무것도 안 함 · `POST /eqview/base/make` 409 · **`partsbase/` 폴더가 생기지 않음**(시험 하나) · GET 은 남은 것만. rc6 가지에서 켬 · rc5 로 merge 할 때 끈 채.
