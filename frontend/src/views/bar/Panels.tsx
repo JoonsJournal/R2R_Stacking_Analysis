@@ -44,8 +44,8 @@ function marginNote(cause: MarginCause | null | undefined, ...keys: string[]): s
 
 /** [MARGIN·GRADE] summary card (E2): the bar's last MARGIN / GRADE (the DB's, else ours); a click opens the
  *  cause panel. DB bars only. */
-export function MarginCard({ detail }: { detail: BarDetail }) {
-  const open = useUI((s) => s.causeOpen);
+export function MarginCard({ detail, onPress }: { detail: BarDetail; onPress?: () => void }) { // (onPress: a 2판 detail pane — opens the cause window instead of rc8's panel)
+  const open = useUI((s) => s.causeOpen) && !onPress;
   const set = useUI((s) => s.set);
   const mg = detail.margin;
   if (!mg) return null;
@@ -54,7 +54,7 @@ export function MarginCard({ detail }: { detail: BarDetail }) {
   const g = layerGrade(detail, k).grade;
   return (
     <button type="button" className={`card margin-card${open ? ' on' : ''}`} data-testid="card-margin" aria-pressed={open}
-      style={{ borderLeftColor: gradeColor(g) }} onClick={() => set({ causeOpen: !open })}
+      style={{ borderLeftColor: gradeColor(g) }} onClick={() => (onPress ? onPress() : set({ causeOpen: !open }))}
       title="누르면 원인 패널 — 등급이 바뀐 층, 결정 점, 요인 폭포">
       <div className="k"><span>MARGIN · GRADE (마지막 층)</span><span className="small muted">{open ? '원인 ▴' : '원인 ▾'}</span></div>
       <div className="v">{fmt(m, 1)}<span className="u">%</span> <span className="grade-pill" style={{ background: gradeColor(g) }}>{g ?? '–'}</span></div>

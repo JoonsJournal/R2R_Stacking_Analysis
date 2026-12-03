@@ -5,7 +5,8 @@
 //        layers that stand out most, each a button (→ the group's chosen layer).
 // The window's own props: the same bar answer · the group's values (barShared) — nothing reckoned here.
 import { shapeName } from '../lib/format';
-import { useMemo } from 'react';
+import { useMemo, type ComponentType } from 'react';
+import { MarginCard } from '../views/bar/Panels';
 import { DetailRows } from '../core/frame';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
@@ -90,4 +91,14 @@ export function BarPickedPart({ resolved, win, view }: BodyProps) {
 }
 
 /** The nine Bar windows' parts. */
-export const BAR_DETAIL = { target: BarTargetPart, picked: BarPickedPart };
+/** rc5 #6 · S9f 6 (rc8 BarView's top card): '결과' — the MARGIN card at the top (a bar with a margin); pressed: the cause window. */
+export function BarMarginPart({ resolved, win, open }: BodyProps) {
+  const { detail } = useBarDetail(resolved, `${win}:dt`);
+  if (!detail?.margin) return null;
+  return <div className="baro-old" data-testid="bar-margin-part" style={{ padding: '0 12px 8px' }}><MarginCard detail={detail} onPress={open ? () => open('barcause') : undefined} /></div>;
+}
+
+/** A kind's own '결과' with the MARGIN card above it. */
+export const withMargin = (R: ComponentType<BodyProps>) => { const W = (p: BodyProps) => <><BarMarginPart {...p} /><R {...p} /></>; return W; };
+
+export const BAR_DETAIL = { target: BarTargetPart, picked: BarPickedPart, result: BarMarginPart };

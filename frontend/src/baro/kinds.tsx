@@ -54,7 +54,7 @@ import { BarIndexBody, BarIndexResult } from './barIndexBody';
 import { BARINDEX_OPTIONS } from './barindexOptions';
 import { BarOverlapBody } from './barOverlapBody';
 import { BarProfBody, BarProfResult } from './barProfBody';
-import { BAR_DETAIL } from './barDetailParts';
+import { BAR_DETAIL, withMargin } from './barDetailParts';
 import { BARPROF_OPTIONS } from './barprofOptions';
 import { BARPROF_COMMANDS } from './barprofCommands';
 import { BARFPALL_COMMANDS } from './barfpallCommands';
@@ -226,7 +226,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     options: BARINDEX_OPTIONS, /* (6단계 걸음 7) */ min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarIndexBody, detail: { ...BAR_DETAIL, result: BarIndexResult }, // (NOTE_1201b: 지수의 이야기 = '결과' 탭)
+    Body: BarIndexBody, detail: { ...BAR_DETAIL, result: withMargin(BarIndexResult) }, // (NOTE_1201b: 지수의 이야기 = '결과' 탭)
   },
   // 6단계 FP 모두 — first light: rc8's FpAll · the chosen layer through the host · a title → the FP chart window.
   {
@@ -256,7 +256,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     options: BARPROF_OPTIONS, /* (6단계 걸음 7) */ min: { w: 420, h: 320 }, commands: BARPROF_COMMANDS, // (2-5 — rc8's own menu's lines)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarProfBody, detail: { ...BAR_DETAIL, result: BarProfResult }, // (NOTE_1201b: 추세 표 = '결과' 탭)
+    Body: BarProfBody, detail: { ...BAR_DETAIL, result: withMargin(BarProfResult) }, // (NOTE_1201b: 추세 표 = '결과' 탭)
   },
   // 6단계 요인 폭포 — first light: rc8's CausePanel through the host (the layer → the group's · focus · what-if → the window's own).
   {
