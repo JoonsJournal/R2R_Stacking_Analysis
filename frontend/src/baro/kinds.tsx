@@ -464,13 +464,16 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
   {
     id: 'causean', term: 'baro.kind.causean', one: 'baro.kind.causean.one', icon: 'a-verdict', // (not 'cause' — core holds that word · L-2)
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict', big: true }],
-    follows: 'product' /* (rc5 #2: the frame's '지금 묶음' at its equipment × model) */, takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll'], part: 'marks', picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
+    // (U-178 · 검토 S7-87d §2: the unit is the equipment — its models and rolls marked, any model mixed; several equipments paged)
+    follows: 'eq' /* (rc5 #2 · U-178: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], part: 'marks', picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     // (1b: the choices inside the view, kept with the window — on no tool row · menu · detail pane; another target: reset)
     options: [
       // (rc5 #3 · S7_설비원인 §1: the tab chosen on the tool row — one button and its list; the family · the candidate stay the view's own)
       { key: 'tab', term: 'baro.opt.causean.tab', scope: 'window' as const, type: 'pick' as const, toolsOne: true, initial: 'evidence', calc: false, onTarget: 'keep' as const, place: { tools: 5, menu: true },
         values: CAUSE_TABS.map((id) => ({ id, term: `baro.opt.causean.tab.${id}` })) },
       ...(['fam', 'cand'] as const).map((key) => ({ key, term: `baro.opt.causean.${key}`, scope: 'window' as const, initial: '', calc: false, onTarget: 'reset' as const, place: {} })),
+      // (U-178 · S7-87d §2-2: the rolls chosen in the window — its own, never the app's pick · another target: back to the target's)
+      { key: 'rolls', term: 'baro.opt.causean.rolls', scope: 'window' as const, type: 'list' as const, initial: null, calc: false, onTarget: 'reset' as const, place: {} },
       // (차례 5 걸음 3 · S7-86 §2: Sankey A's [그래도 펼쳐 보기] — kept with the window · pressed in the folded picture · off at first)
       { key: 'expandSmall', term: 'baro.opt.causean.expandSmall', scope: 'window' as const, type: 'flag' as const, initial: false, calc: false, onTarget: 'keep' as const, place: {} },
     ],

@@ -111,6 +111,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                 }}
                 pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, mods); }} /* (rc5 #2: a press in a window is the frame's '지금 묶음') */ menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at, id)} bound={!!win.binding && win.binding.set !== 'follow'}
                 lead={(ref) => W.act([putLead(W.host, ref ? { ref, win: id } : null)])}
+                leadRef={ledBy ? lead!.ref : null}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
                 say={(text) => W.setSay({ text })} />}

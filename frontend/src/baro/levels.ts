@@ -188,7 +188,8 @@ export const STAGE7: KindRow[] = [
   s7('G', 'eq', '✕ ✕ ✕ ● ✕ ● ○ ✕ ✕', { how: 'pickOne', what: 'eq' }, { min: [{ n: 8, of: 'roll' }], cond: { 'R+': 'sameEq' } }),
   s7('H', 'eq', '✕ ✕ ✕ ● ✕ ● ✕ ✕ ✕', { how: 'pickOne', what: 'eq' }, { min: [{ n: 3, of: 'roll' }], note: 'baro.level.note.s7.H' }),
   // (I at R+: "●(같은 EP)" — the level R+ may be mixed, so its words in brackets are read as the condition)
-  s7('I', 'cause', '✕ ✕ ○ ○ ✕ ● ○ ● ✕', { how: 'narrow', what: 'model' }, { cond: { 'E+': 'oneModel', E1: 'oneModel', 'R+': 'sameEp' } }),
+  // (U-178 · 검토 S7-87d §2-3: the unit is the equipment — one model is no longer asked; several equipments paged · a bar: 넘기기)
+  s7('I', 'cause', '✕ ● ● ● ● ● ● ● ↑', { how: 'pick', what: 'eq' }),
   s7('I2', 'cause', '● ● ● ● ● ● ● ✕ ✕', { how: 'pickMin', what: 'roll', n: 5 }, { min: [{ n: 5, of: 'roll' }] }),
   s7('J', 'eq', '● ● ● ✕ ● ✕ ✕ ✕ ✕', { how: 'pickMin', what: 'eq', n: 2 }, { min: [{ n: 2, of: 'eq' }], note: 'baro.level.note.s7.J' }),
   // (K at B: "여럿 — 점 = bar"; one bar is one point — too few, said in the window: rule 4)

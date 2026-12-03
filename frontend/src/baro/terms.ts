@@ -1221,6 +1221,7 @@ registerTerms({
   'baro.rollcmp.r.group': '롤 {n} · 평균의 가운데 {m} {u} · 평균의 폭 {s} {u}',
   'baro.rolltarget.first': '묶음 {n} — 첫 묶음 {g} 의 요약',
   'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
+  'baro.opt.causean.rolls': '창에서 고른 롤',
   'baro.opt.causean.expandSmall': '변동이 작아도 펼쳐 보기',
   'baro.eqmap.verdict.title': '원인 분석의 판정', 'baro.eqmap.verdict.tipHead': '원인 분석(가장 최근) — {v}', 'baro.eqmap.verdict.tipRolls': '쓴 롤 {n}개 · {at}',
   'baro.eqmap.verdict.side.equip': '■ 설비 쪽', 'baro.eqmap.verdict.side.camera': '● 카메라 쪽', 'baro.eqmap.verdict.side.roll': '◆ 롤 쪽', 'baro.eqmap.verdict.side.other': '▲ 그 밖', 'baro.eqmap.verdict.side.none': '○ 쪽을 가르지 못함',

@@ -19,21 +19,32 @@ import { SettingsSay } from './SettingsSay';
 import { unfinishedOf } from './ribbon';
 import './oldParts.css';
 
-/** The window's target → rc8's address (equipment · the rolls marked, in the target's order). */
-export function causeEntry(ref: { kind: string; id: string } | null, marks: { kind: string; id: string }[]): { eq: string; rolls: string[]; url: string } | null {
-  if (!ref || ref.kind !== 'product') return null;
-  const [eq] = ref.id.split('|');
-  const rolls = marks.filter((m) => m.kind === 'roll' && m.id.startsWith(`${ref.id}|`)).map((m) => m.id.split('|').slice(2).join('|'));
-  const q = new URLSearchParams({ eq, ...(rolls.length ? { rolls: rolls.join(',') } : {}) });
-  return { eq, rolls, url: `/cause?${q}` };
+/** The window's target → rc8's address (U-178 · 검토 S7-87d §2: the unit is the equipment — its rolls marked, whatever their
+ *  model, in the target's order · none: the models marked (a model picked) — the view starts from their latest ten · none: the
+ *  equipment's every model). */
+export function causeEntry(ref: { kind: string; id: string } | null, marks: { kind: string; id: string }[]): { eq: string; rolls: string[]; models: string[]; url: string } | null {
+  if (!ref || (ref.kind !== 'eq' && ref.kind !== 'product')) return null;
+  const eq = ref.kind === 'eq' ? ref.id : ref.id.split('|')[0];
+  const rolls = marks.filter((m) => m.kind === 'roll' && m.id.startsWith(`${eq}|`)).map((m) => m.id.split('|').slice(2).join('|'));
+  const models = ref.kind === 'product' ? [ref.id.split('|')[1]] : [...new Set(marks.filter((m) => m.kind === 'product' && m.id.startsWith(`${eq}|`)).map((m) => m.id.split('|')[1]))];
+  const q = new URLSearchParams({ eq, ...(rolls.length ? { rolls: rolls.join(',') } : {}), ...(models.length && !rolls.length ? { models: models.join(',') } : {}) });
+  return { eq, rolls, models, url: `/cause?${q}` };
 }
 
-export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say }: BodyProps) {
+/** U-178 (검토 S7-88b §1-①): a following window gets the lead's level (the equipment) — the lead itself, a model or a roll
+ *  under that equipment, is its marks then (as the explorer's pick of it would give). The same for the pick's current one. */
+export function marksOf(ref: { kind: string; id: string } | null, marks: { kind: string; id: string }[], leadRef?: { kind: string; id: string } | null): { kind: string; id: string }[] {
+  if (!ref || !leadRef || ref.kind !== 'eq' || (leadRef.kind !== 'product' && leadRef.kind !== 'roll') || !leadRef.id.startsWith(`${ref.id}|`)) return marks;
+  return [leadRef];
+}
+export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, leadRef }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const u = resolved.units[0];
   const root = u?.ref.root ?? '';
-  const e = causeEntry(u?.ref ?? null, u?.marks ?? []);
+  // (U-178: the lead while following · else the current one inside the pick — a model or roll row pressed under the picked
+  //  equipment moves the current only (rule #28), and it is what the person points at · rolls marked by the pick stay as they are)
+  const e = causeEntry(u?.ref ?? null, marksOf(u?.ref ?? null, u?.marks ?? [], leadRef ?? (u?.marks.length ? null : resolved.cur.ref)));
   const tipR = useRef(tip); tipR.current = tip;
   const optR = useRef(opt); optR.current = opt;
   const setR = useRef(setOpt); setR.current = setOpt;
@@ -58,7 +69,7 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say }: 
   if (!e) return null; // (the frame says what to pick)
   if (root && currentDataset() !== root) setApiDataset(root);
   return (
-    <div className="baro-cause-body baro-old" data-testid="cause-body" data-ds={root} data-eq={e.eq} data-rolls={e.rolls.join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div className="baro-cause-body baro-old" data-testid="cause-body" data-ds={root} data-eq={e.eq} data-rolls={e.rolls.join(',')} data-models={e.models.join(',')} data-unit={u?.ref.kind} data-marks={(u?.marks ?? []).map((m) => m.kind).join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       <MemoryRouter key={`${root}|${e.url}`} initialEntries={[e.url]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <PaintProvider value={paint}><WinHostContext.Provider value={host}><CauseView /></WinHostContext.Provider></PaintProvider>
       </MemoryRouter>

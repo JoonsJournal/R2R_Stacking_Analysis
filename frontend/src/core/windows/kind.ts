@@ -29,6 +29,8 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   /** rc5 #2 (rc5 #2 걸음 0 §2): what was pressed here becomes the frame's '지금 묶음' — the following windows read their level of
    *  it (null: let it go). The window's own pick is not changed by it. */
   lead?: (ref: TargetRef | null) => void;
+  /** U-178: the frame's '지금 묶음' itself (not its level) while this window follows it — to read only (null: none). */
+  leadRef?: TargetRef | null;
   /** The frame's tooltip for what is under the pointer in the drawing (step 8 — `hit` · `tip`): lines, or null. */
   tip: (lines: string[] | null, x: number, y: number) => void;
   /** What the frame shows for the window (step 11 — ARCH_05 6.5): the head's conclusion · the notes at the tool row's right

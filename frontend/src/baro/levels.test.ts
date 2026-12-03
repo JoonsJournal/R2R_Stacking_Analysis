@@ -107,10 +107,10 @@ describe('the four analyses × the level — NOTE_1128 §2 as written (● open 
 describe('row = kind — PRECHECK_7 §5a as written', () => {
   // the table read down its columns (D · F share one), a row a letter: A B C D E F G H I I′ J K
   const COLS: Record<Level, string> = {
-    D: '●●●●●●✕✕✕●●●✕', F: '●●●●●●✕✕✕●●●✕', 'E+': '●○●●●●✕✕○●●●✕', E1: '✕✕●✕●✕●●○●✕●✕', P: '●○●●●●✕✕✕●●●✕',
-    EP: '✕✕●✕●✕●●●●✕●✕', 'R+': '✕✕●✕●✕○✕○●✕●●', R1: '✕✕✕✕●✕✕✕●✕✕●●', B: '✕✕✕✕✕✕✕✕✕✕✕●●', // (차례 7 걸음 4: + s7.R)
+    D: '●●●●●●✕✕✕●●●✕', F: '●●●●●●✕✕●●●●✕', 'E+': '●○●●●●✕✕●●●●✕', E1: '✕✕●✕●✕●●●●✕●✕', P: '●○●●●●✕✕●●●●✕',
+    EP: '✕✕●✕●✕●●●●✕●✕', 'R+': '✕✕●✕●✕○✕●●✕●●', R1: '✕✕✕✕●✕✕✕●✕✕●●', B: '✕✕✕✕✕✕✕✕↑✕✕●●', // (차례 7 걸음 4: + s7.R)
   };
-  const M: Record<string, Cell> = { '●': 'open', '○': 'cond', '✕': 'none' };
+  const M: Record<string, Cell> = { '●': 'open', '○': 'cond', '✕': 'none', '↑': 'up' }; // (U-178: s7.I at B — 넘기기)
   it('7단계\'s thirteen, as places — 13 × 9 cells (차례 7 걸음 4: + s7.R 맥락 얹기)', () => {
     expect(STAGE7.map((r) => r.id)).toEqual(['s7.A', 's7.B', 's7.C', 's7.D', 's7.E', 's7.F', 's7.G', 's7.H', 's7.I', 's7.I2', 's7.J', 's7.K', 's7.R']);
     for (const l of LEVELS) expect([l, STAGE7.map((r) => r.cells[l])]).toEqual([l, [...COLS[l]].map((x) => M[x])]);
@@ -167,7 +167,7 @@ describe('why it is off — what to pick, one frame (§5a rule 2)', () => {
     expect(say(whyOff({ how: 'pickMin', what: 'eq', n: 2 }))).toBe('설비를 2 개 이상 고르세요');
     expect(say(whyOff({ how: 'narrow', what: 'model' }))).toBe('제품 모델을 하나로 좁히세요');
     expect(say(whyOff({ how: 'pickOne', what: 'eq' }))).toBe('설비를 하나 고르세요');
-    expect(say(cellOf(STAGE7.find((r) => r.id === 's7.I')!, levelOf([eq('EQ1')], tree)).why)).toBe('제품 모델을 하나로 좁히세요');
+    expect(cellOf(STAGE7.find((r) => r.id === 's7.I')!, levelOf([eq('EQ1')], tree)).cell).toBe('open'); // (U-178 · 검토 S7-87d §2-3: an equipment opens 원인 분석 — no '모델 하나로')
     expect(say(cellOf(STAGE7.find((r) => r.id === 's7.G')!, levelOf([R1, R4], tree)).why)).toBe('설비를 하나 고르세요');
   });
   it('every row\'s why — off or its condition not met — ends "…세요" or is its own note; no slot left open', () => {
