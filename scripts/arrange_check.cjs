@@ -29,7 +29,9 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     if ((await row(3, 0).getAttribute('aria-expanded')) !== 'true') { await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(300); }
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(300);
     const open = async (k) => { await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().click(); await p.waitForTimeout(700); };
-    for (const k of ['rollsum', 'rollstats', 'rolltrend', 'rollcmp']) await open(k);
+    // (rollcmp's smallest body is 420 wide since 12/3 (68a1afda) — 좌우 four of 1660 is ≈ 407: roomFor holds three, as it should;
+    //  the four here are kinds with no wide smallest body, so the counts below are the arrangement's own)
+    for (const k of ['rollsum', 'rollstats', 'rolltrend', 'rollchain']) await open(k);
     await W.arrange(p, 'side'); await p.waitForTimeout(800);
     const s1 = await boxes();
     const oneRow = new Set(s1.cells.map((c) => c.y)).size === 1;
