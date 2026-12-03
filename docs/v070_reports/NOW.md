@@ -1,7 +1,7 @@
 **점검 요청(09:29) — rc5 #4 ① ② · 관리도 '결과' 고침** · 미점검 넷: `ef4b4317` · `ec18535d` · `68a1afda` · `1e5981ce`
 - `1e5981ce` ② 롤 비교: 모델 여섯까지 한 창에 — 블록마다 색 띠 · 이름 · rc8 `RollStats` 그대로(새 셈 0) · [같은 눈금](처음 켬). rc8 부품은 셈을 순수 함수 `rollStatsOf` 로 꺼내고 고를 수 있는 `domain` · `dot`(옛 틀은 안 줌 — 그대로: 옛 틀 e2e `roll_lower` · `v070_cards_window` 12 지남). **설비 하나에 모델 둘이면 이제 나눠 열지 않고 한 창에 둘**(U-164 (가) — 레벨 시험을 그렇게 고침). 롤 비교의 블록이 몸을 채우게 CSS 한 줄.
 - 검사: `group_cmp_check` 6 / 0(① ~ ⑥ — 큰 데이터) · cards(큰 데이터) 11 / 0 · cards_frame 23 / 0 · cards_words 3 / 0 · cards_same 은 이 일 없이도 같은 짐(scratch 의 점 6 개). 새 몸을 따라 고친 시험: cards · cards_frame · cards_same · cards_words · e2e `v070_cards_window`.
-- 줄 수(잰 값): `ec18535d` core +4 −4 · `68a1afda` baro +166 −7 · `1e5981ce` baro +93 −4 · views +20 −15 · `ef4b4317` baro +8 −4.
+- 줄 수(잰 값): `ec18535d` core +4 −4 · `68a1afda` baro +166 −7 · `1e5981ce` baro +99 −5 · views +21 −14 · `ef4b4317` baro +8 −4.
 - U-번호와 부딪치는 줄: U-153 ③(섞이면 나란히)이 프로파일 비교 · 롤 비교에서 (가)로 바뀜 — U-164 가 정함. 다음(점검 기다리며 패치로): ③ 겹쳐 보기 창.
 
 **09:02 — rc5 #4 ① 프로파일 비교 묶음** · 미점검 셋: `ef4b4317` · `ec18535d` · `68a1afda`
