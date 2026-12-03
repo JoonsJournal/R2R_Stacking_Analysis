@@ -62,7 +62,7 @@ import { EQTIMELINE_COMMANDS } from './eqtimelineCommands';
 import { eqgridCommands } from './eqgridCommands';
 import { PARTCMP_OPTIONS } from './partcmpOptions';
 import { PARTCMP_DETAIL, PartcmpBody } from './partcmpBody';
-import { BAR3D_COMMANDS } from './bar3dCommands';
+import { BAR3D_COMMANDS, BAR3D_MAP } from './bar3dCommands';
 import { BarLayerBody } from './barLayerBody';
 import { BARLAYER_OPTIONS } from './barlayerOptions';
 import { AnimBody } from './animBody';
@@ -297,6 +297,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 }, gl: true /* (rc5 #1: the frame draws four at once) */, commands: BAR3D_COMMANDS, // (S7-14 §2 — 층 재생)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
+    map: BAR3D_MAP, // (검토 S7-85 §2: rc8's hint-3d in the [?])
     Body: Bar3DBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
   },
   // 5단계 차례 6 (S5_차례6_걸음0_Datum추세.md · review S5-12 §5): Datum 추세 — as 품질 사슬 · 롤 경향: one model, the rolls
@@ -306,6 +307,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.flow', big: true }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: DATUM_OPTIONS, commands: DATUM_COMMANDS, min: { w: 360, h: 240 },
+    map: [{ keys: 'Shift+클릭', does: 'baro.dt.map.pair' }], // (검토 S7-85 §2: rc8's datum-hint — the rest is the frame's map)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'datum' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (걸음 15 켬 — rc3 에 듦 (S6-25a · G6): a build given out opens the window; toOld stays for 옛 틀로)
     Body: DatumBody,
@@ -317,6 +319,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.dist', big: true }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: HEAT_OPTIONS, min: { w: 360, h: 240 },
+    map: [{ keys: 'Ctrl+휠 (왼쪽 층 번호 위)', does: 'baro.heat.map.layers' }], // (검토 S7-85 §2: rc8's lh-hint — the rest is the frame's map)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'layers' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (걸음 15 켬 — rc3 에 듦 (S6-25a · G6): a build given out opens the window; toOld stays for 옛 틀로)
     Body: HeatBody,

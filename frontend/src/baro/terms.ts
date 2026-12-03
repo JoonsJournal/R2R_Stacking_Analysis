@@ -1189,6 +1189,8 @@ registerTerms({
   'baro.rollcmp.r.group': '롤 {n} · 평균의 가운데 {m} {u} · 평균의 폭 {s} {u}',
   'baro.rolltarget.first': '묶음 {n} — 첫 묶음 {g} 의 요약',
   'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
+  'baro.b3.map.drag': '회전', 'baro.b3.map.wheel': '확대 · 축소', 'baro.b3.map.pan': '이동', 'baro.b3.map.turn': '층 축으로 90° 돌림',
+  'baro.dt.map.pair': '지금 고른 bar 와 두 bar 비교', 'baro.heat.map.layers': '층 확대(그림 위에서는 bar 확대)',
   'baro.b3.trueScale': '실제 비율에서는 편차가 보이지 않음', 'baro.b3.size': '한 변 = {mm} mm', 'baro.b3.sizeTip': 'config/equipment_sizes.yaml — ppm·µrad·면적 비율은 참고값',
   'baro.b3.noSize': '규격 미지정 — µm 만 표시', 'baro.b3.noSizeTip': '설비 규격(220·330·440 mm)이 지정되지 않음 — 모든 지수는 µm 로 정확하고, 지정하면 ppm·µrad 참고값이 함께 보임',
   'baro.b3.offZero': 'OFF 모서리가 설계 위치로 고정되어 실제 형상과 다를 수 있음', 'baro.b3.offRaw': 'OFF 모서리 = DB 값 그대로(쓰레기값, 실척)',

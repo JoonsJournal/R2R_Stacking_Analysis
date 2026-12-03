@@ -12,11 +12,11 @@
 
 | 화면 | 줄 | 그대로 | 옮김 | 빠짐 | 일부러 뺌 | 모름 |
 |---|---|---|---|---|---|---|
-| ④ Bar (`BarView.tsx` · `views/bar/*`) | 74 | 10 | 29 | 28 | 7 | 0 |
-| ③ 롤 (`RollView.tsx` · `views/roll/*`) | 125 | 24 | 70 | 16 | 15 | 0 |
+| ④ Bar (`BarView.tsx` · `views/bar/*`) | 74 | 10 | 30 | 27 | 7 | 0 |
+| ③ 롤 (`RollView.tsx` · `views/roll/*`) | 125 | 24 | 71 | 15 | 15 | 0 |
 | ② 설비 (`timeline/*` — 타임라인 · 설비 비교) | 28 | 10 | 10 | 3 | 5 | 0 |
 | ⑤ 원인 (`CauseView.tsx` · `views/cause/*`) | 17 | 13 | 0 | 0 | 4 | 0 |
-| 합 | 244 | 57 | 109 | 47 | 31 | 0 |
+| 합 | 244 | 57 | 111 | 45 | 31 | 0 |
 
 (12/3 · rc5 #6 표 9: 모름 11 을 코드로 가림 — 아홉 줄은 위 표에(빠짐 6 · 옮김 3 · 그중 한 줄은 일부러 뺌 + 옮김 — 옮김으로 셈) · 설비 `reset-view` 는 12/1 되살림 → 옮김 · 원인 `cause-norolls-roll` 은 12/1 고침 → 그대로. 빠짐의 숫자는 표 1 ~ 7 로 되살린 것을 빼지 않은 값 — rc5 #6 표 `S9f_빠짐_나머지.md` 가 그 차례.)
 
@@ -68,7 +68,7 @@
 | `scale-badge` | 편차 확대 · Z | **그대로** | baro/bar3dBody.tsx:127 |
 | 그 밖의 배지 `true-scale-note` · `size-badge`/`size-chip`(규격 미지정) · `abs-badge` · `off-zero-note` · `off-raw-note` · 측정의심 · 기본 설계값 · `cam-badge` · `gfx-auto` · AnalysisBadges · `badge-more` | 그림 읽는 법 · 규격 · 카메라 배치 | **빠짐** — 3D 창 배지는 scale · dummy · split 셋뿐 | views/BarView.tsx:561–581 · baro/bar3dBody.tsx:126–134 |
 | `legend` | 색 범례 | **그대로** | baro/bar3dBody.tsx:136 |
-| `hint-3d` | 3D 조작 안내 | **빠짐(작음 · 12/3 가림)** — bar3d 에 `map` 없음 → 틀의 [?] 에 3D 의 끌기 · 휠 · 오른쪽 끌기 없음(`map` 한 줄이면 됨) | views/BarView.tsx:585 · baro/kinds.tsx:258–264 |
+| `hint-3d` | 3D 조작 안내 | **되살림 → 옮김(12/3 · 검토 S7-85 §2)** — bar3d 의 `map`(BAR3D_MAP): 끌기 = 회전 · 휠 = 확대 · 축소 · 오른쪽 끌기 = 이동 · Q · E = 90° — 창의 [?] | views/BarView.tsx:585 · baro/kinds.tsx:258–264 |
 | CamPanel `cam-toggle` · FP 선(앞 · 모두 · 없음) | 카메라 선 방식 | **옮김** — `fpMode` | baro/bar3dOptions.ts:27 |
 | CamPanel `cam-grid` · `cam-chip` | 카메라별 선 켜기 · 끄기 | **빠짐** — 주인 표는 bar3d `fpOff`, 옵션 없음 | views/bar/ViewTools.tsx:200–209 · baro/barStore.ts:46 |
 | CamPanel `cam-fp` | 카메라 FP 창 열기 | **옮김** — `fpchart` 창(FP 모두의 열 제목이 엶) | baro/barFpAllBody.tsx:45 |
@@ -196,7 +196,7 @@
 
 | 옛 화면 · 부품(data-testid 또는 부품 이름) | 하는 일 | 2판의 어디 | 근거(file:line) |
 |---|---|---|---|
-| 조작 안내 줄 `rt-hint` · `chain-hint` · `datum-hint` · `lh-hint` | 휠 · 끌기 안내 | **빠짐(작음 · 12/3 가림)** — 넷 모두 `map` 없음 → 틀의 [?] 에 그 차트의 휠 · 끌기 없음(hint-3d 와 같은 꼴 — `map` 한 줄씩) | views/roll/RollTrend.tsx:175 · views/roll/QualityChain.tsx:191 · views/roll/RollDatum.tsx:145 · views/roll/LayerHeatmaps.tsx:366 · baro/kinds.tsx:99,153,294 |
+| 조작 안내 줄 `rt-hint` · `chain-hint` · `datum-hint` · `lh-hint` | 휠 · 끌기 안내 | **옮김(12/3 바로잡음)** — 넷의 휠 · Ctrl+휠 · Shift+끌기 · 끌기 · Home 은 **틀의 공통 지도와 같음**(차트 묶음의 `wheelZooms` — 그냥 휠은 굴림) — 처음의 '빠짐'은 지나쳤음. 다른 것만 `map` 에: Datum 'Shift+클릭 = 두 bar 비교' · 층 히트맵 'Ctrl+휠(왼쪽 층 번호 위) = 층 확대'. 사슬의 '← bar 1 · 나중 bar →' 는 조작이 아니라 축의 말 | views/roll/RollTrend.tsx:175 · views/roll/QualityChain.tsx:191 · views/roll/RollDatum.tsx:145 · views/roll/LayerHeatmaps.tsx:366 · baro/kinds.tsx:99,153,294 |
 | RollTrend 그림 `roll-trend` · `rt-rows` · `rt-row-*` · `rt-band` · `rt-cell` · `rt-out` · `rt-axis` · `rt-head` · `rt-hover` · `rt-found` · `rt-case-*` · `rt-not-judged` · `rt-position` | 롤 경향 | **그대로** — `rolltrend` | baro/trendBody.tsx:86 |
 | RollTrend `rt-diag` | 진단 한 줄 | **일부러 뺌** — 'the diagnosis is its own window — Q2' | views/roll/RollTrend.tsx:140 |
 | `rt-view-cams` · `rt-view-modes` | 줄 종류 | **옮김** — `view` | views/roll/RollTrend.tsx:155 · baro/order5Options.ts:20–28 |
