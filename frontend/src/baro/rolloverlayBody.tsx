@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { DetailRows } from '../core/frame';
 import type { FpLayers } from '../api';
+import { alignCams } from '../lib/fpLayersAlign';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { keyOf } from '../core/targets/types';
@@ -100,7 +101,9 @@ export function valueRange(r: OverRow, all: boolean): [number, number] {
 
 function Ask({ win, g, q, onData }: { win: string; g: Group; q: Question; onData: (key: string, d: FpLayers | null) => void }) {
   const r = useResult(`${win}:g:${g.key}`, q, 'sum');
-  const d = r.cell && !r.cell.old ? ((r.cell.data ?? null) as FpLayers | null) : null;
+  // (검토 S7-85b §2-3: each bar's cameras by name — a bar may lack one or have another order · alignCams keeps the same object when nothing moves)
+  const raw = r.cell && !r.cell.old ? ((r.cell.data ?? null) as FpLayers | null) : null;
+  const d = useMemo(() => (raw ? alignCams(raw) : null), [raw]);
   useEffect(() => { onData(g.key, d); }, [g.key, d]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
