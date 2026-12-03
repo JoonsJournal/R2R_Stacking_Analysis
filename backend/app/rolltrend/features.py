@@ -11,6 +11,8 @@ the odd − even difference z and its slope.
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 SHAPES = ("line", "curve", "s", "spike")
@@ -117,9 +119,11 @@ def bar_features(layer_idx, odd, d, datum_odd, datum_even, max_points: int = 160
             coef, *_ = np.linalg.lstsq(np.column_stack([np.ones(m.sum()), B[m]]), y[m], rcond=None)
             out["shape"][s] = coef[1:]
             out["fit_rms"][s] = float(np.sqrt(np.mean((y[m] - np.column_stack([np.ones(m.sum()), B[m]]) @ coef) ** 2)))
-        out["sigma"][s] = np.nanmean([_jitter(y[odd]), _jitter(y[~odd])])
-        out["sigma_front"][s] = np.nanmean([_jitter(y[odd & half]), _jitter(y[~odd & half])])
-        out["sigma_back"][s] = np.nanmean([_jitter(y[odd & ~half]), _jitter(y[~odd & ~half])])
+        with warnings.catch_warnings():  # (S7-84b §2: a short bar's half without one parity — NaN, not used; as heavy.py)
+            warnings.simplefilter("ignore", RuntimeWarning)
+            out["sigma"][s] = np.nanmean([_jitter(y[odd]), _jitter(y[~odd])])
+            out["sigma_front"][s] = np.nanmean([_jitter(y[odd & half]), _jitter(y[~odd & half])])
+            out["sigma_back"][s] = np.nanmean([_jitter(y[odd & ~half]), _jitter(y[~odd & ~half])])
     out["D"] = D
     out["z"] = zdiff
     out["n_layers"] = n
