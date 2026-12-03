@@ -459,7 +459,32 @@ def fp_layers(eq: str, product: str, rolls: list[str], key: str) -> dict:
                          "t1": pd.to_datetime(r.end_time).isoformat() if pd.notna(r.end_time) else None,
                          "layer": [int(k) for k in c["layer_idx"]], "odd": [bool(o) for o in odd],
                          "raw": r3(raw).tolist(), "actual": r3(dat + d).tolist(), "rel": r3(d).tolist(),
+                         "channels": list(c["channels"]),  # (review S7-85b: this bar's own cameras — `cams` is the first bar's)
                          "datum_odd": r3(np.where(off[:, None], np.nan, np.asarray(c["datum_odd"], float))).tolist(),
                          "datum_even": r3(np.where(off[:, None], np.nan, np.asarray(c["datum_even"], float))).tolist(), "off": [bool(x) for x in off]})
         return {"equip_id": eq, "product": product, "rolls": rolls, "cams": cams or [], "bars": bars}
     return store.memo(("fp-layers", eq, product, tuple(rolls), key), make)
+
+
+def four_by_name(lay: dict, channels: list[str] | None, ex: frozenset | set = frozenset()) -> tuple[list[dict], int]:
+    """The layer values for the cause step (_cause · _l1_labels): per bar the four cameras of `channels` found by NAME in that
+    bar's own cameras (review S7-85b — a bar may lack one or have another order; `cams` is the first bar's). A bar without
+    all four is left out (as the roll trend leaves a camera-OFF bar out) and counted. When the four are not all among the
+    first bar's cameras (an older answer) — every camera as before. → (layers [{layer, odd, v}], left-out count)."""
+    names0 = [c["name"] for c in lay.get("cams") or []]
+    four = list(channels or [])
+    by_name = len(four) == 4 and all(ch in names0 for ch in four)
+    out, left = [], 0
+    for b in lay["bars"]:
+        if b["uid"] in ex:
+            continue
+        v = np.asarray(b["actual"], dtype=float)
+        if by_name:
+            names = b.get("channels") or names0
+            if not all(ch in names for ch in four) or v.ndim != 3 or v.shape[1] != len(names):
+                left += 1
+                continue
+            v = v[:, [names.index(ch) for ch in four], :]
+        out.append({"layer": b["layer"], "odd": b["odd"], "v": v})
+    return out, left
+
