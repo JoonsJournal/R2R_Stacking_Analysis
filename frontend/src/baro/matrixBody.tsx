@@ -3,11 +3,12 @@
 // rolls and bar picked as its marks (rc8's 둘레: the model's other rolls stay), the row order (행 정렬 · 고른 롤만), the
 // overlay · cell display · colour range · dim from the options. A row head or a cell picks that roll · bar (the frame's
 // pick — the window does not decide what a click does); modifiers · the region · the pointer are step 6.
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { periodOf, withPeriod } from './period';
 import type { RollMatrix } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay, onTopCount } from '../core/frame';
+import { CellLegend, Legend } from '../views/roll/Cards';
 import { t } from '../core/terms';
 import { color, theme } from '../core/style/theme';
 import { useResult, type Question } from '../core/results';
@@ -94,6 +95,7 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
   const scale = band?.scale ?? own; // (3-나: the bands' one scale)
   useEffect(() => { band?.onM(band.model.id, m); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   const lim = m && settings.k === 'ready' ? limitsFor(m.metric) : null;
+  useEffect(() => { if (m) publishLegend(win, { m, scale, lim }); }, [win, m, scale, lim]); // (rc5 #6: the '결과' tab's legend — the bands share one scale)
   const order = useMemo(() => {
     if (!m) return [];
     let idx = m.rows.map((_, i) => i);
@@ -195,6 +197,22 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
 const BAND_OPEN_ALL = 200; // (≤ 200 rolls: every band open; above: folded — the pressed ones open, note 4.2)
 const BAND_ROW = 24, BAND_AXIS = 34, BAND_MAX_H = 480;
 const BAND_SHORT = 30, BAND_ROW_SHORT = 10; // (more than 30 rolls open: rows of 10 px — note 4.2)
+
+/** rc5 #6 (S9f 2 · RC8 대조 §5 롤 1): the colour legend · the cell legend in the detail pane's '결과' — the body's matrix and scale
+ *  shared in this page (nothing asked again · never sent out). */
+type LegendData = { m: RollMatrix; scale: ReturnType<typeof scaleFor> | null; lim: ReturnType<typeof limitsFor> | null };
+const legends = new Map<string, LegendData>(), heardL = new Map<string, Set<() => void>>();
+const publishLegend = (win: string, d: LegendData) => { legends.set(win, d); heardL.get(win)?.forEach((f) => f()); };
+export function MatrixLegendPart(p: BodyProps) {
+  const d = useSyncExternalStore((f) => { if (!heardL.has(p.win)) heardL.set(p.win, new Set()); heardL.get(p.win)!.add(f); return () => { heardL.get(p.win)?.delete(f); }; }, () => legends.get(p.win) ?? null);
+  if (!d) return null;
+  return (
+    <div className="baro-old" data-testid="matrix-legend-part" style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Legend m={d.m} scale={d.scale} lim={d.lim} />
+      <CellLegend m={d.m} />
+    </div>
+  );
+}
 
 export function MatrixBody(props: BodyProps) {
   const tree = baroTree();

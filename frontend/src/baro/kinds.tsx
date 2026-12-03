@@ -77,7 +77,7 @@ import { baroTree } from './treeRef';
 import { toLegacy } from './legacy/bridge';
 import { t } from '../core/terms';
 import { MATRIX_OPTIONS } from './matrixOptions';
-import { MatrixBody } from './matrixBody';
+import { MatrixBody, MatrixLegendPart } from './matrixBody';
 import { MATRIX_COMMANDS } from './matrixCommands';
 import { makeCardsBody } from './cardsBody';
 import { defineKinds, type WindowKind } from '../core/windows/kind';
@@ -177,7 +177,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview', big: true }], unit: 'baro-unit-roll',
     // (7단계 차례 0 걸음 1 — the level table's E1 · E+: an equipment picked → its models as bands; down from an equipment only)
     follows: 'product', takes: { unit: 'product', way: 'one', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1000, over: 'refuse', mixed: 'refuse', order: 'tree' },
-    options: MATRIX_OPTIONS, Body: MatrixBody, min: { w: 480, h: 280 }, done: true, // (걸음 15 켬 — opened here in a build given out)
+    options: MATRIX_OPTIONS, Body: MatrixBody, detail: { result: MatrixLegendPart }, min: { w: 480, h: 280 }, done: true, // (rc5 #6: the legends in '결과') // (걸음 15 켬 — opened here in a build given out)
     commands: MATRIX_COMMANDS, optionsAt: ['cell', 'empty'], map: GRID_MAP, // (걸음 10 — the grid's map: UI_02 2.2b) // (걸음 9 — its quick menu's places · its options at a cell · empty space — NOTE_1125 8.5) // (걸음 4 — rc8's MatrixPanel, given its model · marks · options)
   },
   // 5단계 차례 4 (S5_차례4_걸음0_풀링_마진.md · review S5-8 §2): 풀링 추세 · 마진·Grade — off, their places kept and why said
