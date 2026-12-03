@@ -4,7 +4,8 @@
 // layer) thick and its middle half a band · the current bar (the group's `sel`) bold · a click picks the nearest bar there.
 // The data: each group's /fp-layers (a question of the store — nothing new reckoned). Up to ten rolls a group and 600 bars
 // (검토 S7-81 Q1 · measured 12/3: one group of 10 rolls — 2.8 s · 9.8 MB); what is not drawn is said.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { DetailRows } from '../core/frame';
 import type { FpLayers } from '../api';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
@@ -66,6 +67,13 @@ export function deviations(rows: OverRow[]): Map<string, { dev: number; group: s
       b.v.forEach((x, k) => { const m = med[k]; if (x != null && Number.isFinite(x) && m != null) { a.s += Math.abs(x - m); a.n += 1; } }); acc.set(b.uid, a); }
   }
   return new Map([...acc.entries()].map(([u, a]) => [u, { dev: a.n ? a.s / a.n : 0, group: a.group, label: a.label, roll: a.roll }]));
+}
+
+/** The body's rows shared with the detail pane's parts in this page (computed once — nothing asked again; never sent out). */
+const shared = new Map<string, OverRow[]>(), heard = new Map<string, Set<() => void>>();
+const publish = (win: string, rows: OverRow[]) => { shared.set(win, rows); heard.get(win)?.forEach((f) => f()); };
+function useShared(win: string): OverRow[] | null {
+  return useSyncExternalStore((f) => { if (!heard.has(win)) heard.set(win, new Set()); heard.get(win)!.add(f); return () => { heard.get(win)?.delete(f); }; }, () => shared.get(win) ?? null);
 }
 
 function Ask({ win, g, q, onData }: { win: string; g: Group; q: Question; onData: (key: string, d: FpLayers | null) => void }) {
@@ -145,6 +153,7 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }:
   const { rows, cut, notCommon } = useMemo(() => overRows(have, by), [have.map((h) => h.g.key).join(','), have.map((h) => h.d.bars.length).join(','), by]); // eslint-disable-line react-hooks/exhaustive-deps
   const nL = rows.reduce((a, r) => r.groups.reduce((a2, g) => g.bars.reduce((a3, b) => Math.max(a3, b.v.length), a2), a), 1); // (K-1: no spread)
   const nBars = have.reduce((a, h) => a + h.d.bars.length, 0) - cut;
+  useEffect(() => { publish(win, rows); }, [win, rows]);
   const sel = ((view.get('sel') as Selection | undefined) ?? NO_SEL).uid;
   const moreRolls = taken.reduce((a, x) => a + x.more, 0);
   useEffect(() => { report?.({ line: [t('baro.rolloverlay.line', { g: groups.length, b: nBars }), all.length > OVER_GROUPS ? t('baro.rollcmp.moreGroups', { n: all.length, m: OVER_GROUPS }) : null,
@@ -170,4 +179,42 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }:
       {have.length > 0 && !rows.length && <div className="muted" data-testid="overlay-none">{by === 'bymode' ? t('baro.rolloverlay.noModes') : t('baro.rolloverlay.noRows')}</div>}
     </div>
   );
+}
+
+/** The middle line's largest layers of a group — where its bars bend the same way (the repeat · FEEDBACK L8 '반복 층'). */
+export function repeatLayers(rows: OverRow[], group: string, n = 3): { layer: number; v: number; row: string }[] {
+  const out: { layer: number; v: number; row: string }[] = [];
+  for (const r of rows) { const g = r.groups.find((x) => x.key === group); if (!g) continue;
+    const nL = g.bars.reduce((a, b) => Math.max(a, b.v.length), 0);
+    for (let k = 0; k < nL; k++) { const m = median(g.bars.map((b) => b.v[k]).filter((x): x is number => x != null && Number.isFinite(x))); if (m != null) out.push({ layer: k + 1, v: m, row: r.name }); } }
+  const best = new Map<number, { layer: number; v: number; row: string }>(); // (a layer once — its largest row)
+  for (const x of out) { const b = best.get(x.layer); if (!b || Math.abs(x.v) > Math.abs(b.v)) best.set(x.layer, x); }
+  return [...best.values()].sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, n);
+}
+
+/** rc5 #4 ③ (S9d §3-3 · FEEDBACK L8): '선택 항목' — the current bar: its group · roll · how far from its group's middle line (its place). */
+export function RolloverlayPicked(p: BodyProps) {
+  const rows = useShared(p.win);
+  const uid = ((p.view.get('sel') as Selection | undefined) ?? NO_SEL).uid;
+  if (!rows) return null;
+  const dev = deviations(rows), me = uid ? dev.get(uid) : undefined;
+  if (!me) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="overlay-picked" data-uid="">{t('baro.rolloverlay.pickHint')}</div>;
+  const same = [...dev.values()].filter((d) => d.group === me.group).sort((a, b) => b.dev - a.dev), at = same.findIndex((d) => d === me);
+  const rowsOut: [string, string][] = [
+    [t('baro.rolloverlay.p.group'), me.group.replace('|', ' · ')], [t('baro.rolloverlay.p.bar'), `${me.roll.split('@')[0]} · ${me.label}`],
+    [t('baro.rolloverlay.p.dev'), `${fmt(me.dev, 2)} µm`], [t('baro.rolloverlay.p.at'), `${at + 1} / ${same.length}`],
+  ];
+  return <div data-testid="overlay-picked" data-uid={uid}><DetailRows rows={rowsOut} /></div>;
+}
+/** '결과': the five bars farthest from their group's middle line · each group's three largest layers of the middle line. */
+export function RolloverlayResult(p: BodyProps) {
+  const rows = useShared(p.win);
+  if (!rows) return null;
+  const dev = [...deviations(rows).entries()].sort((a, b) => b[1].dev - a[1].dev).slice(0, 5);
+  const groups = rows[0]?.groups.map((g) => g.key) ?? [];
+  const out: [string, string][] = [
+    ...dev.map(([, d], i) => [i === 0 ? t('baro.rolloverlay.r.far') : '', `${d.group.replace('|', ' · ')} · ${d.roll.split('@')[0]} · ${d.label} — ${fmt(d.dev, 2)} µm`] as [string, string]),
+    ...groups.map((g) => [t('baro.rolloverlay.r.repeat', { g: g.replace('|', ' · ') }), repeatLayers(rows, g).map((x) => t('baro.rolloverlay.r.layer', { n: x.layer, v: fmt(x.v, 1), row: x.row })).join(' · ') || '—'] as [string, string]),
+  ];
+  return <div data-testid="overlay-result" data-far={dev.length}><DetailRows rows={out} /></div>;
 }

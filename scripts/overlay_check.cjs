@@ -35,6 +35,14 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     let sel = '';
     for (let dy = 0.2; dy <= 0.8 && !sel; dy += 0.05) { await p.mouse.click(bb.x + bb.width * 0.5, bb.y + bb.height * dy); await p.waitForTimeout(250); sel = (await body.getAttribute('data-sel')) ?? ''; }
     check(`② a click on a row → the group's current bar (${sel.slice(0, 40)})`, !!sel, { sel });
+    await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(500);
+    await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(800);
+    const pk = p.getByTestId('overlay-picked'), pu = await pk.getAttribute('data-uid'), ptxt = (await pk.innerText()).replace(/\s+/g, ' ');
+    check(`⑥ '선택 항목' — the current bar (${(pu ?? '').slice(0, 30)}) · "${ptxt.slice(0, 90)}"`, pu === sel && /가운데 선과의 거리/.test(ptxt), { pu, sel, ptxt });
+    await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(800);
+    const rr = p.getByTestId('overlay-result'), far = await rr.getAttribute('data-far'), rtxt = (await rr.innerText()).replace(/\s+/g, ' ');
+    check(`⑦ '결과' — the five farthest bars (${far}) · the repeat layers · "${rtxt.slice(0, 100)}"`, far === '5' && /반복 층/.test(rtxt), { far, rtxt });
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     await p.locator('section.core-win[data-kind=rolloverlay] [data-cmd="opt.rolloverlay.xby"]').first().click(); await p.waitForTimeout(400);
     await p.locator('[role=menuitem], [role=menuitemradio], [role=option]').filter({ hasText: '같은 길이' }).first().click(); await p.waitForTimeout(800);
     check(`⑤ 가로축 → 같은 길이(%) (${await body.getAttribute('data-xby')})`, (await body.getAttribute('data-xby')) === 'xpct', null);
@@ -56,5 +64,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

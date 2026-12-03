@@ -22,7 +22,7 @@ import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } fr
 import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
 import { ROLLCMP_OPTIONS, RollcmpBody } from './rollcmpBody';
 import { ROLLSTATS_OPTIONS, RollstatsBody } from './rollstatsBody';
-import { ROLLOVERLAY_OPTIONS, RolloverlayBody } from './rolloverlayBody';
+import { ROLLOVERLAY_OPTIONS, RolloverlayBody, RolloverlayPicked, RolloverlayResult } from './rolloverlayBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
@@ -196,7 +196,7 @@ export const KINDS = defineKinds(withEmptyMenus([
     id: 'rolloverlay', term: 'baro.kind.rolloverlay', one: 'baro.kind.rolloverlay.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.dist' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'split', order: 'tree' },
-    options: ROLLOVERLAY_OPTIONS, Body: RolloverlayBody, min: { w: 520, h: 320 }, done: true,
+    options: ROLLOVERLAY_OPTIONS, Body: RolloverlayBody, detail: { picked: RolloverlayPicked, result: RolloverlayResult }, min: { w: 520, h: 320 }, done: true,
   },
   ...(['rollchain', 'rolltrend', 'rolldiag'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollchain' ? 'a-chain' : id === 'rolltrend' ? 'a-trend' : 'info',
