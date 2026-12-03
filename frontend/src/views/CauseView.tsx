@@ -146,7 +146,7 @@ export default function CauseView() {
   return (
     <Shell>
     <div className="cause-view" data-testid="cause" data-level={d?.level ?? ''} style={{ padding: 12 }}>
-      <TargetLine eq={eq} rolls={shown} all={allRolls} scopeN={scope.length} picked={!!winPick} onBack={() => setRollList(null)} level={d?.level ?? null} trend={d?.trend ? d.n_ok ?? null : null} cond={exclude.length ? `분석 조건: ${condText(cond, (u) => u.split('|')[3] ?? u, (trend?.rolls ?? []).reduce((k, r) => k + (r.outlier_bars?.length ?? 0), 0)) || `bar ${exclude.length}개 뺌`}` : '조건: 모든 bar'}
+      <TargetLine eq={eq} rolls={shown} all={allRolls} scopeN={scope.length} picked={!!winPick} onBack={() => setRollList(null)} level={d?.level ?? null} usable={d?.n_ok ?? null} trend={d?.trend ? d.n_ok ?? null : null} cond={exclude.length ? `분석 조건: ${condText(cond, (u) => u.split('|')[3] ?? u, (trend?.rolls ?? []).reduce((k, r) => k + (r.outlier_bars?.length ?? 0), 0)) || `bar ${exclude.length}개 뺌`}` : '조건: 모든 bar'}
         onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} inWindow={inWindow} />
       {missing.length > 0 && <div className="small warn" role="status" data-testid="cause-missing">롤 {shown.length}개 가운데 {missing.length}개는 설비 {eq} 의 롤이 아니어서 뺌: {missing.join(', ')}</div>}
       {d && busy && <div className="small muted" role="status" data-testid="cause-busy">고른 롤로 다시 계산하는 중… 아래는 이전 결과</div>}{/* (RF10: the head said "R1 외 5개" while the body kept "롤 1개" for seconds, unsaid) */}
@@ -200,8 +200,8 @@ function CandFold({ f, open, onOpen, children }: { f: CauseFamily; open: boolean
     </div>);
 }
 
-function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll, inWindow = false, scopeN, picked = false, onBack }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null; trend: number | null;
-  cond: string; onRolls: (r: string[]) => void; onOpenRoll: () => void; inWindow?: boolean; scopeN?: number; picked?: boolean; onBack?: () => void }) {
+function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll, inWindow = false, scopeN, picked = false, onBack, usable = null }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null; trend: number | null;
+  cond: string; onRolls: (r: string[]) => void; onOpenRoll: () => void; inWindow?: boolean; scopeN?: number; picked?: boolean; onBack?: () => void; usable?: number | null }) {
   const [open, setOpen] = useState(false);
   const recent = (n: number) => all.slice(-n).map((r) => r.roll);
   // (U-178 · 검토 S7-87d §2-2: in a window — the rolls of its range · the models mixed · the window's own choice and the way back)
@@ -220,7 +220,7 @@ function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll, i
         <option value="">이 모델만 ▾</option>{modelsAll.map((m) => <option key={m} value={m}>{m}</option>)}</select>}
       {inWindow && <button type="button" className="btn sm" data-testid="cause-all" title={`설비 ${eq} 의 롤 모두`} onClick={() => onRolls(all.map((r) => r.roll))}>모두</button>}
       <span className="chip">{cond}</span>
-      <span className="chip" data-testid="cause-level" title="근거 수준: 1 롤 1개 · 2 같은 설비의 롤 3개 이상 · 3 다른 제품 모델 · 설비 · 로트 · 4 정지 · 이력 · 5 바깥 기록">
+      <span className="chip" data-testid="cause-level" data-usable={usable ?? ''} title={`근거 수준: 1 롤 1개 · 2 같은 설비의 롤 3개 이상 · 3 다른 제품 모델 · 설비 · 로트 · 4 정지 · 이력 · 5 바깥 기록${usable != null && usable < rolls.length ? ` — 쓸 수 있는 롤 ${usable}개로 셈(bar 가 모자란 롤 ${rolls.length - usable}개는 빼고)` : ''}`}>
         근거 수준 {'●'.repeat(level ?? 0)}{'○'.repeat(5 - (level ?? 0))}</span>
       {trend != null && <span className="chip warn" data-testid="cause-trend" title="롤 3 ~ 4개: 쪽과 후보를 70 % 까지만 — 판정은 같은 설비의 롤 5개부터">롤 {trend}개: 경향만</span>}
       <span style={{ marginLeft: 'auto' }} />
