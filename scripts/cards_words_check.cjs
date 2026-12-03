@@ -37,7 +37,10 @@ const BASE = process.argv[2];
           while ((n = tw.nextNode())) {
             const el = n.parentElement; if (!el || seen.has(el)) continue; seen.add(el);
             const tx = el.textContent ?? '';
-            if (bare(tx) && !(el.children.length && [...el.children].some((c) => (c.textContent ?? '') && !bare(c.textContent)))) out.push(`text: ${tx.trim().slice(0, 60)}`);
+            // (rc5: DetailRows cuts a value at its marks (S4-15) — one term's ⟦ … ⟧ over sibling lines; an ancestor up to three
+            //  above whose whole text has every Hangul inside ⟦ ⟧ says the pieces are one term's)
+            let whole = false; for (let a = el.parentElement, k = 0; a && k < 3; a = a.parentElement, k++) if (/[가-힣]/.test(a.textContent ?? '') && !bare(a.textContent ?? '')) { whole = true; break; }
+            if (bare(tx) && !whole && !(el.children.length && [...el.children].some((c) => (c.textContent ?? '') && !bare(c.textContent)))) out.push(`text: ${tx.trim().slice(0, 60)}`);
           }
           for (const el of root.querySelectorAll('[data-tip],[aria-label],[data-tip-one],[data-tip-off],[title]')) { // (S4-60: a body's title becomes the frame's tooltip)
             for (const a of ['data-tip', 'aria-label', 'data-tip-one', 'data-tip-off', 'title']) { const v = el.getAttribute(a); if (v && bare(v)) out.push(`${a}: ${v.slice(0, 60)}`); }
