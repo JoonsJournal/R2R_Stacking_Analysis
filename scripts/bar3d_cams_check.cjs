@@ -1,4 +1,4 @@
-// rc5 #6 ④ (S9f 4 · rc8 CamPanel): 3D 보기's '보이는 카메라 선' — ① all at first (the 3D reads no camera off) ② two corners
+// rc5 #6 ④ (S9f 4 · rc8 CamPanel): 3D 보기's '카메라 선 · 자리' (검토 S7-85 ①: with · 그리기 · 가려진 것 점선 — one name) — ① all at first (the 3D reads no camera off) ② two corners
 // unchecked in the detail pane → the 3D reads them off (rc8's fpOff) · the picture changes ③ all back · page errors 0.
 // Usage: node scripts/bar3d_cams_check.cjs <base> [outDir]
 const { chromium } = require('playwright');

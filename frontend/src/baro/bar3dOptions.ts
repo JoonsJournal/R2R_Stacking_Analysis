@@ -31,12 +31,13 @@ export const BAR3D_OPTIONS: OptionDef[] = [
   { key: 'ghost', term: T('ghost'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
   { key: 'perspective', term: T('perspective'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'fpMode', term: T('fpMode'), scope: 'kind', type: 'pick', values: v('fpMode', ['front', 'all', 'none']), initial: 'front', calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
+  // (rc5 #6 · S9f 4 · rc8 CamPanel: the camera lines shown — a check box per corner · side (null = all; rc8's fpOff = the ones not) ·
+  //  검토 S7-85 ①: with 그리기 · 가려진 것 점선 under one name — the kind's, as rc8's fpOff (barStore k3d))
+  { key: 'camOn', term: T('camOn'), scope: 'kind', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { menu: true, detail: true },
+    choices: ['TL', 'TR', 'ML', 'MR', 'BL', 'BR'].map((id) => ({ id, term: `baro.opt.bar3d.camOn.${id}` })) },
   { key: 'hiddenDash', term: T('hiddenDash'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'gfx', term: T('gfx'), scope: 'app', type: 'pick', values: v('gfx', ['auto', 'hq', 'lite']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'axesMode', term: T('axesMode'), scope: 'app', type: 'pick', values: v('axesMode', ['auto', 'always', 'off']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
-  // (rc5 #6 · S9f 4 · rc8 CamPanel: the camera lines shown — a check box per corner · side (null = all; rc8's fpOff = the ones not)
-  { key: 'camOn', term: T('camOn'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { menu: true, detail: true },
-    choices: ['TL', 'TR', 'ML', 'MR', 'BL', 'BR'].map((id) => ({ id, term: `baro.opt.bar3d.camOn.${id}` })) },
   // (rc5 #6 · S9f 3 · rc8 BarView: the play speed — layers a second · rc8's four)
   { key: 'speed', term: T('speed'), scope: 'kind', type: 'pick', initial: 's120', calc: false, onTarget: 'keep', place: { menu: true, detail: true },
     values: ['s30', 's60', 's120', 's300'].map((id) => ({ id, term: `baro.opt.bar3d.speed.${id}` })) },
