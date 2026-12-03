@@ -6,7 +6,8 @@
 const { chromium } = require('playwright');
 const { menuLine } = require('./lib/menuLine.cjs');
 
-const BASE = process.argv[2];
+const BASE = process.argv[2], OUT = process.argv[3]; // (OUT: a picture after step 4 — through shot_guard)
+const { shot } = require('./shot_guard.cjs');
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const res = [];
@@ -56,6 +57,7 @@ const BASE = process.argv[2];
     await p.mouse.click(mb.x + 10, mb.y + 12); await p.waitForTimeout(900);
     const c2 = await cur(), s2 = await body.getAttribute('data-sel');
     check(`step 4: a row head → its roll the current one, drawn chosen (${r1}) · a cell → its bar (${s2})`, /^R00101001@/.test(r1 ?? '') && /^EQ001\|CM03\|.+\|Bar\d+\|/.test(s2 ?? ''), { c1, r1, c2, s2 });
+    if (OUT) await shot(p, { path: `${OUT}/S9f_matrix_rowhead_cell_d1920.png` }); // (검토 S7-84 §2 ③: what a person sees — the row head's roll current · the cell's bar)
     { // 걸음 5 (the marks): a row head clicked → drawn chosen — the time from the press to the mark (20 · p95 ≤ 150 ms)
       const hb3 = await body.getByTestId('mx-head').boundingBox(), ms = [];
       for (let k = 0; k < 20; k++) {
@@ -80,7 +82,8 @@ const BASE = process.argv[2];
       const rolls2 = await body.getAttribute('data-rolls');
       check(`step 6: Ctrl + a row head adds its roll (foot "${foot2.slice(0, 30)}" · drawn ${rolls2})`, /^롤 2 /.test(foot2) && (rolls2 ?? '').split(',').length === 2, { foot2, rolls2 });
       // a second matrix (the cards' windows closed — the board has room): the pointer from the first
-      for (let k = 0; k < 3; k++) { const w = p.locator('.core-win:has(.baro-cards-body)').first(); if (await w.count()) { await w.locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(200); } }
+      // (by kind — rc5 #4: 프로파일 비교 is its own body now, not the cards': the three opened at step 1 · 검토 S7-84 §2)
+      for (let k = 0; k < 3; k++) { const w = p.locator('section.core-win:is([data-kind=rollsum], [data-kind=rollcmp], [data-kind=rollstats])').first(); if (await w.count()) { await w.locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(200); } }
       // (rc5 #1: the ribbon brings the open matrix forward — the second is its 새 창으로 복제, beside it)
       await p.locator('section.core-win:has([data-testid=matrix-body]) .core-win-name').first().click({ button: 'right' }); await p.waitForTimeout(150);
       await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click();
