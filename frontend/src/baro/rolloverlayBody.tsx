@@ -25,6 +25,9 @@ export const ROLLOVERLAY_OPTIONS: OptionDef[] = [
   { key: 'xby', term: 'baro.opt.rollcmp.xby', scope: 'window', type: 'pick', toolsOne: true, initial: 'xpos', calc: false, onTarget: 'keep', place: { tools: 20, menu: true },
     values: [{ id: 'xpos', term: 'baro.opt.rolloverlay.xby.xpos' }, { id: 'xpct', term: 'baro.opt.rollcmp.xby.xpct' }] },
   // (S9d §3-3 '이 구간 겹쳐 보기': the group's span of bars (the FP 연속 차트's) — only those bars while on · off: all)
+  // (검토 S7-83 §1 ①: a few far bars widened the axis — [가운데] the 1 ~ 99 % of the values (cut at the edge, marked) · [전체] all)
+  { key: 'vfit', term: 'baro.opt.rolloverlay.vfit', scope: 'window', type: 'pick', toolsOne: true, initial: 'vmid', calc: false, onTarget: 'keep', place: { tools: 25, menu: true },
+    values: [{ id: 'vmid', term: 'baro.opt.rolloverlay.vfit.vmid' }, { id: 'vall', term: 'baro.opt.rolloverlay.vfit.vall' }] },
   { key: 'spanOnly', term: 'baro.opt.rolloverlay.spanOnly', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { tools: 30, menu: true } }];
 
 /** The bars of a span (first · last uid — in the data's order) of the group that has both; the others none. null: no span. */
@@ -86,6 +89,15 @@ function useShared(win: string): OverRow[] | null {
   return useSyncExternalStore((f) => { if (!heard.has(win)) heard.set(win, new Set()); heard.get(win)!.add(f); return () => { heard.get(win)?.delete(f); }; }, () => shared.get(win) ?? null);
 }
 
+/** A row's value range: [가운데] the 1 ~ 99 % of the groups' bar values (no room added — the far few are cut at the edge) ·
+ *  [전체] all of them (검토 S7-83 §1 ①). */
+export function valueRange(r: OverRow, all: boolean): [number, number] {
+  const vs = r.groups.flatMap((g) => g.bars.flatMap((b) => b.v)).filter((x): x is number => x != null && Number.isFinite(x)).sort((a, b) => a - b);
+  if (!vs.length) return [-1, 1];
+  const a = all ? vs[0] : vs[Math.floor(vs.length * 0.01)], b = all ? vs[vs.length - 1] : vs[Math.min(vs.length - 1, Math.floor(vs.length * 0.99))];
+  return a === b ? [a - 0.5, b + 0.5] : [a, b];
+}
+
 function Ask({ win, g, q, onData }: { win: string; g: Group; q: Question; onData: (key: string, d: FpLayers | null) => void }) {
   const r = useResult(`${win}:g:${g.key}`, q, 'sum');
   const d = r.cell && !r.cell.old ? ((r.cell.data ?? null) as FpLayers | null) : null;
@@ -95,16 +107,11 @@ function Ask({ win, g, q, onData }: { win: string; g: Group; q: Question; onData
 
 const ROW_H = 110, AXIS_L = 92;
 
-function Row({ r, nL, W, sel, col, pct, onPick, onTip }: { r: OverRow; nL: number; W: number; sel: string | null; col: (n: string) => string; pct: boolean;
+function Row({ r, nL, W, sel, col, pct, all, onPick, onTip }: { r: OverRow; nL: number; W: number; sel: string | null; col: (n: string) => string; pct: boolean; all: boolean;
   onPick: (b: OverBar) => void; onTip: (lines: string[] | null, x: number, y: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const CW = Math.max(200, W - AXIS_L - 16), H = ROW_H;
-  const [lo, hi] = useMemo(() => { // (the 1st … 99th percentile of every value — a few wild layers do not flatten the rest: rc8's)
-    const all = r.groups.flatMap((g) => g.bars.flatMap((b) => b.v)).filter((x): x is number => x != null && Number.isFinite(x)).sort((a, b) => a - b);
-    if (!all.length) return [-1, 1];
-    const a = all[Math.floor(all.length * 0.01)], b = all[Math.floor(all.length * 0.99)], pad = Math.max(0.5, (b - a) * 0.125);
-    return [a - pad, b + pad];
-  }, [r]);
+  const [lo, hi] = useMemo(() => valueRange(r, all), [r, all]);
   // (a group's own layer count — under [같은 길이] its layers stretch to the width; else the layer number on one axis)
   const nOf = r.groups.map((g) => g.bars.reduce((a, b) => Math.max(a, b.v.length), 1));
   const stats = useMemo(() => r.groups.map((g, gi) => Array.from({ length: nOf[gi] }, (_, k) => { const xs = g.bars.map((b) => b.v[k]).filter((x): x is number => x != null && Number.isFinite(x));
@@ -127,8 +134,12 @@ function Row({ r, nL, W, sel, col, pct, onPick, onTip }: { r: OverRow; nL: numbe
       if (started) { g.closePath(); g.fill(); } });
     r.groups.forEach((gr, gi) => { const ms = stats[gi].map((s) => s.m); line(xg(gi), ms, col('surface-0'), 4.5, 0.9); line(xg(gi), ms, col(gr.color), 2.5, 1); }); // (the middle lines on top — outlined)
     r.groups.forEach((gr, gi) => { const b = gr.bars.find((z) => z.uid === sel); if (b) line(xg(gi), b.v, col('text-1'), 2.5, 1); }); // (the current bar — U-154's bold)
+    if (!all) { g.globalAlpha = 1; g.fillStyle = col('text-3'); // (the cut: a short mark on the edge where a bar goes past it — S7-83 §1 ①)
+      r.groups.forEach((gr, gi) => { const x = xg(gi), n = gr.bars.reduce((a, b) => Math.max(a, b.v.length), 0);
+        for (let k = 0; k < n; k++) { let up = false, dn = false; for (const b of gr.bars) { const v = b.v[k]; if (v == null) continue; if (v > hi) up = true; else if (v < lo) dn = true; if (up && dn) break; }
+          if (up) g.fillRect(x(k) - 0.5, 0, 1, 3); if (dn) g.fillRect(x(k) - 0.5, H - 3, 1, 3); } }); }
     g.globalAlpha = 1;
-  }, [r, nL, CW, lo, hi, sel, stats, pct]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [r, nL, CW, lo, hi, sel, stats, pct, all]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = (e: React.MouseEvent<HTMLCanvasElement>) => { const rc = e.currentTarget.getBoundingClientRect(), px = e.clientX - rc.left, py = e.clientY - rc.top;
     let best: { b: OverBar; g: OverRow['groups'][number]; gi: number; k: number; d: number } | null = null;
     r.groups.forEach((gr, gi) => { const n = pct ? nOf[gi] : nL, k = Math.max(0, Math.min(n - 1, Math.floor((px / CW) * n)));
@@ -167,11 +178,14 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }:
   const nL = rows.reduce((a, r) => r.groups.reduce((a2, g) => g.bars.reduce((a3, b) => Math.max(a3, b.v.length), a2), a), 1); // (K-1: no spread)
   const nBars = have.reduce((a, h) => a + h.d.bars.length, 0) - cut;
   useEffect(() => { publish(win, rows); }, [win, rows]);
+  // (S7-83 §1: groups whose layer counts differ more than twice — the short one is crowded at the start under '층 번호')
+  const nLs = have.map((h) => h.d.bars.reduce((a, b) => Math.max(a, b.layer.length), 0)).filter((n) => n > 0);
+  const layersApart = nLs.length > 1 && nLs.reduce((a, b) => Math.max(a, b)) > 2 * nLs.reduce((a, b) => Math.min(a, b));
   const sel = ((view.get('sel') as Selection | undefined) ?? NO_SEL).uid;
   const moreRolls = taken.reduce((a, x) => a + x.more, 0);
   useEffect(() => { report?.({ line: [span ? t('baro.rolloverlay.span', { n: spanN }) : null, t('baro.rolloverlay.line', { g: groups.length, b: nBars }), all.length > OVER_GROUPS ? t('baro.rollcmp.moreGroups', { n: all.length, m: OVER_GROUPS }) : null,
     moreRolls ? t('baro.rollcmp.moreRolls', { n: moreRolls, m: OVER_ROLLS }) : null, cut ? t('baro.rolloverlay.cut', { n: cut, m: OVER_BARS }) : null,
-    notCommon ? t('baro.rolloverlay.notCommon', { n: notCommon }) : null].filter(Boolean).join(' · ') }); }, [groups.length, nBars, all.length, moreRolls, cut, notCommon, spanN, !!span]); // eslint-disable-line react-hooks/exhaustive-deps
+    notCommon ? t('baro.rolloverlay.notCommon', { n: notCommon }) : null, layersApart && !pct ? t('baro.rolloverlay.layersApart') : null].filter(Boolean).join(' · ') }); }, [groups.length, nBars, all.length, moreRolls, cut, notCommon, spanN, !!span, layersApart, pct]); // eslint-disable-line react-hooks/exhaustive-deps
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(360, el.clientWidth - 20))); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -188,7 +202,7 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }:
           <span className="muted"> {data[g.key] ? t('baro.rolloverlay.bars', { n: data[g.key]!.bars.length }) : t('baro.rollcmp.loading')}</span></span>))}
       </div>
       <div className="muted" style={{ marginBottom: 6 }}>{t('baro.rolloverlay.legend', { n: nL })}</div>
-      {rows.map((r) => <Row key={r.key} r={r} nL={nL} W={w} sel={sel} col={col} pct={pct} onPick={pick} onTip={tip} />)}
+      {rows.map((r) => <Row key={r.key} r={r} nL={nL} W={w} sel={sel} col={col} pct={pct} all={opt.vfit === 'vall'} onPick={pick} onTip={tip} />)}
       {have.length > 0 && !rows.length && <div className="muted" data-testid="overlay-none">{by === 'bymode' ? t('baro.rolloverlay.noModes') : t('baro.rolloverlay.noRows')}</div>}
     </div>
   );
