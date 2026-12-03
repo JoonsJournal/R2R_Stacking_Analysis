@@ -1,3 +1,8 @@
+**12/4 02:42 — 진짜 둘 중 '말' 끝남**
+- matrix_words: `0ac1986c` — 범례 셋(Legend · CellLegend · GradeLegend)을 용어(`baro.mxleg.*` 31)로 · '결과'에 말만 지닌 host · 옛 틀은 rc8 의 말 그대로. 16 → 0. 단위 781 · build · 옛 틀 e2e 다섯 52 passed · 백엔드 1146 passed → push. core 0.
+- cards_words: 박힌 말이 아님 — `baro.rollcmp.r.group` 이 DetailRows 의 줄로 쪼개져 ⟦ ⟧ 가 형제에 걸침 → 검사의 읽기를 고침(`4f8d52e4` · 박힌 말은 그대로 잡힘). 4 → 0.
+- 남은 진짜: **따르는 창의 PageDown(물음 ①)** — 답을 기다림. 다음: U-178 브라우저(8073 = u178wt 빌드 → 8067).
+
 **12/4 02:19 — 밤 시험 23 가름(내 서버 8070 · 8071 scratch rc5 · 8072 rc5 빌드 → 8067)**
 | 가름 | 수 | 것 | 한 일 |
 |---|---|---|---|
