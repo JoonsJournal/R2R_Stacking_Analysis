@@ -1,3 +1,11 @@
+**12/4 05:35 — 검토 S7-90 받음 · ① 넣는 중 · ② 끝 · 근거 수준 · 밤 목록**
+- 물음 ①(PageDown): 패치를 rc5wt 에 넣고 **전체 시험 돎**(단위 → build → 옛 틀 e2e 전부 → 백엔드). 지나면 커밋 · push(core 누계 +1,223 −574).
+- 물음 ②: 큰 데이터의 scratch 사본 `~/r2r_v070/scratch_big/l1data/5888e29e79`(1.8 GB · 읽어서 복사만 · 장부 없음) · 내 포트 **8075 = rc5 백엔드 · 8076 = rc5 빌드 → 8075**. (백엔드가 처음 켤 때 scratch 에 견본 세트 하나를 만들어 기본으로 둠 → scratch 의 registry 에서 큰 사본을 기본으로.) `eqcontrol_each` **① ② ③ 지남**(eq-few · '모델마다 롤이 8 개 아래라 설비 전체 한계로 그림' · 결과 = 몸).
+- §2 근거 수준: 창의 잘못이 아님 — `analyze._level` 은 bar 가 넉넉한 롤만 셈(0.6.0-rc6 ~ rc8 의 같은 규칙 · 2026-11-18). EQ011 의 롤 셋(bar 7 · 1 · 26) 중 **쓸 수 있는 롤 1** → 수준 1. 칩의 툴팁에 '— 쓸 수 있는 롤 n개로 셈(bar 가 모자란 롤 m개는 빼고)'(n < 롤 수일 때만) — 패치 `rc5_level_tip_after_11ce6f37.patch`(+4 −4) · 브라우저(8074 → scratch EQ011) 확인. ① 뒤에 들임.
+- 밤 목록(`tools/night.sh` — 저장소 밖 · 앞 판 `night.sh.bak_1204`): 쓸기 앞에 scratch 두 곳의 장부를 그날 밤 폴더로 옮김 · 개발 데이터용 다섯(lead_level · remount · split_open · split_pair · win_close)은 8054 = 같은 빌드 → scratch 8070 · rc5 밤은 `NIGHT_API=8075`(8067 은 rc4 그대로).
+- `l1_progress` · `causeflow` 의 까닭 한 줄: l1_progress 는 라벨이 아직 안 끝난 세트를 바람(어느 세트든 한 번 끝나면 '끝남'으로 시작 — 검사의 차림) · causeflow 는 큰 데이터의 138 칸 일이 31 초 안에 안 끝남(scratch 에서는 지남 — 기다리는 시간이 큰 자료에 짧음). 둘 다 rc4 에서도 같음.
+- 다음: ① 커밋 → 근거 수준 툴팁 → **'rc5 의 것 모두 지남' 점검 요청** → U-176 ① Sankey A · A′ 켬(큰 사본으로 확인).
+
 **12/4 03:31 — 물음 ①의 권고안을 패치로 준비(커밋 안 함 · 답을 기다림)**
 - `~/r2r_v070/wip/rc5_q1_pagedown_after_11ce6f37.patch` — `core/app/FrameApp.tsx` 의 `page` 에 **+3 −0**: 넘김이 되면, 넘긴 창이 따르는 창이고 지금 묶음이 있으면 → 지금 묶음을 넘긴 그 bar 로(`putLead(… { ref: to, win: 그 창 })`). 공정 낱말 0.
 - 잰 것(패치의 빌드): 8073(→ 8067) barlayer · barfpall · barprof 의 PageDown **모두 넘어감**(Bar1 → Bar2 · Bar2 → Bar3) · 다른 실패 0. 8074(→ scratch) lead_level 4 · split_pair 4 · remount · win_close 6 그대로 지남. 단위 782.
