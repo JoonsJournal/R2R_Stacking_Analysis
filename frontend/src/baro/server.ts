@@ -12,6 +12,7 @@ import { EQVIEW_CANDIDATES } from './eqcandBody';
 import { EQVIEW_RELATION } from './relationBody';
 import { EQVIEW_RELPOINTS } from './relationPoints';
 import { EQVIEW_FLOWMANY } from './causeflowBody';
+import { noteStamp } from './dataStamp';
 // The process side's reads from the server: the datasets for the explorer's roots (step 2 ①), and the result adapter
 // (core/results `Server` — step 3, ARCH_04 7 "물음 → 주소"): a registered analysis turns a question into the address of
 // the endpoint it is now (and, for a long one, the job that prepares it first). The answers' stamps come in headers
@@ -171,11 +172,13 @@ export function realServer(o: { base?: string; analyses?: Record<string, Analysi
       }
       const r = await call(withDs(a.url(q, piece), q.root));
       const ans: Answer = { kind: 'data', qid: '', stamp: { data: { [q.root]: r.headers.get('X-Anda-Data') ?? '' }, boot: r.headers.get('X-Anda-Boot') ?? '' }, data: await r.json() };
+      noteStamp(q.root, r.headers.get('X-Anda-Data')); // (검토 S7-98 라: the app's own kept answers compare with it)
       return ans;
     },
     async job(id, waiter) { return fromNew((await (await call(`/q/jobs/${enc(id)}?waiter=${enc(waiter)}`)).json()) as NewJob); },
     async jobs() {
       const l = (await (await call('/q/jobs')).json()) as { jobs: NewJob[]; stamp: { data: Record<string, string>; set?: Record<string, string>; boot: string } };
+      for (const [root, s] of Object.entries(l.stamp?.data ?? {})) noteStamp(root, s);
       return { jobs: l.jobs.map(fromNew), stamp: l.stamp };
     },
     async leave(id, waiter) { await call(`/q/jobs/${enc(id)}/leave?waiter=${enc(waiter)}`, { method: 'POST' }); },

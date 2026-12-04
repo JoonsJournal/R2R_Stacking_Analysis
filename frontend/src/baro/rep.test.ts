@@ -43,3 +43,23 @@ describe('repOf (rc6 걸음 2 · 걸음 0 §4-2)', () => {
     expect(repFill(ref('product', 'EQ2|M1'), 'bar')).toBeNull();
   });
 });
+
+// 검토 S7-98 §1 라 (U-189): the data set loaded again (another stamp seen on its answers) → the kept answer is dropped and asked
+// again — the old representative never shown.
+import { vi } from 'vitest';
+import { repAnswer } from './rep';
+import { _forgetStamps, noteStamp } from './dataStamp';
+describe('the representative answer follows the data stamp (S7-98 라)', () => {
+  afterEach(() => { _forget(); _forgetStamps(); REP.on = false; vi.unstubAllGlobals(); });
+  it('the same stamp: kept · another stamp: dropped and asked again', () => {
+    REP.on = true;
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', (u: string) => { asked.push(u); return new Promise(() => {}); });
+    const a = { groups: {}, version: 1 } as unknown as RepAnswer;
+    _keep('ds', a, 's1'); noteStamp('ds', 's1');
+    expect(repAnswer('ds')).toBe(a);
+    noteStamp('ds', 's2');
+    expect(repAnswer('ds')).toBeNull();
+    expect(asked.some((u) => u.includes('/api/eqview/base/rep?dataset=ds'))).toBe(true);
+  });
+});

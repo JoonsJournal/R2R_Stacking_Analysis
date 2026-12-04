@@ -3,6 +3,7 @@
 // model) → its representative bar · a roll → its own · a bar → itself. The frame's filler (leadFill) uses it for the following
 // Bar windows (core 0); the head line and the marks use it too. `repOn` off: none — the windows as they were.
 import type { TargetRef } from '../core/targets/types';
+import { dataStampOf, noteStamp } from './dataStamp';
 
 /** U-176 · S7-87b §3-2: the one switch of the 성분 바탕 screens — on in the rc6 branch, merged into rc5 off. */
 /** The one switch (repOn — with backend partsbase.ON). rc5: merged off — U-176 · S7-87b §3: on once its steps are accepted. */
@@ -45,19 +46,28 @@ export function repWhose(ans: RepAnswer | null | undefined, uid: string): { grou
 
 // the answers already read — per data set (the frame's filler is synchronous: it reads what is here, never waits)
 const kept = new Map<string, RepAnswer>();
+const keptStamp = new Map<string, string | null>(); // (검토 S7-98 라: the data stamp the answer came with)
 const asking = new Set<string>();
 let poke: (() => void) | null = null;
 /** The app's tree tells the windows to read again when an answer comes (baro/tree poke). */
 export const onRepCame = (f: () => void) => { poke = f; };
-export const repAnswer = (root: string) => kept.get(root) ?? null;
+/** The kept answer — none when the data set was loaded again since (another stamp seen): asked again, the old one never shown. */
+export function repAnswer(root: string): RepAnswer | null {
+  const a = kept.get(root);
+  if (!a) return null;
+  const now = dataStampOf(root), was = keptStamp.get(root) ?? null;
+  if (now && was && now !== was) { kept.delete(root); keptStamp.delete(root); askRep(root); return null; }
+  return a;
+}
 
 /** Ask the data set's answer once (again with `force` — a new base came); the windows read again when it comes. */
 export function askRep(root: string, force = false): void {
   if (!REP.on || !root || asking.has(root) || (kept.has(root) && !force)) return;
   asking.add(root);
-  void fetch(`/api/eqview/base/rep?dataset=${encodeURIComponent(root)}`).then((r) => (r.ok ? r.json() : null)).then((a: RepAnswer | null) => {
+  let st: string | null = null;
+  void fetch(`/api/eqview/base/rep?dataset=${encodeURIComponent(root)}`).then((r) => { st = r.headers?.get?.('X-Anda-Data') ?? null; noteStamp(root, st); return r.ok ? r.json() : null; }).then((a: RepAnswer | null) => {
     asking.delete(root);
-    if (a && a.groups) { kept.set(root, a); poke?.(); }
+    if (a && a.groups) { kept.set(root, a); keptStamp.set(root, st); poke?.(); }
   }).catch(() => { asking.delete(root); });
 }
 
@@ -71,5 +81,5 @@ export function repFill(above: TargetRef, kind: string): TargetRef | null {
 }
 
 /** For the tests: forget what was read. */
-export const _forget = () => { kept.clear(); asking.clear(); };
-export const _keep = (root: string, a: RepAnswer) => { kept.set(root, a); };
+export const _forget = () => { kept.clear(); keptStamp.clear(); asking.clear(); };
+export const _keep = (root: string, a: RepAnswer, stamp: string | null = null) => { kept.set(root, a); keptStamp.set(root, stamp); };
