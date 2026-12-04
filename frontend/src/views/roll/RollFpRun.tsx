@@ -971,6 +971,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
               : fl ? w('baro.fprun.guide.relFlip', { cam: c.cam, ax: c.axis.toUpperCase(), r: f(r), r2: f(-r) }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 ${f(r)} → ${f(-r)}`)
               : w('baro.fprun.guide.rel', { cam: c.cam, ax: c.axis.toUpperCase(), r: f(r) }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 ${f(r)}`)}</span>; })}
         {oneCam && flipAx !== 'off' && <b data-testid="fprun-guide-only">{w('baro.fprun.guide.only', {}, '보이기만 — 자료와 판정은 그대로')}</b>}
+        {oneCam && ( /* (검토 S7-98 §1: the three lines' legend — this camera · the other three's median (dashed) · flipped (faint)) */
+          <span className="muted" data-testid="fprun-guide-legend" style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+            <span><svg width={18} height={6} aria-hidden><line x1={0} x2={18} y1={3} y2={3} stroke="currentColor" strokeWidth={2} /></svg> {w('baro.fprun.guide.lg.this', {}, '이 카메라')}</span>
+            {othersOn && <span><svg width={18} height={6} aria-hidden><line x1={0} x2={18} y1={3} y2={3} stroke="currentColor" strokeWidth={1.4} strokeDasharray="5 3" /></svg> {w('baro.fprun.guide.lg.med', {}, '다른 셋의 가운데')}</span>}
+            {flipAx !== 'off' && <span><svg width={18} height={6} aria-hidden><line x1={0} x2={18} y1={3} y2={3} stroke="currentColor" strokeWidth={1.8} strokeOpacity={0.38} /></svg> {w('baro.fprun.guide.lg.flip', {}, '뒤집어 봄(옅게)')}</span>}
+          </span>)}
       </div>}
       <div style={{ position: 'relative' }}>
         {(() => {

@@ -9,8 +9,8 @@ const BASE = process.argv[2], OUT = process.argv[3];
 const [VW, VH] = (process.env.VIEW || '1920x1065').split('x').map(Number), FIELD = process.env.FIELD || 'Check on site';
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
-const WANT = { en: { flip: 'SCX16 · FP3 · X (MD) direction reversed', shake: 'SCX17 · FP3 shakes a lot', check: FIELD },
-  'zh-CN': { flip: 'SCX16 · FP3 · X(MD) 方向相反', shake: 'SCX17 · FP3 抖动大', check: '需要确认' }, ko: { flip: 'SCX16 · FP3 · X(MD) 방향 반대', shake: 'SCX17 · FP3 흔들림 큼', check: '확인 필요' } };
+const WANT = { en: { flip: 'SCX16 · FP3 · X (MD) direction reversed', shake: 'SCX17 · FP3 shakes a lot in 1 / 3 rolls', check: FIELD },
+  'zh-CN': { flip: 'SCX16 · FP3 · X(MD) 方向相反', shake: 'SCX17 · FP3 在 1 / 3 卷中抖动大', check: '需要确认' }, ko: { flip: 'SCX16 · FP3 · X(MD) 방향 반대', shake: 'SCX17 · FP3 롤 1 / 3 에서 흔들림 큼', check: '확인 필요' } };
 const CMD = { en: 'baro.lang.en', 'zh-CN': 'baro.lang.zh', ko: 'baro.lang.ko' };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });

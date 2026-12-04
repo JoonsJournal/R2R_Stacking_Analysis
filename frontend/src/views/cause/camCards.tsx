@@ -107,25 +107,31 @@ export function CamShakeCard({ eq, cam, sig, loud = [], of = 0 }: { eq: string; 
     const pick = some ? rs.filter((q) => inLoud.has(q.roll)) : [];
     const thisV = some && pick.length ? med(pick.map((q) => q.sigma ?? NaN)) : x.sigma;
     const othV = some && pick.length ? med(pick.map((q) => otherAt(q.roll) ?? NaN)) : x.others;
-    return { x, thisV, othV, per: rs.map((q) => ({ roll: q.roll, v: q.sigma, o: otherAt(q.roll), loud: inLoud.has(q.roll) })) };
+    // (검토 S7-98 §1 ①: red only on the axis where this camera is clearly above its other three — the axis the verdict speaks of)
+    const big = thisV != null && othV != null && thisV >= SHOW_TARGET * othV;
+    return { x, thisV, othV, big, per: rs.map((q) => ({ roll: q.roll, t0: q.t0, v: q.sigma, o: otherAt(q.roll), loud: inLoud.has(q.roll) })) };
   });
   const worst = rows.reduce((m, x) => ((x.rank ?? 1e9) < (m.rank ?? 1e9) ? x : m), rows[0]);
   const top = Math.max(1e-9, ...axes.flatMap((a) => [a.thisV ?? 0, a.othV ?? 0, a.x.all ?? 0]));
+  // (검토 S7-98 §1: the names in a column as wide as the longest (a long word in another language never folds over the next row))
   const BW = 260, bar = (v: number | null, colour: string, label: string, key: string, tid: string) => (
-    <div key={key} className="row small" style={{ gap: 6, alignItems: 'center', height: 18 }} data-testid={tid}>
-      <span style={{ width: 120 }}>{label}</span>
+    <div key={key} className="small" style={{ display: 'contents' }} data-testid={tid}>
+      <span style={{ whiteSpace: 'nowrap', paddingRight: 6 }}>{label}</span>
       <svg width={BW} height={12}><rect x={0} y={1} width={Math.max(1, ((v ?? 0) / top) * BW)} height={10} rx={2} fill={colour} /></svg>
-      <span>{v != null ? `${v.toFixed(2)} µm` : '—'}</span>
+      <span style={{ paddingLeft: 6, whiteSpace: 'nowrap' }}>{v != null ? `${v.toFixed(2)} µm` : '—'}</span>
     </div>);
-  const strip = (per: { roll: string; v: number | null; o: number | null; loud: boolean }[]) => {
+  const strip = (per: { roll: string; t0: string | null; v: number | null; o: number | null; loud: boolean }[]) => {
     if (per.length < 2) return null;
-    const hi = Math.max(1e-9, ...per.flatMap((q) => [q.v ?? 0, q.o ?? 0])), CW = Math.max(6, Math.min(18, Math.floor(260 / per.length))), SH = 26;
+    // (검토 S7-98 §1 ②: 40 px high · a cell 14 px or wider · the day under it where it changes)
+    const hi = Math.max(1e-9, ...per.flatMap((q) => [q.v ?? 0, q.o ?? 0])), CW = Math.max(14, Math.min(24, Math.floor(360 / per.length))), SH = 40;
+    const day = (q: { t0: string | null }) => (q.t0 ?? '').slice(5, 10).replace('-', '/');
     return (
-      <svg width={per.length * CW + 2} height={SH + 2} data-testid="cause-card-shake-rolls" data-loud={per.filter((q) => q.loud).length} role="img" aria-label={w('baro.card.shake.rollsAria', {}, '롤마다의 흔들림')}>
+      <svg width={per.length * CW + 40} height={SH + 16} data-testid="cause-card-shake-rolls" data-loud={per.filter((q) => q.loud).length} role="img" aria-label={w('baro.card.shake.rollsAria', {}, '롤마다의 흔들림')}>
         {per.map((q, i) => (<g key={q.roll}>
           <rect x={i * CW + 1} y={SH - ((q.v ?? 0) / hi) * SH + 1} width={CW - 2} height={((q.v ?? 0) / hi) * SH} fill={q.loud ? '#C62828' : '#5B6470'} data-loud={q.loud ? 1 : 0}>
             <title>{`${q.roll}: ${q.v != null ? q.v.toFixed(2) : '—'} µm · ${w('baro.card.shake.others', {}, '같은 설비의 다른 셋')} ${q.o != null ? q.o.toFixed(2) : '—'} µm`}</title></rect>
           {q.o != null && <line x1={i * CW + 1} x2={i * CW + CW - 1} y1={SH - (q.o / hi) * SH + 1} y2={SH - (q.o / hi) * SH + 1} stroke="#8A93A0" strokeWidth={2} />}
+          {(i === 0 || day(q) !== day(per[i - 1])) && <text x={i * CW + 1} y={SH + 13} fontSize={10} fill="currentColor" opacity={0.7}>{day(q)}</text>}
         </g>))}
       </svg>);
   };
@@ -137,12 +143,14 @@ export function CamShakeCard({ eq, cam, sig, loud = [], of = 0 }: { eq: string; 
           : w('baro.card.shake.title', { eq, cam: name }, `${eq} · ${name} 흔들림 큼`)}</b>
         <span className="chip warn">{w('baro.card.check', {}, '확인 필요')}</span>
       </div>
-      {axes.map(({ x, thisV, othV, per }) => (
-        <div key={x.axis} style={{ marginTop: 6 }} data-testid="cause-card-shake-axis" data-axis={x.axis}>
+      {axes.map(({ x, thisV, othV, big, per }) => (
+        <div key={x.axis} style={{ marginTop: 6 }} data-testid="cause-card-shake-axis" data-axis={x.axis} data-big={big ? 1 : 0}>
           <div className="small" style={{ fontWeight: 600 }}>{w(`baro.card.axis.${x.axis}`, {}, x.axis === 'Y' ? 'Y(CD)' : 'X(MD)')}</div>
-          {bar(thisV, '#C62828', w('baro.card.shake.this', { cam: name }, `${name}(이 카메라)`), 'a', 'cause-card-shake-this')}
+          <div style={{ display: 'grid', gridTemplateColumns: 'max-content auto auto', alignItems: 'center', justifyContent: 'start', rowGap: 4 }}>
+          {bar(thisV, big ? '#C62828' : '#5B6470', w('baro.card.shake.this', { cam: name }, `${name}(이 카메라)`), 'a', 'cause-card-shake-this')}
           {bar(othV, '#8A93A0', w('baro.card.shake.others', {}, '같은 설비의 다른 셋'), 'b', 'cause-card-shake-others')}
           {bar(x.all, '#5B6470', w('baro.card.shake.all', {}, '전체 카메라의 가운데'), 'c', 'cause-card-shake-all')}
+          </div>
           {thisV != null && othV != null && thisV >= SHOW_TARGET * othV && (
             <div className="small muted" data-testid="cause-card-shake-target">{w('baro.card.shake.target', { v: (thisV - othV).toFixed(2) }, `목표(같은 설비의 다른 셋)까지 ${(thisV - othV).toFixed(2)} µm 낮춰야 함`)}</div>)}
           {strip(per)}

@@ -109,7 +109,7 @@ registerTerms({
   // (U-183 B: one camera shown — the other three's median · the flipped line, shown only)
   'baro.opt.fprun.others': '다른 셋의 가운데 값', 'baro.opt.fprun.flip': '뒤집어 보기', 'baro.opt.fprun.flip.off': '끔', 'baro.opt.fprun.flip.x': 'X 축', 'baro.opt.fprun.flip.y': 'Y 축',
   'baro.fprun.guide.oneCam': '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)', 'baro.fprun.guide.none': '{cam} {ax}: 다른 셋과의 관계 — (값 부족)',
-  'baro.fprun.guide.rel': '{cam} {ax}: 다른 셋과의 관계 {r}', 'baro.fprun.guide.relFlip': '{cam} {ax}: 다른 셋과의 관계 {r} → {r2}', 'baro.fprun.guide.only': '보이기만 — 자료와 판정은 그대로',
+  'baro.fprun.guide.rel': '{cam} {ax}: 다른 셋과의 관계 {r}', 'baro.fprun.guide.relFlip': '{cam} {ax}: 다른 셋과의 관계 {r} → {r2}', 'baro.fprun.guide.only': '보이기만 — 자료와 판정은 그대로', 'baro.fprun.guide.lg.this': '이 카메라', 'baro.fprun.guide.lg.med': '다른 셋의 가운데', 'baro.fprun.guide.lg.flip': '뒤집어 봄(옅게)',
   'baro.opt.fprun.tool': '도구',
   'baro.opt.fprun.tool.select': '선택',
   'baro.opt.fprun.tool.pan': '이동',
