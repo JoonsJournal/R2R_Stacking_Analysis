@@ -24,7 +24,8 @@ import { readDatasets, realServer } from '../server';
 import '../terms';
 import { BaroTree, fenced } from '../tree';
 import { setBaroTree } from '../treeRef';
-import { onRepCame, repFill } from '../rep';
+import { onRepCame, REP, repFill } from '../rep';
+import { RepLine } from '../RepLine';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
 function where(m: TargetRef[]): string {
@@ -126,8 +127,9 @@ export function baroApp(): AppDef {
     Slice: (p) => createElement(FilterSlice, { ...p, tree }), // (걸음 3-2 — the filter slice: the fence's meaning is baro's)
     // 걸음 3-3 (§3): the slice under a window's head only when the filter narrows its target — what is picked is above its
     // unit (a data set · an equipment · a model); a roll · a bar picked as it is: none (its '밖 n' note only)
-    headLine: (o) => o.pinned ? [{ id: 'baro.pin', order: 5, node: (tight: boolean) => createElement(PinLine, { fence: o.fence, unpin: o.unpin, tight }) }] : (o.root && fenced(o.fence) && (!o.units.length || o.members.some((m) => RANK[m.kind] < o.units.reduce((n, u) => Math.min(n, RANK[u.kind] ?? 4), 4)))
-      ? [{ id: 'slice', order: 20, node: (tight: boolean) => createElement(FilterSlice, { tree, root: o.root as string, fence: o.fence, setFence: o.setFence, where: 'window', tight }) }] : []),
+    // (rc6 걸음 2 뒤 절반: one bar that is a representative — '대표 bar …' first; the pin · the slice as before)
+    headLine: (o) => [...(REP.on && o.units.length === 1 && o.units[0].kind === 'bar' ? [{ id: 'baro.rep', order: 3, node: (tight: boolean) => createElement(RepLine, { bar: o.units[0], pick: o.pick, tight }) }] : []), ...(o.pinned ? [{ id: 'baro.pin', order: 5, node: (tight: boolean) => createElement(PinLine, { fence: o.fence, unpin: o.unpin, tight }) }] : (o.root && fenced(o.fence) && (!o.units.length || o.members.some((m) => RANK[m.kind] < o.units.reduce((n, u) => Math.min(n, RANK[u.kind] ?? 4), 4)))
+      ? [{ id: 'slice', order: 20, node: (tight: boolean) => createElement(FilterSlice, { tree, root: o.root as string, fence: o.fence, setFence: o.setFence, where: 'window', tight }) }] : []))],
     filters: FILTERS,
     sorts: SORTS,
     // S4-12: "EQ001 · CM03" — the same words as the foot's right; one bar drawn (a paged window — S4-27): its whole name first

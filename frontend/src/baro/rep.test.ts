@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { _forget, _keep, REP, repFill, repOf, type RepAnswer } from './rep';
+import { _forget, _keep, REP, repFill, repOf, repWhose, type RepAnswer } from './rep';
 
 const bar = (uid: string, r = 0.93) => ({ uid, label: uid.split('|')[3], r, n_cand: 12, weak: r < 0.8 });
 const ANS: RepAnswer = { version: 1, groups: {
@@ -28,6 +28,12 @@ describe('repOf (rc6 걸음 2 · 걸음 0 §4-2)', () => {
     _keep('ds', ANS);
     REP.on = false;
     expect(repFill(ref('product', 'EQ1|M1'), 'bar')).toBeNull();
+  });
+  it('a bar → what it is the representative of (걸음 2 뒤 절반: the head line)', () => {
+    expect(repWhose(ANS, 'EQ1|M1|t|Bar3|S1')).toMatchObject({ group: 'EQ1|M1', of: 'model' });
+    expect(repWhose(ANS, 'EQ1|M1|t|Bar7|S1')).toMatchObject({ group: 'EQ1|M1', of: 'roll', roll: 'R1' });
+    expect(repWhose(ANS, 'EQ1|M1|t|Bar9|S1')).toBeNull();
+    expect(repWhose(null, 'x')).toBeNull();
   });
   it('the filler: Bar windows only · reads what is kept', () => {
     _keep('ds', ANS);

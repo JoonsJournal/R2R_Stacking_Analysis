@@ -638,6 +638,14 @@ registerTerms({
   'baro.eqcontrol.res.out': '한계 밖 롤 {n}', 'baro.eqcontrol.res.none': '없음', 'baro.eqcontrol.res.modelFew': '롤이 적어 한계 판단 못 함',
   'baro.opt.causean.tab.evidence': '증거의 표', 'baro.opt.causean.tab.fishbone': '어골도', 'baro.opt.causean.tab.sankey': 'Sankey', 'baro.opt.causean.tab.eq_roll': '설비 대 롤', 'baro.opt.causean.tab.position': '롤 위치', 'baro.opt.causean.tab.sway': '사행', 'baro.opt.causean.tab.camera': '카메라', 'baro.opt.causean.tab.timeline': '설비 시간표', 'baro.opt.causean.tab.restart': '다시 시작', 'baro.opt.causean.tab.jig': '받침', 'baro.opt.causean.tab.similar': '비슷한 사례', 'baro.opt.causean.tab.impact': '먼저 확인할 것', 'baro.opt.causean.tab.data': '자료',
   'baro.lead.rep': '대표: {name}',
+  // (rc6 걸음 2 뒤 절반 · 걸음 0 §4-3: the line under a Bar window's head when its bar is a representative)
+  'baro.rep.head': '대표 bar — {g} · {label} (상관 {r} · {n}개 가운데)',
+  'baro.rep.headRoll': '롤의 대표 bar — {g} · {label} (상관 {r} · {n}개 가운데)',
+  'baro.rep.short': '대표 bar {label}',
+  'baro.rep.weak': ' · 약함',
+  'baro.rep.tip': '고른 까닭: 공통 모양과의 상관 {r} · 크기 비 {size} · 후보 {n}개(롤 {rolls}개) — 이 롤의 bar 들로는 리본의 넘기기', // (검토 S7-92 §2: no button for it here)
+  'baro.rep.far': '가장 다른 bar ▸',
+  'baro.rep.farTip': '{label} — 보통의 {s} 배',
   'baro.eqcand.pickHint': '줄을 누르면 그 설비의 근거', 'baro.eqcand.p.cls': '판정', 'baro.eqcand.p.effect': '설비 효과(95 %)', 'baro.eqcand.p.bad': '기준 아래 bar',
   'baro.eqcand.p.n': '자료', 'baro.eqcand.p.nv': 'bar {b} · 롤 {r}', 'baro.eqcand.p.phen': '현상', 'baro.eqcand.p.split': '가를 수', 'baro.eqcand.p.next': '다음에 볼 것', 'baro.eqcand.p.none': '판정 없음',
   'baro.relation.pickHint': '줄을 누르면 그 변수의 세 보기', 'baro.relation.p.y': '지수', 'baro.relation.p.note': '주의', 'baro.relation.p.flag': '있음 · 없음',
