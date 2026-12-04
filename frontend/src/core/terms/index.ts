@@ -3,12 +3,21 @@
 // never a particle right after a slot — the frame does not know the noun that will fill it.
 
 const words = new Map<string, string>();
+// U-184 (검토 S7-94c): three languages — Korean is the base; English · Chinese hold only the keys given (a key missing there falls
+// back to Korean, never ⟨key⟩). The choice is the PC's (the browser's storage); changing it opens the page again (the app's).
+export type Lang = 'ko' | 'en' | 'zh-CN';
+export const LANGS: readonly Lang[] = ['ko', 'en', 'zh-CN'];
+const other: Record<Exclude<Lang, 'ko'>, Map<string, string>> = { en: new Map(), 'zh-CN': new Map() };
+const LANG_KEY = 'core.lang';
+let cur: Lang = (() => { try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem(LANG_KEY) : null; return (LANGS as readonly string[]).includes(v ?? '') ? (v as Lang) : 'ko'; } catch { return 'ko'; } })();
+export const lang = (): Lang => cur;
+export function setLang(l: Lang): void { cur = l; try { localStorage.setItem(LANG_KEY, l); } catch { /* (no storage: this page only) */ } }
 
-export function registerTerms(add: Record<string, string>, owner: string): void {
+export function registerTerms(add: Record<string, string>, owner: string, l: Lang = 'ko'): void {
   for (const [k, v] of Object.entries(add)) {
     if (!k.startsWith(`${owner}.`)) throw new Error(`term ${k} must start with ${owner}.`);
-    if (/\{\w+\}[은는이가을를와과의도로에]/.test(v)) throw new Error(`term ${k}: no particle right after a slot`);
-    words.set(k, v);
+    if (l === 'ko' && /\{\w+\}[은는이가을를와과의도로에]/.test(v)) throw new Error(`term ${k}: no particle right after a slot`); // (Korean only)
+    (l === 'ko' ? words : other[l]).set(k, v);
   }
 }
 
@@ -23,13 +32,15 @@ export const nOfN = (n: number, total: number): string => `${num(n)} / ${num(tot
 const probe = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('terms') === 'probe';
 
 export function t(key: string, slots: Record<string, string | number> = {}): string {
-  const v = words.get(key);
+  const v = (cur !== 'ko' ? other[cur].get(key) : undefined) ?? words.get(key); // (U-184: the language chosen · else Korean)
   if (v === undefined) return `⟨${key}⟩`;
   const out = v.replace(/\{(\w+)\}/g, (_, s: string) => (s in slots ? String(slots[s]) : `{${s}}`));
   return probe ? `⟦${out}⟧` : out;
 }
 
 export const hasTerm = (key: string): boolean => words.has(key);
+/** U-184: a key's text in one language (none: not given there — Korean is the base). */
+export const termIn = (key: string, l: Lang): string | undefined => (l === 'ko' ? words.get(key) : other[l].get(key));
 export const termKeys = (): string[] => [...words.keys()];
 
 /** The frame's own words (Korean UI text). */

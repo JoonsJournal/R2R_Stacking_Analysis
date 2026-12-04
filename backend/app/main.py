@@ -2440,6 +2440,25 @@ def changelog():
     return {"version": paths.version(), "key": head or None, "markdown": "## " + pick if pick else ""}
 
 
+@app.get("/settings/terms")
+def settings_terms():
+    """U-184 (검토 S7-94d): the field's word file — config/terms.json (the folder a new version does not replace) · read only.
+    → {ok: True, data} · none: {ok: True, data: None} · broken: {ok: False, why} (the app keeps its own words · says so). The
+    lines are checked by the app (known keys · the same slots · 200 characters)."""
+    import json as _json
+    from .paths import config_dir
+    f = config_dir() / "terms.json"
+    if not f.exists():
+        return {"ok": True, "data": None, "file": str(f)}
+    try:
+        data = _json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return {"ok": False, "why": f"{type(e).__name__}: {e}"[:200], "file": str(f)}
+    if not isinstance(data, dict):
+        return {"ok": False, "why": "not an object", "file": str(f)}
+    return {"ok": True, "data": data, "file": str(f)}
+
+
 @app.get("/settings/display")
 def display_settings_get():
     """PLAN O8: the display table (built-in, overrides, in use) and its change history."""

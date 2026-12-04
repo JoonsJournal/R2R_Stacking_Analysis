@@ -1237,6 +1237,11 @@ registerTerms({
   'baro.opt.causean.rolls': '창에서 고른 롤',
   // (U-180 · 검토 S7-93a §2-1: under '찾은 것' — what the map shows on some rolls but not raised here)
   // (U-181 §2-1: a map cell's meaning carried into the window — where from · what · how many rolls · the way back)
+  // (U-184: the language switch · the field's word file — 보기)
+  'baro.g.lang': '언어', 'baro.c.lang.ko': '한국어', 'baro.c.lang.en': 'English', 'baro.c.lang.zh': '中文', 'baro.c1.lang.pick': '화면의 말을 바꿈 — 이번 판은 현장 카드의 낱말만 셋, 나머지는 한국어 · 페이지를 다시 엶',
+  'baro.c.lang.reload': '낱말 다시 읽기', 'baro.c1.lang.reload': '설정 폴더의 terms.json 을 다시 읽음 — 페이지를 다시 엶',
+  'baro.c.lang.export': '낱말 표 내보내기', 'baro.c1.lang.export': '현장 카드의 낱말(한국어 · English · 中文)을 terms.json 꼴로 — 고쳐서 설정 폴더에 두고 [낱말 다시 읽기]',
+  'baro.lang.exported': '낱말 표를 내보냄 — 지금 낱말 파일에서 {n} 줄 적용 · {m} 줄 무시',
   // (U-183 D · U-184: the field cards' words — the first ones in three languages; ko here, en · zh-CN with the language switch)
   'baro.card.flip.title': '{eq} · {cam} · {axis} 방향 반대', 'baro.card.check': '확인 필요', 'baro.card.top': '위에서 본 bar',
   'baro.card.axis.X': 'X(MD)', 'baro.card.axis.Y': 'Y(CD)',
@@ -1460,3 +1465,5 @@ registerTerms({
   'baro.barmenu.pass': '넘기기',
   'baro.barmenu.own': '이 창의 표시',
 }, 'baro');
+
+import './termsLang'; // (U-184: the cards' words in English · Chinese)
