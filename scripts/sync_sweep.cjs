@@ -87,9 +87,9 @@ const CASES = {
   // (대조표 X3 · X4: a path that changes the explorer's pick lets the lead go — the lead set as S11 does (a matrix cell pressed))
   async S08b(p) { await leadByCell(p); await p.locator('[data-cmd="explorer.unpick"]').first().click(); await p.waitForTimeout(1500); await noLead(p, 'S08b 선택 해제(✕)'); },
   async S08c(p) { await leadByCell(p); const r = p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first();
-    await r.click({ button: 'right' }); await p.waitForTimeout(400); await p.locator('[data-testid=quick-menu] [data-cmd$="pickBelow"], [data-testid=quick-menu] [data-cmd*="below"]').first().click(); await p.waitForTimeout(2000); await noLead(p, 'S08c 아래 모두 고르기'); },
+    await r.click({ button: 'right' }); await p.waitForTimeout(400); const below = p.locator('[data-testid=quick-menu] [data-cmd="pick.below"]').first(); if (!(await below.isVisible().catch(() => false))) { await p.locator('[data-testid=quick-menu] [data-cmd="pick"]').first().click(); await p.waitForTimeout(300); } await below.click(); /* (the pick lines may be one line '선택 ▸') */ await p.waitForTimeout(2000); await noLead(p, 'S08c 아래 모두 고르기'); },
   // (검토 S7-100d: 넘기기 hands a target over — the lead stays when inside what was passed, else let go; never a stale '따름:')
-  async S15(p) { await leadByCell(p); const was = await nowLine(p); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
+  async S15(p) { await leadByCell(p); const was = await nowLine(p); await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); /* (Bar 분석 › 넘기기 › 롤로) */ await p.waitForTimeout(200);
     await p.locator('.core-ribbon [data-cmd="baro.go.roll"]').first().click(); await p.waitForTimeout(2500);
     const now = await nowLine(p), h = await heads(p), led = h.filter((x) => /따름:/.test(x.head));
     check(`S15 넘기기(롤로): 지금 '${was}' → '${now}' · 머리 '따름:' ${led.length}`, (now === was && led.every((x) => x.head.includes(was))) || (!now && !led.length), { was, now, h }); },
@@ -113,7 +113,7 @@ const CASES = {
     if (ONLY.length && !ONLY.includes(id)) continue;
     const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
     p.on('pageerror', (e) => errors.push(`${id}: ${String(e).slice(0, 160)}`));
-    try { await f(p); } catch (e) { check(`${id} 멈춤`, false, String(e).split('\n')[0]); }
+    try { await f(p); } catch (e) { check(`${id} 멈춤`, false, String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')); }
     await p.close();
   }
   await b.close();
