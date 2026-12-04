@@ -25,6 +25,9 @@ const WINDOW: OptionDef[] = [
     choices: ['FP1', 'FP2', 'FP3', 'FP4'].flatMap((c) => (['x', 'y'] as const).map((a) => ({ id: `${c}${a}`, term: T(`shown.${c}${a}`) }))) },
   { key: 'comps', term: T('comps'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'two', term: T('two'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
+  // (U-183 B · 검토 S7-94a: one camera shown → the other three's median (dashed) · its flipped line on one axis — shown only; off at first)
+  { key: 'others', term: T('others'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true } },
+  { key: 'flip', term: T('flip'), scope: 'window', type: 'pick', values: v('flip', ['off', 'x', 'y']), initial: 'off', calc: false, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true } },
 ];
 
 /** UI_05 1.2 — the kind (how it draws) · 11 rows, 13 options */

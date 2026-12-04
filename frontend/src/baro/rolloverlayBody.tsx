@@ -17,6 +17,12 @@ import { modesOf } from '../lib/animDraw';
 import { fmt } from '../lib/format';
 import type { Selection } from '../lib/link';
 import { groupsOf } from './groupColor';
+import { FPRUN_OPTIONS } from './fprunOptions';
+import { lastPointer, useChartNav } from '../lib/useChartNav';
+import type { Tool } from '../lib/interaction';
+import type { CommandDef } from '../core/commands/types';
+import { kindTab } from '../core/windows/optionCommands';
+import { useWindowHandlers } from '../core/app/handlers';
 
 export const OVER_GROUPS = 4, OVER_ROLLS = 10, OVER_BARS = 600;
 export const ROLLOVERLAY_OPTIONS: OptionDef[] = [
@@ -29,7 +35,16 @@ export const ROLLOVERLAY_OPTIONS: OptionDef[] = [
   // (검토 S7-83 §1 ①: a few far bars widened the axis — [가운데] the 1 ~ 99 % of the values (cut at the edge, marked) · [전체] all)
   { key: 'vfit', term: 'baro.opt.rolloverlay.vfit', scope: 'window', type: 'pick', toolsOne: true, initial: 'vmid', calc: false, onTarget: 'keep', place: { tools: 25, menu: true },
     values: [{ id: 'vmid', term: 'baro.opt.rolloverlay.vfit.vmid' }, { id: 'vall', term: 'baro.opt.rolloverlay.vfit.vall' }] },
-  { key: 'spanOnly', term: 'baro.opt.rolloverlay.spanOnly', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { tools: 30, menu: true } }];
+  { key: 'spanOnly', term: 'baro.opt.rolloverlay.spanOnly', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { tools: 30, menu: true } },
+  // (U-185 · 검토 S7-95a §2-1: the FP continuous chart's controls — its options exactly · the rows keep their own value axes)
+  ...['tool', 'autoFit'].map((k) => FPRUN_OPTIONS.find((o) => o.key === k)!)];
+/** U-185: 전체 보기 · 값 맞춤 (the FP continuous chart's words · the window's handlers). */
+export const ROLLOVERLAY_COMMANDS: CommandDef[] = [
+  { id: 'rolloverlay.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('rolloverlay'), group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
+  { id: 'rolloverlay.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('rolloverlay'), group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
+];
+/** U-185: what a row is given — the X window (the layer position 0 ~ 1 — every row the same) · its own value window · the tool. */
+type OverNav = { xr: [number, number] | null; setXr: (r: [number, number] | null) => void; ym: [number, number] | null; setYm: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void; autoFit: boolean; home: () => void };
 
 /** The bars of a span (first · last uid — in the data's order) of the group that has both; the others none. null: no span. */
 export function spanBars(d: FpLayers, span: [string, string] | null | undefined): FpLayers['bars'] | null {
@@ -110,16 +125,20 @@ function Ask({ win, g, q, onData }: { win: string; g: Group; q: Question; onData
 
 const ROW_H = 110, AXIS_L = 92;
 
-function Row({ r, nL, W, sel, col, pct, all, onPick, onTip }: { r: OverRow; nL: number; W: number; sel: string | null; col: (n: string) => string; pct: boolean; all: boolean;
-  onPick: (b: OverBar) => void; onTip: (lines: string[] | null, x: number, y: number) => void }) {
+function Row({ r, nL, W, sel, col, pct, all, onPick, onTip, nav }: { r: OverRow; nL: number; W: number; sel: string | null; col: (n: string) => string; pct: boolean; all: boolean;
+  onPick: (b: OverBar) => void; onTip: (lines: string[] | null, x: number, y: number) => void; nav: OverNav }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const CW = Math.max(200, W - AXIS_L - 16), H = ROW_H;
-  const [lo, hi] = useMemo(() => valueRange(r, all), [r, all]);
   // (a group's own layer count — under [같은 길이] its layers stretch to the width; else the layer number on one axis)
   const nOf = r.groups.map((g) => g.bars.reduce((a, b) => Math.max(a, b.v.length), 1));
+  // (U-185: the X window in layer position 0 ~ 1 · [값 맞춤] — the row's range from the values inside it (the same 1 ~ 99 % rule) · a value zoom its own)
+  const [xa, xb] = nav.xr ?? [0, 1];
+  const pos = (gi: number, k: number) => (pct ? (k + 0.5) / nOf[gi] : (k + 0.5) / nL);
+  const inWin = useMemo(() => (nav.xr && nav.autoFit ? { ...r, groups: r.groups.map((g, gi) => ({ ...g, bars: g.bars.map((b) => ({ ...b, v: b.v.map((v, k) => (pos(gi, k) >= xa && pos(gi, k) <= xb ? v : null)) })) })) } : r), [r, nav.xr?.[0], nav.xr?.[1], nav.autoFit, pct, nL]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [lo, hi] = useMemo(() => nav.ym ?? valueRange(inWin, all), [inWin, all, nav.ym?.[0], nav.ym?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const stats = useMemo(() => r.groups.map((g, gi) => Array.from({ length: nOf[gi] }, (_, k) => { const xs = g.bars.map((b) => b.v[k]).filter((x): x is number => x != null && Number.isFinite(x));
     return { m: median(xs), q1: quant(xs, 0.25), q3: quant(xs, 0.75) }; })), [r]); // eslint-disable-line react-hooks/exhaustive-deps
-  const xg = (gi: number) => (k: number) => (pct ? (k + 0.5) / nOf[gi] : (k + 0.5) / nL) * CW, y = (v: number) => H - ((v - lo) / (hi - lo || 1)) * H;
+  const xg = (gi: number) => (k: number) => ((pos(gi, k) - xa) / Math.max(1e-9, xb - xa)) * CW, y = (v: number) => H - ((v - lo) / (hi - lo || 1)) * H;
   useEffect(() => {
     const c = cv.current; if (!c) return;
     const dpr = window.devicePixelRatio || 1;
@@ -142,26 +161,34 @@ function Row({ r, nL, W, sel, col, pct, all, onPick, onTip }: { r: OverRow; nL: 
         for (let k = 0; k < n; k++) { let up = false, dn = false; for (const b of gr.bars) { const v = b.v[k]; if (v == null) continue; if (v > hi) up = true; else if (v < lo) dn = true; if (up && dn) break; }
           if (up) g.fillRect(x(k) - 0.5, 0, 1, 3); if (dn) g.fillRect(x(k) - 0.5, H - 3, 1, 3); } }); }
     g.globalAlpha = 1;
-  }, [r, nL, CW, lo, hi, sel, stats, pct, all]); // eslint-disable-line react-hooks/exhaustive-deps
-  const at = (e: React.MouseEvent<HTMLCanvasElement>) => { const rc = e.currentTarget.getBoundingClientRect(), px = e.clientX - rc.left, py = e.clientY - rc.top;
+  }, [r, nL, CW, lo, hi, sel, stats, pct, all, xa, xb]); // eslint-disable-line react-hooks/exhaustive-deps
+  const atXY = (cx: number, cy: number) => { const rc = cv.current?.getBoundingClientRect(); const px = cx - (rc?.left ?? 0), py = cy - (rc?.top ?? 0), f = xa + (px / CW) * (xb - xa);
     let best: { b: OverBar; g: OverRow['groups'][number]; gi: number; k: number; d: number } | null = null;
-    r.groups.forEach((gr, gi) => { const n = pct ? nOf[gi] : nL, k = Math.max(0, Math.min(n - 1, Math.floor((px / CW) * n)));
+    r.groups.forEach((gr, gi) => { const n = pct ? nOf[gi] : nL, k = Math.max(0, Math.min(n - 1, Math.floor(f * n)));
       gr.bars.forEach((b) => { const v = b.v[k]; if (v == null || !Number.isFinite(v)) return; const d = Math.abs(y(v) - py); if (!best || d < best.d) best = { b, g: gr, gi, k, d }; }); });
     const bb = best as { b: OverBar; g: OverRow['groups'][number]; gi: number; k: number; d: number } | null;
     return { k: bb?.k ?? 0, best: bb }; };
+  const at = (e: React.MouseEvent<HTMLCanvasElement>) => atXY(e.clientX, e.clientY);
+  const cvRect = () => cv.current?.getBoundingClientRect() ?? null;
+  const { ref } = useChartNav({ axis: 'x', full: [0, 1], range: nav.xr, setRange: nav.setXr, minSpan: 0.005, tool: nav.tool, setTool: nav.setTool, name: 'rolloverlay',
+    unitAt: (cx) => { const rc = cvRect(); return rc ? xa + ((cx - rc.left) / Math.max(1, CW)) * (xb - xa) : xa; },
+    valueZone: (_t, cx) => { const rc = cvRect(); return !!rc && cx < rc.left; },
+    valueAt: (_cx, cy) => { const rc = cvRect(); return rc ? lo + (1 - (cy - rc.top) / Math.max(1, H)) * (hi - lo) : (lo + hi) / 2; },
+    onValueZoom: (f, c0) => { const c = c0 ?? (lo + hi) / 2, k = Math.max(0.05, Math.min(20, f)); nav.setYm([c - (c - lo) * k, c + (hi - c) * k]); },
+    onValuePan: (dPx) => { if (!dPx) return; const du = (dPx / Math.max(1, H)) * (hi - lo); nav.setYm([lo + du, hi + du]); },
+    onHomeAll: nav.home, onPoint: () => { const pt = lastPointer; if (!pt) return; const { best } = atXY(pt.x, pt.y); if (best && best.d < 14) onPick(best.b); } }); // (the drag takes the pointer — the click is the chart's)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }} data-testid="overlay-row" data-row={r.key}>
+    <div ref={ref} data-zoom-guard style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, touchAction: 'none' }} data-testid="overlay-row" data-row={r.key} data-x={nav.xr ? nav.xr.map((v) => v.toFixed(3)).join('~') : ''} data-y={`${lo.toFixed(3)}~${hi.toFixed(3)}`}>
       <div className="t-label" style={{ width: AXIS_L, textAlign: 'right', color: col('text-2') }}>{r.name}<div className="muted">{fmt(hi, 1)} ~ {fmt(lo, 1)}</div></div>
       <canvas ref={cv} data-testid="overlay-canvas" style={{ border: `1px solid ${col('stroke-1')}`, cursor: 'pointer' }}
         onMouseMove={(e) => { const { k, best } = at(e); if (!best) { onTip(null, 0, 0); return; } const m = stats[best.gi][k]?.m ?? null;
           onTip([`${r.name} · ${t('baro.rolloverlay.layer', { n: k + 1 })}`, `${best.g.name} · ${best.b.label}: ${fmt(best.b.v[k] ?? NaN, 2)}`, `${t('baro.rolloverlay.mid')}: ${m == null ? '–' : fmt(m, 2)}`], e.clientX, e.clientY); }}
-        onMouseLeave={() => onTip(null, 0, 0)}
-        onClick={(e) => { const { best } = at(e); if (best && best.d < 14) onPick(best.b); }} />
+        onMouseLeave={() => onTip(null, 0, 0)} />
     </div>
   );
 }
 
-export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu, lead }: BodyProps) {
+export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu, lead, setOpt }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
   const all = useMemo(() => groupsOf(resolved.units), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -192,6 +219,9 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu, l
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(360, el.clientWidth - 20))); ro.observe(el); return () => ro.disconnect(); }, []);
+  // (U-185: the X window · each row's value window — the window's view (kept) · 전체 보기 · 값 맞춤)
+  const overX = (view.get('overX') as [number, number] | null | undefined) ?? null, overY = (view.get('overY') as Record<string, [number, number]> | null | undefined) ?? {};
+  useWindowHandlers(win, { 'rolloverlay.full': () => { view.set('overX', null); view.set('overY', null); }, 'rolloverlay.valueFit': () => { view.set('overY', null); } });
   const pick = (b: OverBar) => { const was = (view.get('sel') as Selection | undefined) ?? NO_SEL; // (the group's current bar — the other windows follow: rc8's onBar)
     view.set('sel', { ...was, roll: b.roll, uid: b.uid, layer: null, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
     const root = resolved.units[0]?.ref.root; if (root) lead?.({ root, kind: 'bar', id: b.uid }); }; // (잇기 대조표 R16: the Bar windows outside the group follow too — '지금 묶음')
@@ -206,7 +236,9 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu, l
           <span className="muted"> {data[g.key] ? t('baro.rolloverlay.bars', { n: data[g.key]!.bars.length }) : t('baro.rollcmp.loading')}</span></span>))}
       </div>
       <div className="muted" style={{ marginBottom: 6 }}>{t('baro.rolloverlay.legend', { n: nL })}</div>
-      {rows.map((r) => <Row key={r.key} r={r} nL={nL} W={w} sel={sel} col={col} pct={pct} all={opt.vfit === 'vall'} onPick={pick} onTip={tip} />)}
+      {rows.map((r) => <Row key={r.key} r={r} nL={nL} W={w} sel={sel} col={col} pct={pct} all={opt.vfit === 'vall'} onPick={pick} onTip={tip}
+        nav={{ xr: overX, setXr: (x) => view.set('overX', x), ym: overY[r.key] ?? null, setYm: (x) => view.set('overY', { ...overY, [r.key]: x }), tool: (opt.tool as Tool) ?? 'select', setTool: (x) => setOpt('tool', x),
+          autoFit: opt.autoFit !== false, home: () => { view.set('overX', null); view.set('overY', null); } }} />)}
       {have.length > 0 && !rows.length && <div className="muted" data-testid="overlay-none">{by === 'bymode' ? t('baro.rolloverlay.noModes') : t('baro.rolloverlay.noRows')}</div>}
     </div>
   );

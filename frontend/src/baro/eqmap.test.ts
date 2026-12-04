@@ -23,7 +23,8 @@ describe('현상 지도 A', () => {
     const some = tipOf(row, col, { state: 'some', n: 12, seen: 10, hit: 3, v: 0.3, lo: 0.108, hi: 0.603 });
     expect(some[0]).toBe('EQ01 · 초반 자리 잡기');
     expect(some[1]).toBe('나온 롤 3 / 볼 수 있던 롤 10 = 30 %');
-    expect(some[2]).toBe('95 % 구간 10.8 % ~ 60.3 % · 롤 12개');
+    expect(some[2]).toBe('볼 수 있었던 롤 10 / 전체 12 — 볼 수 없었음 2(bar 가 모자람 · 층 자료 없음)'); // (U-180 §2-2: the denominator)
+    expect(some[3]).toBe('95 % 구간 10.8 % ~ 60.3 % · 롤 12개');
     const short = tipOf(row, col, { state: 'short', n: 4, seen: 2, hit: 1 });
     expect(short.join(' ')).toContain('표본 모자람');
     expect(short.join(' ')).not.toContain('%');

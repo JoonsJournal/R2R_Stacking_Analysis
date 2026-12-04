@@ -32,6 +32,7 @@ import { GRADE_COLORS, GRADES } from '../lib/grade';
 import './oldParts.css';
 import { REP } from './rep';
 import { rollMark } from './explorer';
+import { setCarry, TAB_OF } from './carry';
 
 /** rc8's matrix literals → the theme's chart names (걸음 12). */
 const MX_INK: Record<string, string> = {
@@ -89,6 +90,8 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
   const mr = useResult(`${band ? `${win}~${band.model.id}` : win}~marks`, mq, 'sum');
   const rm = ph ? ((mr.cell?.data ?? null) as RollMarks | null) : null;
   const rowMarks = useMemo(() => (rm ? Object.fromEntries(rm.rolls.filter((x) => x.eq === eq0 && x.product === prod0).map((x) => [x.roll, x.state])) : undefined), [rm, eq0, prod0]);
+  // (잇기 대조표 R3: a row marked by the phenomenon shown — pressed or its menu opened: that meaning carried to the cause analysis, as a map cell's)
+  const carryRow = (roll: string) => { if (model && ph && ph in TAB_OF && rowMarks?.[roll] === 'hit') setCarry({ root: model.root, eq: eq0, model: prod0, fam: ph, tab: TAB_OF[ph], rolls: [roll], from: 'map' }); };
   const markLine = useMemo(() => { if (!ph || !rowMarks) return null; const v = Object.values(rowMarks), read = v.filter((s) => s !== 'pending').length;
     return read < v.length ? t('baro.matrix.ph.reading', { ph: t(`baro.eqmap.ph.${ph}`), a: read, b: v.length })
       : t('baro.matrix.ph.line', { ph: t(`baro.eqmap.ph.${ph}`), k: v.filter((s) => s === 'hit').length, n: v.filter((s) => s === 'hit' || s === 'none').length }); }, [ph, rowMarks]);
@@ -175,7 +178,7 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} rowMarks={rowMarks} repMarks={repMarks} maxH={band ? band.maxH : h} selUid={selUid}
             axisMax={band?.axisMax} rowPx={band?.rowPx} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
-            onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
+            onRowHeader={(row, k) => { if (model) { pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); if (!k?.ctrl && !k?.shift) carryRow(m.rows[row].roll_id); } }}
             onCell={(i, k) => { if (model) pick(barAt(m, i), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
             onTip={tip} onDouble={(i) => { if (model) look(barAt(m, i)); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
@@ -184,7 +187,7 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
               const bar = (i: number): TargetRef => barAt(m, i);
               if (at.cell != null && region?.includes(at.cell)) menu({ place: 'region', ref: bar(at.cell), refs: region.map(bar), head: t('baro.matrix.at.region', { n: region.length }) }, x, y);
               else if (at.cell != null) menu({ place: 'cell', ref: bar(at.cell) }, x, y);
-              else if (at.row != null) menu({ place: 'row', ref: rollRef(m.rows[at.row].roll_id) }, x, y);
+              else if (at.row != null) { carryRow(m.rows[at.row].roll_id); menu({ place: 'row', ref: rollRef(m.rows[at.row].roll_id) }, x, y); }
               else if (at.cells) menu({ place: 'col', refs: at.cells.map(bar), head: t('baro.matrix.at.col', { n: at.cells.length }) }, x, y);
               else menu({ place: 'empty', head: t('baro.kind.rollmatrix') }, x, y);
             }} />

@@ -20,6 +20,7 @@ import { PH7, viewOf } from './eqmapOptions';
 import { type CauseMark, useCauseMarks } from './eqview/causeMarks';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
+import { carryCell, clearCarry } from './carry';
 
 /** The phenomena (the columns — the server's order): their short head and their full name. */
 export const PHENOMENA = ['settle', 'radius', 'sway', 'cam_noise', 'jig', 'cam_flip', 'cam_step', 'other'];
@@ -28,13 +29,23 @@ type Answer = { map: GridData; l1: { done: number; total: number; state: string;
 
 const pct = (v: number | undefined) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
 
+/** U-180 §2-2 (검토 S7-93a): the denominator said — the rolls the phenomenon could be seen on out of all (one function: map A ·
+ *  map B · 설비 × 모델 비교). None when every roll could be seen. */
+export function denomLine(c: Cell | undefined): string[] {
+  if (!c || c.seen == null || c.seen >= c.n) return [];
+  return [t('baro.eqmap.tip.denom', { seen: c.seen, n: c.n, un: c.n - c.seen })];
+}
+/** U-180 §2-2: a phenomenon column's head — when a roll can be read for it (the backend eqview/measure.seen · MIN_BARS). */
+const COND_PH = new Set(['settle', 'radius', 'jig', 'sway', 'cam_noise']);
+export const colTipOf = (col: Line): string[] => [t(`baro.eqmap.ph.${col.id}`), ...(COND_PH.has(col.id) ? [t(`baro.eqmap.cond.${col.id}`)] : [])];
+
 /** The tooltip's lines for a cell (§5: value · rolls · seen · Wilson interval). */
 export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
   const head = `${row.label ?? row.id} · ${t(`baro.eqmap.ph.${col.id}`)}`;
   if (!c || c.state === 'none') return [head, t('baro.eqmap.tip.none')];
   if (c.state === 'pending') return [head, t('baro.eqmap.tip.pending', { n: c.n })];
-  if (c.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: c.seen ?? 0, n: c.n })];
-  return [head, t('baro.eqmap.tip.share', { hit: c.hit ?? 0, seen: c.seen ?? 0, v: pct(c.v) }), t('baro.eqmap.tip.ci', { lo: pct(c.lo), hi: pct(c.hi), n: c.n }),
+  if (c.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: c.seen ?? 0, n: c.n }), ...denomLine(c)];
+  return [head, t('baro.eqmap.tip.share', { hit: c.hit ?? 0, seen: c.seen ?? 0, v: pct(c.v) }), ...denomLine(c), t('baro.eqmap.tip.ci', { lo: pct(c.lo), hi: pct(c.hi), n: c.n }),
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
@@ -56,7 +67,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   useEffect(() => { report?.({ line: [whole, own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [whole, own, p]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
   // U-175: the cause ledger's verdict a row (a chip) · its phenomena's cells (a ring) · pressed → the cause window on its rolls
-  const { verdict: verdictCol, rings } = useCauseMarks(ans?.cause, root, pick, open);
+  const { verdict: verdictCol, rings } = useCauseMarks(ans?.cause, root, pick, open, undefined, lead);
   // (걸음 4-3 · 설계 §8: a cell entered → 현상 지도 B of that phenomenon for the same target — one step at a time: A → B → the matrix)
   const enterB = (ph: string) => { if (!PH7.includes(ph) || !open) return; setOpt('colour', ph); setTimeout(() => open('eqmapb'), 0); };
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
@@ -68,13 +79,15 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   const setCellAt = (c: { row: string; col: string } | null) => wv.set('eqmap.cell', c);
   const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
     if (h.kind === 'col') return; // (a phenomenon is not a target)
-    if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
+    if (h.kind === 'cell' && !m.ctrl) { setCellAt({ row: h.row, col: h.col }); carryCell(root, h.row, null, h.col); } // (U-181: the cell's meaning carried)
+    if (h.kind === 'row' && !m.ctrl) clearCarry(); // (a row head: the equipment only)
     setSel((s) => (m.ctrl ? (s.includes(h.row) ? s.filter((x) => x !== h.row) : s.concat(h.row)) : [h.row]));
     if (!m.ctrl) lead?.({ root, kind: 'eq', id: h.row }); // (rc5 #2: the row pressed — the frame's '지금 묶음')
   };
   const onMenu = (at: GridMenu, x: number, y: number) => {
     const rows = at.place === 'cell' && sel.includes(at.rows[0]) ? sel : at.rows; // (a picked row's cell: the picked ones — as the head's menu)
     const refs = rows.map(eqRef);
+    if (at.place === 'cell' && at.cols[0]) carryCell(root, at.rows[0], null, at.cols[0]); else if (at.place === 'row') clearCarry(); // (U-181: its 넘기기 carries the cell's meaning)
     menu({ place: at.place, ref: refs[0] ?? null, refs }, x, y); // (the grid's places — the lines that name them: 거르기 ▸ 이 설비들로 · 빼고 (3-4))
   };
   const hi = useMemo(() => {
@@ -87,7 +100,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
+        {data && <EqGrid data={data} view={view} colGlyph={(c) => (c !== 'other' && PHENOMENA.includes(c) ? { set: 'ph', k: c } : null)} /* (U-186 ① #1) */ colTip={colTipOf} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
           verdict={verdictCol} rings={rings}
           onDouble={(h) => { if (h.kind === 'cell') enterB(h.col); else if (h.kind === 'row') look(eqRef(h.row)); }} onEnter={(h) => { if (h.kind === 'cell') enterB(h.col); }} />}
       </div>

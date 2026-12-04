@@ -105,6 +105,11 @@ registerTerms({
   'baro.opt.fprun.shown': '보이는 줄',
   'baro.opt.fprun.comps': '층 성분 줄',
   'baro.opt.fprun.two': '2열',
+  'baro.card.flip.fp': '롤 {n}개 ▸ FP 연속 차트', 'baro.card.flip.fpSay': '롤 {n}개를 고르고 FP 연속 차트를 엶 · {cam} {ax} — 다른 셋의 가운데 값 · 뒤집어 보기 켬',
+  // (U-183 B: one camera shown — the other three's median · the flipped line, shown only)
+  'baro.opt.fprun.others': '다른 셋의 가운데 값', 'baro.opt.fprun.flip': '뒤집어 보기', 'baro.opt.fprun.flip.off': '끔', 'baro.opt.fprun.flip.x': 'X 축', 'baro.opt.fprun.flip.y': 'Y 축',
+  'baro.fprun.guide.oneCam': '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)', 'baro.fprun.guide.none': '{cam} {ax}: 다른 셋과의 관계 — (값 부족)',
+  'baro.fprun.guide.rel': '{cam} {ax}: 다른 셋과의 관계 {r}', 'baro.fprun.guide.relFlip': '{cam} {ax}: 다른 셋과의 관계 {r} → {r2}', 'baro.fprun.guide.only': '보이기만 — 자료와 판정은 그대로', 'baro.fprun.guide.lg.this': '이 카메라', 'baro.fprun.guide.lg.med': '다른 셋의 가운데', 'baro.fprun.guide.lg.flip': '뒤집어 봄(옅게)',
   'baro.opt.fprun.tool': '도구',
   'baro.opt.fprun.tool.select': '선택',
   'baro.opt.fprun.tool.pan': '이동',
@@ -617,6 +622,11 @@ registerTerms({
   'baro.eqmap.tip.pending': '아직 읽는 중 — 롤 {n}개 가운데 덜 읽은 것이 있음',
   'baro.eqmap.tip.short': '표본 모자람 — 볼 수 있던 롤 {seen}개(3개부터 색) · 롤 {n}개',
   'baro.eqmap.tip.share': '나온 롤 {hit} / 볼 수 있던 롤 {seen} = {v}',
+  // (U-180 §2-2 · 검토 S7-93a: the denominator — the rolls it could be seen on · a column head: when a roll can be read for it)
+  'baro.eqmap.tip.denom': '볼 수 있었던 롤 {seen} / 전체 {n} — 볼 수 없었음 {un}(bar 가 모자람 · 층 자료 없음)',
+  'baro.eqmap.cond.settle': '볼 수 있는 롤: bar 6 개 이상', 'baro.eqmap.cond.radius': '볼 수 있는 롤: bar 8 개 이상',
+  'baro.eqmap.cond.jig': '볼 수 있는 롤: bar 12 개 이상', 'baro.eqmap.cond.sway': '볼 수 있는 롤: 층 자료가 사행 창의 bar 수만큼 있음',
+  'baro.eqmap.cond.cam_noise': '볼 수 있는 롤: 카메라 잡음 비를 셀 수 있음',
   'baro.eqmap.tip.ci': '95 % 구간 {lo} ~ {hi} · 롤 {n}개',
   'baro.eqmap.tip.trend': '볼 수 있던 롤이 3 ~ 4개 — 경향만(옅게)',
   'baro.eqmap.line.l1': '계산 {a} / {b}',
@@ -1244,12 +1254,42 @@ registerTerms({
   'baro.rolltarget.first': '묶음 {n} — 첫 묶음 {g} 의 요약',
   'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
   'baro.opt.causean.rolls': '창에서 고른 롤',
+  // (U-180 · 검토 S7-93a §2-1: under '찾은 것' — what the map shows on some rolls but not raised here)
+  // (U-181 §2-1: a map cell's meaning carried into the window — where from · what · how many rolls · the way back)
+  // (U-184: the language switch · the field's word file — 보기)
+  'baro.g.lang': '언어', 'baro.c.lang.ko': '한국어', 'baro.c.lang.en': 'English', 'baro.c.lang.zh': '中文', 'baro.c1.lang.pick': '화면의 말을 바꿈 — 이번 판은 현장 카드의 낱말만 셋, 나머지는 한국어 · 페이지를 다시 엶',
+  'baro.c.lang.reload': '낱말 다시 읽기', 'baro.c1.lang.reload': '설정 폴더의 terms.json 을 다시 읽음 — 페이지를 다시 엶',
+  'baro.c.lang.export': '낱말 표 내보내기', 'baro.c1.lang.export': '현장 카드의 낱말(한국어 · English · 中文)을 terms.json 꼴로 — 고쳐서 설정 폴더에 두고 [낱말 다시 읽기]',
+  'baro.lang.exported': '낱말 표를 내보냄 — 지금 낱말 파일에서 {n} 줄 적용 · {m} 줄 무시',
+  // (U-183 D · U-184: the field cards' words — the first ones in three languages; ko here, en · zh-CN with the language switch)
+  'baro.card.flip.title': '{eq} · {cam} · {axis} 방향 반대', 'baro.card.check': '확인 필요', 'baro.card.top': '위에서 본 bar',
+  'baro.card.axis.X': 'X(MD)', 'baro.card.axis.Y': 'Y(CD)',
+  'baro.card.flip.legend': '실선 = 실제 움직임 · 점선 = 다른 셋이 말하는 방향 · 풀빛 = 함께 · 붉은빛 = 반대',
+  'baro.card.period.all': '모든 롤에서 반대 (롤 {n}개)', 'baro.card.period.split': '{a} ~ {b} 반대 · {c} 부터 정상', 'baro.card.period.back': '{a} ~ {b} 정상 · {c} 부터 반대',
+  'baro.card.period.mixed': '롤마다 섞임 — 위의 롤의 띠를 보세요',
+  'baro.card.shake.title': '{eq} · {cam} 흔들림 큼', 'baro.card.shake.this': '{cam}(이 카메라)', 'baro.card.shake.others': '같은 설비의 다른 셋',
+  'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)', 'baro.card.shake.rankUsual': '평소(롤들의 가운데)는 전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)',
+  'baro.card.shake.titleSome': '{eq} · {cam} 롤 {k} / {n} 에서 흔들림 큼', 'baro.card.shake.rolls': '롤마다(때의 차례) — 막대 = 이 카메라 · 붉은빛 = 판정이 본 롤 · 선 = 다른 셋의 가운데', 'baro.card.shake.rollsAria': '롤마다의 흔들림',
+  // (U-183 A: the camera tab's roll band · the pooled value's warning · the split by time)
+  'baro.cam.band.title': '롤마다의 관계 — 칸 = 롤(때의 차례) · 풀빛 = 함께 · 붉은빛 = 반대(이 카메라만) · 보랏빛 점 = 여럿이 엇갈림(카메라 반대 아님) · 빗금 = 읽을 수 없음',
+  'baro.cam.band.multi': '이 축에서 카메라 {k} 대가 서로 반대로 움직임 — bar 의 간격 · 회전 같은 모양일 수 있음', 'baro.cam.split.many': '{ax}: {d} 부터 카메라 {n} 대의 관계가 달라짐', 'baro.cam.band.aria': '롤마다의 카메라 관계',
+  'baro.cam.band.none': '값 없음', 'baro.cam.band.rel': '관계 {v}', 'baro.cam.band.unread': '움직임이 이 카메라의 층별 흔들림보다 작아 읽을 수 없음',
+  'baro.cam.split': '{name}: {d} 부터 달라짐', 'baro.cam.split.before': '앞의 롤만', 'baro.cam.split.after': '뒤의 롤만',
+  'baro.cause.carried': '{from}: {ph} · 롤 {n}개', 'baro.cause.carried.map': '지도에서 넘어옴', 'baro.cause.carried.verdict': '판정 칩에서 넘어옴', 'baro.cause.carried.back': '대상대로',
+  'baro.cause.notRaised.line': '올리지 않은 것: {ph} — 롤 {k} / {n}',
+  'baro.cause.notRaised.go': '그 롤만으로 보기',
+  'baro.cause.oneRoll': '롤 1개 — 그 롤의 모양만 봄 · 설비인지 롤인지는 같은 설비의 롤 3개부터', // (검토 S7-95 §2)
+  'baro.cause.oneRollRest': '그 롤의 모양만 봄 · 설비인지 롤인지는 같은 설비의 롤 3개부터', // (the carried line says '롤 1개' already)
+  'baro.cause.notRaised.tip': '현상 지도는 롤 하나씩 · 원인 분석은 고른 롤을 함께 봄 — 고른 롤의 절반 이상에서 나와야 올림',
   'baro.opt.causean.expandSmall': '변동이 작아도 펼쳐 보기',
   'baro.eqmap.verdict.title': '원인 분석의 판정', 'baro.eqmap.verdict.tipHead': '원인 분석(가장 최근) — {v}', 'baro.eqmap.verdict.tipRolls': '쓴 롤 {n}개 · {at}',
   'baro.eqmap.verdict.side.equip': '■ 설비 쪽', 'baro.eqmap.verdict.side.camera': '● 카메라 쪽', 'baro.eqmap.verdict.side.roll': '◆ 롤 쪽', 'baro.eqmap.verdict.side.other': '▲ 그 밖', 'baro.eqmap.verdict.side.none': '○ 쪽을 가르지 못함',
   'baro.eqmap.verdict.cond.ex': '조건: 뺀 bar 있음', 'baro.eqmap.verdict.cond.all': '조건: 모든 bar', 'baro.eqmap.verdict.tipNot': '함께 나온다 ≠ 때문이다 — 고리는 그 판정의 현상 열',
   'baro.eqmap.verdict.tipPress': '누르면 그 롤로 원인 분석 창',
   'baro.b3.map.drag': '회전', 'baro.b3.map.wheel': '확대 · 축소', 'baro.b3.map.pan': '이동', 'baro.b3.map.turn': '층 축으로 90° 돌림',
+  'baro.cmd.fprun.range': '값 범위 입력…', 'baro.cmd.fprun.rangeOne': '줄의 값 축 범위를 직접 씀(가리킨 줄 — 없으면 첫 줄) · [값 맞춤] 으로 돌아옴', // (U-176 ⑤)
+  'baro.c.win.resetOpts': '옵션을 처음 값으로', 'baro.c1.win.resetOpts': '이 창의 옵션(보이는 것)을 처음 값으로 — 고름 · 묶음 · 자리는 그대로', 'baro.win.resetOpts.done': '옵션 {n} 개를 처음 값으로', // (U-176 ⑤: rc8's 처음 상태로)
+  'baro.chain.map.dir': '가로 = bar 차례 — 왼쪽이 먼저 쌓은 bar 1 · 오른쪽이 나중에 쌓은 bar', 'baro.rt.map.drag': 'bar 범위를 고름(구간 — 다른 창이 따라감)', // (U-176 ⑤: rc8's hints)
   'baro.dt.map.pair': '지금 고른 bar 와 두 bar 비교', 'baro.heat.map.layers': '층 확대(그림 위에서는 bar 확대)',
   'baro.b3.trueScale': '실제 비율에서는 편차가 보이지 않음', 'baro.b3.size': '한 변 = {mm} mm', 'baro.b3.sizeTip': 'config/equipment_sizes.yaml — ppm·µrad·면적 비율은 참고값',
   'baro.b3.noSize': '규격 미지정 — µm 만 표시', 'baro.b3.noSizeTip': '설비 규격(220·330·440 mm)이 지정되지 않음 — 모든 지수는 µm 로 정확하고, 지정하면 ppm·µrad 참고값이 함께 보임',
@@ -1449,3 +1489,6 @@ registerTerms({
   'baro.barmenu.pass': '넘기기',
   'baro.barmenu.own': '이 창의 표시',
 }, 'baro');
+
+import './termsLang'; // (U-184: the cards' words in English · Chinese)
+import './glyphs/glyphTerms'; // (U-186 ①: the picture letters' words in three languages)

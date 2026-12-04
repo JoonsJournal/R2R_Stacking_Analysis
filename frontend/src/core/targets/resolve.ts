@@ -61,7 +61,8 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
   };
   const wholeUnits = new Set<string>(); // units asked whole by some member (a mark from another member does not narrow them)
   for (const m of found) {
-    if (!accepts(tree, t, m.kind)) { const f = opt.fill?.(m, t.unit); if (f && f.kind === t.unit) { add(f, m, null); wholeUnits.add(keyOf(f)); } else left.unfit.push(m); continue; }
+    // (검토 S7-97a 동기화 나 · 대조표 X2: the set's current one is a unit inside this member — drawn as itself, not the app's fill)
+    if (!accepts(tree, t, m.kind)) { const c0 = set.cur && set.cur.kind === t.unit ? ancestorOf(tree, set.cur, m.kind) : null; const f = c0 && keyOf(c0) === keyOf(m) ? set.cur : opt.fill?.(m, t.unit); if (f && f.kind === t.unit) { add(f, m, null); wholeUnits.add(keyOf(f)); } else left.unfit.push(m); continue; }
     if (m.kind === t.unit) {
       const inside = tree.inFence(m, fence);
       if (inside === undefined) return base({ k: 'loading' });

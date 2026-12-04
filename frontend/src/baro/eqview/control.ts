@@ -39,19 +39,23 @@ export function beforeAfterWords(b: BeforeAfter, num: (v: number) => string): { 
 export const EQVIEW_CHANGES: Analysis = { url: (q) => { const u = new URLSearchParams({ metric: String(q.cond?.metric ?? 'le_c') }); if (Array.isArray(q.cond?.eqs)) u.set('eqs', (q.cond!.eqs as string[]).join(',')); return `/eqview/changes?${u}`; } };
 
 /** The chart's scales: x by time over the rolls (a small margin), y over the points · limits · EWMA (never a zero span). */
-export function scales(c: Control, w: number, h: number, pad = { l: 48, r: 12, t: 10, b: 26 }) {
+export function scales(c: Control, w: number, h: number, pad = { l: 48, r: 12, t: 10, b: 26 }, view: { t?: [number, number] | null; v?: [number, number] | null; fit?: boolean } = {}) {
   const ts = c.points.map((p) => Date.parse(p.t0));
   let lo = Infinity, hi = -Infinity, tmin = Infinity, tmax = -Infinity;
   for (const t of ts) { if (t < tmin) tmin = t; if (t > tmax) tmax = t; }
-  const vals = [...c.points.map((p) => p.v), c.ucl, c.lcl, c.centre, ...(c.ewma ?? [])].filter((v): v is number => v != null && Number.isFinite(v));
+  const span = Math.max(1, tmax - tmin), tm = span * 0.03;
+  const full: [number, number] = [tmin - tm, tmax + tm];
+  // (U-185: a time window (zoomed) · [값 맞춤] — the values inside it with the limits · a value window given — as it is)
+  const win = view.t ?? full, inWin = (i: number) => !view.t || !view.fit || (ts[i] >= win[0] && ts[i] <= win[1]);
+  const vals = [...c.points.filter((_, i) => inWin(i)).map((p) => p.v), c.ucl, c.lcl, c.centre, ...(c.ewma ?? []).filter((_, i) => inWin(i))].filter((v): v is number => v != null && Number.isFinite(v));
   for (const v of vals) { if (v < lo) lo = v; if (v > hi) hi = v; }
   if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
   if (hi - lo < 1e-9) { lo -= 0.5; hi += 0.5; }
   const m = (hi - lo) * 0.06; lo -= m; hi += m;
-  const span = Math.max(1, tmax - tmin), tm = span * 0.03;
-  const x = (t: number) => pad.l + ((t - (tmin - tm)) / (span + 2 * tm)) * (w - pad.l - pad.r);
+  if (view.v) [lo, hi] = view.v;
+  const x = (t: number) => pad.l + ((t - win[0]) / Math.max(1, win[1] - win[0])) * (w - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
-  return { x, y, lo, hi, tmin, tmax, pad };
+  return { x, y, lo, hi, tmin: view.t ? win[0] : tmin, tmax: view.t ? win[1] : tmax, pad, full, win };
 }
 
 /** S7-75 §2: which limits a control chart draws — each model's own ('split'), or the equipment's; '모델마다' asked while every

@@ -21,6 +21,7 @@ import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { baroTree } from './treeRef';
 import { INDEX_GROUP, inGroup } from './barindexOptions';
+import { Glyph } from './glyphs/Glyph';
 
 type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z_mad: number | null; pct: number | null;
   p50?: number | null; p90?: number | null; p95?: number | null; pct_abs?: boolean; out?: boolean }; // (U-140: the data set's percentiles · off = |z| ≥ k)
@@ -105,6 +106,12 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
           </table>);
       })()}
       {d && !d.clean && <div className="t-label" data-testid="barindex-unclean" data-why={d.why ?? ''} style={{ color: 'var(--status-warn)', marginBottom: 6 }}>{t(`baro.bi.unclean.${d.why}`)}</div>}
+      {d && (() => { // (U-186 ① #4: the indices as 3D picture letters — level and gauge from the percentile · the largest two (three when the third is 80 or more) dark)
+        const gl = glyphRow(d.indices), strong = gl.length > 2 && (gl[2].pct ?? 0) >= 80 ? 3 : 2;
+        return gl.length ? <div data-testid="barindex-glyphs" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '2px 0 6px' }}>
+          {gl.map((x, i) => <span key={x.k} data-k={x.k} data-pct={x.pct ?? ''} data-strong={i < strong ? 1 : 0} style={{ opacity: i < strong ? 1 : 0.3, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+            <Glyph set="solid" k={x.k} size={40} pct={x.pct} sign={x.sign} tone={x.out ? 'hit' : 'plain'} /><span className="t-label">{t(`baro.glyph.solid.${x.k}`)}</span></span>)}
+        </div> : null; })()}
       {d && ( /* (U-140 ②: the bar's largest one or two kinds against its usual — or '평소 범위') */
         <div className="t-body" data-testid="barindex-labels" data-n={d.labels?.length ?? 0} style={{ margin: '4px 0 6px', fontWeight: 600 }}>
           {cards && detail ? t('baro.bi.cardLine', { rule: `${shapeName(detail.shape_label, detail.shape_kinds)}${detail.bsi != null ? ` (BSI ${detail.bsi.toFixed(2)})` : ''}`, u: u140Line(d) }) : u140Line(d)}{/* (검토 S7-58 §2-1: the two judgements named, one line — the rule's label · against the usual) */}
@@ -138,6 +145,17 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
       {many && <CellSay cell={rAll.cell} start={rAll.start} leave={rAll.leave} />}
     </div>
   );
+}
+
+/** U-186 ① (걸음 0 §4 #4): an index key → its 3D picture letter (set D — the code's keys by their stem) · the sign of a profile
+ *  (waist − · barrel +) · several of one letter: the highest percentile. */
+const SOLID_OF: [RegExp, string][] = [[/^tilt/, 'tilt'], [/^bow/, 'bow'], [/^twist/, 'twist'], [/^scale_drift/, 'scale_drift'], [/^scale_profile/, 'scale_profile'],
+  [/^zigzag/, 'zigzag'], [/^shear/, 'shear_drift'], [/^anisotropy/, 'anisotropy'], [/^period/, 'periodic'], [/^step/, 'step'], [/^kink/, 'kink'], [/^overlap/, 'overlap']];
+export function glyphRow(ix: { key: string; value: number; pct: number | null; out?: boolean }[]): { k: string; pct: number | null; sign: 1 | -1; out: boolean }[] {
+  const by = new Map<string, { k: string; pct: number | null; sign: 1 | -1; out: boolean }>();
+  for (const x of ix) { const k = SOLID_OF.find(([re]) => re.test(x.key))?.[1]; if (!k) continue;
+    const was = by.get(k); if (!was || (x.pct ?? -1) > (was.pct ?? -1)) by.set(k, { k, pct: x.pct, sign: x.value < 0 ? -1 : 1, out: !!x.out }); }
+  return [...by.values()].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
 }
 
 /** (U-140's indices → the rc8 card that shows them — S7-58 §2-1) */

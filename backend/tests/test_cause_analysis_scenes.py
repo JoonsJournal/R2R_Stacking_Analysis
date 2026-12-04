@@ -7,6 +7,7 @@ import sys
 import warnings
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -153,3 +154,26 @@ def test_one_roll_a_scattered_camera_is_no_flip():
     flip_se × its standard error under the limit."""
     a = run("X19", n_rolls=1)
     assert all(f["key"] != "cam_flip" for f in a["families"])
+
+
+def test_camera_bands_are_the_rolls_own_numbers_handed_out():
+    """U-183 A (검토 S7-94a): the camera answer carries, per roll in time order, the same relation · readable · own jitter ratio
+    the judgement reads (_rel_roll · _noise_ratio) — handed out, nothing judged anew: X16 — FP3 X opposite in every roll's band;
+    X17 — only roll 2's FP3 X opposite (the rolls differ — the table's warning reads the band)."""
+    from app.causeanalysis.analyze import _noise_ratio, _rel_roll
+    warnings.simplefilter("ignore")
+    a = run("X16")
+    b = a["camera"]["bands"]
+    assert len(b) == 3 and [x["t0"] for x in b] == sorted(x["t0"] for x in b)
+    assert all(x["rel"][2][0] < 0 and x["ok"][2][0] for x in b)  # (FP3 X — every roll)
+    rolls = sy.scene_rolls("X16", size=10, seed=0)
+    for x in b:
+        f = next(r for r in rolls if r["roll"] == x["roll"])
+        rel, ok, _se = _rel_roll(f, S, C)
+        assert x["rel"] == [[None if not np.isfinite(v) else round(float(v), 2) for v in row] for row in rel] and x["ok"] == ok.tolist()
+        nz = _noise_ratio([{"feat": f}])
+        assert x["noise"] == [round(float(v), 2) for v in nz]
+    c = run("X17")["camera"]["bands"]  # (only roll 2 opposite — the rolls differ: the band shows it, the table's warning reads it)
+    r2id = sy.scene_rolls("X17", size=10, seed=0)[1]["roll"]
+    assert next(x for x in c if x["roll"] == r2id)["rel"][2][0] < 0
+    assert all(x["rel"] is None or x["rel"][2][0] is None or x["rel"][2][0] >= 0 for x in c if x["roll"] != r2id)

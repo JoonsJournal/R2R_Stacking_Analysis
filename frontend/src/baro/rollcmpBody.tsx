@@ -15,11 +15,24 @@ import { fmt, rollLabel } from '../lib/format';
 import { periodOf } from './period';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { GROUP_MAX, groupsOf } from './groupColor';
+import { FPRUN_OPTIONS } from './fprunOptions';
+import { lastPointer, useChartNav } from '../lib/useChartNav';
+import type { Tool } from '../lib/interaction';
+import type { CommandDef } from '../core/commands/types';
+import { kindTab } from '../core/windows/optionCommands';
+import { useWindowHandlers } from '../core/app/handlers';
 
 export const ROLLS_PER_GROUP = 5; // (rc8's 행 머리글 rule — 검토 S7-81 Q1)
 export const ROLLCMP_OPTIONS: OptionDef[] = [...CARDS_OPTIONS,
   { key: 'xby', term: 'baro.opt.rollcmp.xby', scope: 'window', type: 'pick', toolsOne: true, initial: 'xpos', calc: false, onTarget: 'keep', place: { tools: 30, menu: true },
-    values: [{ id: 'xpos', term: 'baro.opt.rollcmp.xby.xpos' }, { id: 'xpct', term: 'baro.opt.rollcmp.xby.xpct' }] }];
+    values: [{ id: 'xpos', term: 'baro.opt.rollcmp.xby.xpos' }, { id: 'xpct', term: 'baro.opt.rollcmp.xby.xpct' }] },
+  // (U-185 · 검토 S7-95a §2-1: the FP continuous chart's controls — its options exactly · one chart, so no [같은 눈금])
+  ...['tool', 'autoFit', 'grid', 'gridStep'].map((k) => FPRUN_OPTIONS.find((o) => o.key === k)!)];
+/** U-185: 전체 보기 · 값 맞춤 (the FP continuous chart's words · the window's handlers). */
+export const ROLLCMP_COMMANDS: CommandDef[] = [
+  { id: 'rollcmp.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('rollcmp'), group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
+  { id: 'rollcmp.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('rollcmp'), group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
+];
 
 type Group = ReturnType<typeof groupsOf<BodyProps['resolved']['units'][number]>>[number];
 type Series = { group: Group; roll: string; shade: number; pts: { x: number; y: number }[] };
@@ -56,7 +69,7 @@ function GroupAsk({ win, g, q, onData }: { win: string; g: Group; q: Question | 
   return null;
 }
 
-export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead, menu }: BodyProps) {
+export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead, menu, setOpt }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
   const all = useMemo(() => groupsOf(resolved.units), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,13 +100,34 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
   useEffect(() => { const el = cell.current; if (!el) return; const ro = new ResizeObserver(() => setSize((o) => { const w = Math.max(320, Math.floor(el.clientWidth)), h = Math.max(200, Math.floor(el.clientHeight)); return o.w === w && o.h === h ? o : { w, h }; })); ro.observe(el); return () => ro.disconnect(); }, []);
   const L = 52, R = 12, T = 10, B = 26, W = size.w, H = size.h;
   const xs = series.flatMap((s) => s.pts.map((p) => p.x)), ys = series.flatMap((s) => s.pts.map((p) => p.y));
-  const x0 = 0, x1 = xs.length ? xs.reduce((a, b) => Math.max(a, b)) : 1, y0 = ys.length ? ys.reduce((a, b) => Math.min(a, b)) : 0, y1 = ys.length ? ys.reduce((a, b) => Math.max(a, b)) : 1; // (K-1: no spread)
+  // (U-185: the X window (the window's view — kept) · [값 맞춤] = the values inside it · a value zoom its own — K-1: no spread)
+  const full: [number, number] = [0, xs.length ? xs.reduce((a, b) => Math.max(a, b)) : 1];
+  const xr = (view.get('rollcmp.x') as [number, number] | null | undefined) ?? null, ym = (view.get('rollcmp.y') as [number, number] | null | undefined) ?? null;
+  const [x0, x1] = xr ?? full;
+  const fitYs = opt.autoFit !== false && xr ? series.flatMap((s) => s.pts.filter((p) => p.x >= x0 && p.x <= x1).map((p) => p.y)) : ys;
+  const [y0, y1] = ym ?? (fitYs.length ? [fitYs.reduce((a, b) => Math.min(a, b)), fitYs.reduce((a, b) => Math.max(a, b))] : [0, 1]);
   const X = (x: number) => L + ((x - x0) / Math.max(1e-9, x1 - x0)) * (W - L - R), Y = (y: number) => T + (1 - (y - y0) / Math.max(1e-9, y1 - y0)) * (H - T - B);
   const nameOf = (s: Series) => `${s.group.eq} · ${s.group.product}`;
   const nearest = (px: number, py: number) => { let best: { s: Series; p: { x: number; y: number }; d: number } | null = null;
     for (const s of series) for (const p of s.pts) { const d = Math.hypot(X(p.x) - px, Y(p.y) - py); if (!best || d < best.d) best = { s, p, d }; } return best && best.d < 24 ? best : null; };
   const posWord = (s: Series, x: number) => (pct ? `${fmt(x, 0)} %` : (mats[s.group.key] ? axisLabel(mats[s.group.key]!, colMode === 'bar' ? Math.floor(x) : x) : fmt(x, 1)));
   const ticks = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  const step = Number(opt.gridStep ?? 0), yt = step > 0 && (y1 - y0) / step <= 60 ? (() => { const o: number[] = []; for (let v = Math.ceil(y0 / step) * step; v <= y1 + 1e-9; v += step) o.push(v); return o; })() : ticks(y0, y1, 4);
+  const navBox = useRef<HTMLDivElement | null>(null), rect = () => navBox.current?.getBoundingClientRect() ?? null;
+  const pick = (px: number, py: number) => { const n = nearest(px, py); if (!n) return; const id = `${n.s.group.key}|${n.s.roll}`, off = picked === id; view.set('rollcmp.picked', off ? null : id);
+    lead?.(off ? null : { root: n.s.group.units[0].ref.root, kind: 'roll', id }); };
+  const { ref: navRef, drag } = useChartNav({ axis: 'x', full, range: xr, setRange: (r) => view.set('rollcmp.x', r), minSpan: Math.max(1e-6, (full[1] - full[0]) / 500),
+    tool: (opt.tool as Tool) ?? 'select', setTool: (x) => setOpt('tool', x), name: 'rollcmp',
+    unitAt: (cx) => { const r = rect(); return r ? x0 + ((cx - r.left - L) / Math.max(1, W - L - R)) * (x1 - x0) : x0; },
+    valueZone: (_t, cx) => { const r = rect(); return !!r && cx - r.left < L; },
+    valueAt: (_cx, cy) => { const r = rect(); return r ? y0 + (1 - (cy - r.top - T) / Math.max(1, H - T - B)) * (y1 - y0) : (y0 + y1) / 2; },
+    onValueZoom: (f, at) => { const c = at ?? (y0 + y1) / 2, k = Math.max(0.05, Math.min(20, f)); view.set('rollcmp.y', [c - (c - y0) * k, c + (y1 - c) * k]); },
+    onValuePan: (dPx) => { if (!dPx) return; const du = (dPx / Math.max(1, H - T - B)) * (y1 - y0); view.set('rollcmp.y', [y0 + du, y1 + du]); },
+    onHomeAll: () => { view.set('rollcmp.x', null); view.set('rollcmp.y', null); },
+    onPoint: () => { const r = rect(), pt = lastPointer; if (r && pt) pick(pt.x - r.left, pt.y - r.top); }, // (the drag takes the pointer — the click is the chart's)
+    onContext: (_u, cx, cy) => { const r = rect(); if (!r || !groups.length) return false; const n = nearest(cx - r.left, cy - r.top), g = n?.s.group ?? groups[0];
+      menu(n ? { root: g.units[0].ref.root, kind: 'roll', id: `${g.key}|${n.s.roll}` } : { root: g.units[0].ref.root, kind: 'product', id: g.key }, cx, cy); return true; } });
+  useWindowHandlers(win, { 'rollcmp.full': () => { view.set('rollcmp.x', null); view.set('rollcmp.y', null); }, 'rollcmp.valueFit': () => { view.set('rollcmp.y', null); } });
   return (
     <div ref={box} className="t-label" data-testid="rollcmp-body" data-groups={groups.length} data-series={series.length} data-xby={pct ? 'xpct' : 'xpos'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: 8, display: 'flex', flexDirection: 'column' }}>
       {groups.map((g) => <GroupAsk key={g.key} win={win} g={g} q={qOf(g)} onData={onData} />)}
@@ -106,26 +140,26 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
       <div ref={cell} data-testid="rollcmp-cell" style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto' }}>
       {cat ? <div className="muted" data-testid="rollcmp-cat">{t('baro.rollcmp.categorical')}</div>
         : !series.length ? <div className="muted" data-testid="rollcmp-none">{noRolls ? t('baro.cards.cmpEmpty') : t('baro.rollcmp.loading')}</div>
-        : <svg width={W} height={H} role="img" aria-label={t('baro.kind.rollcmp')} data-testid="rollcmp-svg" style={{ display: 'block' }}
+        : <div ref={(el) => { navBox.current = el; navRef(el); }} data-zoom-guard data-testid="rollcmp-nav" data-x={xr ? xr.map((v) => v.toFixed(2)).join('~') : ''} data-y={`${y0.toFixed(3)}~${y1.toFixed(3)}`} style={{ width: W, height: H, touchAction: 'none' }}>
+          <svg width={W} height={H} role="img" aria-label={t('baro.kind.rollcmp')} data-testid="rollcmp-svg" style={{ display: 'block' }}
             onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), px = e.clientX - r.left; // (rc8's tooltip — 위치 · each line's value there)
               if (px < L || px > W - R) { tip(null, 0, 0); return; }
               const xv = x0 + ((px - L) / Math.max(1e-9, W - L - R)) * (x1 - x0), first = series[0];
               const lines = series.map((sr) => { let best = sr.pts[0]; for (const q of sr.pts) if (Math.abs(q.x - xv) < Math.abs(best.x - xv)) best = q;
                 return `${groups.length > 1 ? `${nameOf(sr)} ` : ''}${rollLabel(sr.roll, mats[sr.group.key]?.rows.map((x) => x.roll_id) ?? [])}: ${fmt(best.y, 2)}`; });
               tip([t('baro.cards.pos', { x: posWord(first, xv) }), ...lines], e.clientX, e.clientY); }}
-            onMouseLeave={() => tip(null, 0, 0)}
-            onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), n = nearest(e.clientX - r.left, e.clientY - r.top), g = n?.s.group ?? groups[0];
-              menu(n ? { root: g.units[0].ref.root, kind: 'roll', id: `${g.key}|${n.s.roll}` } : { root: g.units[0].ref.root, kind: 'product', id: g.key }, e.clientX, e.clientY); }}
-            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), n = nearest(e.clientX - r.left, e.clientY - r.top); if (!n) return;
-              const id = `${n.s.group.key}|${n.s.roll}`, off = picked === id; view.set('rollcmp.picked', off ? null : id);
-              lead?.(off ? null : { root: n.s.group.units[0].ref.root, kind: 'roll', id }); }}>
-            {ticks(y0, y1, 4).map((v) => <g key={`y${v}`}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke={col('stroke-1')} />
+            onMouseLeave={() => tip(null, 0, 0)}>
+            <defs><clipPath id={`rc-clip-${win}`}><rect x={L} y={T} width={Math.max(0, W - L - R)} height={Math.max(0, H - T - B)} /></clipPath></defs>
+            {yt.map((v) => <g key={`y${v}`}>{opt.grid !== false && <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke={col('stroke-1')} />}
               <text x={L - 4} y={Y(v)} textAnchor="end" dominantBaseline="middle" fontSize={12} fill={col('text-3')}>{fmt(v, 1)}</text></g>)}
             {ticks(x0, x1, 5).map((v) => <text key={`x${v}`} x={X(v)} y={H - 8} textAnchor="middle" fontSize={12} fill={col('text-3')}>{pct ? `${fmt(v, 0)}%` : fmt(v, 0)}</text>)}
+            <g clipPath={`url(#rc-clip-${win})`}>
             {series.map((s) => { const id = `${s.group.key}|${s.roll}`; return (
               <polyline key={id} data-testid="rollcmp-line" data-group={s.group.key} data-roll={s.roll} data-picked={picked === id ? 1 : 0} points={s.pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(' ')}
                 fill="none" stroke={col(s.group.color)} strokeOpacity={s.shade} strokeWidth={picked === id ? 3 : 1.6} />); })}
-          </svg>}
+            {drag && <rect data-testid="rollcmp-drag" x={Math.min(X(drag.a), X(drag.b))} y={T} width={Math.abs(X(drag.b) - X(drag.a))} height={Math.max(0, H - T - B)} fill={col('chart-select-wash-2')} opacity={0.35} />}
+            </g>
+          </svg></div>}
       </div>
     </div>
   );

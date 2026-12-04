@@ -17,6 +17,8 @@ const dropped = (c: CmdCtx) => !!(c.hit && (pick(c)?.drop ?? []).includes(c.hit.
 export const FPRUN_COMMANDS: CommandDef[] = [
   { id: 'fprun.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
+  // (U-176 ⑤: rc8's '범위 입력' — the value axis of a row typed in · the row under the pointer, else the first)
+  { id: 'fprun.range', term: 'baro.cmd.fprun.range', one: 'baro.cmd.fprun.rangeOne', scope: 'window', needs: 'view', place: { menu: 'other', search: true } },
   { id: 'fprun.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
   { id: 'fprun.options', term: 'baro.cmd.fprun.options', one: 'baro.cmd.fprun.optionsOne', icon: 'sbr', scope: 'window', needs: 'model',

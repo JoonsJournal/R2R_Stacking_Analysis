@@ -57,3 +57,21 @@ def test_roll_marks_agree_with_the_map_and_the_card():
                 assert (x["state"] == "hit") == y["hit"] and (x["state"] in ("hit", "none")) == y["seen"] and (x["state"] != "pending") == y["read"]
     with pytest.raises(ValueError):
         api.roll_marks(rolls, rows, "other", None, None, None, None)
+
+
+def test_roll_states_are_the_marks_for_every_phenomenon():
+    """U-180 (검토 S7-93a §2-1): the cause window's rolls — every phenomenon's state per roll = roll_marks' state (the same rule ·
+    read by name) · only the rolls asked · a changed roll 'pending' · a roll not of the equipment said missing."""
+    from app.eqview.measure import FAMILIES
+    rolls, rows = tables()
+    eq = sorted(rolls["eq"].unique())[0]
+    mine = list(rolls[rolls["eq"] == eq]["roll"])[:3]
+    s = api.roll_states(rolls, rows, eq, mine + ["NOPE"])
+    assert set(s["rolls"]) == set(mine) and s["missing"] == ["NOPE"] and s["phenomena"] == list(FAMILIES)
+    for ph in FAMILIES:
+        marks = {x["roll"]: x["state"] for x in api.roll_marks(rolls, rows, ph, [eq], None, None, None)["rolls"]}
+        for r in mine:
+            assert s["rolls"][r][ph] == marks[r], (ph, r)
+    stale = rows.copy()
+    stale.loc[stale["roll"] == mine[0], "row_fp"] = "old"
+    assert set(api.roll_states(rolls, stale, eq, mine)["rolls"][mine[0]].values()) == {"pending"}

@@ -1701,6 +1701,33 @@ def eqview_rollmarks(ph: str, eqs: str = "", models: str = "", frm: str | None =
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/eqview/rollstates")
+def eqview_rollstates(eq: str, rolls: str = ""):
+    """U-180 (검토 S7-93a §2-1): the cause window's rolls — every phenomenon's L1 state per roll (read by name · not reckoned)."""
+    from .eqview import api, job, phenom
+    rl = [v for v in rolls.split(",") if v]
+    st, p = job.stamp(), job.ds_path()
+    return store.memo(("eqview.rollstates", eq, tuple(rl), st, job.moved(), store.key),
+                      lambda: api.roll_states(job.rolls(), phenom.read(p, st) if p is not None else pd.DataFrame(), eq, rl))
+
+
+@data.get("/eqview/camsigma")
+def eqview_camsigma(frm: str | None = Query(None, alias="from"), to: str | None = None, eq: str | None = None):
+    """U-183 C (검토 S7-94a): how much each camera shakes — the kept roll files' sigma (no layer read) · per equipment × camera
+    × axis: σ · its other three · the whole · its place · the rolls' σ · 'all four large'. Its own switch (camsigma.ON)."""
+    from .eqview import camsigma, job
+    from .rolltrend import heavy
+    if not camsigma.ON:
+        return {"off": True, "eqs": {}}
+    st = job.stamp()
+    # (검토 S7-96 §2-4: the rolls' σ kept once without the equipment — another equipment: summarise only)
+    rs, missing = store.memo(("eqview.camsigma.rows", frm, to, st, job.moved(), store.key),
+                             lambda: camsigma.rows(job.rolls(), lambda e, m, r: heavy._read(heavy._path(e, m, r)), frm, to))
+    out = camsigma.summarise(rs, eq)  # (eq: that equipment's rolls' σ too — the card)
+    out["missing"] = missing
+    return out
+
+
 @data.get("/eqview/control")
 def eqview_control(eq: str, metric: str = "le_c", limits: str = "auto"):
     """7단계 차례 3 걸음 5: one equipment's control chart — rc8's timeline roll values of `metric` (the same numbers) with
@@ -2446,6 +2473,25 @@ def changelog():
     pick = next((x for x in secs if ver.startswith(x.split("\n", 1)[0].strip().lstrip("v"))), secs[0] if secs else "")
     head = pick.split("\n", 1)[0].strip()
     return {"version": paths.version(), "key": head or None, "markdown": "## " + pick if pick else ""}
+
+
+@app.get("/settings/terms")
+def settings_terms():
+    """U-184 (검토 S7-94d): the field's word file — config/terms.json (the folder a new version does not replace) · read only.
+    → {ok: True, data} · none: {ok: True, data: None} · broken: {ok: False, why} (the app keeps its own words · says so). The
+    lines are checked by the app (known keys · the same slots · 200 characters)."""
+    import json as _json
+    from .paths import config_dir
+    f = config_dir() / "terms.json"
+    if not f.exists():
+        return {"ok": True, "data": None, "file": str(f)}
+    try:
+        data = _json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return {"ok": False, "why": f"{type(e).__name__}: {e}"[:200], "file": str(f)}
+    if not isinstance(data, dict):
+        return {"ok": False, "why": "not an object", "file": str(f)}
+    return {"ok": True, "data": data, "file": str(f)}
 
 
 @app.get("/settings/display")

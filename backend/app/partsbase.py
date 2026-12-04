@@ -13,7 +13,7 @@ from pathlib import Path
 DIR = "partsbase"
 # U-176 · 검토 S7-87b §3-2 — the one switch (repOn): off → nothing is made or written (no L1-end step · make refused);
 # the reads answer what is kept (none). On in the rc6 branch; merged into rc5 off until its four steps are accepted.
-ON = True  # (the rc6 branch: on — rc5 has it off: U-176 · S7-87b §3)
+ON = True  # (rc5: on — 검토 S7-98 §1 (12/4): the four steps accepted · REP.on with it)
 _lock = threading.Lock()
 _ver = {"n": 0}
 _cache: dict[str, tuple[float, dict]] = {}
