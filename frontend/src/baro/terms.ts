@@ -645,6 +645,10 @@ registerTerms({
   'baro.rep.weak': ' · 약함',
   'baro.rep.tip': '고른 까닭: 공통 모양과의 상관 {r} · 크기 비 {size} · 후보 {n}개(롤 {rolls}개) — 이 롤의 bar 들로는 리본의 넘기기', // (검토 S7-92 §2: no button for it here)
   'baro.rep.far': '가장 다른 bar ▸',
+  // (rc6 걸음 4: the roll marks — ★ ◆ ◇, letters with a tooltip; no colour alone)
+  'baro.rep.star': '★ 대표 롤 — 다른 롤들과 모양의 상관 {q}',
+  'baro.rep.diffFar': '◆ 가장 다른 롤 — 모양의 상관 {q} · 보통의 {times} 배',
+  'baro.rep.diff': '◇ 가장 다른 롤 — 모양의 상관 {q} · 보통의 {times} 배(2 배 아래)',
   'baro.rep.farTip': '{label} — 보통의 {s} 배',
   'baro.eqcand.pickHint': '줄을 누르면 그 설비의 근거', 'baro.eqcand.p.cls': '판정', 'baro.eqcand.p.effect': '설비 효과(95 %)', 'baro.eqcand.p.bad': '기준 아래 bar',
   'baro.eqcand.p.n': '자료', 'baro.eqcand.p.nv': 'bar {b} · 롤 {r}', 'baro.eqcand.p.phen': '현상', 'baro.eqcand.p.split': '가를 수', 'baro.eqcand.p.next': '다음에 볼 것', 'baro.eqcand.p.none': '판정 없음',
