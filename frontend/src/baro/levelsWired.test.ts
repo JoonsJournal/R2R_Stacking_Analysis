@@ -12,6 +12,7 @@ import { R1, R2, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
 import { ROWS, ribbonCommands } from './ribbon';
 import type { BaroTree } from './tree';
 import './terms';
+import { REP } from './rep';
 
 describe('the lines that go to the old frame — their level (baro/ribbon)', () => {
   const cmds = ribbonCommands(tree as unknown as BaroTree), off = (id: string, members: TargetRef[], hit?: TargetRef) => say(cmds.find((c) => c.id === `baro.${id}`)!.when?.({ win: null, members, hit } as CmdCtx) ?? null);
@@ -84,8 +85,9 @@ describe('the level table over the open lines (kindGate)', () => {
   it('nothing picked: nothing said (a window opens and says what to pick, as before)', () => {
     expect([gate('bar3d', []), gate('fprun', []), gate('rollmatrix', [])]).toEqual(['as before', 'as before', 'as before']);
   });
-  it('a roll: the roll kinds as before · a Bar kind off "bar 를 고르세요" and not in a menu', () => {
-    expect([gate('fprun', [R1]), gate('rollmatrix', [R1]), gate('bar3d', [R1]), gate('fpchart', [R1])]).toEqual(['as before', 'as before', 'bar 를 고르세요 · hidden', 'bar 를 고르세요 · hidden']);
+  it('a roll: the roll kinds as before · a Bar kind: the 성분 바탕 off — off "bar 를 고르세요", not in a menu / on — open (its representative bar · rc6 걸음 3)', () => {
+    const barKind = REP.on ? 'as before' : 'bar 를 고르세요 · hidden';
+    expect([gate('fprun', [R1]), gate('rollmatrix', [R1]), gate('bar3d', [R1]), gate('fpchart', [R1])]).toEqual(['as before', 'as before', barKind, barKind]);
   });
   it('a bar: the Bar kinds as before · the roll kinds too (U-153 — they read the bar\'s roll; the pick is not changed)', () => {
     expect([gate('bar3d', [bar('b1')]), gate('fprun', [bar('b1')]), gate('rollmatrix', [bar('b1')])]).toEqual(['as before', 'as before', 'as before']);
@@ -100,9 +102,28 @@ describe('the app gives the frame its gate (baro/app/def)', () => {
   it('a roll picked: a Bar kind is off through the gate and left out of menus · a roll kind is not; a bar: neither (U-153)', async () => {
     const { baroApp } = await import('./app/def');
     const app = baroApp(), c = { win: null, members: [ref('bar', 'EQ1|CM01|R1|Bar1|S1')] }, r = { win: null, members: [ref('roll', 'EQ1|CM01|R1')] };
-    expect(app.gate?.('bar3d', r)).toMatchObject({ hide: true });
+    if (REP.on) { // (rc6 걸음 3: the 성분 바탕 on — a roll opens a Bar window on its representative · rolls 2 ~ 4: a window each roll)
+      expect(app.gate?.('bar3d', r)).toBeNull();
+      const three = { win: null, members: [ref('roll', 'EQ1|CM01|R1'), ref('roll', 'EQ1|CM01|R2'), ref('roll', 'EQ1|CM02|R3')] };
+      expect(app.gate?.('bar3d', three)?.side?.map((g) => g.map((x) => x.id))).toEqual([['EQ1|CM01|R1'], ['EQ1|CM01|R2'], ['EQ1|CM02|R3']]);
+    } else expect(app.gate?.('bar3d', r)).toMatchObject({ hide: true });
     expect([app.gate?.('fprun', r), app.gate?.('fprun', c), app.gate?.('bar3d', c)]).toEqual([null, null, null]);
     expect(app.gate?.('fprun', { win: null, members: [] })).toBeNull();
+  });
+});
+
+describe('rc6 걸음 3b: no representative — the Bar line off with its reason (the 성분 바탕 on)', () => {
+  it('a model whose shape splits: "대표 bar 없음 — 모양이 두 갈래…" · one with a representative: on · not read yet: the frame decides', async () => {
+    if (!REP.on) return; // (rc5 as merged: off — the table as before, tested above)
+    const { baroApp } = await import('./app/def');
+    const { _keep, _forget } = await import('./rep');
+    const app = baroApp(), m1 = { win: null, members: [model('EQ1|CM01')] }, m2 = { win: null, members: [model('EQ1|CM02')] };
+    _forget();
+    expect(app.gate?.('bar3d', m1)).toBeNull(); // (nothing read yet)
+    _keep(ROOT, { version: 1, groups: { 'EQ1|CM01': { why: 'split', n_rolls: 4, n_bars: 40, rolls: {} }, 'EQ1|CM02': { why: null, n_rolls: 3, n_bars: 30, rolls: {}, bar: { uid: 'EQ1|CM02|t|Bar1|S1', label: 'Bar1', r: 0.9, n_cand: 20, weak: false } } } });
+    expect(say(app.gate?.('bar3d', m1)?.off ?? null)).toBe('대표 bar 없음 — 모양이 두 갈래라 하나를 고르지 않음');
+    expect(app.gate?.('bar3d', m2)).toBeNull();
+    _forget();
   });
 });
 

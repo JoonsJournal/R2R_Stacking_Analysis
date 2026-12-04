@@ -645,6 +645,14 @@ registerTerms({
   'baro.rep.weak': ' · 약함',
   'baro.rep.tip': '고른 까닭: 공통 모양과의 상관 {r} · 크기 비 {size} · 후보 {n}개(롤 {rolls}개) — 이 롤의 bar 들로는 리본의 넘기기', // (검토 S7-92 §2: no button for it here)
   'baro.rep.far': '가장 다른 bar ▸',
+  'baro.rep.foot': '대표 bar: {roll} · {bar}',
+  'baro.level.why.rolls4': '롤을 {max} 개까지 고르세요 — 지금 {n} 개',
+  // (rc6 걸음 3b: a Bar window above a bar with no representative — why, in the ribbon line's tooltip)
+  'baro.rep.why.split': '대표 bar 없음 — 모양이 두 갈래라 하나를 고르지 않음',
+  'baro.rep.why.few': '대표 bar 없음 — 견줄 bar 가 적음',
+  'baro.rep.why.many': '제품 모델을 하나 고르세요 — 모델마다 대표 bar 가 다름',
+  'baro.rep.why.missing': '대표를 아직 셈하지 않음',
+  'baro.rep.why.none': '대표 bar 없음',
   'baro.rep.cmp': '대표 bar ▸', 'baro.rep.cmpTip': '{label} — 공통 모양과의 상관 {r} · {n}개 가운데 · 누르면 그 bar 의 메뉴(3D 보기 · 애니메이션 …)',
   // (rc6 걸음 4: the roll marks — ★ ◆ ◇, letters with a tooltip; no colour alone)
   'baro.rep.star': '★ 대표 롤 — 다른 롤들과 모양의 상관 {q}',

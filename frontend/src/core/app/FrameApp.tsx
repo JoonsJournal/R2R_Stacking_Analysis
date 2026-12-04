@@ -138,13 +138,13 @@ export function FrameApp({ def }: { def: AppDef }) {
       return toTabs > 0;
     },
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
-    offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words, (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }); },
+    offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree, { fill: def.leadFill?.fill }).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words, (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
     arr: P.arr?.how ?? null, arrange: (how) => P.arrange(how), stepWin: (d) => P.step(d),
     page: (d) => { // (UI_02 B-21: the window in use, if it pages — its units; at an end, said)
       const w = W.focused ? W.w.windows[W.focused] : undefined, k = w ? def.kinds.get(w.kind) : undefined;
       const ws = w ? setOfWindow(S.set, W.w.sets, w.binding) : null; // (F2 ①)
-      const r = k && k.takes.over === 'page' && ws ? resolve(ws, k.takes, w!.binding, def.tree) : null;
+      const r = k && k.takes.over === 'page' && ws ? resolve(ws, k.takes, w!.binding, def.tree, { fill: def.leadFill?.fill }) : null;
       const to = r?.pages?.[(r.cur.index ?? 0) + d]; // (물음 ① · 밤 12/3: a paging press is a press in the window — a following window's
       // standing lead (another window's press) moves to the unit paged to, else it draws the lead again and the step is not seen)
       if (r?.pages && r.pages.length > 1 && !S.step(r.pages, r.cur.index ?? 0, d)) W.setSay({ text: t(d > 0 ? 'core.say.pageLast' : 'core.say.pageFirst') });

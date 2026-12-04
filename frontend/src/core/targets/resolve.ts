@@ -4,7 +4,8 @@ import { ancestorOf, descend, kindChain, type TreeView } from './tree';
 import { keyOf, parseKey, type Binding, type Fence, type Left, type Resolved, type State, type TargetRef, type TargetSet, type Takes, type Unit } from './types';
 
 export type Slots = { main: Takes; more?: Record<string, Takes> };
-export type ResolveOpt = { part?: 'marks' | 'whole'; setOf?: (id: string) => TargetSet | undefined; /** the data set in use (`takes.empty`) */ root?: TargetRef };
+export type ResolveOpt = { part?: 'marks' | 'whole'; setOf?: (id: string) => TargetSet | undefined; /** the data set in use (`takes.empty`) */ root?: TargetRef;
+  /** 물음 ④ (검토 S7-93): a member the kind does not take → the app's one unit for it (what it has read · never waits) — none: unfit as before */ fill?: (member: TargetRef, unit: string) => TargetRef | null };
 
 const emptyLeft = (): Left => ({ outside: [], renamed: [], widened: [], gone: [], unfit: [] });
 
@@ -60,7 +61,7 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
   };
   const wholeUnits = new Set<string>(); // units asked whole by some member (a mark from another member does not narrow them)
   for (const m of found) {
-    if (!accepts(tree, t, m.kind)) { left.unfit.push(m); continue; }
+    if (!accepts(tree, t, m.kind)) { const f = opt.fill?.(m, t.unit); if (f && f.kind === t.unit) { add(f, m, null); wholeUnits.add(keyOf(f)); } else left.unfit.push(m); continue; }
     if (m.kind === t.unit) {
       const inside = tree.inFence(m, fence);
       if (inside === undefined) return base({ k: 'loading' });
