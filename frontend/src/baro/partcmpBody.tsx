@@ -16,6 +16,7 @@ import { runXlsx } from './exportJob';
 import { partsQuery } from './partcmpOptions';
 import { splitParts } from './splitParts';
 import { baroTree } from './treeRef';
+import { askRep, REP, repAnswer } from './rep';
 
 type Num = number | null;
 type Band = { x: Num[]; lo: Num[]; hi: Num[] } | null;
@@ -202,7 +203,10 @@ export function PartcmpBody(p: BodyProps) {
     <div ref={box} className="t-body" data-testid="partcmp-body" data-part={repeat ? 'repeat' : 'flow'} data-groups={d.groups.length} data-rolls={n} data-missing={d.missing.length}
       data-running={running ? 1 : 0} style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: 4 }}>
       <div className="row" data-testid="partcmp-legend" style={{ gap: 12, height: legendH, alignItems: 'center', flexWrap: 'nowrap', overflow: 'hidden' }}>
-        {d.groups.map((g, gi) => (<span key={g.id} style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 14, height: 4, background: color(SERIES[gi % SERIES.length]), verticalAlign: 'middle', marginRight: 4 }} />{g.eq} · {g.product} ({t('baro.partcmp.nRolls', { n: g.n_rolls })})</span>))}
+        {d.groups.map((g, gi) => (<span key={g.id} style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 14, height: 4, background: color(SERIES[gi % SERIES.length]), verticalAlign: 'middle', marginRight: 4 }} />{g.eq} · {g.product} ({t('baro.partcmp.nRolls', { n: g.n_rolls })}){/* (rc6 걸음 4: the group's representative bar — the frame's quick menu for it (3D 보기 · 애니메이션 …) as [FP 연속 차트로 ▸]: no new kind) */}
+          {(() => { if (!REP.on) return null; const a = repAnswer(root); if (!a) { askRep(root); return null; } const rb = a.groups[`${g.eq}|${g.product}`]?.bar; return rb ? (
+            <button type="button" className="core-link t-body" style={{ marginLeft: 6 }} data-testid="partcmp-rep" data-uid={rb.uid} title={t('baro.rep.cmpTip', { label: rb.label, r: rb.r.toFixed(2), n: rb.n_cand })}
+              onClick={(e) => p.menu({ root, kind: 'bar', id: rb.uid }, e.clientX, e.clientY)}>{t('baro.rep.cmp')}</button>) : null; })()}</span>))}
         {!repeat && <span style={{ color: color('chart-note') }}>{t('baro.partcmp.flowLegend')}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(4, ${pw}px)`, gap: 0 }}>

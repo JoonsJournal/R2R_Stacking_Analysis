@@ -645,6 +645,7 @@ registerTerms({
   'baro.rep.weak': ' · 약함',
   'baro.rep.tip': '고른 까닭: 공통 모양과의 상관 {r} · 크기 비 {size} · 후보 {n}개(롤 {rolls}개) — 이 롤의 bar 들로는 리본의 넘기기', // (검토 S7-92 §2: no button for it here)
   'baro.rep.far': '가장 다른 bar ▸',
+  'baro.rep.cmp': '대표 bar ▸', 'baro.rep.cmpTip': '{label} — 공통 모양과의 상관 {r} · {n}개 가운데 · 누르면 그 bar 의 메뉴(3D 보기 · 애니메이션 …)',
   // (rc6 걸음 4: the roll marks — ★ ◆ ◇, letters with a tooltip; no colour alone)
   'baro.rep.star': '★ 대표 롤 — 다른 롤들과 모양의 상관 {q}',
   'baro.rep.diffFar': '◆ 가장 다른 롤 — 모양의 상관 {q} · 보통의 {times} 배',
