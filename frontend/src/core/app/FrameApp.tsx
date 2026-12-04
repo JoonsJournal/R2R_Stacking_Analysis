@@ -89,11 +89,16 @@ export function FrameApp({ def }: { def: AppDef }) {
   const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef | null; opener: HTMLElement | null; win?: string; place?: string; refs?: TargetRef[]; head?: string; /** rc5 #1: a tab's menu — the window's own lines only */ tab?: true } | null>(null);
   const { source } = E.state;
 
+  // (검토 S7-97a 동기화 · 대조표 X3 · X4 · X5: every path that changes the explorer's pick lets the lead go — as a tree click
+  //  does (unlead) · a press in a window keeps it: it is set there)
+  const unleadNow = () => { if (W.w.hosts[W.host]?.lead) W.act([putLead(W.host, null)]); };
+  const rootWas = useRef(S.root); // (X5: another data set picked — the lead (a ref of the one before) let go · not on the first draw)
+  useEffect(() => { if (rootWas.current !== S.root) { rootWas.current = S.root; unleadNow(); } }, [S.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickBelow = (ref: TargetRef) => { // UI_07 E-66: the shown children (open it first; children not read yet come when read)
     if (!source) return;
     const k = keyOf(ref);
     if (!E.state.openNodes.includes(k)) E.state.setOpen([...E.state.openNodes, k]);
-    const go = () => { if (source.load(ref).state !== 'ready') return false; S.pickAll(source.children(ref)); return true; };
+    const go = () => { if (source.load(ref).state !== 'ready') return false; S.pickAll(source.children(ref)); unleadNow(); return true; };
     if (go()) return;
     const off = def.tree.subscribe(() => { if (go()) off(); });
   };
@@ -110,7 +115,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       const at = openAt.current; openAt.current = null;
       P.open(kind, k && from && fromKind ? (w, win) => carryOptions(w, k, win, { win: from, kind: fromKind }) : undefined, at ?? undefined, fresh);
     },
-    pick: S.pick, pickAll: S.pickAll, isMember: S.isMember, unpick: S.unpick, pickBelow, copyName,
+    pick: S.pick, pickAll: (refs: TargetRef[]) => { S.pickAll(refs); unleadNow(); }, isMember: S.isMember, unpick: (...a: Parameters<typeof S.unpick>) => { S.unpick(...a); unleadNow(); }, pickBelow, copyName,
     winMenu: () => { // (Shift + F10: the window in use — at the middle of its body, of the current one; the focus comes back after)
       const id = W.focused, el = id ? document.querySelector<HTMLElement>(`.core-win[data-win="${id}"] .core-win-body`) : null, ref = S.set?.cur ?? S.members[0] ?? null;
       if (!id || !el || !ref) return;
@@ -165,7 +170,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
     view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab),
     // (걸음 2-3: a command that carries what is picked to another analysis)
-    pickAll: (refs) => SNow.current.pickAll(refs), picked: () => SNow.current.members, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => P.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
+    pickAll: (refs) => { SNow.current.pickAll(refs); unleadNow(); }, picked: () => SNow.current.members, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => P.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
   // step 11: a window's own context (its tool row · its quick menu act on that window, not the one in use)
   const ctxOf = (id: string): CmdCtx => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
@@ -231,7 +236,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const dflt = cmds.get('open.default')!;
   const find = (text: string): FindGroup[] => findGroups({ text, cmds, ctx: ctx(), def, S, run,
     pick: (ref, ctrl) => {
-      S.pickAll([ref]);
+      S.pickAll([ref]); unleadNow();
       if (!E.state.shown) E.state.toggleShown(); // (the explorer shows it — Q-10)
       if (ctrl) setTimeout(() => run('open.default'), 0); // (Q-12: after the set is it)
     } });
