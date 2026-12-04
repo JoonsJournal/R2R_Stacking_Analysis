@@ -115,6 +115,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     words: { mixed: 'baro.fprun.mixed' },
     options: FPRUN_OPTIONS, // (UI_05 1장 — stage 4 step 3)
     commands: FPRUN_COMMANDS, // (step 9 — its buttons and menu rows; its options are commands by themselves)
+    carry: ['part'], // (잇기 대조표 R14: opened from 성분 비교 — 반복 · 흐름 goes on)
     map: FPRUN_MAP, // (step 12 — what the chart does besides the frame's map: its [?])
     keep: (r) => { const x = rollsOf(r); return [x.dataset, x.eq, x.product, ...x.rolls].join('|'); }, // (step 12: the zoom is the rolls' — other rolls look at the whole)
     keepKeys: ['zoom'], // (차례 5 걸음 6: the choice names its bar — the group's other kinds read it: the FP 차트)
@@ -374,6 +375,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
     options: EQSUMMARY_OPTIONS, detail: { ...EQ_DETAIL, picked: EqsummaryPicked, result: EqsummaryResult } /* (rc5 #3: '대상' · its own two) */, Body: EqsummaryBody, min: { w: 360, h: 320 },
+    carry: ['cut'], // (잇기 대조표 E10: opened from 설비 순위 — its grade line goes on)
     done: true, // (차례 3 걸음 4 — 검토 S7-40 §1: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'equipment', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { view: 'compare' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
