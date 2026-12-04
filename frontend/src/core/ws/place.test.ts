@@ -41,6 +41,17 @@ describe('a tab = one window', () => {
     f.act(front(f.w(), { host: H, win: b }));
     expect(shownTab(f.w(), H)).toBe(b);
   });
+  it('대조표 X7: unpinned with back — the window is bound to that set again (a compare part), not follow; the pin set is gone', () => {
+    const f = frame();
+    const a = f.open('chart');
+    f.act(pinWindow(f.w(), { win: a, set: set('P', 'pin') }));
+    expect(f.w().windows[a].binding?.set).toBe('P');
+    f.act(pinWindow(f.w(), { win: a, set: null, back: 'S1' }));
+    expect(f.w().windows[a].binding?.set).toBe('S1');
+    expect(f.w().sets.P).toBeUndefined();
+    f.act(pinWindow(f.w(), { win: a, set: null }));
+    expect(f.w().windows[a].binding?.set).toBe('follow');
+  });
   it('the tab shown is read, never written while reading: a stale one (a window gone) shows the last tab', () => {
     const f = frame();
     const a = f.open(), b = f.open();

@@ -126,7 +126,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     split: (k, refs) => (k.takes.same?.length ? (splitBy(def.tree, refs, k.takes.same[0])?.map((p) => p.members) ?? null) : null),
     openSide: (k, parts) => {
       const at = Date.now(), by = windowId(def.id);
-      const sets: TargetSet[] = parts.map((members) => ({ id: newId(), origin: { how: 'side' }, members, cur: null, span: null, fence: {}, kept: true, at, by }));
+      const sets: TargetSet[] = parts.map((members) => ({ id: newId(), origin: { how: 'side' }, members, cur: null, span: null, fence: S.fence, kept: true, at, by })); // (대조표 X6: the parts take the pick's filter)
       const wins = parts.map(() => newId());
       const w0 = view(W.ws.model), before = arrangedOf(w0, W.host);
       // (S7-71 §1 ①: the rows the main area holds — a row's cells not under the windows' smallest bodies)
@@ -193,10 +193,12 @@ export function FrameApp({ def }: { def: AppDef }) {
   // rc5 #1 (S9a §3-1): a window's own lines — 📌 · close · close the others · a copy · (arranged) the next cell
   const winPlaceLine = (id?: string) => {
     if (!id || !W.w.windows[id]) return [];
-    const pinned = W.w.sets[W.w.windows[id].binding?.set ?? '']?.origin.how === 'pin', cur = SNow.current.set; // (걸음 3-4 📌)
+    const bound = W.w.sets[W.w.windows[id].binding?.set ?? ''], pinned = bound?.origin.how === 'pin', cur = SNow.current.set; // (걸음 3-4 📌)
+    // (대조표 X7: a compare window pins its own part (not the explorer's pick) · unpinned it goes back to that part)
+    const base = bound?.origin.how === 'side' ? bound : cur, back = pinned && bound?.origin.of && W.w.sets[bound.origin.of] ? bound.origin.of : null;
     const arr = P.arranged, i = arr.indexOf(id), others = allOf(W.w, W.host).length > 1, at = W.w.windows[id].place?.at;
     const rows = [
-      ...(pinned || cur ? [{ id: 'win.pin', text: t(pinned ? 'core.cmd.winUnpin' : 'core.cmd.winPin'), run: () => W.act(pinWindow(W.w, { win: id, set: pinned || !cur ? null : { ...cur, id: newId(), origin: { how: 'pin' }, kept: true } })) }] : []),
+      ...(pinned || base ? [{ id: 'win.pin', text: t(pinned ? 'core.cmd.winUnpin' : 'core.cmd.winPin'), run: () => W.act(pinWindow(W.w, { win: id, set: pinned || !base ? null : { ...base, id: newId(), origin: { how: 'pin', ...(base === bound ? { of: bound.id } : {}) }, kept: true }, back })) }] : []),
       ...(arr.length > 1 && i >= 0 ? [{ id: 'win.swapNext', text: t('core.cmd.winSwapNext'), run: () => W.act(reorder(view(W.ws.model), { host: W.host, win: id, before: i + 2 < arr.length ? arr[i + 2] : i + 1 < arr.length ? null : arr[0] })) }] : []),
       ...(at === 'tab' || (at === 'float' && !W.w.windows[id].place?.arr) ? [{ id: 'win.min', text: t('core.cmd.winMin'), run: () => P.minimize(id) }] : []),
       ...(at === 'float' ? [{ id: 'win.tab', text: t('core.cmd.winTab'), run: () => P.toTab(id) }] : at === 'tab' ? [{ id: 'win.float', text: t('core.cmd.winFloat'), run: () => P.float(id) }] : []),

@@ -110,7 +110,9 @@ export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {
     },
     isMember: (r) => members.some((m) => sameRef(m, r)),
     fence: set?.fence ?? {},
-    setFence: function setFence(f) { const was = set?.fence ?? {}; const r = targetAct(ensureSet(tm, GROUP, newId), GROUP, { op: 'fence', fence: f }, ctx()); W.act(targetChanges(tm, r.model));
+    setFence: function setFence(f) { const was = set?.fence ?? {}; const r = targetAct(ensureSet(tm, GROUP, newId), GROUP, { op: 'fence', fence: f }, ctx());
+      const side = Object.values(W.w.sets).filter((x) => x.origin.how === 'side').map((x) => ({ key: K.set(x.id), value: { ...x, fence: f } })); // (대조표 X6: the compare parts follow the filter)
+      W.act([...targetChanges(tm, r.model), ...side]);
       W.setSay({ text: t('core.say.fenced'), undo: () => { W.setSay(undefined); setFence(was); } }); },
     step: (units, at, d) => { const to = units[at + d]; if (!to) return false; const r = targetAct(ensureSet(tm, GROUP, newId), GROUP, { op: 'cur', ref: to }, ctx()); W.act(targetChanges(tm, r.model)); return true; },
   };
