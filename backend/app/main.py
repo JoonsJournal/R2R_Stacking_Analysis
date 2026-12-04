@@ -1680,6 +1680,19 @@ def eqview_rollstates(eq: str, rolls: str = ""):
                       lambda: api.roll_states(job.rolls(), phenom.read(p, st) if p is not None else pd.DataFrame(), eq, rl))
 
 
+@data.get("/eqview/camsigma")
+def eqview_camsigma(frm: str | None = Query(None, alias="from"), to: str | None = None, eq: str | None = None):
+    """U-183 C (검토 S7-94a): how much each camera shakes — the kept roll files' sigma (no layer read) · per equipment × camera
+    × axis: σ · its other three · the whole · its place · the rolls' σ · 'all four large'. Its own switch (camsigma.ON)."""
+    from .eqview import camsigma, job
+    from .rolltrend import heavy
+    if not camsigma.ON:
+        return {"off": True, "eqs": {}}
+    st = job.stamp()
+    return store.memo(("eqview.camsigma", frm, to, eq, st, job.moved(), store.key),  # (eq: that equipment's rolls' σ too — the card)
+                      lambda: camsigma.read(job.rolls(), lambda e, m, r: heavy._read(heavy._path(e, m, r)), frm, to, eq))
+
+
 @data.get("/eqview/control")
 def eqview_control(eq: str, metric: str = "le_c", limits: str = "auto"):
     """7단계 차례 3 걸음 5: one equipment's control chart — rc8's timeline roll values of `metric` (the same numbers) with

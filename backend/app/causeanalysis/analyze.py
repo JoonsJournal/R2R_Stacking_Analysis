@@ -735,7 +735,20 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
         clean = lambda a: [[None if not np.isfinite(v) else round(float(v), 2) for v in row] for row in np.atleast_2d(a)]  # noqa: E731
         return {"channels": (rolls[0]["feat"].get("channels") if rolls else None) or ["FP1", "FP2", "FP3", "FP4"],
                 "relation": clean(rel) if rel is not None else None, "noise": clean(nz)[0] if nz is not None else None, "start_offset": clean(np.array(off)) if off else [],
-                "unreadable": rd["unreadable"], "per_roll_flip": rd["per_roll"]}  # (RC7 6-1 · 6-2)
+                "unreadable": rd["unreadable"], "per_roll_flip": rd["per_roll"],  # (RC7 6-1 · 6-2)
+                "bands": bands(clean)}  # (U-183 A: per roll — the same numbers, handed out: the band · the warning · the split by time)
+    def bands(clean) -> list[dict]:  # (U-183 A · 검토 S7-94a: each roll's relation · readable · own jitter ratio, in time order — no new reckoning)
+        out = []
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            for r in rolls:
+                bars = _bars(r["feat"])
+                rr = _rel_roll(r["feat"], s, cfg)
+                nz1 = _noise_ratio([r])
+                out.append({"roll": r["roll"], "t0": bars[0].get("t0") if bars else None,
+                            "rel": clean(rr[0]) if rr is not None else None, "ok": rr[1].tolist() if rr is not None else None,
+                            "noise": clean(nz1)[0] if nz1 is not None else None})
+        return sorted(out, key=lambda x: str(x["t0"] or ""))
     def summary(r: dict) -> dict:  # (6.1 · 6.5 the roll × mode table and the timeline: per roll its medians)
         bars = _bars(r["feat"])
         if not bars:
