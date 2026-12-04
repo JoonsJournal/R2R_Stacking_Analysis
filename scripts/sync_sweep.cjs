@@ -88,7 +88,11 @@ const CASES = {
   async S08b(p) { await leadByCell(p); await p.locator('[data-cmd="explorer.unpick"]').first().click(); await p.waitForTimeout(1500); await noLead(p, 'S08b 선택 해제(✕)'); },
   async S08c(p) { await leadByCell(p); const r = p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first();
     await r.click({ button: 'right' }); await p.waitForTimeout(400); await p.locator('[data-testid=quick-menu] [data-cmd$="pickBelow"], [data-testid=quick-menu] [data-cmd*="below"]').first().click(); await p.waitForTimeout(2000); await noLead(p, 'S08c 아래 모두 고르기'); },
-  async S15(p) { await leadByCell(p); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first().click(); await p.waitForTimeout(2500); await noLead(p, 'S15 넘기기(bar 로)'); },
+  // (검토 S7-100d: 넘기기 hands a target over — the lead stays when inside what was passed, else let go; never a stale '따름:')
+  async S15(p) { await leadByCell(p); const was = await nowLine(p); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
+    await p.locator('.core-ribbon [data-cmd="baro.go.roll"]').first().click(); await p.waitForTimeout(2500);
+    const now = await nowLine(p), h = await heads(p), led = h.filter((x) => /따름:/.test(x.head));
+    check(`S15 넘기기(롤로): 지금 '${was}' → '${now}' · 머리 '따름:' ${led.length}`, (now === was && led.every((x) => x.head.includes(was))) || (!now && !led.length), { was, now, h }); },
   async S22(p) { // the language there and back → the explorer's pick · the Bar window's bar the same
     await start(p); await pickModel(p); await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
     const u0 = await barUid(p), pk0 = await picked(p);

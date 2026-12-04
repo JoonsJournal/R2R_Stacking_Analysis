@@ -19,7 +19,7 @@ import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText, newId } from '../platform';
 import { allOf, arrangedOf, arrangeThese, cloneWindow, moveHost, openSide, pinWindow, reorder } from '../ws/place';
-import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
+import { ancestorOf, resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
 import { usePlaces } from './places';
@@ -92,6 +92,10 @@ export function FrameApp({ def }: { def: AppDef }) {
   // (검토 S7-97a 동기화 · 대조표 X3 · X4 · X5: every path that changes the explorer's pick lets the lead go — as a tree click
   //  does (unlead) · a press in a window keeps it: it is set there)
   const unleadNow = () => { if (W.w.hosts[W.host]?.lead) W.act([putLead(W.host, null)]); };
+  // (검토 S7-100d: 넘기기 hands a target from window to window (U-181) — the lead stays when it is inside what was passed
+  //  (a passed bar · a bar of a passed roll): the windows keep what the user was on · outside it, let go: they draw what was passed)
+  const unleadOutside = (refs: TargetRef[]) => { const l = leadOf(W.w, W.host)?.ref; if (!l) return;
+    if (!refs.some((r) => keyOf(r) === keyOf(l) || (r.kind !== l.kind && keyOf(ancestorOf(def.tree, l, r.kind) ?? l) === keyOf(r)))) unleadNow(); };
   const rootWas = useRef(S.root); // (X5: another data set picked — the lead (a ref of the one before) let go · not on the first draw)
   useEffect(() => { if (rootWas.current !== S.root) { rootWas.current = S.root; unleadNow(); } }, [S.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickBelow = (ref: TargetRef) => { // UI_07 E-66: the shown children (open it first; children not read yet come when read)
@@ -170,7 +174,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
     view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab),
     // (걸음 2-3: a command that carries what is picked to another analysis)
-    pickAll: (refs) => { SNow.current.pickAll(refs); unleadNow(); }, picked: () => SNow.current.members, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => P.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
+    pickAll: (refs) => { SNow.current.pickAll(refs); unleadOutside(refs); }, picked: () => SNow.current.members, reveal: (ref) => { const k = keyOf(ref); if (!E.state.openNodes.includes(k)) E.state.setOpen(E.state.openNodes.concat(k)); }, open: (kind) => P.open(kind), kinds: () => Object.values(W.w.windows).filter((x) => x.place?.host === W.host).map((x) => x.kind) });
   // step 11: a window's own context (its tool row · its quick menu act on that window, not the one in use)
   const ctxOf = (id: string): CmdCtx => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
