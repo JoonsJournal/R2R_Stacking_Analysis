@@ -86,14 +86,15 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           const ledBy = at0 && !(own?.cur && within(def.tree, own.cur, [at0])) ? at0 : null; // (its current one already there or below — as it is)
           const rep = !!ledBy && !!lf?.rep;
           // (in the pick: its current one moves there — paging stays · outside it: the window draws that one)
-          const set0 = ledBy && own ? (within(def.tree, ledBy, own.members) ? { ...own, cur: ledBy } : { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null }) : own;
+          const set0 = ledBy && own ? (within(def.tree, ledBy, own.members) ? { ...own, cur: ledBy } : { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null })
+            : ledBy ? { id: `${id}~lead`, origin: { how: 'explorer' as const }, members: [ledBy], cur: ledBy, span: null, fence: {}, kept: false, at: 0, by: '' } : own; // (S12d: nothing picked — the lead alone)
           // (검토 S7-100 §2: the table refuses the new pick (✕ · off) or splits it (2 ~ 4) — a following window is not drawn again: its last
           //  set stays, a chip says why · split: its current one inside → that one; else [나란히 열기] (the ribbon's command))
           const g = !ledBy && win.binding?.set === 'follow' && own && !noPick ? gateOf?.(kind.id) : null, inSide = g?.side && own?.cur && g.side.some((p) => within(def.tree, own.cur!, p)) ? own.cur : null;
           const hold = !!g && (!!g.off || (!!g.side && !inSide)) && !!kept.current[id], set = hold ? kept.current[id]! : inSide && own ? { ...own, members: [inSide] } : set0;
           if (!hold) kept.current[id] = set ?? null;
           const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined, fill: def.leadFill?.fill }) : null; // (a fresh workspace has no set yet · 물음 ④: the app's fill)
-          const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
+          const empty = noPick && !kind.takes.empty && !ledBy; // (S12d: a lead is something to draw) // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = glRest.has(id) ? { k: 'say', term: 'core.state.glRest', slots: { n: glMax }, tone: 'info', action: { term: 'core.state.glDraw', run: () => W.sync.focus(id) } } : empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
