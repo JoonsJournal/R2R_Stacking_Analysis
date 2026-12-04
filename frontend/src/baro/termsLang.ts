@@ -9,7 +9,7 @@ export const CARD_KEYS = [
   'baro.card.period.all', 'baro.card.period.split', 'baro.card.period.back', 'baro.card.period.mixed',
   'baro.card.shake.title', 'baro.card.shake.this', 'baro.card.shake.others', 'baro.card.shake.all', 'baro.card.shake.target', 'baro.card.shake.rank',
   'baro.cam.band.title', 'baro.cam.band.aria', 'baro.cam.band.none', 'baro.cam.band.rel', 'baro.cam.band.unread',
-  'baro.cam.split', 'baro.cam.split.before', 'baro.cam.split.after', 'baro.eqmap.ph.cam_noise', 'baro.eqmap.ph.cam_flip',
+  'baro.cam.split', 'baro.cam.split.before', 'baro.cam.split.after', 'baro.eqmap.ph.cam_noise', 'baro.eqmap.ph.cam_flip', 'baro.card.flip.fp',
 ] as const;
 
 export const EN: Record<(typeof CARD_KEYS)[number], string> = {
@@ -39,6 +39,7 @@ export const EN: Record<(typeof CARD_KEYS)[number], string> = {
   'baro.cam.split.after': 'Later rolls only',
   'baro.eqmap.ph.cam_noise': 'One camera shakes',
   'baro.eqmap.ph.cam_flip': 'One camera reversed',
+  'baro.card.flip.fp': '{n} rolls ▸ FP continuous chart',
 };
 
 export const ZH: Record<(typeof CARD_KEYS)[number], string> = {
@@ -68,6 +69,7 @@ export const ZH: Record<(typeof CARD_KEYS)[number], string> = {
   'baro.cam.split.after': '仅后面的卷',
   'baro.eqmap.ph.cam_noise': '一台相机抖动',
   'baro.eqmap.ph.cam_flip': '一台相机方向相反',
+  'baro.card.flip.fp': '{n} 卷 ▸ FP 连续图',
 };
 
 registerTerms(EN, 'baro', 'en');

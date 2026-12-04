@@ -34,6 +34,7 @@ import { useWinData } from '../../lib/winData';
 import { fitOpts } from '../../lib/valueFit';
 import { gridLines } from '../../lib/gridLines';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
+import { fpGuides, type Guides } from '../../lib/fpGuides';
 import type { SelSpan } from '../../lib/link';
 import { useLinkPointer, useWinLink } from '../../lib/winLink';
 import { shownLayer } from '../../lib/layerName';
@@ -317,6 +318,17 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const keyOf = (s: FpRunSeries) => `${s.cam}${s.axis}`;
   useEffect(() => { if (onlyCam && /^FP\d+$/.test(onlyCam)) setShown([`${onlyCam}x`, `${onlyCam}y`]); }, [onlyCam]); // eslint-disable-line react-hooks/exhaustive-deps
   const charts = useMemo(() => (d ? d.series.filter((s) => !shown || s.axis === 'm' || shown.includes(keyOf(s))) : []), [d, shown]); // (the mode rows: all eight)
+  // U-183 B (검토 S7-94a · W-3 · W-4): one camera shown → '다른 셋의 가운데 값' (dashed) · [뒤집어 보기] (one axis, faint) — shown only
+  const [othersOn] = useWinOpt('roll', 'fprun.others', false);
+  const [flipAx] = useWinOpt<'off' | 'x' | 'y'>('roll', 'fprun.flip', 'off');
+  const oneCam = useMemo(() => { const cs = [...new Set(charts.filter((c) => c.axis !== 'm').map((c) => c.cam))]; return cs.length === 1 ? cs[0] : null; }, [charts]);
+  const guides = useMemo(() => {
+    const out: Record<string, Guides> = {};
+    if (!d || !oneCam || (!othersOn && flipAx === 'off')) return out;
+    for (const c of charts) if (c.axis !== 'm' && c.cam === oneCam) out[keyOf(c)] = fpGuides(c, d.series.filter((o) => o.axis === c.axis && o.cam !== c.cam && /^FP\d+$/.test(o.cam)), d.layer_of.bar, d.layer_of.odd);
+    return out;
+  }, [d, charts, oneCam, othersOn, flipAx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guideOf = (c: FpRunSeries) => (guides[keyOf(c)] ? { g: guides[keyOf(c)], med: othersOn, flip: flipAx === c.axis } : null);
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
   const two = twoCol && wide;
   const CW = two ? Math.floor((W + AXIS_L + AXIS_R) / 2) - AXIS_L - 4 : W; // a chart's canvas width
@@ -948,18 +960,26 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>}
       {own && <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={V.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />}
+      {(othersOn || flipAx !== 'off') && <div className="fprun-guide-head small" data-testid="fprun-guide-head" style={{ padding: '2px 8px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        {!oneCam ? <span className="muted">{w('baro.fprun.guide.oneCam', {}, '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)')}</span>
+          : charts.filter((c) => guides[keyOf(c)]).map((c) => { const r = guides[keyOf(c)].r, fl = flipAx === c.axis, f = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
+            return <span key={keyOf(c)} data-testid="fprun-guide-rel" data-axis={c.axis} data-r={r == null ? '' : r.toFixed(3)}>{r == null ? w('baro.fprun.guide.none', { cam: c.cam, ax: c.axis.toUpperCase() }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 — (값 부족)`)
+              : fl ? w('baro.fprun.guide.relFlip', { cam: c.cam, ax: c.axis.toUpperCase(), r: f(r), r2: f(-r) }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 ${f(r)} → ${f(-r)}`)
+              : w('baro.fprun.guide.rel', { cam: c.cam, ax: c.axis.toUpperCase(), r: f(r) }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 ${f(r)}`)}</span>; })}
+        {oneCam && flipAx !== 'off' && <b data-testid="fprun-guide-only">{w('baro.fprun.guide.only', {}, '보이기만 — 자료와 판정은 그대로')}</b>}
+      </div>}
       <div style={{ position: 'relative' }}>
         {(() => {
           const chart = (c: FpRunSeries) => (split2 ? (  // 두 칸: the row in two lanes, 1.5 × its height — above the odd layers, below the even, each with its own value axis
             <div key={keyOf(c)} className="fprun-split" data-testid="fprun-split-row">
               {(['odd', 'even'] as const).map((pp) => (
                 <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}|${pp}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(`${keyOf(c)}|${pp}`)} onCommonPan={commonPanOf(`${keyOf(c)}|${pp}`)} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
-                  setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
+                  setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null} guide={guideOf(c)}
                   sel={sel} summary={summary && pp === 'even'} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />))}{/* (the row's strips once, under the lower lane) */}
             </div>
           ) : (
             <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
-              sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
+              sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} guide={guideOf(c)} />
           ));
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis (RC7 5-2: with the per-parity columns — without them a thinned row drew nothing)
             <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={`comp-${cp.key}`} s={{ ...cp, cam: cp.key, axis: 'x', datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
@@ -1198,7 +1218,8 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title={gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late, shift = 0, onCommonZoom, onCommonPan, grid = null }: {
+function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late, shift = 0, onCommonZoom, onCommonPan, grid = null, guide = null }: {
+  guide?: { g: Guides; med: boolean; flip: boolean } | null; // (U-183 B: the row's guides — dashed median of the other three · the faint flipped line)
   grid?: number | 'auto' | null; // (U-141 ②: the value axis' grid — its step in µm · 자동 · none)
   shift?: number; onCommonZoom?: (f: number, shift: number) => void; onCommonPan?: (du: number) => void; // (U-141 ① — 같은 눈금: the window's scale · this row's centre)
   late?: Map<string, LateLayer[]>;
@@ -1465,6 +1486,26 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       }
       ctx.stroke();
     });
+    // U-183 B: the guides over the moving average, per parity as it (never across a bar) — shown only
+    const gPts = { med: 0, flip: 0 };
+    if (guide) (['odd', 'even'] as const).forEach((p) => {
+      if ((parity === 'odd' && p === 'even') || (parity === 'even' && p === 'odd')) return;
+      const line = (arr: (number | null)[], which: 'med' | 'flip') => {
+        ctx.beginPath();
+        let pen = false, lastBar = -1;
+        for (let k = 0; k < n; k++) {
+          if (s.v && (p === 'odd') !== !!d.layer_of.odd[k]) continue;
+          const v = arr[k], bar = d.layer_of.bar[k];
+          if (v == null || bar !== lastBar) { pen = false; lastBar = bar; if (v == null) continue; }
+          const x = xs(colOf(k)), y = ys(v);
+          if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+          pen = true; if (x >= 0 && x <= W) gPts[which]++;
+        }
+        ctx.stroke();
+      };
+      if (guide.med) { ctx.save(); ctx.strokeStyle = pc('chart-tick', ink('#5B6470')); ctx.lineWidth = 1.4; ctx.setLineDash([5, 3]); line(guide.g.med[p], 'med'); ctx.restore(); }
+      if (guide.flip) { ctx.save(); ctx.strokeStyle = p === 'odd' ? pc('baro-parity-odd', ODD) : pc('baro-parity-even', EVEN); ctx.globalAlpha = 0.38; ctx.lineWidth = 1.8; line(guide.g.flip[p], 'flip'); ctx.restore(); }
+    });
     // the points over the moving average: a layer's value is never hidden under it (bands and lines stay beneath it)
     if (drawKind === 'points' || drawKind === 'both') {
       for (let k = 0; k < n; k++) {
@@ -1583,8 +1624,9 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-line-bars', String(drawn.bars.size));
       row.setAttribute('data-line-mixed', drawn.linePar.has('mixed') ? '1' : '0');
       row.setAttribute('data-ma-pts', String(drawn.maPts));
+      row.setAttribute('data-guide-pts', `${gPts.med},${gPts.flip}`); // (U-183 B)
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late, grid, lo, hi]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late, grid, lo, hi, guide]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never

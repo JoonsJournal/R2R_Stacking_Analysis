@@ -5,7 +5,7 @@
 // to be in three languages — U-184) · the old frame keeps the Korean given here.
 import { useWinWords } from '../../lib/winStore';
 import type { CauseFamily } from '../../api';
-import { relColour, type Band } from './camBand';
+import { relColour, type Band, FLIP } from './camBand';
 
 type Arrow = { corner: string; camera: string; actual: (number | null)[]; expected: (number | null)[] };
 const POS: Record<string, [number, number]> = { TL: [0, 0], TR: [1, 0], BL: [0, 1], BR: [1, 1] }; // (the bar from above: MD → right · CD ↑)
@@ -22,7 +22,7 @@ export function periodOf(bands: Band[], c: number, ax: number): { kind: 'all' | 
   return { kind: seq[0].opp ? 'split' : 'back', a: day(seq[0].b), b: day(seq[i - 1].b), c: day(seq[i].b), n: seq.length };
 }
 
-export function CamFlipCard({ eq, f, bands, channels }: { eq: string; f: CauseFamily; bands: Band[]; channels: string[] }) {
+export function CamFlipCard({ eq, f, bands, channels, onFp }: { eq: string; f: CauseFamily; bands: Band[]; channels: string[]; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y') => void }) {
   const w = useWinWords();
   const arrows = ((f as unknown as { arrows?: Arrow[] }).arrows ?? []).filter((a) => POS[a.corner]);
   const flips = ((f.tests.relation as string[] | undefined) ?? []).map((s) => { const [cam, axis] = s.split(' '); return { cam, axis, c: channels.indexOf(cam), ax: axis === 'Y' ? 1 : 0 }; });
@@ -74,6 +74,9 @@ export function CamFlipCard({ eq, f, bands, channels }: { eq: string; f: CauseFa
           <svg width={bands.length * 16} height={14}>{bands.map((b, i) => { const v = b.rel?.[top.c]?.[top.ax], ok = !!b.ok?.[top.c]?.[top.ax];
             return <rect key={b.roll} x={i * 16 + 1} y={1} width={14} height={12} rx={2} fill={v == null || !ok ? 'rgba(154,160,166,0.35)' : relColour(v)}><title>{`${b.roll}: ${v ?? '—'}`}</title></rect>; })}</svg>
           {perWord && <span data-testid="cause-card-flip-period">{perWord}</span>}
+          {onFp && (() => { // (U-183 B · W-5: that camera · axis · the rolls it was opposite on (none read: every roll) → the FP continuous chart)
+            const opp = bands.filter((b) => { const v = b.rel?.[top.c]?.[top.ax]; return v != null && v <= FLIP; }).map((b) => b.roll), rolls = opp.length ? opp : bands.map((b) => b.roll);
+            return <button type="button" className="btn sm" data-testid="cause-card-flip-fp" data-rolls={rolls.join(',')} onClick={() => onFp(rolls, top.cam, top.axis === 'Y' ? 'y' : 'x')}>{w('baro.card.flip.fp', { n: rolls.length }, `롤 ${rolls.length}개 ▸ FP 연속 차트`)}</button>; })()}
         </div>)}
     </div>
   );

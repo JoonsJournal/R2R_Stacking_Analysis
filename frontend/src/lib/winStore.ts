@@ -31,7 +31,7 @@ export type WinHost = {
   unfinished?: boolean;
   /** 7단계 차례 7 걸음 3 (증거 → 그 자리): these rolls (of the window's equipment × model) become the pick, the FP run chart
    *  opens on them, and the frame's line says `words`. The old frame: none. */
-  toRolls?: (rolls: string[], words: string) => void;
+  toRolls?: (rolls: string[], words: string, fp?: { cam: string; axis: 'x' | 'y' }) => void; // (U-183 B: fp — the FP chart shows that camera · axis with its guides)
   dataset?: string | null; pointer?: WinPointer;
   /** What the chart does for the window's commands that need its drawing (by command id — 차례 1 걸음 9); the old frame:
    *  none (its own buttons). */

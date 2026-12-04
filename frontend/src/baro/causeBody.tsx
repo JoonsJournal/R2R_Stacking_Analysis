@@ -18,7 +18,9 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { unfinishedOf } from './ribbon';
 import './oldParts.css';
-import { carryNow, subscribeCarry, takeCarry, type Carry } from './carry';
+import { carryNow, subscribeCarry, takeCarry, type Carry, setFpCarry } from './carry';
+import { baroTree } from './treeRef';
+import type { TargetRef } from '../core/targets/types';
 
 /** The window's target → rc8's address (U-178 · 검토 S7-87d §2: the unit is the equipment — its rolls marked, whatever their
  *  model, in the target's order · none: the models marked (a model picked) — the view starts from their latest ten · none: the
@@ -61,8 +63,13 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
   // (1b: the family · tab · candidate chosen kept as the window's values — hidden options, reset on another target)
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true, report: (r) => { rep.current = r; },
     keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } },
-    toRolls: (rolls, words) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (차례 7 걸음 3: the evidence rolls → the pick → the FP run chart)
-      rolls.forEach((r, i) => g.pick({ root: g.ref!.root, kind: 'roll', id: `${g.ref!.id}|${r}` }, i ? { ctrl: true } : {}));
+    toRolls: (rolls, words, fp) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (차례 7 걸음 3: the evidence rolls → the pick → the FP run chart)
+      if (fp) setFpCarry({ root: g.ref.root, ...fp }); // (U-183 B: that camera · axis — taken by the fprun window)
+      // (since U-178 the window's unit is the equipment — a roll's id is eq|model|roll: found under the equipment's models in the tree)
+      const tr = baroTree(), under = (r: string): TargetRef => { const u = g.ref!; if (u.kind !== 'eq' || !tr) return { root: u.root, kind: 'roll', id: `${u.id}|${r}` };
+        for (const m of tr.children(u, {}) ?? []) { const x = (tr.children(m, {}) ?? []).find((y) => y.id.endsWith(`|${r}`)); if (x) return x; }
+        return { root: u.root, kind: 'roll', id: `${u.id}|${r}` }; };
+      rolls.forEach((r, i) => g.pick(under(r), i ? { ctrl: true } : {}));
       g.open?.('fprun'); g.say?.(words); },
     unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);
   // (U-181 §2-1: a map cell's meaning carried here — taken once (then empty) when this window is on its equipment · let go when the
