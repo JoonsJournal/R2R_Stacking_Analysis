@@ -28,11 +28,11 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     const menuOf = async (loc) => {
       await loc.scrollIntoViewIfNeeded(); await loc.click({ button: 'right' }); await p.waitForTimeout(400);
       const q = '[data-testid=quick-menu]';
-      const top = await p.locator(`${q} > * [data-cmd], ${q} [data-cmd]`).evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim().slice(0, 40) })));
+      const top = await p.locator(`${q} > * [data-cmd], ${q} [data-cmd]`).evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', tip: e.getAttribute('data-tip-off') ?? e.getAttribute('title') ?? '', text: (e.textContent ?? '').trim().slice(0, 40) })));
       const sub = {};
       for (const h of top.filter((x) => /^open\.in\.|^open\.other$|^pass$|^own$|^pick$|^edit$/.test(x.id))) {
         await p.locator(`${q} [data-cmd="${h.id}"]`).first().dispatchEvent('click'); await p.waitForTimeout(350);
-        sub[h.id] = await p.locator(`${q} .core-submenu [data-cmd]`).evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim().slice(0, 40) })));
+        sub[h.id] = await p.locator(`${q} .core-submenu [data-cmd]`).evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', tip: e.getAttribute('data-tip-off') ?? e.getAttribute('title') ?? '', text: (e.textContent ?? '').trim().slice(0, 40) })));
       }
       const head = ((await p.locator('.core-menu-head').textContent().catch(() => '')) ?? '').trim();
       await p.keyboard.press('Escape'); await p.waitForTimeout(200); if (await p.locator(q).count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(200); }
@@ -40,17 +40,19 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
       return { head, top, sub, all, opens: all.filter((x) => BAR.test(x.id) || ROLL.test(x.id)), pass: (sub.pass ?? []).map((x) => x.id) };
     };
     const sizes = [];
+    // (검토 S7-103 §2 · levels.ts barRow: with 대표 켬 (U-174) a Bar window is ○ above a bar — E1 · E+ (groups ≤ 4) · P by nRule)
+    const REP_ON = await p.evaluate(async () => { try { const r = await fetch('/api/eqview/base/rep?dataset=' + (await (await fetch('/api/datasets')).json())[0].id); return r.ok; } catch { return false; } });
     const judge = (name, m, o) => {
-      const bars = m.opens.filter((x) => BAR.test(x.id)).length, rolls = m.opens.filter((x) => ROLL.test(x.id)).map((x) => x.id), offOpen = m.opens.filter((x) => x.off).map((x) => x.id);
+      const bars = m.opens.filter((x) => BAR.test(x.id)).length, rolls = m.opens.filter((x) => ROLL.test(x.id)).map((x) => x.id), offOpen = m.opens.filter((x) => x.off && !(REP_ON && BAR.test(x.id) && /^대표 bar 없음/.test(x.tip ?? ''))).map((x) => x.id); // (검토 S7-103 §2: no representative (two shapes) — off by the rep rule, said)
       sizes.push(`${name} ${m.top.length}${Object.entries(m.sub).map(([k, v]) => ` · ${k.replace('open.in.tab.', '').replace('open.', '')} ${v.length}`).join('')}`);
       check(`${name}: Bar 분석 windows ${bars ? 'listed' : 'not listed'} (${bars}) · 롤 분석 windows ${rolls.length} · no open line listed off (${offOpen.length}) · 넘기기 — ${m.pass.join(' · ') || 'none'} · ${m.top.length} lines (≤ 12)`,
-        m.top.length <= 12 && (o.bars ? bars >= 5 : bars === 0) && o.rolls(rolls) && offOpen.length === 0 && o.pass.every((x) => m.pass.includes(x)) && (o.noPass ?? []).every((x) => !m.pass.includes(x)), { bars, rolls, offOpen, pass: m.pass, top: m.top.map((x) => x.id) });
+        m.top.length <= 12 && (o.bars ? bars >= 5 : bars === 0) && o.rolls(rolls) && offOpen.length === 0 && o.pass.every((x) => m.pass.includes(x)) && (o.noPass ?? []).every((x) => !m.pass.includes(x)), { bars, rolls, offOpen, offWhy: m.opens.find((x) => x.off)?.tip ?? m.opens.find((x) => x.off)?.text, pass: m.pass, top: m.top.map((x) => x.id) });
     };
     // E (several models): the roll matrix alone of 롤 분석 · E1 (one model): the roll windows · neither: a Bar window
     if (many) { await rowOf(2, many.equip).click(); await p.waitForTimeout(400);
-      judge(`an equipment of ${many.products.length} models`, await menuOf(rowOf(2, many.equip)), { bars: false, rolls: (r) => (many.products.length <= 4 ? r.length >= 5 : r.length === 1 && r[0] === 'open.rollmatrix'), pass: [], noPass: ['baro.go.bar', 'baro.go.roll'] }); } // (U-166: 2 ~ 4 models — the roll windows split, listed · 5 or more — the matrix only)
+      judge(`an equipment of ${many.products.length} models`, await menuOf(rowOf(2, many.equip)), { bars: REP_ON && many.products.length <= 4, rolls: (r) => (many.products.length <= 4 ? r.length >= 5 : r.length === 1 && r[0] === 'open.rollmatrix'), pass: [], noPass: ['baro.go.bar', 'baro.go.roll'] }); } // (U-166: 2 ~ 4 models — the roll windows split, listed · 5 or more — the matrix only)
     if (one) { await rowOf(2, one.equip).click(); await p.waitForTimeout(400);
-      judge('an equipment of one model', await menuOf(rowOf(2, one.equip)), { bars: false, rolls: (r) => r.length >= 5, pass: [], noPass: ['baro.go.bar'] }); }
+      judge('an equipment of one model', await menuOf(rowOf(2, one.equip)), { bars: REP_ON, rolls: (r) => r.length >= 5, pass: [], noPass: ['baro.go.bar'] }); }
     // EP · R1 · R+ : under the first equipment (the pick let go first — a click inside a picked equipment only moves the current one)
     const unpick = async () => { await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250); };
     await unpick();
@@ -74,17 +76,17 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     await unpick();
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await row(3, 0).click(); await p.waitForTimeout(400);
-    judge('a model', await menuOf(row(3, 0)), { bars: false, rolls: (r) => r.length >= 5, pass: ['baro.go.eq'], noPass: ['baro.go.bar', 'baro.go.roll'] });
+    judge('a model', await menuOf(row(3, 0)), { bars: REP_ON, rolls: (r) => r.length >= 5, pass: ['baro.go.eq'], noPass: ['baro.go.bar', 'baro.go.roll'] });
     await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     await unpick(); await row(4, 0).click(); await p.waitForTimeout(400);
     const m1 = await menuOf(row(4, 0));
-    judge('one roll', m1, { bars: false, rolls: (r) => r.length >= 5, pass: ['baro.go.bar', 'baro.go.eq'], noPass: ['baro.go.roll'] });
+    judge('one roll', m1, { bars: REP_ON, rolls: (r) => r.length >= 5, pass: ['baro.go.bar', 'baro.go.eq'], noPass: ['baro.go.roll'] });
     check(`one roll: the other analyses one line each (${m1.top.filter((x) => /^open\.in\./.test(x.id)).map((x) => x.text).join(' · ')}) — none of an analysis with no line`,
-      m1.top.some((x) => x.id === 'open.in.tab.roll') && !m1.top.some((x) => x.id === 'open.in.tab.bar') && Object.entries(m1.sub).every(([, v]) => v.length > 0), m1.top.map((x) => x.id));
+      m1.top.some((x) => x.id === 'open.in.tab.roll') && m1.top.some((x) => x.id === 'open.in.tab.bar') === REP_ON && Object.entries(m1.sub).every(([, v]) => v.length > 0), m1.top.map((x) => x.id));
     await unpick(); await row(4, 0).click(); await p.waitForTimeout(300); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(400);
     const two = await p.locator('[role=treeitem][aria-selected=true]').count();
     check(`two rolls are picked (${two})`, two === 2, two);
-    judge('two rolls of one model', await menuOf(row(4, 0)), { bars: false, rolls: (r) => r.length >= 5, pass: ['baro.go.eq'], noPass: ['baro.go.bar', 'baro.go.roll'] });
+    judge('two rolls of one model', await menuOf(row(4, 0)), { bars: REP_ON, rolls: (r) => r.length >= 5, pass: ['baro.go.eq'], noPass: ['baro.go.bar', 'baro.go.roll'] });
     // mixed: the second roll + a bar of the first — read as rolls, said in the head (the second roll picked before the first
     //  roll's bars are opened: its row is out of view after)
     await unpick(); await row(4, 1).click(); await p.waitForTimeout(300); await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(1200);

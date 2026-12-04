@@ -159,7 +159,7 @@ const BASE = process.argv[2];
     const tabs = await a.locator('[data-testid=detail] [role=tab]').evaluateAll((xs) => xs.map((x) => [x.textContent, x.getAttribute('aria-selected')]));
     check('D-26 · ② 라: an aside with four tabs (대상 · 선택 항목 · 결과 · 옵션), one selected', (await detail(a).getAttribute('aria-label')) === '상세 창'
       && tabs.map((x) => x[0]).join() === '대상,선택 항목,결과,옵션' && tabs.filter((x) => x[1] === 'true').length === 1, tabs);
-    check('D-6: it follows the set — the head names it ("롤 1 · bar N · EQ · model")', (await head(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)} · ${e0.equip} · ${p0.product}`, await head(a));
+    check('D-6: it follows the set — the head names it ("롤 1 · bar N · EQ · model")', ((h) => h === `롤 1 · bar ${r0.n_bars}${ngOf(r0)} · ${e0.equip} · ${p0.product}` || h.startsWith(`롤 1 · bar ${r0.n_bars}${ngOf(r0)} · ${e0.equip} · ${p0.product} · 대표 `))(await head(a)), await head(a)); // (검토 S7-103 §2: 대표 켬 — '· 대표 bar: …' after it)
     // (rc5 #5 · 검토 S7-83 §2: with a roll window drawn '대상' is its roll summary card — roll_target_check holds that; these
     // D-steps are the frame's own rows for the explorer's pick: the FP windows opened above closed first)
     await W.closeAll(a); await a.waitForTimeout(400);
