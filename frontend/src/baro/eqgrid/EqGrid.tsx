@@ -12,6 +12,7 @@ import { arrange, type View } from './order';
 import { floor, labelOn, look, seq } from './ramp';
 import { BAND_W, cellAt, cellPx, counts, HEAD_H, inRegion, MAX_Z, NAME_W, region, regionLines, scaleTop, step, type At, type Region } from './geom';
 import { cellKey, type Cell, type GridData, type Line } from './types';
+import { drawGlyph, type GlyphSet } from '../../lib/glyphs';
 
 export type GridHit = { kind: 'cell'; row: string; col: string } | { kind: 'row'; row: string } | { kind: 'col'; col: string };
 export type GridMenu = { place: 'cell' | 'row' | 'col' | 'region' | 'empty'; rows: string[]; cols: string[] };
@@ -21,6 +22,8 @@ export type Mark = { text: string; tone: 'strong' | 'mid' | 'muted' };
 const CB_H = 18, BAND_CHIP = 16, VERD_W = 168; // (U-175: the cause verdict's column — a chip a row)
 
 type Props = {
+  /** U-186 ①: a column's picture letter (map A's phenomena — none: the name only). */
+  colGlyph?: (col: string) => { set: GlyphSet; k: string } | null;
   data: GridData; view: View;
   /** 검토 S7-57e §2-1: rc8's [맞춤] — a new number = back to the whole grid in the box (zoom 1) · the cell size told back (rc8's size words) */
   fitNonce?: number; onCell?: (kx: number, ky: number) => void;
@@ -52,7 +55,7 @@ type Props = {
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, colTip, label, band, colBand, scale, fitNonce = 0, onCell, verdict, rings }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, colTip, label, band, colBand, scale, fitNonce = 0, onCell, verdict, rings, colGlyph }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
   const sc = useMemo(() => scale ?? { lo: 0, hi: scaleTop(data, rows, cols), flip: false }, [scale, data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
@@ -152,7 +155,10 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       cols.forEach((c, j) => {
         if (kx < 9 && j % every !== 0 && !pk.has(c.id)) return;
         t.fillStyle = pk.has(c.id) ? PICK : ink('#5B6470');
-        t.save(); t.translate(j * kx + kx / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.label ?? c.id, 0, 0); t.restore();
+        // (U-186 ① · 걸음 0 §4 #1: a phenomenon column's picture letter at the label's foot, upright — the label moves along its slant)
+        const gk = kx >= 14 ? colGlyph?.(c.id) ?? null : null, GS = 14;
+        if (gk) drawGlyph(t, gk.set, gk.k, j * kx + kx / 2 - GS / 2, HEAD_H - GS - 2, GS, { actual: pk.has(c.id) ? PICK : ink('#5B6470'), design: ink('#8A93A0'), hit: '#C2410C', fill: ink('#5B6470') });
+        t.save(); t.translate(j * kx + kx / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(c.label ?? c.id, gk ? GS + 6 : 0, 0); t.restore();
       });
       if (band) { t.fillStyle = ink('#5B6470'); t.textBaseline = 'bottom'; t.fillText(band.title, W + 8, HEAD_H - 4); }
       if (verdict) { t.fillStyle = ink('#5B6470'); t.textBaseline = 'bottom'; t.fillText(verdict.title, W + bw + 6, HEAD_H - 4); }

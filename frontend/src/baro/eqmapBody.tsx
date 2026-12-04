@@ -100,7 +100,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {data && <EqGrid data={data} view={view} colTip={colTipOf} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
+        {data && <EqGrid data={data} view={view} colGlyph={(c) => (c !== 'other' && PHENOMENA.includes(c) ? { set: 'ph', k: c } : null)} /* (U-186 ① #1) */ colTip={colTipOf} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
           verdict={verdictCol} rings={rings}
           onDouble={(h) => { if (h.kind === 'cell') enterB(h.col); else if (h.kind === 'row') look(eqRef(h.row)); }} onEnter={(h) => { if (h.kind === 'cell') enterB(h.col); }} />}
       </div>

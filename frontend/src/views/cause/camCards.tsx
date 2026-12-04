@@ -4,6 +4,7 @@
 // Numbers from the answer only (cam_flip's arrows · camera.bands). Words: the window's terms (the cards' words are the first
 // to be in three languages — U-184) · the old frame keeps the Korean given here.
 import { useWinWords } from '../../lib/winStore';
+import { GlyphPlain } from '../../components/GlyphPlain';
 import type { CauseFamily } from '../../api';
 import { camState, relColour, type Band, FLIP } from './camBand';
 
@@ -48,7 +49,7 @@ export function CamFlipCard({ eq, f, bands, channels, onFp }: { eq: string; f: C
   return (
     <div className="panel" data-testid="cause-card-flip" data-cam={top.cam} data-axis={top.axis} style={{ marginBottom: 10, padding: 10 }}>
       <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-        <span data-testid="cause-card-icon" aria-hidden style={{ display: 'inline-block', width: 24, height: 24, flex: '0 0 24px' }} />{/* (검토 S7-96a §2-1: the picture letter's place — empty until U-186) */}
+        <span data-testid="cause-card-icon" style={{ display: 'inline-flex', width: 24, height: 24, flex: '0 0 24px' }}><GlyphPlain set="ph" k="cam_flip" size={24} /></span>{/* (U-186 ① #3: the picture letter in S7-96a's place) */}
         <b style={{ fontSize: 15 }} data-testid="cause-card-flip-title">{w('baro.card.flip.title', { eq, cam: top.cam, axis: axisWord(top.axis) }, `${eq} · ${top.cam} · ${axisWord(top.axis)} 방향 반대`)}</b>
         <span className="chip warn" data-testid="cause-card-check">{w('baro.card.check', {}, '확인 필요')}</span>
       </div>
@@ -138,7 +139,7 @@ export function CamShakeCard({ eq, cam, sig, loud = [], of = 0 }: { eq: string; 
   return (
     <div className="panel" data-testid="cause-card-shake" data-cam={name} data-some={some ? `${loud.length}/${of}` : ''} style={{ marginBottom: 10, padding: 10 }}>
       <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-        <span data-testid="cause-card-icon" aria-hidden style={{ display: 'inline-block', width: 24, height: 24, flex: '0 0 24px' }} />
+        <span data-testid="cause-card-icon" style={{ display: 'inline-flex', width: 24, height: 24, flex: '0 0 24px' }}><GlyphPlain set="ph" k="cam_noise" size={24} /></span>
         <b style={{ fontSize: 15 }} data-testid="cause-card-shake-title">{some ? w('baro.card.shake.titleSome', { eq, cam: name, k: loud.length, n: of }, `${eq} · ${name} 롤 ${loud.length} / ${of} 에서 흔들림 큼`)
           : w('baro.card.shake.title', { eq, cam: name }, `${eq} · ${name} 흔들림 큼`)}</b>
         <span className="chip warn">{w('baro.card.check', {}, '확인 필요')}</span>

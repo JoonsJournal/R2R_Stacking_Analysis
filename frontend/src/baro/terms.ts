@@ -1491,3 +1491,4 @@ registerTerms({
 }, 'baro');
 
 import './termsLang'; // (U-184: the cards' words in English · Chinese)
+import './glyphs/glyphTerms'; // (U-186 ①: the picture letters' words in three languages)

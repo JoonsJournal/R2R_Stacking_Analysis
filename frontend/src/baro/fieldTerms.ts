@@ -5,6 +5,7 @@
 // [낱말 표 내보내기]: the cards' keys with ko · en · zh-CN filled — the field corrects it and puts it in the config folder.
 import { hasTerm, LANGS, registerTerms, termIn, type Lang } from '../core/terms';
 import { CARD_KEYS } from './termsLang';
+import { GLYPH_TERM_KEYS } from './glyphs/glyphTerms';
 
 export type FieldReport = { file?: string; applied: number; skipped: { key: string; lang: string; why: string }[]; broken?: string };
 let report: FieldReport = { applied: 0, skipped: [] };
@@ -46,6 +47,6 @@ export async function loadFieldTerms(): Promise<FieldReport> {
 /** The field's table to correct: the cards' keys · every language filled (Korean is the base). */
 export function exportCardTerms(): string {
   const body: Record<string, unknown> = { version: 1, _note: '사람 이름 · 설비 이름을 넣지 마세요 — 고친 파일은 설정 폴더(config)의 terms.json 으로 · 앱의 [낱말 다시 읽기] / Do not put names of people or equipment — save the corrected file as terms.json in the config folder · [낱말 다시 읽기] in the app / 请勿填写人名或设备名 — 修改后的文件保存为 config 文件夹中的 terms.json · 在应用中点击 [낱말 다시 읽기]' }; // (검토 S7-96 §4-2: three languages)
-  for (const l of LANGS) body[l] = Object.fromEntries(CARD_KEYS.map((k) => [k, termIn(k, l) ?? termIn(k, 'ko') ?? '']));
+  for (const l of LANGS) body[l] = Object.fromEntries([...CARD_KEYS, ...GLYPH_TERM_KEYS].map((k) => [k, termIn(k, l) ?? termIn(k, 'ko') ?? ''])); // (U-186: the picture letters' words too)
   return JSON.stringify(body, null, 2);
 }

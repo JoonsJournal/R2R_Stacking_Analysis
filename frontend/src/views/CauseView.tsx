@@ -25,6 +25,9 @@ import { condText, excludeOf } from '../lib/rollTrend';
 import { useUI } from '../store';
 import { useOfferMany } from '../shell/commandBus';
 import { showPlace } from '../shell/flash';
+import { GlyphPlain } from '../components/GlyphPlain';
+import { GLYPH_KEYS } from '../lib/glyphs';
+const GLYPH_PH = GLYPH_KEYS.ph; // (U-186 ①: the map's seven phenomena = the cause families of the same keys)
 
 const SIDE = { equip: '설비 쪽', roll: '롤 쪽', camera: '카메라' } as const;
 const SIDE_COLOR = { equip: '#804038', roll: '#243B6B', camera: '#6B7280' } as const; // (MULTIWINDOW 2.5 — 밤색 · 남색 · 회색)
@@ -165,7 +168,7 @@ export default function CauseView() {
             {d.families.length === 0 && <p className="small muted" data-testid="cause-nothing">{d.none ? '찾은 것 없음 — 롤마다 경향이 없음' : '사전에 맞는 후보가 없음 — 찾은 모양이 가설의 기대와 맞지 않음'}</p>}
             {d.families.map((f) => (
               <button key={f.key} type="button" className={`cause-fam${fam?.key === f.key ? ' on' : ''}`} data-testid={`cause-fam-${f.key}`} onClick={() => { setFamKey(f.key); setStair(null); }}>
-                <b>{f.title}</b><span className="small muted">{f.verdict}</span></button>))}
+                <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{GLYPH_PH.includes(f.key) && <GlyphPlain set="ph" k={f.key} size={24} />}<b>{f.title}</b></span><span className="small muted">{f.verdict}</span></button>))}{/* (U-186 ① #2: the family's picture letter — the map's seven only) */}
             {inWindow && <NotRaised eq={eq} rolls={useRolls} fams={d.families.map((f) => f.key)} onRolls={setRollList} />}
           </aside>
           <main style={{ minWidth: 0 }}>
@@ -221,7 +224,7 @@ function NotRaised({ eq, rolls, fams, onRolls }: { eq: string; rolls: string[]; 
     <div className="small muted" data-testid="cause-not-raised" style={{ marginTop: 8 }} title={tip}>
       {lines.map((x) => (
         <div key={x.ph} data-testid={`cause-not-raised-${x.ph}`} data-rolls={x.hit.join(',')} style={{ marginTop: 2 }}>
-          {w('baro.cause.notRaised.line', { ph: w(`baro.eqmap.ph.${x.ph}`, {}, x.ph), k: x.hit.length, n: x.seen }, `올리지 않은 것: ${x.ph} — 롤 ${x.hit.length} / ${x.seen}`)}{' '}
+          {GLYPH_PH.includes(x.ph) && <><GlyphPlain set="ph" k={x.ph} size={20} />{' '}</>}{w('baro.cause.notRaised.line', { ph: w(`baro.eqmap.ph.${x.ph}`, {}, x.ph), k: x.hit.length, n: x.seen }, `올리지 않은 것: ${x.ph} — 롤 ${x.hit.length} / ${x.seen}`)}{' '}
           <button type="button" className="core-link t-body" data-testid={`cause-not-raised-go-${x.ph}`} onClick={() => onRolls(x.hit)}>{w('baro.cause.notRaised.go', {}, '그 롤만으로 보기')}</button>
           {x.hit.length === 1 && <span data-testid="cause-one-roll"> — {w('baro.cause.oneRoll', {}, '롤 1개 — 그 롤의 모양만 봄 · 설비인지 롤인지는 같은 설비의 롤 3개부터')}</span>}
         </div>))}
