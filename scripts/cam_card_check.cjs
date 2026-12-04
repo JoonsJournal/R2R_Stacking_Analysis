@@ -49,9 +49,12 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       await p.locator('[data-testid=say-line]').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
       await p.getByTestId('cause-card-shake').first().scrollIntoViewIfNeeded(); await shot(p, { path: `${OUT}/U183D_card_shake_d1920.png` });
     }
-    check(`④ the shake card on ${SH}: "${st}" · axes ${axes} · bars ${barsN} · "${rank}"`, /흔들림 큼/.test(st) && axes === 2 && barsN === 6 && /위에서 \d+ 번째/.test(rank), { st, axes, barsN, rank });
+    check(`④ the shake card on ${SH}: "${st}" · axes ${axes} · bars ${barsN} · "${rank}"`, /흔들림 큼/.test(st) && axes === 2 && /위에서 \d+ 번째\([XY] 방향\)/.test(rank), { st, axes, barsN, rank });
+    // (검토 S7-96 §2-2: drawn from the rolls the judgement saw loud — SCX17 one roll of three · that roll red in the rolls' row)
+    const some = await p.getByTestId('cause-card-shake').first().getAttribute('data-some'), loudN = await p.getByTestId('cause-card-shake-rolls').evaluateAll((es) => es.map((e) => Number(e.getAttribute('data-loud'))));
+    check(`④b the loud rolls: ${some} · the rows' red rolls ${loudN.join(' · ')} · '롤 k / n' in the head`, /^\d+\/\d+$/.test(some ?? '') && /롤 \d+ \/ \d+ 에서/.test(st) && loudN.length === 2 && loudN.every((x) => x === Number(some.split('/')[0])), { some, loudN, st });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

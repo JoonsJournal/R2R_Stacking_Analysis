@@ -1720,8 +1720,12 @@ def eqview_camsigma(frm: str | None = Query(None, alias="from"), to: str | None 
     if not camsigma.ON:
         return {"off": True, "eqs": {}}
     st = job.stamp()
-    return store.memo(("eqview.camsigma", frm, to, eq, st, job.moved(), store.key),  # (eq: that equipment's rolls' σ too — the card)
-                      lambda: camsigma.read(job.rolls(), lambda e, m, r: heavy._read(heavy._path(e, m, r)), frm, to, eq))
+    # (검토 S7-96 §2-4: the rolls' σ kept once without the equipment — another equipment: summarise only)
+    rs, missing = store.memo(("eqview.camsigma.rows", frm, to, st, job.moved(), store.key),
+                             lambda: camsigma.rows(job.rolls(), lambda e, m, r: heavy._read(heavy._path(e, m, r)), frm, to))
+    out = camsigma.summarise(rs, eq)  # (eq: that equipment's rolls' σ too — the card)
+    out["missing"] = missing
+    return out
 
 
 @data.get("/eqview/control")

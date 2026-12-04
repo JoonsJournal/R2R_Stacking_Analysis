@@ -298,6 +298,8 @@ function CamArrows({ f }: { f: CauseFamily }) {
   const big = Math.max(1e-9, ...A.flatMap((a) => [...a.actual, ...a.expected].map((v) => Math.abs(v ?? 0))));
   const k = 26 / big;
   const flip = new Set((f.tests.relation as string[] | undefined) ?? []);
+  // (검토 S7-96 §3: a flipped camera has the camera tab's direction card — the same picture twice is folded here, its words stay)
+  if (flip.size) return <div className="small" data-testid="cause-cam-arrows" data-folded={1} style={{ marginTop: 4 }}>{(f.say ?? []).map((t) => <div key={t} data-testid="cause-cam-say">{t}</div>)}<div className="muted">카메라 탭의 방향 카드에 그림</div></div>;
   const arrow = (x: number, y: number, v: (number | null)[], dash: boolean, col: string, key: string) => {
     const dx = (v[0] ?? 0) * k, dy = -(v[1] ?? 0) * k;
     if (Math.hypot(dx, dy) < 1) return null;
@@ -429,9 +431,9 @@ function tabMark(d: Cause, k: string): string {
 }
 
 /** U-183 D: the shake card's numbers — asked when the camera tab shows a noisy camera (one equipment's answer). */
-function ShakeCardFor({ eq, cam }: { eq: string; cam: number }) {
+function ShakeCardFor({ eq, cam, loud, of }: { eq: string; cam: number; loud?: string[]; of?: number }) {
   const [sig] = useAsync(() => api.camSigma(eq), [eq]);
-  return Number.isFinite(cam) ? <CamShakeCard eq={eq} cam={cam} sig={sig ?? null} /> : null;
+  return Number.isFinite(cam) ? <CamShakeCard eq={eq} cam={cam} sig={sig ?? null} loud={loud} of={of} /> : null;
 }
 
 function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void; onRolls?: (r: string[]) => void; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y') => void }) {
@@ -482,13 +484,13 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
     };
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
       {cam && fl && <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />}{/* (U-183 D: the field card first — the tables below as they were) */}
-      {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} />}
+      {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} loud={(nz.tests.rolls as string[] | undefined) ?? []} of={Number(nz.tests.of_rolls ?? 0)} />}{/* (검토 S7-96 §2-2: the rolls the judgement saw loud) */}
       {cam && bands.length > 1 && <CamBand bands={bands} channels={cam.channels} onRolls={onRolls} />}
       {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>
         <tbody>{cam.channels.map((ch, c) => { const rx = cam.relation?.[c]?.[0], ry = cam.relation?.[c]?.[1], nzv = cam.noise?.[c]; return (
           <tr key={ch}><td>{ch}</td>{([['X', rx], ['Y', ry]] as const).map(([a, v]) => relCell(ch, a, v))}<td style={tint(nzv != null && nzv >= 1.5)}>{nzv ?? '—'}</td></tr>); })}</tbody></table>}
       <div className="small muted">관계 = 다른 세 카메라의 움직임에 대한 이 카메라의 움직임(1 = 함께, −1 = 반대 — 축이 뒤집혔을 수 있음)</div>
-      {mixed.length > 0 && <div className="small warn" data-testid="cause-cam-mixed">{mixed.join(' · ')}: 롤마다 다름 — 합친 값은 뜻이 없음 · 위의 롤의 띠로 갈라 보세요</div>}
+      {mixed.length > 0 && <div className="small warn" data-testid="cause-cam-mixed" data-n={mixed.length}>{cam && mixed.length >= cam.channels.length * 2 ? '모든 카메라 · 축' : mixed.join(' · ')}: 롤마다 다름 — 합친 값은 뜻이 없음 · 위의 롤의 띠로 갈라 보세요</div>}{/* (검토 S7-96 §2-1: all eight — not a list of names) */}
       {cam && cam.start_offset.length > 1 && <table className="diag-table small" data-testid="cause-cam-starts"><thead><tr><th>롤</th>{cam.channels.flatMap((ch) => [`${ch} X`, `${ch} Y`]).map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{cam.start_offset.map((row, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td>{[0, 4, 1, 5, 2, 6, 3, 7].map((j) => <td key={j}>{row[j] != null ? fmt(row[j]!, 1) : '—'}</td>)}</tr>)}</tbody></table>}
       {cam && cam.start_offset.length > 1 && <div className="small muted">칸 = 롤의 시작값이 같은 축의 다른 카메라 평균에서 떨어진 양(µm) — 한 열만 롤 사이에서 뛰면 그 카메라를 만진 것일 수 있음</div>}

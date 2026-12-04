@@ -41,7 +41,7 @@ def test_one_camera_three_times_is_the_top_and_all_four_twice_is_said():
     t, rd = setup()
     a = camsigma.read(t, rd, series="EQ00")
     fp3x = next(c for c in a["eqs"]["EQ00"]["cams"] if c["camera"] == "FP3" and c["axis"] == "X")
-    assert fp3x["rank"] == 1 and abs(fp3x["sigma"] / fp3x["others"] - 3) < 0.3 and fp3x["of"] == a["n"] == 80
+    assert fp3x["rank"] == 1 and abs(fp3x["sigma"] / fp3x["others"] - 3) < 0.3 and fp3x["of"] == 40 and a["n"] == 80  # (검토 S7-96 §2-3: the place inside the axis — 10 × 4)
     assert a["eqs"]["EQ01"]["all4"] is True and a["eqs"]["EQ02"]["all4"] is False
     assert all(x["sigma"] < 50 for e in a["eqs"].values() for x in e["cams"])  # (the skipped bar's 99 never used)
     assert [r["roll"] for r in fp3x["rolls"]] == ["R00", "R01"]
@@ -70,3 +70,18 @@ def test_off_reads_nothing(monkeypatch):
     from app import main
     monkeypatch.setattr(camsigma, "ON", False)
     assert main.eqview_camsigma(None, None, None) == {"off": True, "eqs": {}}
+
+
+def test_the_place_is_inside_one_axis_and_rows_are_kept_without_the_equipment():
+    """검토 S7-96 §2-3 · §2-4: X 5 µm beside Y 6 µm everywhere — first of X (mixed with Y it would be ninth) · rows() + summarise()
+    = read() (the rows kept once — another equipment asks summarise only)."""
+    rs = [{"eq": "E0", "roll": "r0", "t0": "2026-11-01", "sigma": np.array([5.0, 3, 3, 3, 6, 6, 6, 6]), "bars": 4},
+          {"eq": "E1", "roll": "r1", "t0": "2026-11-01", "sigma": np.array([3.0, 3, 3, 3, 6, 6, 6, 6]), "bars": 4}]
+    a = camsigma.summarise(rs)
+    fp1x = next(c for c in a["eqs"]["E0"]["cams"] if c["camera"] == "FP1" and c["axis"] == "X")
+    assert (fp1x["rank"], fp1x["of"]) == (1, 8)
+    t, rd = setup()
+    got, missing = camsigma.rows(t, rd)
+    b = camsigma.summarise(got, "EQ03")
+    b["missing"] = missing
+    assert b == camsigma.read(t, rd, series="EQ03") and missing == 0 and len(got) == 20

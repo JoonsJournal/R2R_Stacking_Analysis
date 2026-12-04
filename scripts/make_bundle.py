@@ -45,8 +45,9 @@ DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/proc
 EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]
 # test-only DB tooling and anything that could carry credentials never ship
 EXCLUDE_PREFIXES = ("docker/", "scripts/seed_mssql.py", "scripts/docker_env.py")
-SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "config/site_columns.json", "config/equipment_sizes.yaml", "data/catalog/*", "data/cache/*", "*.secrets.yaml",
+SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "config/site_columns.json", "config/equipment_sizes.yaml", "config/terms.json", "data/catalog/*", "data/cache/*", "*.secrets.yaml",
                    "*.env", "*.pem", "*.key", "*.pfx")
+# terms.json (U-184 · 검토 S7-96 §4-1: the site's own words — kept by the site, never shipped, so a new version never overwrites it) ·
 # site_stats.json (measured speeds of a site's DB), data/catalog/ (a site's equipment list cache) and data/cache/
 # (DB rows, measured values) stay on that PC
 WHEEL_PLATFORM = ("x86_64-pc-windows-msvc", "win_amd64", "3.12")  # uv platform, pip platform tag, Python

@@ -49,8 +49,9 @@ def summarise(rolls: list[dict], series: str | None = None) -> dict:
         with np.errstate(all="ignore"):
             s = np.nanmedian(M, axis=0)
         eqs[eq] = {"sigma": s, "rolls": rs, "bars": int(sum(r["bars"] for r in rs)), "channels": rs[0].get("channels") or ["FP1", "FP2", "FP3", "FP4"]}
-    allv = np.array([v for e in eqs.values() for v in e["sigma"] if np.isfinite(v)])
-    N = len(allv)
+    # (검토 S7-96 §2-3: the place inside one axis — X and Y may differ in size: N = equipments × 4 per axis)
+    axv = [np.array([e["sigma"][a * 4 + c] for e in eqs.values() for c in range(4) if np.isfinite(e["sigma"][a * 4 + c])]) for a in range(2)]
+    N = int(sum(len(x) for x in axv))
     with np.errstate(all="ignore"):
         all_med = [float(np.nanmedian([e["sigma"][a * 4 + c] for e in eqs.values() for c in range(4)])) for a in range(2)] if eqs else [None, None]
         four = {eq: float(np.nanmedian(e["sigma"])) for eq, e in eqs.items()}
@@ -65,25 +66,27 @@ def summarise(rolls: list[dict], series: str | None = None) -> dict:
                 others = [float(e["sigma"][a * 4 + k]) for k in range(4) if k != c]
                 with np.errstate(all="ignore"):
                     om = float(np.nanmedian(others)) if np.isfinite(others).any() else None
-                rank = int((allv > v).sum()) + 1 if np.isfinite(v) else None
+                av = axv[a]
+                rank = int((av > v).sum()) + 1 if np.isfinite(v) else None
                 cams.append({"camera": e["channels"][c], "c": c, "axis": "XY"[a], "sigma": round(v, 3) if np.isfinite(v) else None,
                              "others": round(om, 3) if om is not None and np.isfinite(om) else None,
                              "all": round(all_med[a], 3) if all_med[a] is not None and np.isfinite(all_med[a]) else None,
-                             "rank": rank, "of": N, "pct": round(100.0 * (allv <= v).mean(), 1) if np.isfinite(v) and N else None,
+                             "rank": rank, "of": len(av), "pct": round(100.0 * (av <= v).mean(), 1) if np.isfinite(v) and len(av) else None,
                              **({"rolls": [{"roll": r["roll"], "t0": r.get("t0"), "sigma": round(float(r["sigma"][a * 4 + c]), 3) if np.isfinite(r["sigma"][a * 4 + c]) else None} for r in e["rolls"]]} if series == eq else {})})
         out[eq] = {"cams": cams, "n_rolls": len(e["rolls"]), "n_bars": e["bars"], "all4": bool(np.isfinite(four[eq]) and four[eq] >= cut and len(fv) >= 2),
                    "four": round(four[eq], 3) if np.isfinite(four[eq]) else None}
     return {"eqs": out, "all_median": [round(x, 3) if x is not None and np.isfinite(x) else None for x in all_med], "n": N, "top_all4": TOP_ALL4}
 
 
-def read(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str | None = None, series: str | None = None) -> dict:
-    """The data set's rolls (inside the period) → their kept files (read_kept(eq, model, roll) → dict | None) → the answer.
-    Rolls without a kept file are counted, not read again (the roll trend makes them)."""
+def rows(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str | None = None) -> tuple[list[dict], int]:
+    """The data set's rolls (inside the period) → each kept file's σ [8] (read_kept(eq, model, roll) → dict | None) and how many
+    had no kept file (counted, not read again — the roll trend makes them). No equipment in it: kept once, every card reads it
+    (검토 S7-96 §2-4 — an equipment changed: summarise only)."""
     t = rolls_table
     if len(t) and (frm or to):
         t1 = t["t1"].astype(str) if "t1" in t else t["t0"].astype(str)
         t = t[((t1 >= frm) if frm else True) & ((t["t0"].astype(str) <= to + "~") if to else True)]
-    rows, missing = [], 0
+    out, missing = [], 0
     for r in t.itertuples() if len(t) else []:
         h = read_kept(str(r.eq), str(r.product), str(r.roll))
         if h is None:
@@ -91,7 +94,13 @@ def read(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str |
             continue
         sig, nb = roll_sigma(h)
         if nb:
-            rows.append({"eq": str(r.eq), "roll": str(r.roll), "t0": str(r.t0), "sigma": sig, "bars": nb, "channels": h.get("channels")})
-    out = summarise(rows, series)
+            out.append({"eq": str(r.eq), "roll": str(r.roll), "t0": str(r.t0), "sigma": sig, "bars": nb, "channels": h.get("channels")})
+    return out, missing
+
+
+def read(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str | None = None, series: str | None = None) -> dict:
+    """rows() → summarise() (the answer · `series`: that equipment's rolls' σ too)."""
+    rs, missing = rows(rolls_table, read_kept, frm, to)
+    out = summarise(rs, series)
     out["missing"] = missing
     return out
