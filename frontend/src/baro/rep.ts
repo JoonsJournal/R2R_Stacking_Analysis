@@ -7,7 +7,7 @@ import { dataStampOf, noteStamp } from './dataStamp';
 
 /** U-176 · S7-87b §3-2: the one switch of the 성분 바탕 screens — on in the rc6 branch, merged into rc5 off. */
 /** The one switch (repOn — with backend partsbase.ON). rc5: merged off — U-176 · S7-87b §3: on once its steps are accepted. */
-export const REP = { on: false }; // (rc5: merged off — U-176 · S7-87b §3: on with partsbase.ON once its steps are accepted)
+export const REP = { on: true }; // (rc5: on — 검토 S7-98 §1 (12/4): the representative bar · roll accepted · with partsbase.ON)
 
 export type RepBar = { uid: string; roll?: string; label: string; r: number; size?: number | null; n_cand: number; weak: boolean };
 export type RepGroup = { why: string | null; n_rolls: number; n_bars: number; agree?: number | null; bar?: RepBar; far?: { uid: string; roll?: string; label: string; s: number };
