@@ -69,12 +69,20 @@ const CASES = {
     check(`S11 창 안 누름: 층 상세 ${u0} → ${u1} · 탐색기 고름 그대로 ${JSON.stringify(pk1)} · 지금 '${now}'`, !!u1 && u1 !== u0 && JSON.stringify(pk0) === JSON.stringify(pk1) && /지금/.test(now), { u0, u1, pk0, pk1, now });
   },
   async S12(p) { // a row pressed in 실험 후보 (설비 순위 is a chart) → the summary follows that equipment · the explorer's pick stays
-    await start(p); await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(800);
+    // (실험 후보 ranks across the equipment — off with one equipment picked (the level table): two picked)
+    await start(p); const e2 = p.locator('[role=treeitem][aria-level="2"]'); await e2.nth(0).click(); await e2.nth(1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(800);
     await open(p, 'tab.eq', 'eqcand'); await open(p, 'tab.eq', 'eqsummary'); await W.arrange(p, 'side'); await p.waitForTimeout(4000);
     const pk0 = await picked(p), row = p.getByTestId('eqcand-row').nth(1), eq = (await row.getAttribute('data-equip').catch(() => null)) ?? '';
     await row.dispatchEvent('click'); await p.waitForTimeout(2500);
     const h = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '', pk1 = await picked(p);
     check(`S12 실험 후보 줄(${eq}) → 설비 요약 '${h}' · 탐색기 고름 그대로`, !!eq && h.includes(eq) && JSON.stringify(pk0) === JSON.stringify(pk1), { eq, h, pk0, pk1 });
+  },
+  async S12d(p) { // (12/5: S12 with nothing picked (D) — 실험 후보 opens on the data set whole; its row's lead must draw in 설비 요약 too)
+    await start(p); await open(p, 'tab.eq', 'eqcand'); await open(p, 'tab.eq', 'eqsummary'); await W.arrange(p, 'side'); await p.waitForTimeout(4000);
+    const row = p.getByTestId('eqcand-row').nth(1), eq = (await row.getAttribute('data-equip').catch(() => null)) ?? '';
+    await row.dispatchEvent('click'); await p.waitForTimeout(2500);
+    const h = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '';
+    check(`S12d (D) 실험 후보 줄(${eq}) → 설비 요약 '${h}'`, !!eq && h.includes(eq), { eq, h });
   },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)
