@@ -25,6 +25,7 @@ import { periodOf } from './period';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
+import { setCarry, TAB_OF } from './carry';
 
 /** The timeline's first address: the data set in use, by name (rc8's first sort is 'C 이하 비율' — the user asked for names). */
 /** The screen's address (its settings) kept in the window's view as it changes (rc5 #1 · R2). */
@@ -101,7 +102,10 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
     from: p?.from ?? null, to: p?.to ?? null,
     picked: new Set(pickedKey ? pickedKey.split('\n') : []),
     onPick: (id, mods) => onPickR.current(id, mods),
-    onMenu: (id, x, y) => menuR.current({ root, kind: 'roll', id }, x, y),
+    onMenu: (id, x, y) => { // (잇기 대조표 E14: a roll marked by the phenomenon shown — its menu opened: that meaning carried to the cause analysis)
+      const [eq, model, ...rest] = id.split('|');
+      if (ph && ph in TAB_OF && ix.state(id) === 'hit') setCarry({ root, eq, model, fam: ph, tab: TAB_OF[ph], rolls: [rest.join('|')], from: 'map' });
+      menuR.current({ root, kind: 'roll', id }, x, y); },
     ...(ph ? { markOf: ix.state, rowMark: ix.row } : {}),
     ...(recs ? { records: recs.records } : {}),
     ...(changes ? { changes } : {}),
