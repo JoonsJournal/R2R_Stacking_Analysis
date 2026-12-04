@@ -93,7 +93,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   //  does (unlead) · a press in a window keeps it: it is set there)
   const unleadNow = () => { if (W.w.hosts[W.host]?.lead) W.act([putLead(W.host, null)]); };
   // (검토 S7-100d: 넘기기 hands a target from window to window (U-181) — the lead stays when it is inside what was passed
-  //  (a passed bar · a bar of a passed roll): the windows keep what the user was on · outside it, let go: they draw what was passed)
+  //  (a passed node · a node under a passed one): the windows keep what the user was on · outside it, let go: they draw what was passed)
   const unleadOutside = (refs: TargetRef[]) => { const l = leadOf(W.w, W.host)?.ref; if (!l) return;
     if (!refs.some((r) => keyOf(r) === keyOf(l) || (r.kind !== l.kind && keyOf(ancestorOf(def.tree, l, r.kind) ?? l) === keyOf(r)))) unleadNow(); };
   const rootWas = useRef(S.root); // (X5: another data set picked — the lead (a ref of the one before) let go · not on the first draw)
