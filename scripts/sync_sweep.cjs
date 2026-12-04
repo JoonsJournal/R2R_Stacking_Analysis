@@ -84,6 +84,28 @@ const CASES = {
     const h = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '';
     check(`S12d (D) 실험 후보 줄(${eq}) → 설비 요약 '${h}'`, !!eq && h.includes(eq), { eq, h });
   },
+  // (검토 S7-100 §2 · 대조표 X1(G): a following roll window on a model, then an equipment of 2 ~ 4 models picked → the table splits
+  //  it: the window is not drawn again — its last model stays, a chip '나란히 보려면 [나란히 열기]' · no new window by itself)
+  async S07g(p) { await start(p);
+    const many = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id;
+      const e = (await (await fetch(`/api/explorer?dataset=${ds}`)).json()).equipments.find((x) => x.products.length >= 2 && x.products.length <= 4); return e ? { eq: e.equip, model: e.products[0].product ?? e.products[0] } : null; });
+    await p.getByPlaceholder('이름으로 거르기').fill(many.eq); await p.waitForTimeout(800); await unfold(p, 2);
+    await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(1200);
+    await open(p, 'tab.roll', 'fprun'); await p.waitForTimeout(3000);
+    const n0 = (await heads(p)).length, h0 = (await heads(p)).find((x) => x.kind === 'fprun')?.head ?? '';
+    await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(2500);
+    const hs = await heads(p), h1 = hs.find((x) => x.kind === 'fprun')?.head ?? '', chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
+    check(`S07g 설비(모델 ${many.eq} 여럿) → FP 연속 차트 그대로 '${h1.slice(0, 40)}' · 칩 '${chip}' · 창 ${n0} → ${hs.length}`, h1.replace(chip, '') === h0 && /나란히 열기/.test(chip) && hs.length === n0, { h0, h1, chip, n0, n1: hs.length });
+    await p.getByTestId('win-hold').first().locator('button').click(); await p.waitForTimeout(3000);
+    const n2 = (await heads(p)).length; check(`S07g [나란히 열기] 누름 → 창 ${n0} → ${n2}(모델마다)`, n2 >= 2, { n2 });
+  },
+  // (검토 S7-100 §2: 현상 지도 open on two equipments (E+), then one picked (E1 — ✕ by s7.A) → not drawn again · chip '따르지 않음 — …')
+  async S04g(p) { await start(p); const e2 = p.locator('[role=treeitem][aria-level="2"]'); await e2.nth(0).click(); await e2.nth(1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(800);
+    await open(p, 'tab.eq', 'eqmap'); await p.waitForTimeout(3000);
+    await p.locator('[data-cmd="explorer.unpick"]').first().click(); await p.waitForTimeout(1500); const h0 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? ''; /* (nothing picked: the data set whole — its last target) */ await e2.nth(0).click(); /* (a click inside the pick only moves its current one) */ await p.waitForTimeout(2500);
+    const h1 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '', chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
+    check(`S04g 설비 하나 → 현상 지도 그대로 · 칩 '${chip}'`, !!h0 && h1.replace(chip, '') === h0 && /^따르지 않음 — ./.test(chip), { h0, h1, chip });
+  },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)
     const other = p.locator('[role=treeitem][aria-level="1"]').nth(1);
