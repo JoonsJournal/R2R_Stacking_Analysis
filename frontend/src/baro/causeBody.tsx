@@ -82,6 +82,7 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
     <div className="baro-cause-body baro-old" data-testid="cause-body" data-ds={root} data-eq={e.eq} data-rolls={e.rolls.join(',')} data-models={e.models.join(',')} data-unit={u?.ref.kind} data-marks={(u?.marks ?? []).map((m) => m.kind).join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {tk && <div className="row small" data-testid="cause-carried" data-fam={tk.fam} data-rolls={tk.rolls.join(',')} style={{ gap: 6, padding: '2px 8px', color: color('text-2') }}>
         <span>{t('baro.cause.carried', { from: t(tk.from === 'map' ? 'baro.cause.carried.map' : 'baro.cause.carried.verdict'), ph: t(`baro.eqmap.ph.${tk.fam}`), n: tk.rolls.length })}</span>
+        {tk.rolls.length === 1 && <span data-testid="cause-one-roll" style={{ opacity: 0.8 }}>— {t('baro.cause.oneRollRest')}</span>}{/* (검토 S7-95 §2: one roll — said, not read as '안 됨') */}
         <button type="button" className="core-link t-body" data-testid="cause-carried-back" onClick={() => setTaken(null)}>{t('baro.cause.carried.back')}</button></div>}
       <MemoryRouter key={`${root}|${url}`} initialEntries={[url]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <PaintProvider value={paint}><WinHostContext.Provider value={host}><CauseView /></WinHostContext.Provider></PaintProvider>

@@ -52,11 +52,13 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       await shot(p, { path: `${OUT}/U181_cause_carried_d1920.png` });
       await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(600);
     }
+    const one = (await p.locator('[data-testid=cause-carried] [data-testid=cause-one-roll]').first().innerText().catch(() => '')).trim();
+    check(`①' one roll carried — said: "${one}" (검토 S7-95 §2)`, carRolls.length !== 1 || /그 롤의 모양만 봄/.test(one), { one });
     await p.getByTestId('cause-carried-back').first().click(); await p.waitForTimeout(6000);
     const of2 = (await p.getByTestId('cause-rolls-of').first().innerText().catch(() => '')).trim();
     check(`② [대상대로] → the line gone (${await p.getByTestId('cause-carried').count()}) · the equipment's rolls (${of2})`, (await p.getByTestId('cause-carried').count()) === 0 && /롤 \d+ \/ \d+/.test(of2), { of2 });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 2 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 3 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

@@ -1237,9 +1237,23 @@ registerTerms({
   'baro.opt.causean.rolls': '창에서 고른 롤',
   // (U-180 · 검토 S7-93a §2-1: under '찾은 것' — what the map shows on some rolls but not raised here)
   // (U-181 §2-1: a map cell's meaning carried into the window — where from · what · how many rolls · the way back)
+  // (U-183 D · U-184: the field cards' words — the first ones in three languages; ko here, en · zh-CN with the language switch)
+  'baro.card.flip.title': '{eq} · {cam} · {axis} 방향 반대', 'baro.card.check': '확인 필요', 'baro.card.top': '위에서 본 bar',
+  'baro.card.axis.X': 'X(MD)', 'baro.card.axis.Y': 'Y(CD)',
+  'baro.card.flip.legend': '실선 = 실제 움직임 · 점선 = 다른 셋이 말하는 방향 · 풀빛 = 함께 · 붉은빛 = 반대',
+  'baro.card.period.all': '모든 롤에서 반대 (롤 {n}개)', 'baro.card.period.split': '{a} ~ {b} 반대 · {c} 부터 정상', 'baro.card.period.back': '{a} ~ {b} 정상 · {c} 부터 반대',
+  'baro.card.period.mixed': '롤마다 섞임 — 위의 롤의 띠를 보세요',
+  'baro.card.shake.title': '{eq} · {cam} 흔들림 큼', 'baro.card.shake.this': '{cam}(이 카메라)', 'baro.card.shake.others': '같은 설비의 다른 셋',
+  'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 {n} 개(설비 × 카메라 × 축) 가운데 위에서 {k} 번째',
+  // (U-183 A: the camera tab's roll band · the pooled value's warning · the split by time)
+  'baro.cam.band.title': '롤마다의 관계 — 칸 = 롤(때의 차례) · 풀빛 = 함께 · 붉은빛 = 반대 · 빗금 = 읽을 수 없음', 'baro.cam.band.aria': '롤마다의 카메라 관계',
+  'baro.cam.band.none': '값 없음', 'baro.cam.band.rel': '관계 {v}', 'baro.cam.band.unread': '움직임이 이 카메라의 층별 흔들림보다 작아 읽을 수 없음',
+  'baro.cam.split': '{name}: {d} 부터 달라짐', 'baro.cam.split.before': '앞의 롤만', 'baro.cam.split.after': '뒤의 롤만',
   'baro.cause.carried': '{from}: {ph} · 롤 {n}개', 'baro.cause.carried.map': '지도에서 넘어옴', 'baro.cause.carried.verdict': '판정 칩에서 넘어옴', 'baro.cause.carried.back': '대상대로',
   'baro.cause.notRaised.line': '올리지 않은 것: {ph} — 롤 {k} / {n}',
   'baro.cause.notRaised.go': '그 롤만으로 보기',
+  'baro.cause.oneRoll': '롤 1개 — 그 롤의 모양만 봄 · 설비인지 롤인지는 같은 설비의 롤 3개부터', // (검토 S7-95 §2)
+  'baro.cause.oneRollRest': '그 롤의 모양만 봄 · 설비인지 롤인지는 같은 설비의 롤 3개부터', // (the carried line says '롤 1개' already)
   'baro.cause.notRaised.tip': '현상 지도는 롤 하나씩 · 원인 분석은 고른 롤을 함께 봄 — 고른 롤의 절반 이상에서 나와야 올림',
   'baro.opt.causean.expandSmall': '변동이 작아도 펼쳐 보기',
   'baro.eqmap.verdict.title': '원인 분석의 판정', 'baro.eqmap.verdict.tipHead': '원인 분석(가장 최근) — {v}', 'baro.eqmap.verdict.tipRolls': '쓴 롤 {n}개 · {at}',

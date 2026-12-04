@@ -24,6 +24,8 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const line = p.getByTestId(`cause-not-raised-${PH}`).first();
     const text = (await line.innerText().catch(() => '')).replace(/\s+/g, ' '), rolls = ((await line.getAttribute('data-rolls').catch(() => '')) ?? '').split(',').filter(Boolean);
     const tip = (await p.getByTestId('cause-not-raised').first().getAttribute('title').catch(() => '')) ?? '';
+    const one = (await line.locator('[data-testid=cause-one-roll]').innerText().catch(() => '')).trim();
+    check(`①' one roll — said: "${one}" (검토 S7-95 §2)`, rolls.length !== 1 || /롤 1개 — 그 롤의 모양만 봄/.test(one), { one });
     const of0 = (await p.getByTestId('cause-rolls-of').first().innerText().catch(() => '')).trim();
     check(`① ${EQ} (${of0}): "${text}" · tooltip "${tip.slice(0, 40)}…" · not in 찾은 것 (${await p.getByTestId(`cause-fam-${PH}`).count()})`,
       /올리지 않은 것: .+ — 롤 \d+ \/ \d+/.test(text) && rolls.length >= 1 && /절반 이상/.test(tip) && (await p.getByTestId(`cause-fam-${PH}`).count()) === 0, { text, rolls, tip });
@@ -45,5 +47,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 3 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

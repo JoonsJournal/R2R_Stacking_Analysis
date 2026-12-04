@@ -13,6 +13,8 @@ import { EvidenceTable } from './cause/EvidenceTable';
 import { FishBone } from './cause/FishBone';
 import { copyText, reportMarkdown, reportText } from './cause/report';
 import { SankeyTab } from './cause/SankeyTab';
+import { CamBand, mixedSign } from './cause/camBand';
+import { CamFlipCard, CamShakeCard } from './cause/camCards';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { Lko } from '../lib/labels';
@@ -176,7 +178,7 @@ export default function CauseView() {
                 <div className="tabs" role="tablist" style={{ marginTop: 10, ...(inWindow ? { flexWrap: 'wrap' as const, rowGap: 4 } : {}) }} data-testid="cause-tabs">{/* (a narrow window: the tabs wrap — their words were squeezed into a column) */}
                   {(inWindow ? [['evidence', '증거의 표'] as const, ['fishbone', '어골도'] as const, ['sankey', 'Sankey'] as const, ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)} style={inWindow ? { whiteSpace: 'nowrap', flex: 'none' } : undefined}>{l}{tabMark(d, k)}</button>)}
                 </div>
-                <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : tab === 'sankey' ? <SankeyTab f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} picked={stair?.id ?? null} onPick={setStair} onTab={setTab} eq={eq} model={d.rolls[0]?.model ?? ''} rolls={useRolls} exclude={exclude} fams={d.families.map((x) => x.key)} onFam={(k) => { setFamKey(k); setStair(null); }} contrib={d.contrib} /> : <TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
+                <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : tab === 'sankey' ? <SankeyTab f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} picked={stair?.id ?? null} onPick={setStair} onTab={setTab} eq={eq} model={d.rolls[0]?.model ?? ''} rolls={useRolls} exclude={exclude} fams={d.families.map((x) => x.key)} onFam={(k) => { setFamKey(k); setStair(null); }} contrib={d.contrib} /> : <TabBody tab={tab} d={d} onRolls={inWindow ? setRollList : undefined} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
               </>);
               if (!inWindow) return <>{cands}{stairs}{tabs}</>; // (the old frame: as it was)
               // (검토 S7-47 §1: in a window the tabs come right under the verdict — a picture tab (증거의 표 · 어골도) folds the
@@ -221,6 +223,7 @@ function NotRaised({ eq, rolls, fams, onRolls }: { eq: string; rolls: string[]; 
         <div key={x.ph} data-testid={`cause-not-raised-${x.ph}`} data-rolls={x.hit.join(',')} style={{ marginTop: 2 }}>
           {w('baro.cause.notRaised.line', { ph: w(`baro.eqmap.ph.${x.ph}`, {}, x.ph), k: x.hit.length, n: x.seen }, `올리지 않은 것: ${x.ph} — 롤 ${x.hit.length} / ${x.seen}`)}{' '}
           <button type="button" className="core-link t-body" data-testid={`cause-not-raised-go-${x.ph}`} onClick={() => onRolls(x.hit)}>{w('baro.cause.notRaised.go', {}, '그 롤만으로 보기')}</button>
+          {x.hit.length === 1 && <span data-testid="cause-one-roll"> — {w('baro.cause.oneRoll', {}, '롤 1개 — 그 롤의 모양만 봄 · 설비인지 롤인지는 같은 설비의 롤 3개부터')}</span>}
         </div>))}
     </div>
   );
@@ -425,7 +428,13 @@ function tabMark(d: Cause, k: string): string {
   return k in m ? (m[k] ? ' ✔' : ' –') : '';
 }
 
-function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void }) {
+/** U-183 D: the shake card's numbers — asked when the camera tab shows a noisy camera (one equipment's answer). */
+function ShakeCardFor({ eq, cam }: { eq: string; cam: number }) {
+  const [sig] = useAsync(() => api.camSigma(eq), [eq]);
+  return Number.isFinite(cam) ? <CamShakeCard eq={eq} cam={cam} sig={sig ?? null} /> : null;
+}
+
+function TabBody({ tab, d, cases, others, onData, onCase, onRolls }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void; onRolls?: (r: string[]) => void }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
@@ -463,16 +472,23 @@ function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Ca
     // RC7 6-1: the table pools the rolls — a "반대" counts (pink) only when every readable roll says so; else it is the
     // jitter's ("읽을 수 없음", grey)
     const kept = new Set((fl?.tests.relation as string[] | undefined) ?? []);
+    const bands = cam?.bands ?? [];
+    // (U-183 A: the readable rolls differ in sign — the pooled value means nothing: its cell dim, said under the table)
+    const mixed = cam ? cam.channels.flatMap((ch, c) => [0, 1].filter((ax) => mixedSign(bands, c, ax)).map((ax) => `${ch} ${'XY'[ax]}`)) : [];
     const relCell = (ch: string, a: 'X' | 'Y', v: number | null | undefined) => {
-      const low = v != null && v <= -0.6, ok = kept.has(`${ch} ${a}`);
-      return <td key={a} data-testid="cause-rel-cell" data-flip={low ? (ok ? 'kept' : 'unread') : ''} style={low && !ok ? { color: '#8A93A0' } : tint(low && ok)}>
+      const low = v != null && v <= -0.6, ok = kept.has(`${ch} ${a}`), mx = mixed.includes(`${ch} ${a}`);
+      return <td key={a} data-testid="cause-rel-cell" data-flip={low ? (ok ? 'kept' : 'unread') : ''} data-mixed={mx ? 1 : undefined} style={mx ? { opacity: 0.45 } : low && !ok ? { color: '#8A93A0' } : tint(low && ok)}>
         {v ?? '—'}{low && !ok ? ' (읽을 수 없음)' : ''}</td>;
     };
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
+      {cam && fl && <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} />}{/* (U-183 D: the field card first — the tables below as they were) */}
+      {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} />}
+      {cam && bands.length > 1 && <CamBand bands={bands} channels={cam.channels} onRolls={onRolls} />}
       {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>
         <tbody>{cam.channels.map((ch, c) => { const rx = cam.relation?.[c]?.[0], ry = cam.relation?.[c]?.[1], nzv = cam.noise?.[c]; return (
           <tr key={ch}><td>{ch}</td>{([['X', rx], ['Y', ry]] as const).map(([a, v]) => relCell(ch, a, v))}<td style={tint(nzv != null && nzv >= 1.5)}>{nzv ?? '—'}</td></tr>); })}</tbody></table>}
       <div className="small muted">관계 = 다른 세 카메라의 움직임에 대한 이 카메라의 움직임(1 = 함께, −1 = 반대 — 축이 뒤집혔을 수 있음)</div>
+      {mixed.length > 0 && <div className="small warn" data-testid="cause-cam-mixed">{mixed.join(' · ')}: 롤마다 다름 — 합친 값은 뜻이 없음 · 위의 롤의 띠로 갈라 보세요</div>}
       {cam && cam.start_offset.length > 1 && <table className="diag-table small" data-testid="cause-cam-starts"><thead><tr><th>롤</th>{cam.channels.flatMap((ch) => [`${ch} X`, `${ch} Y`]).map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{cam.start_offset.map((row, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td>{[0, 4, 1, 5, 2, 6, 3, 7].map((j) => <td key={j}>{row[j] != null ? fmt(row[j]!, 1) : '—'}</td>)}</tr>)}</tbody></table>}
       {cam && cam.start_offset.length > 1 && <div className="small muted">칸 = 롤의 시작값이 같은 축의 다른 카메라 평균에서 떨어진 양(µm) — 한 열만 롤 사이에서 뛰면 그 카메라를 만진 것일 수 있음</div>}

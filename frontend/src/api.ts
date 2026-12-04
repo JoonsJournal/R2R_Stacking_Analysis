@@ -519,8 +519,13 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
   other: string; undecided: string | null; p_other?: number; p_undecided?: number; /* (차례 5 걸음 2 — the shares as numbers) */ curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[]; note?: string;
   arrows?: { corner: string; camera?: string; actual: (number | null)[]; expected: (number | null)[] }[]; say?: string[] }; // (RC7 6-4: cam_flip only)
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; E_pct?: Record<string, number | null>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
+/** U-183 C (backend eqview/camsigma): per equipment × camera × axis — σ µm · its other three · the whole · the place. */
+export type CamSigmaCam = { camera: string; c: number; axis: 'X' | 'Y'; sigma: number | null; others: number | null; all: number | null; rank: number | null; of: number; pct: number | null;
+  rolls?: { roll: string; t0: string | null; sigma: number | null }[] };
+export type CamSigma = { off?: boolean; eqs: Record<string, { cams: CamSigmaCam[]; n_rolls: number; n_bars: number; all4: boolean; four: number | null }>; all_median?: (number | null)[]; n?: number; missing?: number };
 export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][];
-  unreadable?: { roll: string; camera: string; axis: string; why: string }[]; per_roll_flip?: { roll: string; flipped: string[] }[] }; // (RC7 6-1 · 6-2)
+  unreadable?: { roll: string; camera: string; axis: string; why: string }[]; per_roll_flip?: { roll: string; flipped: string[] }[]; // (RC7 6-1 · 6-2)
+  bands?: { roll: string; t0: string | null; rel: (number | null)[][] | null; ok: boolean[][] | null; noise: (number | null)[] | null }[] }; // (U-183 A: per roll, in time order)
 export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
 export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'consumable' | 'other'; memo: string };
 export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; prior?: Record<'roll' | 'equip' | 'camera' | 'other', number>; tabs?: Record<string, boolean>; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string; bounds?: number[];
@@ -894,6 +899,8 @@ export const api = {
     viaJob('cause', eq, p, () => get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
   /** U-180 (검토 S7-93a): the cause window's rolls — every phenomenon's L1 state per roll (read by name). */
   rollStates: (eq: string, rolls: string[]) => get<{ eq: string; phenomena: string[]; rolls: Record<string, Record<string, 'hit' | 'none' | 'unseen' | 'pending'>>; missing: string[] }>(`/eqview/rollstates${q({ eq, rolls: rolls.join(',') })}`),
+  /** U-183 C: how much each camera shakes — one equipment's rolls' σ with the places of the whole (the kept files' sigma). */
+  camSigma: (eq: string) => get<CamSigma>(`/eqview/camsigma${q({ eq })}`),
   rollHistory: (eq: string, rolls: string[]) => get<{ equip_id: string; history: Record<string, RollHistory> }>(`/equipments/${encodeURIComponent(eq)}/roll-history${q({ rolls: rolls.join(',') })}`),
   rollHistorySet: (eq: string, roll: string, row: RollHistory) => send<{ roll: string; row: RollHistory }>('PUT', withDataset(`/equipments/${encodeURIComponent(eq)}/roll-history/${encodeURIComponent(roll)}`), row),
   equipRecords: (eq: string) => get<{ equip_id: string; records: EquipRecord[] }>(`/equipments/${encodeURIComponent(eq)}/equip-records${q({})}`),
