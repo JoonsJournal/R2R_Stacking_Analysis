@@ -688,7 +688,7 @@ registerTerms({
   'baro.eqcand.r.cond': '조건', 'baro.eqcand.r.condv': '{cut} 이하 · {ph} · 줄 {a} / {b} · 판정된 설비 {j}',
   'baro.ed.eq': '설비', 'baro.ed.models': '제품 모델', 'baro.ed.rollsN': '롤 {n}', 'baro.ed.rolls': '롤', 'baro.ed.bars': 'bar', 'baro.ed.barsNg': '{n} (NG {ng} 따로)',
   'baro.ed.period': '기간', 'baro.ed.grades': '롤의 최종 등급', 'baro.ed.records': '최근 기록', 'baro.ed.noRecords': '기록 없음', 'baro.ed.reading': '읽는 중',
-  'baro.ed.col.eq': '설비', 'baro.ed.col.models': '모델', 'baro.ed.col.rolls': '롤', 'baro.ed.col.bars': 'bar', 'baro.ed.col.period': '기간', 'baro.ed.more': '외 {n}개',
+  'baro.ed.col.mark': '표식', 'baro.ed.rep.title': '★ 대표 · ◆ ◇ 가장 다른 롤', 'baro.ed.rep.press': '누르면 이 롤이 지금 묶음', 'baro.ed.col.eq': '설비', 'baro.ed.col.models': '모델', 'baro.ed.col.rolls': '롤', 'baro.ed.col.bars': 'bar', 'baro.ed.col.period': '기간', 'baro.ed.more': '외 {n}개',
   'baro.eqcontrol.line': '{what} {unit} · 가운데 {c} ± {s3} (앞 롤 {base}개로) · 한계 밖 {out}', 'baro.eqcontrol.change': '바뀐 점 {at} ({a} → {b})', 'baro.eqcontrol.nochange': '바뀐 점 없음',
   'baro.eqcontrol.base': '가운데선 · 한계는 여기까지의 롤 {n}개로', 'baro.eqcontrol.outside': '한계 밖',
   'baro.opt.eqcontrol.ban': '기록 앞뒤', 'baro.opt.eqcontrol.ban.4': '앞뒤 4 롤', 'baro.opt.eqcontrol.ban.8': '앞뒤 8 롤', 'baro.opt.eqcontrol.ban.all': '기록 사이 전부',
