@@ -11,6 +11,7 @@ import { windowId } from '../../core/app/world';
 import { boardsToTabs } from '../../core/ws/up';
 import { baroSource, FILTERS, SORTS } from '../explorer';
 import { langCommands } from '../langCommands';
+import { resetOptsCommand } from '../resetOpts';
 import type { TargetRef } from '../../core/targets/types';
 import type { Off } from '../../core/commands/types';
 import { hasTerm, t } from '../../core/terms';
@@ -206,6 +207,7 @@ export function baroApp(): AppDef {
       ...ribbonCommands(tree, (kind) => KINDS.get(kind)?.unit),
       ...filterCommands(tree), // (걸음 3-5 — '거르기 ▸')
       ...langCommands(), // (U-184: 보기 › 언어 · 낱말 다시 읽기 · 낱말 표 내보내기)
+      resetOptsCommand((k) => KINDS.get(k)?.options), // (U-176 ⑤: rc8's 처음 상태로 — the window's options)
       // 걸음 2-5 ② (review S7-10 §1): a Bar window's menu on a layer — the window does them (baro/barShared useBarMenu)
       { id: 'baro.layer.pick', term: 'baro.barmenu.layer.pick', scope: 'window', needs: 'view', place: { menu: 'pick', placeOnly: true, at: ['layer'] } },
       { id: 'baro.layer.clear', term: 'baro.barmenu.layer.clear', scope: 'window', needs: 'view', when: (c) => (c.can?.('baro.layer.clear') ? null : 'baro.barmenu.noLayer'), place: { menu: 'pick', placeOnly: true, at: ['layer'] } },

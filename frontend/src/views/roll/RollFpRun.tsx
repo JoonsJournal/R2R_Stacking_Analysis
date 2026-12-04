@@ -24,7 +24,7 @@ import { GRADE_COLORS } from '../../lib/grade';
 import type { FprunPlace } from '../../lib/fprunWindow';
 import { interaction, keyName, type Tool } from '../../lib/interaction';
 import { Lko, Ltip } from '../../lib/labels';
-import { type DragShown, useChartNav } from '../../lib/useChartNav';
+import { type DragShown, lastPointer, useChartNav } from '../../lib/useChartNav';
 import { AXIS_L, AXIS_R, makeAxis } from '../../lib/barAxis';
 import { useRollAxis } from '../../lib/useRollAxis';
 import { useWinOpt, useWinOptOr } from '../../lib/winOpt';
@@ -212,6 +212,10 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const rtOn = !!(rtShow.band || rtShow.reset || rtShow.out);
   // step 9: what the window's commands that need the drawing do here (the same as the chart's own buttons)
   useEffect(() => { Lr.current.handle({ 'fprun.full': () => setZoom(null), 'fprun.valueFit': () => { setVaxes({}); setFit((n) => n + 1); },
+    // (U-176 ⑤ · RC8 부품 대조 fprun-range-row: rc8's row menu '범위 입력' as the window's command — the row under the last pointer, else the first shown)
+    'fprun.range': () => { const pt = lastPointer; const el = pt ? document.elementFromPoint(pt.x, pt.y)?.closest('[data-testid=fprun-chart]') : null; const k = el?.getAttribute('data-key');
+      const c = charts.find((x) => x.axis !== 'm' && keyOf(x) === k) ?? charts.find((x) => x.axis !== 'm'); if (!c) return;
+      const r = (el ?? box.current)?.getBoundingClientRect(); setRangeEdit({ key: keyOf(c), name: rowName(c), x: (r?.left ?? 200) + 200, y: (r?.top ?? 200) + 40 }); },
     ...(sel ? { 'fprun.onlySel': () => { RTr.current.set({ only: selBars().map((i) => d!.bars[i].uid), drop: [] }); setSel(null); } } : {}),
     // (rc5 #6 · S9f 7: the span chip's buttons as the window's commands — each the chip's own action, as it is)
     ...(sel && selBar && selBar[0] === selBar[1] ? { 'fprun.spanStitch': () => { setStitch(`${ends(sel)[0]}-${ends(sel)[1]}`); setZoom(null); setSel(null); } } : {}),

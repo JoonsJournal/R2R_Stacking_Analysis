@@ -217,6 +217,8 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     done: true, // (걸음 15 켬 — opened here in a build given out; toOld stays for 옛 틀로)
     Body: id === 'rollchain' ? ChainBody : id === 'rolltrend' ? TrendBody : DiagBody,
     ...(id === 'rollchain' ? { commands: CHAIN_COMMANDS } : id === 'rolltrend' ? { commands: TREND_COMMANDS } : {}),
+    // (U-176 ⑤ · RC8 부품 대조 '조작 안내': rc8's rt-hint · chain-hint in the [?] — only their own lines; the rest is the frame's map)
+    ...(id === 'rollchain' ? { map: [{ keys: '← →', does: 'baro.chain.map.dir' }] } : id === 'rolltrend' ? { map: [{ keys: '끌기', does: 'baro.rt.map.drag' }] } : {}),
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollchain' ? 'chain' : 'trend' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   })),
   // 6단계 형상 지수 — first light (U-140): the bar's indices against its equipment x model's usual (app/barnorm). Done (G6).

@@ -1287,6 +1287,9 @@ registerTerms({
   'baro.eqmap.verdict.cond.ex': '조건: 뺀 bar 있음', 'baro.eqmap.verdict.cond.all': '조건: 모든 bar', 'baro.eqmap.verdict.tipNot': '함께 나온다 ≠ 때문이다 — 고리는 그 판정의 현상 열',
   'baro.eqmap.verdict.tipPress': '누르면 그 롤로 원인 분석 창',
   'baro.b3.map.drag': '회전', 'baro.b3.map.wheel': '확대 · 축소', 'baro.b3.map.pan': '이동', 'baro.b3.map.turn': '층 축으로 90° 돌림',
+  'baro.cmd.fprun.range': '값 범위 입력…', 'baro.cmd.fprun.rangeOne': '줄의 값 축 범위를 직접 씀(가리킨 줄 — 없으면 첫 줄) · [값 맞춤] 으로 돌아옴', // (U-176 ⑤)
+  'baro.c.win.resetOpts': '옵션을 처음 값으로', 'baro.c1.win.resetOpts': '이 창의 옵션(보이는 것)을 처음 값으로 — 고름 · 묶음 · 자리는 그대로', 'baro.win.resetOpts.done': '옵션 {n} 개를 처음 값으로', // (U-176 ⑤: rc8's 처음 상태로)
+  'baro.chain.map.dir': '가로 = bar 차례 — 왼쪽이 먼저 쌓은 bar 1 · 오른쪽이 나중에 쌓은 bar', 'baro.rt.map.drag': 'bar 범위를 고름(구간 — 다른 창이 따라감)', // (U-176 ⑤: rc8's hints)
   'baro.dt.map.pair': '지금 고른 bar 와 두 bar 비교', 'baro.heat.map.layers': '층 확대(그림 위에서는 bar 확대)',
   'baro.b3.trueScale': '실제 비율에서는 편차가 보이지 않음', 'baro.b3.size': '한 변 = {mm} mm', 'baro.b3.sizeTip': 'config/equipment_sizes.yaml — ppm·µrad·면적 비율은 참고값',
   'baro.b3.noSize': '규격 미지정 — µm 만 표시', 'baro.b3.noSizeTip': '설비 규격(220·330·440 mm)이 지정되지 않음 — 모든 지수는 µm 로 정확하고, 지정하면 ppm·µrad 참고값이 함께 보임',
