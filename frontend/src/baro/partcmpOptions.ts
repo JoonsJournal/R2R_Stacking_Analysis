@@ -4,7 +4,13 @@
 // the Datum stretch · one scale · the windows (repeat's moving average · flow's moving median) · names hidden in the file in
 // the menu and the detail pane.
 import type { OptionDef } from '../core/windows/kind';
+import type { CommandDef } from '../core/commands/types';
+import { kindTab } from '../core/windows/optionCommands';
 import type { Analysis } from './server';
+import { FPRUN_OPTIONS } from './fprunOptions';
+
+/** U-185 (검토 S7-95a): the FP continuous chart's controls — its option exactly (the same key · words · first value). */
+const fromFprun = (key: string): OptionDef => { const o = FPRUN_OPTIONS.find((x) => x.key === key); if (!o) throw new Error(`fprun option ${key}`); return o; };
 
 const T = (key: string) => `baro.opt.partcmp.${key}`;
 const v = (key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.partcmp.${key}.${id}` }));
@@ -18,7 +24,7 @@ export const PARTCMP_OPTIONS: OptionDef[] = [
   { key: 'band', term: T('band'), scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
   { key: 'datum', term: T('datum'), scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
   { key: 'parity', term: T('parity'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
-  { key: 'sameY', term: T('sameY'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
+  fromFprun('tool'), fromFprun('autoFit'), fromFprun('common'), fromFprun('grid'), fromFprun('gridStep'), // (U-185 · [같은 눈금] = sameY before)
   { key: 'ma', term: T('ma'), scope: 'window', type: 'pick', values: v('ma', ['1', '11', '31', '61']), initial: '31', calc: true, onTarget: 'keep', place: { menu: true, detail: true } },
   { key: 'fline', term: T('fline'), scope: 'window', type: 'pick', values: v('fline', ['1', '5', '9']), initial: '5', calc: true, onTarget: 'keep', place: { menu: true, detail: true } },
   { key: 'anon', term: T('anon'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
@@ -31,3 +37,12 @@ export const partsQuery = (c: Record<string, unknown> | undefined): string => en
   kind: String(c?.kind ?? 'cam'), ma: String(c?.ma ?? '31'), line: String(c?.line ?? '5'),
 });
 export const EQVIEW_PARTS: Analysis = { url: (q) => `/eqview/parts?${partsQuery(q.cond)}` };
+
+/** U-185: what needs the drawing — 전체 보기 · 값 맞춤 (the FP continuous chart's words · the window's handlers). */
+const TAB = kindTab('partcmp');
+export const PARTCMP_COMMANDS: CommandDef[] = [
+  { id: 'partcmp.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
+  { id: 'partcmp.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
+];

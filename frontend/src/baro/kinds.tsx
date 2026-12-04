@@ -60,7 +60,7 @@ import { BARPROF_COMMANDS } from './barprofCommands';
 import { BARFPALL_COMMANDS } from './barfpallCommands';
 import { EQTIMELINE_COMMANDS } from './eqtimelineCommands';
 import { eqgridCommands } from './eqgridCommands';
-import { PARTCMP_OPTIONS } from './partcmpOptions';
+import { PARTCMP_COMMANDS, PARTCMP_OPTIONS } from './partcmpOptions';
 import { PARTCMP_DETAIL, PartcmpBody } from './partcmpBody';
 import { BAR3D_COMMANDS, BAR3D_MAP } from './bar3dCommands';
 import { BarLayerBody } from './barLayerBody';
@@ -420,7 +420,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     id: 'partcmp', term: 'baro.kind.partcmp', one: 'baro.kind.partcmp.one', icon: 'a-compare',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }, { tab: 'tab.roll', group: 'baro.g.flow' }],
     takes: { unit: 'eq', way: 'pool', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1000, over: 'refuse', order: 'tree' },
-    options: PARTCMP_OPTIONS, Body: PartcmpBody, detail: PARTCMP_DETAIL, min: { w: 720, h: 420 },
+    options: PARTCMP_OPTIONS, commands: PARTCMP_COMMANDS /* (U-185: 전체 보기 · 값 맞춤) */, Body: PartcmpBody, detail: PARTCMP_DETAIL, min: { w: 720, h: 420 },
     done: true, // (S7-59a — 시험 표식 · 12/2 18:00 에 받히지 않으면 rc5)
   },
   // 7단계 차례 5 걸음 4 (S7_차례5_걸음4_걸음0_넓은레벨 · 검토 S7-54 §3): 원인 흐름 — the wide level's Sankey (counts · the third column

@@ -12,6 +12,8 @@ import { t } from '../core/terms';
 import type { TargetRef } from '../core/targets/types';
 import type { BodyProps, DetailParts } from '../core/windows/kind';
 import { fmt } from '../lib/format';
+import { useChartNav } from '../lib/useChartNav';
+import type { Tool } from '../lib/interaction';
 import { runXlsx } from './exportJob';
 import { partsQuery } from './partcmpOptions';
 import { splitParts } from './splitParts';
@@ -114,32 +116,59 @@ function ticks(a: number, b: number, n: number): number[] {
   return out;
 }
 
-function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf, xLabel }: { name: string; lines: Line[]; w: number; h: number; yr: [number, number] | null; datumX: number | null;
-  sel: Sel; onPick: (l: Line) => void; tipOf: (l: Line) => string; xLabel: (v: number) => string }) {
+/** (U-185: the controls a panel is given — one X window for all panels (the window's view) · its own value window · the five options) */
+type Nav = { xr: [number, number] | null; setXr: (r: [number, number] | null) => void; ym: [number, number] | null; setYm: (r: [number, number] | null) => void;
+  tool: Tool; setTool: (t: Tool) => void; autoFit: boolean; grid: boolean; gridStep: number; home: () => void };
+
+/** The lines' and points' values inside an X window (all when none). */
+const ysIn = (lines: Line[], xr: [number, number] | null): number[] => lines.flatMap((l) => l.xs.map((x, i) => (!xr || (x >= xr[0] && x <= xr[1]) ? l.ys[i] : NaN))
+  .concat((l.pts ?? []).filter((p) => !xr || (p.x >= xr[0] && p.x <= xr[1])).map((p) => p.y))).filter(Number.isFinite);
+
+function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf, xLabel, nav }: { name: string; lines: Line[]; w: number; h: number; yr: [number, number] | null; datumX: number | null;
+  sel: Sel; onPick: (l: Line) => void; tipOf: (l: Line) => string; xLabel: (v: number) => string; nav: Nav }) {
   const L = 40, R = 8, T = 18, B = 18;
   const xsAll = lines.flatMap((l) => l.xs.concat(l.band?.xs ?? [])).filter(Number.isFinite);
-  // (the scale by the lines and points only — a wide band or long whiskers would squash them (S7-61 §3-2); both are clipped)
-  const ysAll = lines.flatMap((l) => l.ys.concat((l.pts ?? []).map((p) => p.y))).filter(Number.isFinite);
-  const [x0, x1] = xsAll.length ? [minOf(xsAll), maxOf(xsAll)] : [0, 1];
-  const [y0, y1] = yr ?? (ysAll.length ? [minOf(ysAll), maxOf(ysAll)] : [0, 1]);
+  const full: [number, number] = xsAll.length ? [minOf(xsAll), maxOf(xsAll)] : [0, 1];
+  const [x0, x1] = nav.xr ?? full;
+  // (the scale by the lines and points only — a wide band or long whiskers would squash them (S7-61 §3-2); both are clipped ·
+  //  U-185: [값 맞춤] on — the values inside the X window; a value zoom of this panel wins · [같은 눈금] — the window's one)
+  const ysFit = ysIn(lines, nav.autoFit ? nav.xr : null);
+  const [y0, y1] = nav.ym ?? yr ?? (ysFit.length ? [minOf(ysFit), maxOf(ysFit)] : [0, 1]);
   const X = (x: number) => L + ((x - x0) / Math.max(1e-9, x1 - x0)) * (w - L - R);
   const Y = (y: number) => T + (1 - (y - y0) / Math.max(1e-9, y1 - y0)) * (h - T - B);
   const path = (xs: number[], ys: number[]) => xs.map((x, i) => (Number.isFinite(x) && Number.isFinite(ys[i]) ? `${X(x).toFixed(1)},${Y(ys[i]).toFixed(1)}` : null))
     .reduce<string[]>((a, p) => { if (p) a.push((a.length && a[a.length - 1] !== 'M' ? 'L' : 'M') + p); else a.push('M'); return a; }, []).filter((p) => p !== 'M').join(' ');
   const ink = color('chart-tick'), soft = color('chart-rule-faint');
+  const box = useRef<HTMLDivElement | null>(null);
+  const hit = useRef<Line | null>(null); // (the line pressed — the drag takes the pointer, so the click is the chart's: onPoint picks it)
+  const rect = () => box.current?.getBoundingClientRect() ?? null;
+  const { ref, drag } = useChartNav({
+    axis: 'x', full, range: nav.xr, setRange: nav.setXr, minSpan: Math.max(1e-6, (full[1] - full[0]) / 500), tool: nav.tool, setTool: nav.setTool, name: 'partcmp',
+    unitAt: (cx) => { const r = rect(); return r ? x0 + ((cx - r.left - L) / Math.max(1, w - L - R)) * (x1 - x0) : x0; },
+    valueZone: (_t, cx) => { const r = rect(); return !!r && cx - r.left < L; },
+    valueAt: (_cx, cy) => { const r = rect(); return r ? y0 + (1 - (cy - r.top - T) / Math.max(1, h - T - B)) * (y1 - y0) : (y0 + y1) / 2; },
+    onValueZoom: (f, at) => { const c = at ?? (y0 + y1) / 2, k = Math.max(0.05, Math.min(20, f)); nav.setYm([c - (c - y0) * k, c + (y1 - c) * k]); },
+    onValuePan: (dPx) => { if (!dPx) return; const du = (dPx / Math.max(1, h - T - B)) * (y1 - y0); nav.setYm([y0 + du, y1 + du]); },
+    onHomeAll: nav.home, onPoint: () => { const l = hit.current; hit.current = null; if (l) onPick(l); },
+  });
+  const setBox = (el: HTMLDivElement | null) => { box.current = el; ref(el); };
+  const tk = nav.gridStep > 0 && (y1 - y0) / nav.gridStep <= 60 ? (() => { const out: number[] = []; for (let v = Math.ceil(y0 / nav.gridStep) * nav.gridStep; v <= y1 + 1e-9; v += nav.gridStep) out.push(v); return out; })() : ticks(y0, y1, 3);
+  const clip = `pc-${name.replace(/\W/g, '')}`;
   return (
+    <div ref={setBox} data-zoom-guard data-testid="partcmp-nav" data-signal={name} data-x={nav.xr ? nav.xr.map((v) => v.toFixed(2)).join('~') : ''} data-y={`${y0.toFixed(3)}~${y1.toFixed(3)}`}
+      onPointerDownCapture={() => { hit.current = null; }} style={{ width: w, height: h, touchAction: 'none' }}>
     <svg width={w} height={h} data-testid="partcmp-panel" data-signal={name} style={{ display: 'block' }}>
-      <defs><clipPath id={`pc-${name.replace(/\W/g, '')}`}><rect x={L} y={T} width={w - L - R} height={h - T - B} /></clipPath></defs>
+      <defs><clipPath id={clip}><rect x={L} y={T} width={w - L - R} height={h - T - B} /></clipPath></defs>
       <text x={L} y={12} fontSize={12} fill={color('chart-label')} fontWeight={600}>{name}</text>
       <rect x={L} y={T} width={w - L - R} height={h - T - B} fill="none" stroke={soft} />
       {datumX != null && datumX > x0 && (
         <rect data-testid="partcmp-datum" x={X(x0)} y={T} width={Math.max(0, X(Math.min(datumX, x1)) - X(x0))} height={h - T - B} fill={color('chart-fill-neutral')} opacity={0.35}>
           <title>{t('baro.partcmp.datumTip')}</title></rect>)}
       {y0 < 0 && y1 > 0 && <line x1={L} x2={w - R} y1={Y(0)} y2={Y(0)} stroke={soft} strokeDasharray="3 3" />}
-      <g clipPath={`url(#pc-${name.replace(/\W/g, '')})`}>
+      <g clipPath={`url(#${clip})`}>
       {lines.map((l) => l.band && (
         <path key={`b${l.id}`} d={`${path(l.band.xs, l.band.hi)} ${path([...l.band.xs].reverse(), [...l.band.lo].reverse()).replace(/^M/, 'L')} Z`} fill={l.color} opacity={0.06 * l.opacity} stroke="none" />))}
-      {lines.map((l) => l.pts?.map((p, i) => Number.isFinite(p.x) && Number.isFinite(p.y) && (
+      {lines.map((l) => l.pts?.map((p, i) => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= x0 && p.x <= x1 && (
         <g key={`p${l.id}${i}`} opacity={0.55 * l.opacity}>
           {Number.isFinite(p.lo) && Number.isFinite(p.hi) && <line x1={X(p.x)} x2={X(p.x)} y1={Y(p.lo)} y2={Y(p.hi)} stroke={l.color} strokeOpacity={0.3} />}
           <circle cx={X(p.x)} cy={Y(p.y)} r={2} fill={l.color} />
@@ -149,18 +178,20 @@ function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf, xLabel }: { 
         const on = sel && sel.g === l.g && (sel.roll === l.roll || l.roll == null);
         return (
           <path key={l.id} d={path(l.xs, l.ys)} fill="none" stroke={l.color} strokeOpacity={l.opacity} strokeWidth={on ? 3 : 1.6} style={{ cursor: 'pointer' }}
-            data-testid="partcmp-line" data-g={l.g} data-roll={l.roll ?? ''} onClick={() => onPick(l)}><title>{tipOf(l)}</title></path>);
+            data-testid="partcmp-line" data-g={l.g} data-roll={l.roll ?? ''} onPointerDown={() => { hit.current = l; }} onClick={() => { if (hit.current !== l) onPick(l); }}><title>{tipOf(l)}</title></path>);
       })}
+      {drag && <rect data-testid="partcmp-drag" x={Math.min(X(drag.a), X(drag.b))} y={T} width={Math.abs(X(drag.b) - X(drag.a))} height={h - T - B} fill={color('chart-select-wash-2')} opacity={0.35} />}
       </g>
-      {ticks(y0, y1, 3).map((v) => (<g key={`y${v}`}><line x1={L} x2={w - R} y1={Y(v)} y2={Y(v)} stroke={soft} strokeOpacity={0.5} />
+      {tk.map((v) => (<g key={`y${v}`}>{nav.grid && <line x1={L} x2={w - R} y1={Y(v)} y2={Y(v)} stroke={soft} strokeOpacity={0.5} />}
         <text x={L - 3} y={Y(v) + 4} fontSize={12} fill={ink} textAnchor="end">{fmt(v, Math.abs(y1 - y0) < 3 ? 1 : 0)}</text></g>))}
       {ticks(x0, x1, 4).map((v) => (<text key={`x${v}`} x={X(v)} y={h - 3} fontSize={12} fill={ink} textAnchor="middle">{xLabel(v)}</text>))}
     </svg>
+    </div>
   );
 }
 
 export function PartcmpBody(p: BodyProps) {
-  const { opt, win, view, report, say } = p;
+  const { opt, win, view, report, say, setOpt } = p;
   const th = theme();
   const [tick, setTick] = useState(0);
   const { root, tg, d } = usePartsData(p, win, tick);
@@ -185,12 +216,14 @@ export function PartcmpBody(p: BodyProps) {
     report?.({ line: parts.filter(Boolean).join(' · ') });
   }, [d?.groups.length, n, d?.missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const xurl = `/api/eqview/parts.xlsx?${partsQuery({ eps: tg.eps, rolls: tg.rolls, kind: opt.sig, ma: opt.ma, line: opt.fline })}&${enc({ anon: opt.anon ? '1' : '', dataset: root })}`;
-  useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, 'parts.xlsx', (s) => say?.(s)).catch((e) => say?.(String(e instanceof Error ? e.message : e))); } }, (id) => id !== 'export.xlsx' || !!d?.groups.length);
+  useWindowHandlers(win, { 'partcmp.full': () => { view.set('partX', null); view.set('partY', null); }, 'partcmp.valueFit': () => { view.set('partY', null); }, 'export.xlsx': () => { void runXlsx(xurl, 'parts.xlsx', (s) => say?.(s)).catch((e) => say?.(String(e instanceof Error ? e.message : e))); } }, (id) => id !== 'export.xlsx' || !!d?.groups.length);
   const panels = useMemo(() => (d && !d.too_many && d.signals ? d.signals.map((name, s) => ({ name, lines: linesOf(d, s, opt) })) : []), [d, opt.part, opt.line, opt.xr, opt.xf, opt.band, opt.ma, opt.parity, th]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!tg.eps.length) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.pick')}</div>;
   if (!d) return <div className="t-body" data-testid="partcmp-body" style={{ padding: 12 }}>{t('baro.partcmp.loading')}</div>;
   if (d.too_many) return <div className="t-body" data-testid="partcmp-body" data-too-many="1" style={{ padding: 12 }}>{t('baro.partcmp.tooMany', { g: d.too_many.eps, r: d.too_many.rolls })}</div>;
-  const yr: [number, number] | null = opt.sameY ? (() => { const ys = panels.flatMap((pp) => pp.lines.flatMap((l) => l.ys.concat((l.pts ?? []).map((q) => q.y)))).filter(Number.isFinite); return ys.length ? [minOf(ys), maxOf(ys)] : null; })() : null;
+  // (U-185: one X window for all panels · [같은 눈금] = the window's one value range (inside the X window when [값 맞춤]) · a panel's value zoom its own)
+  const xr = (view.get('partX') as [number, number] | null | undefined) ?? null, ymAll = (view.get('partY') as Record<string, [number, number]> | null | undefined) ?? {};
+  const yr: [number, number] | null = opt.common ? (() => { const ys = panels.flatMap((pp) => ysIn(pp.lines, opt.autoFit !== false ? xr : null)); return ys.length ? [minOf(ys), maxOf(ys)] : null; })() : null;
   const repeat = String(opt.part ?? 'repeat') === 'repeat';
   const datumX = repeat && opt.datum !== false ? (String(opt.xr ?? 'layer') === 'pct' ? null : DATUM_LAYERS) : null;
   const legendH = 22, pw = Math.floor((size.w - 8) / 4), ph = Math.floor((size.h - legendH - 8) / 2);
@@ -207,6 +240,8 @@ export function PartcmpBody(p: BodyProps) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(4, ${pw}px)`, gap: 0 }}>
         {panels.map((pp) => <Panel key={pp.name} name={pp.name} lines={pp.lines} w={pw} h={ph} yr={yr} datumX={datumX} sel={sel} tipOf={tipOf} xLabel={xLabel}
+          nav={{ xr, setXr: (r) => view.set('partX', r), ym: opt.common ? null : ymAll[pp.name] ?? null, setYm: (r) => view.set('partY', { ...ymAll, [pp.name]: r }), tool: (opt.tool as Tool) ?? 'select', setTool: (x) => setOpt('tool', x),
+            autoFit: opt.autoFit !== false, grid: opt.grid !== false, gridStep: Number(opt.gridStep ?? 0), home: () => { view.set('partX', null); view.set('partY', null); } }}
           onPick={(l) => view.set('partSel', { g: l.g, roll: l.roll ?? d.groups.find((g) => g.id === l.g)?.rolls[0]?.roll ?? '' })} />)}
       </div>
     </div>
