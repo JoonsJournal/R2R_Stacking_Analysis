@@ -134,6 +134,7 @@ registerTerms({
   'core.menu.openIn': '{name} 열기',
   'core.say.sideBySide': '창 {n}개를 좌우로 나란히 — 창마다 제 묶음',
   'core.win.side': '견줌 {i} / {k}',
+  'core.win.noFollow': '따르지 않음 — {why}', 'core.win.sideAsk': '나란히 보려면 ', 'core.win.sideOpen': '나란히 열기', // (검토 S7-100 §2 — X1(G))
   'core.menu.sideBySide': '{name} — 묶음마다 나란히 열기 ({n})', 'core.off.notMixed': '고른 것이 한 묶음 — 그대로 엽니다', 'core.off.sideMax': '묶음 {n}개 — {max}개까지 나란히 엽니다',
   'core.menu.detail': '상세 보기',
   'core.menu.newWin': '새 창으로 열기',

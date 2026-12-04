@@ -274,6 +274,7 @@ export function WindowBox(p: {
   band?: number;
   /** U-174: drawn on what the app filled below the frame's '지금 묶음' — marked (data-rep). */
   rep?: boolean;
+  /** 검토 S7-100 §2: not drawn again — the table refuses the pick: why, and (split) the ribbon's command. */ hold?: { text: string; act?: { term: string; run: () => void } };
   /** 걸음 3-3: the line under the head — the app's parts in their order (none: no line). */ under?: HeadPart[];
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
@@ -293,6 +294,7 @@ export function WindowBox(p: {
             from its front so its last part stays */}
         <span className="t-body core-win-target" {...tip({ name: p.summary, onlyCut: true })}><span>{p.summary}</span></span>
         <span className="t-tick core-win-count">{p.countText ?? t('core.win.count', { n: p.count })}</span>
+        {p.hold && <span className="t-mark core-chip" data-testid="win-hold">{p.hold.text}{p.hold.act && <button type="button" className="core-link" onClick={p.hold.act.run}>{t(p.hold.act.term)}</button>}</span>}
         {p.sync && <span className="t-mark core-chip" {...tip({ name: t('core.sync.group', { tag: p.sync }) })}>{p.sync}</span>}
         <span className="core-grow" />
         {p.line && <span className="t-body core-ellipsis core-win-line" {...tip({ name: p.line, onlyCut: true })}>{p.line}</span>}
