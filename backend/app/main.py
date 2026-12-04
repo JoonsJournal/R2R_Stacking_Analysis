@@ -1571,10 +1571,41 @@ def _base_refresh() -> None:
     logging.getLogger("r2r.eqview").info("성분 바탕: 묶음 %d 개를 새로 셈 · %.1f 초", n, time.time() - t0)
 
 
+_base_seen: set[tuple[str, str]] = set()
+
+
+def _base_on_done() -> None:
+    """rc6 걸음 3b (검토 S7-94 §2): the labels were done before this server saw the data set (an rc4 one · L1 ended earlier) —
+    once per data set × stamp, a job (the job list's line) makes the bases whose kept files moved: read only · a group whose
+    stamp is the same is passed (_base_make says so). Never waits: the job runs by itself."""
+    from . import compjobs
+    from .eqview import job
+    k = (str(job.ds_id() or ""), job.stamp())
+    if not k[0] or k in _base_seen:
+        return
+    _base_seen.add(k)
+
+    def work(jb) -> None:
+        rt = job.rolls()
+        groups = [(str(e), str(m)) for (e, m), _g in (rt.groupby(["eq", "product"], sort=False) if len(rt) else [])]
+        jb.enter("base", max(1, len(groups)))
+        n = 0
+        for i, (eq, model) in enumerate(groups):
+            jb.check()
+            try:
+                n += bool(_base_make(eq, model))
+            except Exception as e:  # noqa: BLE001 — one group failing never stops the rest
+                logging.getLogger("r2r.eqview").warning("성분 바탕: %s · %s 를 셈하지 못함 — %s", eq, model, f"{type(e).__name__}: {e}"[:200])
+            jb.step(i + 1, f"{eq} · {model}")
+        logging.getLogger("r2r.eqview").info("성분 바탕(이미 끝난 L1): 묶음 %d 개를 새로 셈", n)
+    compjobs.start("basefill", f"basefill|{k[0]}|{k[1]}", [("base", "성분 바탕")], work, _job_ctx(), [1.0], root=k[0])
+
+
 def _hook_base() -> None:
     from . import partsbase
     from .eqview import job as l1job
     l1job.ON_END = _base_refresh if partsbase.ON else None  # (repOn off: the bases are never made at the L1 end — S7-87b §3-2)
+    l1job.ON_DONE = _base_on_done if partsbase.ON else None  # (the same when L1 ended before — once a data set × stamp)
 
 
 _hook_base()

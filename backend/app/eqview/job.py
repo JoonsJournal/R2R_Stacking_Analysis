@@ -25,6 +25,9 @@ KIND = "phenom"
 STAGES = [("list", "셈할 롤 찾기"), ("rolls", "롤마다 현상 표지")]
 # rc6 성분 바탕 (걸음 0 §3 ①): what runs when the job ends — main sets it (the bases whose kept files moved · read only)
 ON_END: Callable[[], None] | None = None
+# (rc6 걸음 3b · 검토 S7-94 §2: a window asks and the labels are all done already — a data set received in rc4 · L1 ended before:
+#  the same step as ON_END, once — it must not wait: it starts a job of its own)
+ON_DONE: Callable[[], None] | None = None
 _hold: set[str] = set()  # data sets whose job the user stopped (server memory — §1-3)
 _last: dict[str, str] = {}  # data set → its last job id
 _moved = {"n": 0, "at": 0}  # the set stamp's counter (S7_차례1_걸음0 §1-5 · §6 ①): moves every BUMP new rows or at a job's end
@@ -165,6 +168,11 @@ def ensure(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[st
     if s["state"] in ("running", "held", "done"):
         if s["state"] == "running" and waiter and j is not None:
             compjobs.attach(j, waiter[:80])
+        if s["state"] == "done" and ON_DONE is not None:
+            try:
+                ON_DONE()
+            except Exception as e:  # noqa: BLE001 — the bases are a step after; the map's answer is not held by it
+                log.warning("성분 바탕을 시작하지 못함 — %s", f"{type(e).__name__}: {e}"[:200])
         return {"ready": True, **s}
     return {"ready": True, **_start(labels_of, eq_pass, ctx, front, waiter, False)}
 

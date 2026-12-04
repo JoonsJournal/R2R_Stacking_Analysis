@@ -651,7 +651,8 @@ registerTerms({
   'baro.rep.why.split': '대표 bar 없음 — 모양이 두 갈래라 하나를 고르지 않음',
   'baro.rep.why.few': '대표 bar 없음 — 견줄 bar 가 적음',
   'baro.rep.why.many': '제품 모델을 하나 고르세요 — 모델마다 대표 bar 가 다름',
-  'baro.rep.why.missing': '대표를 아직 셈하지 않음',
+  'baro.rep.why.missing': '대표를 아직 셈하지 않음 — 성분 비교에서 [대표 셈하기]',
+  'baro.rep.make': '대표 셈하기', 'baro.rep.making': '대표를 셈하는 중…', 'baro.rep.makeTip': '이 묶음의 롤 파일로 대표 bar 를 셈함(층을 다시 읽지 않음) — 끝나면 [대표 bar ▸]',
   'baro.rep.why.none': '대표 bar 없음',
   'baro.rep.cmp': '대표 bar ▸', 'baro.rep.cmpTip': '{label} — 공통 모양과의 상관 {r} · {n}개 가운데 · 누르면 그 bar 의 메뉴(3D 보기 · 애니메이션 …)',
   // (rc6 걸음 4: the roll marks — ★ ◆ ◇, letters with a tooltip; no colour alone)

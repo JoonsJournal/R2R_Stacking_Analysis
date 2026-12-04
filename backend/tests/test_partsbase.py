@@ -88,3 +88,32 @@ def test_off_writes_nothing(kept, monkeypatch):
     main._hook_base()
     assert job.ON_END is not None
 
+
+
+def test_labels_done_before_fill_once_as_a_job(kept, monkeypatch):
+    """rc6 걸음 3b (검토 S7-94 §2): a data set whose L1 ended before (an rc4 one) — a window's ask finds 'done' → one job makes
+    the bases (read only) · once a data set × stamp · off: nothing · the ask's answer is not held by it."""
+    from app import compjobs
+    tmp, _d = kept
+    ran = []
+
+    class J:
+        def enter(self, *a): pass
+        def step(self, *a): pass
+        def check(self): pass
+    monkeypatch.setattr(compjobs, "start", lambda kind, key, stages, fn, *a, **k: (ran.append(kind), fn(J()))[0])
+    monkeypatch.setattr(job, "ds_id", lambda: "T")
+    monkeypatch.setattr(main, "_base_seen", set())
+    monkeypatch.setattr(job, "status", lambda: {"state": "done", "done": 4, "total": 4})
+    main._hook_base()
+    assert job.ON_DONE is not None
+    out = job.ensure(lambda *a: None, lambda *a: None, lambda: None)
+    assert out["ready"] is True and ran == ["basefill"]
+    assert partsbase.read(tmp, "EQ1", "M1") is not None
+    job.ensure(lambda *a: None, lambda *a: None, lambda: None)
+    assert ran == ["basefill"]  # (once a data set × stamp)
+    monkeypatch.setattr(partsbase, "ON", False)
+    main._hook_base()
+    assert job.ON_DONE is None
+    monkeypatch.setattr(partsbase, "ON", True)
+    main._hook_base()
