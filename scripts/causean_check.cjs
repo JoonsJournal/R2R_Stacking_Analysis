@@ -88,8 +88,8 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       await body.locator('[data-testid=cause-tab-evidence]').click(); await p.waitForTimeout(200); } }
     if (OUT) await shot(p, { path: `${OUT}/S7_4_1_causean${EQ ? `_${EQ}` : ''}_d1920.png` });
     const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
-    const picker = await body.locator('[data-testid=cause-rolls-open], [data-testid=cause-open-roll]').count();
-    check(`② the explorer's pick unchanged (${sel0} → ${sel1}) · rc8's roll picker and ③ buttons drawn ${picker}`, sel0 === sel1 && picker === 0, { sel0, sel1, picker });
+    const picker = await body.locator('[data-testid=cause-open-roll]').count(); // (U-178 11ce6f37: the window's own '롤 고르기 ▾' is meant — rc8's '롤 보기에서 열기' stays out)
+    check(`② the explorer's pick unchanged (${sel0} → ${sel1}) · rc8's '롤 보기에서 열기' drawn ${picker}`, sel0 === sel1 && picker === 0, { sel0, sel1, picker });
     // ⑤ 1b: the tabs' ✔ and the staircase are the server's (tabs · candidates[].stair) · the family · tab · candidate chosen
     //    stay with the window (the page opened again)
     { const f0 = (api.families ?? [])[0], c0 = f0?.candidates?.[0];

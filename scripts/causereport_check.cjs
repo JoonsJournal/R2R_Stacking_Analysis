@@ -41,7 +41,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
         : !!api.verdict && text.includes(api.verdict) && fishN === 0 && sankN === 0) /* (12/2: a data set where no candidate fits the prior — '사전에 맞는 후보가 없음', no family: the report says that) */, { head, n: fams.length, fishN, sankN });
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), mdCmd.click()]);
     const md = fs.readFileSync(await dl.path(), 'utf8'), fname = dl.suggestedFilename();
-    check(`② [Markdown 으로]: "${fname}" · holds the copied text ${md.includes(text)}`, /^원인분석_EQ\d+_.+_\d{4}-?\d{2}-?\d{2}\.md$/.test(fname) && md.includes(text), { fname });
+    check(`② [Markdown 으로]: "${fname}" · holds the copied text ${md.includes(text)}`, /^원인분석_EQ\d+(_.+)?_\d{4}-?\d{2}-?\d{2}\.md$/.test(fname) /* (U-178: the target is the equipment — no model in the name) */ && md.includes(text), { fname });
     check(`③ before a 원인 분석 window: [보고서 복사] the old frame's (off: "${off0.copyOld}") · [Markdown 으로] off "${off0.md}"`, off0.md === 'true', off0);
     if (OUT) await shot(p, { path: `${OUT}/S7_8_1_cause_report_d1920.png` });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
