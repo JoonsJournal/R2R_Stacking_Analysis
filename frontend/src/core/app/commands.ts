@@ -228,7 +228,12 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
   // (… and last, the window kind's own commands (값 맞춤 · 그림으로 …) one line '이 창에서' — a window with many of its own)
   //  (검토 S7-101: a window-scope command — 옵션을 처음 값으로 — is this window's work too)
   if (total() > MENU_MAX) { const mine = groups[4].filter((l) => l.id !== 'own' && !!c.kind && (cmds.get(l.id)?.of === c.kind || cmds.get(l.id)?.scope === 'window'));
-    if (mine.length > 1) groups[4] = [{ id: 'ownCmd', text: t('core.menu.ownCmd'), run: () => {}, sub: mine }, ...groups[4].filter((l) => !mine.includes(l))]; }
+    if (mine.length > 1) groups[4] = [{ id: 'ownCmd', text: t('core.menu.ownCmd'), run: () => {}, sub: mine }, ...groups[4].filter((l) => !mine.includes(l))];
+    // (검토 S7-101: one alone (옵션을 처음 값으로) goes with the options it acts on — at the end of the options line, or one line with
+    //  the kind's option list (a value list's head is no command))
+    else if (mine.length === 1) { const optLine = groups[4].find((l) => l.id === 'own') ?? groups[4].find((l) => (l.sub ?? []).some((x) => cmds.get(x.id)?.of === c.kind));
+      if (optLine && optLine.id === 'own') { optLine.sub = [...(optLine.sub ?? []), mine[0]]; groups[4] = groups[4].filter((l) => l !== mine[0]); }
+      else if (optLine) groups[4] = [{ id: 'own', text: t('core.menu.own'), run: () => {}, sub: [optLine, mine[0]] }, ...groups[4].filter((l) => l !== optLine && l !== mine[0])]; } }
   return placeGroup.length ? [placeGroup, ...groups] : groups;
 }
 /** The most lines a quick menu shows at its top (U-129). */
