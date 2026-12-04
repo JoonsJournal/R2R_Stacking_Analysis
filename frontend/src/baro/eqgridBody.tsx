@@ -26,6 +26,7 @@ import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { denomLine } from './eqmapBody'; // (U-180 §2-2: one function for the denominator)
+import { carryCell, clearCarry } from './carry';
 
 type Answer = { map: GridData; l1?: { done: number; total: number }; cause?: Record<string, CauseMark> }; // (U-175: the cause ledger's verdicts — map B)
 const pct = (v: number | undefined | null) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
@@ -62,14 +63,14 @@ export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): s
 }
 
 export function makeGridBody(initial: string) {
-  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open, view: wv, pick }: BodyProps) {
+  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open, view: wv, pick, lead }: BodyProps) {
     const root = resolved.units[0]?.ref.root ?? '';
     const colour = useMemo(() => colourOf(opt, initial), [opt]);
     const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, resolved.key, fence, { kind: 'B', ph: colour.ph })
       : qualityQuestion(root, resolved.key, fence, colour.metric)), [root, resolved.key, fence, colour]);
     const r = useResult(win, q, 'grid');
     const ans = (r.cell?.data ?? null) as Answer | null;
-    const marks = useCauseMarks(colour.k === 'ph' ? ans?.cause : null, root, pick, open, colour.k === 'ph' ? colour.ph : undefined); // (U-175 · map B: the phenomenon shown)
+    const marks = useCauseMarks(colour.k === 'ph' ? ans?.cause : null, root, pick, open, colour.k === 'ph' ? colour.ph : undefined, lead); // (U-175 · map B: the phenomenon shown · U-181: carried)
     // (걸음 5: map B's split — the same question's other piece; the quality colour has none)
     const rs = useResult(`${win}:split`, colour.k === 'ph' ? q : null, 'split');
     const split = colour.k === 'ph' ? ((rs.cell?.data as { split?: Split } | null)?.split ?? null) : null;
@@ -121,13 +122,15 @@ export function makeGridBody(initial: string) {
     const setCellAt = (c: { row: string; col: string } | null) => wv.set(`grid.${initial}.cell`, c);
     const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
       if (h.kind === 'col') { setSelC((s) => toggle(s, h.col, m.ctrl)); return; }
-      if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
+      if (h.kind === 'cell' && !m.ctrl) { setCellAt({ row: h.row, col: h.col }); if (colour.k === 'ph') carryCell(root, h.row, h.col, colour.ph); } // (U-181: map B's cell — equipment × model × the phenomenon shown)
+      if (h.kind === 'row' && !m.ctrl) clearCarry();
       setSelR((s) => toggle(s, h.row, m.ctrl));
     };
     const onMenu = (at: GridMenu, x: number, y: number) => {
       if (at.place === 'col') { const cs = at.cols.map(modelRef); menu({ place: 'mcol', ref: null, refs: cs, head: at.cols.join(' · ') }, x, y); return; } // (a model column — its own place, no tree target: only its lines)
       const rows = at.place === 'cell' && selR.includes(at.rows[0]) ? selR : at.rows;
       const refs = rows.map(eqRef);
+      if (at.place === 'cell' && at.cols[0] && colour.k === 'ph') carryCell(root, at.rows[0], at.cols[0], colour.ph); else if (at.place === 'row') clearCarry();
       menu({ place: at.place, ref: refs[0] ?? null, refs }, x, y);
     };
     return (

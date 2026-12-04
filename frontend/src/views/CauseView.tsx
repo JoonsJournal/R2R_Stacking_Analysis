@@ -100,9 +100,9 @@ export default function CauseView() {
   useEffect(() => { if (eq) countUse('cause.open'); }, [eq]); // (RC6 8-1: counts only)
   // (1b: in a window the family · tab · candidate chosen are the window's — kept with it; the old frame: the view's state)
   const kept = (k: string) => { const v = host?.keep?.get(k); return typeof v === 'string' && v ? v : null; };
-  const [famKey, setFamKey] = useState<string | null>(() => kept('fam') ?? sp.get('focus'));
+  const [famKey, setFamKey] = useState<string | null>(() => sp.get('focus') ?? kept('fam')); // (U-181: an address that names the family — carried from a map cell — comes first)
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
-  const [tab, setTab] = useState<string>(() => { const k = kept('tab'); return k ? k : inWindow ? 'evidence' : 'eq_roll'; }); // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
+  const [tab, setTab] = useState<string>(() => { const k = sp.get('tab') ?? kept('tab'); return k ? k : inWindow ? 'evidence' : 'eq_roll'; }); // (U-181: the address's tab first) // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
   const [stair, setStair] = useState<CauseCand | null>(null);
   const [candOpen, setCandOpen] = useState(false);
   const stairWant = useRef<string | null>(kept('cand'));

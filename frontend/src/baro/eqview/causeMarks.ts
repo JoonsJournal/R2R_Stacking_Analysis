@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { t } from '../../core/terms';
 import type { Mods } from '../../core/targets/act';
 import type { TargetRef } from '../../core/targets/types';
+import { setCarry, TAB_OF } from '../carry';
 
 export type CauseMark = { verdict: string; side: string | null; pct?: string | null; keys: string[]; product: string; rolls: string[]; excluded: boolean; at: string };
 
@@ -15,7 +16,7 @@ export const sideIcon = (side: string | null) => SIDE[side ?? ''] ?? '○';
 
 /** The verdict column and the rings of a map. `ph`: map B's phenomenon (none: map A — rings on the verdict's columns). */
 export function useCauseMarks(cause: Record<string, CauseMark> | null | undefined, root: string, pick: (r: TargetRef, m: Mods) => void,
-  open: ((kind: string) => void) | undefined, ph?: string) {
+  open: ((kind: string) => void) | undefined, ph?: string, lead?: (r: TargetRef | null) => void) {
   return useMemo(() => {
     const c = cause ?? {};
     const rings = new Set(Object.entries(c).flatMap(([eq, m]) => (ph === undefined ? m.keys.map((k) => `${eq}|${k}`) : m.keys.includes(ph) ? [`${eq}|${m.product}`] : [])));
@@ -27,9 +28,12 @@ export function useCauseMarks(cause: Record<string, CauseMark> | null | undefine
           t('baro.eqmap.verdict.tipRolls', { n: m.rolls.length, at: m.at.slice(5, 16).replace('T', ' ') }), t(m.excluded ? 'baro.eqmap.verdict.cond.ex' : 'baro.eqmap.verdict.cond.all'),
           t('baro.eqmap.verdict.tipNot'), t('baro.eqmap.verdict.tipPress')]; },
       onPress: (l: { id: string }) => { const m = c[l.id]; if (!m || !m.rolls.length) return;
-        m.rolls.forEach((r, i) => pick({ root, kind: 'roll', id: `${l.id}|${m.product}|${r}` }, i ? { ctrl: true } : {}));
+        // (U-181 §2-1: the verdict's meaning carried — its family · tab · rolls to the cause window's own; the explorer's pick as it is)
+        const fam = m.keys[0];
+        if (lead && fam) { setCarry({ root, eq: l.id, model: m.product, fam, tab: TAB_OF[fam] ?? 'evidence', rolls: m.rolls, from: 'verdict' }); lead({ root, kind: 'eq', id: l.id }); }
+        else m.rolls.forEach((r, i) => pick({ root, kind: 'roll', id: `${l.id}|${m.product}|${r}` }, i ? { ctrl: true } : {}));
         setTimeout(() => open?.('causean'), 0); },
     } : undefined;
     return { verdict, rings };
-  }, [cause, root, ph]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cause, root, ph, !!lead]); // eslint-disable-line react-hooks/exhaustive-deps
 }

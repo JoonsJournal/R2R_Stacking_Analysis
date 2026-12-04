@@ -20,6 +20,7 @@ import { PH7, viewOf } from './eqmapOptions';
 import { type CauseMark, useCauseMarks } from './eqview/causeMarks';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
+import { carryCell, clearCarry } from './carry';
 
 /** The phenomena (the columns — the server's order): their short head and their full name. */
 export const PHENOMENA = ['settle', 'radius', 'sway', 'cam_noise', 'jig', 'cam_flip', 'cam_step', 'other'];
@@ -66,7 +67,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   useEffect(() => { report?.({ line: [whole, own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [whole, own, p]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
   // U-175: the cause ledger's verdict a row (a chip) · its phenomena's cells (a ring) · pressed → the cause window on its rolls
-  const { verdict: verdictCol, rings } = useCauseMarks(ans?.cause, root, pick, open);
+  const { verdict: verdictCol, rings } = useCauseMarks(ans?.cause, root, pick, open, undefined, lead);
   // (걸음 4-3 · 설계 §8: a cell entered → 현상 지도 B of that phenomenon for the same target — one step at a time: A → B → the matrix)
   const enterB = (ph: string) => { if (!PH7.includes(ph) || !open) return; setOpt('colour', ph); setTimeout(() => open('eqmapb'), 0); };
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an
@@ -78,13 +79,15 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   const setCellAt = (c: { row: string; col: string } | null) => wv.set('eqmap.cell', c);
   const onPick = (h: GridHit, m: { ctrl: boolean; shift: boolean }) => {
     if (h.kind === 'col') return; // (a phenomenon is not a target)
-    if (h.kind === 'cell' && !m.ctrl) setCellAt({ row: h.row, col: h.col });
+    if (h.kind === 'cell' && !m.ctrl) { setCellAt({ row: h.row, col: h.col }); carryCell(root, h.row, null, h.col); } // (U-181: the cell's meaning carried)
+    if (h.kind === 'row' && !m.ctrl) clearCarry(); // (a row head: the equipment only)
     setSel((s) => (m.ctrl ? (s.includes(h.row) ? s.filter((x) => x !== h.row) : s.concat(h.row)) : [h.row]));
     if (!m.ctrl) lead?.({ root, kind: 'eq', id: h.row }); // (rc5 #2: the row pressed — the frame's '지금 묶음')
   };
   const onMenu = (at: GridMenu, x: number, y: number) => {
     const rows = at.place === 'cell' && sel.includes(at.rows[0]) ? sel : at.rows; // (a picked row's cell: the picked ones — as the head's menu)
     const refs = rows.map(eqRef);
+    if (at.place === 'cell' && at.cols[0]) carryCell(root, at.rows[0], null, at.cols[0]); else if (at.place === 'row') clearCarry(); // (U-181: its 넘기기 carries the cell's meaning)
     menu({ place: at.place, ref: refs[0] ?? null, refs }, x, y); // (the grid's places — the lines that name them: 거르기 ▸ 이 설비들로 · 빼고 (3-4))
   };
   const hi = useMemo(() => {

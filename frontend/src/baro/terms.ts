@@ -1236,6 +1236,8 @@ registerTerms({
   'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
   'baro.opt.causean.rolls': '창에서 고른 롤',
   // (U-180 · 검토 S7-93a §2-1: under '찾은 것' — what the map shows on some rolls but not raised here)
+  // (U-181 §2-1: a map cell's meaning carried into the window — where from · what · how many rolls · the way back)
+  'baro.cause.carried': '{from}: {ph} · 롤 {n}개', 'baro.cause.carried.map': '지도에서 넘어옴', 'baro.cause.carried.verdict': '판정 칩에서 넘어옴', 'baro.cause.carried.back': '대상대로',
   'baro.cause.notRaised.line': '올리지 않은 것: {ph} — 롤 {k} / {n}',
   'baro.cause.notRaised.go': '그 롤만으로 보기',
   'baro.cause.notRaised.tip': '현상 지도는 롤 하나씩 · 원인 분석은 고른 롤을 함께 봄 — 고른 롤의 절반 이상에서 나와야 올림',

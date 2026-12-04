@@ -2,7 +2,7 @@
 // evidence tabs) in a window, one equipment × model at a time (paged), its rolls the target's roll marks (none: rc8's own
 // '롤이 없습니다' with its 'recent 10'). Nothing computed here: rc8's /cause answer. In a window the view never writes the
 // app's pick (the explorer's), its own roll picker and its ③ buttons are not drawn; the window's head says the target.
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useWindowHandlers } from '../core/app/handlers';
 import { copyText } from '../core/platform';
 import { localDay, saveMarkdown } from '../lib/diagMarkdown';
@@ -18,6 +18,7 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { unfinishedOf } from './ribbon';
 import './oldParts.css';
+import { carryNow, subscribeCarry, takeCarry, type Carry } from './carry';
 
 /** The window's target → rc8's address (U-178 · 검토 S7-87d §2: the unit is the equipment — its rolls marked, whatever their
  *  model, in the target's order · none: the models marked (a model picked) — the view starts from their latest ten · none: the
@@ -64,13 +65,25 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
       rolls.forEach((r, i) => g.pick({ root: g.ref!.root, kind: 'roll', id: `${g.ref!.id}|${r}` }, i ? { ctrl: true } : {}));
       g.open?.('fprun'); g.say?.(words); },
     unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);
+  // (U-181 §2-1: a map cell's meaning carried here — taken once (then empty) when this window is on its equipment · let go when the
+  //  window's target changes · the address names the family · its tab · the rolls it came out on; [대상대로] lets it go)
+  const carried = useSyncExternalStore(subscribeCarry, () => carryNow());
+  const [taken, setTaken] = useState<{ c: Carry; key: string } | null>(null);
+  useEffect(() => { if (carried && e && carried.eq === e.eq && carried.root === root) { const c = takeCarry(carried.id); if (c) { setR.current('fam', c.fam); setR.current('tab', c.tab); setTaken({ c, key: resolved.key }); } } }, [carried?.id, e?.eq]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (the window's own family · tab set too — the view follows the window's tab while open: an older one would pull it back)
+  useEffect(() => { if (taken && taken.key !== resolved.key) setTaken(null); }, [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!e) return null; // (the frame says what to pick)
+  const tk = taken && taken.c.eq === e.eq ? taken.c : null;
+  const url = tk ? `/cause?${new URLSearchParams({ eq: e.eq, ...(tk.rolls.length ? { rolls: tk.rolls.join(',') } : e.rolls.length ? { rolls: e.rolls.join(',') } : {}), focus: tk.fam, tab: tk.tab })}` : e.url;
   if (root && currentDataset() !== root) setApiDataset(root);
   return (
     <div className="baro-cause-body baro-old" data-testid="cause-body" data-ds={root} data-eq={e.eq} data-rolls={e.rolls.join(',')} data-models={e.models.join(',')} data-unit={u?.ref.kind} data-marks={(u?.marks ?? []).map((m) => m.kind).join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
-      <MemoryRouter key={`${root}|${e.url}`} initialEntries={[e.url]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      {tk && <div className="row small" data-testid="cause-carried" data-fam={tk.fam} data-rolls={tk.rolls.join(',')} style={{ gap: 6, padding: '2px 8px', color: color('text-2') }}>
+        <span>{t('baro.cause.carried', { from: t(tk.from === 'map' ? 'baro.cause.carried.map' : 'baro.cause.carried.verdict'), ph: t(`baro.eqmap.ph.${tk.fam}`), n: tk.rolls.length })}</span>
+        <button type="button" className="core-link t-body" data-testid="cause-carried-back" onClick={() => setTaken(null)}>{t('baro.cause.carried.back')}</button></div>}
+      <MemoryRouter key={`${root}|${url}`} initialEntries={[url]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <PaintProvider value={paint}><WinHostContext.Provider value={host}><CauseView /></WinHostContext.Provider></PaintProvider>
       </MemoryRouter>
     </div>
