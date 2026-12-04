@@ -919,6 +919,7 @@ registerTerms({
   'baro.margin.bars': 'bar {n} · B 이하 {k}',
   // 5단계 차례 4 걸음 13: rc8's words of 풀링 추세 · 마진·Grade (the 2판's — "③ 에서" is not this frame's: 고른 롤)
   'baro.pl.aria': '풀링 프로파일 추세',
+  'baro.mc.head': 'MARGIN · GRADE (마지막 층)', 'baro.mc.open': '원인 ▴', 'baro.mc.closed': '원인 ▾', 'baro.mc.tip': '누르면 원인 패널 — 등급이 바뀐 층, 결정 점, 요인 폭포', // (검토 S7-103: the MARGIN card in the detail — rc5 #6 ⑥)
   'baro.pl.title': '풀링 프로파일 추세 · 연속 {k}개 bar 이동창',
   'baro.pl.sub': '같은 제품 모델·epoch·롤 안의 bar 층 프로파일을 평균(NG·층수 불일치 제외)해 단일 bar 검출 한계(Δ̄ ~0.4 µm) 아래의 경향을 본다 · 띠 = 95% CI (HAC) · ● 확정 t 값 > 3 · ○ 약한 신호',
   'baro.pl.conf': '확정 창 {a}/{b}',

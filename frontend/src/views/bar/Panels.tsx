@@ -12,6 +12,7 @@ import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
 import { shownLayer } from '../../lib/layerName';
 import { useWinHosted, useWinOpt } from '../../lib/winOpt';
+import { useWinWords } from '../../lib/winStore';
 import { useBarUI, useBarSet } from '../../lib/barHost';
 import { LayerSplit } from './LayerSplit';
 import { openFp } from '../../lib/fpWindows';
@@ -44,8 +45,8 @@ function marginNote(cause: MarginCause | null | undefined, ...keys: string[]): s
 
 /** [MARGIN·GRADE] summary card (E2): the bar's last MARGIN / GRADE (the DB's, else ours); a click opens the
  *  cause panel. DB bars only. */
-export function MarginCard({ detail, onPress }: { detail: BarDetail; onPress?: () => void }) { // (onPress: a 2판 detail pane — opens the cause window instead of rc8's panel)
-  const open = useUI((s) => s.causeOpen) && !onPress;
+export function MarginCard({ detail, onPress, words }: { detail: BarDetail; onPress?: () => void; words?: (key: string) => string }) { // (words: the 2판 detail pane's terms — it has no window host) // (onPress: a 2판 detail pane — opens the cause window instead of rc8's panel)
+  const open = useUI((s) => s.causeOpen) && !onPress, ww = useWinWords(), w = (k: string, s: Record<string, string | number>, old: string) => (words ? words(k) : ww(k, s, old)); // (검토 S7-103: its words from the terms in a 2판 window — rc8's in the old frame)
   const set = useUI((s) => s.set);
   const mg = detail.margin;
   if (!mg) return null;
@@ -55,8 +56,8 @@ export function MarginCard({ detail, onPress }: { detail: BarDetail; onPress?: (
   return (
     <button type="button" className={`card margin-card${open ? ' on' : ''}`} data-testid="card-margin" aria-pressed={open}
       style={{ borderLeftColor: gradeColor(g) }} onClick={() => (onPress ? onPress() : set({ causeOpen: !open }))}
-      title="누르면 원인 패널 — 등급이 바뀐 층, 결정 점, 요인 폭포">
-      <div className="k"><span>MARGIN · GRADE (마지막 층)</span><span className="small muted">{open ? '원인 ▴' : '원인 ▾'}</span></div>
+      title={w('baro.mc.tip', {}, '누르면 원인 패널 — 등급이 바뀐 층, 결정 점, 요인 폭포')}>
+      <div className="k"><span>{w('baro.mc.head', {}, 'MARGIN · GRADE (마지막 층)')}</span><span className="small muted">{open ? w('baro.mc.open', {}, '원인 ▴') : w('baro.mc.closed', {}, '원인 ▾')}</span></div>
       <div className="v">{fmt(m, 1)}<span className="u">%</span> <span className="grade-pill" style={{ background: gradeColor(g) }}>{g ?? '–'}</span></div>
       {mg.no_datum && <div className="small warn-txt" data-testid="margin-no-datum" title="1~20층(Datum)이 이 데이터셋에 없음 — DB 의 MARGIN·GRADE 는 그대로, 우리 마진율·원인 분해는 계산하지 않음">
         원인 분해 불가 — 앞 시간대를 추가 로드</div>}
