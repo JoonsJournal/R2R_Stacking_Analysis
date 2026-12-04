@@ -25,6 +25,7 @@ import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split, splitL
 import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
+import { denomLine } from './eqmapBody'; // (U-180 §2-2: one function for the denominator)
 
 type Answer = { map: GridData; l1?: { done: number; total: number }; cause?: Record<string, CauseMark> }; // (U-175: the cause ledger's verdicts — map B)
 const pct = (v: number | undefined | null) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
@@ -50,8 +51,8 @@ export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): s
   if (x.state === 'pending') return [head, t('baro.eqmap.tip.pending', { n: x.n })];
   const q = x as Cell & { rolls?: number };
   if (c.k === 'ph') {
-    if (x.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: x.seen ?? 0, n: x.n })];
-    return [head, `${colourName(c)} — ${t('baro.eqmap.tip.share', { hit: x.hit ?? 0, seen: x.seen ?? 0, v: pct(x.v) })}`, t('baro.eqmap.tip.ci', { lo: pct(x.lo), hi: pct(x.hi), n: x.n }),
+    if (x.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: x.seen ?? 0, n: x.n }), ...denomLine(x)];
+    return [head, `${colourName(c)} — ${t('baro.eqmap.tip.share', { hit: x.hit ?? 0, seen: x.seen ?? 0, v: pct(x.v) })}`, ...denomLine(x), t('baro.eqmap.tip.ci', { lo: pct(x.lo), hi: pct(x.hi), n: x.n }),
       ...(x.trend ? [t('baro.eqmap.tip.trend')] : [])];
   }
   if (x.state === 'short') return [head, t('baro.eqgrid.tip.qshort', { n: x.n, r: q.rolls ?? 0 })];

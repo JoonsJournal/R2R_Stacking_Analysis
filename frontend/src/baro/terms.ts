@@ -617,6 +617,11 @@ registerTerms({
   'baro.eqmap.tip.pending': '아직 읽는 중 — 롤 {n}개 가운데 덜 읽은 것이 있음',
   'baro.eqmap.tip.short': '표본 모자람 — 볼 수 있던 롤 {seen}개(3개부터 색) · 롤 {n}개',
   'baro.eqmap.tip.share': '나온 롤 {hit} / 볼 수 있던 롤 {seen} = {v}',
+  // (U-180 §2-2 · 검토 S7-93a: the denominator — the rolls it could be seen on · a column head: when a roll can be read for it)
+  'baro.eqmap.tip.denom': '볼 수 있었던 롤 {seen} / 전체 {n} — 볼 수 없었음 {un}(bar 가 모자람 · 층 자료 없음)',
+  'baro.eqmap.cond.settle': '볼 수 있는 롤: bar 6 개 이상', 'baro.eqmap.cond.radius': '볼 수 있는 롤: bar 8 개 이상',
+  'baro.eqmap.cond.jig': '볼 수 있는 롤: bar 12 개 이상', 'baro.eqmap.cond.sway': '볼 수 있는 롤: 층 자료가 사행 창의 bar 수만큼 있음',
+  'baro.eqmap.cond.cam_noise': '볼 수 있는 롤: 카메라 잡음 비를 셀 수 있음',
   'baro.eqmap.tip.ci': '95 % 구간 {lo} ~ {hi} · 롤 {n}개',
   'baro.eqmap.tip.trend': '볼 수 있던 롤이 3 ~ 4개 — 경향만(옅게)',
   'baro.eqmap.line.l1': '계산 {a} / {b}',
@@ -1230,6 +1235,10 @@ registerTerms({
   'baro.rolltarget.first': '묶음 {n} — 첫 묶음 {g} 의 요약',
   'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
   'baro.opt.causean.rolls': '창에서 고른 롤',
+  // (U-180 · 검토 S7-93a §2-1: under '찾은 것' — what the map shows on some rolls but not raised here)
+  'baro.cause.notRaised.line': '올리지 않은 것: {ph} — 롤 {k} / {n}',
+  'baro.cause.notRaised.go': '그 롤만으로 보기',
+  'baro.cause.notRaised.tip': '현상 지도는 롤 하나씩 · 원인 분석은 고른 롤을 함께 봄 — 고른 롤의 절반 이상에서 나와야 올림',
   'baro.opt.causean.expandSmall': '변동이 작아도 펼쳐 보기',
   'baro.eqmap.verdict.title': '원인 분석의 판정', 'baro.eqmap.verdict.tipHead': '원인 분석(가장 최근) — {v}', 'baro.eqmap.verdict.tipRolls': '쓴 롤 {n}개 · {at}',
   'baro.eqmap.verdict.side.equip': '■ 설비 쪽', 'baro.eqmap.verdict.side.camera': '● 카메라 쪽', 'baro.eqmap.verdict.side.roll': '◆ 롤 쪽', 'baro.eqmap.verdict.side.other': '▲ 그 밖', 'baro.eqmap.verdict.side.none': '○ 쪽을 가르지 못함',

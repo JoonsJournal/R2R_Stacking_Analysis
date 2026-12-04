@@ -1670,6 +1670,16 @@ def eqview_rollmarks(ph: str, eqs: str = "", models: str = "", frm: str | None =
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/eqview/rollstates")
+def eqview_rollstates(eq: str, rolls: str = ""):
+    """U-180 (검토 S7-93a §2-1): the cause window's rolls — every phenomenon's L1 state per roll (read by name · not reckoned)."""
+    from .eqview import api, job, phenom
+    rl = [v for v in rolls.split(",") if v]
+    st, p = job.stamp(), job.ds_path()
+    return store.memo(("eqview.rollstates", eq, tuple(rl), st, job.moved(), store.key),
+                      lambda: api.roll_states(job.rolls(), phenom.read(p, st) if p is not None else pd.DataFrame(), eq, rl))
+
+
 @data.get("/eqview/control")
 def eqview_control(eq: str, metric: str = "le_c", limits: str = "auto"):
     """7단계 차례 3 걸음 5: one equipment's control chart — rc8's timeline roll values of `metric` (the same numbers) with

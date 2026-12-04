@@ -34,6 +34,8 @@ type Props = {
   /** The frame's tooltip (BodyProps.tip). */
   tip?: (lines: string[] | null, x: number, y: number) => void;
   tipLines?: (row: Line, col: Line, cell: Cell | undefined) => string[];
+  /** U-180 §2-2: a column head's tooltip (the frame's) — none: no tooltip there. */
+  colTip?: (col: Line) => string[];
   label?: string;
   /** A band at the rows' right (S7-30 §2 ①): one share per row (0 ~ 1 · null = none) — e.g. map A's 'rolls with any phenomenon'. */
   band?: { title: string; of?: (l: Line) => number | null; label?: (l: Line) => Mark | null; tip?: (l: Line) => string[] };
@@ -50,7 +52,7 @@ type Props = {
 
 const PICK = '#1F5FBF';
 
-export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, label, band, colBand, scale, fitNonce = 0, onCell, verdict, rings }: Props) {
+export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, tip, tipLines, colTip, label, band, colBand, scale, fitNonce = 0, onCell, verdict, rings }: Props) {
   const { rows, cols } = useMemo(() => arrange(data, view), [data, view]);
   const sc = useMemo(() => scale ?? { lo: 0, hi: scaleTop(data, rows, cols), flip: false }, [scale, data, rows, cols]);
   const n = useMemo(() => counts(data, rows, cols), [data, rows, cols]);
@@ -232,7 +234,9 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       </div>
       <div style={{ overflow: 'hidden' }}>
         <canvas ref={top} data-testid="eqgrid-cols" style={{ display: 'block', transform: `translateX(${-scroll.x}px)`, cursor: 'pointer' }}
-          onClick={headPick('col')} onContextMenu={headMenu('col')} />
+          onClick={headPick('col')} onContextMenu={headMenu('col')}
+          onPointerMove={(e) => { if (!colTip || !tip) return; const c = cols.find((x) => x.id === lineAt(e, 'col')); tip(c ? colTip(c) : null, e.clientX, e.clientY); }}
+          onPointerLeave={() => { if (colTip) tip?.(null, 0, 0); }} />
       </div>
       <div style={{ overflow: 'hidden' }}>
         <canvas ref={left} data-testid="eqgrid-rows" style={{ display: 'block', transform: `translateY(${-scroll.y}px)`, cursor: 'pointer' }}

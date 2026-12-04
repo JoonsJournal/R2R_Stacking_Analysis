@@ -28,13 +28,23 @@ type Answer = { map: GridData; l1: { done: number; total: number; state: string;
 
 const pct = (v: number | undefined) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
 
+/** U-180 §2-2 (검토 S7-93a): the denominator said — the rolls the phenomenon could be seen on out of all (one function: map A ·
+ *  map B · 설비 × 모델 비교). None when every roll could be seen. */
+export function denomLine(c: Cell | undefined): string[] {
+  if (!c || c.seen == null || c.seen >= c.n) return [];
+  return [t('baro.eqmap.tip.denom', { seen: c.seen, n: c.n, un: c.n - c.seen })];
+}
+/** U-180 §2-2: a phenomenon column's head — when a roll can be read for it (the backend eqview/measure.seen · MIN_BARS). */
+const COND_PH = new Set(['settle', 'radius', 'jig', 'sway', 'cam_noise']);
+export const colTipOf = (col: Line): string[] => [t(`baro.eqmap.ph.${col.id}`), ...(COND_PH.has(col.id) ? [t(`baro.eqmap.cond.${col.id}`)] : [])];
+
 /** The tooltip's lines for a cell (§5: value · rolls · seen · Wilson interval). */
 export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
   const head = `${row.label ?? row.id} · ${t(`baro.eqmap.ph.${col.id}`)}`;
   if (!c || c.state === 'none') return [head, t('baro.eqmap.tip.none')];
   if (c.state === 'pending') return [head, t('baro.eqmap.tip.pending', { n: c.n })];
-  if (c.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: c.seen ?? 0, n: c.n })];
-  return [head, t('baro.eqmap.tip.share', { hit: c.hit ?? 0, seen: c.seen ?? 0, v: pct(c.v) }), t('baro.eqmap.tip.ci', { lo: pct(c.lo), hi: pct(c.hi), n: c.n }),
+  if (c.state === 'short') return [head, t('baro.eqmap.tip.short', { seen: c.seen ?? 0, n: c.n }), ...denomLine(c)];
+  return [head, t('baro.eqmap.tip.share', { hit: c.hit ?? 0, seen: c.seen ?? 0, v: pct(c.v) }), ...denomLine(c), t('baro.eqmap.tip.ci', { lo: pct(c.lo), hi: pct(c.hi), n: c.n }),
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
@@ -87,7 +97,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {data && <EqGrid data={data} view={view} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
+        {data && <EqGrid data={data} view={view} colTip={colTipOf} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
           verdict={verdictCol} rings={rings}
           onDouble={(h) => { if (h.kind === 'cell') enterB(h.col); else if (h.kind === 'row') look(eqRef(h.row)); }} onEnter={(h) => { if (h.kind === 'cell') enterB(h.col); }} />}
       </div>

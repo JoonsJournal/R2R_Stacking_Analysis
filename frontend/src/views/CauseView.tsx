@@ -8,7 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId, useJob } from '../api';
 import { LoadState } from '../components/LoadState';
 import { Shell } from '../components/Shell';
-import { useWinHost } from '../lib/winStore';
+import { useWinHost, useWinWords } from '../lib/winStore';
 import { EvidenceTable } from './cause/EvidenceTable';
 import { FishBone } from './cause/FishBone';
 import { copyText, reportMarkdown, reportText } from './cause/report';
@@ -164,6 +164,7 @@ export default function CauseView() {
             {d.families.map((f) => (
               <button key={f.key} type="button" className={`cause-fam${fam?.key === f.key ? ' on' : ''}`} data-testid={`cause-fam-${f.key}`} onClick={() => { setFamKey(f.key); setStair(null); }}>
                 <b>{f.title}</b><span className="small muted">{f.verdict}</span></button>))}
+            {inWindow && <NotRaised eq={eq} rolls={useRolls} fams={d.families.map((f) => f.key)} onRolls={setRollList} />}
           </aside>
           <main style={{ minWidth: 0 }}>
             {fam ? <Verdict f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} prior={d.prior ?? PRIOR} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
@@ -198,6 +199,31 @@ function CandFold({ f, open, onOpen, children }: { f: CauseFamily; open: boolean
         {open ? '▾' : '▸'} 후보 {f.candidates.length} — {f.candidates.slice(0, 3).map((c) => `${c.id} ${c.pct}`).join(' · ')}{f.candidates.length > 3 ? ' …' : ''}</button>
       {open && children}
     </div>);
+}
+
+/** U-180 (검토 S7-93a §2-1): under '찾은 것' — a phenomenon the map shows on some of these rolls but not raised to a family here
+ *  (the map reads a roll alone · this window raises what half the rolls or more show): '올리지 않은 것: 사행 — 롤 2 / 5 ·
+ *  [그 롤만으로 보기]' (the window's own rolls — the explorer's pick as it is). The map's L1 labels by name · a roll not read yet:
+ *  no line (no wrong count). */
+function NotRaised({ eq, rolls, fams, onRolls }: { eq: string; rolls: string[]; fams: string[]; onRolls: (r: string[]) => void }) {
+  const [s] = useAsync(() => (rolls.length ? api.rollStates(eq, rolls) : Promise.resolve(null)), [eq, rolls.join(',')]);
+  const w = useWinWords(); // (the old frame imports no core: the terms through the window's host — this line is the window's only)
+  if (!s) return null;
+  const per = Object.values(s.rolls);
+  if (!per.length || per.some((x) => Object.values(x).some((v) => v === 'pending'))) return null;
+  const lines = s.phenomena.filter((ph) => !fams.includes(ph)).map((ph) => ({ ph, hit: Object.keys(s.rolls).filter((r) => s.rolls[r][ph] === 'hit'),
+    seen: per.filter((x) => x[ph] === 'hit' || x[ph] === 'none').length })).filter((x) => x.hit.length >= 1);
+  if (!lines.length) return null;
+  const tip = w('baro.cause.notRaised.tip', {}, '현상 지도는 롤 하나씩 · 원인 분석은 고른 롤을 함께 봄 — 고른 롤의 절반 이상에서 나와야 올림');
+  return (
+    <div className="small muted" data-testid="cause-not-raised" style={{ marginTop: 8 }} title={tip}>
+      {lines.map((x) => (
+        <div key={x.ph} data-testid={`cause-not-raised-${x.ph}`} data-rolls={x.hit.join(',')} style={{ marginTop: 2 }}>
+          {w('baro.cause.notRaised.line', { ph: w(`baro.eqmap.ph.${x.ph}`, {}, x.ph), k: x.hit.length, n: x.seen }, `올리지 않은 것: ${x.ph} — 롤 ${x.hit.length} / ${x.seen}`)}{' '}
+          <button type="button" className="core-link t-body" data-testid={`cause-not-raised-go-${x.ph}`} onClick={() => onRolls(x.hit)}>{w('baro.cause.notRaised.go', {}, '그 롤만으로 보기')}</button>
+        </div>))}
+    </div>
+  );
 }
 
 function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll, inWindow = false, scopeN, picked = false, onBack, usable = null }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null; trend: number | null;

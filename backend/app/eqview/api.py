@@ -93,3 +93,18 @@ def roll_marks(rolls_all: pd.DataFrame, rows: pd.DataFrame, ph: str, eqs: list[s
         e["seen"] += state in ("hit", "none")
         e["hit"] += state == "hit"
     return {"ph": ph, "rolls": out, "eqs": per}
+
+
+def roll_states(rolls_all: pd.DataFrame, rows: pd.DataFrame, eq: str, rolls: list[str]) -> dict:
+    """U-180 (검토 S7-93a §2-1): the cause window's rolls of one equipment — every phenomenon's state per roll, read from the
+    map's L1 labels by name (nothing reckoned again): 'hit' · 'none' · 'unseen' · 'pending' — the same rule as roll_marks
+    (the current row_fp only). The window says, for a phenomenon not raised to a family, how many of its rolls showed it."""
+    t = rolls_all[(rolls_all["eq"].astype(str) == str(eq)) & (rolls_all["roll"].astype(str).isin([str(r) for r in rolls]))] if len(rolls_all) else rolls_all
+    r = rows.merge(t[["roll", "row_fp"]], on=["roll", "row_fp"], how="inner") if len(rows) and len(t) else pd.DataFrame()
+    have = {x["roll"]: x for x in r.to_dict("records")} if len(r) else {}
+    out: dict[str, dict[str, str]] = {}
+    for x in t.to_dict("records"):
+        h = have.get(x["roll"])
+        out[str(x["roll"])] = {ph: ("pending" if h is None else "unseen" if not h[f"{ph}_seen"] else "hit" if h[f"{ph}_hit"] else "none") for ph in FAMILIES}
+    return {"eq": eq, "phenomena": list(FAMILIES), "rolls": out, "missing": [r for r in rolls if str(r) not in out]}
+

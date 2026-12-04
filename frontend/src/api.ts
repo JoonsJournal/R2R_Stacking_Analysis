@@ -892,6 +892,8 @@ export const api = {
     get<CauseFlow>(`/eqview/flow${q({ eq, model, rolls: rolls.join(','), exclude: exclude.join(',') })}`),
   cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
     viaJob('cause', eq, p, () => get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
+  /** U-180 (검토 S7-93a): the cause window's rolls — every phenomenon's L1 state per roll (read by name). */
+  rollStates: (eq: string, rolls: string[]) => get<{ eq: string; phenomena: string[]; rolls: Record<string, Record<string, 'hit' | 'none' | 'unseen' | 'pending'>>; missing: string[] }>(`/eqview/rollstates${q({ eq, rolls: rolls.join(',') })}`),
   rollHistory: (eq: string, rolls: string[]) => get<{ equip_id: string; history: Record<string, RollHistory> }>(`/equipments/${encodeURIComponent(eq)}/roll-history${q({ rolls: rolls.join(',') })}`),
   rollHistorySet: (eq: string, roll: string, row: RollHistory) => send<{ roll: string; row: RollHistory }>('PUT', withDataset(`/equipments/${encodeURIComponent(eq)}/roll-history/${encodeURIComponent(roll)}`), row),
   equipRecords: (eq: string) => get<{ equip_id: string; records: EquipRecord[] }>(`/equipments/${encodeURIComponent(eq)}/equip-records${q({})}`),
