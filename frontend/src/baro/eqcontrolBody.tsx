@@ -10,6 +10,12 @@ import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { shownLimits, beforeAfterQuestion, beforeAfterWords, type BeforeAfter, CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
 import { niceTicks, timeTicks } from '../views/timeline/rows';
 import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
+import { FPRUN_OPTIONS } from './fprunOptions';
+import { useChartNav } from '../lib/useChartNav';
+import type { Tool } from '../lib/interaction';
+import type { CommandDef } from '../core/commands/types';
+import { kindTab } from '../core/windows/optionCommands';
+import { useWindowHandlers } from '../core/app/handlers';
 
 export const EQCONTROL_OPTIONS: OptionDef[] = [
   { key: 'metric', term: 'baro.opt.eqcontrol.metric', scope: 'window', type: 'pick', toolsOne: true, initial: 'le_c', calc: true, onTarget: 'keep', place: { tools: 5, menu: true },
@@ -21,13 +27,20 @@ export const EQCONTROL_OPTIONS: OptionDef[] = [
   // (걸음 3 · S7-45 §2-3: a record's before / after — the rolls a side)
   { key: 'ban', term: 'baro.opt.eqcontrol.ban', scope: 'window', type: 'pick', toolsOne: true, initial: '4', calc: true, onTarget: 'keep', place: { tools: 15, menu: true },
     values: [{ id: '4', term: 'baro.opt.eqcontrol.ban.4' }, { id: '8', term: 'baro.opt.eqcontrol.ban.8' }, { id: 'between', term: 'baro.opt.eqcontrol.ban.all' }] }, // (not 'all' — core holds that word · L-2)
+  // (U-185 · 검토 S7-95a §2-1: the FP continuous chart's controls — its options exactly)
+  ...['tool', 'autoFit', 'grid'].map((k) => FPRUN_OPTIONS.find((o) => o.key === k)!),
+];
+/** U-185: 전체 보기 · 값 맞춤 (the FP continuous chart's words · the window's handlers). */
+export const EQCONTROL_COMMANDS: CommandDef[] = [
+  { id: 'eqcontrol.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('eqcontrol'), group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
+  { id: 'eqcontrol.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('eqcontrol'), group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
 ];
 
 const RECORD_KIND: Record<string, string> = { stop: '긴 정지 (사유)', maintenance: '유지보수', camera: '카메라 조정', consumable: '소모품 교체', other: '기타' }; // (rc8 원인 분석's words)
 const num = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(1) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3));
 const when = (s: string) => s.replace('T', ' ').slice(0, 16);
 
-export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps) {
+export function EqcontrolBody({ resolved, opt, win, tip, menu, view, setOpt }: BodyProps) {
   const th = theme();
   const ref = resolved.units[0]?.ref ?? null;
   const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
@@ -37,6 +50,21 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
   const rq = useMemo(() => (root && eq ? recordsQuestion(root, resolved.key, [eq]) : null), [root, eq, resolved.key]);
   const r = useResult(win, q, 'sum'), rr = useResult(`${win}:records`, rq, 'sum');
   const c = (r.cell?.data ?? null) as Control | null;
+  // (U-185 · 검토 S7-95a: the FP continuous chart's controls — the time window and the value window are the window's view (kept);
+  //  the hook is above the early returns — it reads the drawing's scales from `geo` (set where they are made))
+  const ctlX = (view.get('eqcontrol.x') as [number, number] | null | undefined) ?? null, ctlY = (view.get('eqcontrol.y') as [number, number] | null | undefined) ?? null;
+  const geo = useRef<{ s: ReturnType<typeof scales> | null; w: number; plotH: number }>({ s: null, w: 0, plotH: 0 });
+  const navBox = useRef<HTMLDivElement | null>(null), nrect = () => navBox.current?.getBoundingClientRect() ?? null;
+  const home = () => { view.set('eqcontrol.x', null); view.set('eqcontrol.y', null); };
+  const { ref: navRef } = useChartNav({ axis: 'x', full: geo.current.s?.full ?? [0, 1], range: ctlX, setRange: (x) => view.set('eqcontrol.x', x), minSpan: 3600e3,
+    tool: (opt.tool as Tool) ?? 'select', setTool: (x) => setOpt('tool', x), name: 'eqcontrol',
+    unitAt: (cx) => { const g = geo.current, r0 = nrect(); if (!g.s || !r0) return 0; const { win: wn, pad } = g.s; return wn[0] + ((cx - r0.left - pad.l) / Math.max(1, g.w - pad.l - pad.r)) * (wn[1] - wn[0]); },
+    valueZone: (_t, cx) => { const g = geo.current, r0 = nrect(); return !!g.s && !!r0 && cx - r0.left < g.s.pad.l; },
+    valueAt: (_cx, cy) => { const g = geo.current, r0 = nrect(); if (!g.s || !r0) return 0; const { lo, hi, pad } = g.s; return lo + (1 - (cy - r0.top - pad.t) / Math.max(1, g.plotH - pad.t - pad.b)) * (hi - lo); },
+    onValueZoom: (f, at) => { const s0 = geo.current.s; if (!s0) return; const c0 = at ?? (s0.lo + s0.hi) / 2, k = Math.max(0.05, Math.min(20, f)); view.set('eqcontrol.y', [c0 - (c0 - s0.lo) * k, c0 + (s0.hi - c0) * k]); },
+    onValuePan: (dPx) => { const g = geo.current; if (!dPx || !g.s) return; const du = (dPx / Math.max(1, g.plotH - g.s.pad.t - g.s.pad.b)) * (g.s.hi - g.s.lo); view.set('eqcontrol.y', [g.s.lo + du, g.s.hi + du]); },
+    onHomeAll: home });
+  useWindowHandlers(win, { 'eqcontrol.full': home, 'eqcontrol.valueFit': () => view.set('eqcontrol.y', null) });
   const recs = ((rr.cell?.data ?? null) as EquipRecords | null)?.records[eq ?? ''] ?? [];
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 640, h: 320 });
@@ -61,7 +89,8 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
   const words = t(`baro.opt.eqcontrol.metric.${metric}`);
   if (!c) return <div ref={box} className="small muted" data-testid="eqcontrol-body" data-eq={eq} style={{ position: 'absolute', inset: 0, padding: 12 }}>{t('baro.eqcontrol.loading')}</div>;
   if (c.few) return <div ref={box} className="small" data-testid="eqcontrol-body" data-eq={eq} data-few="1" style={{ position: 'absolute', inset: 0, padding: 12 }}>{t('baro.eqcontrol.few', { need: c.need ?? 8, n: c.n })}</div>;
-  const s = scales(c, size.w, size.h - 28);
+  const s = scales(c, size.w, size.h - 28, undefined, { t: ctlX, v: ctlY, fit: opt.autoFit !== false });
+  geo.current = { s, w: size.w, plotH: size.h - 28 };
   const rollKey = (p: { roll: string; product: string }) => `${eq}|${p.product}|${p.roll}`;
   // (rc5 #2 · S7-67 답 3: the models — a colour each (the points always) · each model's own limits when split)
   const models = [...new Set(c.points.map((p) => p.product))];
@@ -89,10 +118,13 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
           <span style={{ background: col('surface-1'), padding: '1px 4px' }}>{when(recAt)} {t('baro.eqcontrol.ba.head')} — {ba ? (() => { const w = beforeAfterWords(ba, num); return t(w.key, w.slots); })() : t('baro.eqcontrol.loading')}{ba?.straddle?.length ? ` · ${t('baro.eqcontrol.ba.straddle', { n: ba.straddle.length })}` : ''}
             {' '}· {t('baro.eqcontrol.ba.note')} <span className="muted" style={{ cursor: 'help' }} title={t('baro.eqcontrol.ba.help')}>[?]</span></span>
         </div>)}
+      <div ref={(el) => { navBox.current = el; navRef(el); }} data-zoom-guard data-testid="eqcontrol-nav" data-x={ctlX ? ctlX.map((v) => String(Math.round(v))).join('~') : ''} data-y={`${s.lo.toFixed(4)}~${s.hi.toFixed(4)}`} style={{ touchAction: 'none' }}>
       <svg width={size.w} height={size.h - 28} role="img" aria-label={t('baro.kind.eqcontrol')} data-testid="eqcontrol-svg">
+        <defs><clipPath id={`ec-clip-${win}`}><rect x={s.pad.l} y={0} width={Math.max(0, size.w - s.pad.l - s.pad.r)} height={size.h - 28} /></clipPath></defs>
         <rect x={s.pad.l} y={s.pad.t} width={Math.max(0, size.w - s.pad.l - s.pad.r)} height={Math.max(0, size.h - 28 - s.pad.t - s.pad.b)} fill="none" stroke={col('stroke-1')} />
-        {yt.map((v) => <g key={`y${v}`} data-testid="eqcontrol-ytick"><line x1={x0} x2={x1} y1={s.y(v)} y2={s.y(v)} stroke={col('stroke-1')} />
+        {yt.map((v) => <g key={`y${v}`} data-testid="eqcontrol-ytick">{opt.grid !== false && <line x1={x0} x2={x1} y1={s.y(v)} y2={s.y(v)} stroke={col('stroke-1')} />}
           <text x={x0 - 4} y={s.y(v)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={col('text-3')}>{num(v)}</text></g>)}
+        <g clipPath={`url(#ec-clip-${win})`}>
         {tt.days.map((t) => <g key={`d${t}`} data-testid="eqcontrol-day"><line x1={s.x(t)} x2={s.x(t)} y1={yTop} y2={yBot} stroke={col('stroke-2')} />
           <text x={s.x(t) + 3} y={yBot + 14} fontSize={11} fill={col('text-2')}>{md(t)}</text></g>)}
         {tt.hours.map((t) => <g key={`h${t}`}><line x1={s.x(t)} x2={s.x(t)} y1={yTop} y2={yBot} stroke={col('stroke-1')} strokeDasharray="1 3" />
@@ -111,7 +143,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
         {recs.map((rec) => { const x = s.x(Date.parse(rec.at)); return Number.isFinite(x) && x >= s.pad.l && (
           <g key={rec.id} data-testid="eqcontrol-record"><line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke={col('text-2')} strokeWidth={1.5} />
             <line x1={x} x2={x} y1={s.pad.t} y2={size.h - 28 - s.pad.b} stroke="transparent" strokeWidth={9} style={{ cursor: 'pointer' }} data-testid="eqcontrol-record-hit" data-at={rec.at}
-              onClick={() => setRecAt((a) => (a === rec.at ? null : rec.at))}><title>{`${when(rec.at)} · ${RECORD_KIND[rec.kind] ?? rec.kind}${rec.memo ? ` — ${rec.memo}` : ''} — ${t('baro.eqcontrol.ba.pick')}`}</title></line></g>); })}
+              data-nav-skip onClick={() => setRecAt((a) => (a === rec.at ? null : rec.at))}><title>{`${when(rec.at)} · ${RECORD_KIND[rec.kind] ?? rec.kind}${rec.memo ? ` — ${rec.memo}` : ''} — ${t('baro.eqcontrol.ba.pick')}`}</title></line></g>); })}
         {ba?.judged && ba.t_before && ba.t_after && ba.mean_before != null && ba.mean_after != null && ( /* (걸음 3: the two sides' means over their rolls) */
           <g data-testid="eqcontrol-ba">
             <line x1={s.x(Date.parse(ba.t_before[0]))} x2={s.x(Date.parse(ba.t_before[1]))} y1={s.y(ba.mean_before)} y2={s.y(ba.mean_before)} stroke={col('rank-2')} strokeWidth={4} strokeOpacity={0.8} />
@@ -132,9 +164,11 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view }: BodyProps
             onMouseMove={(e) => tip([`${p.roll.split('@')[0]} · ${p.product}`, when(p.t0), `${words} ${num(p.v)} ${c.unit}`.trim(), ...(bad ? [t('baro.eqcontrol.outside')] : [])], e.clientX, e.clientY)}
             onMouseLeave={() => tip(null, 0, 0)}
             onClick={(e) => setPicked((s0) => (e.ctrlKey || e.metaKey ? (s0.includes(k) ? s0.filter((x) => x !== k) : s0.concat(k)) : s0.length === 1 && s0[0] === k ? [] : [k]))}
-            onContextMenu={(e) => { e.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'roll', id: k }, e.clientX, e.clientY); }} />;
+            data-nav-skip onContextMenu={(e) => { e.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'roll', id: k }, e.clientX, e.clientY); }} />;
         })}
+        </g>
       </svg>
+      </div>
     </div>
   );
 }

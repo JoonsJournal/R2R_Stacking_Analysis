@@ -19,11 +19,11 @@ import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
 import { EQSUMMARY_OPTIONS, EqsummaryBody, EqsummaryPicked, EqsummaryResult } from './eqsummaryBody';
-import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult } from './eqcontrolBody';
+import { EQCONTROL_OPTIONS, EqcontrolBody, EqcontrolPicked, EqcontrolResult, EQCONTROL_COMMANDS } from './eqcontrolBody';
 import { ROLL_DETAIL } from './rollDetailParts';
-import { ROLLCMP_OPTIONS, RollcmpBody, RollcmpPicked, RollcmpResult } from './rollcmpBody';
+import { ROLLCMP_COMMANDS, ROLLCMP_OPTIONS, RollcmpBody, RollcmpPicked, RollcmpResult } from './rollcmpBody';
 import { ROLLSTATS_OPTIONS, RollstatsBody } from './rollstatsBody';
-import { ROLLOVERLAY_OPTIONS, RolloverlayBody, RolloverlayPicked, RolloverlayResult } from './rolloverlayBody';
+import { ROLLOVERLAY_OPTIONS, RolloverlayBody, RolloverlayPicked, RolloverlayResult, ROLLOVERLAY_COMMANDS } from './rolloverlayBody';
 import { EQRANK_OPTIONS, EqrankBody, EqrankPicked, EqrankResult } from './eqrankBody';
 import { EQCAND_OPTIONS, EqcandBody, EqcandPicked, EqcandResult } from './eqcandBody';
 import { RELATION_OPTIONS, RelationBody, RelationPicked, RelationResult } from './relationBody';
@@ -160,7 +160,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     id: 'rollcmp', term: 'baro.kind.rollcmp', one: 'baro.kind.rollcmp.one', icon: 'a-compare',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'split', order: 'tree' },
-    options: ROLLCMP_OPTIONS, Body: RollcmpBody, detail: { picked: RollcmpPicked, result: RollcmpResult }, min: { w: 420, h: 260 }, done: true,
+    options: ROLLCMP_OPTIONS, commands: ROLLCMP_COMMANDS /* (U-185: 전체 보기 · 값 맞춤) */, Body: RollcmpBody, detail: { picked: RollcmpPicked, result: RollcmpResult }, min: { w: 420, h: 260 }, done: true,
   },
   {
     // 롤 비교: every roll of the model — not the rolls chosen (V070_13b2 O ②: rc8 drew it beside the chosen rolls' card): a
@@ -203,7 +203,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     id: 'rolloverlay', term: 'baro.kind.rolloverlay', one: 'baro.kind.rolloverlay.one', icon: 'a-layers',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.dist' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'split', order: 'tree' },
-    options: ROLLOVERLAY_OPTIONS, Body: RolloverlayBody, detail: { picked: RolloverlayPicked, result: RolloverlayResult }, min: { w: 520, h: 320 }, done: true,
+    options: ROLLOVERLAY_OPTIONS, commands: ROLLOVERLAY_COMMANDS /* (U-185) */, Body: RolloverlayBody, detail: { picked: RolloverlayPicked, result: RolloverlayResult }, min: { w: 520, h: 320 }, done: true,
   },
   ...(['rollchain', 'rolltrend', 'rolldiag'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollchain' ? 'a-chain' : id === 'rolltrend' ? 'a-trend' : 'info',
@@ -387,7 +387,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     id: 'eqcontrol', term: 'baro.kind.eqcontrol', one: 'baro.kind.eqcontrol.one', icon: 'a-trend',
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.eqview' }],
     follows: 'eq' /* (rc5 #2: the frame's '지금 묶음' at its equipment) */, takes: { unit: 'eq', way: 'page', fit: 'both', mark: ['product', 'roll'], picks: ['eq', 'product', 'roll'], max: 1, over: 'page', order: 'tree' },
-    options: EQCONTROL_OPTIONS, detail: { ...EQ_DETAIL, picked: EqcontrolPicked, result: EqcontrolResult } /* (rc5 #3: the equipment '대상' — one part · its own two) */, Body: EqcontrolBody, min: { w: 420, h: 280 },
+    options: EQCONTROL_OPTIONS, commands: EQCONTROL_COMMANDS /* (U-185) */, detail: { ...EQ_DETAIL, picked: EqcontrolPicked, result: EqcontrolResult } /* (rc5 #3: the equipment '대상' — one part · its own two) */, Body: EqcontrolBody, min: { w: 420, h: 280 },
     done: true, // (차례 3 걸음 5 — 검토 S7-41 §1: 켬 · rc4 에 듦; no old row — rc8 had no 관리도)
   },
   // 7단계 차례 2 걸음 1 (S7_차례2_걸음0_순위_기여): 설비 순위 — rc8 ②'s equipment effects [순위 | 깔때기] in a window; the data
