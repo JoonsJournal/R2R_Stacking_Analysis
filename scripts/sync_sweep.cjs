@@ -2,7 +2,8 @@
 // window's head target · the Bar windows' bar · the explorer's pick · the status line's '지금' read and compared with what the
 // level table says. First version (12/4 저녁): six rows that need no extra set-up — S05 a model picked · S06 a roll picked · S11 a
 // press inside the pick (the Bar window moves · the explorer's pick stays) · S12 a press in 설비 순위 (the summary follows · the
-// explorer's pick stays) · S20 another data set (the lead let go) · S22 the language there and back (the pick · the bar the same).
+// explorer's pick stays) · S20 another data set (the lead let go) · S22 the language there and back (the pick · the bar the same) ·
+// S08b · S08c · S15 (대조표 X3 · X4 — 선택 해제 · 아래 모두 고르기 · 넘기기가 지금 묶음을 놓음).
 // The rest of the table's rows join as CASES (one function each). Big copy · its rep answer: GROUP=EQ077|CM03.
 // Usage: [ONLY=S05,S11] [GROUP=EQ077|CM03] node scripts/sync_sweep.cjs <base>
 const { chromium } = require('playwright');
@@ -30,6 +31,12 @@ const open = async (p, tab, kind) => { await p.click(`.core-ribbon-tabs [data-ta
 const repOf = (p) => p.evaluate(async (grp) => { const ds = await (await fetch('/api/datasets')).json(); const d = (ds.find((x) => x.default) ?? ds[0]).id;
   return (await (await fetch(`/api/eqview/base/rep?dataset=${d}`)).json()).groups[grp] ?? null; }, GROUP);
 
+const leadByCell = async (p) => { // (a model picked · the roll matrix · a cell pressed → the lead is that bar)
+  await start(p); await pickModel(p); await open(p, 'tab.roll', 'rollmatrix'); await p.getByTestId('mx-head').first().waitFor({ timeout: 180000 }); await p.waitForTimeout(1500);
+  const m = await p.evaluate(() => { const c = [...document.querySelectorAll('[data-testid=matrix-body] canvas')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 300).sort((a, z) => z.width * z.height - a.width * a.height)[0]; return c ? { x: c.x, y: c.y, w: c.width } : null; });
+  await p.mouse.click(m.x + m.w * 0.3, m.y + 10); await p.waitForTimeout(2000);
+};
+const noLead = async (p, name) => { const now = await nowLine(p), h = await heads(p); check(`${name}: 지금 '${now}' · 머리에 '따름:' ${h.filter((x) => /따름:/.test(x.head)).length}`, !now && h.every((x) => !/따름:/.test(x.head)), { now, h }); };
 const CASES = {
   async S05(p) { // a model picked → the Bar window on its representative · the summary on its equipment · no lead
     await start(p); await pickModel(p); await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
@@ -77,6 +84,11 @@ const CASES = {
     const now = await nowLine(p), h = await heads(p);
     check(`S20 다른 데이터 세트 → 지금 '${now}' · 창 머리에 '따름:' 없음`, !now && h.every((x) => !/따름:/.test(x.head)), { now, h });
   },
+  // (대조표 X3 · X4: a path that changes the explorer's pick lets the lead go — the lead set as S11 does (a matrix cell pressed))
+  async S08b(p) { await leadByCell(p); await p.locator('[data-cmd="explorer.unpick"]').first().click(); await p.waitForTimeout(1500); await noLead(p, 'S08b 선택 해제(✕)'); },
+  async S08c(p) { await leadByCell(p); const r = p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first();
+    await r.click({ button: 'right' }); await p.waitForTimeout(400); await p.locator('[data-testid=quick-menu] [data-cmd$="pickBelow"], [data-testid=quick-menu] [data-cmd*="below"]').first().click(); await p.waitForTimeout(2000); await noLead(p, 'S08c 아래 모두 고르기'); },
+  async S15(p) { await leadByCell(p); await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first().click(); await p.waitForTimeout(2500); await noLead(p, 'S15 넘기기(bar 로)'); },
   async S22(p) { // the language there and back → the explorer's pick · the Bar window's bar the same
     await start(p); await pickModel(p); await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
     const u0 = await barUid(p), pk0 = await picked(p);
