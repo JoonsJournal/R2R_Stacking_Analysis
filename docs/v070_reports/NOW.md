@@ -1,3 +1,13 @@
+**12/4 17:45 — S7-98 읽음 · 카메라 고침 · 잇기 둘 · ⑤ 셋 · U-185 셋 들어감 · S7-98 작은 것 · 대표 켬 · 그림 문자 전체 시험 중**
+- **들어감(rc5)**: `bb39cc4e` 카메라 고침 넷 · `2a2e66a8` 잇기 R3 · E14 · `710b34a2` U-176 ⑤ 셋([옵션을 처음 값으로] · [값 범위 입력…] · [?] 줄 둘) · `be8de6b3` U-185 셋(관리도 · 겹쳐 보기 · 프로파일 비교). 시험 둘: 단위 812 / 813 · e2e 884 / 883(1 flaky quality.spec ③ — 두 번째에 지남) · 백엔드 1165 · 실패 0.
+- **S7-98 대로(커밋 전 · 전체 시험 돎 — 넷)**: ① 흔들림 카드 — 큰 축만 붉게 · 이름 칸이 말에 맞음(English 겹침 고침 — 사진 1366 셋 말) · 롤마다 막대 40 px · 날짜 · B 의 범례(이 카메라 · 다른 셋의 가운데 · 뒤집어 봄) ② **라(동기화)**: 대표 답이 데이터 세트의 도장(X-Anda-Data)을 따름 — 다시 불러오면 옛 대표를 버리고 다시 물음(시험) ③ **그림 문자 네 벌 · 쓰는 곳 넷**(U-186 ①) ④ **대표 bar · 대표 롤 켬**(REP.on · partsbase.ON) + CHECK_rc5 25 · 51(동기화 넷).
+  - 잰 값(켬 줄): `partsbase/` 큰 사본 **13 MB**(파일 357) · 바탕 채우기(L1 이 끝난 데이터 세트를 처음 열 때) **약 5 초**(17:04:16 요청 → 17:04:21 마지막 파일 — scratch 의 partsbase 를 비켜 두고 rc6 8079 를 다시 켜서 잼).
+  - 확인(rc5 빌드 · 제 포트): rep_marks · rep_cmp · rep_open · rep_mx 지남(켬) · cam_card · fp_guide 지남 · lang_card(1366 · 세 말) 지남 · glyph_sheet(넷 벌 × 16 · 24 · 48 × 어둡게 · 밝게) 지남 · glyph_places 4 / 4(1920 · 1366) · barindex_check 지남 · 페이지 오류 0. 사진 `ce1afbba` 뒤 `8d165c91`.
+- **그림 문자 — 걸음 0 과 다른 곳 둘(알림)**: ① 원본 자리 `frontend/src/lib/glyphs.ts`(걸음 0 의 `baro/glyphs/glyphs.ts` 대신 — 옛 틀이 baro 를 들일 수 없음(L-3 시험) · 옛 틀의 ShapeIcon 도 여기서 읽음 · 그리는 부품은 `baro/glyphs/Glyph.tsx` · 옛 틀은 `components/GlyphPlain.tsx`) ② '여럿이면 둘(셋째가 20 % 이상이면 셋)'을 형상 지수에서는 **셋째의 백분위 80 이상**으로 읽음(지수에는 몫이 없음). 지도 B 의 열은 모델이라 그림 없음 · 16 px 에서 뭉갠 선은 줄이지 않음(표 사진에서 읽힘).
+- **U-176 ⑤ 남은 둘**: SaveViewDefault — 2판이 데이터 세트 기본값을 아직 읽지 않아 읽기부터(중) · PointerChip — 창 머리 줄(headLine)에 창의 보기 값이 없어 core 한 줄(view 를 넘김) 또는 Bar 창 몸마다 — rc6 권고. **⑥ 결정 카메라의 까닭** — 답(barshape.cause)에 카메라 × 방향의 마진이 없음 → 새 셈 · barshape 를 건드리지 않으려면 앱 쪽 셈 → 걸음 0 필요. What-if 폭포 · 관계 보기 점 그림도 걸음 0 뒤.
+- 다음: 시험 → 커밋 넷 → 20:00 저녁 점검 → 20:50 손 실험 준비 · 21:00 손 실험 → 22:00 밤 돌림(NIGHT_API=8075 — 켬 판).
+- U-번호와 부딪치는 줄: 없음.
+
 **12/4 15:59 — merge 들어감(rc5 `6482f423` — 스위치 둘 끔) · 카메라 고침 넷 + 잇기 둘 시험 중 · ⑤ 셋 · U-185 셋 지음(제 가지)**
 - **merge** rc6 → rc5 `6482f423`: 단위 809 · e2e 882 passed · 2 flaky(datum.spec · rc8_span.spec — 두 번째에 지남 · 제 검사가 같은 때) · 백엔드 1164 passed · 실패 0. REP.on · partsbase.ON 끔 그대로.
 - **켬 사진(S7-96b §1-1 #6 — 검토자께)**: rc6 · 큰 사본 · shot_guard 로 다섯 — `docs/v070_reports/img/rep_explorer_marks_d1920.png`(탐색기 ★ ◆) · `rep_partcmp_button_d1920.png`([대표 bar ▸]) · `rep_bar_headline_d1920.png`(Bar 창 머리 '대표 bar — EQ077 · CM03 · Bar30 (상관 0.89 · 36개 가운데) [가장 다른 bar ▸]') · `rc6_mx_head_marks.png`(롤 매트릭스 줄 머리) · `rc6_eq_target_rep.png`('대상' 탭의 표). **받으시면 REP.on · partsbase.ON 켬.**
