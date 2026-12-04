@@ -90,6 +90,9 @@ describe('resolve — the table of states', () => {
     expect([r.state.k, keys(r), r.part]).toEqual(['ok', ['A2'], 'whole']); // (the shelf's one box — the pick as it is)
     expect(resolve(set([ref('shelf', 'B')]), boxOnly, ALL, tree, { fill: () => null }).state.k).toBe('unfit'); // (the app has none: unfit)
     expect(resolve(set([ref('shelf', 'A')]), boxOnly, ALL, tree, { fill: () => ref('shelf', 'B') }).state.k).toBe('unfit'); // (not the kind's unit: not taken)
+    // (검토 S7-97a 나 · X2: the current one a unit inside the member — itself, not the fill · one outside it: the fill)
+    expect(keys(resolve(set([ref('shelf', 'A')], { cur: ref('box', 'A1') }), boxOnly, ALL, tree, { fill }))).toEqual(['A1']);
+    expect(keys(resolve(set([ref('shelf', 'A')], { cur: ref('box', 'B1') }), boxOnly, ALL, tree, { fill }))).toEqual(['A2']);
   });
   it('unfit: a kind no slot takes; other root: members from two roots in one slot', () => {
     expect(resolve(set([ref('order', 'o1')]), shelves, ALL, tree).state).toEqual({ k: 'unfit', refs: [ref('order', 'o1')] });
