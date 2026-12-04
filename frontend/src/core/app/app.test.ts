@@ -99,7 +99,8 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(ids[0][0]).toMatch(/^open\./);
     expect(ids[2]).toEqual(['pick.this', 'pick.toggle', 'pick.below', 'pick.clear']);
     expect(ids[3]).toEqual(['copy.name']);
-    expect(ids[4]).toEqual(['detail.props']);
+    expect(ids[4]).toEqual([]); // (검토 S7-104 §2: '속성' goes with '상세 보기' — one line '상세 ▸' in the open group)
+    const det = g[0].find((l) => l.id === 'detail'); expect(det?.sub?.map((l) => l.id)).toEqual(['detail.show', 'detail.props']);
     const lines = g.flat();
     expect(lines.find((l) => l.id === 'pick.toggle')?.text).toBe('선택에서 빼기');
     expect(lines.find((l) => l.id === 'pick.below')?.off).toBe('아래에 고를 것이 없습니다');
@@ -222,7 +223,7 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     // (two own lines and a small menu: as they are)
     const small = defineCommands([...frameCommands(deps({ def: base, isMember: (r) => r.id === 'A1' })), own(0), own(1)]);
     const s2 = menuGroups(small, { ...c0, kind }, ref('item', 'A1'), () => {});
-    expect(s2[4].map((l) => l.id).sort()).toEqual(['detail.props', `opt.${kind}.o0`, `opt.${kind}.o1`].sort()); // (two option lines: not folded)
+    expect(s2[4].map((l) => l.id).sort()).toEqual([`opt.${kind}.o0`, `opt.${kind}.o1`].sort()); // (two option lines: not folded)
     // (the pick lines are folded only when it is over twelve — the invented process's menu with no frame lines after it)
     const unfolded = s2.reduce((n, g2) => n + g2.length, 0) - 1 + (s2[2][0]?.id === 'pick' ? s2[2][0].sub!.length : 0);
     expect(s2[2][0]?.id === 'pick').toBe(unfolded > MENU_MAX);

@@ -222,6 +222,9 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
   if (place) for (const i of [2, 3, 4]) { const mine = groups[i].filter((l) => own(cmds.get(l.id))); if (mine.length) { for (const l of mine) placeGroup.push(l); groups[i] = groups[i].filter((l) => !mine.includes(l)); } }
   // (… then, while it is still over twelve, the pick lines one line ('선택') · then the edit lines ('편집') — what stays at the
   //  top is the target's work: open · the analyses · 넘기기)
+  // (검토 S7-104 §2 · U-129: '상세 보기' and '속성' — both open the detail — one line '상세 ▸' wherever both are, at the first one's place)
+  const dShow = groups.find((g) => g.some((l) => l.id === 'detail.show')), dProps = groups.find((g) => g.some((l) => l.id === 'detail.props'));
+  if (dShow && dProps) { const sub = [dShow.find((l) => l.id === 'detail.show')!, dProps.find((l) => l.id === 'detail.props')!]; dProps.splice(dProps.indexOf(sub[1]), 1); dShow.splice(dShow.indexOf(sub[0]), 1, { id: 'detail', text: t('core.menu.detailGroup'), run: () => {}, sub }); }
   const total = () => groups.reduce((n, g) => n + g.length, 0) + placeGroup.length + extra;
   for (const [i, id, term] of [[2, 'pick', 'core.menu.pick'], [3, 'edit', 'core.menu.edit']] as const)
     if (total() > MENU_MAX && groups[i].length > 1) groups[i] = [{ id, text: t(term), run: () => {}, sub: groups[i] }];
