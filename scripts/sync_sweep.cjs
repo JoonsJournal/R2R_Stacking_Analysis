@@ -1,0 +1,106 @@
+// U-189 (검토 S7-97a §2 · docs/v070_reports/S7_동기화_대조표.md): the sync sweep — a change made (a row of the table), then every open
+// window's head target · the Bar windows' bar · the explorer's pick · the status line's '지금' read and compared with what the
+// level table says. First version (12/4 저녁): six rows that need no extra set-up — S05 a model picked · S06 a roll picked · S11 a
+// press inside the pick (the Bar window moves · the explorer's pick stays) · S12 a press in 설비 순위 (the summary follows · the
+// explorer's pick stays) · S20 another data set (the lead let go) · S22 the language there and back (the pick · the bar the same).
+// The rest of the table's rows join as CASES (one function each). Big copy · its rep answer: GROUP=EQ077|CM03.
+// Usage: [ONLY=S05,S11] [GROUP=EQ077|CM03] node scripts/sync_sweep.cjs <base>
+const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
+const BASE = process.argv[2], GROUP = process.env.GROUP || 'EQ077|CM03', ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
+const [EQ, MODEL] = GROUP.split('|');
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
+
+// ── reading ──
+const heads = (p) => p.locator('section.core-win').evaluateAll((es) => es.map((e) => ({ kind: e.getAttribute('data-kind'), rep: e.getAttribute('data-rep'),
+  head: (e.querySelector('.core-win-head')?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) })));
+const barUid = (p) => p.getByTestId('barlayer-body').first().getAttribute('data-uid').catch(() => null);
+const picked = (p) => p.locator('[role=treeitem][aria-selected=true]').evaluateAll((es) => es.map((e) => `${e.getAttribute('aria-level')}:${(e.textContent ?? '').trim().slice(0, 14)}`));
+const nowLine = async (p) => ((await p.locator('[data-area=status]').first().textContent().catch(() => '')) ?? '').match(/지금: [^·|]*/)?.[0]?.trim() ?? '';
+// ── doing ──
+const start = async (p) => {
+  await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1000);
+  if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+  await W.closeAll(p); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {}); await p.waitForTimeout(300);
+};
+const unfold = async (p, lv) => { const r = p.locator(`[role=treeitem][aria-level="${lv}"]`).first(); if ((await r.getAttribute('aria-expanded').catch(() => null)) === 'false') { await r.locator('.core-fold').click(); await p.waitForTimeout(600); } };
+const pickModel = async (p) => { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800); await unfold(p, 2); await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first().click(); await p.waitForTimeout(1200); };
+const open = async (p, tab, kind) => { await p.click(`.core-ribbon-tabs [data-tab="${tab}"]`); await p.waitForTimeout(200); await p.locator(`.core-ribbon [data-cmd="open.${kind}"]`).first().click(); await p.waitForTimeout(2500); };
+const repOf = (p) => p.evaluate(async (grp) => { const ds = await (await fetch('/api/datasets')).json(); const d = (ds.find((x) => x.default) ?? ds[0]).id;
+  return (await (await fetch(`/api/eqview/base/rep?dataset=${d}`)).json()).groups[grp] ?? null; }, GROUP);
+
+const CASES = {
+  async S05(p) { // a model picked → the Bar window on its representative · the summary on its equipment · no lead
+    await start(p); await pickModel(p); await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
+    const g = await repOf(p), u = await barUid(p), now = await nowLine(p), pk = await picked(p);
+    check(`S05 모델 고름: 층 상세 ${u} = 대표 ${g?.bar?.uid} · 탐색기 고름 ${JSON.stringify(pk)} · 지금 '${now}'`, !!g?.bar && u === g.bar.uid && !now && pk.length === 1 && pk[0].startsWith('3:'), { u, g: g?.bar?.uid, now, pk });
+  },
+  async S06(p) { // a roll picked → the Bar window on that roll's representative (when it has one)
+    await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800); await unfold(p, 2);
+    const m3 = p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first(); if ((await m3.getAttribute('aria-expanded')) === 'false') { await m3.locator('.core-fold').click(); await p.waitForTimeout(600); }
+    await p.locator('[role=treeitem][aria-level="4"]').first().click(); await p.waitForTimeout(1200);
+    await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
+    const g = await repOf(p), roll = ((await p.locator('[role=treeitem][aria-level="4"]').first().textContent()) ?? '').trim().slice(0, 9), u = await barUid(p);
+    const want = Object.entries(g?.rolls ?? {}).find(([r]) => r.startsWith(roll.replace(/….*/, '')))?.[1]?.bar?.uid ?? null;
+    check(`S06 롤 고름: 층 상세 ${u} · 그 롤의 대표 ${want ?? '(없음 — bar 를 고르세요)'}`, want ? u === want : !u, { u, want, roll });
+  },
+  async S06b(p) { // a roll row pressed while its model is picked (inside the pick — the current one moves): the Bar window on that roll's representative
+    await start(p); await pickModel(p); await unfold(p, 3); await p.locator('[role=treeitem][aria-level="4"]').first().click(); await p.waitForTimeout(1200);
+    await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
+    const g = await repOf(p), roll = ((await p.locator('[role=treeitem][aria-level="4"]').first().textContent()) ?? '').trim().slice(0, 9), u = await barUid(p);
+    const want = Object.entries(g?.rolls ?? {}).find(([r]) => r.startsWith(roll.replace(/….*/, '')))?.[1]?.bar?.uid ?? null;
+    check(`S06b 모델 고른 채 롤 줄 누름: 층 상세 ${u} · 그 롤의 대표 ${want}`, !want || u === want, { u, want, roll });
+  },
+  async S11(p) { // a press inside the pick (a matrix cell) → the Bar window draws that bar · the explorer's pick the model still
+    await start(p); await pickModel(p); await open(p, 'tab.roll', 'rollmatrix'); await p.getByTestId('mx-head').first().waitFor({ timeout: 180000 });
+    await open(p, 'tab.bar', 'barlayer'); await W.arrange(p, 'side'); await p.waitForTimeout(3000);
+    const u0 = await barUid(p), pk0 = await picked(p);
+    const m = await p.evaluate(() => { const c = [...document.querySelectorAll('[data-testid=matrix-body] canvas')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 300).sort((a, z) => z.width * z.height - a.width * a.height)[0]; return c ? { x: c.x, y: c.y, w: c.width } : null; });
+    await p.mouse.click(m.x + m.w * 0.3, m.y + 10); await p.waitForTimeout(3000);
+    const u1 = await barUid(p), pk1 = await picked(p), now = await nowLine(p);
+    check(`S11 창 안 누름: 층 상세 ${u0} → ${u1} · 탐색기 고름 그대로 ${JSON.stringify(pk1)} · 지금 '${now}'`, !!u1 && u1 !== u0 && JSON.stringify(pk0) === JSON.stringify(pk1) && /지금/.test(now), { u0, u1, pk0, pk1, now });
+  },
+  async S12(p) { // a row pressed in 실험 후보 (설비 순위 is a chart) → the summary follows that equipment · the explorer's pick stays
+    await start(p); await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(800);
+    await open(p, 'tab.eq', 'eqcand'); await open(p, 'tab.eq', 'eqsummary'); await W.arrange(p, 'side'); await p.waitForTimeout(4000);
+    const pk0 = await picked(p), row = p.getByTestId('eqcand-row').nth(1), eq = (await row.getAttribute('data-equip').catch(() => null)) ?? '';
+    await row.dispatchEvent('click'); await p.waitForTimeout(2500);
+    const h = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '', pk1 = await picked(p);
+    check(`S12 실험 후보 줄(${eq}) → 설비 요약 '${h}' · 탐색기 고름 그대로`, !!eq && h.includes(eq) && JSON.stringify(pk0) === JSON.stringify(pk1), { eq, h, pk0, pk1 });
+  },
+  async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
+    await CASES.S11(p); res.pop(); // (its set-up — its own line already said)
+    const other = p.locator('[role=treeitem][aria-level="1"]').nth(1);
+    if (!(await other.count())) { check('S20 데이터 세트 바꿈: 다른 데이터 세트가 없음(건너뜀)', true, {}); return; }
+    await other.click(); await p.waitForTimeout(3000);
+    const now = await nowLine(p), h = await heads(p);
+    check(`S20 다른 데이터 세트 → 지금 '${now}' · 창 머리에 '따름:' 없음`, !now && h.every((x) => !/따름:/.test(x.head)), { now, h });
+  },
+  async S22(p) { // the language there and back → the explorer's pick · the Bar window's bar the same
+    await start(p); await pickModel(p); await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
+    const u0 = await barUid(p), pk0 = await picked(p);
+    for (const l of ['en', 'ko']) {
+      await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(200);
+      await Promise.all([p.waitForEvent('load'), p.locator(`.core-ribbon [data-cmd="baro.lang.${l}"]`).first().click()]); await p.waitForTimeout(3000);
+      if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+    }
+    await p.waitForTimeout(2000);
+    const u1 = await barUid(p), pk1 = await picked(p);
+    check(`S22 말 바꿈(English → 한국어): 고름 ${JSON.stringify(pk1)} · 층 상세 ${u1}`, JSON.stringify(pk0) === JSON.stringify(pk1) && u0 === u1, { pk0, pk1, u0, u1 });
+  },
+};
+
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  for (const [id, f] of Object.entries(CASES)) {
+    if (ONLY.length && !ONLY.includes(id)) continue;
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+    p.on('pageerror', (e) => errors.push(`${id}: ${String(e).slice(0, 160)}`));
+    try { await f(p); } catch (e) { check(`${id} 멈춤`, false, String(e).split('\n')[0]); }
+    await p.close();
+  }
+  await b.close();
+  console.log(`어긋남 ${res.filter((r) => !r.ok).length} / ${res.length} · page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
+  process.exit(res.length && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+})();
