@@ -7,6 +7,7 @@
 import type { Load, RowInfo, TreeSource } from '../core/frame';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
+import { askRep, REP, repAnswer } from './rep';
 import { BaroTree, fenced } from './tree';
 import type { Fence } from '../core/targets/types';
 import './marks.css'; // (review S5-11 §5 (가): the grade letters' colour on the light theme)
@@ -91,8 +92,9 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
           ...(other ? { go: () => o.go(ref.root) } : {}) };
       }
       const i = tree.describe(ref);
+      const rm = REP.on && ref.kind === 'roll' ? rollMark(ref) : null; // (rc6 걸음 4: ★ ◆ ◇ — a letter after the name · why in its tooltip)
       return {
-        label: i.label, full: i.full, icon: ICON[ref.kind], iconColor: UNIT[ref.kind], pick: true,
+        label: rm ? `${i.label} ${rm.sym}` : i.label, full: rm ? `${i.full ?? i.label} — ${rm.tip}` : i.full, icon: ICON[ref.kind], iconColor: UNIT[ref.kind], pick: true,
         // while filtering, equipment and models count the rolls that pass (1판 explorerModel — "롤 nR")
         count: i.count != null ? t(i.unit === 'layer' ? 'baro.unit.layer' : i.unit === 'roll' ? 'baro.unit.roll' : 'baro.unit.bar',
           { n: narrowed && (ref.kind === 'eq' || ref.kind === 'product') ? rollsKept(ref) : i.count }) : undefined,
@@ -106,6 +108,18 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
     path: (ref) => tree.path(ref),
     leaf: (ref) => ref.kind === 'bar' || (ref.kind === 'dataset' && ref.root !== o.root),
   };
+}
+
+/** rc6 걸음 4 (걸음 0 §4-3): a roll's mark from the kept rep answer — ★ the representative roll (its shape most like the others') ·
+ *  ◆ / ◇ the most different (◆ at 2 × the usual or more). None read yet: asked once (the tree is poked when it comes). */
+export function rollMark(ref: TargetRef): { sym: string; tip: string } | null {
+  const a = repAnswer(ref.root);
+  if (!a) { askRep(ref.root); return null; }
+  const [eq, model, ...rest] = ref.id.split('|');
+  const g = a.groups[`${eq}|${model}`], roll = rest.join('|');
+  if (g?.star?.roll === roll) return { sym: '★', tip: t('baro.rep.star', { q: g.star.q.toFixed(2) }) };
+  if (g?.diff?.roll === roll) return { sym: g.diff.mark, tip: t(g.diff.mark === '◆' ? 'baro.rep.diffFar' : 'baro.rep.diff', { q: g.diff.q.toFixed(2), times: g.diff.times == null ? '—' : g.diff.times.toFixed(1) }) };
+  return null;
 }
 
 /** The key of a node, the same as the explorer's (open nodes are kept by it). */

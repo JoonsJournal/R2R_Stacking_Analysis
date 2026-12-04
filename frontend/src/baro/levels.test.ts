@@ -1,13 +1,14 @@
 // 7단계 차례 0 걸음 1: the level table (baro/levels) — what is picked → its level (nine) · a mixed pick read as its highest
 // kind (only when mixed · said in one line · once) · the tables as PRECHECK_7 §5a and NOTE_1128 §2 write them · why a line is
 // off in one frame.
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
 import { KINDS } from './kinds';
-import { ANALYSIS, LEVELS, STAGE7, analysisCell, cellOf, kindRows, levelOf, raisedLine, rowOf, whyOff, type Analysis, type Cell, type Level, type LevelRow } from './levels';
+import { ANALYSIS, LEVELS, STAGE7, analysisCell, barRow, cellOf, kindRows, levelOf, raisedLine, rowOf, whyOff, type Analysis, type Cell, type Level, type LevelRow, type Picked } from './levels';
 import { R1, R2, R3, R4, ROOT, bar, eq, model, ref, say, tree } from './levelsFixture';
 import './terms';
+import { REP } from './rep';
 
 describe('levelOf — what is picked → its level (nine)', () => {
   it.each<[string, TargetRef[], Level, object?]>([
@@ -86,6 +87,7 @@ describe('a mixed pick — read as its highest kind (REVIEW_S6_27 §1 ②: the t
 });
 
 describe('the four analyses × the level — NOTE_1128 §2 as written (● open · ○ some · ↑ 넘기기 · – none)', () => {
+  beforeAll(() => { REP.on = false; }); afterAll(() => { REP.on = true; }); // (as written: the 성분 바탕 off — rc5 as merged)
   //                         설비  원인  롤   Bar
   const NOTE: Record<LevelRow, string> = {
     D: '● – – –', F: '● ● ○ –', 'E+': '● ● ○ –', E1: '● ● ● –', EP: '↑ ● ● –', P: '● ● ○ –', 'R+': '↑ ● ● –', R1: '↑ ● ● –', 'R+x': '● ● ○ –', B: '– ↑ ● ●', // (U-153: 롤 분석 from a bar — read one level up, the pick as it is)
@@ -105,6 +107,7 @@ describe('the four analyses × the level — NOTE_1128 §2 as written (● open 
 });
 
 describe('row = kind — PRECHECK_7 §5a as written', () => {
+  beforeAll(() => { REP.on = false; }); afterAll(() => { REP.on = true; }); // (as written: the 성분 바탕 off — rc5 as merged)
   // the table read down its columns (D · F share one), a row a letter: A B C D E F G H I I′ J K
   const COLS: Record<Level, string> = {
     D: '●●●●●●✕✕✕●●●✕', F: '●●●●●●✕✕●●●●✕', 'E+': '●○●●●●✕✕●●●●✕', E1: '✕✕●✕●✕●●●●✕●✕', P: '●○●●●●✕✕●●●●✕',
@@ -179,6 +182,28 @@ describe('why it is off — what to pick, one frame (§5a rule 2)', () => {
       expect(text).not.toMatch(/[⟨{]/);
       if (s.cell === 'none') expect(text).toMatch(/세요$/);
     }
+  });
+});
+
+describe('rc6 걸음 3 — the 성분 바탕 on (걸음 0 §4-1 · 물음 ④)', () => {
+  const P = (level: Picked['level'], roll: number, ep = 1): Picked => ({ level, raised: false, to: null, empty: false, mixed: false, n: { eq: 1, model: ep, ep, roll, bar: 0 } as Picked['n'], unknown: 0 });
+  it('a Bar kind: ✕ ○ ○ ○ ○ ● ○ ● ● — a roll · a group open (their representative) · the Bar 분석 column the same', () => {
+    const r = barRow('bar3d', true);
+    expect(LEVELS.map((l) => r.cells[l])).toEqual(['none', 'cond', 'cond', 'cond', 'cond', 'open', 'cond', 'open', 'open']);
+    for (const l of LEVELS) if (r.cells[l] !== 'none') expect([l, analysisCell('bar', P(l, 1), true).cell]).toEqual([l, 'open']);
+    expect(analysisCell('bar', P('D', 0), true).cell).toBe('none');
+  });
+  it('rolls: one → its representative · 2 ~ 4 → a window each · 5 → off, said', () => {
+    const r = barRow('barlayer', true);
+    expect(cellOf(r, P('R+', 3))).toEqual({ cell: 'open', why: null, side: 3 });
+    const five = cellOf(r, P('R+', 5));
+    expect([five.cell, say(five.why)]).toEqual(['none', '롤을 4 개까지 고르세요 — 지금 5 개']);
+    expect(cellOf(r, P('EP', 1)).cell).toBe('open');
+    expect(cellOf(r, P('P', 3, 3))).toMatchObject({ cell: 'open', side: 3 }); // (groups: nRule, as the roll windows)
+  });
+  it('off: a bar only, as before', () => {
+    expect(LEVELS.map((l) => barRow('bar3d', false).cells[l])).toEqual(['none', 'none', 'none', 'none', 'none', 'none', 'none', 'none', 'open']);
+    expect(analysisCell('bar', P('EP', 1), false).cell).toBe('none');
   });
 });
 

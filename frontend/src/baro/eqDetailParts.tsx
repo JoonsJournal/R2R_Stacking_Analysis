@@ -11,6 +11,8 @@ import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
 import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
 import { baroTree } from './treeRef';
+import { REP } from './rep';
+import { rollMark } from './explorer';
 
 const LIST_MAX = 40;
 const day = (s: string | null | undefined) => (s ? s.replace('T', ' ').slice(5, 16) : '');
@@ -74,6 +76,7 @@ export function EqTargetPart(p: BodyProps) {
       [t('baro.ed.records'), recs.length ? recs.slice(-3).reverse().map((r) => `${day(r.at)} ${KIND[r.kind] ?? r.kind}${r.memo ? ` — ${r.memo}` : ''}`).join(' · ') : rr.cell ? t('baro.ed.noRecords') : t('baro.ed.reading')],
     ] : [[t('baro.ed.eq'), one], [t('baro.ed.models'), t('baro.ed.reading')]];
     return <div className="baro-detail-part" data-testid="eq-target-part" data-eq={one} data-n={ids.length}><DetailRows rows={rows} />
+      <RepRolls root={root} eq={one} lead={p.lead} />
       {ids.length > 1 && <EqTable root={root} ids={ids} cur={one} lead={p.lead} />}</div>;
   }
   return <div className="baro-detail-part" data-testid="eq-target-part" data-n={ids.length}><EqTable root={root} ids={ids} cur={null} lead={p.lead} /></div>;
@@ -90,6 +93,31 @@ function EqTable({ root, ids, cur, lead }: { root: string; ids: string[]; cur: s
           <td style={{ textAlign: 'right', padding: '2px 6px' }}>{s?.rolls ?? ''}</td><td style={{ textAlign: 'right', padding: '2px 6px' }}>{s?.bars ?? ''}</td>
           <td style={{ padding: '2px 6px' }}>{s?.from ? `${day(s.from).slice(0, 5)} ~ ${day(s.to).slice(0, 5)}` : ''}</td></tr>); })}</tbody>
       {ids.length > shown.length && <tfoot><tr><td colSpan={5} className="muted" style={{ padding: '2px 6px' }}>{t('baro.ed.more', { n: ids.length - shown.length })}</td></tr></tfoot>}
+    </table>
+  );
+}
+
+/** rc6 걸음 4 (걸음 0 §4-3): one equipment's marked rolls — ★ the representative · ◆ ◇ the most different, per model (the same
+ *  marks and tooltips as the explorer's and the matrix's — a letter, never colour alone) · a row pressed: that roll is '지금 묶음'. */
+function RepRolls({ root, eq, lead }: { root: string; eq: string; lead?: (r: TargetRef | null) => void }) {
+  const tree = baroTree();
+  if (!REP.on || !tree) return null;
+  const rows: { sym: string; tip: string; model: string; roll: string; ref: TargetRef }[] = [];
+  for (const m of tree.children({ root, kind: 'eq', id: eq }, {}) ?? []) for (const r of tree.children(m, {}) ?? []) {
+    const mk = rollMark(r);
+    if (mk) rows.push({ ...mk, model: tree.describe(m).label, roll: tree.describe(r).label, ref: r });
+  }
+  if (!rows.length) return null;
+  const ord = (s: string) => ['★', '◆', '◇'].indexOf(s);
+  rows.sort((a, b) => a.model.localeCompare(b.model) || ord(a.sym) - ord(b.sym));
+  return (
+    <table className="t-body" data-testid="eq-target-rep" style={{ borderCollapse: 'collapse', margin: '8px 12px 0', width: 'calc(100% - 24px)' }}>
+      <caption className="t-label" style={{ textAlign: 'left', padding: '2px 6px', whiteSpace: 'nowrap' }}>{t('baro.ed.rep.title')}</caption>
+      <thead><tr>{['mark', 'models', 'rolls'].map((k) => <th key={k} className="t-label" style={{ textAlign: 'left', padding: '2px 6px' }}>{t(`baro.ed.col.${k}`)}</th>)}</tr></thead>
+      <tbody>{rows.map((x) => (
+        <tr key={x.ref.id} data-sym={x.sym} title={`${x.tip}\n${t('baro.ed.rep.press')}`} style={{ cursor: lead ? 'pointer' : undefined }} onClick={() => lead?.(x.ref)}>
+          <td style={{ padding: '2px 6px', fontWeight: 700, color: x.sym === '◆' ? '#C62828' : undefined }} aria-label={x.tip}>{x.sym}</td>
+          <td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }}>{x.model}</td><td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }}>{x.roll}</td></tr>))}</tbody>
     </table>
   );
 }

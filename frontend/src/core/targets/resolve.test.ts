@@ -82,6 +82,15 @@ describe('resolve — the table of states', () => {
     const r = resolve(set([other]), { unit: 'shelf', way: 'concat', fit: 'none' }, ALL, tree);
     expect(r.units.map((u) => u.ref.root)).toEqual(['st2']); // never re-read as the root that happens to be open
   });
+  it('물음 ④ (검토 S7-93) fill: a member the kind does not take → the app\'s one unit for it · none: unfit as before', () => {
+    const boxOnly: Takes = { unit: 'box', way: 'page', fit: 'none', max: 2, over: 'page' };
+    expect(resolve(set([ref('shelf', 'A')]), boxOnly, ALL, tree).state.k).toBe('unfit'); // (no fill — as before)
+    const fill = (m: TargetRef, unit: string) => (m.kind === 'shelf' && unit === 'box' ? ref('box', `${m.id}2`) : null);
+    const r = resolve(set([ref('shelf', 'A')]), boxOnly, ALL, tree, { fill });
+    expect([r.state.k, keys(r), r.part]).toEqual(['ok', ['A2'], 'whole']); // (the shelf's one box — the pick as it is)
+    expect(resolve(set([ref('shelf', 'B')]), boxOnly, ALL, tree, { fill: () => null }).state.k).toBe('unfit'); // (the app has none: unfit)
+    expect(resolve(set([ref('shelf', 'A')]), boxOnly, ALL, tree, { fill: () => ref('shelf', 'B') }).state.k).toBe('unfit'); // (not the kind's unit: not taken)
+  });
   it('unfit: a kind no slot takes; other root: members from two roots in one slot', () => {
     expect(resolve(set([ref('order', 'o1')]), shelves, ALL, tree).state).toEqual({ k: 'unfit', refs: [ref('order', 'o1')] });
     expect(resolve(set([ref('shelf', 'A'), { root: 'st2', kind: 'shelf', id: 'A' }]), shelves, ALL, tree).state).toEqual({ k: 'otherRoot' });

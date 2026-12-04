@@ -18,6 +18,7 @@ import { runXlsx } from './exportJob';
 import { partsQuery } from './partcmpOptions';
 import { splitParts } from './splitParts';
 import { baroTree } from './treeRef';
+import { askRep, REP, repAnswer } from './rep';
 
 type Num = number | null;
 type Band = { x: Num[]; lo: Num[]; hi: Num[] } | null;
@@ -190,6 +191,19 @@ function Panel({ name, lines, w, h, yr, datumX, sel, onPick, tipOf, xLabel, nav 
   );
 }
 
+/** rc6 걸음 3b (검토 S7-94 §2): [대표 셈하기] — the bases' make job for one group (read only), then the answer asked again until
+ *  the group is no longer 'missing' (a few seconds · at most thirty). */
+function MakeRep({ root, id }: { root: string; id: string }) {
+  const [busy, setBusy] = useState(false);
+  const go = () => {
+    setBusy(true);
+    void fetch(`/api/eqview/base/make?eps=${encodeURIComponent(id)}&dataset=${encodeURIComponent(root)}`, { method: 'POST' }).then(() => {
+      let n = 0; const t0 = setInterval(() => { n++; askRep(root, true); const g = repAnswer(root)?.groups[id]; if ((g && g.why !== 'missing') || n >= 15) { clearInterval(t0); setBusy(false); } }, 2000);
+    }).catch(() => setBusy(false));
+  };
+  return <button type="button" className="core-link t-body" style={{ marginLeft: 6 }} data-testid="partcmp-rep-make" disabled={busy} title={t('baro.rep.makeTip')} onClick={go}>{t(busy ? 'baro.rep.making' : 'baro.rep.make')}</button>;
+}
+
 export function PartcmpBody(p: BodyProps) {
   const { opt, win, view, report, say, setOpt } = p;
   const th = theme();
@@ -235,7 +249,12 @@ export function PartcmpBody(p: BodyProps) {
     <div ref={box} className="t-body" data-testid="partcmp-body" data-part={repeat ? 'repeat' : 'flow'} data-groups={d.groups.length} data-rolls={n} data-missing={d.missing.length}
       data-running={running ? 1 : 0} style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: 4 }}>
       <div className="row" data-testid="partcmp-legend" style={{ gap: 12, height: legendH, alignItems: 'center', flexWrap: 'nowrap', overflow: 'hidden' }}>
-        {d.groups.map((g, gi) => (<span key={g.id} style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 14, height: 4, background: color(SERIES[gi % SERIES.length]), verticalAlign: 'middle', marginRight: 4 }} />{g.eq} · {g.product} ({t('baro.partcmp.nRolls', { n: g.n_rolls })})</span>))}
+        {d.groups.map((g, gi) => (<span key={g.id} style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 14, height: 4, background: color(SERIES[gi % SERIES.length]), verticalAlign: 'middle', marginRight: 4 }} />{g.eq} · {g.product} ({t('baro.partcmp.nRolls', { n: g.n_rolls })}){/* (rc6 걸음 4: the group's representative bar — the frame's quick menu for it (3D 보기 · 애니메이션 …) as [FP 연속 차트로 ▸]: no new kind) */}
+          {(() => { if (!REP.on) return null; const a = repAnswer(root); if (!a) { askRep(root); return null; } const gg = a.groups[`${g.eq}|${g.product}`], rb = gg?.bar;
+            if (!rb && gg?.why === 'missing') return <MakeRep root={root} id={`${g.eq}|${g.product}`} />; // (rc6 걸음 3b · S7-94 §2: the rare group without kept files)
+            return rb ? (
+            <button type="button" className="core-link t-body" style={{ marginLeft: 6 }} data-testid="partcmp-rep" data-uid={rb.uid} title={t('baro.rep.cmpTip', { label: rb.label, r: rb.r.toFixed(2), n: rb.n_cand })}
+              onClick={(e) => p.menu({ root, kind: 'bar', id: rb.uid }, e.clientX, e.clientY)}>{t('baro.rep.cmp')}</button>) : null; })()}</span>))}
         {!repeat && <span style={{ color: color('chart-note') }}>{t('baro.partcmp.flowLegend')}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(4, ${pw}px)`, gap: 0 }}>

@@ -85,7 +85,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           const rep = !!ledBy && !!lf?.rep;
           // (in the pick: its current one moves there — paging stays · outside it: the window draws that one)
           const set = ledBy && own ? (within(def.tree, ledBy, own.members) ? { ...own, cur: ledBy } : { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null }) : own;
-          const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined }) : null; // (a fresh workspace has no set yet)
+          const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined, fill: def.leadFill?.fill }) : null; // (a fresh workspace has no set yet · 물음 ④: the app's fill)
           const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = glRest.has(id) ? { k: 'say', term: 'core.state.glRest', slots: { n: glMax }, tone: 'info', action: { term: 'core.state.glDraw', run: () => W.sync.focus(id) } } : empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }

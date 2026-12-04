@@ -116,6 +116,7 @@ export function makeGridBody(initial: string) {
     const selR = (wv.get(`grid.${initial}.selR`) as string[] | undefined) ?? [], selC = (wv.get(`grid.${initial}.selC`) as string[] | undefined) ?? [];
     const setSelR = (f: (s: string[]) => string[]) => wv.set(`grid.${initial}.selR`, f(selR)), setSelC = (f: (s: string[]) => string[]) => wv.set(`grid.${initial}.selC`, f(selC));
     const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
+    const epRef = (eq: string, m: string): TargetRef => ({ root, kind: 'product', id: `${eq}|${m}` }); // (잇기 대조표 E5 · E6 · E8: a cell = that equipment's model)
       const modelRef = (m: string): TargetRef => ({ root, kind: 'model', id: `*|${m}` }); // (a column: the model across equipment — its own kind, no tree node: the lines for a tree's model row do not take it)
     const toggle = (s: string[], id: string, add: boolean) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : s.concat(id)) : [id]);
     const cellAt = (wv.get(`grid.${initial}.cell`) as { row: string; col: string } | null | undefined) ?? null; // (걸음 6: the card's cell — a phenomenon's colour)
@@ -125,6 +126,7 @@ export function makeGridBody(initial: string) {
       if (h.kind === 'cell' && !m.ctrl) { setCellAt({ row: h.row, col: h.col }); if (colour.k === 'ph') carryCell(root, h.row, h.col, colour.ph); } // (U-181: map B's cell — equipment × model × the phenomenon shown)
       if (h.kind === 'row' && !m.ctrl) clearCarry();
       setSelR((s) => toggle(s, h.row, m.ctrl));
+      if (h.kind === 'cell' && !m.ctrl) lead?.(epRef(h.row, h.col)); // (잇기 대조표 E5 · E8: the following windows read that equipment × model)
     };
     const onMenu = (at: GridMenu, x: number, y: number) => {
       if (at.place === 'col') { const cs = at.cols.map(modelRef); menu({ place: 'mcol', ref: null, refs: cs, head: at.cols.join(' · ') }, x, y); return; } // (a model column — its own place, no tree target: only its lines)
@@ -143,7 +145,7 @@ export function makeGridBody(initial: string) {
             <button type="button" className="core-link small" data-cmd="open.eqrank" onClick={() => open('eqrank')}>{t('baro.split.toRank')}</button></div>)}
         <div style={{ flex: 1, minHeight: 0 }}>
           {data && <EqGrid data={data} view={view} label={name} fitNonce={fit} onCell={(w, h) => setCell((c) => (c && c[0] === w && c[1] === h ? c : [w, h]))} picked={{ rows: selR, cols: selC, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} scale={scale} band={band} colBand={colBand} verdict={marks.verdict} rings={marks.rings}
-            tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind !== 'col') look(eqRef(h.row)); }} />}
+            tipLines={(row, col, cell) => gridTip(colour, row, col, cell)} onDouble={(h) => { if (h.kind === 'cell') look(epRef(h.row, h.col)); else if (h.kind !== 'col') look(eqRef(h.row)); }} />}
         </div>
         {cellAt && data && colour.k === 'ph' && <CellCard root={root} target={resolved.key} fence={fence} win={win} eq={cellAt.row} ph={colour.ph} model={cellAt.col}
           cell={data.cells[`${cellAt.row}|${cellAt.col}`]} look={look} />}

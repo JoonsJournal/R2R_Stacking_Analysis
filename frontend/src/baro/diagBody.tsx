@@ -42,7 +42,7 @@ const focusWords = (f: Focus): string | null => {
 };
 
 /** The roll screen's tabs that are 2판 windows now (an evidence line naming one opens it here — review S5-11 (다)). */
-const KIND_OF_TAB: Record<string, string> = { trend: 'rolltrend', chain: 'rollchain', fprun: 'fprun', margin: 'rollmargin', pooled: 'rollpooled' };
+const KIND_OF_TAB: Record<string, string> = { trend: 'rolltrend', chain: 'rollchain', fprun: 'fprun', margin: 'rollmargin', pooled: 'rollpooled', layers: 'rollheat', datum: 'rolldatum' }; // (잇기 대조표 R6: 층 히트맵 · Datum 추세 are 2판 windows too)
 
 export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pick, menu, look, tip, report, say, open }: BodyProps) {
   const th = theme();

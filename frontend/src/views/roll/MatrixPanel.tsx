@@ -70,7 +70,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, rowMarks, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false, rowPx }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, rowMarks, repMarks, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false, rowPx }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -112,6 +112,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   /** 7단계 차례 7 걸음 2 (a 2판 window — R6): a phenomenon's state per roll id — a ● at the head of a row where it came out (the
    *  old frame: none — nothing drawn, the head as it was). */
   rowMarks?: Record<string, string>;
+  /** rc6 걸음 4 (2판 only): ★ ◆ ◇ per roll id — the representative roll · the most different (a letter · its tooltip line). */
+  repMarks?: Record<string, { sym: string; tip: string }>;
   selUid?: string | null; // S3: the bar seen on ④ — outlined (and brought into view once)
 }) {
   // (걸음 12: a 2판 window's colours · fonts by name — none given: rc8's, exactly)
@@ -359,12 +361,14 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         hctx.fillStyle = on ? rawP('#174A97') : inkP('#1C1F24');
         hctx.font = fontP(`${on ? 'bold ' : ''}${CODE_FONT}`);
         if (hctx.measureText(text).width > HW - COUNT_W - 4) fits = false;
-        const MK = rowMarks ? 12 : 0; // (R6: the mark's room — only when marks are drawn · S7-52: the dot 8 px)
+        const MK = (rowMarks ? 12 : 0) + (repMarks ? 14 : 0); // (R6: the mark's room — only when marks are drawn · S7-52: the dot 8 px · rc6: ★ ◆ ◇)
         hctx.save();
         hctx.beginPath(); hctx.rect(0, top, HW - COUNT_W - 2 - MK, ky); hctx.clip();
         hctx.fillText(text, 0, y1);
         hctx.restore();
         if (rowMarks?.[row.roll_id] === 'hit') { hctx.fillStyle = rawP('#C2410C'); hctx.beginPath(); hctx.arc(HW - COUNT_W - 7, y1 - 4, 4, 0, Math.PI * 2); hctx.fill(); }
+        const rm = repMarks?.[row.roll_id];
+        if (rm) { hctx.save(); hctx.font = fontP('bold 12px system-ui'); hctx.textAlign = 'center'; hctx.fillStyle = rm.sym === '◆' ? rawP('#C62828') : rm.sym === '◇' ? inkP('#5B6470') : inkP('#1C1F24'); hctx.fillText(rm.sym, HW - COUNT_W - (rowMarks ? 18 : 6), y1); hctx.restore(); }
         hctx.fillStyle = inkP('#5B6470');
         if (two) {
           hctx.font = fontP('9px system-ui');
@@ -374,7 +378,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         hctx.textAlign = 'right';
         hctx.fillText(String(row.n_valid) + (row.n_ng ? `+${row.n_ng}` : ''), HW - 2, y1);
       }
-      if (head.current) { head.current.dataset.fit = fits ? '1' : '0'; if (rowMarks) head.current.dataset.marks = String(order.filter((r) => rowMarks[m.rows[r].roll_id] === 'hit').length); }
+      if (head.current) { head.current.dataset.fit = fits ? '1' : '0'; if (rowMarks) head.current.dataset.marks = String(order.filter((r) => rowMarks[m.rows[r].roll_id] === 'hit').length); if (repMarks) head.current.dataset.rep = order.map((r) => repMarks[m.rows[r].roll_id]?.sym ?? '-').join(''); }
       if (ky < 10) {
         for (let d = d0; d <= d1; d++) {
           if (!selSet.has(m.rows[order[d]].roll_id)) continue;
@@ -545,7 +549,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       }
     }
     if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); main.current.dataset.dummyMarks = String(dummyMarks); }
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, rowMarks, selUid, idx]);
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, rowMarks, repMarks, selUid, idx]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);
@@ -774,7 +778,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
               const row = d >= 0 && d < nRows ? m.rows[order[d]] : null;
               const words = row ? w('baro.mx.rowTip', { roll: row.roll_id, at: row.start?.slice(0, 16).replace('T', ' ') ?? '–', n: `${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}` }, `${row.roll_id} · 시작 ${row.start?.slice(0, 16).replace('T', ' ') ?? '–'} · bar ${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}`) : '';
               const nt = row?.no_time ? ` · ${w('baro.mx.noTime', { n: row.no_time }, `시각 없는 bar ${row.no_time}개 (경과 시간에 놓지 않음)`)}` : ''; // (S5-27 §3)
-              if (onTip) onTip(words ? [words + nt] : null, e.clientX, e.clientY); else e.currentTarget.title = words + nt;
+              const rt = row && repMarks?.[row.roll_id] ? [repMarks[row.roll_id].tip] : []; // (rc6 걸음 4: why ★ ◆ ◇)
+              if (onTip) onTip(words ? [words + nt, ...rt] : null, e.clientX, e.clientY); else e.currentTarget.title = [words + nt, ...rt].join('\n');
             }} />
           <div className="mx-headdrag" role="separator" aria-orientation="vertical" aria-label={w('baro.mx.headW', {}, '롤 머리글 폭')} title={w('baro.mx.headWTip', {}, '끌어서 머리글 폭 조절')}
             onPointerDown={(e) => {

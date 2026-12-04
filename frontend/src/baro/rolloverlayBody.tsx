@@ -161,7 +161,7 @@ function Row({ r, nL, W, sel, col, pct, all, onPick, onTip }: { r: OverRow; nL: 
   );
 }
 
-export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }: BodyProps) {
+export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu, lead }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
   const all = useMemo(() => groupsOf(resolved.units), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -193,7 +193,8 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu }:
   const [w, setW] = useState(800);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(Math.max(360, el.clientWidth - 20))); ro.observe(el); return () => ro.disconnect(); }, []);
   const pick = (b: OverBar) => { const was = (view.get('sel') as Selection | undefined) ?? NO_SEL; // (the group's current bar — the other windows follow: rc8's onBar)
-    view.set('sel', { ...was, roll: b.roll, uid: b.uid, layer: null, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection); };
+    view.set('sel', { ...was, roll: b.roll, uid: b.uid, layer: null, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
+    const root = resolved.units[0]?.ref.root; if (root) lead?.({ root, kind: 'bar', id: b.uid }); }; // (잇기 대조표 R16: the Bar windows outside the group follow too — '지금 묶음')
   return (
     <div ref={box} className="t-label" data-testid="rolloverlay-body" data-groups={groups.length} data-bars={nBars} data-rows={rows.length} data-by={by} data-xby={pct ? 'xpct' : 'xpos'} data-span={span ? spanN : ''} data-sel={sel ?? ''}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10, scrollbarGutter: 'stable' /* (검토 S7-88 §2-1: the bar's room always kept) */ }}

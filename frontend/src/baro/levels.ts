@@ -3,6 +3,7 @@
 // the start panel read this table (one judgement — U-142 ④). It judges the LEVEL only: a level that fits with too few
 // samples opens, and the window says so (§5a rule 4 — `min` is carried for the window, never judged here).
 import type { Off } from '../core/commands/types';
+import { REP } from './rep';
 import type { TreeView } from '../core/targets/tree';
 import type { TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
@@ -122,13 +123,15 @@ export type Seen = { cell: 'open' | 'up' | 'none'; why: Off | null; side?: numbe
 const seen = (cell: Seen['cell'], why: Off | null = null): Seen => ({ cell, why });
 
 /** An analysis at a level (`cond` — some of its windows open there: the analysis itself is open). */
-export function analysisCell(a: Analysis, p: Picked): Seen {
-  const c = ANALYSIS[rowOf(p)][a];
+// (rc6 걸음 3: the 성분 바탕 on — the Bar 분석 tab opens where a Bar window does: a roll · a group, a few of them)
+const BAR_ON: Record<LevelRow, Cell> = { D: 'none', F: 'cond', 'E+': 'cond', E1: 'cond', P: 'cond', EP: 'open', 'R+': 'cond', 'R+x': 'cond', R1: 'open', B: 'open' };
+export function analysisCell(a: Analysis, p: Picked, on: boolean = REP.on): Seen {
+  const c = a === 'bar' && on ? BAR_ON[rowOf(p)] : ANALYSIS[rowOf(p)][a];
   return c === 'up' ? seen('up', WHY_UP) : c === 'none' ? seen('none', whyOff(ANALYSIS_WHY[a])) : seen('open');
 }
 
 // ── the conditions of ○ ───────────────────────────────────────────────────────────────────────────────────────────
-type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6' | 'stats6' | 'over4';
+type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6' | 'stats6' | 'over4' | 'rollN';
 const PARTS_EPS = 6, PARTS_ROLLS = 20;
 const CMP_EPS = 6, CMP_ROLLS = 5; // (rc5 #4 — 프로파일 비교: groups · rolls a group · 검토 S7-81 Q1) // (검토 S7-59a §2 — 성분 비교: equipment × model 1 ~ 6 · rolls up to 20 on one sheet)
 const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups(p.n.ep) : whyOff({ how: 'pick', what: 'model' })));
@@ -149,6 +152,8 @@ const COND: Record<Cond, (p: Picked) => Seen> = {
   stats6: (p) => (p.n.ep >= 1 && p.n.ep <= CMP_EPS ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: CMP_EPS } })), // (롤 비교 — models up to six)
   over4: (p) => (p.n.ep >= 1 && p.n.ep <= 4 && p.n.roll <= 40 ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: 4 } })), // (겹쳐 보기 — four groups · ten rolls each: 검토 S7-81 Q1 · 12/3 잼)
   upTo6: (p) => (p.n.ep >= 1 && p.n.ep <= PARTS_EPS && p.n.roll <= PARTS_ROLLS ? seen('open') : seen('none', { term: 'baro.level.why.parts', slots: { n: p.n.ep, r: p.n.roll } })),
+  // (rc6 걸음 3 · 걸음 0 §4-1: rolls picked for a Bar window — 1 → its representative · 2 ~ 4 → a window each · 5 and more off, said)
+  rollN: (p) => (p.n.roll <= 1 ? seen('open') : p.n.roll <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.roll } : seen('none', { term: 'baro.level.why.rolls4', slots: { n: p.n.roll, max: SIDE_MAX } })),
 };
 
 // ── row = kind (§5a rule 1) ───────────────────────────────────────────────────────────────────────────────────────
@@ -211,7 +216,11 @@ export const partsRow = (id: string): KindRow => ({ id, of: 'eq', cells: cells('
 export const groupsRow = (id: string, c: Cond = 'cmp6'): KindRow => ({ id, of: 'roll', cells: cells('✕ ○ ○ ○ ○ ● ○ ● ●'), why: { how: 'pick', what: 'model' },
   cond: { F: c, 'E+': c, E1: c, P: c, 'R+': c } });
 /** A Bar 분석 kind's row: a bar picked, nothing else (걸음 0 §4 · §10 물음 1 — no way down from a roll). */
-export const barRow = (id: string): KindRow => ({ id, of: 'bar', cells: cells('✕ ✕ ✕ ✕ ✕ ✕ ✕ ✕ ●'), why: { how: 'pick', what: 'bar' } });
+// (rc6 걸음 3 · 걸음 0 §4-1: with the 성분 바탕 on, a Bar window opens above a bar too — on the representative bar (the app's fill ·
+//  물음 ④): a roll or an equipment × model ●, rolls 2 ~ 4 · groups 2 ~ 4 a window each, more off. Off: a bar only, as before.)
+export const barRow = (id: string, on: boolean = REP.on): KindRow => (on
+  ? { id, of: 'bar', cells: cells('✕ ○ ○ ○ ○ ● ○ ● ●'), cond: { F: 'nRule', 'E+': 'nRule', E1: 'nRule', P: 'nRule', 'R+': 'rollN' }, why: { how: 'pick', what: 'bar' } }
+  : { id, of: 'bar', cells: cells('✕ ✕ ✕ ✕ ✕ ✕ ✕ ✕ ●'), why: { how: 'pick', what: 'bar' } });
 
 const UNIT: Record<string, Analysis> = { 'baro-unit-roll': 'roll', 'baro-unit-bar': 'bar' };
 /** The rows of the window kinds there are (by their unit — never counted by hand): the kind whose `takes` draws many models

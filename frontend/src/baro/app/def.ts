@@ -12,6 +12,7 @@ import { boardsToTabs } from '../../core/ws/up';
 import { baroSource, FILTERS, SORTS } from '../explorer';
 import { langCommands } from '../langCommands';
 import type { TargetRef } from '../../core/targets/types';
+import type { Off } from '../../core/commands/types';
 import { hasTerm, t } from '../../core/terms';
 import { toLegacy } from '../legacy/bridge';
 import { ribbonCommands, TABS as RIBBON_TABS, unfinishedOf } from '../ribbon';
@@ -25,7 +26,7 @@ import { readDatasets, realServer } from '../server';
 import '../terms';
 import { BaroTree, fenced } from '../tree';
 import { setBaroTree } from '../treeRef';
-import { onRepCame, REP, repFill } from '../rep';
+import { askRep, onRepCame, REP, repAnswer, repFill, repOf } from '../rep';
 import { RepLine } from '../RepLine';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
@@ -92,6 +93,17 @@ export const START_CARDS = [
 const LEVEL_ROWS = new Map(kindRows(KINDS.list).map((r) => [r.id, r]));
 const MENU_QUIET = new Set(['eqmapb', 'eqcompare', 'eqtimeline', 'eqsummary', 'eqcontrol', 'eqrank', 'eqlevels', 'eqpareto', 'eqfactors', 'eqcand', 'relation', 'causeflow', 'causean']); // (their open lines: the ribbon's only — the equipment row's menu stays ≤ 12 lines; 설비 요약: S7_차례3_걸음4_걸음0 '넘으면 리본만')
 
+/** rc6 걸음 3b: a pick above a bar whose every member has no representative → why (term) · one has one, or the answer not read
+ *  yet → null (the frame decides, as before). */
+function repWhy(refs: TargetRef[]): Off | null {
+  const a = repAnswer(refs[0].root);
+  if (!a) return null;
+  const whys = refs.map((r) => repOf(a, r)).map((x) => ('ref' in x ? null : x.why));
+  if (whys.some((w) => w === null)) return null;
+  const w = whys[0] as string;
+  return w === 'split' ? 'baro.rep.why.split' : w === 'few' ? 'baro.rep.why.few' : w === 'many' ? 'baro.rep.why.many' : w === 'missing' ? 'baro.rep.why.missing' : 'baro.rep.why.none';
+}
+
 export function baroApp(): AppDef {
   const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)
   const server = realServer(); // (the one adapter — S4-31)
@@ -122,8 +134,10 @@ export function baroApp(): AppDef {
         return t(hasTerm(`baro.job.${j.kind}`) ? `baro.job.${j.kind}` : 'baro.job.other', { name: root });
       },
     },
-    explorer: (o) => baroSource({ tree, root: o.root, rootName: o.rootName, others: o.roots.map((r) => ({ id: r.id, name: r.name, n: r.n ?? 0 })),
-      filter: o.filter, filters: o.filters, sort: o.sort, go: o.go, fence: o.fence }),
+    // (rc6 걸음 3: the data set in use — its representative answer asked now, so it is kept before a pick: the ribbon's
+    //  on/off is read when the frame draws and does not wait for it · 물음 ④)
+    explorer: (o) => (REP.on && o.root && askRep(o.root), baroSource({ tree, root: o.root, rootName: o.rootName, others: o.roots.map((r) => ({ id: r.id, name: r.name, n: r.n ?? 0 })),
+      filter: o.filter, filters: o.filters, sort: o.sort, go: o.go, fence: o.fence })),
     explorerLabel: 'baro.explorer.label',
     Slice: (p) => createElement(FilterSlice, { ...p, tree }), // (걸음 3-2 — the filter slice: the fence's meaning is baro's)
     // 걸음 3-3 (§3): the slice under a window's head only when the filter narrows its target — what is picked is above its
@@ -139,7 +153,9 @@ export function baroApp(): AppDef {
       const bars = from.filter((f) => f.kind === 'bar').length;
       return bars && units[0]?.kind !== 'bar' ? `${name} · ${bars === 1 ? t('baro.read.up.bar') : t('baro.read.up.bars', { n: bars })}` : name; },
     summary: (m: TargetRef[]) => { // UI_07 E-78: "선택 bar n" / "롤 n · bar N" · right: "설비 · 모델" or "설비 n"
-      const right = where(m);
+      // (rc6 걸음 4 · 걸음 0 §4-3: one model · roll picked, its representative bar in the line — the explorer does not open to it)
+      const rb = REP.on && m.length === 1 && (m[0].kind === 'product' || m[0].kind === 'roll') ? (() => { const a = repAnswer(m[0].root); const x = a ? repOf(a, m[0]) : null; return x && 'ref' in x ? x : null; })() : null;
+      const right = rb ? `${where(m)} · ${t('baro.rep.foot', { roll: String(rb.info.roll ?? rb.ref.id.split('|')[2]).split('@')[0], bar: rb.info.label })}` : where(m);
       if (m.every((r) => r.kind === 'bar')) return { left: t('baro.sum.bars', { n: m.length }), right };
       if (m.every((r) => r.kind === 'roll')) { // (S4-61: NG bars apart, as the roll's line)
         const bars = m.reduce((n, r) => n + (tree.describe(r).count ?? 0), 0), ng = m.reduce((n, r) => n + (tree.describe(r).ng ?? 0), 0);
@@ -177,7 +193,13 @@ export function baroApp(): AppDef {
     // (7단계 차례 1 · filter_pass_check: a row's menu holds twelve lines — 현상 지도 B is entered from map A's cell (one step at
     //  a time — 설계 §8) and 설비 × 모델 비교 from the ribbon: their open lines leave a target's menu; the ribbon keeps them)
     gate: (kind, c) => (MENU_QUIET.has(kind) && c.hit ? { off: null, hide: true }
-      : (() => { const refs = c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members; return kindGate(LEVEL_ROWS.get(kind), pickedLevel(refs, tree, c), () => splitParts(refs, tree, c.fence ?? {})); })()),
+      : (() => { const refs = c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members; const row = LEVEL_ROWS.get(kind);
+        // (rc6 걸음 3: a Bar window over rolls 2 ~ 4 — a window each roll (its representative); else the groups, as before)
+        const rollsEach = row?.of === 'bar' && refs.length > 1 && refs.every((r) => r.kind === 'roll');
+        const g = kindGate(row, pickedLevel(refs, tree, c), () => (rollsEach ? refs.map((r) => [r]) : splitParts(refs, tree, c.fence ?? {})));
+        // (rc6 걸음 3b: open by the table, above a bar — no representative: off, the reason said (split · few · not reckoned))
+        if (REP.on && row?.of === 'bar' && !g && refs.length && refs.every((r) => r.kind !== 'bar')) { const why = repWhy(refs); if (why) return { off: why, hide: false }; }
+        return g; })()),
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [
