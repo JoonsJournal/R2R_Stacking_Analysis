@@ -270,7 +270,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const closeMenu = () => { const o = menu?.opener; setMenu(null); o?.focus(); };
   return (
     <ResultsContext.Provider value={results}>
-    <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}`} data-shell-frame={def.id}
+    <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}${from.current && def.sepWin ? ' thin' : ''}`} /* (검토 S7-110 §2 · NOTE_1201d §5: a separate window is a thin frame — its window, head · tools · body · one status line) */ data-shell-frame={def.id}
       style={E.state.width ? ({ '--explorer-w': `${E.state.width}px` } as CSSProperties) : undefined}>
       <Ribbon tabs={ribbonOf(cmds, tabsOf(def, fkind?.id), ctx(), (id) => run(id))} folded={folded} onFold={(v) => W.putSide('ribbon', { folded: v })} head={{ app: t(def.title),
         center: <SearchBox find={find} inputRef={findRef} hint={t('core.search.hint')} onTab={(x) => { if (!E.state.shown) E.state.toggleShown(); E.view.setFilter(x); }} place={t(def.searchPlace ?? 'core.search.place')} />,
