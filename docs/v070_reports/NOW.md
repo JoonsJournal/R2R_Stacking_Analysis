@@ -1,3 +1,7 @@
+**12/5 19:44 — 카드 PDF(당김 #3 · wip/cardpdf — 전체 시험 도는 중 · 20:35 쯤 끝)**
+- `ae708478`(lib +… cardPdf · views · baro · core 0): 자리 잡기 카드 머리에 [PDF 로] — A4 한 쪽(넓으면 가로) · 여백 36 pt · 카드 그림을 JPEG 그대로(DCTDecode) · 라이브러리 없음 · `자리잡기_EQ017.pdf` 189 KB. settle_card_check 7 / 7 · cardPdf.test(머리 · 객체 다섯 · xref 가 각 객체를 가리킴 · JPEG 그대로). 미리보기 `S7_settle_card_pdf_preview.png`(Quick Look — 읽기 도구에 PDF 렌더러가 없음).
+- 지나면 rc5 · push → 22:00 밤 돌림 혼자(`tools/night.sh <rc5 머리> ~/r2r_v070/night_1205`).
+
 **12/5 19:41 — 저녁 점검(S7-113) · rc5 = `dc25ea25`(그림 문자 고침 · push)**
 - glyph3 전체 시험(18:52 ~ 19:39): 단위 821 · 빌드 · 백엔드 1170 · e2e 884 → rc5 · push · core 누계 +1338 −600(그대로 — glyph3 core 0).
 - 메모리 14 GB 씀 · **1,857 MB 남음** · 압축 3.9 GB · 스왑 2.8 / 4.1 GB · 부하 1.6 · **디스크 14 GB 남음**(아침 28 → 14 — 제 것은 작음: /tmp 의 빌드 · 사진 ~ 15 MB · 밤 폴더 넷 ~ 3.4 MB · logs 15 MB · r2r_v070 전체 ~ 7 GB 로 늘지 않음 → 줄어든 것은 제 밖(시스템 · 스왑 · Docker) · 지우지 않음 · 밤 돌림에는 넉넉) · 떠 있는 제 서버 0 · 머리 없는 브라우저 0.
