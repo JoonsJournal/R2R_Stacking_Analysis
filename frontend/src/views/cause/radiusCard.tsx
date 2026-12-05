@@ -22,6 +22,7 @@ const OR = (a: number) => `rgba(234,88,12,${a})`, BL = (a: number) => `rgba(59,1
 const median = (xs: number[]) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); if (!s.length) return NaN; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const quant = (xs: number[], q: number) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); if (!s.length) return NaN; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
 const pct = (r: number | null | undefined) => (r == null ? '–' : `${Math.round(r * 1000) / 10}`);
+const ticksOf = (lo: number, hi: number, n = 4) => { const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(Math.max(1e-9, raw))), st = [1, 2, 5, 10].map((m) => m * p).find((x) => x >= raw) ?? 10 * p; const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6)); return out; }; // (검토 S7-116 §2-3: 1 · 2 · 5 × 10ⁿ)
 const sgn = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
 
 /** The card's rolls: found (a way other than none) · core-relative series · the representative (the middle |dx| + |dy|). */
@@ -73,7 +74,7 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   // ── ① six scenes along the representative roll (0 · 20 · … · 100 % of its stacked layers): the plate there against the core ──
   const R = s.rep, tot = R.at.length ? R.at[R.at.length - 1] + 1 : 1;
   const sceneAt = (p: number) => { const tgt = (p / 100) * tot; let j = R.at.findIndex((a) => a >= tgt); if (j < 0) j = R.at.length - 1; const lo = Math.max(0, j - 1), hi = Math.min(R.at.length, j + 2); return { x: median(R.x.slice(lo, hi)), y: median(R.y.slice(lo, hi)) }; };
-  const scenes = [0, 20, 40, 60, 80, 100].map((p) => ({ p, ...sceneAt(p) }));
+  const scenes = [0, 20, 40, 60, 80, 100].map((p) => ({ p, ...(p === 100 ? { x: 0, y: 0 } : sceneAt(p)) })); // (검토 S7-116 §2-2: 100 % = the core's own three bars → 0 · 0)
   const big = Math.max(1e-9, ...scenes.flatMap((q) => [Math.abs(q.x), Math.abs(q.y)]).filter(Number.isFinite)), B = 56, gap = 40, k = (B / 4) / big; // (the gap fits the µm line under each plate)
   const plate = (q: { p: number; x: number; y: number }, j: number) => {
     const x0 = 22 + j * (B + gap), y0 = 10 + B / 4, dw = (Number.isFinite(q.x) ? q.x : 0) * k, dh = (Number.isFinite(q.y) ? q.y : 0) * k, W = B + dw, H = B + dh;
@@ -107,24 +108,24 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
         {s.found.map((r) => <g key={r.i} data-testid="radius-sc-roll" data-roll={rolls[r.i]?.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(rolls[r.i]?.roll ?? '') : undefined}>
           <path d={path(r.at, r.x)} fill="none" stroke={OR(0.3)} /><path d={path(r.at, r.y)} fill="none" stroke={BL(0.3)} /></g>)}
         <path d={mline(midOf('x'))} fill="none" stroke={OR(0.95)} strokeWidth={2.2} /><path d={mline(midOf('y'))} fill="none" stroke={BL(0.95)} strokeWidth={2.2} />
-        <text x={L2 - 4} y={Y2(lim) + 4} fontSize={10} textAnchor="end" fill="currentColor">{lim.toFixed(1)}</text>
-        <text x={L2 - 4} y={Y2(-lim) + 4} fontSize={10} textAnchor="end" fill="currentColor">{(-lim).toFixed(1)}</text>
-        <text x={L2} y={H2 - 4} fontSize={10} fill="currentColor">{w('baro.card.radius.outside', {}, '바깥')}</text>
-        <text x={W2 - 8} y={H2 - 4} fontSize={10} textAnchor="end" fill="currentColor">{w('baro.card.radius.core', {}, '심')} {s.byCum ? xMax : ''}</text>
+        {ticksOf(-lim, lim).map((v) => <text key={`y${v}`} x={L2 - 4} y={Y2(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">{v}</text>)}
+        {ticksOf(0, xMax, 5).map((v) => <text key={`x${v}`} x={X2(v)} y={H2 - 4} fontSize={10} textAnchor="middle" fill="currentColor">{v}</text>)}
+        <text x={W2 - 8} y={H2 - 16} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.75}>{s.byCum ? w('baro.card.radius.layers', {}, '층 · 심 →') : w('baro.card.radius.bars', {}, 'bar · 심 →')}</text>
       </svg></div>
   );
   // ── ③ the shape's path: Sx · Sy against the core (square) — ○ outside → ▶ core · reversed rolls bold orange ──
-  const S3 = 180, M3 = 24, lim3 = Math.max(1e-9, quant(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), 0.95));
+  const S3 = H2, M3 = 26, lim3 = Math.max(1e-9, quant(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), 0.95));
   const P3 = (x: number, y: number) => [M3 + ((Math.max(-lim3, Math.min(lim3, x)) + lim3) / (2 * lim3)) * (S3 - 2 * M3), M3 + (1 - (Math.max(-lim3, Math.min(lim3, y)) + lim3) / (2 * lim3)) * (S3 - 2 * M3)];
   const down = (v: number[]) => Array.from({ length: Math.ceil(v.length / 5) }, (_, b) => median(v.slice(b * 5, b * 5 + 5)));
   const pathway = (
     <div data-testid="radius-path"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.radius.path', {}, '③ 모양의 길 — 가로 X · 세로 Y(심에 대한 µm) · ○ 바깥 → ▶ 심')}</div>
       <svg width={S3} height={S3} role="img" aria-label={w('baro.card.radius.pathAria', {}, '롤마다 모양이 심으로 가는 길')}>
         <line x1={M3} x2={S3 - M3} y1={P3(0, 0)[1]} y2={P3(0, 0)[1]} stroke="currentColor" strokeOpacity={0.3} /><line x1={P3(0, 0)[0]} x2={P3(0, 0)[0]} y1={M3} y2={S3 - M3} stroke="currentColor" strokeOpacity={0.3} />
-        {s.found.map((r) => { const xs = down(r.x), ys = down(r.y), pts = xs.map((x, j) => P3(x, ys[j])), bad = g.way?.[r.i] === 'reverse' && !rev;
+        {s.found.map((r) => { const xs = down(r.x), ys = down(r.y), pts = xs.map((x, j) => P3(x, ys[j])), bad = g.way?.[r.i] === 'reverse'; // (검토 S7-116 §2-1: reverse = bold orange · usual grey — whatever the most)
           const d = pts.map(([a, b], j) => `${j ? 'L' : 'M'}${a.toFixed(1)},${b.toFixed(1)}`).join(''), [a0, b0] = pts[0] ?? [0, 0], [a1, b1] = pts[pts.length - 1] ?? [0, 0];
           return <g key={r.i} data-testid="radius-path-roll"><path d={d} fill="none" stroke={bad ? OR(0.95) : 'rgba(154,160,166,0.7)'} strokeWidth={bad ? 2 : 1.2} /><circle cx={a0} cy={b0} r={3} fill="none" stroke="currentColor" /><path d={`M${a1 - 4},${b1 - 4} L${a1 + 4},${b1} L${a1 - 4},${b1 + 4} Z`} fill="currentColor" /></g>; })}
-        <text x={S3 - M3} y={P3(0, 0)[1] - 4} fontSize={9} textAnchor="end" fill="currentColor">X +</text><text x={P3(0, 0)[0] + 4} y={M3 + 8} fontSize={9} fill="currentColor">Y +</text>
+        {ticksOf(-lim3, lim3).filter((v) => v !== 0).map((v) => <g key={`t${v}`}><text x={P3(v, 0)[0]} y={S3 - 6} fontSize={9} textAnchor="middle" fill="currentColor">{v}</text><text x={M3 - 4} y={P3(0, v)[1] + 3} fontSize={9} textAnchor="end" fill="currentColor">{v}</text></g>)}
+        <text x={S3 - M3} y={P3(0, 0)[1] - 4} fontSize={9} textAnchor="end" fill="currentColor">X µm</text><text x={P3(0, 0)[0] + 4} y={M3 - 6} fontSize={9} fill="currentColor">Y µm</text>
       </svg></div>
   );
   const nt = g.ng_third, bar = (label: string, x: Third) => (
@@ -137,7 +138,7 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
       {bar(w('baro.card.radius.tOut', {}, '바깥 ⅓'), nt.outside)}{bar(w('baro.card.radius.tMid', {}, '가운데 ⅓'), nt.middle)}{bar(w('baro.card.radius.tCore', {}, '심 ⅓'), nt.core)}
       <div className="small muted">{w('baro.card.radius.note', { x: Math.abs(s.dx).toFixed(1), y: Math.abs(s.dy).toFixed(1) }, `bar 크기 차이 X ${Math.abs(s.dx).toFixed(1)} · Y ${Math.abs(s.dy).toFixed(1)} µm — 절단 공정의 편차가 될 수 있음 · 같은 롤 안 견줌 · 크기 산포는 영향 보기(rc6)`)}</div>
     </div>
-  ) : null;
+  ) : <div data-testid="radius-value" className="small muted" style={{ marginTop: 6 }}>{w('baro.card.radius.noGrade', {}, '⅓ 셋의 NG — 등급 자료 없음')}</div>; // (검토 S7-116 §2-4: its place kept)
   return (
     <div className="panel" data-testid="radius-card" style={{ marginBottom: 10, padding: 10 }}>
       {head}{band}{nums}{film}<div className="row" style={{ gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>{scissors}{pathway}</div>{value}
