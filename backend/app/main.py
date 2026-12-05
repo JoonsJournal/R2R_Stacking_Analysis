@@ -1216,6 +1216,27 @@ def _diag(eq: str, prod: str, rl: list[str], ex: frozenset) -> dict:
     return store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest(), rec.digest()), make)
 
 
+def _radius_ng_third(rolls: list[dict], fam: dict) -> dict | None:
+    """The rolls where the change was found: NG (our final Grade B or worse) in each roll's outside · middle · core third (by bar order)."""
+    from .causeanalysis.analyze import _bars
+    at = [i for i, w in enumerate(fam.get("way") or []) if w and w != "none" and i < len(rolls)]
+    if not at:
+        return None
+    fin = quality.bar_quality()
+    fin = fin["final"] if len(fin) else pd.Series(dtype=float)
+    c = [[0, 0], [0, 0], [0, 0]]  # (NG · bars) outside · middle · core
+    for i in at:
+        bars = _bars(rolls[i]["feat"])
+        for j, b in enumerate(bars):
+            g = fin.get(b.get("uid"))
+            if g is None or not np.isfinite(g):
+                continue
+            k = min(2, 3 * j // max(1, len(bars)))
+            c[k][0] += int(g >= 2)
+            c[k][1] += 1
+    return {name: {"ng": x[0], "bars": x[1], "rate": round(x[0] / x[1], 4) if x[1] else None} for name, x in zip(("outside", "middle", "core"), c)}
+
+
 def _settle_ng_split(rolls: list[dict], fam: dict) -> dict | None:
     """The rolls where settling was found: NG (our final Grade B or worse) among each roll's first n bars against the rest —
     n = the median of their settled bars. Counts only (no verdict)."""
@@ -1288,6 +1309,8 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
         for fam in res.get("families", []):  # (걸음 0 S7 자리 잡기 §1 · settleCard: the first n bars against the rest — our Grade B or worse)
             if fam.get("key") == "settle" and fam.get("settled_at") is not None:
                 fam["ng_split"] = _settle_ng_split(out, fam)
+            if fam.get("key") == "radius" and fam.get("way") is not None:  # (걸음 0 S7 변하는 모양 §A-1: the outside · middle · core thirds)
+                fam["ng_third"] = _radius_ng_third(out, fam)
         notes = ([f"카메라가 빠진 bar {left}개는 층 자료에서 뺌"] if left else []) + ([f"읽지 못한 롤 {len(unread)}개는 빼고 봄"] if unread else [])
         if notes:
             res["notes"], res["unread"] = notes, unread
