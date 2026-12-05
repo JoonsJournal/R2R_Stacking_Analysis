@@ -442,6 +442,7 @@ function ShakeCardFor({ eq, cam, loud, of }: { eq: string; cam: number; loud?: s
 
 function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void; onRolls?: (r: string[]) => void; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y') => void }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
+  const toLead = useWinHost()?.toLead; // (걸음 0 S7 자리 잡기 §4 나)
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
     const modes = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
@@ -460,7 +461,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
   }
   if (tab === 'position') {
     const g = fam('settle') ?? fam('radius'), st = fam('settle');
-    const card = st ? <SettleCard eq={d.equip_id} f={st} rolls={d.rolls} /> : null; // (걸음 0 S7 자리 잡기 §2: the card first — the rest below as it was)
+    const card = st ? <SettleCard eq={d.equip_id} f={st} rolls={d.rolls} onRoll={toLead} /> : null; // (걸음 0 S7 자리 잡기 §2: the card first — the rest below as it was)
     if (!g?.curves?.length) return <div className="small muted">{head('가르는 것: 롤 바깥쪽(처음)과 심 쪽(끝) — 롤 위치(풀린 비율)로 겹침')}롤 위치에 따라 변하는 것을 찾지 못함</div>;
     return (<div data-testid="cause-position">{card}{head(`가르는 것: 롤 위치에 따른 모양이 롤마다 같은가 · 반지름(1/r)을 따르는가 — ${Lko(`rtmode_${g.mode ?? 'Sx'}`)} 의 시작값, 가로 = 풀린 비율 0 % (바깥) ~ 100 % (심)`)}
       <Overlay curves={g.curves} />
@@ -517,7 +518,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
   }
   if (tab === 'restart') {
     const g = fam('settle');
-    return (<div data-testid="cause-restart">{g && <SettleCard eq={d.equip_id} f={g} rolls={d.rolls} />}{head('가르는 것: 열 · 안정(정지 뒤 다시 나옴)인가 시트(안 나옴)인가')}
+    return (<div data-testid="cause-restart">{g && <SettleCard eq={d.equip_id} f={g} rolls={d.rolls} onRoll={toLead} />}{head('가르는 것: 열 · 안정(정지 뒤 다시 나옴)인가 시트(안 나옴)인가')}
       {g ? <div className="small">정지 {String((g as { stops?: number }).stops ?? 0)}번 · 정지 뒤(T4) {say(g.tests.T4, '판정 불가 — 롤 안의 긴 정지가 필요 (D2)')} · 정지 길이와 크기(T14) {say(g.tests.T14, '판정 불가 — 긴 정지 3번 이상')}</div>
         : <div className="small muted">롤 초반의 자리 잡기를 찾지 못함</div>}</div>);
   }
