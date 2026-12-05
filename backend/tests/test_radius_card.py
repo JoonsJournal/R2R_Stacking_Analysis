@@ -38,3 +38,26 @@ def test_small_change_one_or_none(monkeypatch):
     u = np.linspace(0, 1, 20)
     c = ca._radius_card([{"feat": {"Sx": (8 * (1 - u)).tolist(), "Sy": [0.1] * 20}}, {"feat": {"Sx": [0.0] * 20, "Sy": [0.0] * 20}}], _change, 2.0)
     assert c["way"] == ["one", "none"] and c["k"] == [None, None]
+
+
+def test_the_tension_scene_x7_on_the_real_radius():
+    # (rolltrend_cases X7: the strain follows 1/r · X : Y = −0.35 — Sx and Sy move opposite ways along the roll)
+    import sys
+    import warnings
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    import rolltrend_synth as sy
+    from app.rolltrend.cases import analyse
+    from app.rolltrend.settings import settings
+    S = {**settings(), "min_effect_um": 1.0}
+    C = {**ca.settings(), "roll_dims": {"core_mm": 1.0, "outer_mm": 3.0}}
+    warnings.simplefilter("ignore")
+    rolls = [{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S)} for f in sy.scene_rolls("X7", size=10, seed=0)]
+    f = ca._radius(rolls, S, C)
+    assert f is not None and len(f["sx"]) == len(rolls) == len(f["way"])
+    found = [w for w in f["way"] if w and w != "none"]
+    assert found and f["way_all"]["n"] == found.count(f["way_all"]["way"])
+    assert all((d is None) == (w is None) for d, w in zip(f["dxy"], f["way"]))
+    for d, w in zip(f["dxy"], f["way"]):
+        if w in ("usual", "reverse"):
+            assert d["dx"] * d["dy"] < 0  # (opposite ways — X : Y negative)
