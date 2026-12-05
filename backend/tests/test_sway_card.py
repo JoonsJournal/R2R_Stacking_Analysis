@@ -56,3 +56,23 @@ def test_the_meander_scene_x5_and_the_switch(monkeypatch):
     monkeypatch.setattr(ca, "SWAY_CARD", False)
     g = ca._sway(rolls, S, C)
     assert g is not None and "flow" not in g and "wave" not in g
+
+
+def test_main_places_to_the_matrix_cumulative_layers_all_or_none(monkeypatch):
+    # (main._sway_cum: each bar's first cumulative layer (matrix.roll_cum) + the place inside it · NG per roll; one roll unplaced → none placed)
+    import pandas as pd
+    from app import main, matrix
+    rolls = [{"roll": "R1", "model": "M", "layers": [{"uid": "a"}, {"uid": "b"}]}, {"roll": "R2", "model": "M", "layers": [{"uid": "c"}]}]
+    fam = {"flow": [[{"x": 10, "y": 1.0}, {"x": 450, "y": 2.0}], [{"x": 5, "y": 0.5}]], "ridge_x": [[200], [5]], "starts": [[0, 400], [0]]}
+    monkeypatch.setattr(main.agg, "ordered", lambda eq, m: pd.DataFrame({"roll_id": ["R1", "R1", "R2"]}))
+    monkeypatch.setattr(matrix, "settings", lambda: {})
+    monkeypatch.setattr(matrix, "roll_cum", lambda h, cfg, dmy=None: ({"a": 100, "b": 600, "c": 30}, 999))
+    monkeypatch.setattr(main.quality, "bar_quality", lambda: pd.DataFrame({"final": [1.0, 3.0, 2.0]}, index=["a", "b", "c"]))
+    f = {k: [list(v) for v in vs] for k, vs in fam.items()}
+    main._sway_cum("EQ", rolls, f)
+    assert f["x_kind"] == "cum" and [p["x"] for p in f["flow"][0]] == [110, 650] and f["ridge_x"][0] == [300] and f["flow"][1][0]["x"] == 35
+    assert f["ng_roll"] == [{"ng": 1, "bars": 2}, {"ng": 1, "bars": 1}] and "starts" not in f
+    monkeypatch.setattr(matrix, "roll_cum", lambda h, cfg, dmy=None: ({"a": 100, "b": 600}, 999))  # (c unplaced)
+    g = {k: [list(v) for v in vs] for k, vs in fam.items()}
+    main._sway_cum("EQ", rolls, g)
+    assert g["x_kind"] == "place" and [p["x"] for p in g["flow"][0]] == [10, 450]

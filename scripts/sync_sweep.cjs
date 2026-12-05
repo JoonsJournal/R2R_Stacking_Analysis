@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const BASE = process.argv[2], GROUP = process.env.GROUP || 'EQ077|CM03', ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 const [EQ, MODEL] = GROUP.split('|');
-const [SW_EQ, SW_MODEL] = (process.env.SW_GROUP || 'EQ017|CM31').split('|'); // (the meander card's equipment × model on the big copy — S35 · S36)
+const [SW_EQ, SW_MODEL] = (process.env.SW_GROUP || '|').split('|'); // (the meander card's equipment × model — S35 · S36 run only when given: 12/6 the big copy's two meander rows (EQ010 · EQ088) are 1 / 2 · 1 / 5 rolls — under the cause step's half)
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 
@@ -141,7 +141,7 @@ const CASES = {
     check(`S34 (라) 새로 고침 뒤 카드 ${n} '${t}'`, n === 1 && t.startsWith('EQ017 · '), { n, t });
   },
   // (걸음 0 S7 사행 §D-3 가 · 라: the meander card on SW_EQ · SW_MODEL (big copy) — another equipment picked → not its card · reload → its own again)
-  async S35(p) { await start(p); await p.getByPlaceholder('이름으로 거르기').fill(SW_EQ); await p.waitForTimeout(700); await unfold(p, 2);
+  async S35(p) { if (!process.env.SW_GROUP) { console.log('skip S35 · S36 — SW_GROUP 없음(큰 사본 · x16 에 사행 카드가 나오는 설비가 없음 — 장면 보기 sway_card_check 로 봄)'); return; } await start(p); await p.getByPlaceholder('이름으로 거르기').fill(SW_EQ); await p.waitForTimeout(700); await unfold(p, 2);
     await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: SW_MODEL }).first().click(); await p.waitForTimeout(800);
     await open(p, 'tab.cause', 'causean'); const body = p.getByTestId('cause-body').first(); await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 });
     await body.locator('[data-testid=cause-tab-sway]').click(); await p.waitForTimeout(800);
@@ -150,7 +150,7 @@ const CASES = {
     const t1 = (await p.getByTestId('cause-body').first().getByTestId('sway-card-title').innerText().catch(() => '')).trim();
     check(`S35 (가) 사행 카드 '${t0}' → 다른 설비 → '${t1 || '(없음)'}'`, t0.startsWith(`${SW_EQ} · `) && !t1.startsWith(`${SW_EQ} · `), { t0, t1 });
   },
-  async S36(p) { await CASES.S35(p); res.pop(); await p.getByPlaceholder('이름으로 거르기').fill(SW_EQ); await p.waitForTimeout(700); await unfold(p, 2);
+  async S36(p) { if (!process.env.SW_GROUP) return; await CASES.S35(p); res.pop(); await p.getByPlaceholder('이름으로 거르기').fill(SW_EQ); await p.waitForTimeout(700); await unfold(p, 2);
     await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: SW_MODEL }).first().click(); await p.waitForTimeout(6000);
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(3000); const body = p.getByTestId('cause-body').first();
     await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 }).catch(() => {}); await body.locator('[data-testid=cause-tab-sway]').click().catch(() => {}); await p.waitForTimeout(800);
