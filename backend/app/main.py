@@ -1233,6 +1233,43 @@ def _radius_cum(eq: str, rolls: list[dict]) -> list[list[int]]:
     return out
 
 
+def _sway_cum(eq: str, rolls: list[dict], fam: dict) -> None:
+    """걸음 0 S7 사행 §B-1: the card's places (the roll's layers joined, from 0) → the matrix's '누적 적층 수' (matrix.roll_cum
+    — each bar's first cumulative layer + the place inside it); `x_kind` says which the answer carries. And per roll the
+    NG (our final Grade B or worse) · bars — `ng_roll`."""
+    from . import matrix
+    cfg = matrix.settings()
+    fin = quality.bar_quality()
+    fin = fin["final"] if len(fin) else pd.Series(dtype=float)
+    ok, ng, conv = True, [], {}
+    for i, r in enumerate(rolls):
+        uids = [b.get("uid") for b in r.get("layers") or []]
+        gs = [fin.get(u) for u in uids]
+        gs = [g for g in gs if g is not None and np.isfinite(g)]
+        ng.append({"ng": int(sum(g >= 2 for g in gs)), "bars": len(gs)} if gs else None)
+        st = fam["starts"][i] if i < len(fam.get("starts") or []) else []
+        if not st:
+            continue  # (a roll left out — nothing to place)
+        g = agg.ordered(eq, r["model"])
+        h = g[g["roll_id"].astype(str) == str(r["roll"])] if g is not None and len(g) else None
+        xs = matrix.roll_cum(h, cfg)[0] if h is not None and len(h) else {}
+        c0 = [xs.get(str(u)) for u in uids]
+        if len(st) != len(uids) or any(c is None or c < 0 for c in c0):
+            ok = False
+            continue
+        conv[i] = (np.asarray(st), c0)
+    if ok:  # (all or none — one roll in places would not sit on the others' line)
+        for i, (st_a, c0) in conv.items():
+            def to(x, st_a=st_a, c0=c0):
+                j = max(0, int(np.searchsorted(st_a, x, side="right")) - 1)
+                return int(c0[j] + x - st_a[j])
+            fam["flow"][i] = [{**p, "x": to(p["x"])} for p in fam["flow"][i]]
+            fam["ridge_x"][i] = [to(x) for x in fam["ridge_x"][i]]
+    fam["x_kind"] = "cum" if ok else "place"
+    fam["ng_roll"] = ng
+    fam.pop("starts", None)
+
+
 def _radius_ng_third(rolls: list[dict], fam: dict) -> dict | None:
     """The rolls where the change was found: NG (our final Grade B or worse) in each roll's outside · middle · core third (by bar order)."""
     from .causeanalysis.analyze import _bars
@@ -1329,6 +1366,8 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
             if fam.get("key") == "radius" and fam.get("way") is not None:  # (걸음 0 S7 변하는 모양 §A-1: the outside · middle · core thirds)
                 fam["ng_third"] = _radius_ng_third(out, fam)
                 fam["cum"] = _radius_cum(eq, out)  # (검토 S7-114 §2: the matrix's '누적 적층 수' — the machine's layers)
+            if fam.get("key") == "sway" and fam.get("flow") is not None:  # (걸음 0 S7 사행 §B-1)
+                _sway_cum(eq, out, fam)
         notes = ([f"카메라가 빠진 bar {left}개는 층 자료에서 뺌"] if left else []) + ([f"읽지 못한 롤 {len(unread)}개는 빼고 봄"] if unread else [])
         if notes:
             res["notes"], res["unread"] = notes, unread

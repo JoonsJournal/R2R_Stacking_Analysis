@@ -382,7 +382,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     if not all(r.get("layers") for r in rolls):
         return None
     win = cfg["sway"]["window_bars"]
-    amps, ridges = [], []
+    amps, ridges, tys = [], [], []
     for r in rolls:
         L = r["layers"]
         ty = []
@@ -399,6 +399,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             per_win.append(lag if lag and h >= 0.3 else None)
         found = [p for p in per_win if p]
         ridges.append(per_win)
+        tys.append(ty)
         amps.append(float(np.nanstd(np.concatenate(ty))) if found else None)
     hits = sum(1 for rd in ridges if sum(1 for p in rd if p) >= max(1, len(rd) // 2))
     if hits < max(1, len(rolls) // 2 + (1 if len(rolls) > 1 else 0) - 1):
@@ -425,7 +426,62 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         q = bar_len / float(np.median(periods))
         if round(q) >= 1 and abs(q - round(q)) < 0.08:
             return None
-    return {"key": "sway", "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(np.median(periods)) if periods else None, "ridges": ridges}
+    out = {"key": "sway", "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(np.median(periods)) if periods else None, "ridges": ridges}
+    if SWAY_CARD:
+        out.update(_sway_card(tys, ridges, win))
+    return out
+
+
+SWAY_CARD = True  # 걸음 0 S7 사행 §B-1 (switch swayCard): the card's pieces from the flow _sway already made — off → not sent
+
+
+def _sway_card(tys: list[list[np.ndarray]], ridges: list[list[int | None]], win: int) -> dict:
+    """Per roll, from its CD flow (the bars joined, as _sway made it): `flow` = the flow cut to ≤ 1,500 bins' medians
+    {x: the layer's place in the roll (bars joined, from 0) · y µm} · `ridge_x` = each window's middle place (as `ridges`)
+    · `wave` = the flow folded on the roll's period (the median of its windows' periods; the slow drift over one period
+    taken out first) — 24 phase bins' median · 25 · 75 % — turned so its top sits at 90° · `pp` = the wave's top − bottom
+    · `starts` = each bar's first place (main.py turns the places into the matrix's cumulative layers). No period → wave ·
+    pp None (the flow is still sent — no wave shows)."""
+    flow, rx, waves, pps, starts = [], [], [], [], []
+    for ty, rd in zip(tys, ridges):
+        lens = [len(t) for t in ty]
+        off = np.r_[0, np.cumsum(lens)].astype(int)
+        y = np.concatenate(ty) if ty else np.zeros(0)
+        n = len(y)
+        k = max(1, -(-n // 1500))
+        pts = []
+        for a in range(0, n, k):
+            seg = y[a:a + k]
+            if np.isfinite(seg).any():
+                pts.append({"x": int(a + len(seg) // 2), "y": round(float(np.nanmedian(seg)), 2)})
+        flow.append(pts)
+        starts.append(off[:-1].tolist())
+        step = max(1, win // 2)
+        rx.append([int((off[i] + off[min(i + win, len(ty))]) // 2) for i in range(0, max(1, len(ty) - win + 1), step)][:len(rd)])
+        p = [x for x in rd if x]
+        P = int(round(float(np.median(p)))) if p else 0
+        if P < 2 or n < 2 * P:
+            waves.append(None); pps.append(None); continue
+        f = np.where(np.isfinite(y), y, np.nan)
+        ok = np.isfinite(f)
+        filled = np.interp(np.arange(n), np.flatnonzero(ok), f[ok]) if ok.any() else np.zeros(n)
+        slow = np.convolve(filled, np.ones(P) / P, mode="same")  # (one period's mean — a sine's own is 0)
+        d = f - slow
+        h = P // 2
+        d[:h] = np.nan; d[n - h:] = np.nan  # (the ends where the mean ran short)
+        ph = ((np.arange(n) % P) / P * 24).astype(int)
+        med, q1, q3 = [], [], []
+        for b in range(24):
+            v = d[(ph == b) & np.isfinite(d)]
+            med.append(float(np.median(v)) if len(v) else np.nan); q1.append(float(np.percentile(v, 25)) if len(v) else np.nan); q3.append(float(np.percentile(v, 75)) if len(v) else np.nan)
+        med_a = np.asarray(med)
+        if not np.isfinite(med_a).any():
+            waves.append(None); pps.append(None); continue
+        sh = (int(np.nanargmax(med_a)) - 6) % 24  # (the top at 90°: place → up → top → place → down → back)
+        rot = lambda a: [None if not np.isfinite(x) else round(float(x), 2) for x in np.roll(np.asarray(a), -sh)]
+        waves.append({"period": P, "med": rot(med), "q25": rot(q1), "q75": rot(q3)})
+        pps.append(round(float(np.nanmax(med_a) - np.nanmin(med_a)), 2))
+    return {"flow": flow, "ridge_x": rx, "wave": waves, "pp": pps, "starts": starts}
 
 
 def _rel_matrix(rolls: list[dict], s: dict) -> np.ndarray | None:
@@ -800,6 +856,9 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                     at = dict(zip(idx, range(len(idx)), strict=True))
                     f["per_roll"] = [f["per_roll"][at[i]] if i in at else None for i in range(len(rolls))]
                     f["ridges"] = [f["ridges"][at[i]] if i in at else [] for i in range(len(rolls))]
+                    for k, e in (("flow", []), ("ridge_x", []), ("wave", None), ("pp", None), ("starts", [])):  # (§B-1 card pieces — the same places)
+                        if k in f:
+                            f[k] = [f[k][at[i]] if i in at else e for i in range(len(rolls))]
                     f["left_out"] = left
                 cands = _score(f, level)
                 f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok, short_why))
