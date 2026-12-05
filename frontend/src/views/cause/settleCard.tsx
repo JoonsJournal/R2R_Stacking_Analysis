@@ -10,6 +10,7 @@ import { GlyphPlain } from '../../components/GlyphPlain';
 import type { CauseFamily, CauseRoll } from '../../api';
 import { useRef, useState } from 'react';
 import { useChartNav } from '../../lib/useChartNav';
+import { saveCardPng } from '../../lib/cardPng';
 import type { Tool } from '../../lib/interaction';
 import { BAND_HATCH, RollBand } from './rollBand';
 
@@ -49,6 +50,8 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
       <span data-testid="settle-card-icon" style={{ display: 'inline-flex', width: 24, height: 24, flex: '0 0 24px' }}><GlyphPlain set="ph" k="settle" size={24} /></span>
       <b style={{ fontSize: 15 }} data-testid="settle-card-title">{w('baro.card.settle.title', { eq }, `${eq} · 초반 자리 잡기`)}</b>
       <span className="chip warn">{w('baro.card.check', {}, '확인 필요')}</span>
+      <button type="button" className="btn sm" data-testid="settle-card-png" style={{ marginLeft: 'auto' }} data-png-skip
+        onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=settle-card]'); if (el) void saveCardPng(el, `자리잡기_${eq}`); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
     </div>
   );
   const band = (

@@ -9,6 +9,7 @@ import { localDay, saveMarkdown } from '../lib/diagMarkdown';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
+import { saveCardPng } from '../lib/cardPng';
 import type { BodyProps } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinHostContext, type WinHost } from '../lib/winStore';
@@ -65,6 +66,9 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
   own.current = {
     'cause.copy': () => { const r = rep.current; if (r) void copyText(r.text).then((x) => goR.current.say?.(t(x.ok ? 'baro.cause.copied' : 'baro.cause.copyFail'))); },
     'export.md': () => { const r = rep.current; if (r) saveMarkdown(r.md, `원인분석_${(goR.current.ref?.id ?? r.eq).replace('|', '_')}_${localDay()}.md`); },
+    // (U-191 카드 PNG: the ribbon's [그림으로] — the card on the tab shown (자리 잡기 …); none: said)
+    'export.img': () => { const el = document.querySelector<HTMLElement>(`.core-win[data-win="${win}"] [data-testid=settle-card]`);
+      if (el) void saveCardPng(el, `자리잡기_${(goR.current.ref?.id ?? '').replace('|', '_')}`); else goR.current.say?.(t('baro.cause.noCard')); },
   };
   useWindowHandlers(win, own, () => !!rep.current);
   // (1b: the family · tab · candidate chosen kept as the window's values — hidden options, reset on another target)
