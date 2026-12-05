@@ -24,7 +24,7 @@ import type { World } from './world';
 import { runHandler } from './handlers';
 import { leadFor, leadOf, putLead, within } from './lead';
 
-export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, gateOf, onOutAt, onHome, onWinIn, detailWin = null }: { def: AppDef; /** 별도 창: a tab let go outside · back to the main window · a separate window's head dropped here */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void; onHome?: (id: string) => void; onWinIn?: (id: string) => void; /** 검토 S7-100 §2 (X1(G)): the level table on the pick for a kind — the ribbon's gate */ gateOf?: (kind: string) => { off: unknown; side?: TargetRef[][] } | null; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, gateOf, onOutAt, onHome, onWinIn, detailWin = null }: { def: AppDef; /** 별도 창: a tab let go outside · back to the main window · a separate window's head dropped here */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void; onHome?: (id: string) => void; onWinIn?: (id: string) => void; /** 검토 S7-100 §2 (X1(G)): the level table on the pick for a kind — the ribbon's gate */ gateOf?: (kind: string) => { off: unknown; side?: TargetRef[][]; up?: boolean } | null; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
   /** A tab's own menu (its right click — the window's lines: close · close the others · …). */ onTabMenu?: (win: string, x: number, y: number) => void;
   /** NOTE_1201b §2: the window the detail pane follows — its kind's tab parts drawn there. */ detailWin?: string | null;
   /** A kind's offered command as a button (걸음 2-4) — null while it cannot run. */ offerOf?: (o: { cmd: string; term: string }) => { term: string; run: () => void } | null;
@@ -93,7 +93,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           //  set stays, a chip says why · split: its current one inside → that one; else [나란히 열기] (the ribbon's command))
           const g = !ledBy && win.binding?.set === 'follow' && own && !noPick ? gateOf?.(kind.id) : null, inSide = g?.side && own?.cur && g.side.some((p) => within(def.tree, own.cur!, p)) ? own.cur : null;
           // (검토 S7-105 §2-2: nothing kept (a reload) — the refused pick is not drawn either: empty, the same chip)
-          const hold = !!g && (!!g.off || (!!g.side && !inSide)), set = hold ? kept.current[id] ?? null : inSide && own ? { ...own, members: [inSide] } : set0;
+          const hold = !!g && ((!!g.off && !g.up) || (!!g.side && !inSide)), set = hold ? kept.current[id] ?? null : inSide && own ? { ...own, members: [inSide] } : set0;
           if (!hold) kept.current[id] = set ?? null;
           const r = set || (kind.takes.empty && !hold) ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined, fill: def.leadFill?.fill }) : null; // (a fresh workspace has no set yet · 물음 ④: the app's fill)
           const empty = (noPick && !kind.takes.empty && !ledBy) || (hold && !set); // (S12d: a lead is something to draw) // (S7-29 §3: a kind taking the data set whole never says 'pick')

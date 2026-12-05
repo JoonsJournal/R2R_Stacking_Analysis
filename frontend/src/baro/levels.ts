@@ -265,7 +265,7 @@ export function kindGate(row: KindRow | undefined, p: Picked, parts?: () => Targ
   const s = cellOf(row, p);
   // (S7-57d: the table says 'side' — the groups themselves (baro/splitParts) for the frame to open; it opens, it does not judge)
   if (s.cell === 'open' && s.side && parts) { const g = parts(); return g.length >= 2 ? { off: null, hide: false, side: g } : null; }
-  return s.cell === 'open' ? null : { off: s.why, hide: true };
+  return s.cell === 'open' ? null : { off: s.why, hide: true, ...(s.cell === 'up' ? { up: true } : {}) }; // (up: the kind reads a level up — an open window follows; ✕ alone holds it — 12/6 lead_level · menu_level)
 }
 
 // ── the lines that go to the old frame (baro/ribbon ROWS — `old`) ─────────────────────────────────────────────────
