@@ -1,0 +1,27 @@
+// 걸음 0 S7 변하는 모양 §A-2 (switch radiusCard): the card on the tension scene X7 (`?shell=v07&cardsheet=radius` — field data rarely has
+// it: big copy 1 in 80) — dark and light: one card · ① six plates · ② a line pair per found roll (6) · ③ a path per found roll (6) ·
+// the numbers X +3.0 · Y −1.1 µm · '반대 5 / 6' · page errors 0 · pictures (shot_guard). Usage: node scripts/radius_card_check.cjs <base> [outDir]
+const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs');
+const BASE = process.argv[2], OUT = process.argv[3];
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  for (const th of ['dark', 'light']) {
+    const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: th })).newPage();
+    p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+    try {
+      await p.goto(`${BASE}/?shell=v07&cardsheet=radius&theme=${th}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+      const c = p.getByTestId('radius-card'), n = await c.count();
+      const v = n ? { dx: (await c.getByTestId('radius-card-dx').innerText()).trim(), dy: (await c.getByTestId('radius-card-dy').innerText()).trim(), way: (await c.getByTestId('radius-card-way').innerText()).replace(/\s+/g, ' ').trim(),
+        plates: await c.getByTestId('radius-film-plate').count(), sc: await c.getByTestId('radius-sc-roll').count(), path: await c.getByTestId('radius-path-roll').count() } : null;
+      check(`${th}: card ${n} · ${JSON.stringify(v)}`, n === 1 && v.dx === '+3.0 µm' && v.dy === '−1.1 µm' && /반대 5 \/ 6/.test(v.way) && v.plates === 6 && v.sc === 6 && v.path === 6, v);
+      if (OUT && n) await shot(c, { path: `${OUT}/S7_radius_card_${th}.png` });
+    } catch (e) { errors.push(`the script stopped (${th}): ${String(e).split('\n')[0]}`); }
+    await p.close();
+  }
+  await b.close();
+  console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
+  process.exit(res.length === 2 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+})();
