@@ -96,6 +96,7 @@ const CASES = {
     await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(2500);
     const hs = await heads(p), h1 = hs.find((x) => x.kind === 'fprun')?.head ?? '', chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
     check(`S07g 설비(모델 ${many.eq} 여럿) → FP 연속 차트 그대로 '${h1.slice(0, 40)}' · 칩 '${chip}' · 창 ${n0} → ${hs.length}`, h1.replace(chip, '') === h0 && /나란히 열기/.test(chip) && hs.length === n0, { h0, h1, chip, n0, n1: hs.length });
+    if (process.env.OUT) await require('./shot_guard.cjs').shot(p.locator('section.core-win[data-kind="fprun"]').first(), { path: `${process.env.OUT}/S7_105_chip_side_d1920.png` });
     await p.getByTestId('win-hold').first().locator('button').click(); await p.waitForTimeout(3000);
     const n2 = (await heads(p)).length; check(`S07g [나란히 열기] 누름 → 창 ${n0} → ${n2}(모델마다)`, n2 >= 2, { n2 });
   },
@@ -104,7 +105,21 @@ const CASES = {
     await open(p, 'tab.eq', 'eqmap'); await p.waitForTimeout(3000);
     await p.locator('[data-cmd="explorer.unpick"]').first().click(); await p.waitForTimeout(1500); const h0 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? ''; /* (nothing picked: the data set whole — its last target) */ await e2.nth(0).click(); /* (a click inside the pick only moves its current one) */ await p.waitForTimeout(2500);
     const h1 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '', chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
+    if (process.env.OUT) await require('./shot_guard.cjs').shot(p.locator('section.core-win[data-kind="eqmap"]').first(), { path: `${process.env.OUT}/S7_105_chip_off_d1920.png` });
     check(`S04g 설비 하나 → 현상 지도 그대로 · 칩 '${chip}'`, !!h0 && h1.replace(chip, '') === h0 && /^따르지 않음 — ./.test(chip), { h0, h1, chip });
+  },
+  // (검토 S7-105 §2-1: S04g's window kept a target — then another data set and one equipment there (✕ again) → not the old data set's target)
+  async S04h(p) { await CASES.S04g(p); res.pop(); const h0 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '';
+    const other = p.locator('[role=treeitem][aria-level="1"]').nth(1); if (!(await other.count())) { check('S04h 다른 데이터 세트가 없음(건너뜀)', true, {}); return; }
+    await other.click(); await p.waitForTimeout(3000); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(2500);
+    const h1 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '', chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
+    check(`S04h 다른 데이터 세트의 설비 하나 → 옛 대상 아님 '${h1.slice(0, 50)}'`, h1.replace(chip, '') !== h0.replace(/따르지 않음 — .*$/, '') && /^따르지 않음/.test(chip), { h0, h1, chip });
+  },
+  // (검토 S7-105 §2-2: after a reload nothing is kept — the refused pick is not drawn: empty, the same chip)
+  async S04r(p) { await CASES.S04g(p); res.pop(); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(4000);
+    const hs = await heads(p), h = hs.find((x) => x.kind === 'eqmap')?.head ?? '', chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
+    const body = await p.locator('section.core-win[data-kind="eqmap"] canvas, section.core-win[data-kind="eqmap"] svg[data-testid]').count();
+    check(`S04r 새로 고침 뒤 → 현상 지도 빈 상태 · 칩 '${chip}'`, !!h && /^따르지 않음 — ./.test(chip) && body === 0, { h, chip, body });
   },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)
@@ -141,7 +156,7 @@ const CASES = {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   for (const [id, f] of Object.entries(CASES)) {
     if (ONLY.length && !ONLY.includes(id)) continue;
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, ...(process.env.OUT ? { colorScheme: 'dark' } : {}) })).newPage(); // (OUT: pictures — dark)
     p.on('pageerror', (e) => errors.push(`${id}: ${String(e).slice(0, 160)}`));
     try { await f(p); } catch (e) { check(`${id} 멈춤`, false, String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')); }
     await p.close();
