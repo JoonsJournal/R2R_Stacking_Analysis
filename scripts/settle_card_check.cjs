@@ -47,6 +47,12 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         await p.click('.core-ribbon-tabs [data-tab="tab.cause"]').catch(() => {}); await p.waitForTimeout(200); // (원인 분석 › 보고 › 그림으로)
         const p2 = await png(() => p.locator('.core-ribbon [data-cmd="baro.export.img"]').first().click()).catch((e) => ({ name: String(e).slice(0, 60) }));
         if (OUT && p1.buf) require('fs').writeFileSync(`${OUT}/S7_settle_card_export.png`, p1.buf);
+        // (U-191 카드 PDF: one page — %PDF · an A4 box · the card's JPEG in it)
+        const [dlp] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), card.getByTestId('settle-card-pdf').click()]);
+        const pdf = require('fs').readFileSync(await dlp.path()), pt = pdf.toString('latin1');
+        if (OUT) require('fs').writeFileSync(`${OUT}/S7_settle_card_export.pdf`, pdf);
+        check(`카드 PDF '${dlp.suggestedFilename()}' ${Math.round(pdf.length / 1024)} KB · ${pt.slice(0, 8)} · A4 ${/\/MediaBox \[0 0 (595 842|842 595)\]/.test(pt)} · JPEG ${/\/DCTDecode/.test(pt)}`,
+          /^자리잡기_EQ017\.pdf$/.test(dlp.suggestedFilename()) && pt.startsWith('%PDF-1.4') && /\/MediaBox \[0 0 (595 842|842 595)\]/.test(pt) && /\/DCTDecode/.test(pt) && pdf.length > 20000, {});
         check(`카드 PNG: 카드 버튼 '${p1.name}' ${p1.w}×${p1.h} · 리본 그림으로 '${p2.name}' (카드 ${Math.round(cb.width)}×${Math.round(cb.height)})`,
           p1.png && p1.w <= 2 * cb.width + 4 && p1.w >= 2 * 500 && Math.abs(p1.h - 2 * cb.height) <= 4 /* (검토 S7-108 §3-2: cropped to the content's width) */ && /^자리잡기_EQ017/.test(p1.name) && p2.png && /^자리잡기_/.test(p2.name), { p1: { ...p1, buf: undefined }, p2: { ...p2, buf: undefined } });
         // (U-185: the zoom key + wheel zooms the bar order (out — every bar) · Home both back)
@@ -68,5 +74,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
