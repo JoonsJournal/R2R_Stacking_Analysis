@@ -29,6 +29,7 @@ import { BaroTree, fenced } from '../tree';
 import { setBaroTree } from '../treeRef';
 import { askRep, onRepCame, REP, repAnswer, repFill, repOf } from '../rep';
 import { RepLine } from '../RepLine';
+import { SEP_WIN } from '../sepWin';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
 function where(m: TargetRef[]): string {
@@ -201,6 +202,7 @@ export function baroApp(): AppDef {
         // (rc6 걸음 3b: open by the table, above a bar — no representative: off, the reason said (split · few · not reckoned))
         if (REP.on && row?.of === 'bar' && !g && refs.length && refs.every((r) => r.kind !== 'bar')) { const why = repWhy(refs); if (why) return { off: why, hide: false }; }
         return g; })()),
+    sepWin: SEP_WIN.on, // (별도 창 걸음 0 · U-188: the switch — off: '다른 브라우저 탭으로' as before)
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [

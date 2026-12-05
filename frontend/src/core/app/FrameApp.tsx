@@ -54,6 +54,25 @@ export function FrameApp({ def }: { def: AppDef }) {
   useEffect(() => { if (windowsNow > 0) setStart(false); }, [windowsNow]);
   // structure test ②: this tab takes the window sent to it (`?take=`) when the model has it (the bus may bring it later)
   const take = useRef(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('take') : null);
+  // (별도 창 걸음 0 §2: a separate window knows the host it came from — its windows go back there when it closes · [본창으로])
+  const from = useRef(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('from') : null);
+  const home = (id: string) => { if (from.current) W.act(moveHost(view(W.ws.model), { win: id, to: from.current })); };
+  useEffect(() => { if (!from.current) return; const bye = () => { const w0 = view(W.ws.model);
+    for (const id of allOf(w0, W.host)) { try { localStorage.setItem(`anda.out.${w0.windows[id]?.kind}`, JSON.stringify({ x: screenX, y: screenY, w: outerWidth, h: outerHeight })); } catch { /* (no store) */ } }
+    W.act(allOf(w0, W.host).flatMap((id) => moveHost(view(W.ws.model), { win: id, to: from.current! }))); };
+    window.addEventListener('pagehide', bye); return () => window.removeEventListener('pagehide', bye); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const hadWin = useRef(false); // (a separate window left with none — its window went home: it closes itself)
+  useEffect(() => { if (!from.current) return; if (windowsNow > 0) hadWin.current = true; else if (hadWin.current) window.close(); }, [windowsNow]);
+  const sepOpen = (id: string, sx: number, sy: number, gx: number) => { // (§2-1 · 2-3 · 2-4: where it was let go · its last place · undo · blocked)
+    const k = W.w.windows[id]?.kind ?? '', el = document.querySelector<HTMLElement>(`.core-win[data-win="${id}"]`)?.getBoundingClientRect();
+    let last: { x: number; y: number; w: number; h: number } | null = null; try { last = JSON.parse(localStorage.getItem(`anda.out.${k}`) ?? 'null'); } catch { /* (none) */ }
+    const w = last?.w ?? Math.min(Math.round(screen.availWidth * 0.7), Math.round(el?.width ?? 900)), h = last?.h ?? Math.min(Math.round(screen.availHeight * 0.7), Math.round(el?.height ?? 600));
+    const u = new URL(location.href); u.searchParams.set('take', id); u.searchParams.set('from', W.host);
+    window.open(u.toString(), `anda-${id}`, `popup,noopener,left=${Math.round(last?.x ?? sx - gx)},top=${Math.round(last?.y ?? sy - 12)},width=${w},height=${h}`);
+    const name = t(def.kinds.get(k)?.term ?? k);
+    W.setSay({ text: t('core.say.sepOut', { name }), act: { term: 'core.say.sepBack', run: () => { W.setSay(undefined); W.act(moveHost(view(W.ws.model), { win: id, to: W.host })); } } });
+    setTimeout(() => { if (view(W.ws.model).windows[id]?.place?.host === W.host) W.setSay({ text: t('core.say.sepBlocked'), act: { term: 'core.say.sepRetry', run: () => sepOpen(id, sx, sy, gx) } }); }, 2500); // (noopener: open says nothing — not taken in time: maybe blocked)
+  };
   useEffect(() => {
     const win = take.current;
     if (!win || !W.w.windows[win]) return;
@@ -263,7 +282,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} P={P} gateOf={(k) => def.gate?.(k, ctx()) ?? null} onTabMenu={(win, x, y) => setMenu({ x, y, ref: null, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, win, tab: true, head: (() => { const k = def.kinds.get(W.w.windows[win]?.kind ?? ''); return k ? t(k.term) : ''; })() })} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
+      <BoardArea def={def} W={W} S={S} P={P} gateOf={(k) => def.gate?.(k, ctx()) ?? null} onOutAt={def.sepWin ? sepOpen : undefined} onHome={from.current ? home : undefined} onTabMenu={(win, x, y) => setMenu({ x, y, ref: null, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, win, tab: true, head: (() => { const k = def.kinds.get(W.w.windows[win]?.kind ?? ''); return k ? t(k.term) : ''; })() })} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
         setMenu('kind' in at ? { x, y, ref: at, opener, win } : { x, y, ref: at.ref ?? null, opener, win, place: at.place, refs: at.refs, head: at.head }); }} onLook={(ref) => D.lookAt(ref)} onOpen={(k, at, from) => { openAt.current = at ?? null; const before = new Set(allOf(view(W.ws.model), W.host)); run(`open.${k}`); openAt.current = null;
           // (S7-71 §3 ①: a window a body opens is a tab — [나란히] puts the two side by side)
           const w2 = view(W.ws.model), to = allOf(w2, W.host).find((x) => !before.has(x) && w2.windows[x]?.kind === k) ?? allOf(w2, W.host).find((x) => w2.windows[x]?.kind === k && x !== from);

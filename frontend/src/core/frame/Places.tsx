@@ -10,32 +10,36 @@ import { useOnTop } from './onTop';
 
 export type TabLine = { id: string; kind: string; icon: string; name: string; target?: string; at: 'tab' | 'float' | 'min' | 'out'; arr?: boolean };
 
-export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt, onList }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
+export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt, onList, onOutAt }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
   /** a line of the ▾ list pressed — that window forward, whatever its place (S7-71 §2 c) */ onList?: (id: string) => void;
   /** the tab's own menu (a right click · Shift + F10 on it) */ onMenu?: (id: string, x: number, y: number) => void;
   /** a tab dragged along the row and let go: before `before` (null: the end) */ onMove?: (id: string, before: string | null) => void;
-  /** a tab dragged down into the main area and let go there (client x · y): it floats there */ onFloatAt?: (id: string, x: number, y: number) => void }) {
+  /** a tab dragged down into the main area and let go there (client x · y): it floats there */ onFloatAt?: (id: string, x: number, y: number) => void;
+  /** 별도 창 걸음 0 §2-1: a tab let go outside the browser window (screen x · y · where in the tab it was held) */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void }) {
   const row = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ id: string; before: string | null; down: boolean } | null>(null); // (while dragging: drawn here only — one act when let go)
+  const [drag, setDrag] = useState<{ id: string; before: string | null; down: boolean; out?: boolean } | null>(null); // (while dragging: drawn here only — one act when let go)
   const dragRef = useRef(drag); dragRef.current = drag;
   useOnTop(!!drag, () => setDrag(null)); // (Esc while dragging: nothing happens — S9a §3-2)
   const startDrag = (e: React.PointerEvent, id: string) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
     const x0 = e.clientX, y0 = e.clientY; let on = false;
-    const rowBox = row.current?.getBoundingClientRect();
+    const rowBox = row.current?.getBoundingClientRect(), grabX = x0 - (e.currentTarget as HTMLElement).getBoundingClientRect().left;
+    if (onOutAt) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); // (the pointer keeps coming outside the window while held)
+    const outside = (ev: PointerEvent) => ev.clientX < -24 || ev.clientY < -24 || ev.clientX > innerWidth + 24 || ev.clientY > innerHeight + 24;
     const move = (ev: PointerEvent) => {
       if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 5) on = true;
       if (!on) return;
       const down = !!rowBox && ev.clientY > rowBox.bottom + 24;
       const others = [...(row.current?.querySelectorAll<HTMLElement>('[data-tab-win]') ?? [])].filter((x) => x.getAttribute('data-tab-win') !== id);
       const at = others.find((x) => { const b = x.getBoundingClientRect(); return ev.clientX < b.left + b.width / 2; });
-      setDrag({ id, before: at?.getAttribute('data-tab-win') ?? null, down });
+      setDrag({ id, before: at?.getAttribute('data-tab-win') ?? null, down, out: !!onOutAt && outside(ev) });
     };
     const up = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
       const d = dragRef.current; setDrag(null);
       if (!on || !d) return;
-      if (d.down) onFloatAt?.(id, ev.clientX, ev.clientY); else onMove?.(id, d.before);
+      if (onOutAt && outside(ev)) onOutAt(id, ev.screenX, ev.screenY, grabX); // (Esc before it: the drag is let go — nothing)
+      else if (d.down) onFloatAt?.(id, ev.clientX, ev.clientY); else onMove?.(id, d.before);
     };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
@@ -72,6 +76,7 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
             {...tip({ name: x.name, one: x.target || undefined })}>
             <Icon name={x.icon} size={16} />
             <span className={`${x.id === shown ? 't-strong' : 't-body'} core-wtab-name`}>{x.name}</span>
+            {drag?.id === x.id && drag.out && <span className="t-mark core-chip" data-testid="tab-out-chip">{t('core.win.outDrop')}</span>}
             <button type="button" className="core-wtab-x" tabIndex={-1} aria-label={t('core.cmd.close')} data-cmd="win.close" onClick={(e) => { e.stopPropagation(); onClose(x.id); }}><Icon name="x" size={12} /></button>
           </div>
         ))}

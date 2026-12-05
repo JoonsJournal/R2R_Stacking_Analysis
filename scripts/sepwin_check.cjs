@@ -1,0 +1,63 @@
+// 별도 창 걸음 0 §3 (switch SEP_WIN): a tab dragged outside the browser window and let go → a separate window takes it (popup ·
+// ?take=&from=) · its [본창으로] → back in the main window, the separate one closes itself · closed by its ✕ (pagehide) → back ·
+// Esc while dragging → nothing · [되돌리기] → back · window.open blocked (stubbed) → the line '열리지 않음' with [별도 창으로 열기] ·
+// page errors 0. Usage: [GROUP=EQ077|CM03] node scripts/sepwin_check.cjs <base> [outDir]
+const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs');
+const BASE = process.argv[2], OUT = process.argv[3], GROUP = process.env.GROUP || 'EQ077|CM03';
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, ...(OUT ? { colorScheme: 'dark' } : {}) });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+  const [eq, model] = GROUP.split('|');
+  const tabs = () => p.locator('[data-tab-win]').evaluateAll((l) => l.map((e) => e.getAttribute('data-tab-win')));
+  const dragOut = async (id, esc = false) => { const t = p.locator(`[data-tab-win="${id}"]`).first(), bb = await t.boundingBox();
+    await p.mouse.move(bb.x + 30, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + 60, bb.y + 40, { steps: 4 }); await p.mouse.move(-80, 300, { steps: 6 }); await p.waitForTimeout(200);
+    const chip = await p.getByTestId('tab-out-chip').count(); if (esc) { await p.keyboard.press('Escape'); await p.waitForTimeout(100); } await p.mouse.up(); return chip; };
+  try {
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1000);
+    if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+    await p.getByPlaceholder('이름으로 거르기').fill(eq); await p.waitForTimeout(600);
+    const e2 = p.locator('[role=treeitem][aria-level="2"]').first(); if ((await e2.getAttribute('aria-expanded')) === 'false') { await e2.locator('.core-fold').click(); await p.waitForTimeout(500); }
+    await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: model }).first().click(); await p.waitForTimeout(800);
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rollsum"]').first().click(); await p.waitForTimeout(2500);
+    const [id] = await tabs();
+    // ① out → a separate window takes it
+    const [pop, chip] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), dragOut(id)]);
+    await pop.waitForLoadState('networkidle'); await pop.waitForTimeout(3000);
+    const u = new URL(pop.url()), inPop = await pop.locator(`[data-tab-win="${id}"], .core-win[data-win="${id}"]`).count(), mainHas = (await tabs()).includes(id);
+    check(`① tab out (chip ${chip}) → a separate window takes ${id} (take ${u.searchParams.get('take')} · from ${!!u.searchParams.get('from')} · there ${inPop} · main ${mainHas ? 'still has it' : 'not'})`, chip === 1 && u.searchParams.get('take') === id && inPop >= 1 && !mainHas, { url: pop.url(), inPop, mainHas });
+    if (OUT) await shot(pop, { path: `${OUT}/S7_sepwin_pop_d1600.png` });
+    // ② [본창으로] → back · the separate window closes itself
+    const closed = pop.waitForEvent('close', { timeout: 10000 }).then(() => true).catch(() => false);
+    await pop.locator(`[data-cmd="win.home"]`).first().click(); await p.waitForTimeout(2500);
+    check(`② [본창으로] → back in the main window (${(await tabs()).includes(id)}) · the separate one closed (${await closed})`, (await tabs()).includes(id) && (await closed), {});
+    // ③ out again, then its ✕ (pagehide) → back
+    const [pop2] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), dragOut(id)]);
+    await pop2.waitForLoadState('networkidle'); await pop2.waitForTimeout(3000);
+    await pop2.close({ runBeforeUnload: true }); await p.waitForTimeout(3000);
+    check(`③ the separate window's ✕ → back (${(await tabs()).includes(id)})`, (await tabs()).includes(id), {});
+    // ④ Esc while dragging → nothing
+    let opened = false; const onPage = () => { opened = true; }; ctx.on('page', onPage);
+    await dragOut(id, true); await p.waitForTimeout(2500); ctx.off('page', onPage);
+    check(`④ Esc while outside → nothing (opened ${opened} · still here ${(await tabs()).includes(id)})`, !opened && (await tabs()).includes(id), {});
+    // ⑤ [되돌리기]
+    const [pop3] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), dragOut(id)]);
+    await pop3.waitForLoadState('networkidle'); await pop3.waitForTimeout(2500);
+    const say = p.getByTestId('say-line').first(), sayText = (await say.innerText().catch(() => '')).replace(/\s+/g, ' ');
+    if (OUT) await shot(p, { path: `${OUT}/S7_sepwin_undo_d1600.png` });
+    await say.locator('button').first().click().catch(() => {}); await p.waitForTimeout(2500);
+    check(`⑤ '${sayText.slice(0, 50)}' [되돌리기] → back (${(await tabs()).includes(id)})`, /별도 창으로 뺐음/.test(sayText) && (await tabs()).includes(id), { sayText });
+    // ⑥ blocked (window.open stubbed) → said, with [별도 창으로 열기]
+    await p.evaluate(() => { window.open = () => null; });
+    await dragOut(id); await p.waitForTimeout(3500);
+    const s6 = (await p.getByTestId('say-line').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+    check(`⑥ blocked → '${s6.slice(0, 60)}'`, /열리지 않음/.test(s6) && /별도 창으로 열기/.test(s6) && (await tabs()).includes(id), { s6 });
+  } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')}`); }
+  await b.close();
+  console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
+  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+})();

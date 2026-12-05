@@ -72,6 +72,7 @@ export type AppDef = {
   unfinished?(): boolean;
   /** The term of the old frame's mark on a command that goes there (the same as the app's own such commands). */
   oldBadge?: string;
+  /** 별도 창 걸음 0 (switch): a tab let go outside the browser window opens as a separate window · off: as before */ sepWin?: boolean;
   /** The explorer's kinds of filter (one choice each, '' = none) and sort keys (the first = the usual one) — their
    *  meaning is the process's, the panel · chips · memory are the frame's (UI_07 E-27 ~ E-33). Texts are term keys. */
   filters?: { id: string; term: string; options: { id: string; term: string }[] }[];
