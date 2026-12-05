@@ -84,6 +84,12 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await pop5.mouse.click(m.x + m.w * 0.4, m.y + 10, { button: 'right' }); await pop5.waitForTimeout(800);
     const qm = await pop5.locator('[data-testid=quick-menu] [data-cmd]').count();
     check(`the right click in the separate window → its quick menu (${qm} lines)`, qm > 0, { qm });
+    // (동기화 다: 넘기기 from the separate window's menu → the shared pick — the main explorer picks bars)
+    const sel0 = ((await p.getByTestId('explorer-foot').first().innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim(); // (the explorer's foot says the pick — its rows may be out of view)
+    await pop5.locator('[data-testid=quick-menu] [role=menuitem]').filter({ hasText: /^넘기기/ }).first().hover(); await pop5.waitForTimeout(500);
+    await pop5.locator('[data-cmd$="go.roll"]:visible').first().click().catch(() => {}); /* (a cell is a bar — its 넘기기 goes up to its roll) */ await p.waitForTimeout(3500);
+    const sel1 = ((await p.getByTestId('explorer-foot').first().innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+    check(`다 넘기기 in the separate window → the main explorer's pick (${sel0} → ${sel1.slice(0, 30)})`, sel1 !== sel0 && /롤|R\d/.test(sel1), { sel0, sel1 });
     await pop5.keyboard.press('Escape'); await pop5.close({ runBeforeUnload: true }); await p.waitForTimeout(2500);
     // ⑥ blocked (window.open stubbed) → said, with [별도 창으로 열기]
     await p.evaluate(() => { window.open = () => null; });
@@ -93,5 +99,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 11 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 12 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
