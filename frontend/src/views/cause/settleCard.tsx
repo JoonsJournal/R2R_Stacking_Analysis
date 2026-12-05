@@ -66,14 +66,15 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   const nums = (
     <div className="row" style={{ gap: 18, margin: '6px 0', flexWrap: 'wrap' }} data-testid="settle-card-nums">
       <div><div className="small muted">{w('baro.card.settle.first', {}, '첫 bar 의 어긋남')}</div><b data-testid="settle-card-a" style={{ fontSize: 18 }}>{Math.abs(s.rep.A).toFixed(1)} µm</b></div>
-      <div><div className="small muted">{w('baro.card.settle.at', {}, '자리 잡음')}</div><b data-testid="settle-card-n" style={{ fontSize: 18 }}>{s.n != null ? w('baro.card.settle.nth', { n: s.n }, `${s.n} 번째 bar`) : '–'}</b></div>
+      <div><div className="small muted">{w('baro.card.settle.at', {}, '자리 잡음')}</div><b data-testid="settle-card-n" style={{ fontSize: 18 }}>{s.n != null ? w('baro.card.settle.nth', { n: s.n }, `${s.n} 번째 bar`) : '–'}</b>
+        <div className="small muted" data-testid="settle-card-n-of">{w('baro.card.settle.midOf', { k: s.found.length }, `롤 ${s.found.length}개의 가운데 값`)}</div></div>
       <div><div className="small muted">{w('baro.card.settle.ng', { n: s.n ?? '–' }, `처음 ${s.n ?? '–'} bar 의 NG 대 나머지`)}</div><b data-testid="settle-card-ng" style={{ fontSize: 18 }}>{pct(split?.first.rate)} % · {pct(split?.rest.rate)} %</b></div>
     </div>
   );
   // ── ① the film strip: bars 1 ~ 8 of the representative roll, from above, exaggerated (the largest a quarter of the side) ──
   const d0 = dev(s.rep.i).slice(0, 8), big = Math.max(1e-9, ...d0.map((v) => Math.abs(v))), B = 56, gap = 14, k = (B / 4) / big; // (검토 S7-107 §2-3)
   const plate = (v: number, j: number) => {
-    const x0 = 6 + j * (B + gap), y0 = 8, d = (Number.isFinite(v) ? v : 0) * k, grey = s.n != null && j + 1 >= s.n;
+    const x0 = 6 + j * (B + gap), y0 = 8, d = (Number.isFinite(v) ? v : 0) * k, grey = s.rep.k != null && j + 1 >= s.rep.k; // (검토 S7-108 §2: the roll's own settled bar)
     const r = mode === 'Tx' ? [x0 + d, y0, B, B] : mode === 'Ty' ? [x0, y0 - d, B, B] : mode === 'Sy' ? [x0, y0 - d / 2, B, B + d] : [x0 - d / 2, y0, B + d, B];
     const cx0 = x0 + B / 2, cy0 = y0 + B / 2, cx1 = r[0] + r[2] / 2, cy1 = r[1] + r[3] / 2, ex = mode === 'Sx' ? x0 + B + d / 2 : mode === 'Sy' ? cx0 : cx1, ey = mode === 'Sy' ? y0 - d / 2 : cy1;
     const ax = mode === 'Sx' ? x0 + B : cx0, ay = mode === 'Sy' ? y0 : cy0, col = grey ? 'rgba(154,160,166,0.9)' : OR(0.95); // (the arrow: the design's edge or centre → the actual's)
@@ -86,6 +87,7 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   };
   const film = (
     <div data-testid="settle-film"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.settle.film', { roll: rolls[s.rep.i]?.roll ?? '' }, `① 처음 bar 여덟 — 위에서 봄 (${rolls[s.rep.i]?.roll ?? ''} · 과장)`)}</div>
+      {s.rep.k != null && s.rep.k > 8 && <div className="small" data-testid="settle-film-late">{w('baro.card.settle.repLate', { n: s.rep.k }, `이 롤은 ${s.rep.k} 번째에 자리 잡음`)}</div>}
       <div className="small muted" data-testid="settle-film-scale">{w('baro.card.settle.filmScale', { big: big.toFixed(1) }, `가장 큰 어긋남 ${big.toFixed(1)} µm = 변의 ¼ · 아래 수 = bar 마다 µm`)}</div>
       <svg width={12 + 8 * (B + gap)} height={B + 44} role="img" aria-label={w('baro.card.settle.filmAria', {}, '처음 bar 여덟의 위에서 본 판')}>
         <defs><marker id="settle-arr" viewBox="0 0 6 6" refX={5} refY={3} markerWidth={5} markerHeight={5} orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={OR(0.95)} /></marker>
@@ -95,7 +97,7 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   // ── ② the starts laid over each other: bar order · each found roll's start minus its level (U-185 controls — Overlay) ──
   const over = (
     <div data-testid="settle-overlay"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.settle.over', {}, '② 롤의 처음을 맞춰 겹침 — 가로 bar 차례 · 세로 제 수준에서 어긋남(µm)')}</div>
-      <Overlay lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></div>
+      <Overlay lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} fit={s.rep.fit} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></div>
   );
   // ── ③ rolls × the first 12 bars: |deviation| in five steps of one hue · a bar after a long stop outlined ──
   const top = Math.max(1e-9, ...s.found.flatMap((x) => dev(x.i).slice(0, 12).map((v) => Math.abs(v))).filter(Number.isFinite));
@@ -134,7 +136,7 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
 
 /** ② with the charts' one set of controls (U-185): bar order across (bars 1 ~ 20 first · zoom · pan to every bar) · the values zoom
  *  (Shift + wheel over the value axis) · Home both back. A line pressed → that roll (동기화 나). */
-function Overlay({ lines, n, nth, aria, onRoll }: { lines: { d: number[]; roll: string }[]; n: number | null; nth: (k: number) => string; aria: string; onRoll?: (roll: string) => void }) {
+function Overlay({ lines, fit, n, nth, aria, onRoll }: { lines: { d: number[]; roll: string }[]; fit?: Fit; n: number | null; nth: (k: number) => string; aria: string; onRoll?: (roll: string) => void }) {
   const W2 = 420, H2 = 150, L2 = 36, T2 = 8;
   const maxN = Math.max(20, ...lines.map((l) => l.d.length));
   const [range, setRange] = useState<[number, number] | null>(null), [vz, setVz] = useState(1), [tool, setTool] = useState<Tool>('select');
@@ -166,6 +168,7 @@ function Overlay({ lines, n, nth, aria, onRoll }: { lines: { d: number[]; roll: 
           {lines.map((l, i) => <path key={i} d={path(J.map((j) => l.d[j]))} fill="none" stroke={OR(0.35)} strokeWidth={1} data-testid="settle-overlay-line" data-roll={l.roll}
             style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(l.roll) : undefined} />)}
           <path d={path(mid)} fill="none" stroke={OR(0.95)} strokeWidth={2} />
+          {fit && fit.tau > 0 && <path d={path(J.map((j) => fit.A * Math.exp(-j / fit.tau)))} fill="none" stroke="currentColor" strokeOpacity={0.55} strokeDasharray="4 3" data-testid="settle-overlay-fit" />}{/* (검토 S7-108 §2: the representative roll's fitted approach — towards 0) */}
           {lines.flatMap((l, i) => J.filter((j) => Number.isFinite(l.d[j]) && Math.abs(l.d[j]) > lim).map((j) => <text key={`${i}-${j}`} x={X(j)} y={l.d[j] > 0 ? T2 + 8 : H2 - 20} fontSize={9} textAnchor="middle" fill={OR(0.95)} data-testid="settle-overlay-beyond">{l.d[j] > 0 ? '▲' : '▼'}</text>))}
           {n != null && n >= a && n <= b && <g><line x1={X(n - 1)} x2={X(n - 1)} y1={T2} y2={H2 - 18} stroke="currentColor" strokeDasharray="4 3" strokeOpacity={0.7} />
             <text x={X(n - 1) + 4} y={T2 + 10} fontSize={11} fill="currentColor">{nth(n)}</text></g>}
