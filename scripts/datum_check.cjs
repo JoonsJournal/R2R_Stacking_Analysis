@@ -50,7 +50,7 @@ const BASE = process.argv[2];
       check(`Q1: the scatter's across from the tool row → 회전 R (${await body.getAttribute('data-sx')}) · its rank correlation said again ("${n0}" → "${n1}") · asked again: ${asked.dt - 1}`,
         (await body.getAttribute('data-sx')) === 'rotation' && n0 !== n1 && asked.dt === 1, { n0, n1 });
     }
-    { const z = await zoomCheck(p, body.getByTestId('datum-scatter-box')); check(`U-185 산점도: ${z.r0} → ${z.r1} · Home → ${z.r2}`, z.ok, z); }
+    { const z = await zoomCheck(p, body.getByTestId('datum-scatter-box')); check(`U-185 산점도: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); }
     // Q2: a bar, then Shift+click another → the move map (asked once · said in the head · its × closes it)
     const pts = body.getByTestId('datum-pt');
     await pts.nth(3).click(); await p.waitForTimeout(1200);

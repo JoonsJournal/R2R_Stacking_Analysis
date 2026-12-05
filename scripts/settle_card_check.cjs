@@ -61,7 +61,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height * 0.4); const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'; await p.keyboard.down(MOD); await p.mouse.wheel(0, 300); await p.keyboard.up(MOD); await p.waitForTimeout(400);
         const r1 = await ob.getAttribute('data-range'); await p.keyboard.press('Home'); await p.waitForTimeout(400); const r2 = await ob.getAttribute('data-range');
         check(`② U-185: zoom key + wheel ${r0} → ${r1} · Home → ${r2}`, r0 === '1-20' && r1 !== r0 && r2 === r0, { r0, r1, r2 });
-        { const z = await zoomCheck(p, body.getByTestId('cause-overlay-box')); check(`U-185 롤 위치로 겹친 선: ${z.r0} → ${z.r1} · Home → ${z.r2}`, z.ok, z); }
+        { const z = await zoomCheck(p, body.getByTestId('cause-overlay-box')); check(`U-185 롤 위치로 겹친 선: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); }
         const row = card.getByTestId('settle-heat-row').first(), roll = await row.getAttribute('data-roll');
         await row.click(); await p.waitForTimeout(1500);
         const now = ((await p.locator('[data-area=status]').first().textContent().catch(() => '')) ?? '').match(/지금: [^·|]*/)?.[0]?.trim() ?? '';

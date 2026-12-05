@@ -7,7 +7,7 @@ import { useSessionState } from '../../lib/viewState';
 import { api, type EarlyPower, type MarginGrade as MG, type WhatIfShare } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
-import { useCardZoom } from '../../lib/cardZoom';
+import { outNote, useCardZoom } from '../../lib/cardZoom';
 import { gradeColor } from '../../lib/grade';
 import { useAppNav } from '../../lib/nav';
 import { CAUSE_COLORS } from '../../lib/palette';
@@ -135,6 +135,7 @@ function Scatter({ r }: { r: MG }) {
   const x0 = z.a, x1 = z.b;
   const y0 = 0, y1 = (Math.max(...ys, ...lims) * 1.1 || 1) * z.vz;
   const X = (v: number) => P + ((v - x0) / (x1 - x0 || 1)) * (W - P - 8), Y = (v: number) => H - P + 4 - ((v - y0) / (y1 - y0)) * (H - P - 4);
+  const outs = pts.filter((p) => p.value! < x0 || p.value! > x1 || 100 - p.final_margin! > y1), note = outNote(z.zoomed, outs.length, outs.filter((p) => p.final_grade != null && p.final_grade >= 'B').length); // (검토 S7-119: NG = our Grade B or worse)
   return (
     <div className="panel" data-testid="mg-scatter">
       <span className="panel-title">{wn('baro.mg.scTitle', { m: r.metric_label }, <>{r.metric_label} ↔ 마진 소모 (100 − 최종 MARGIN)</>)}</span>
@@ -159,6 +160,7 @@ function Scatter({ r }: { r: MG }) {
         <text x={P} y={H - 4} fontSize={9} fill="var(--muted)">{fmt(x0, 2)}</text>
         <text x={W - 4} y={H - 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {unitWord(r.unit, w)}</text>
         <text x={P - 4} y={10} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(y1, 0)}</text>
+        {note && <text x={W - 10} y={12} fontSize={10} textAnchor="end" fill="var(--muted)" data-testid="zoom-out-note">{note}</text>}
       </svg></div>
       {r.line ? (
         <div className="small" data-testid="mg-cuts">

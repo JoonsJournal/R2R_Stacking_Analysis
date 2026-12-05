@@ -7,7 +7,7 @@ import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import { fmt } from '../lib/format';
-import { useCardZoom } from '../lib/cardZoom';
+import { outNote, useCardZoom } from '../lib/cardZoom';
 import type { RelRow } from './relationBody';
 import type { Analysis } from './server';
 
@@ -31,9 +31,10 @@ function Plot({ pts, title, xName, yName, line, col }: { pts: [number, number][]
   const W = 360, H = 240, L = 46, B = 30;
   const sx = span(pts.map((p) => p[0])), sy = span(pts.map((p) => p[1]));
   const z = useCardZoom({ full: sx, plotX: L, plotW: W - L - 8, valueW: L, name: 'relpoints' }); // (U-185: x across · Shift + wheel on the y axis · Home)
-  const zoomed = z.vz !== 1 || z.a !== sx[0] || z.b !== sx[1];
+  const zoomed = z.zoomed;
   const [x0, x1] = [z.a, z.b], [y0, y1] = z.zoomV(sy[0], sy[1]);
   const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - 8), Y = (v: number) => H - B - ((v - y0) / (y1 - y0)) * (H - B - 8);
+  const note = outNote(zoomed, pts.filter((p) => p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1).length);
   return (
     <div ref={z.ref} style={{ width: W }} data-testid="relation-plot-box" data-range={z.rangeAttr}>
     <svg width={W} height={H} role="img" aria-label={title} data-testid="relation-plot" data-n={pts.length}>
@@ -48,6 +49,7 @@ function Plot({ pts, title, xName, yName, line, col }: { pts: [number, number][]
         if (out && zoomed) return null; // (zoomed in: the points beyond are off the plot, not piled at its edge)
         return out ? <circle key={i} cx={cx} cy={cy} r={3} fill="none" stroke={col('text-3')} data-out="1" /> : <circle key={i} cx={cx} cy={cy} r={2.5} fill={col('accent')} fillOpacity={0.45} />; })}
       {line && line.length > 1 && <polyline data-testid="relation-bins" clipPath="url(#relpoints-clip)" points={line.map((p) => `${X(p[0])},${Y(p[1])}`).join(' ')} fill="none" stroke={col('text-1')} strokeWidth={2} />}
+      {note && <text x={W - 10} y={22} fontSize={10} textAnchor="end" fill={col('text-3')} data-testid="zoom-out-note">{note}</text>}
     </svg></div>);
 }
 

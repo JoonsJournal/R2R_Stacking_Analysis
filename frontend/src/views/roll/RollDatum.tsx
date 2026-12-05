@@ -17,7 +17,7 @@ import { LoadState } from '../../components/LoadState';
 import { L } from '../../lib/labels';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
-import { useCardZoom } from '../../lib/cardZoom';
+import { outNote, useCardZoom } from '../../lib/cardZoom';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { fitDomain } from '../../lib/valueFit';
@@ -309,11 +309,12 @@ function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | nul
   const fx = range(pts.map((p) => p[0])), fy = range(pts.map((p) => p[1]));
   const z = useCardZoom({ full: fx, plotX: P, plotW: S - 2 * P, valueW: P, name: 'datumscatter' }); // (U-185: the Datum part across · Shift + wheel on the left · Home)
   if (!pts.length) return <div className="small muted" data-testid="datum-scatter">{wd('baro.dt.noPts', {}, '값이 없습니다 (마진은 DB 데이터셋만)')}</div>;
-  const zoomed = z.vz !== 1 || z.a !== fx[0] || z.b !== fx[1];
+  const zoomed = z.zoomed;
   const [x0, x1] = [z.a, z.b], [y0, y1] = z.zoomV(fy[0], fy[1]);
   const cl = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
   const sx = (v: number) => P + ((cl(v, x0, x1) - x0) / (x1 - x0 || 1)) * (S - 2 * P), sy = (v: number) => S - P - ((cl(v, y0, y1) - y0) / (y1 - y0 || 1)) * (S - 2 * P);
   const beyond = (a: number, b: number) => a < x0 || a > x1 || b < y0 || b > y1;
+  const note = outNote(zoomed, pts.filter(([a, b]) => beyond(a, b)).length);
   return (
     <div ref={z.ref} style={{ width: S }} data-testid="datum-scatter-box" data-range={z.rangeAttr}>
     <svg width={S} height={S} data-testid="datum-scatter" data-n={pts.length} role="img" aria-label={wd('baro.dt.scAria', {}, 'Datum 성분과 지수')}>
@@ -323,6 +324,7 @@ function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | nul
         <title>{`bar ${i + 1}: ${fmt(a, 2)}, ${fmt(b, 2)}${beyond(a, b) ? wd('baro.dt.beyond', {}, ' (축 밖 — 가장자리에 표시)') : ''}`}</title></circle>)}
       <text x={P} y={S - 6} fontSize={8} fill="#8A93A0">{fmt(x0, 2)}</text><text x={S - P} y={S - 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(x1, 2)}</text>
       <text x={P - 2} y={S - P} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y0, 1)}</text><text x={P - 2} y={P + 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y1, 1)}</text>
+      {note && <text x={S - P - 2} y={P + 10} fontSize={9} textAnchor="end" fill="#8A93A0" data-testid="zoom-out-note">{note}</text>}
     </svg></div>
   );
 }
