@@ -71,6 +71,20 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       row.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })); row.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }, id);
     await p.waitForTimeout(2500);
     check(`⑦ the head (draggable ${drag4}) dropped on the main tab row → back (${(await tabs()).includes(id)})`, drag4 === 'true' && (await tabs()).includes(id), {});
+    // (동기화 나 · 오른쪽 클릭: the roll matrix in a separate window · 층 상세 in the main — a cell pressed there → the main's 층 상세 follows)
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rollmatrix"]').first().click(); await p.getByTestId('mx-head').first().waitFor({ timeout: 180000 });
+    const mxId = (await tabs()).find((x) => x !== id);
+    const [pop5] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), dragOut(mxId)]);
+    await pop5.waitForLoadState('networkidle'); await pop5.getByTestId('mx-head').first().waitFor({ timeout: 180000 }); await pop5.waitForTimeout(1500);
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barlayer"]').first().click(); await p.waitForTimeout(4000);
+    const uid = () => p.getByTestId('barlayer-body').first().getAttribute('data-uid').catch(() => null), u0 = await uid();
+    const m = await pop5.evaluate(() => { const c = [...document.querySelectorAll('[data-testid=matrix-body] canvas')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 300).sort((a, z) => z.width * z.height - a.width * a.height)[0]; return c ? { x: c.x, y: c.y, w: c.width } : null; });
+    await pop5.mouse.click(m.x + m.w * 0.6, m.y + 10); await p.waitForTimeout(3500); const u1 = await uid();
+    check(`나 a cell pressed in the separate window → the main's 층 상세 ${u0} → ${u1}`, !!u1 && u1 !== u0, { u0, u1 });
+    await pop5.mouse.click(m.x + m.w * 0.4, m.y + 10, { button: 'right' }); await pop5.waitForTimeout(800);
+    const qm = await pop5.locator('[data-testid=quick-menu] [data-cmd]').count();
+    check(`the right click in the separate window → its quick menu (${qm} lines)`, qm > 0, { qm });
+    await pop5.keyboard.press('Escape'); await pop5.close({ runBeforeUnload: true }); await p.waitForTimeout(2500);
     // ⑥ blocked (window.open stubbed) → said, with [별도 창으로 열기]
     await p.evaluate(() => { window.open = () => null; });
     await dragOut(id); await p.waitForTimeout(3500);
@@ -79,5 +93,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 9 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 11 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
