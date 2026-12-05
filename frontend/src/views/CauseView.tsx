@@ -16,6 +16,7 @@ import { SankeyTab } from './cause/SankeyTab';
 import { CamBand, mixedSign } from './cause/camBand';
 import { CamFlipCard, CamGrid, CamShakeCard } from './cause/camCards';
 import { SettleCard } from './cause/settleCard';
+import { RadiusCard } from './cause/radiusCard';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { Lko } from '../lib/labels';
@@ -461,7 +462,10 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
   }
   if (tab === 'position') {
     const g = fam('settle') ?? fam('radius'), st = fam('settle');
-    const card = st ? <SettleCard eq={d.equip_id} f={st} rolls={d.rolls} onRoll={toLead} /> : null; // (걸음 0 S7 자리 잡기 §2: the card first — the rest below as it was)
+    // (걸음 0 S7 자리 잡기 §2 · 변하는 모양 §A-2: the cards first — the larger change above · the rest below as it was)
+    const rd = fam('radius'), sz = (x: { per_roll: (number | null)[] } | undefined) => Math.max(0, ...(x?.per_roll ?? []).map((v) => Math.abs(v ?? 0)));
+    const cs = [st ? { k: 's', n: sz(st), el: <SettleCard key="s" eq={d.equip_id} f={st} rolls={d.rolls} onRoll={toLead} /> } : null, rd ? { k: 'r', n: sz(rd), el: <RadiusCard key="r" eq={d.equip_id} f={rd} rolls={d.rolls} onRoll={toLead} /> } : null].filter((x): x is { k: string; n: number; el: JSX.Element } => !!x);
+    const card = cs.length ? <>{cs.sort((a, b) => b.n - a.n).map((x) => x.el)}</> : null;
     if (!g?.curves?.length) return <div className="small muted">{head('가르는 것: 롤 바깥쪽(처음)과 심 쪽(끝) — 롤 위치(풀린 비율)로 겹침')}롤 위치에 따라 변하는 것을 찾지 못함</div>;
     return (<div data-testid="cause-position">{card}{head(`가르는 것: 롤 위치에 따른 모양이 롤마다 같은가 · 반지름(1/r)을 따르는가 — ${Lko(`rtmode_${g.mode ?? 'Sx'}`)} 의 시작값, 가로 = 풀린 비율 0 % (바깥) ~ 100 % (심)`)}
       <Overlay curves={g.curves} />

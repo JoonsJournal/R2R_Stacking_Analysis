@@ -25,5 +25,14 @@ export function mountV07(el: HTMLElement): void {
     void loadFieldTerms().finally(() => createRoot(el).render(<StrictMode><GlyphSheet /></StrictMode>));
     return;
   }
+  // (걸음 0 S7 변하는 모양: the card from the tension scene X7 (no field data has it often) — `?cardsheet=radius[&theme=light]`, no frame)
+  if (q?.get('cardsheet') === 'radius') {
+    const th = q.get('theme') === 'light' ? 'light' : 'dark'; applyTheme(th);
+    document.body.style.background = color('surface-0', th); document.body.style.color = color('text-1', th);
+    void Promise.all([loadFieldTerms(), import('../../views/cause/radiusCard'), import('../../views/cause/fixtures/radius_x7.json')]).then(([, m, fx]) => {
+      const d = (fx as { default: { equip_id: string; rolls: { roll: string; t0: string | null }[]; family: unknown } }).default;
+      createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.RadiusCard eq={d.equip_id} f={d.family as never} rolls={d.rolls as never} /></div></StrictMode>); });
+    return;
+  }
   void loadFieldTerms().finally(() => { const def = baroApp(); createRoot(el).render(<StrictMode><FrameApp def={def} /></StrictMode>); });
 }
