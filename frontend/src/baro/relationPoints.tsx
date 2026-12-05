@@ -7,6 +7,7 @@ import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import { fmt } from '../lib/format';
+import { useCardZoom } from '../lib/cardZoom';
 import type { RelRow } from './relationBody';
 import type { Analysis } from './server';
 
@@ -28,10 +29,15 @@ export function span(vs: number[]): [number, number] {
 
 function Plot({ pts, title, xName, yName, line, col }: { pts: [number, number][]; title: string; xName: string; yName: string; line?: [number, number][]; col: (n: string) => string }) {
   const W = 360, H = 240, L = 46, B = 30;
-  const [x0, x1] = span(pts.map((p) => p[0])), [y0, y1] = span(pts.map((p) => p[1]));
+  const sx = span(pts.map((p) => p[0])), sy = span(pts.map((p) => p[1]));
+  const z = useCardZoom({ full: sx, plotX: L, plotW: W - L - 8, valueW: L, name: 'relpoints' }); // (U-185: x across · Shift + wheel on the y axis · Home)
+  const zoomed = z.vz !== 1 || z.a !== sx[0] || z.b !== sx[1];
+  const [x0, x1] = [z.a, z.b], [y0, y1] = z.zoomV(sy[0], sy[1]);
   const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - 8), Y = (v: number) => H - B - ((v - y0) / (y1 - y0)) * (H - B - 8);
   return (
+    <div ref={z.ref} style={{ width: W }} data-testid="relation-plot-box" data-range={z.rangeAttr}>
     <svg width={W} height={H} role="img" aria-label={title} data-testid="relation-plot" data-n={pts.length}>
+      <defs><clipPath id="relpoints-clip"><rect x={L} y={8} width={W - L - 8} height={H - B - 8} /></clipPath></defs>
       <text x={L} y={10} fontSize={11} fill={col('text-2')}>{title} · 점 {pts.length}{(() => { const o = pts.filter((p) => p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1).length; return o ? ` · 바깥 ${o} 점은 가장자리(빈 원)` : ''; })()}</text>
       <line x1={L} x2={W - 8} y1={H - B} y2={H - B} stroke={col('stroke-3')} /><line x1={L} x2={L} y1={8} y2={H - B} stroke={col('stroke-3')} />
       {[x0, (x0 + x1) / 2, x1].map((v, i) => <text key={`x${i}`} x={X(v)} y={H - B + 14} fontSize={10} textAnchor="middle" fill={col('text-3')}>{fmt(v, 2)}</text>)}
@@ -39,9 +45,10 @@ function Plot({ pts, title, xName, yName, line, col }: { pts: [number, number][]
       <text x={(L + W) / 2} y={H - 2} fontSize={10} textAnchor="middle" fill={col('text-2')}>{xName}</text>
       <text x={10} y={(H - B) / 2} fontSize={10} textAnchor="middle" fill={col('text-2')} transform={`rotate(-90 10 ${(H - B) / 2})`}>{yName}</text>
       {pts.map((p, i) => { const out = p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1, cx = X(Math.min(x1, Math.max(x0, p[0]))), cy = Y(Math.min(y1, Math.max(y0, p[1])));
+        if (out && zoomed) return null; // (zoomed in: the points beyond are off the plot, not piled at its edge)
         return out ? <circle key={i} cx={cx} cy={cy} r={3} fill="none" stroke={col('text-3')} data-out="1" /> : <circle key={i} cx={cx} cy={cy} r={2.5} fill={col('accent')} fillOpacity={0.45} />; })}
-      {line && line.length > 1 && <polyline data-testid="relation-bins" points={line.map((p) => `${X(p[0])},${Y(p[1])}`).join(' ')} fill="none" stroke={col('text-1')} strokeWidth={2} />}
-    </svg>);
+      {line && line.length > 1 && <polyline data-testid="relation-bins" clipPath="url(#relpoints-clip)" points={line.map((p) => `${X(p[0])},${Y(p[1])}`).join(' ')} fill="none" stroke={col('text-1')} strokeWidth={2} />}
+    </svg></div>);
 }
 
 export function RelationPoints({ win, root, target, eqs, y, x, xName, yName, onClose }: { win: string; root: string; target: string; eqs: string[]; y: string; x: string; xName: string; yName: string; onClose: () => void }) {

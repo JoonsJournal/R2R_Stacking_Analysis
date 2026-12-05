@@ -20,6 +20,7 @@ import { RadiusCard } from './cause/radiusCard';
 import { SwayCard } from './cause/swayCard';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
+import { useCardZoom } from '../lib/cardZoom';
 import { Lko } from '../lib/labels';
 import { countUse } from '../lib/interaction';
 import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link';
@@ -624,19 +625,23 @@ function EquipRecordTable({ eq, onSaved }: { eq: string; onSaved: () => void }) 
     </div>);
 }
 
-function Overlay({ curves }: { curves: number[][] }) {
+function Overlay({ curves }: { curves: number[][] }) { // (U-185: the charts' one set of controls — % across · values · Home)
   const W = 520, H = 160, P = 24;
+  const z = useCardZoom({ full: [0, 100], plotX: P, plotW: W - 2 * P, valueW: P + 16, name: 'causepos', minSpan: 5 });
   const all = curves.flat().filter(Number.isFinite);
   if (!all.length) return null;
-  const lo = Math.min(...all), hi = Math.max(...all);
+  const [lo, hi] = z.zoomV(Math.min(...all), Math.max(...all));
+  const x = (pc: number) => P + ((pc - z.a) / Math.max(1e-9, z.b - z.a)) * (W - 2 * P);
   const y = (v: number) => H - P - ((v - lo) / (hi - lo || 1)) * (H - 2 * P);
   return (
+    <div ref={z.ref} style={{ width: W }} data-testid="cause-overlay-box" data-range={z.rangeAttr}>
     <svg width={W} height={H} role="img" aria-label="롤 위치로 겹친 선" data-testid="cause-overlay">
+      <defs><clipPath id="cause-ov-clip"><rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} /></clipPath></defs>
       <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--border)" />
-      {curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${P + (j + 0.5) / c.length * (W - 2 * P)},${y(v)}`).join(' ')} />)}
-      <text x={P} y={H - 6} fontSize={9} fill="#8A93A0">0 % (바깥)</text><text x={W - P} y={H - 6} fontSize={9} fill="#8A93A0" textAnchor="end">100 % (심)</text>
+      <g clipPath="url(#cause-ov-clip)">{curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${x(((j + 0.5) / c.length) * 100)},${y(v)}`).join(' ')} />)}</g>
+      <text x={P} y={H - 6} fontSize={9} fill="#8A93A0">{Math.round(z.a)} %{z.a < 0.5 ? ' (바깥)' : ''}</text><text x={W - P} y={H - 6} fontSize={9} fill="#8A93A0" textAnchor="end">{Math.round(z.b)} %{z.b > 99.5 ? ' (심)' : ''}</text>
       <text x={4} y={P + 4} fontSize={9} fill="#8A93A0">{fmt(hi, 1)}</text><text x={4} y={H - P} fontSize={9} fill="#8A93A0">{fmt(lo, 1)}</text>
-    </svg>);
+    </svg></div>);
 }
 
 

@@ -4,6 +4,7 @@
 // explorer's pick stays (동기화 나) · page errors 0 · pictures (dark · 1920 and 1366 — shot_guard).
 // Big copy: EQ=EQ017 MODEL=CM31. Usage: [EQ=… MODEL=…] node scripts/settle_card_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
+const { zoomCheck } = require('./lib/zoomCheck.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3], EQ = process.env.EQ || 'EQ017', MODEL = process.env.MODEL || 'CM31';
 const res = [], errors = [];
@@ -60,6 +61,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height * 0.4); const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'; await p.keyboard.down(MOD); await p.mouse.wheel(0, 300); await p.keyboard.up(MOD); await p.waitForTimeout(400);
         const r1 = await ob.getAttribute('data-range'); await p.keyboard.press('Home'); await p.waitForTimeout(400); const r2 = await ob.getAttribute('data-range');
         check(`② U-185: zoom key + wheel ${r0} → ${r1} · Home → ${r2}`, r0 === '1-20' && r1 !== r0 && r2 === r0, { r0, r1, r2 });
+        { const z = await zoomCheck(p, body.getByTestId('cause-overlay-box')); check(`U-185 롤 위치로 겹친 선: ${z.r0} → ${z.r1} · Home → ${z.r2}`, z.ok, z); }
         const row = card.getByTestId('settle-heat-row').first(), roll = await row.getAttribute('data-roll');
         await row.click(); await p.waitForTimeout(1500);
         const now = ((await p.locator('[data-area=status]').first().textContent().catch(() => '')) ?? '').match(/지금: [^·|]*/)?.[0]?.trim() ?? '';
@@ -74,5 +76,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 8 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

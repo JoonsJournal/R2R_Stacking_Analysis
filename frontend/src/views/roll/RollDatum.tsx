@@ -17,6 +17,7 @@ import { LoadState } from '../../components/LoadState';
 import { L } from '../../lib/labels';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
+import { useCardZoom } from '../../lib/cardZoom';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { fitDomain } from '../../lib/valueFit';
@@ -297,26 +298,32 @@ function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | nul
   const wd = useWinWords();
   const S = 220, P = 24;
   const pts = x.map((a, i) => (a != null && y[i] != null ? [a, y[i] as number, i] : null)).filter((p): p is number[] => !!p);
-  if (!pts.length) return <div className="small muted" data-testid="datum-scatter">{wd('baro.dt.noPts', {}, '값이 없습니다 (마진은 DB 데이터셋만)')}</div>;
   // fix 15: each axis fitted to its values (5–95 %, widened by a quarter); the ones beyond sit on the edge, hollow
   const range = (v: number[]): [number, number] => {
+    if (!v.length) return [0, 1];
     const s = [...v].sort((a, b) => a - b), q = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
     const a = q(0.05), b = q(0.95), pad = (b - a) * 0.25 || Math.abs(a) * 0.1 || 1;
-    return [Math.max(s[0], a - pad), Math.min(s[s.length - 1], b + pad)];
+    const lo = Math.max(s[0], a - pad), hi = Math.min(s[s.length - 1], b + pad);
+    return hi > lo ? [lo, hi] : [lo - 1, lo + 1];
   };
-  const [x0, x1] = range(pts.map((p) => p[0])), [y0, y1] = range(pts.map((p) => p[1]));
+  const fx = range(pts.map((p) => p[0])), fy = range(pts.map((p) => p[1]));
+  const z = useCardZoom({ full: fx, plotX: P, plotW: S - 2 * P, valueW: P, name: 'datumscatter' }); // (U-185: the Datum part across · Shift + wheel on the left · Home)
+  if (!pts.length) return <div className="small muted" data-testid="datum-scatter">{wd('baro.dt.noPts', {}, '값이 없습니다 (마진은 DB 데이터셋만)')}</div>;
+  const zoomed = z.vz !== 1 || z.a !== fx[0] || z.b !== fx[1];
+  const [x0, x1] = [z.a, z.b], [y0, y1] = z.zoomV(fy[0], fy[1]);
   const cl = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
   const sx = (v: number) => P + ((cl(v, x0, x1) - x0) / (x1 - x0 || 1)) * (S - 2 * P), sy = (v: number) => S - P - ((cl(v, y0, y1) - y0) / (y1 - y0 || 1)) * (S - 2 * P);
   const beyond = (a: number, b: number) => a < x0 || a > x1 || b < y0 || b > y1;
   return (
+    <div ref={z.ref} style={{ width: S }} data-testid="datum-scatter-box" data-range={z.rangeAttr}>
     <svg width={S} height={S} data-testid="datum-scatter" data-n={pts.length} role="img" aria-label={wd('baro.dt.scAria', {}, 'Datum 성분과 지수')}>
       <rect x={P} y={P} width={S - 2 * P} height={S - 2 * P} fill="none" stroke="var(--border)" />
-      {pts.map(([a, b, i]) => <circle key={i} cx={sx(a)} cy={sy(b)} r={i === sel ? 4.5 : 3} fill={i === sel ? '#1F5FBF' : beyond(a, b) ? '#fff' : '#5B6470'} stroke={beyond(a, b) ? '#5B6470' : undefined}
+      {pts.filter(([a, b]) => !(zoomed && beyond(a, b))).map(([a, b, i]) => <circle key={i} cx={sx(a)} cy={sy(b)} r={i === sel ? 4.5 : 3} fill={i === sel ? '#1F5FBF' : beyond(a, b) ? '#fff' : '#5B6470'} stroke={beyond(a, b) ? '#5B6470' : undefined}
         data-testid="datum-scatter-pt" data-beyond={beyond(a, b) ? 1 : undefined} style={{ cursor: 'pointer' }} onClick={(e) => onPick(i, e.shiftKey)}>
         <title>{`bar ${i + 1}: ${fmt(a, 2)}, ${fmt(b, 2)}${beyond(a, b) ? wd('baro.dt.beyond', {}, ' (축 밖 — 가장자리에 표시)') : ''}`}</title></circle>)}
       <text x={P} y={S - 6} fontSize={8} fill="#8A93A0">{fmt(x0, 2)}</text><text x={S - P} y={S - 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(x1, 2)}</text>
       <text x={P - 2} y={S - P} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y0, 1)}</text><text x={P - 2} y={P + 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y1, 1)}</text>
-    </svg>
+    </svg></div>
   );
 }
 
