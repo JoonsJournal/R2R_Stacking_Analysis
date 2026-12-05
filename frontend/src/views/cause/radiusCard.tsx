@@ -5,7 +5,10 @@
 // against the core (µm · one axis) over the stacked layers · ③ the shape's path (Sx · Sy, square) from the outside (○) to the core (▶) ·
 // the value bars (outside · middle · core third NG). Vertical 0 = the core (검토 S7-108 · D's 0 is the cameras' centres). Numbers =
 // the answer's (sx · sy · dxy · k · way · cum · ng_third). Old-frame file: words by useWinWords.
+import { useRef, useState } from 'react';
 import { useWinWords } from '../../lib/winStore';
+import { useChartNav } from '../../lib/useChartNav';
+import type { Tool } from '../../lib/interaction';
 import { GlyphPlain } from '../../components/GlyphPlain';
 import { saveCardPng } from '../../lib/cardPng';
 import { saveCardPdf } from '../../lib/cardPdf';
@@ -40,6 +43,41 @@ export function radiusRolls(f: Radius) {
   const mid = median(found.map((r) => Math.abs(r.d.dx) + Math.abs(r.d.dy)));
   const rep = found.reduce((b, r) => (Math.abs(Math.abs(r.d.dx) + Math.abs(r.d.dy) - mid) < Math.abs(Math.abs(b.d.dx) + Math.abs(b.d.dy) - mid) ? r : b), found[0]);
   return { found, rep, dx: median(found.map((r) => r.d.dx)), dy: median(found.map((r) => r.d.dy)), byCum: !!f.cum?.[found[0].i] && f.cum[found[0].i].length === f.sx![found[0].i].length + 1 };
+}
+
+/** ② with the charts' one set of controls (U-185): the stacked layers across (zoom · pan · Home) · the values zoom (Shift + wheel over
+ *  the value axis). A roll's pair pressed → that roll (동기화 나). */
+function Scissors({ found, rolls, onRoll, aria, axis }: { found: NonNullable<ReturnType<typeof radiusRolls>>['found']; rolls: CauseRoll[]; onRoll?: (roll: string) => void; aria: string; axis: string }) {
+  const W2 = 440, H2 = 160, L2 = 40, T2 = 8, xMax = Math.max(1, ...found.map((r) => r.at[r.at.length - 1] ?? 1));
+  const [range, setRange] = useState<[number, number] | null>(null), [vz, setVz] = useState(1), [tool, setTool] = useState<Tool>('select');
+  const box = useRef<HTMLDivElement | null>(null);
+  const [a, b] = range ?? [0, xMax];
+  const unitAt = (cx: number) => { const r = box.current?.getBoundingClientRect(); return r ? a + ((cx - r.left - L2) / (W2 - L2 - 8)) * (b - a) : a; };
+  const { ref } = useChartNav({ axis: 'x', full: [0, xMax], range: [a, b], minSpan: Math.max(2, xMax / 50), name: 'radius', tool, setTool, unitAt: (cx) => unitAt(cx),
+    setRange: (r) => setRange(r ? [Math.max(0, r[0]), Math.min(xMax, r[1])] : null), onHomeAll: () => { setRange(null); setVz(1); },
+    valueZone: (_t, cx) => { const r = box.current?.getBoundingClientRect(); return !!r && cx - r.left < L2; }, onValueZoom: (f) => setVz((v) => Math.max(0.05, Math.min(20, v * f))) });
+  const vis = found.flatMap((r) => r.at.flatMap((x, j) => (x >= a && x <= b ? [Math.abs(r.x[j]), Math.abs(r.y[j])] : []))).filter(Number.isFinite);
+  const lim = Math.max(1e-9, vis.length ? quant(vis, 0.95) : 1) * vz; // (the 95 % of the shown values)
+  const X2 = (x: number) => L2 + ((x - a) / Math.max(1e-9, b - a)) * (W2 - L2 - 8), Y2 = (v: number) => T2 + (1 - (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * (H2 - T2 - 18);
+  const path = (at: number[], v: number[]) => v.map((y, j) => (Number.isFinite(y) ? `${j ? 'L' : 'M'}${X2(at[j]).toFixed(1)},${Y2(y).toFixed(1)}` : '')).join('');
+  const BINS = 50, midOf = (key: 'x' | 'y') => Array.from({ length: BINS }, (_, k) => { const a0 = (k / BINS) * xMax, a1 = ((k + 1) / BINS) * xMax; const v = found.flatMap((r) => r.at.map((x, j) => (x >= a0 && x < a1 ? r[key][j] : NaN))); return { a: (a0 + a1) / 2, v: median(v) }; }).filter((q) => Number.isFinite(q.v));
+  const mline = (m: { a: number; v: number }[]) => m.map((q, j) => `${j ? 'L' : 'M'}${X2(q.a).toFixed(1)},${Y2(q.v).toFixed(1)}`).join('');
+  return (
+    <div ref={(el) => { box.current = el; ref(el); }} data-testid="radius-sc-box" data-range={`${Math.round(a)}-${Math.round(b)}`} style={{ width: W2 }}>
+      <svg width={W2} height={H2} role="img" aria-label={aria}>
+        <defs><clipPath id="radius-sc-clip"><rect x={L2} y={0} width={W2 - L2 - 8} height={H2} /></clipPath></defs>
+        <line x1={L2} x2={W2 - 8} y1={Y2(0)} y2={Y2(0)} stroke="currentColor" strokeOpacity={0.4} />
+        <g clipPath="url(#radius-sc-clip)">
+          {found.map((r) => <g key={r.i} data-testid="radius-sc-roll" data-roll={rolls[r.i]?.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(rolls[r.i]?.roll ?? '') : undefined}>
+            <path d={path(r.at, r.x)} fill="none" stroke={OR(0.3)} /><path d={path(r.at, r.y)} fill="none" stroke={BL(0.3)} /></g>)}
+          <path d={mline(midOf('x'))} fill="none" stroke={OR(0.95)} strokeWidth={2.2} /><path d={mline(midOf('y'))} fill="none" stroke={BL(0.95)} strokeWidth={2.2} />
+        </g>
+        {ticksOf(-lim, lim).map((v) => <text key={`y${v}`} x={L2 - 4} y={Y2(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">{v}</text>)}
+        {ticksOf(a, b, 5).map((v) => <text key={`x${v}`} x={X2(v)} y={H2 - 4} fontSize={10} textAnchor="middle" fill="currentColor">{v}</text>)}
+        <text x={W2 - 8} y={H2 - 16} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.75}>{axis}</text>
+      </svg>
+    </div>
+  );
 }
 
 export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily; rolls: CauseRoll[]; onRoll?: (roll: string) => void }) {
@@ -85,25 +123,12 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
       <div className="small muted">{w('baro.card.settle.filmScale', { big: big.toFixed(1) }, `가장 큰 어긋남 ${big.toFixed(1)} µm = 변의 ¼ · 아래 수 = bar 마다 µm`)}</div>
       <svg width={28 + 6 * (B + gap)} height={B * 1.5 + 44} role="img" aria-label={w('baro.card.radius.filmAria', {}, '롤을 따라 여섯 자리의 판')}>{scenes.map(plate)}</svg></div>
   );
-  // ── ② the scissors: Sx · Sy against the core over the stacked layers (one axis) ──
-  const W2 = 440, H2 = 160, L2 = 40, T2 = 8, xMax = Math.max(1, ...s.found.map((r) => r.at[r.at.length - 1] ?? 1));
-  const all2 = s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), lim = Math.max(1e-9, quant(all2, 0.95));
-  const X2 = (a: number) => L2 + (a / xMax) * (W2 - L2 - 8), Y2 = (v: number) => T2 + (1 - (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * (H2 - T2 - 18);
-  const path = (at: number[], v: number[]) => v.map((y, j) => (Number.isFinite(y) ? `${j ? 'L' : 'M'}${X2(at[j]).toFixed(1)},${Y2(y).toFixed(1)}` : '')).join('');
-  const BINS = 50, midOf = (key: 'x' | 'y') => Array.from({ length: BINS }, (_, b) => { const a0 = (b / BINS) * xMax, a1 = ((b + 1) / BINS) * xMax; const v = s.found.flatMap((r) => r.at.map((a, j) => (a >= a0 && a < a1 ? r[key][j] : NaN))); return { a: (a0 + a1) / 2, v: median(v) }; }).filter((q) => Number.isFinite(q.v));
-  const mline = (m: { a: number; v: number }[]) => m.map((q, j) => `${j ? 'L' : 'M'}${X2(q.a).toFixed(1)},${Y2(q.v).toFixed(1)}`).join('');
+  // ── ② the scissors: Sx · Sy against the core over the stacked layers (one axis) · U-185 (Scissors) ──
   const scissors = (
     <div data-testid="radius-scissors"><div className="small" style={{ fontWeight: 600 }}>{s.byCum ? w('baro.card.radius.sc', {}, '② 가로 누적 적층수 · 세로 심에 대한 µm — X 주황 ● · Y 파랑 ■') : w('baro.card.radius.scBar', {}, '② 가로 bar 차례 · 세로 심에 대한 µm — X 주황 ● · Y 파랑 ■')}</div>
-      <svg width={W2} height={H2} role="img" aria-label={w('baro.card.radius.scAria', {}, 'X · Y 가 롤을 따라 심으로 모임')}>
-        <line x1={L2} x2={W2 - 8} y1={Y2(0)} y2={Y2(0)} stroke="currentColor" strokeOpacity={0.4} />
-        {s.found.map((r) => <g key={r.i} data-testid="radius-sc-roll" data-roll={rolls[r.i]?.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(rolls[r.i]?.roll ?? '') : undefined}>
-          <path d={path(r.at, r.x)} fill="none" stroke={OR(0.3)} /><path d={path(r.at, r.y)} fill="none" stroke={BL(0.3)} /></g>)}
-        <path d={mline(midOf('x'))} fill="none" stroke={OR(0.95)} strokeWidth={2.2} /><path d={mline(midOf('y'))} fill="none" stroke={BL(0.95)} strokeWidth={2.2} />
-        {ticksOf(-lim, lim).map((v) => <text key={`y${v}`} x={L2 - 4} y={Y2(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">{v}</text>)}
-        {ticksOf(0, xMax, 5).map((v) => <text key={`x${v}`} x={X2(v)} y={H2 - 4} fontSize={10} textAnchor="middle" fill="currentColor">{v}</text>)}
-        <text x={W2 - 8} y={H2 - 16} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.75}>{s.byCum ? w('baro.card.radius.layers', {}, '층 · 심 →') : w('baro.card.radius.bars', {}, 'bar · 심 →')}</text>
-      </svg></div>
+      <Scissors found={s.found} rolls={rolls} onRoll={onRoll} aria={w('baro.card.radius.scAria', {}, 'X · Y 가 롤을 따라 심으로 모임')} axis={s.byCum ? w('baro.card.radius.layers', {}, '층 · 심 →') : w('baro.card.radius.bars', {}, 'bar · 심 →')} /></div>
   );
+  const H2 = 160; // (③ is as tall as ②)
   // ── ③ the shape's path: Sx · Sy against the core (square) — ○ outside → ▶ core · reversed rolls bold orange ──
   const S3 = H2, M3 = 26, lim3 = Math.max(1e-9, quant(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), 0.95));
   const P3 = (x: number, y: number) => [M3 + ((Math.max(-lim3, Math.min(lim3, x)) + lim3) / (2 * lim3)) * (S3 - 2 * M3), M3 + (1 - (Math.max(-lim3, Math.min(lim3, y)) + lim3) / (2 * lim3)) * (S3 - 2 * M3)];
