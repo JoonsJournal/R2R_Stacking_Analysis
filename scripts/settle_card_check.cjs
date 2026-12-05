@@ -40,6 +40,15 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         const plates = await card.getByTestId('settle-film-plate').count(), lines = await card.getByTestId('settle-overlay-line').count(), rowsN = await card.getByTestId('settle-heat-row').count();
         check(`① plates ${plates} (≤ 8) · ② lines ${lines} · ③ rows ${rowsN} = found rolls ${found.length}`, plates >= 1 && plates <= 8 && lines === found.length && rowsN === found.length, { plates, lines, rowsN, found: found.length });
         if (OUT) await shot(card, { path: `${OUT}/S7_settle_card_d1920.png` });
+        // (U-191 카드 PNG: the card's [그림으로] and the ribbon's — a PNG about twice the card's size)
+        const cb = await card.boundingBox(), png = async (go) => { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), go()]); const f = await dl.path(); const buf = require('fs').readFileSync(f);
+          return { name: dl.suggestedFilename(), png: buf.slice(1, 4).toString() === 'PNG', w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), buf }; };
+        const p1 = await png(() => card.getByTestId('settle-card-png').click());
+        await p.click('.core-ribbon-tabs [data-tab="tab.cause"]').catch(() => {}); await p.waitForTimeout(200); // (원인 분석 › 보고 › 그림으로)
+        const p2 = await png(() => p.locator('.core-ribbon [data-cmd="baro.export.img"]').first().click()).catch((e) => ({ name: String(e).slice(0, 60) }));
+        if (OUT && p1.buf) require('fs').writeFileSync(`${OUT}/S7_settle_card_export.png`, p1.buf);
+        check(`카드 PNG: 카드 버튼 '${p1.name}' ${p1.w}×${p1.h} · 리본 그림으로 '${p2.name}' (카드 ${Math.round(cb.width)}×${Math.round(cb.height)})`,
+          p1.png && Math.abs(p1.w - 2 * cb.width) <= 4 && Math.abs(p1.h - 2 * cb.height) <= 4 && /^자리잡기_EQ017/.test(p1.name) && p2.png && /^자리잡기_/.test(p2.name), { p1: { ...p1, buf: undefined }, p2: { ...p2, buf: undefined } });
         // (U-185: the zoom key + wheel zooms the bar order (out — every bar) · Home both back)
         const ob = card.getByTestId('settle-overlay-box'), r0 = await ob.getAttribute('data-range'), bb = await ob.boundingBox();
         await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height * 0.4); const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'; await p.keyboard.down(MOD); await p.mouse.wheel(0, 300); await p.keyboard.up(MOD); await p.waitForTimeout(400);
@@ -59,5 +68,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
