@@ -1,3 +1,8 @@
+**12/6 01:04 — 밤 돌림 끝(20:36 ~ 00:42 · rc5 `87b7c73d` · 혼자)**
+- e2e **884 지남**(8 건너뜀) · 스크립트 지남 171 · 짐 12 · 건너뜀 15(까닭과 함께) · **sync_sweep 어긋남 0 / 18** · 갈래 3(x16) cam_card 5 / 5 · fp_guide 3 / 3 · lang_card 3 / 3 · cam_grid 1 / 1. 메모리 남음 끝에 6.7 GB · 스왑 5.7 GB · 갈래 2 의 원인 쪽 검사에서 99 ~ 383 MB 까지 내려감(30 초 쉼이 들어감).
+- 짐 12 가름: **앞 밤에도 짐(오늘 것 아님) 8** — split_open · causeflow · causeflow_detail · eqmap_verdict · l1_progress · ops(시간 넘김) · sankey_a · scenario_walk(0 / 0) / **새 넷**: `glyph_sheet` — 기대(모드 8 → 10, 어제 Ax · By 더함) · `warm` — 시간(현상 지도 첫 답 482 ms > 300 · 남은 메모리 861 MB 때) · `lead_level` — 설비 요약의 머리가 bar 를 고른 처음부터 빔(X1(G) 의 막힘 + 빈 상태로 보임 — 확인) · `menu_level` 1 / 14 — 롤에서 넘기기 '설비 요약 — 이 롤의 설비' 가 창을 안 엶(진짜일 수 있음 — 확인).
+- 지금: lead_level · menu_level 를 봄(서버 하나) → 기대 / 코드 고침 → 아침 묶음 시험(변하는 모양 백엔드 + 이것).
+
 **12/5 22:27 — S7-114 읽음(cum 의 답) · roll_cum 짬(시험 전) · 밤 돌림 도는 중(111 개 · 짐 7)**
 - 답: cum = 롤 매트릭스의 '누적 적층 수'(`matrix.py` col_mode cum — 더미 먼저 · NG 는 설정대로). `fbb66929`(camwt wip/radius): 그 셈을 `matrix.roll_cum(h, cfg)` 하나로 떼고 롤 매트릭스의 cum 가로가 그것을 읽음 · 변하는 모양 카드의 cum(main.py `_radius_cum` — 롤마다 쓰는 bar 의 첫 층 + 롤 전체). 시험(matrix 의 답이 그대로 · 한 줄)은 밤 돌림 뒤.
 - 밤 돌림(20:36 ~): e2e 884 지남(21:09) · 갈래 1 · 갈래 2(21:16 ~) · 111 개 가운데 짐 7(lead_level — 새 · causeflow · causeflow_detail · split_open — 앞에도 · 나머지 아침에 가름).
