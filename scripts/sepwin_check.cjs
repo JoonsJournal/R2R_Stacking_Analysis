@@ -13,10 +13,11 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   const [eq, model] = GROUP.split('|');
+  let shotChip = false;
   const tabs = () => p.locator('[data-tab-win]').evaluateAll((l) => l.map((e) => e.getAttribute('data-tab-win')));
   const dragOut = async (id, esc = false) => { const t = p.locator(`[data-tab-win="${id}"]`).first(), bb = await t.boundingBox();
     await p.mouse.move(bb.x + 30, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + 60, bb.y + 40, { steps: 4 }); await p.mouse.move(-80, 300, { steps: 6 }); await p.waitForTimeout(200);
-    const chip = await p.getByTestId('tab-out-chip').count(); if (esc) { await p.keyboard.press('Escape'); await p.waitForTimeout(100); } await p.mouse.up(); return chip; };
+    const chip = await p.getByTestId('tab-out-chip').count(); if (OUT && !esc && !shotChip) { shotChip = true; await shot(p, { path: `${OUT}/S7_sepwin_chip_d1600.png` }); } if (esc) { await p.keyboard.press('Escape'); await p.waitForTimeout(100); } await p.mouse.up(); return chip; };
   try {
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1000);
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
@@ -31,6 +32,17 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const u = new URL(pop.url()), inPop = await pop.locator(`[data-tab-win="${id}"], .core-win[data-win="${id}"]`).count(), mainHas = (await tabs()).includes(id);
     check(`① tab out (chip ${chip}) → a separate window takes ${id} (take ${u.searchParams.get('take')} · from ${!!u.searchParams.get('from')} · there ${inPop} · main ${mainHas ? 'still has it' : 'not'})`, chip === 1 && !!u.searchParams.get('from') && inPop >= 1 && !mainHas /* (take is let go from the address once taken) */, { url: pop.url(), inPop, mainHas });
     if (OUT) await shot(pop, { path: `${OUT}/S7_sepwin_pop_d1600.png` });
+    // (동기화 가: another model picked in the main window's explorer → the separate window's window follows)
+    const head = async (pg) => ((await pg.locator(`.core-win[data-win="${id}"] .core-win-target`).first().innerText().catch(() => '')) ?? '').trim();
+    const h0 = await head(pop); const other = p.locator('[role=treeitem][aria-level="3"]').filter({ hasNotText: model }).first();
+    if (await other.count()) { await other.click(); await p.waitForTimeout(3500); }
+    const h1 = await head(pop);
+    check(`가 the main window's pick → the separate window follows ('${h0}' → '${h1}')`, !(await other.count()) || (!!h1 && h1 !== h0), { h0, h1 });
+    await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: model }).first().click(); await p.waitForTimeout(2500);
+    // (동기화 라: the main window reloaded — the separate window keeps its window · the main one does not take it back)
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
+    check(`라 the main window reloaded → still in the separate window (${await pop.locator(`.core-win[data-win="${id}"]`).count()}) · not in the main (${(await tabs()).includes(id)})`, (await pop.locator(`.core-win[data-win="${id}"]`).count()) === 1 && !(await tabs()).includes(id), {});
+    if (OUT) await shot(pop, { path: `${OUT}/S7_sepwin_pop2_d1600.png` });
     // ② [본창으로] → back · the separate window closes itself
     const closed = pop.waitForEvent('close', { timeout: 10000 }).then(() => true).catch(() => false);
     await pop.locator(`[data-cmd="win.home"]`).first().click(); await p.waitForTimeout(2500);
@@ -51,6 +63,14 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     if (OUT) await shot(p, { path: `${OUT}/S7_sepwin_undo_d1600.png` });
     await say.locator('button').first().click().catch(() => {}); await p.waitForTimeout(2500);
     check(`⑤ '${sayText.slice(0, 50)}' [되돌리기] → back (${(await tabs()).includes(id)})`, /별도 창으로 뺐음/.test(sayText) && (await tabs()).includes(id), { sayText });
+    // ⑦ a separate window's head dropped on the main tab row (the receiving side — a drag between two windows cannot be sent here)
+    const [pop4] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), dragOut(id)]);
+    await pop4.waitForLoadState('networkidle'); await pop4.waitForTimeout(2500);
+    const drag4 = await pop4.locator(`.core-win[data-win="${id}"] [data-area=win-head]`).first().getAttribute('draggable');
+    await p.evaluate((w) => { const row = document.querySelector('[data-win-in]'); const dt = new DataTransfer(); dt.setData('application/x-anda-win', w);
+      row.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })); row.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }, id);
+    await p.waitForTimeout(2500);
+    check(`⑦ the head (draggable ${drag4}) dropped on the main tab row → back (${(await tabs()).includes(id)})`, drag4 === 'true' && (await tabs()).includes(id), {});
     // ⑥ blocked (window.open stubbed) → said, with [별도 창으로 열기]
     await p.evaluate(() => { window.open = () => null; });
     await dragOut(id); await p.waitForTimeout(3500);
@@ -59,5 +79,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 9 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
