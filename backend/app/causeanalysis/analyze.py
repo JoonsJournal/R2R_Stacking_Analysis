@@ -236,6 +236,43 @@ def _shape_fits(y: np.ndarray, s_: np.ndarray, C: float | None) -> dict:
     return out
 
 
+# (걸음 0 S7 사행 · 변하는 모양 §A-1 · switch radiusCard: the card's numbers — Sx · Sy both, values _radius already reads; no new verdict)
+RADIUS_CARD = True
+
+
+def _theil_sen(x: np.ndarray, y: np.ndarray) -> float | None:
+    """The median of the pairwise slopes (dy/dx) — None with fewer than 3 points."""
+    ok = np.isfinite(x) & np.isfinite(y); x, y = x[ok], y[ok]
+    if len(x) < 3:
+        return None
+    i, j = np.triu_indices(len(x), 1); dx = x[j] - x[i]; m = dx != 0
+    return float(np.median((y[j] - y[i])[m] / dx[m])) if m.any() else None
+
+
+def _radius_card(rolls: list[dict], change, me: float) -> dict:
+    """Per roll: sx · sy (the start values of Sx · Sy by bar) · dxy (core − outside, as `change`) · k (X down 1 µm → Y up k µm:
+    −dY/dX of the roll's own Sx · Sy, Theil–Sen; None when either |d| < me) · way (usual: dx < 0 · dy > 0 · reverse · same · one ·
+    none) and way_all (the found rolls' most common, with its count). Shown only."""
+    sx, sy, dxy, kk, way = [], [], [], [], []
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) < 8:
+            sx.append([]), sy.append([]), dxy.append(None), kk.append(None), way.append(None)
+            continue
+        D = bar_modes(r["feat"], bars)["D"]
+        X, Y = np.asarray(D["Sx"], float), np.asarray(D["Sy"], float)
+        sx.append(X.round(3).tolist()), sy.append(Y.round(3).tolist())
+        dx, dy = change(D, "Sx"), change(D, "Sy")
+        dxy.append({"dx": round(dx, 3), "dy": round(dy, 3)})
+        big = (abs(dx) >= me, abs(dy) >= me)
+        t = _theil_sen(X, Y) if all(big) else None
+        kk.append(None if t is None else round(-t, 3))
+        way.append("usual" if all(big) and dx < 0 < dy else "reverse" if all(big) and dx > 0 > dy else "same" if all(big) else "one" if any(big) else "none")
+    seen = [w for w in way if w and w != "none"]
+    top = max(set(seen), key=seen.count) if seen else None
+    return {"sx": sx, "sy": sy, "dxy": dxy, "k": kk, "way": way, "way_all": {"way": top, "n": seen.count(top) if top else 0, "of": len(seen)}}
+
+
 def _radius(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     """6.2 the spacing along the roll (the unwound share s = 0 outside … 1 core): per roll the change and the best shape;
     T17 (1/r against a line — needs the roll's sizes, D14), T5, the roll's start against the previous roll's end."""
@@ -315,7 +352,10 @@ def _radius(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     if t1.count("당겨서 늘어남") > len(t1) / 2:
         facts["pull"], tests["T1"] = True, "pull"
     ys = [np.asarray(bar_modes(r["feat"], _bars(r["feat"]))["D"][mode], float).round(3).tolist() if len(_bars(r["feat"])) >= 8 else [] for r in rolls]
-    return {"key": "radius", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "needs": [] if C is not None else ["D14"], "curves": ys}
+    out = {"key": "radius", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "needs": [] if C is not None else ["D14"], "curves": ys}
+    if RADIUS_CARD:
+        out.update(_radius_card(rolls, change, me))
+    return out
 
 
 def _period(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
