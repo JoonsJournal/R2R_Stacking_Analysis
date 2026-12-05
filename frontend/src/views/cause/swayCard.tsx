@@ -43,7 +43,7 @@ export function swayRolls(f: Sway) {
 
 /** ② the flow from above, with the charts' one set of controls (U-185): the stacked layers across (zoom · pan · Home) · the values
  *  zoom (Shift + wheel over the value axis). A line pressed → that roll (동기화 나). */
-function Flow({ lines, rep, band, period, dots, words, onRoll }: { lines: { roll: string; pts: { x: number; y: number }[] }[]; rep: number; band: number; period: number; dots: { x: number; p: number; rep: boolean }[];
+function Flow({ lines, rep, dots, words, onRoll }: { lines: { roll: string; pts: { x: number; y: number }[] }[]; rep: number; dots: { x: number; p: number; rep: boolean }[];
   words: { aria: string; axis: string; dots: string }; onRoll?: (roll: string) => void }) {
   const W2 = 460, H2 = 150, HD = 58, L2 = 40, T2 = 8;
   const xMax = Math.max(1, ...lines.flatMap((l) => l.pts.map((p) => p.x)));
@@ -55,34 +55,36 @@ function Flow({ lines, rep, band, period, dots, words, onRoll }: { lines: { roll
   const { ref } = useChartNav({ axis: 'x', full: [0, xMax], range: [a, b], minSpan: 10, name: 'sway', tool, setTool, unitAt: (cx) => unitAt(cx),
     setRange: (r) => setRange(r ? [Math.max(0, r[0]), Math.min(xMax, r[1])] : null), onHomeAll: () => { setRange(null); setVz(1); },
     valueZone: (_t, cx) => { const r = box.current?.getBoundingClientRect(); return !!r && cx - r.left < L2; }, onValueZoom: (f) => setVz((v) => Math.max(0.05, Math.min(20, v * f))) });
-  const shown = lines.flatMap((l) => l.pts.filter((p) => p.x >= a && p.x <= b).map((p) => Math.abs(p.y)));
-  const lim = Math.max(1e-9, shown.length ? quant(shown, 0.95) : 1, band) * vz; // (the 95 % of the shown values — beyond: ▲ ▼)
-  const Y = (v: number) => T2 + (1 - (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * (H2 - T2 - 18);
-  const path = (pts: { x: number; y: number }[]) => pts.map((p, j) => `${j ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
-  // (the slow line: the median over two periods — the wave taken out; the band of the wave's height around it)
-  const slow = (pts: { x: number; y: number }[]) => { const st = pts.length > 1 ? Math.max(1, median(pts.slice(1).map((q, j) => q.x - pts[j].x))) : 1, wnd = Math.max(1, Math.round(period / st));
-    return pts.map((p, j) => ({ x: p.x, y: median(pts.slice(Math.max(0, j - wnd), j + wnd + 1).map((q) => q.y)) })); };
-  const R = lines[rep]?.pts ?? [], trend = slow(R), others = lines.map((l, k) => (k === rep ? [] : slow(l.pts)));
-  const bandPath = trend.length > 1 ? `${trend.map((p, j) => `${j ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y + band).toFixed(1)}`).join('')}${[...trend].reverse().map((p) => `L${X(p.x).toFixed(1)},${Y(p.y - band).toFixed(1)}`).join('')}Z` : '';
-  const seen = new Set<string>(), out = R.filter((p) => p.x >= a && p.x <= b && Math.abs(p.y) > lim).map((p) => ({ x: p.x, up: p.y > 0 })).filter((o) => { const key = `${Math.round(X(o.x) / 24)}${o.up}`; if (seen.has(key)) return false; seen.add(key); return true; }); // (one ▲ ▼ per 24 px)
+  // (검토 S7-118: bins of ~3 px over the shown layers — each roll's median line; the representative's 5 ~ 95 % band in its bins. The
+  //  vertical range = the whole of the median lines and the band + 5 % (the wave's tops are the content — this chart only; others keep
+  //  the 95 %) · the values zoom about its middle · ▲ ▼ only where the band runs over (after a values zoom))
+  const nb = Math.max(20, Math.round((W2 - L2 - 8) / 3)), bw = Math.max(1e-9, (b - a) / nb);
+  const binned = (pts: { x: number; y: number }[]) => { const g: number[][] = Array.from({ length: nb }, () => []); for (const p of pts) { if (p.x < a || p.x > b) continue; g[Math.min(nb - 1, Math.floor((p.x - a) / bw))].push(p.y); }
+    return g.map((v, k) => ({ x: a + (k + 0.5) * bw, m: v.length ? median(v) : NaN, lo: v.length ? quant(v, 0.05) : NaN, hi: v.length ? quant(v, 0.95) : NaN })).filter((q) => Number.isFinite(q.m)); };
+  const bins = lines.map((l) => binned(l.pts)), R = bins[rep] ?? [];
+  const ms = [...bins.flat().map((q) => q.m), ...R.flatMap((q) => [q.lo, q.hi])].filter(Number.isFinite), m0 = ms.length ? Math.min(...ms) : -1, m1 = ms.length ? Math.max(...ms) : 1, pad = Math.max(1e-6, (m1 - m0) * 0.05), mid = (m0 + m1) / 2, half = ((m1 - m0) / 2 + pad) * vz; // (12/6: the band too — a bin is about one period, so its 5 ~ 95 % holds the wave itself: on the lines' range alone 24 ▲ ▼ on X5 (21 with 25 ~ 75 %))
+  const lo = mid - half, hi = mid + half;
+  const Y = (v: number) => T2 + (1 - (Math.max(lo, Math.min(hi, v)) - lo) / Math.max(1e-9, hi - lo)) * (H2 - T2 - 18);
+  const path = (q: { x: number; m: number }[]) => q.map((p, j) => `${j ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.m).toFixed(1)}`).join('');
+  const bandPath = R.length > 1 ? `${R.map((p, j) => `${j ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.hi).toFixed(1)}`).join('')}${[...R].reverse().map((p) => `L${X(p.x).toFixed(1)},${Y(p.lo).toFixed(1)}`).join('')}Z` : '';
+  const seen = new Set<string>(), out = R.flatMap((p) => [...(p.hi > hi ? [{ x: p.x, up: true }] : []), ...(p.lo < lo ? [{ x: p.x, up: false }] : [])]).filter((o) => { const key = `${Math.round(X(o.x) / 24)}${o.up}`; if (seen.has(key)) return false; seen.add(key); return true; }); // (one ▲ ▼ per 24 px)
   const pMax = Math.max(1, ...dots.map((d) => d.p)), pMin = Math.min(pMax - 1, ...dots.map((d) => d.p)), DY = (p: number) => HD - 8 - ((p - pMin) / Math.max(1e-9, pMax - pMin)) * (HD - 26);
   return (
     <div ref={(el) => { box.current = el; ref(el); }} data-testid="sway-flow-box" data-range={`${Math.round(a)}-${Math.round(b)}`} style={{ width: W2 }}>
       <svg width={W2} height={H2 + HD} role="img" aria-label={words.aria}>
         <defs><clipPath id="sway-clip"><rect x={L2} y={0} width={W2 - L2 - 8} height={H2 + HD} /></clipPath></defs>
-        <line x1={L2} x2={W2 - 8} y1={Y(0)} y2={Y(0)} stroke="currentColor" strokeOpacity={0.4} />
+        {lo < 0 && hi > 0 && <line x1={L2} x2={W2 - 8} y1={Y(0)} y2={Y(0)} stroke="currentColor" strokeOpacity={0.4} />}
         <g clipPath="url(#sway-clip)">
           {bandPath && <path d={bandPath} fill={OR(0.12)} data-testid="sway-flow-band" />}
-          {lines.map((l, k) => (k === rep ? null : <path key={l.roll} d={path(others[k])} fill="none" stroke="rgba(154,160,166,0.7)" strokeWidth={1.2} data-testid="sway-flow-line" data-roll={l.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(l.roll) : undefined} />))}
-          {R.length > 0 && <g data-testid="sway-flow-line" data-roll={lines[rep].roll} data-rep="1" style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(lines[rep].roll) : undefined}>
-            <path d={path(R)} fill="none" stroke={OR(0.4)} strokeWidth={0.8} /><path d={path(trend)} fill="none" stroke={OR(0.95)} strokeWidth={2} /></g>}
+          {lines.map((l, k) => (k === rep ? null : <path key={l.roll} d={path(bins[k])} fill="none" stroke="rgba(154,160,166,0.7)" strokeWidth={1.1} data-testid="sway-flow-line" data-roll={l.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(l.roll) : undefined} />))}
+          {R.length > 0 && <path d={path(R)} fill="none" stroke={OR(0.95)} strokeWidth={2} data-testid="sway-flow-line" data-roll={lines[rep].roll} data-rep="1" style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(lines[rep].roll) : undefined} />}
           {out.map((o, j) => <text key={j} x={X(o.x)} y={o.up ? T2 + 6 : H2 - 20} fontSize={8} textAnchor="middle" fill="currentColor" fillOpacity={0.7}>{o.up ? '▲' : '▼'}</text>)}
           <g transform={`translate(0 ${H2 + 4})`} data-testid="sway-dots">
             <line x1={L2} x2={W2 - 8} y1={HD - 8} y2={HD - 8} stroke="currentColor" strokeOpacity={0.2} />
             {dots.filter((d) => d.x >= a && d.x <= b).map((d, j) => <circle key={j} cx={X(d.x)} cy={DY(d.p)} r={d.rep ? 2.6 : 1.8} fill={d.rep ? OR(0.95) : 'rgba(154,160,166,0.8)'} data-testid="sway-dot" />)}
           </g>
         </g>
-        {ticksOf(-lim, lim).map((v) => <text key={`y${v}`} x={L2 - 4} y={Y(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">{v}</text>)}
+        {ticksOf(lo, hi, 6).map((v) => <text key={`y${v}`} x={L2 - 4} y={Y(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">{v}</text>)}
         {ticksOf(a, b, 5).map((v) => <text key={`x${v}`} x={X(v)} y={H2 - 4} fontSize={10} textAnchor="middle" fill="currentColor">{v}</text>)}
         <text x={W2 - 8} y={H2 - 16} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.75}>{words.axis}</text>
         <text x={L2 - 4} y={H2 + 4 + DY(pMax) + 3} fontSize={9} textAnchor="end" fill="currentColor">{Math.round(pMax)}</text>
@@ -147,7 +149,7 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
   const dots = shownRolls.flatMap((r) => { const x0 = r.pts[0].x; return (g.ridge_x?.[r.i] ?? []).map((x, j) => ({ x: x - x0, p: num(g.ridges?.[r.i]?.[j]), rep: r.i === R.i })).filter((d) => Number.isFinite(d.p)); });
   const flow = (
     <div data-testid="sway-flowcard"><div className="small" style={{ fontWeight: 600 }}>{cum ? w('baro.card.sway.flow', {}, '② 위에서 본 길 — 가로 누적 적층수 · 세로 CD µm(처음 맞춤)') : w('baro.card.sway.flowPlace', {}, '② 위에서 본 길 — 가로 롤 안 층 · 세로 CD µm(처음 맞춤)')}</div>
-      <Flow lines={lines} rep={repAt} band={R.pp / 2} period={R.w.period} dots={dots} onRoll={onRoll}
+      <Flow lines={lines} rep={repAt} dots={dots} onRoll={onRoll}
         words={{ aria: w('baro.card.sway.flowAria', {}, '롤을 따라 CD 로 오가는 길'), axis: w('baro.card.radius.layers', {}, '층 · 심 →'), dots: w('baro.card.sway.dots', {}, '주기(층) — 수평 = 늘 같음 · 내려감 = 풀릴수록 짧아짐') }} /></div>
   );
   // ── ③ folded on the period: each roll's wave light · the middle line · the 25 ~ 75 % band ──
