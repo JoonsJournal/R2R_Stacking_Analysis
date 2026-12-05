@@ -139,6 +139,14 @@ const CASES = {
     const n = await body.getByTestId('settle-card').count(), t = (await body.getByTestId('settle-card-title').innerText().catch(() => '')).trim();
     check(`S34 (라) 새로 고침 뒤 카드 ${n} '${t}'`, n === 1 && t.startsWith('EQ017 · '), { n, t });
   },
+  // (밤 1205 · 7893dba5: the table's ↑ — 설비 요약 reads a level up — a bar picked → its equipment drawn, not held as ✕)
+  async S05e(p) { await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(600);
+    await open(p, 'tab.eq', 'eqsummary'); await p.waitForTimeout(2000); await unfold(p, 2); await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first().click(); await p.waitForTimeout(600); // (opened on the equipment — the ribbon hides it below: its pass is the way)
+    await unfold(p, 3); await p.locator('[role=treeitem][aria-level="4"]').first().click(); await p.waitForTimeout(600);
+    await unfold(p, 4); await p.locator('[role=treeitem][aria-level="5"]').first().click(); await p.waitForTimeout(3000);
+    const h = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '', chip = await p.getByTestId('win-hold').count();
+    check(`S05e 열린 설비 요약 · bar 고름 → '${h.slice(0, 40)}' · 칩 ${chip}`, h.includes(EQ) && chip === 0, { h, chip });
+  },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)
     const d0 = p.locator('[role=treeitem][aria-level="1"]').first(); if ((await d0.getAttribute('aria-expanded').catch(() => null)) === 'true') { await d0.locator('.core-fold').click(); await p.waitForTimeout(600); } /* (the tree draws only the rows in view — the first data set folded, the next one shows) */ const other = p.locator('[role=treeitem][aria-level="1"]').nth(1);
