@@ -110,9 +110,10 @@ const CASES = {
   },
   // (검토 S7-105 §2-1: S04g's window kept a target — then another data set and one equipment there (✕ again) → not the old data set's target)
   async S04h(p) { await CASES.S04g(p); res.pop(); const h0 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '';
-    const other = p.locator('[role=treeitem][aria-level="1"]').nth(1); if (!(await other.count())) { check('S04h 다른 데이터 세트가 없음(건너뜀)', true, {}); return; }
+    const d0 = p.locator('[role=treeitem][aria-level="1"]').first(); if ((await d0.getAttribute('aria-expanded').catch(() => null)) === 'true') { await d0.locator('.core-fold').click(); await p.waitForTimeout(600); } /* (the tree draws only the rows in view — the first data set folded, the next one shows) */ const other = p.locator('[role=treeitem][aria-level="1"]').nth(1); if (!(await other.count())) { check('S04h 다른 데이터 세트가 없음(건너뜀)', true, {}); return; }
     await other.click(); await p.waitForTimeout(3000); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(2500);
     const h1 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '', chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
+    if (process.env.OUT) await require('./shot_guard.cjs').shot(p, { path: `${process.env.OUT}/S7_105_after_switch_d1920.png` }); // (검토 S7-105 · S7-107: another data set — no old target · the chip right)
     check(`S04h 다른 데이터 세트의 설비 하나 → 옛 대상 아님 '${h1.slice(0, 50)}'`, h1.replace(chip, '') !== h0.replace(/따르지 않음 — .*$/, '') && /^따르지 않음/.test(chip), { h0, h1, chip });
   },
   // (검토 S7-105 §2-2: after a reload nothing is kept — the refused pick is not drawn: empty, the same chip)
@@ -140,7 +141,7 @@ const CASES = {
   },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)
-    const other = p.locator('[role=treeitem][aria-level="1"]').nth(1);
+    const d0 = p.locator('[role=treeitem][aria-level="1"]').first(); if ((await d0.getAttribute('aria-expanded').catch(() => null)) === 'true') { await d0.locator('.core-fold').click(); await p.waitForTimeout(600); } /* (the tree draws only the rows in view — the first data set folded, the next one shows) */ const other = p.locator('[role=treeitem][aria-level="1"]').nth(1);
     if (!(await other.count())) { check('S20 데이터 세트 바꿈: 다른 데이터 세트가 없음(건너뜀)', true, {}); return; }
     await other.click(); await p.waitForTimeout(3000);
     const now = await nowLine(p), h = await heads(p);
