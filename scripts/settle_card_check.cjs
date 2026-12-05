@@ -48,7 +48,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         const p2 = await png(() => p.locator('.core-ribbon [data-cmd="baro.export.img"]').first().click()).catch((e) => ({ name: String(e).slice(0, 60) }));
         if (OUT && p1.buf) require('fs').writeFileSync(`${OUT}/S7_settle_card_export.png`, p1.buf);
         check(`카드 PNG: 카드 버튼 '${p1.name}' ${p1.w}×${p1.h} · 리본 그림으로 '${p2.name}' (카드 ${Math.round(cb.width)}×${Math.round(cb.height)})`,
-          p1.png && Math.abs(p1.w - 2 * cb.width) <= 4 && Math.abs(p1.h - 2 * cb.height) <= 4 && /^자리잡기_EQ017/.test(p1.name) && p2.png && /^자리잡기_/.test(p2.name), { p1: { ...p1, buf: undefined }, p2: { ...p2, buf: undefined } });
+          p1.png && p1.w <= 2 * cb.width + 4 && p1.w >= 2 * 500 && Math.abs(p1.h - 2 * cb.height) <= 4 /* (검토 S7-108 §3-2: cropped to the content's width) */ && /^자리잡기_EQ017/.test(p1.name) && p2.png && /^자리잡기_/.test(p2.name), { p1: { ...p1, buf: undefined }, p2: { ...p2, buf: undefined } });
         // (U-185: the zoom key + wheel zooms the bar order (out — every bar) · Home both back)
         const ob = card.getByTestId('settle-overlay-box'), r0 = await ob.getAttribute('data-range'), bb = await ob.boundingBox();
         await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height * 0.4); const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'; await p.keyboard.down(MOD); await p.mouse.wheel(0, 300); await p.keyboard.up(MOD); await p.waitForTimeout(400);
