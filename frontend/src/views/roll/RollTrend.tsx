@@ -13,6 +13,8 @@ import { LoadState } from '../../components/LoadState';
 import { PositionLine } from '../../components/PositionLine';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { barHref, fmt } from '../../lib/format';
+import { GlyphPlain } from '../../components/GlyphPlain';
+import { GLYPH_KEYS } from '../../lib/glyphs';
 import { keyName } from '../../lib/interaction';
 import { L, Lko } from '../../lib/labels';
 import { useLinkPointer, useLinkSpanFollow, useWinLink } from '../../lib/winLink';
@@ -195,7 +197,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
       <div className="rt-rows" data-testid="rt-rows">
         {names.map((k) => {
           const g = value !== 'd' ? { p: pts(k, 'g'), ...lines(k, 'g') } : null, s = value !== 'g' ? { p: pts(k, 'd'), ...lines(k, 'd') } : null;
-          return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
+          return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} glyph={view === 'modes' && GLYPH_KEYS.mode.includes(k) ? k : undefined} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
             main={g ?? s!} second={g && s ? s : null} unit={value === 'd' ? 'µm' : unitW('µm/100층')} color={value === 'd' ? LAYER.barStart : LAYER.now} />;
         })}
         <Row testid="rt-row-rho" label={wd('baro.rt.row.rho', {}, '되돌아감')} axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
@@ -214,7 +216,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
   );
 }
 
-function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan, testid, bars: asBars = false, kind, span, empty, focus }: {
+function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan, testid, bars: asBars = false, kind, span, empty, focus, glyph }: {
+  /** U-191 · 그림 문자 §4 뒤: a mode row's B glyph (24 px under its name — rows 56 px or taller) */ glyph?: string;
   label: string; axis: BarAxis; main: { p: Pt[]; ln: Ln[]; cp: Cp[] }; second?: { p: Pt[]; ln: Ln[]; cp: Cp[] } | null; unit: string; color: string;
   sel: string | null; show: Record<string, boolean>; onPick?: (uid: string) => void; onSpan: (a: string, b: string) => void; testid: string; bars?: boolean; kind?: string;
   span?: [string, string] | null; empty?: string; focus?: string[];
@@ -273,6 +276,7 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
       onMouseLeave={() => Lk.setPointer(null)}>
       <text x={2} y={12} fontSize={10} fill="#1C1F24" fontWeight={700}>{label}</text>
       <text x={2} y={24} fontSize={9} fill="#8A93A0">{unit}</text>
+      {glyph && H >= 56 && <g transform="translate(2 30)" data-testid="rt-glyph" data-k={glyph}><GlyphPlain set="mode" k={glyph} size={24} /></g>}
       <g fontSize={8} fill="#8A93A0" textAnchor="end" data-testid="rt-axis">
         <text x={AXIS_L - 4} y={A.y(A.hi) + 3}>{kind === 'rho' ? '100 %' : fmt(A.hi, Math.abs(A.hi) < 10 ? 2 : 1)}</text>
         <text x={AXIS_L - 4} y={A.y(A.lo) + 3}>{kind === 'rho' ? '0' : fmt(A.lo, Math.abs(A.lo) < 10 ? 2 : 1)}</text>
