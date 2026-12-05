@@ -40,10 +40,16 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         const plates = await card.getByTestId('settle-film-plate').count(), lines = await card.getByTestId('settle-overlay-line').count(), rowsN = await card.getByTestId('settle-heat-row').count();
         check(`① plates ${plates} (≤ 8) · ② lines ${lines} · ③ rows ${rowsN} = found rolls ${found.length}`, plates >= 1 && plates <= 8 && lines === found.length && rowsN === found.length, { plates, lines, rowsN, found: found.length });
         if (OUT) await shot(card, { path: `${OUT}/S7_settle_card_d1920.png` });
+        // (U-185: the zoom key + wheel zooms the bar order (out — every bar) · Home both back)
+        const ob = card.getByTestId('settle-overlay-box'), r0 = await ob.getAttribute('data-range'), bb = await ob.boundingBox();
+        await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height * 0.4); const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'; await p.keyboard.down(MOD); await p.mouse.wheel(0, 300); await p.keyboard.up(MOD); await p.waitForTimeout(400);
+        const r1 = await ob.getAttribute('data-range'); await p.keyboard.press('Home'); await p.waitForTimeout(400); const r2 = await ob.getAttribute('data-range');
+        check(`② U-185: zoom key + wheel ${r0} → ${r1} · Home → ${r2}`, r0 === '1-20' && r1 !== r0 && r2 === r0, { r0, r1, r2 });
         const row = card.getByTestId('settle-heat-row').first(), roll = await row.getAttribute('data-roll');
         await row.click(); await p.waitForTimeout(1500);
         const now = ((await p.locator('[data-area=status]').first().textContent().catch(() => '')) ?? '').match(/지금: [^·|]*/)?.[0]?.trim() ?? '';
         const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s2) => s2.split('\n')[0]).join(',');
+        if (OUT) await shot(p, { path: `${OUT}/S7_settle_pressed_d1920.png` }); // (검토 S7-106 §3: after a card's roll pressed — the explorer · the status line · the window)
         check(`동기화 나: ③ row ${roll} pressed → '${now}' · the explorer's pick the same`, !!roll && now.includes(roll.split('@')[0]) && sel0 === sel1, { roll, now, sel0, sel1 });
         await body.locator('[data-testid=cause-tab-restart]').click(); await p.waitForTimeout(600);
         check(`'다시 시작' has the card too`, (await body.getByTestId('settle-card').count()) === 1, {});
@@ -53,5 +59,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
