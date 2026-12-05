@@ -11,6 +11,7 @@ import type { CauseFamily, CauseRoll } from '../../api';
 import { useRef, useState } from 'react';
 import { useChartNav } from '../../lib/useChartNav';
 import { saveCardPng } from '../../lib/cardPng';
+import { saveCardPdf } from '../../lib/cardPdf';
 import type { Tool } from '../../lib/interaction';
 import { BAND_HATCH, RollBand } from './rollBand';
 
@@ -52,6 +53,8 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
       <span className="chip warn">{w('baro.card.check', {}, '확인 필요')}</span>
       <button type="button" className="btn sm" data-testid="settle-card-png" style={{ marginLeft: 'auto' }} data-png-skip
         onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=settle-card]'); if (el) void saveCardPng(el, `자리잡기_${eq}`); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
+      <button type="button" className="btn sm" data-testid="settle-card-pdf" data-png-skip /* (U-191 카드 PDF: one A4 page) */
+        onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=settle-card]'); if (el) void saveCardPdf(el, `자리잡기_${eq}`); }}>{w('baro.card.pdf', {}, 'PDF 로')}</button>
     </div>
   );
   const band = (

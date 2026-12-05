@@ -11,11 +11,12 @@ export const CARD_KEYS = [
   'baro.cam.band.title', 'baro.cam.band.aria', 'baro.cam.band.none', 'baro.cam.band.rel', 'baro.cam.band.unread',
   'baro.cam.split', 'baro.cam.split.before', 'baro.cam.split.after', 'baro.eqmap.ph.cam_noise', 'baro.eqmap.ph.cam_flip', 'baro.card.flip.fp',
   'baro.cam.band.multi', 'baro.cam.split.many', 'baro.card.shake.titleSome', 'baro.card.shake.rankUsual', 'baro.card.shake.rolls', 'baro.card.shake.rollsAria', // (검토 S7-96)
-  'baro.card.settle.title', 'baro.card.settle.band', 'baro.card.settle.bandAria', 'baro.card.settle.cannot', 'baro.card.settle.found', 'baro.card.settle.none', 'baro.card.settle.first', 'baro.card.settle.at', 'baro.card.settle.nth', 'baro.card.settle.ng', 'baro.card.settle.film', 'baro.card.settle.filmAria', 'baro.card.settle.over', 'baro.card.settle.overAria', 'baro.card.settle.heat', 'baro.card.settle.heatAria', 'baro.card.settle.firstN', 'baro.card.settle.rest', 'baro.card.settle.later', 'baro.card.settle.filmScale', 'baro.card.settle.heatLegend', 'baro.card.settle.repLate', 'baro.card.settle.midOf', // (걸음 0 S7 자리 잡기 · S7-107 · S7-108)
+  'baro.card.settle.title', 'baro.card.settle.band', 'baro.card.settle.bandAria', 'baro.card.settle.cannot', 'baro.card.settle.found', 'baro.card.settle.none', 'baro.card.settle.first', 'baro.card.settle.at', 'baro.card.settle.nth', 'baro.card.settle.ng', 'baro.card.settle.film', 'baro.card.settle.filmAria', 'baro.card.settle.over', 'baro.card.settle.overAria', 'baro.card.settle.heat', 'baro.card.settle.heatAria', 'baro.card.settle.firstN', 'baro.card.settle.rest', 'baro.card.settle.later', 'baro.card.settle.filmScale', 'baro.card.settle.heatLegend', 'baro.card.settle.repLate', 'baro.card.settle.midOf', 'baro.card.pdf', // (걸음 0 S7 자리 잡기 · S7-107 · S7-108 · 카드 PDF)
   'baro.cam.grid.title', 'baro.cam.grid.note', 'baro.cam.grid.aria', // (W-1)
 ] as const;
 
 export const EN: Record<(typeof CARD_KEYS)[number], string> = {
+  'baro.card.pdf': 'As PDF',
   'baro.cam.grid.title': 'Do the cameras move together?', 'baro.cam.grid.note': '1 = together · −1 = opposite · red = the flipped camera\'s row · column — moving together is not a cause', 'baro.cam.grid.aria': 'How the cameras move together — 1 together · −1 opposite',
   'baro.card.settle.repLate': 'This roll settles at bar {n}', 'baro.card.settle.midOf': 'middle of {k} rolls',
   'baro.card.settle.filmScale': 'Largest offset {big} µm = ¼ of the side · numbers below = µm per bar', 'baro.card.settle.heatLegend': 'Light 0 — dark {top} µm · white edge = after a long stop',
@@ -56,6 +57,7 @@ export const EN: Record<(typeof CARD_KEYS)[number], string> = {
 };
 
 export const ZH: Record<(typeof CARD_KEYS)[number], string> = {
+  'baro.card.pdf': '导出 PDF',
   'baro.cam.grid.title': '相机之间是否同步移动', 'baro.cam.grid.note': '1 = 同向 · −1 = 反向 · 红色 = 反转相机的行 · 列 — 同步不等于原因', 'baro.cam.grid.aria': '相机之间同步移动的程度 — 1 同向 · −1 反向',
   'baro.card.settle.repLate': '该卷在第 {n} 个 bar 稳定', 'baro.card.settle.midOf': '{k} 卷的中位数',
   'baro.card.settle.filmScale': '最大偏移 {big} µm = 边长的 ¼ · 下方数字 = 每个 bar 的 µm', 'baro.card.settle.heatLegend': '浅 0 — 深 {top} µm · 白框 = 长时间停机后',
