@@ -1,7 +1,8 @@
 // U-181 §2-1 (검토 S7-93b · S7-94): a map cell's meaning follows it to the cause analysis — map A's cell (equipment × phenomenon)
 // → its quick menu › 넘기기 › 원인 분석 → the cause window on that equipment: '지도에서 넘어옴: {현상} · 롤 n개 · [대상대로]' · the
 // family chosen · its evidence tab · the rolls = the cell's rolls that showed it · the explorer's pick as it is · [대상대로] → back.
-// EQ=EQ033 (one equipment picked: the map's one row) · PH=settle (the first column) · CARD=1: the settling card too (EQ=EQ017).
+// EQ=EQ033 (one equipment picked: the map's one row) · PH=settle (the first column) · CARD=1: that phenomenon's card too (settle EQ=EQ017 ·
+// sway: an equipment where the meander is found · radius: rare in field data).
 // Usage: [EQ=… PH=… CARD=1] node … <base> [outDir]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
@@ -47,9 +48,10 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).join('|');
     check(`① map A ${EQ} (row ${first.split(',').indexOf(EQ)}) × ${PH} → 넘기기 › 원인 분석: "${carText}" · rolls ${carRolls.length} (the cell's ${hit.length}) · ${PH} chosen (${famOn}) · tab ${TAB[PH]} (${tabPane}) · the explorer's pick the same (${sel0 === sel1})`,
       first.split(',').includes(EQ) && /지도에서 넘어옴: .+ · 롤 \d+개/.test(carText) && carRolls.join(',') === hit.join(',') && famOn === 1 && tabPane === 1 && sel0 === sel1, { carText, carRolls, hit, famOn, tabPane });
-    if (process.env.CARD) { // (걸음 0 S7 자리 잡기 §4 다: the map's settling cell → this tab · the card on that equipment)
-      const card = p.getByTestId('settle-card').first(), title = (await card.getByTestId('settle-card-title').innerText().catch(() => '')).trim();
-      check(`①'' 자리 잡기 카드 on '${TAB[PH]}': "${title}"`, (await card.count()) === 1 && title.startsWith(`${EQ} · `), { title });
+    if (process.env.CARD) { // (걸음 0 S7 자리 잡기 §4 다 · 사행 §D-3 다: the map's cell → this tab · that phenomenon's card on that equipment)
+      const K = { settle: 'settle', radius: 'radius', sway: 'sway' }[PH] ?? 'settle';
+      const card = p.getByTestId(`${K}-card`).first(), title = (await card.getByTestId(`${K}-card-title`).innerText().catch(() => '')).trim();
+      check(`①'' ${K} 카드 on '${TAB[PH]}': "${title}"`, (await card.count()) === 1 && title.startsWith(`${EQ} · `), { title });
     }
     if (OUT) {
       await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(600);
