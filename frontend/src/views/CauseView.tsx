@@ -14,7 +14,7 @@ import { FishBone } from './cause/FishBone';
 import { copyText, reportMarkdown, reportText } from './cause/report';
 import { SankeyTab } from './cause/SankeyTab';
 import { CamBand, mixedSign } from './cause/camBand';
-import { CamFlipCard, CamShakeCard } from './cause/camCards';
+import { CamFlipCard, CamGrid, CamShakeCard } from './cause/camCards';
 import { SettleCard } from './cause/settleCard';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
@@ -489,7 +489,8 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
         {v ?? '—'}{low && !ok ? ' (읽을 수 없음)' : ''}</td>;
     };
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
-      {cam && fl && <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />}{/* (U-183 D: the field card first — the tables below as they were) */}
+      {cam && fl && <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />}
+      {cam && fl && <CamGrid pairs={(fl as unknown as { pairs?: (number | null)[][][] }).pairs} channels={cam.channels} flipped={(fl.tests.relation as string[] | undefined) ?? []} />}{/* (W-1: the correlation grid under the card) */}{/* (U-183 D: the field card first — the tables below as they were) */}
       {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} loud={(nz.tests.rolls as string[] | undefined) ?? []} of={Number(nz.tests.of_rolls ?? 0)} />}{/* (검토 S7-96 §2-2: the rolls the judgement saw loud) */}
       {cam && bands.length > 1 && <CamBand bands={bands} channels={cam.channels} onRolls={onRolls} />}
       {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>

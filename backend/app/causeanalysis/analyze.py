@@ -414,6 +414,34 @@ def _rel_matrix(rolls: list[dict], s: dict) -> np.ndarray | None:
     return rel
 
 
+# (NOTE_1204b §2 · W-1 · U-191 당김 · switch camGrid: camera × camera correlation per axis — the same moves as _rel_matrix; shown only)
+CAM_GRID = True
+
+
+def _pair_corr(rolls: list[dict]) -> list | None:
+    """[X 4×4, Y 4×4] Pearson correlation of the four cameras' moves (each bar's growth E and the start values' step) —
+    a flipped camera's row and column come out negative. None when too few moves; a pair without spread: None."""
+    pts = []
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) >= 3:
+            E, D = _arr(bars, "E"), _arr(bars, "D")
+            pts.append(np.concatenate([E, np.diff(D, axis=0)], axis=0))
+    if not pts:
+        return None
+    P = np.concatenate(pts)
+    out = []
+    for ax in range(2):
+        sig = P[:, ax * 4:(ax + 1) * 4]
+        ok = np.all(np.isfinite(sig), axis=1)
+        if ok.sum() <= 10:
+            return None
+        with np.errstate(invalid="ignore", divide="ignore"):
+            c = np.corrcoef(sig[ok].T)
+        out.append([[None if not np.isfinite(v) else round(float(v), 2) for v in row] for row in c])
+    return out
+
+
 def _rel_roll(feat: dict, s: dict, cfg: dict) -> tuple[np.ndarray, np.ndarray] | None:
     """RC7 6-1 · 6-2: one roll's relation (as _rel_matrix) and whether each camera · axis can be read there — the others'
     moves (RMS) at least read_k × this camera's layer jitter, and above the smallest effect (a direction read in the
@@ -500,6 +528,8 @@ def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     out = {"key": "cam_flip", "per_roll": [], "share": {"share": None}, "facts": {"cam_flip": True},
            "tests": {"relation": [f"{rd['names'][c]} {'XY'[ax]}" for c, ax in rd["flips"]], "rolls": rd["per_roll"]},
            "relation": np.round(rel, 2).tolist() if rel is not None else None}
+    if CAM_GRID:
+        out["pairs"] = _pair_corr(rolls)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         out["arrows"] = [{**a, "camera": rd["names"][c]} for c, a in enumerate(_arrows(rolls))]
