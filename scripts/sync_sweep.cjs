@@ -121,6 +121,23 @@ const CASES = {
     const body = await p.locator('section.core-win[data-kind="eqmap"] canvas, section.core-win[data-kind="eqmap"] svg[data-testid]').count();
     check(`S04r 새로 고침 뒤 → 현상 지도 빈 상태 · 칩 '${chip}'`, !!h && /^따르지 않음 — ./.test(chip) && body === 0, { h, chip, body });
   },
+  // (걸음 0 S7 자리 잡기 §4 가 · 라: the settling card on EQ017 · CM31 (big copy) — another equipment picked → not EQ017's card · reload → the card again, its own)
+  async S33(p) { await start(p); await p.getByPlaceholder('이름으로 거르기').fill('EQ017'); await p.waitForTimeout(700); await unfold(p, 2);
+    await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: 'CM31' }).first().click(); await p.waitForTimeout(800);
+    await open(p, 'tab.cause', 'causean'); const body = p.getByTestId('cause-body').first(); await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 });
+    await body.locator('[data-testid=cause-tab-position]').click(); await p.waitForTimeout(800);
+    const t0 = (await body.getByTestId('settle-card-title').innerText().catch(() => '')).trim();
+    await p.getByPlaceholder('이름으로 거르기').fill(''); await p.waitForTimeout(700); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(6000);
+    const t1 = (await p.getByTestId('cause-body').first().getByTestId('settle-card-title').innerText().catch(() => '')).trim();
+    check(`S33 (가) 자리 잡기 카드 '${t0}' → 다른 설비 → '${t1 || '(없음)'}'`, t0.startsWith('EQ017 · ') && !t1.startsWith('EQ017 · '), { t0, t1 });
+  },
+  async S34(p) { await CASES.S33(p); res.pop(); await p.getByPlaceholder('이름으로 거르기').fill('EQ017'); await p.waitForTimeout(700); await unfold(p, 2);
+    await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: 'CM31' }).first().click(); await p.waitForTimeout(6000);
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(3000); const body = p.getByTestId('cause-body').first();
+    await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 }).catch(() => {}); await body.locator('[data-testid=cause-tab-position]').click().catch(() => {}); await p.waitForTimeout(800);
+    const n = await body.getByTestId('settle-card').count(), t = (await body.getByTestId('settle-card-title').innerText().catch(() => '')).trim();
+    check(`S34 (라) 새로 고침 뒤 카드 ${n} '${t}'`, n === 1 && t.startsWith('EQ017 · '), { n, t });
+  },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)
     const other = p.locator('[role=treeitem][aria-level="1"]').nth(1);
