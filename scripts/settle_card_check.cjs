@@ -1,0 +1,57 @@
+// 걸음 0 S7 자리 잡기 §4 (switch settleCard): the settling card on 원인 분석 › '롤 위치' (and '다시 시작') — on an equipment × model
+// where settling is found. The card's three numbers = the server's answer (the representative roll's |A| · n = ng_split.n · the two
+// NG rates) · ① eight plates · ② a line per found roll · ③ a row per found roll · a ③ row pressed → that roll is '지금 묶음' and the
+// explorer's pick stays (동기화 나) · page errors 0 · pictures (dark · 1920 and 1366 — shot_guard).
+// Big copy: EQ=EQ017 MODEL=CM31. Usage: [EQ=… MODEL=…] node scripts/settle_card_check.cjs <base> [outDir]
+const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs');
+const BASE = process.argv[2], OUT = process.argv[3], EQ = process.env.EQ || 'EQ017', MODEL = process.env.MODEL || 'CM31';
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  for (const [vw, vh] of [[1920, 1065], [1366, 768]]) {
+    const p = await (await b.newContext({ viewport: { width: vw, height: vh }, colorScheme: 'dark' })).newPage();
+    p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+    try {
+      await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+      if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+      await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(600);
+      const e2 = p.locator('[role=treeitem][aria-level="2"]').first(); if ((await e2.getAttribute('aria-expanded')) === 'false') { await e2.locator('.core-fold').click(); await p.waitForTimeout(500); }
+      await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first().click(); await p.waitForTimeout(800);
+      const sel0 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s) => s.split('\n')[0]).join(',');
+      await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200);
+      await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click();
+      const body = p.getByTestId('cause-body').first();
+      await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 });
+      await body.locator('[data-testid=cause-tab-position]').click(); await p.waitForTimeout(800);
+      const card = body.getByTestId('settle-card');
+      if (!(await card.count())) { check(`${vw}: the card on '롤 위치'`, false, {}); continue; }
+      if (vw === 1920) {
+        const ds = (await (await p.evaluate(async () => (await fetch('/api/datasets')).json())).find((d) => d.default) ?? {}).id ?? await body.getAttribute('data-ds'), eq = EQ;
+        const rolls = await p.evaluate(async ([d, e, m]) => (await (await fetch(`/api/explorer?dataset=${d}`)).json()).equipments.find((x) => x.equip === e).products.find((x) => x.product === m).rolls.map((r) => r.roll), [ds, EQ, MODEL]); // (the model's rolls — as the window took them)
+        const f = await p.evaluate(async ([e, r, d]) => { for (let i = 0; i < 60; i++) { const j = await (await fetch(`/api/equipments/${encodeURIComponent(e)}/cause?rolls=${encodeURIComponent(r.join(','))}&dataset=${d}`)).json(); if (j.families) return j.families.find((x) => x.key === 'settle'); await new Promise((ok) => setTimeout(ok, 1000)); } return null; }, [eq, rolls, ds]); // (a job's ticket first — asked again until the answer)
+        const found = f.per_roll.map((A, i) => ({ i, A })).filter((x) => x.A && f.fit[x.i]);
+        const s = [...found.map((x) => Math.abs(x.A))].sort((a, z) => a - z), mid = s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+        const rep = found.reduce((q, x) => (Math.abs(Math.abs(x.A) - mid) < Math.abs(Math.abs(q.A) - mid) ? x : q), found[0]);
+        const pct = (r) => (r == null ? '–' : `${Math.round(r * 1000) / 10}`);
+        const a = (await card.getByTestId('settle-card-a').innerText()).trim(), n = (await card.getByTestId('settle-card-n').innerText()).trim(), ng = (await card.getByTestId('settle-card-ng').innerText()).trim();
+        check(`the three numbers = the answer: |A| ${a} · ${n} · NG ${ng}`, a === `${Math.abs(rep.A).toFixed(1)} µm` && n.startsWith(`${f.ng_split.n} `) && ng === `${pct(f.ng_split.first.rate)} % · ${pct(f.ng_split.rest.rate)} %`, { a, n, ng, rep: rep.A, split: f.ng_split });
+        const plates = await card.getByTestId('settle-film-plate').count(), lines = await card.getByTestId('settle-overlay-line').count(), rowsN = await card.getByTestId('settle-heat-row').count();
+        check(`① plates ${plates} (≤ 8) · ② lines ${lines} · ③ rows ${rowsN} = found rolls ${found.length}`, plates >= 1 && plates <= 8 && lines === found.length && rowsN === found.length, { plates, lines, rowsN, found: found.length });
+        if (OUT) await shot(card, { path: `${OUT}/S7_settle_card_d1920.png` });
+        const row = card.getByTestId('settle-heat-row').first(), roll = await row.getAttribute('data-roll');
+        await row.click(); await p.waitForTimeout(1500);
+        const now = ((await p.locator('[data-area=status]').first().textContent().catch(() => '')) ?? '').match(/지금: [^·|]*/)?.[0]?.trim() ?? '';
+        const sel1 = (await p.locator('[role=treeitem][aria-selected=true]').allInnerTexts()).map((s2) => s2.split('\n')[0]).join(',');
+        check(`동기화 나: ③ row ${roll} pressed → '${now}' · the explorer's pick the same`, !!roll && now.includes(roll.split('@')[0]) && sel0 === sel1, { roll, now, sel0, sel1 });
+        await body.locator('[data-testid=cause-tab-restart]').click(); await p.waitForTimeout(600);
+        check(`'다시 시작' has the card too`, (await body.getByTestId('settle-card').count()) === 1, {});
+      } else if (OUT) { await card.scrollIntoViewIfNeeded(); await shot(p, { path: `${OUT}/S7_settle_card_d1366.png` }); } // (1366: the card is taller than the window — the screen as seen)
+    } catch (e) { errors.push(`the script stopped (${vw}): ${String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')}`); }
+    await p.close();
+  }
+  await b.close();
+  console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
+  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+})();
