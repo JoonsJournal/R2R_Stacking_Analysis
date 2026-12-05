@@ -135,16 +135,31 @@ def _settle_fit(bars: list[dict], y: np.ndarray, cfg: dict) -> tuple[int, dict |
     return k0, approach(np.arange(k0, dtype=float), y[:k0])
 
 
+# (걸음 0 S7 자리 잡기 §1 · switch settleCard: the settling card's numbers — values _settle already has, exported; no new verdict)
+SETTLE_CARD = True
+SETTLED_FRAC = 0.5  # (a roll 'settled' at the first bar whose fitted rest |A·e^(−j/τ)| is under min_effect × this — shown only)
+
+
+def _settled_at(ap: dict | None, k: int, me: float) -> int | None:
+    """The settled bar (1-based) on the fitted curve: the first j with |A·e^(−j/τ)| < me × SETTLED_FRAC (none: None)."""
+    if not ap or not ap.get("tau") or ap["tau"] <= 0:
+        return None
+    j = next((j for j in range(0, max(k, 60)) if abs(ap["A"]) * math.exp(-j / ap["tau"]) < me * SETTLED_FRAC), None)
+    return None if j is None else j + 1
+
+
 def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     """6.2 · 6.6 settling at the roll's start: the start values approach their level (an approach fits better than a line,
     most of the change in the first third) — per roll its size A; T5 (sizes), T13 (shapes), T4 (after a stop again), T14
     (the longer the stop, the larger)."""
     me = s["min_effect_um"]
     per, curves, stops, mode = [], [], [], None
+    fit, stop_at, settled_at = [], [], []  # (settleCard — one per roll, as per_roll)
     for r in rolls:
         bars = _bars(r["feat"])
         if len(bars) < 6:
             per.append(None)
+            fit.append(None), stop_at.append([]), settled_at.append(None)
             continue
         D = bar_modes(r["feat"], bars)["D"]
         if mode is None:  # (the mode the first roll settles in — the same mode in every roll)
@@ -159,6 +174,9 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         y = np.asarray(D[mode], float)
         _k0, ap = _settle_fit(bars, y, cfg)
         per.append(ap["A"] if ap and abs(ap["A"]) >= 0.3 * me else 0.0)
+        fit.append({"A": round(ap["A"], 3), "tau": round(ap["tau"], 3), "level": round(ap["L"], 3), "k0": int(_k0)} if ap else None)
+        settled_at.append(_settled_at(ap, len(bars), me) if per[-1] else None)
+        stop_at.append([])
         k = min(12, len(y))
         curves.append((y[:k] - np.nanmedian(y[k // 2:])) / (abs(per[-1]) or 1.0))
         for j in range(3, len(bars)):  # the stops inside the roll: the start value's jump against its settling size
@@ -166,6 +184,7 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             if g >= cfg["stop"]["min_minutes"] and per[-1]:
                 jump = float(y[j] - np.nanmedian(y[max(0, j - 3):j]))
                 stops.append((g, jump / per[-1]))
+                stop_at[-1].append({"bar": j + 1, "gap_min": round(float(g), 1), "jump": round(jump, 3)})
     facts, tests = {}, {}
     sh = _share(per)
     n = sum(1 for x in per if x is not None)
@@ -191,7 +210,10 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             if tests["T14"] == "grows":
                 facts["stop_grows"] = True
     ys = [np.asarray(bar_modes(r["feat"], _bars(r["feat"]))["D"][mode], float).round(3).tolist() if len(_bars(r["feat"])) >= 6 else [] for r in rolls]
-    return {"key": "settle", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "stops": len(stops), "curves": ys}
+    out = {"key": "settle", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "stops": len(stops), "curves": ys}
+    if SETTLE_CARD:
+        out.update(fit=fit, stop_at=stop_at, settled_at=settled_at)
+    return out
 
 
 def _shape_basis(s_: np.ndarray, C: float | None) -> dict:

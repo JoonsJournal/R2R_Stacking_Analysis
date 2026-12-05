@@ -161,7 +161,8 @@ def test_10_modes_orthogonal():
         assert sum(x ** 2 for x in md.values()) == pytest.approx(0.25 * (u ** 2).sum() + 0.25 * (v ** 2).sum())
 
 
-def test_11_settle_radius_answers_as_before():
+def test_11_settle_radius_answers_as_before(monkeypatch):
+    monkeypatch.setattr(ca, "SETTLE_CARD", False)  # (걸음 0 S7 자리 잡기: the switch off → the answer exactly as before)
     exp = json.loads((Path(__file__).parent / "data" / "contrib_settle_radius_before.json").read_text())
     for sid, want in exp.items():
         rolls = real(sid)

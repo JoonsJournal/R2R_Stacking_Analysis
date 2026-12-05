@@ -1216,6 +1216,29 @@ def _diag(eq: str, prod: str, rl: list[str], ex: frozenset) -> dict:
     return store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest(), rec.digest()), make)
 
 
+def _settle_ng_split(rolls: list[dict], fam: dict) -> dict | None:
+    """The rolls where settling was found: NG (our final Grade B or worse) among each roll's first n bars against the rest —
+    n = the median of their settled bars. Counts only (no verdict)."""
+    from .causeanalysis.analyze import _bars
+    at = [(i, k) for i, k in enumerate(fam.get("settled_at") or []) if k and (fam["per_roll"][i] or 0) != 0 and i < len(rolls)]
+    if not at:
+        return None
+    n = int(round(float(np.median([k for _, k in at]))))
+    fin = quality.bar_quality()
+    fin = fin["final"] if len(fin) else pd.Series(dtype=float)
+    c = {"first": [0, 0], "rest": [0, 0]}  # (NG · bars)
+    for i, _ in at:
+        for j, b in enumerate(_bars(rolls[i]["feat"])):
+            g = fin.get(b.get("uid"))
+            if g is None or not np.isfinite(g):
+                continue
+            side = c["first" if j < n else "rest"]
+            side[0] += int(g >= 2)
+            side[1] += 1
+    rate = lambda x: round(x[0] / x[1], 4) if x[1] else None  # noqa: E731
+    return {"n": n, "first": {"ng": c["first"][0], "bars": c["first"][1], "rate": rate(c["first"])}, "rest": {"ng": c["rest"][0], "bars": c["rest"][1], "rate": rate(c["rest"])}}
+
+
 def _cause_cfg(eq: str, rl: list[str]) -> tuple[dict, dict | None]:
     from .causeanalysis import analyze as cause
     from .causeanalysis import records as rec
@@ -1262,6 +1285,9 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
             raise HTTPException(500, f"원인 분석: 고른 롤 {len(unread)}개를 모두 읽지 못함")
         hist = rec.history(eq, rl)
         res = {**cause.analyze(out, settings(), cfg, records=rec.records(eq), n_history=sum(1 for v in hist.values() if v)), "records": rec.records(eq), "roll_dims": dims}
+        for fam in res.get("families", []):  # (걸음 0 S7 자리 잡기 §1 · settleCard: the first n bars against the rest — our Grade B or worse)
+            if fam.get("key") == "settle" and fam.get("settled_at") is not None:
+                fam["ng_split"] = _settle_ng_split(out, fam)
         notes = ([f"카메라가 빠진 bar {left}개는 층 자료에서 뺌"] if left else []) + ([f"읽지 못한 롤 {len(unread)}개는 빼고 봄"] if unread else [])
         if notes:
             res["notes"], res["unread"] = notes, unread
