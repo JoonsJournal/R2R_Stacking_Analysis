@@ -145,6 +145,23 @@ def _dummies() -> dict[str, int]:
     return out
 
 
+def roll_cum(h: pd.DataFrame, cfg: dict, dmy: dict[str, int] | None = None) -> tuple[dict[str, int], int]:
+    """'누적 적층 수' of one roll (U-133 — 검토 S7-114 §2): each bar's first layer from the roll's start (its dummies stacked
+    first) and the roll's total — NG bars count only when NG sheets count as consumed (else they are left out, as the matrix
+    leaves them). The matrix's cum axis and the roll-position card read it."""
+    dmy = _dummies() if dmy is None else dmy
+    own = bool(cfg["count_ng_layers_as_consumed"])
+    out: dict[str, int] = {}
+    cum = 0
+    for r in h.itertuples():
+        if r.status == "ng" and not own:
+            continue
+        cum += dmy.get(r.uid, 0)
+        out[str(r.uid)] = cum
+        cum += int(r.n_layers)
+    return out, cum
+
+
 def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pitch: float) -> dict:
     spec = MATRIX_METRICS[metric]
     th = indices.thresholds()["labels"]
@@ -162,6 +179,7 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
                                                      "end_time": _iso(h.at[i, "end_time"])})
         n_valid = int((h["status"] == "valid").sum())
         pos = cum = 0
+        xs = roll_cum(h, cfg, dmy)[0] if col_mode == "cum" else {}  # (the one count — S7-114 §2)
         if col_mode == TIME_MODE:  # the roll's start: its first bar's — its dummies' first row when it has them (src.dummy.t_from)
             starts = [pd.Timestamp(x) for x in h["start_time"].dropna()] + [t for t in (_dummy_from(getattr(r, "src", None)) for r in h.itertuples()) if t is not None]
             t_roll = min(starts) if starts else None
@@ -191,7 +209,7 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             elif col_mode == "norm":
                 x0, x1 = pos / n_valid, (pos + 1) / n_valid
             else:
-                x0, x1 = cum, cum + n_lay
+                x0 = xs.get(str(r.uid), cum); x1 = x0 + n_lay
             if not is_ng:
                 pos += 1
             cum += n_lay

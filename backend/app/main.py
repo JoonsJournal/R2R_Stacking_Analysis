@@ -1216,6 +1216,23 @@ def _diag(eq: str, prod: str, rl: list[str], ex: frozenset) -> dict:
     return store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest(), rec.digest()), make)
 
 
+def _radius_cum(eq: str, rolls: list[dict]) -> list[list[int]]:
+    """Per roll: the cumulative layer (matrix.roll_cum) of each bar the card reads, and the roll's total last ([] if none)."""
+    from . import matrix
+    from .causeanalysis.analyze import _bars
+    cfg = matrix.settings()  # (the matrix's own — the same count)
+    out = []
+    for r in rolls:
+        g = agg.ordered(eq, r["model"])
+        h = g[g["roll_id"].astype(str) == str(r["roll"])] if g is not None and len(g) else None
+        if h is None or not len(h):
+            out.append([]); continue
+        xs, total = matrix.roll_cum(h, cfg)
+        bars = _bars(r["feat"])
+        out.append([xs.get(str(b.get("uid")), -1) for b in bars] + [total] if len(bars) >= 8 else [])
+    return out
+
+
 def _radius_ng_third(rolls: list[dict], fam: dict) -> dict | None:
     """The rolls where the change was found: NG (our final Grade B or worse) in each roll's outside · middle · core third (by bar order)."""
     from .causeanalysis.analyze import _bars
@@ -1311,6 +1328,7 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
                 fam["ng_split"] = _settle_ng_split(out, fam)
             if fam.get("key") == "radius" and fam.get("way") is not None:  # (걸음 0 S7 변하는 모양 §A-1: the outside · middle · core thirds)
                 fam["ng_third"] = _radius_ng_third(out, fam)
+                fam["cum"] = _radius_cum(eq, out)  # (검토 S7-114 §2: the matrix's '누적 적층 수' — the machine's layers)
         notes = ([f"카메라가 빠진 bar {left}개는 층 자료에서 뺌"] if left else []) + ([f"읽지 못한 롤 {len(unread)}개는 빼고 봄"] if unread else [])
         if notes:
             res["notes"], res["unread"] = notes, unread
