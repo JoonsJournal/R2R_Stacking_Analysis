@@ -1,5 +1,5 @@
 **12/5 19:44 — 카드 PDF(당김 #3 · wip/cardpdf — 전체 시험 도는 중 · 20:35 쯤 끝)**
-- `ae708478`(lib +… cardPdf · views · baro · core 0): 자리 잡기 카드 머리에 [PDF 로] — A4 한 쪽(넓으면 가로) · 여백 36 pt · 카드 그림을 JPEG 그대로(DCTDecode) · 라이브러리 없음 · `자리잡기_EQ017.pdf` 189 KB. settle_card_check 7 / 7 · cardPdf.test(머리 · 객체 다섯 · xref 가 각 객체를 가리킴 · JPEG 그대로). 미리보기 `S7_settle_card_pdf_preview.png`(Quick Look — 읽기 도구에 PDF 렌더러가 없음).
+- `ae708478`(시험 +20 −0 · baro +4 −2 · lib +38 −0 · views +3 −0 · core 0 — numstat): 자리 잡기 카드 머리에 [PDF 로] — A4 한 쪽(넓으면 가로) · 여백 36 pt · 카드 그림을 JPEG 그대로(DCTDecode) · 라이브러리 없음 · `자리잡기_EQ017.pdf` 189 KB. settle_card_check 7 / 7 · cardPdf.test(머리 · 객체 다섯 · xref 가 각 객체를 가리킴 · JPEG 그대로). 미리보기 `S7_settle_card_pdf_preview.png`(Quick Look — 읽기 도구에 PDF 렌더러가 없음).
 - 지나면 rc5 · push → 22:00 밤 돌림 혼자(`tools/night.sh <rc5 머리> ~/r2r_v070/night_1205`).
 
 **12/5 19:41 — 저녁 점검(S7-113) · rc5 = `dc25ea25`(그림 문자 고침 · push)**
