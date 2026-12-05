@@ -1,3 +1,9 @@
+**12/6 02:06 — rc5 = `ecca55ac`(↑ 고침 + S05e · push) · 변하는 모양 백엔드를 rc5 위로(wip/radius2 · 시험 전)**
+- up 전체 시험(01:10 ~ 01:57 · 혼자): 단위 822 · 빌드 · 백엔드 1170 · e2e 884 → rc5 · push. sync_sweep S05e(설비에서 연 설비 요약이 bar 를 골라도 그 설비 · 앞 코드에서는 빈 상태) 지남. core 누계(awk) **+1339 −601**.
+- wip/radius2 = rc5 + `c872a49c`(_radius 내보냄) · `7bfce98b`(ng_third) · `ee128874`(roll_cum) · `41269d08`(roll_cum 시험): matrix · radius · contrib · settle 시험 39 + roll_cum 1 지남(있는 matrix 시험 그대로 = 롤 매트릭스의 답이 안 바뀜).
+- 큰 사본에서 radius 계열이 답에 나온 것: 설비 × 모델 80 가운데 **1**(EQ048 · CM30 · 모드 Ty · 쓸 수 있는 롤 1 · way none · cum 61 = bar 60 + 롤 전체) — 현장 같은 자료에서는 드묾 → 카드의 확인은 합성 장면(x16 / rolltrend_synth)으로.
+- 다음: 카드(§A-2) 짜기 → 아침 묶음 시험(radius2 + 카드).
+
 **12/6 01:10 — 밤 짐 새 넷: 진짜 둘은 한 까닭 → 고침(wip/up · 혼자 전체 시험 도는 중)**
 - **진짜(제 잘못 — X1(G) `4adce6ea`)**: 레벨 표의 ↑(한 단계 위를 읽음 — U-153)도 def.gate 에서 off 로 와서 열린 창을 ✕ 처럼 막았음 → 설비 요약이 bar · 롤 고름에서 빈 상태(`lead_level`) · 롤에서 넘기기 '설비 요약 — 이 롤의 설비' 가 그리지 않음(`menu_level`). 고침 `7893dba5`(core +3 −3 · baro +1 −1 · numstat): gate 가 up 을 알리고 열린 창은 ✕ · 꺼짐 · 나란히에만 머묾. lead_level 4 / 4 · menu_level 14 / 14 · sync S04g · S07g · S04r 지남 · 단위 822. (sync_sweep 이 이 길을 안 보았음 — 다음에 줄 하나: '설비 요약이 bar 고름에서 그 설비를 그림'.)
 - **기대**: `glyph_sheet` 모드 8 → 10(`e3da15e1`) — 지남. **시간**: `warm`(482 ms · 메모리 빡빡 때) — 손대지 않음.
