@@ -111,7 +111,7 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
         {Array.from({ length: 12 }, (_, j) => <text key={j} x={70 + j * 18 + 8} y={10} fontSize={9} textAnchor="middle" fill="currentColor">{j + 1}</text>)}
         {s.found.map((x, r) => { const d = dev(x.i).slice(0, 12), stops = new Set((g.stop_at?.[x.i] ?? []).map((t) => t.bar));
           return (<g key={x.i} data-testid="settle-heat-row" data-roll={rolls[x.i]?.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(rolls[x.i]?.roll ?? '') : undefined}>
-            <text x={66} y={14 + r * 16 + 11} fontSize={10} textAnchor="end" fill="currentColor">{rolls[x.i]?.roll}</text>
+            <text x={66} y={14 + r * 16 + 11} fontSize={10} textAnchor="end" fill="currentColor">{(rolls[x.i]?.roll ?? '').split('@')[0]}</text>
             {d.map((v, j) => { const st = step(v); return <rect key={j} x={70 + j * 18} y={14 + r * 16} width={16} height={14} fill={st < 0 ? 'none' : `rgba(220,38,38,${(0.15 + st * 0.2).toFixed(2)})`}
               stroke={stops.has(j + 1) ? '#ffffff' : 'none'} strokeWidth={stops.has(j + 1) ? 2 : 0} />; })}</g>); })}
       </svg></div>
