@@ -320,7 +320,7 @@ function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | nul
     <svg width={S} height={S} data-testid="datum-scatter" data-n={pts.length} role="img" aria-label={wd('baro.dt.scAria', {}, 'Datum 성분과 지수')}>
       <rect x={P} y={P} width={S - 2 * P} height={S - 2 * P} fill="none" stroke="var(--border)" />
       {pts.filter(([a, b]) => !(zoomed && beyond(a, b))).map(([a, b, i]) => <circle key={i} cx={sx(a)} cy={sy(b)} r={i === sel ? 4.5 : 3} fill={i === sel ? '#1F5FBF' : beyond(a, b) ? '#fff' : '#5B6470'} stroke={beyond(a, b) ? '#5B6470' : undefined}
-        data-testid="datum-scatter-pt" data-beyond={beyond(a, b) ? 1 : undefined} style={{ cursor: 'pointer' }} onClick={(e) => onPick(i, e.shiftKey)}>
+        data-testid="datum-scatter-pt" data-nav-skip data-beyond={beyond(a, b) ? 1 : undefined} style={{ cursor: 'pointer' }} onClick={(e) => onPick(i, e.shiftKey)}>
         <title>{`bar ${i + 1}: ${fmt(a, 2)}, ${fmt(b, 2)}${beyond(a, b) ? wd('baro.dt.beyond', {}, ' (축 밖 — 가장자리에 표시)') : ''}`}</title></circle>)}
       <text x={P} y={S - 6} fontSize={8} fill="#8A93A0">{fmt(x0, 2)}</text><text x={S - P} y={S - 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(x1, 2)}</text>
       <text x={P - 2} y={S - P} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y0, 1)}</text><text x={P - 2} y={P + 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y1, 1)}</text>

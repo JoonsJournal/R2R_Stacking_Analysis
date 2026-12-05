@@ -49,7 +49,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
       check(`⑤ 점 그림(${x0}): ${sc.groups ? `groups ${groups}` : `전체 ${plots[0]} = ${sc.n} · 칸 안 ${plots[1]} = ${within} · bins ${(sc.bins ?? []).length}`}`,
         sc.groups ? groups === 1 : plots[0] === sc.n && plots[1] === within && (await body.locator('[data-testid=relation-bins]').count()) === 1, { plots, n: sc.n, within });
       if (OUT) await shot(p, { path: `${OUT}/S7_6_3_relation_points_d1920.png` });
-      if (!sc.groups) { const z = await zoomCheck(p, body.locator('[data-testid=relation-plot-box]').first()); check(`⑤' U-185 점 그림: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); } else check(`⑤' U-185 점 그림: 무리 둘(그림 없음)`, true, {}); }
+      if (!sc.groups) { const z = await zoomCheck(p, body.locator('[data-testid=relation-plot-box]').first(), OUT && `${OUT}/U185b_relation`); check(`⑤' U-185 점 그림: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); } else check(`⑤' U-185 점 그림: 무리 둘(그림 없음)`, true, {}); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);

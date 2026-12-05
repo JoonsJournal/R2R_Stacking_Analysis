@@ -61,7 +61,13 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height * 0.4); const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'; await p.keyboard.down(MOD); await p.mouse.wheel(0, 300); await p.keyboard.up(MOD); await p.waitForTimeout(400);
         const r1 = await ob.getAttribute('data-range'); await p.keyboard.press('Home'); await p.waitForTimeout(400); const r2 = await ob.getAttribute('data-range');
         check(`② U-185: zoom key + wheel ${r0} → ${r1} · Home → ${r2}`, r0 === '1-20' && r1 !== r0 && r2 === r0, { r0, r1, r2 });
-        { const z = await zoomCheck(p, body.getByTestId('cause-overlay-box')); check(`U-185 롤 위치로 겹친 선: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); }
+        { const z = await zoomCheck(p, body.getByTestId('cause-overlay-box'), OUT && `${OUT}/U185b_causepos`); check(`U-185 롤 위치로 겹친 선: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); }
+        { // (12/6: a ② line pressed → that roll is '지금' — the chart's pointer capture had kept the press from the line)
+          const ln = card.getByTestId('settle-overlay-line').last(), lr = await ln.getAttribute('data-roll');
+          const xy = await ln.evaluate((e) => { const L = e.getTotalLength(), q = e.getPointAtLength(L * 0.3), m = e.getScreenCTM(); return { x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f }; }); // (a point ON the stroke — the line has no fill)
+          await p.mouse.click(xy.x, xy.y); await p.waitForTimeout(1500);
+          const now2 = ((await p.locator('[data-area=status]').first().textContent().catch(() => '')) ?? '').match(/지금: [^·|]*/)?.[0]?.trim() ?? '';
+          check(`동기화 나 (②): line ${lr} pressed → '${now2}'`, !!lr && now2.includes(lr.split('@')[0]), { lr, now2 }); }
         const row = card.getByTestId('settle-heat-row').first(), roll = await row.getAttribute('data-roll');
         await row.click(); await p.waitForTimeout(1500);
         const now = ((await p.locator('[data-area=status]').first().textContent().catch(() => '')) ?? '').match(/지금: [^·|]*/)?.[0]?.trim() ?? '';
@@ -76,5 +82,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 8 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 9 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

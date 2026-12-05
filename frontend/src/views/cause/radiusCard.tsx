@@ -68,7 +68,7 @@ function Scissors({ found, rolls, onRoll, aria, axis }: { found: NonNullable<Ret
         <defs><clipPath id="radius-sc-clip"><rect x={L2} y={0} width={W2 - L2 - 8} height={H2} /></clipPath></defs>
         <line x1={L2} x2={W2 - 8} y1={Y2(0)} y2={Y2(0)} stroke="currentColor" strokeOpacity={0.4} />
         <g clipPath="url(#radius-sc-clip)">
-          {found.map((r) => <g key={r.i} data-testid="radius-sc-roll" data-roll={rolls[r.i]?.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(rolls[r.i]?.roll ?? '') : undefined}>
+          {found.map((r) => <g key={r.i} data-testid="radius-sc-roll" data-nav-skip data-roll={rolls[r.i]?.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(rolls[r.i]?.roll ?? '') : undefined}>
             <path d={path(r.at, r.x)} fill="none" stroke={OR(0.3)} /><path d={path(r.at, r.y)} fill="none" stroke={BL(0.3)} /></g>)}
           <path d={mline(midOf('x'))} fill="none" stroke={OR(0.95)} strokeWidth={2.2} /><path d={mline(midOf('y'))} fill="none" stroke={BL(0.95)} strokeWidth={2.2} />
         </g>

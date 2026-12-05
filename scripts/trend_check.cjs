@@ -47,6 +47,9 @@ const BASE = process.argv[2];
       check(`step 7: rc8's tool row not drawn (${own}) · the window's: tool · 전체 범위 · 값 맞춤 (disabled: ${['trend.full', 'trend.valueFit'].map((x) => has(x)?.[1] ?? 'no').join(' · ')}) · 이동 pressed (${pan})`,
         own === 0 && has('opt.rolltrend.tool.select') && has('trend.full') && has('trend.full')[1] !== 'true' && has('trend.valueFit') && has('trend.valueFit')[1] !== 'true' && pan === 'true', tools);
     }
+    { // (U-191 · 그림 문자: in the modes view each mode row with a B glyph has it under its name — the camera view none)
+      const gl = await body.evaluate((e) => ({ rows: [...e.querySelectorAll('[data-testid^=rt-row-]')].filter((x) => x.querySelector('[data-testid=rt-glyph]')).length, ks: [...e.querySelectorAll('[data-testid=rt-glyph]')].map((x) => x.dataset.k) }));
+      check(`그림 문자: 모드 줄의 그림 ${gl.rows} (${gl.ks.join(',')})`, gl.rows >= 4 && gl.ks.every((k) => ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky', 'Ax', 'By'].includes(k)), gl); }
     await win.locator('.core-win-tools [data-cmd="opt.rolltrend.view.cams"]').click(); await p.waitForTimeout(1500); // (two values — the tool row's segment)
     const cams = await body.evaluate((e) => [...e.querySelectorAll('[data-testid^=rt-row-]')].map((x) => x.getAttribute('aria-label')).slice(0, 3));
     check(`step 4: the view from the tool row — the camera rows (${cams.join(' · ')})`, (await body.getAttribute('data-view')) === 'cams' && !cams.includes('이동 MD'), cams);

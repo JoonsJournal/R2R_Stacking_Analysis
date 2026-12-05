@@ -162,7 +162,7 @@ function Overlay({ lines, fit, n, nth, aria, onRoll }: { lines: { d: number[]; r
         <g clipPath="url(#settle-clip)">
           {bandPath && <path d={bandPath} fill={OR(0.12)} />}
           {lines.map((l, i) => <path key={i} d={path(J.map((j) => l.d[j]))} fill="none" stroke={OR(0.35)} strokeWidth={1} data-testid="settle-overlay-line" data-roll={l.roll}
-            style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(l.roll) : undefined} />)}
+            style={{ cursor: onRoll ? 'pointer' : undefined }} data-nav-skip onClick={onRoll ? () => onRoll(l.roll) : undefined} />)}
           <path d={path(mid)} fill="none" stroke={OR(0.95)} strokeWidth={2} />
           {fit && fit.tau > 0 && <path d={path(J.map((j) => fit.A * Math.exp(-j / fit.tau)))} fill="none" stroke="currentColor" strokeOpacity={0.55} strokeDasharray="4 3" data-testid="settle-overlay-fit" />}{/* (검토 S7-108 §2: the representative roll's fitted approach — towards 0) */}
           {lines.flatMap((l, i) => J.filter((j) => Number.isFinite(l.d[j]) && Math.abs(l.d[j]) > lim).map((j) => <text key={`${i}-${j}`} x={X(j)} y={l.d[j] > 0 ? T2 + 8 : H2 - 20} fontSize={9} textAnchor="middle" fill={OR(0.95)} data-testid="settle-overlay-beyond">{l.d[j] > 0 ? '▲' : '▼'}</text>))}

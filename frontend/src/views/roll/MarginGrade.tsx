@@ -149,7 +149,7 @@ function Scatter({ r }: { r: MG }) {
         <g clipPath="url(#mg-clip)">
         {pts.map((p) => (
           <circle key={p.uid} cx={X(p.value!)} cy={Y(100 - p.final_margin!)} r={3} fill={gradeColor((p.final_grade ?? null) as 'A' | null)} stroke="#1C1F24" strokeWidth={0.4}
-            style={{ cursor: 'pointer' }} data-testid="mg-point" data-uid={p.uid}
+            style={{ cursor: 'pointer' }} data-testid="mg-point" data-nav-skip data-uid={p.uid}
             {...(host?.lookAt ? { onDoubleClick: () => host.lookAt?.(p.uid) } : { onClick: () => nav(barHref(p.uid)) })}>
             <title>{w('baro.mg.scPoint', { bar: p.label, m: r.metric_label, v: fmt(p.value, 2), u: unitWord(r.unit, w), mg: fmt(p.final_margin, 1), g: p.final_grade ?? '–' }, `${p.label} · ${r.metric_label} ${fmt(p.value, 2)} ${r.unit} · 최종 MARGIN ${fmt(p.final_margin, 1)} % (${p.final_grade ?? '–'})`)}</title>
           </circle>

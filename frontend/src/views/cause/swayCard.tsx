@@ -76,8 +76,8 @@ function Flow({ lines, rep, dots, words, onRoll }: { lines: { roll: string; pts:
         {lo < 0 && hi > 0 && <line x1={L2} x2={W2 - 8} y1={Y(0)} y2={Y(0)} stroke="currentColor" strokeOpacity={0.4} />}
         <g clipPath="url(#sway-clip)">
           {bandPath && <path d={bandPath} fill={OR(0.12)} data-testid="sway-flow-band" />}
-          {lines.map((l, k) => (k === rep ? null : <path key={l.roll} d={path(bins[k])} fill="none" stroke="rgba(154,160,166,0.7)" strokeWidth={1.1} data-testid="sway-flow-line" data-roll={l.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(l.roll) : undefined} />))}
-          {R.length > 0 && <path d={path(R)} fill="none" stroke={OR(0.95)} strokeWidth={2} data-testid="sway-flow-line" data-roll={lines[rep].roll} data-rep="1" style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(lines[rep].roll) : undefined} />}
+          {lines.map((l, k) => (k === rep ? null : <path key={l.roll} d={path(bins[k])} fill="none" stroke="rgba(154,160,166,0.7)" strokeWidth={1.1} data-testid="sway-flow-line" data-nav-skip data-roll={l.roll} style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(l.roll) : undefined} />))}
+          {R.length > 0 && <path d={path(R)} fill="none" stroke={OR(0.95)} strokeWidth={2} data-testid="sway-flow-line" data-nav-skip data-roll={lines[rep].roll} data-rep="1" style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(lines[rep].roll) : undefined} />}
           {out.map((o, j) => <text key={j} x={X(o.x)} y={o.up ? T2 + 6 : H2 - 20} fontSize={8} textAnchor="middle" fill="currentColor" fillOpacity={0.7}>{o.up ? '▲' : '▼'}</text>)}
           <g transform={`translate(0 ${H2 + 4})`} data-testid="sway-dots">
             <line x1={L2} x2={W2 - 8} y1={HD - 8} y2={HD - 8} stroke="currentColor" strokeOpacity={0.2} />
