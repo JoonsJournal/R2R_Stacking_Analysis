@@ -60,7 +60,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   useEffect(() => { if (!from.current) return; const bye = () => { const w0 = view(W.ws.model);
     for (const id of allOf(w0, W.host)) { try { localStorage.setItem(`anda.out.${w0.windows[id]?.kind}`, JSON.stringify({ x: screenX, y: screenY, w: outerWidth, h: outerHeight })); } catch { /* (no store) */ } }
     W.act(allOf(w0, W.host).flatMap((id) => moveHost(view(W.ws.model), { win: id, to: from.current! }))); };
-    window.addEventListener('pagehide', bye); return () => window.removeEventListener('pagehide', bye); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    window.addEventListener('beforeunload', bye); return () => window.removeEventListener('beforeunload', bye); }, []); // eslint-disable-line react-hooks/exhaustive-deps — (beforeunload: before the bus says bye at pagehide — world.ts)
   const hadWin = useRef(false); // (a separate window left with none — its window went home: it closes itself)
   useEffect(() => { if (!from.current) return; if (windowsNow > 0) hadWin.current = true; else if (hadWin.current) window.close(); }, [windowsNow]);
   const sepOpen = (id: string, sx: number, sy: number, gx: number) => { // (§2-1 · 2-3 · 2-4: where it was let go · its last place · undo · blocked)

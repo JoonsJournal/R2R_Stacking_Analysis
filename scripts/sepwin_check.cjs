@@ -29,7 +29,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const [pop, chip] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), dragOut(id)]);
     await pop.waitForLoadState('networkidle'); await pop.waitForTimeout(3000);
     const u = new URL(pop.url()), inPop = await pop.locator(`[data-tab-win="${id}"], .core-win[data-win="${id}"]`).count(), mainHas = (await tabs()).includes(id);
-    check(`① tab out (chip ${chip}) → a separate window takes ${id} (take ${u.searchParams.get('take')} · from ${!!u.searchParams.get('from')} · there ${inPop} · main ${mainHas ? 'still has it' : 'not'})`, chip === 1 && u.searchParams.get('take') === id && inPop >= 1 && !mainHas, { url: pop.url(), inPop, mainHas });
+    check(`① tab out (chip ${chip}) → a separate window takes ${id} (take ${u.searchParams.get('take')} · from ${!!u.searchParams.get('from')} · there ${inPop} · main ${mainHas ? 'still has it' : 'not'})`, chip === 1 && !!u.searchParams.get('from') && inPop >= 1 && !mainHas /* (take is let go from the address once taken) */, { url: pop.url(), inPop, mainHas });
     if (OUT) await shot(pop, { path: `${OUT}/S7_sepwin_pop_d1600.png` });
     // ② [본창으로] → back · the separate window closes itself
     const closed = pop.waitForEvent('close', { timeout: 10000 }).then(() => true).catch(() => false);
