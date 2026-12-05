@@ -1,3 +1,8 @@
+**12/6 02:13 — '롤이 풀리며 변하는 모양' 카드 됨(wip/radius2 — 전체 시험 도는 중 · 혼자 · 답에 닿음)**
+- wip/radius2 = rc5 `ecca55ac` + 백엔드 넷(_radius 내보냄 · ng_third · roll_cum · roll_cum 시험) + `0ed06f1a`(장면 X7 에서 진짜 _radius: way reverse 5 / 6 · dx ≈ +3 · dy ≈ −1 · k 0.34 ~ 0.40 = 장면의 X : Y −0.35) + `c3c06c99` 카드(views +151 −1 · baro +13 · core 0 · 시험 +21) + `ccbdfda8` radius_card_check(2 / 2).
+- 카드: 롤 위치 탭 맨 위(자리 잡기와 함께면 큰 쪽이 위) · 수 셋 · ① 여섯 자리(누적 적층수) · ② 가위 · ③ 모양의 길 · ⅓ 셋의 NG · 그림으로 · PDF 로. 큰 사본에서는 80 가운데 1 이라 확인은 장면 보기 `?shell=v07&cardsheet=radius`(X7 의 답을 픽스처로). 사진 `S7_radius_card_dark` · `_light`.
+- 남은 것(오전): 동기화 넷(가 · 다 · 라 — 나 = ③ · ② 의 롤을 누르면 지금 묶음은 있음) · ② 의 U-185 조작 · 사행 카드(§B).
+
 **12/6 02:06 — rc5 = `ecca55ac`(↑ 고침 + S05e · push) · 변하는 모양 백엔드를 rc5 위로(wip/radius2 · 시험 전)**
 - up 전체 시험(01:10 ~ 01:57 · 혼자): 단위 822 · 빌드 · 백엔드 1170 · e2e 884 → rc5 · push. sync_sweep S05e(설비에서 연 설비 요약이 bar 를 골라도 그 설비 · 앞 코드에서는 빈 상태) 지남. core 누계(awk) **+1339 −601**.
 - wip/radius2 = rc5 + `c872a49c`(_radius 내보냄) · `7bfce98b`(ng_third) · `ee128874`(roll_cum) · `41269d08`(roll_cum 시험): matrix · radius · contrib · settle 시험 39 + roll_cum 1 지남(있는 matrix 시험 그대로 = 롤 매트릭스의 답이 안 바뀜).
