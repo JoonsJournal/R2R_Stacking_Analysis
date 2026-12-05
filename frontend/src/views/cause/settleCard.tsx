@@ -8,6 +8,9 @@
 import { useWinWords } from '../../lib/winStore';
 import { GlyphPlain } from '../../components/GlyphPlain';
 import type { CauseFamily, CauseRoll } from '../../api';
+import { useRef, useState } from 'react';
+import { useChartNav } from '../../lib/useChartNav';
+import type { Tool } from '../../lib/interaction';
 import { BAND_HATCH, RollBand } from './rollBand';
 
 export const SETTLE_CARD = { on: true }; // (the switch — off: no card)
@@ -77,30 +80,10 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
     <div data-testid="settle-film"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.settle.film', { roll: rolls[s.rep.i]?.roll ?? '' }, `① 처음 bar 여덟 — 위에서 봄 (${rolls[s.rep.i]?.roll ?? ''} · 과장)`)}</div>
       <svg width={12 + 8 * (B + gap)} height={B + 32} role="img" aria-label={w('baro.card.settle.filmAria', {}, '처음 bar 여덟의 위에서 본 판')}>{d0.map(plate)}</svg></div>
   );
-  // ── ② the starts laid over each other: bar 1 ~ 20 · each found roll's start minus its level ──
-  const N = 20, W2 = 420, H2 = 150, L2 = 36, T2 = 8;
-  const lines = s.found.map((x) => dev(x.i).slice(0, N));
-  const all = lines.flat().filter(Number.isFinite), lim = Math.max(1e-9, ...all.map((v) => Math.abs(v)));
-  const X = (j: number) => L2 + (j / (N - 1)) * (W2 - L2 - 8), Y = (v: number) => T2 + (1 - (v + lim) / (2 * lim)) * (H2 - T2 - 18);
-  const at = (j: number) => lines.map((l) => l[j]).filter(Number.isFinite);
-  const mid = Array.from({ length: N }, (_, j) => (at(j).length ? median(at(j)) : NaN));
-  const lo = Array.from({ length: N }, (_, j) => (at(j).length ? quant(at(j), 0.25) : NaN)), hi = Array.from({ length: N }, (_, j) => (at(j).length ? quant(at(j), 0.75) : NaN));
-  const path = (ys: number[]) => ys.map((v, j) => (Number.isFinite(v) ? `${j && Number.isFinite(ys[j - 1]) ? 'L' : 'M'}${X(j).toFixed(1)},${Y(v).toFixed(1)}` : '')).join('');
-  const bandPath = lo.every(Number.isFinite) ? `${path(hi)}${lo.map((_v, j) => `L${X(N - 1 - j).toFixed(1)},${Y(lo[N - 1 - j]).toFixed(1)}`).join('')}Z` : '';
+  // ── ② the starts laid over each other: bar order · each found roll's start minus its level (U-185 controls — Overlay) ──
   const over = (
     <div data-testid="settle-overlay"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.settle.over', {}, '② 롤의 처음을 맞춰 겹침 — 가로 bar 차례 · 세로 제 수준에서 어긋남(µm)')}</div>
-      <svg width={W2} height={H2} role="img" aria-label={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')}>
-        <line x1={L2} x2={W2 - 8} y1={Y(0)} y2={Y(0)} stroke="currentColor" strokeOpacity={0.4} />
-        {bandPath && <path d={bandPath} fill="rgba(220,38,38,0.12)" />}
-        {lines.map((l, i) => <path key={i} d={path(l)} fill="none" stroke="rgba(220,38,38,0.35)" strokeWidth={1} data-testid="settle-overlay-line" data-roll={rolls[s.found[i].i]?.roll}
-          style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(rolls[s.found[i].i]?.roll ?? '') : undefined} />)}
-        <path d={path(mid)} fill="none" stroke="rgba(220,38,38,0.95)" strokeWidth={2} />
-        {s.n != null && s.n <= N && <g><line x1={X(s.n - 1)} x2={X(s.n - 1)} y1={T2} y2={H2 - 18} stroke="currentColor" strokeDasharray="4 3" strokeOpacity={0.7} />
-          <text x={X(s.n - 1) + 4} y={T2 + 10} fontSize={11} fill="currentColor">{w('baro.card.settle.nth', { n: s.n }, `${s.n} 번째 bar`)}</text></g>}
-        <text x={L2 - 4} y={Y(lim) + 4} fontSize={10} textAnchor="end" fill="currentColor">{lim.toFixed(1)}</text>
-        <text x={L2 - 4} y={Y(-lim) + 4} fontSize={10} textAnchor="end" fill="currentColor">{(-lim).toFixed(1)}</text>
-        {[0, 4, 9, 14, 19].map((j) => <text key={j} x={X(j)} y={H2 - 4} fontSize={10} textAnchor="middle" fill="currentColor">{j + 1}</text>)}
-      </svg></div>
+      <Overlay lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></div>
   );
   // ── ③ rolls × the first 12 bars: |deviation| in five steps of one hue · a bar after a long stop outlined ──
   const top = Math.max(1e-9, ...s.found.flatMap((x) => dev(x.i).slice(0, 12).map((v) => Math.abs(v))).filter(Number.isFinite));
@@ -132,6 +115,49 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   return (
     <div className="panel" data-testid="settle-card" data-mode={mode} style={{ marginBottom: 10, padding: 10 }}>
       {head}{band}{nums}{film}{over}{heat}{value}
+    </div>
+  );
+}
+
+/** ② with the charts' one set of controls (U-185): bar order across (bars 1 ~ 20 first · zoom · pan to every bar) · the values zoom
+ *  (Shift + wheel over the value axis) · Home both back. A line pressed → that roll (동기화 나). */
+function Overlay({ lines, n, nth, aria, onRoll }: { lines: { d: number[]; roll: string }[]; n: number | null; nth: (k: number) => string; aria: string; onRoll?: (roll: string) => void }) {
+  const W2 = 420, H2 = 150, L2 = 36, T2 = 8;
+  const maxN = Math.max(20, ...lines.map((l) => l.d.length));
+  const [range, setRange] = useState<[number, number] | null>(null), [vz, setVz] = useState(1), [tool, setTool] = useState<Tool>('select');
+  const box = useRef<HTMLDivElement | null>(null);
+  const [a, b] = range ?? [1, Math.min(20, maxN)];
+  const X = (j: number) => L2 + ((j + 1 - a) / Math.max(1e-9, b - a)) * (W2 - L2 - 8);
+  const unitAt = (cx: number) => { const r = box.current?.getBoundingClientRect(); return r ? a + ((cx - r.left - L2) / (W2 - L2 - 8)) * (b - a) : a; };
+  const { ref } = useChartNav({ axis: 'x', full: [1, maxN], range: [a, b], minSpan: 4, /* (the shown span — bars 1 ~ 20 first, not the whole) */ name: 'settle', tool, setTool, unitAt: (cx) => unitAt(cx),
+    setRange: (r) => setRange(r ? [Math.max(1, r[0]), Math.min(maxN, r[1])] : null), onHomeAll: () => { setRange(null); setVz(1); },
+    valueZone: (_t, cx) => { const r = box.current?.getBoundingClientRect(); return !!r && cx - r.left < L2; }, onValueZoom: (f) => setVz((v) => Math.max(0.05, Math.min(20, v * f))) });
+  const shown = lines.map((l) => l.d.slice(Math.max(0, Math.floor(a) - 1), Math.ceil(b)));
+  const lim = Math.max(1e-9, ...shown.flat().filter(Number.isFinite).map((v) => Math.abs(v))) * vz;
+  const Y = (v: number) => T2 + (1 - (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * (H2 - T2 - 18);
+  const J = Array.from({ length: maxN }, (_, j) => j).filter((j) => j + 1 >= Math.floor(a) && j + 1 <= Math.ceil(b));
+  const at = (j: number) => lines.map((l) => l.d[j]).filter(Number.isFinite);
+  const mid = J.map((j) => (at(j).length ? median(at(j)) : NaN)), lo = J.map((j) => (at(j).length ? quant(at(j), 0.25) : NaN)), hi = J.map((j) => (at(j).length ? quant(at(j), 0.75) : NaN));
+  const path = (ys: number[]) => ys.map((v, k) => (Number.isFinite(v) ? `${k && Number.isFinite(ys[k - 1]) ? 'L' : 'M'}${X(J[k]).toFixed(1)},${Y(v).toFixed(1)}` : '')).join('');
+  const bandPath = lo.length && lo.every(Number.isFinite) ? `${path(hi)}${[...lo].reverse().map((v, k) => `L${X(J[J.length - 1 - k]).toFixed(1)},${Y(v).toFixed(1)}`).join('')}Z` : '';
+  const ticks = Array.from(new Set([a, a + (b - a) / 4, a + (b - a) / 2, a + (3 * (b - a)) / 4, b].map((x) => Math.round(x))));
+  return (
+    <div ref={(el) => { box.current = el; ref(el); }} data-testid="settle-overlay-box" data-range={`${Math.round(a)}-${Math.round(b)}`} style={{ width: W2 }}>
+      <svg width={W2} height={H2} role="img" aria-label={aria}>
+        <defs><clipPath id="settle-clip"><rect x={L2} y={0} width={W2 - L2 - 8} height={H2} /></clipPath></defs>
+        <line x1={L2} x2={W2 - 8} y1={Y(0)} y2={Y(0)} stroke="currentColor" strokeOpacity={0.4} />
+        <g clipPath="url(#settle-clip)">
+          {bandPath && <path d={bandPath} fill="rgba(220,38,38,0.12)" />}
+          {lines.map((l, i) => <path key={i} d={path(J.map((j) => l.d[j]))} fill="none" stroke="rgba(220,38,38,0.35)" strokeWidth={1} data-testid="settle-overlay-line" data-roll={l.roll}
+            style={{ cursor: onRoll ? 'pointer' : undefined }} onClick={onRoll ? () => onRoll(l.roll) : undefined} />)}
+          <path d={path(mid)} fill="none" stroke="rgba(220,38,38,0.95)" strokeWidth={2} />
+          {n != null && n >= a && n <= b && <g><line x1={X(n - 1)} x2={X(n - 1)} y1={T2} y2={H2 - 18} stroke="currentColor" strokeDasharray="4 3" strokeOpacity={0.7} />
+            <text x={X(n - 1) + 4} y={T2 + 10} fontSize={11} fill="currentColor">{nth(n)}</text></g>}
+        </g>
+        <text x={L2 - 4} y={Y(lim) + 4} fontSize={10} textAnchor="end" fill="currentColor">{lim.toFixed(1)}</text>
+        <text x={L2 - 4} y={Y(-lim) + 4} fontSize={10} textAnchor="end" fill="currentColor">{(-lim).toFixed(1)}</text>
+        {ticks.map((k) => <text key={k} x={X(k - 1)} y={H2 - 4} fontSize={10} textAnchor="middle" fill="currentColor">{k}</text>)}
+      </svg>
     </div>
   );
 }
