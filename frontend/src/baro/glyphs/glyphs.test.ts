@@ -11,7 +11,7 @@ import { SHAPE_KO } from '../../lib/format';
 describe('the picture letters (U-186 ①)', () => {
   it('the keys are the code\'s, one to one', () => {
     const sub = HEAT_OPTIONS.find((o) => o.key === 'sub')!.values!.map((v) => v.id); // (the layer heat map's modes — the same eight as the animation)
-    expect(GLYPH_KEYS.mode).toEqual(sub);
+    expect(GLYPH_KEYS.mode).toEqual([...sub, 'Ax', 'By']); // (검토 S7-112 ①: + Sankey A's own two — the code's keys)
     expect([...GLYPH_KEYS.ph].sort()).toEqual([...PH_B].sort());
     expect([...GLYPH_KEYS.shape].sort()).toEqual(Object.keys(SHAPE_KO).filter((k) => k !== 'mixed').sort());
     expect(GLYPH_KEYS.solid).toHaveLength(13);
