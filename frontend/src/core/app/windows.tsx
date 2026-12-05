@@ -24,7 +24,7 @@ import type { World } from './world';
 import { runHandler } from './handlers';
 import { leadFor, leadOf, putLead, within } from './lead';
 
-export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, gateOf, onOutAt, onHome, detailWin = null }: { def: AppDef; /** 별도 창: a tab let go outside · back to the main window */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void; onHome?: (id: string) => void; /** 검토 S7-100 §2 (X1(G)): the level table on the pick for a kind — the ribbon's gate */ gateOf?: (kind: string) => { off: unknown; side?: TargetRef[][] } | null; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, gateOf, onOutAt, onHome, onWinIn, detailWin = null }: { def: AppDef; /** 별도 창: a tab let go outside · back to the main window · a separate window's head dropped here */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void; onHome?: (id: string) => void; onWinIn?: (id: string) => void; /** 검토 S7-100 §2 (X1(G)): the level table on the pick for a kind — the ribbon's gate */ gateOf?: (kind: string) => { off: unknown; side?: TargetRef[][] } | null; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
   /** A tab's own menu (its right click — the window's lines: close · close the others · …). */ onTabMenu?: (win: string, x: number, y: number) => void;
   /** NOTE_1201b §2: the window the detail pane follows — its kind's tab parts drawn there. */ detailWin?: string | null;
   /** A kind's offered command as a button (걸음 2-4) — null while it cannot run. */ offerOf?: (o: { cmd: string; term: string }) => { term: string; run: () => void } | null;
@@ -137,8 +137,8 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   return (
     <div className="core-board-wrap" data-area="board">
       <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu} onList={(id) => P.bring(id)}
-        onMove={(id, before) => P.move(id, before)} onFloatAt={(id, x, y) => { const m = mainRef.current?.getBoundingClientRect(); P.float(id, m ? { x: x - m.left - 40, y: y - m.top - 12 } : undefined); }} onOutAt={onOutAt} />
-      <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} mainRef={mainRef} onCuts={P.cuts}
+        onMove={(id, before) => P.move(id, before)} onFloatAt={(id, x, y) => { const m = mainRef.current?.getBoundingClientRect(); P.float(id, m ? { x: x - m.left - 40, y: y - m.top - 12 } : undefined); }} onOutAt={onOutAt} onWinIn={onWinIn} />
+      <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} mainRef={mainRef} onCuts={P.cuts} onWinIn={onWinIn}
         floats={[...P.floats].sort().map((id) => { const pl = W.w.windows[id]?.place; const kd = def.kinds.get(W.w.windows[id]?.kind ?? ''); const k = P.floats.indexOf(id); return pl ? ( // (drawn in a steady order, stacked by z only — moved in the page between press and click, a button's click was lost)
           <FloatBox key={id} id={id} z={k + 1} main={mainRef} min={kd?.min} rect={pl.rect ?? P.defaultRect(k)} onRect={(r) => P.setRect(id, r)} onRaise={() => { P.raise(id); if (W.focused !== id) W.sync.focus(id); }}>
             {(down) => box(id, down)}

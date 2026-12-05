@@ -286,7 +286,7 @@ export function WindowBox(p: {
   useScrollKept(p.id, bodyEl);
   return (
     <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-kind={p.kind} data-at={p.at} data-arr={p.arr ? 1 : undefined} data-band={p.band || undefined} data-rep={p.rep ? 1 : undefined} style={p.band ? { ['--win-band' as string]: `var(--series-${((p.band - 1) % 8) + 1})` } : undefined}>
-      <div className="core-win-head" data-area="win-head" onPointerDown={(e) => { if (p.headDown && e.button === 0 && !(e.target as HTMLElement).closest('button, input, select, a')) p.headDown(e); }}
+      <div className="core-win-head" data-area="win-head" draggable={!!p.onHome || undefined} onDragStart={p.onHome ? (e) => { e.dataTransfer.setData('application/x-anda-win', p.id ?? ''); e.dataTransfer.effectAllowed = 'move'; } : undefined} /* (별도 창 §2-2: the head onto the main window's tab row — that type only, never text/plain) */ onPointerDown={(e) => { if (p.headDown && e.button === 0 && !(e.target as HTMLElement).closest('button, input, select, a')) p.headDown(e); }}
         onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button, input, select, a')) return; if (p.at === 'float') p.onTab?.(); else p.onFloat?.(); }} style={p.headDown ? { cursor: 'move' } : undefined}
         onContextMenu={(e) => { if (p.onHeadMenu && !(e.target as HTMLElement).closest('button, input, select, a')) { e.preventDefault(); p.onHeadMenu(e.clientX, e.clientY); } }}>
         <Icon name={p.icon} size={20} />

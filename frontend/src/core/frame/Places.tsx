@@ -10,12 +10,13 @@ import { useOnTop } from './onTop';
 
 export type TabLine = { id: string; kind: string; icon: string; name: string; target?: string; at: 'tab' | 'float' | 'min' | 'out'; arr?: boolean };
 
-export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt, onList, onOutAt }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
+export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt, onList, onOutAt, onWinIn }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
   /** a line of the ▾ list pressed — that window forward, whatever its place (S7-71 §2 c) */ onList?: (id: string) => void;
   /** the tab's own menu (a right click · Shift + F10 on it) */ onMenu?: (id: string, x: number, y: number) => void;
   /** a tab dragged along the row and let go: before `before` (null: the end) */ onMove?: (id: string, before: string | null) => void;
   /** a tab dragged down into the main area and let go there (client x · y): it floats there */ onFloatAt?: (id: string, x: number, y: number) => void;
-  /** 별도 창 걸음 0 §2-1: a tab let go outside the browser window (screen x · y · where in the tab it was held) */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void }) {
+  /** 별도 창 걸음 0 §2-1: a tab let go outside the browser window (screen x · y · where in the tab it was held) */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void;
+  /** §2-2: a separate window's head dropped on the row (its window id) */ onWinIn?: (id: string) => void }) {
   const row = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ id: string; before: string | null; down: boolean; out?: boolean } | null>(null); // (while dragging: drawn here only — one act when let go)
   const dragRef = useRef(drag); dragRef.current = drag;
@@ -67,7 +68,9 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
   return (
     <div className="core-tabs" data-area="tabs">
       {over && <button type="button" className="core-tbtn" aria-label={t('core.tabs.left')} {...tip({ name: t('core.tabs.left') })} onClick={() => by(-1)} data-cmd="tabs.left"><span aria-hidden="true">◂</span></button>}
-      <div ref={row} className="core-tabs-row" role="tablist" aria-label={t('core.tabs')} onWheel={(e) => { if (row.current && e.deltaY) row.current.scrollLeft += e.deltaY; }}>
+      <div ref={row} className="core-tabs-row" role="tablist" aria-label={t('core.tabs')} data-win-in={onWinIn ? 1 : undefined}
+        onDragOver={onWinIn ? (e) => { if (e.dataTransfer.types.includes('application/x-anda-win')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } } : undefined}
+        onDrop={onWinIn ? (e) => { const id = e.dataTransfer.getData('application/x-anda-win'); if (id) { e.preventDefault(); onWinIn(id); } } : undefined} onWheel={(e) => { if (row.current && e.deltaY) row.current.scrollLeft += e.deltaY; }}>
         {tabs.map((x) => (
           <div key={x.id} role="tab" tabIndex={x.id === shown ? 0 : -1} aria-selected={x.id === shown} className={`core-wtab${x.id === shown ? ' on' : ''}${drag?.id === x.id ? ' core-wtab-drag' : ''}${drag && !drag.down && drag.before === x.id ? ' core-wtab-before' : ''}`} data-tab-win={x.id} data-kind={x.kind}
             onPointerDown={(e) => startDrag(e, x.id)} onClick={() => onPick(x.id)} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(x.id); } }} onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
@@ -112,8 +115,8 @@ export function cellsOf(how: 'tile' | 'side' | 'stack', n: number, across?: numb
 
 /** The main area: one window (the tab shown) or the arrangement's cells, and the floating windows over it; `over`: the said
  *  line · the empty words. The cuts between the cells drag (one act when let go · a double click: even). */
-export function Main({ arr, n, children, floats, over, onCuts, mainRef }: { arr: { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[]; across?: number } | null; n: number; children: ReactNode; floats?: ReactNode; over?: ReactNode;
-  onCuts?: (c: { cols?: number[]; rows?: number[] }) => void; mainRef?: React.RefObject<HTMLElement> }) {
+export function Main({ arr, n, children, floats, over, onCuts, mainRef, onWinIn }: { arr: { how: 'tile' | 'side' | 'stack'; cols?: number[]; rows?: number[]; across?: number } | null; n: number; children: ReactNode; floats?: ReactNode; over?: ReactNode;
+  onCuts?: (c: { cols?: number[]; rows?: number[] }) => void; mainRef?: React.RefObject<HTMLElement>; /** 별도 창 §2-2: a separate window's head dropped on the main area */ onWinIn?: (id: string) => void }) {
   const c = arr && n ? cellsOf(arr.how, n, arr.across) : null;
   const [drag, setDrag] = useState<{ cols?: number[]; rows?: number[] } | null>(null);
   const own = useRef<HTMLElement>(null);
@@ -147,7 +150,9 @@ export function Main({ arr, n, children, floats, over, onCuts, mainRef }: { arr:
     );
   };
   return (
-    <main ref={el} className={`core-board core-main${c ? '' : ' core-board-one'}${drag ? ' core-board-dragging' : ''}`} data-area="main" data-arr={arr && n ? arr.how : undefined} style={style}>
+    <main ref={el} className={`core-board core-main${c ? '' : ' core-board-one'}${drag ? ' core-board-dragging' : ''}`} data-area="main" data-arr={arr && n ? arr.how : undefined} style={style} data-win-in={onWinIn ? 1 : undefined}
+      onDragOver={onWinIn ? (e) => { if (e.dataTransfer.types.includes('application/x-anda-win')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } } : undefined}
+      onDrop={onWinIn ? (e) => { const id = e.dataTransfer.getData('application/x-anda-win'); if (id) { e.preventDefault(); onWinIn(id); } } : undefined}>
       {children}
       {c && onCuts && cols.slice(0, -1).map((_, i) => cut('x', i))}
       {c && onCuts && rows.slice(0, -1).map((_, i) => cut('y', i))}
