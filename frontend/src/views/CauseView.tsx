@@ -17,6 +17,7 @@ import { CamBand, mixedSign } from './cause/camBand';
 import { CamFlipCard, CamGrid, CamShakeCard } from './cause/camCards';
 import { SettleCard } from './cause/settleCard';
 import { RadiusCard } from './cause/radiusCard';
+import { SwayCard } from './cause/swayCard';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { Lko } from '../lib/labels';
@@ -473,7 +474,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
   }
   if (tab === 'sway') {
     const g = fam('sway');
-    return (<div data-testid="cause-sway">{head('가르는 것: 가이드 · 롤러(주기가 늘 같음)인가 감김(주기가 풀릴수록 짧아짐)인가 — 2층보다 짧은 주기는 볼 수 없음')}
+    return (<div data-testid="cause-sway">{g && <SwayCard eq={d.equip_id} f={g} rolls={d.rolls} onRoll={toLead} />}{head('가르는 것: 가이드 · 롤러(주기가 늘 같음)인가 감김(주기가 풀릴수록 짧아짐)인가 — 2층보다 짧은 주기는 볼 수 없음')}
       {g ? <><div className="small">주기 약 {g.period_layers ?? '—'}층 · 주기의 변화(T12) {say(g.tests.T12)} · 롤마다의 진폭(T5) {say(g.tests.T5)}</div>
         <table className="diag-table small"><tbody>{(g.ridges ?? []).map((rd, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td><td>{rd.map((p) => (p ? p : '·')).join(' ')}</td></tr>)}</tbody></table></>
         : <div className="small muted">사행(이동 CD 의 주기)을 찾지 못함</div>}</div>);

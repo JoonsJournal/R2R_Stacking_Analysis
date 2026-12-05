@@ -34,5 +34,14 @@ export function mountV07(el: HTMLElement): void {
       createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.RadiusCard eq={d.equip_id} f={d.family as never} rolls={d.rolls as never} /></div></StrictMode>); });
     return;
   }
+  // (걸음 0 S7 사행 §D-1: the card from the meander scene X5 — `?cardsheet=sway[&theme=light]`, no frame · the fixture's flow thinned)
+  if (q?.get('cardsheet') === 'sway') {
+    const th = q.get('theme') === 'light' ? 'light' : 'dark'; applyTheme(th);
+    document.body.style.background = color('surface-0', th); document.body.style.color = color('text-1', th);
+    void Promise.all([loadFieldTerms(), import('../../views/cause/swayCard'), import('../../views/cause/fixtures/sway_x5.json')]).then(([, m, fx]) => {
+      const d = (fx as { default: { equip_id: string; rolls: { roll: string; t0: string | null }[]; family: unknown } }).default;
+      createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.SwayCard eq={d.equip_id} f={d.family as never} rolls={d.rolls as never} /></div></StrictMode>); });
+    return;
+  }
   void loadFieldTerms().finally(() => { const def = baroApp(); createRoot(el).render(<StrictMode><FrameApp def={def} /></StrictMode>); });
 }
