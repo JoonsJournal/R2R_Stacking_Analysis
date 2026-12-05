@@ -10,6 +10,7 @@ import { GlyphPlain } from '../../components/GlyphPlain';
 import type { CauseFamily, CauseRoll } from '../../api';
 import { useRef, useState } from 'react';
 import { useChartNav } from '../../lib/useChartNav';
+import { TracePlate } from '../../lib/trace';
 import { saveCardPng } from '../../lib/cardPng';
 import { saveCardPdf } from '../../lib/cardPdf';
 import type { Tool } from '../../lib/interaction';
@@ -76,25 +77,17 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   );
   // ── ① the film strip: bars 1 ~ 8 of the representative roll, from above, exaggerated (the largest a quarter of the side) ──
   const d0 = dev(s.rep.i).slice(0, 8), big = Math.max(1e-9, ...d0.map((v) => Math.abs(v))), B = 56, gap = 14, k = (B / 4) / big; // (검토 S7-107 §2-3)
-  const plate = (v: number, j: number) => {
-    const x0 = 6 + j * (B + gap), y0 = 8, d = (Number.isFinite(v) ? v : 0) * k, grey = s.rep.k != null && j + 1 >= s.rep.k; // (검토 S7-108 §2: the roll's own settled bar)
-    const r = mode === 'Tx' ? [x0 + d, y0, B, B] : mode === 'Ty' ? [x0, y0 - d, B, B] : mode === 'Sy' ? [x0, y0 - d / 2, B, B + d] : [x0 - d / 2, y0, B + d, B];
-    const cx0 = x0 + B / 2, cy0 = y0 + B / 2, cx1 = r[0] + r[2] / 2, cy1 = r[1] + r[3] / 2, ex = mode === 'Sx' ? x0 + B + d / 2 : mode === 'Sy' ? cx0 : cx1, ey = mode === 'Sy' ? y0 - d / 2 : cy1;
-    const ax = mode === 'Sx' ? x0 + B : cx0, ay = mode === 'Sy' ? y0 : cy0, col = grey ? 'rgba(154,160,166,0.9)' : OR(0.95); // (the arrow: the design's edge or centre → the actual's)
-    return (<g key={j} data-testid="settle-film-plate">
-      <rect x={x0} y={y0} width={B} height={B} fill="none" stroke="currentColor" strokeOpacity={0.4} strokeDasharray="3 3" />
-      <rect x={r[0]} y={r[1]} width={Math.max(2, r[2])} height={Math.max(2, r[3])} fill={grey ? 'rgba(154,160,166,0.25)' : OR(0.18)} stroke={col} />
-      {Math.hypot(ex - ax, ey - ay) >= 3 && <line x1={ax} y1={ay} x2={ex} y2={ey} stroke={col} strokeWidth={1.5} markerEnd={grey ? 'url(#settle-arr-g)' : 'url(#settle-arr)'} />}
-      <text x={x0 + B / 2} y={y0 + B + 15} fontSize={11} textAnchor="middle" fill="currentColor">{j + 1}</text>
-      <text x={x0 + B / 2} y={y0 + B + 28} fontSize={9.5} textAnchor="middle" fill="currentColor" fillOpacity={0.75} data-testid="settle-film-um">{Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)}` : '–'}</text></g>);
+  const plate = (v: number, j: number) => { // (§C: the one plate — out orange · left blue · the arrow)
+    const d = (Number.isFinite(v) ? v : 0) * k, grey = s.rep.k != null && j + 1 >= s.rep.k; // (검토 S7-108 §2: the roll's own settled bar)
+    const mv = mode === 'Tx' ? { tx: d } : mode === 'Ty' ? { ty: d } : mode === 'Sy' ? { gh: d } : { gw: d };
+    return <TracePlate key={j} x0={6 + j * (B + gap)} y0={8} B={B} {...mv} grey={grey} under={15} label={j + 1} testid="settle-film-plate" subTestid="settle-film-um"
+      sub={Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)}` : '–'} />;
   };
   const film = (
     <div data-testid="settle-film"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.settle.film', { roll: rolls[s.rep.i]?.roll ?? '' }, `① 처음 bar 여덟 — 위에서 봄 (${rolls[s.rep.i]?.roll ?? ''} · 과장)`)}</div>
       {s.rep.k != null && s.rep.k > 8 && <div className="small" data-testid="settle-film-late">{w('baro.card.settle.repLate', { n: s.rep.k }, `이 롤은 ${s.rep.k} 번째에 자리 잡음`)}</div>}
       <div className="small muted" data-testid="settle-film-scale">{w('baro.card.settle.filmScale', { big: big.toFixed(1) }, `가장 큰 어긋남 ${big.toFixed(1)} µm = 변의 ¼ · 아래 수 = bar 마다 µm`)}</div>
       <svg width={12 + 8 * (B + gap)} height={B + 44} role="img" aria-label={w('baro.card.settle.filmAria', {}, '처음 bar 여덟의 위에서 본 판')}>
-        <defs><marker id="settle-arr" viewBox="0 0 6 6" refX={5} refY={3} markerWidth={5} markerHeight={5} orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={OR(0.95)} /></marker>
-          <marker id="settle-arr-g" viewBox="0 0 6 6" refX={5} refY={3} markerWidth={5} markerHeight={5} orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="rgba(154,160,166,0.9)" /></marker></defs>
         {d0.map(plate)}</svg></div>
   );
   // ── ② the starts laid over each other: bar order · each found roll's start minus its level (U-185 controls — Overlay) ──

@@ -9,6 +9,7 @@ import { useWinWords } from '../../lib/winStore';
 import { GlyphPlain } from '../../components/GlyphPlain';
 import { saveCardPng } from '../../lib/cardPng';
 import { saveCardPdf } from '../../lib/cardPdf';
+import { TracePlate } from '../../lib/trace';
 import type { CauseFamily, CauseRoll } from '../../api';
 import { BAND_HATCH, RollBand } from './rollBand';
 
@@ -76,19 +77,9 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   const sceneAt = (p: number) => { const tgt = (p / 100) * tot; let j = R.at.findIndex((a) => a >= tgt); if (j < 0) j = R.at.length - 1; const lo = Math.max(0, j - 1), hi = Math.min(R.at.length, j + 2); return { x: median(R.x.slice(lo, hi)), y: median(R.y.slice(lo, hi)) }; };
   const scenes = [0, 20, 40, 60, 80, 100].map((p) => ({ p, ...(p === 100 ? { x: 0, y: 0 } : sceneAt(p)) })); // (검토 S7-116 §2-2: 100 % = the core's own three bars → 0 · 0)
   const big = Math.max(1e-9, ...scenes.flatMap((q) => [Math.abs(q.x), Math.abs(q.y)]).filter(Number.isFinite)), B = 56, gap = 40, k = (B / 4) / big; // (the gap fits the µm line under each plate)
-  const plate = (q: { p: number; x: number; y: number }, j: number) => {
-    const x0 = 22 + j * (B + gap), y0 = 10 + B / 4, dw = (Number.isFinite(q.x) ? q.x : 0) * k, dh = (Number.isFinite(q.y) ? q.y : 0) * k, W = B + dw, H = B + dh;
-    const cx = x0 + B / 2, cy = y0 + B / 2;
-    return (<g key={j} data-testid="radius-film-plate">
-      <rect x={cx - W / 2} y={cy - H / 2} width={Math.max(2, W)} height={Math.max(2, H)} fill="none" stroke="currentColor" strokeWidth={1.4} />
-      {dw > 0 && <><rect x={cx - W / 2} y={cy - Math.min(H, B) / 2} width={dw / 2} height={Math.min(H, B)} fill={OR(0.35)} /><rect x={cx + B / 2} y={cy - Math.min(H, B) / 2} width={dw / 2} height={Math.min(H, B)} fill={OR(0.35)} /></>}
-      {dw < 0 && <><rect x={cx - B / 2} y={cy - Math.min(H, B) / 2} width={-dw / 2} height={Math.min(H, B)} fill={BL(0.35)} /><rect x={cx + W / 2} y={cy - Math.min(H, B) / 2} width={-dw / 2} height={Math.min(H, B)} fill={BL(0.35)} /></>}
-      {dh > 0 && <><rect x={cx - Math.min(W, B) / 2} y={cy - H / 2} width={Math.min(W, B)} height={dh / 2} fill={OR(0.35)} /><rect x={cx - Math.min(W, B) / 2} y={cy + B / 2} width={Math.min(W, B)} height={dh / 2} fill={OR(0.35)} /></>}
-      {dh < 0 && <><rect x={cx - Math.min(W, B) / 2} y={cy - B / 2} width={Math.min(W, B)} height={-dh / 2} fill={BL(0.35)} /><rect x={cx - Math.min(W, B) / 2} y={cy + H / 2} width={Math.min(W, B)} height={-dh / 2} fill={BL(0.35)} /></>}
-      <rect x={x0} y={y0} width={B} height={B} fill="none" stroke="currentColor" strokeOpacity={0.45} strokeDasharray="3 3" />
-      <text x={cx} y={y0 + B + B / 4 + 12} fontSize={11} textAnchor="middle" fill="currentColor">{q.p} %</text>
-      <text x={cx} y={y0 + B + B / 4 + 25} fontSize={9.5} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>X {sgn(q.x)} · Y {sgn(q.y)}</text></g>);
-  };
+  const plate = (q: { p: number; x: number; y: number }, j: number) => // (§C: the one plate — grown orange · shrunk blue)
+    <TracePlate key={j} x0={22 + j * (B + gap)} y0={10 + B / 4} B={B} gw={(Number.isFinite(q.x) ? q.x : 0) * k} gh={(Number.isFinite(q.y) ? q.y : 0) * k} arrow={false}
+      label={`${q.p} %`} sub={`X ${sgn(q.x)} · Y ${sgn(q.y)}`} testid="radius-film-plate" />;
   const film = (
     <div data-testid="radius-film"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.radius.film', { roll: (rolls[R.i]?.roll ?? '').split('@')[0] }, `① 롤을 따라 여섯 자리 — 위에서 봄 (${(rolls[R.i]?.roll ?? '').split('@')[0]} · 점선 = 심의 모양 · 주황 늘어남 · 파랑 줄어듦)`)}</div>
       <div className="small muted">{w('baro.card.settle.filmScale', { big: big.toFixed(1) }, `가장 큰 어긋남 ${big.toFixed(1)} µm = 변의 ¼ · 아래 수 = bar 마다 µm`)}</div>

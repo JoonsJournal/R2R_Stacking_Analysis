@@ -11,6 +11,7 @@ import { useWinWords } from '../../lib/winStore';
 import { GlyphPlain } from '../../components/GlyphPlain';
 import { saveCardPng } from '../../lib/cardPng';
 import { saveCardPdf } from '../../lib/cardPdf';
+import { TracePlate } from '../../lib/trace';
 import { useChartNav } from '../../lib/useChartNav';
 import type { Tool } from '../../lib/interaction';
 import type { CauseFamily, CauseRoll } from '../../api';
@@ -22,7 +23,7 @@ type Wave = { period: number; med: (number | null)[]; q25: (number | null)[]; q7
 export type Sway = CauseFamily & { flow?: { x: number; y: number }[][]; ridge_x?: number[][]; ridges?: (number | null)[][]; wave?: (Wave | null)[]; pp?: (number | null)[];
   ng_roll?: ({ ng: number; bars: number } | null)[]; x_kind?: 'cum' | 'place'; period_layers?: number | null };
 
-const OR = (a: number) => `rgba(234,88,12,${a})`, BL = (a: number) => `rgba(59,130,246,${a})`;
+const OR = (a: number) => `rgba(234,88,12,${a})`;
 const num = (v: number | null | undefined) => (v == null ? NaN : v);
 const median = (xs: number[]) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); if (!s.length) return NaN; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const quant = (xs: number[], q: number) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); if (!s.length) return NaN; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
@@ -125,16 +126,10 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
   const R = s.rep, med = R.w.med.map(num);
   const scenes = [0, 60, 120, 180, 240, 300].map((deg) => ({ deg, v: med[Math.round(deg / 15) % 24] }));
   const big = Math.max(1e-9, R.pp), B = 56, gap = 40, k = (B / 4) / big, xn = Math.max(1, Math.round(k)); // (pp = ¼ of the plate)
-  const plate = (q: { deg: number; v: number }, j: number) => {
-    const x0 = 22 + j * (B + gap), y0 = 10 + B / 4, d = (Number.isFinite(q.v) ? q.v : 0) * k, up = d > 0; // (up on the screen = + CD)
-    const sy = y0 - d, lo = Math.min(y0, sy), hi = Math.max(y0, sy);
-    return (<g key={j} data-testid="sway-film-plate">
-      {Math.abs(d) > 0.5 && <><rect x={x0} y={up ? sy : y0 + B} width={B} height={up ? y0 - sy : sy - y0} fill={OR(0.35)} /><rect x={x0} y={up ? sy + B : y0} width={B} height={hi - lo} fill={BL(0.3)} /></>}
-      <rect x={x0} y={y0} width={B} height={B} fill="none" stroke="currentColor" strokeOpacity={0.45} strokeDasharray="3 3" />
-      <rect x={x0} y={sy} width={B} height={B} fill="none" stroke="currentColor" strokeWidth={1.4} />
-      {j < 5 && <text x={x0 + B + gap / 2} y={y0 + B / 2 + 4} fontSize={11} textAnchor="middle" fill="currentColor" fillOpacity={0.6}>→</text>}
-      <text x={x0 + B / 2} y={y0 + B + B / 4 + 12} fontSize={11} textAnchor="middle" fill="currentColor">{q.deg}°</text>
-      <text x={x0 + B / 2} y={y0 + B + B / 4 + 25} fontSize={9.5} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>{Number.isFinite(q.v) ? `${sgn(q.v)} µm` : '–'}</text></g>);
+  const plate = (q: { deg: number; v: number }, j: number) => { // (§C: the one plate moved across — out orange · left blue · the arrow; up = + CD)
+    const x0 = 22 + j * (B + gap), y0 = 10 + B / 4;
+    return (<g key={j}><TracePlate x0={x0} y0={y0} B={B} ty={(Number.isFinite(q.v) ? q.v : 0) * k} label={`${q.deg}°`} sub={Number.isFinite(q.v) ? `${sgn(q.v)} µm` : '–'} testid="sway-film-plate" />
+      {j < 5 && <text x={x0 + B + gap / 2} y={y0 + B / 2 + 4} fontSize={11} textAnchor="middle" fill="currentColor" fillOpacity={0.6}>→</text>}</g>);
   };
   const film = (
     <div data-testid="sway-film"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.sway.film', { roll: rollName(R.i) }, `① 한 주기 여섯 장면 — 위에서 봄 (${rollName(R.i)} · 점선 = 제자리 · 주황 나간 몫 · 파랑 비운 몫)`)}</div>
