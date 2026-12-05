@@ -1,3 +1,7 @@
+**12/5 11:16 — 밤 돌림을 나눔(`tools/night.sh` — 저장소 밖 · 앞 판 `night.sh.bak_1205`) · 맛보기 지남**
+- S7-102 §3 · S7-103 §3 대로: 앞에 남은 메모리 · 스왑 · 스크립트마다 남은 메모리(500 MB 아래면 30 초 쉬고 적음) · **한 번에 백엔드 하나** — night.sh 가 그 커밋의 백엔드로 스스로 켜고 끔: 갈래 1 = 8070(dev scratch) + 미리보기 8054 · 개발 데이터용 다섯 / 갈래 2 = 8075(큰 사본) + 8053 · 나머지 / 갈래 3 = 8076(x16 scratch · 그 config 의 낱말 파일) + 8055 · cam_card · fp_guide · lang_card(없으면 건너뜀). 건너뜀(까닭과 함께): db_line · load_guard(시험 DB 자리) · heat(쌍둥이 데이터 세트 둘) · glyph_places(두 서버를 같이).
+- 맛보기: 갈래 1 만(lead_level 4 / 4 · 남은 1086M) — 서버 켜고 끔 지남. 밤 22:00 은 `NIGHT_API` 없이 `tools/night.sh <rc5 머리> ~/r2r_v070/night_1205`(제 서버는 미리 모두 닫음).
+
 **12/5 11:13 — rc5 = `25106246`(push) · rc5b 전체 시험 지남 · S7-106 읽음(7 번째가 맞음)**
 - rc5b 전체 시험(10:24 ~ 11:12): **단위 821 · 빌드 · 백엔드 1168(9 건너뜀 · 2 xfail) · e2e 884(8 건너뜀)** 모두 지남 · 그 앞 sync_sweep(S04g · S04r 지남 · S04h 건너뜀) · settle_card_check 4 / 4 · menu_sweep 둘(누름 617 · 짐 0 — x1g 때) → `feat/v0.7-rc5` fast-forward · push. 들어간 것: X1(G) 덧 둘 · 자리 잡기 백엔드 · 카드 · 동기화 나 · ③ 줄 이름 · settle_card_check.
 - core 누계(awk · `v0.7.0-rc4..HEAD` · 시험 뺌): **+1299 −599** · barshape 0.
