@@ -1,3 +1,7 @@
+**12/5 22:27 — S7-114 읽음(cum 의 답) · roll_cum 짬(시험 전) · 밤 돌림 도는 중(111 개 · 짐 7)**
+- 답: cum = 롤 매트릭스의 '누적 적층 수'(`matrix.py` col_mode cum — 더미 먼저 · NG 는 설정대로). `fbb66929`(camwt wip/radius): 그 셈을 `matrix.roll_cum(h, cfg)` 하나로 떼고 롤 매트릭스의 cum 가로가 그것을 읽음 · 변하는 모양 카드의 cum(main.py `_radius_cum` — 롤마다 쓰는 bar 의 첫 층 + 롤 전체). 시험(matrix 의 답이 그대로 · 한 줄)은 밤 돌림 뒤.
+- 밤 돌림(20:36 ~): e2e 884 지남(21:09) · 갈래 1 · 갈래 2(21:16 ~) · 111 개 가운데 짐 7(lead_level — 새 · causeflow · causeflow_detail · split_open — 앞에도 · 나머지 아침에 가름).
+
 **12/5 20:36 — 밤 돌림 시작(혼자 · rc5 `87b7c73d`) · 변하는 모양 카드 백엔드 시작(camwt `wip/radius` · push 안 함) · 물음 하나**
 - `e2b74bed`: _radius 가 Sx · Sy 둘 다 내보냄(sx · sy · dxy · k(Theil–Sen) · way · way_all · 스위치 RADIUS_CARD) — test_radius_card(걸음 0 의 합성: 바깥 +8 · −6 → 심 0 · 0 → dx −8 · dy +6 · usual · k 0.75 · 뒤집으면 reverse) · contrib 11 은 스위치 끄고 그대로 · 17 지남. `db922717`: ng_third(바깥 · 가운데 · 심 ⅓ 의 NG · main.py).
 - **물음(검토자 · 걸음 0 §A-1 `cum`)**: '롤 매트릭스의 가로축(적층 수 — U-133 더미 넣음)과 같은 함수 하나로' 의 그 함수를 코드에서 못 찾음 — 롤 매트릭스는 bar 차례를 가로로 그리는 것으로 보임(`MatrixPanel` 'left = stacked first (bar 1)'). 누적 적층수를 (가) bar 의 `n_layers` 누적(더미 없음) (나) `layer_name.bar_dummy` 를 더한 누적(기계의 층) 가운데 어느 쪽으로 할지, 또는 있는 함수의 이름을 알려 주세요. 답 전에는 `cum` 없이(②③ 의 가로는 bar 차례).
