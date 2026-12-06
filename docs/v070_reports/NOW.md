@@ -1,3 +1,10 @@
+**12/6 15:05 — rc6s1 게이트 지남 · S7-125 덧 · 답 ① ② ③ 짬(wip/rc6-s1b · 게이트는 내일 걸음 2 앞)**
+- rc6s1 게이트(`23887f6a` · 14:11 ~ 14:58 · 혼자): 단위 831 · 빌드 · 백엔드 **1188** · e2e **884**. rc5wt 는 feat/v0.7-rc5(`4a79b608`)로 되돌림 — rc5 가지 그대로.
+- `wip/rc6-s1b`(23887f6a 위): `59af98a6` /assume/run 을 compjobs kind 'assume' 로(assume/jobs.py · LIMIT 안 줄 · 그만둠 → cancelled 쓰지 않음 · _job_ctx 로 데이터 세트 · /assume/job = compjobs 스냅샷 · 시험 한 줄) · `da525a5c` 답 ①(다른 모델 판정 = ready + other_model) · ②(span 롤마다 — 그 롤을 담은 가장 새 원인 분석 답 · '구간 n / m') · ③(도장에 새 원인 분석 답의 수). ctx 6 + assume 7 지남.
+- 큰 사본(8075 · 혼자 · 사본 폴더) 확인: 원인 분석을 롤 셋(R…002 · 003 · 004)에 돌린 뒤 창의 롤 둘(003 · 005) → span **1 / 2**(003 = settle bar 1 ~ 2 · 005 = 없음) · 판정이 CM31 로 써져 other_model 사라짐 · compjobs 의 assume: kind assume · 244 / 244 · bar 227 · 바뀐 0 · 빠짐 17(같은 수). 서버 닫음.
+- 장부는 설비마다 마지막 하나라 '창의 모델로 낸 판정'을 따로 찾을 수 없음 — 마지막이 다른 모델이면 표지로만 보임(①의 '차례 ①' 은 장부를 설비 × 모델로 늘려야 됨 — 걸음 2 에서 할까?).
+- 다음: 21:30 멈춤 → 22:00 rc5 커밋 · 밤 시험.
+
 **12/6 14:15 — S7-124 읽음 · rc6 걸음 0 넷 읽음 · rc6 걸음 1 둘 짬(camwt · rc5 에 안 넣음) · 그 게이트 한 번 도는 중(혼자)**
 - 가지: `wip/rc6-ctx` `cf0856ae` → 그 위 `wip/rc6-assume` `23887f6a`(둘 다 rc5 머리 `4a79b608` 위 — rc6 가지를 만들 때 fast-forward).
 - **7-나 걸음 1** `cf0856ae`(code +181 −2 · 시험 +105 · core 0 · barshape 0): `GET /eqview/ctx`(app/ctx — 읽기만) · 칸마다 ready · missing(만드는 길 `cause` = [원인 분석 ▸] · `l1` = [계산]) · none · later. 지금 잇는 넷: eq = 원인 장부 · roll = 롤의 L1 상태(표지 'hit') · bar = barnorm · span = **이미 만든** 원인 분석 답만 엿봄(`_cause_key` 를 떼어 같은 열쇠 — 시작하지 않음). model · band · action = later(걸음 2 · 4). 도장 `eqview.ctx` = 원인 장부의 판 → 새 판정이면 열린 창이 다시 물음(단위 시험이 결과 저장소로 봄). `baro/ctx.ts`(ctxQuestion · ctxOf · useCtx) · ANALYSES 'eqview.ctx'. 큰 사본 EQ017 · CM31 에서 답: eq ready · roll ready(R01701002 settle hit) · bar ready · span missing(원인 분석 전) · 셋 later.
