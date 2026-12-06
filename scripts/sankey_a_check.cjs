@@ -74,6 +74,8 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     }
     console.log(JSON.stringify(seen));
     check(`a release build (not 'unfinished': ${!unfinished})`, !unfinished, null);
+    // (검토 S7-132: every equipment says 'no family' — the data has nothing for A to draw: skipped with the reason (exit 75), not failed)
+    if (seen.length && seen.every((x) => x.a === 'no-family') && !errors.length) { console.log(`skip 설비 ${seen.length} 모두 계열 없음(${seen.map((x) => x.eq).join(' · ')}) — 이 데이터에 Sankey A 가 그릴 것이 없음`); await b.close(); process.exit(75); }
     check(`${eqs.length} equipments: A drawn or folded on ${seen.filter((x) => x.a === 'drawn' || x.a === 'folded').length} · (${seen.map((x) => `${x.eq} ${x.a}${x.bands ? ` ${x.bands} bands` : ''}`).join(' · ')})`,
       eqs.length === 3 && seen.filter((x) => x.a === 'drawn' || x.a === 'folded').length >= 2 && seen.every((x) => x.a !== 'none'), seen);
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
