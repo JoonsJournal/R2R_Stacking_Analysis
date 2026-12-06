@@ -171,7 +171,9 @@ def test_11_settle_radius_answers_as_before(monkeypatch):
         assert got == want, sid
 
 
-def test_12_covered_share_equals_the_layers():
+def test_12_covered_share_equals_the_layers(monkeypatch):
+    from app.rolltrend import features as _F  # (U-194: the scene's σ is the true one — the shares are right with SIGMA_SHARE 'true'; 'old' keeps the old numbers)
+    monkeypatch.setattr(_F, "SIGMA_SHARE", "true")
     rng = np.random.default_rng(5)
     sig = 1.5
     rolls = scene(roll_sd=2, bar_sd=1, grow=3, sigma=sig)

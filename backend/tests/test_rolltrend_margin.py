@@ -92,7 +92,8 @@ def test_one_value_sets_the_none_bound_and_is_read_without_a_restart(tmp_path, m
 
 def test_outlier_floors_from_the_margin_and_zero_keeps_the_old():
     """U-33: the floors are a share of the roll's design margin (as NOTE_1121_R8 measured); 0 or no margin = the old."""
-    old = {"start": S["min_effect_um"] / S["outlier_k"], "slope": 0.1, "shape": 0.2, "jitter": 0.2}
+    from app.rolltrend.features import SIGMA_R  # (U-194: the jitter floor moves with the σ constant)
+    old = {"start": S["min_effect_um"] / S["outlier_k"], "slope": 0.1, "shape": 0.2, "jitter": 0.2 * SIGMA_R}
     bars = [{"uid": f"b{i}", "margin": (400.0, 400.0)} for i in range(3)]
     f = {k: v for k, v in mg.outlier_floors({}, bars, {**S, "outlier_floor_pct": 0}, 300).items() if k in old}
     assert f == old

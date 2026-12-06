@@ -16,7 +16,19 @@ import warnings
 import numpy as np
 
 SHAPES = ("line", "curve", "s", "spike")
-VERSION = 2  # the stored features' form (heavy step key): 2 = the spike as a bump
+VERSION = 3  # the stored features' form (heavy step key): 2 = the spike as a bump · 3 = the jitter σ's constant (U-194)
+# U-194 (검토 S7-127a · S7-134): the cut step σ's constant — 10 % cut each tail: a normal's σ of the middle 80 % is 0.6616 (0.7886 is the
+# 5 % cut's) — the σ shown was ≈ 0.84 of the true one. SIGMA_R moves every absolute gate on σ by the same ratio, so marks · states ·
+# verdicts stay as they were; SIGMA_SHARE: the variance shares (Sankey A′ · E12) read σ as before ('old' — σ ÷ R) or the true σ ('true')
+# — asked of the user; 'old' until then.
+JITTER_C = 0.6616
+SIGMA_R = 0.7886 / JITTER_C
+SIGMA_SHARE = "old"
+
+
+def share_sigma(s):
+    """σ as the variance shares read it (SIGMA_SHARE)."""
+    return s / SIGMA_R if SIGMA_SHARE == "old" else s
 
 
 def _theil_sen(x: np.ndarray, y: np.ndarray, max_points: int) -> tuple[float, float, float]:
@@ -57,7 +69,7 @@ def _theil_sen(x: np.ndarray, y: np.ndarray, max_points: int) -> tuple[float, fl
 
 def _jitter(y: np.ndarray) -> float:
     """σ from the steps between neighbouring layers of one parity: the steps' standard deviation with 10 % cut off each
-    tail (÷ 0.7886, the normal's), ÷ √2 (a step carries two layers' noise). Not the MAD: on whole-µm values the MAD of
+    tail (÷ 0.6616, the normal's for a 10 % cut — U-194), ÷ √2 (a step carries two layers' noise). Not the MAD: on whole-µm values the MAD of
     whole-number steps only takes a few values."""
     s = np.diff(y[np.isfinite(y)])
     if len(s) < 5:
@@ -65,7 +77,7 @@ def _jitter(y: np.ndarray) -> float:
     s = np.sort(s)
     cut = int(len(s) * 0.1)
     t = s[cut:len(s) - cut] if len(s) - 2 * cut >= 3 else s
-    return float(np.std(t) / 0.7886 / np.sqrt(2))
+    return float(np.std(t) / JITTER_C / np.sqrt(2))
 
 
 def _basis(u: np.ndarray) -> np.ndarray:

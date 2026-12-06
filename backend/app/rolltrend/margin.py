@@ -113,7 +113,8 @@ def outlier_floors(feat: dict, bars: list[dict], s: dict, n_med: float) -> dict:
     cut / k, the slope's over the bar's layers (NOTE_1121_R8 R8-2, as measured there). 0 or no design margin: the floors
     before (min_effect_um / k · 0.1 · 0.2 · 0.2)."""
     k = s["outlier_k"]
-    old = {"start": s["min_effect_um"] / k, "slope": 0.1, "shape": 0.2, "jitter": 0.2, "pct": None, "margin_um": None}
+    from .features import SIGMA_R  # (U-194: the jitter floor moves with the σ constant — the marks stay)
+    old = {"start": s["min_effect_um"] / k, "slope": 0.1, "shape": 0.2, "jitter": 0.2 * SIGMA_R, "pct": None, "margin_um": None}
     pct = s.get("outlier_floor_pct")
     pct = s["min_effect_pct"] if pct is None else float(pct)
     if pct <= 0 or not bars:
@@ -122,7 +123,7 @@ def outlier_floors(feat: dict, bars: list[dict], s: dict, n_med: float) -> dict:
     if not np.isfinite(m).any():
         return old
     cut = pct / 100.0 * float(np.nanmedian(m))
-    return {"start": cut / k, "slope": cut * 100.0 / max(n_med, 1.0) / k, "shape": cut / k, "jitter": cut / k, "pct": pct,
+    return {"start": cut / k, "slope": cut * 100.0 / max(n_med, 1.0) / k, "shape": cut / k, "jitter": cut / k * SIGMA_R, "pct": pct,
             "margin_um": round(float(np.nanmedian(m)), 1)}
 
 

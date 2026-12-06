@@ -42,10 +42,8 @@ def test_m2_target_now_changes_nothing():
 def test_m2_the_synthetic_target_three_and_the_floor():
     x = _x()
     p = tf.m2_parts(x, 0, 0)
-    # (the card's σ rule — the cut step σ ÷ 0.7886 — reads a normal σ × ≈ 0.84 (the central 80 % has σ 0.662, not 0.7886): the
-    #  step 0's numbers in the card's own units — M2 works in them, so the card and the assumption say the same σ)
-    K = 0.6616 / 0.7886
-    assert p["s_now"] == pytest.approx(K * np.hypot(6, 2), rel=0.08) and p["s_c"] == pytest.approx(K * 2.0, abs=0.4)
+    K = 1.0  # (U-194: the card's σ is the true one now — the constant 0.6616)
+    assert p["s_now"] == pytest.approx(K * np.hypot(6, 2), rel=0.08) and p["s_c"] == pytest.approx(K * 2.0, abs=0.5)  # (with the base 0.3 µm and the leave-one-out leakage)
     a3, _ = tf.m2_apply(x["actual"], p, 0, 0, 3.0, p["s_now"])
     assert tf.sigma(a3[:, 0, 0], x["odd"]) == pytest.approx(3.0, abs=0.3)
     a1, g1 = tf.m2_apply(x["actual"], p, 0, 0, 1.0, p["s_now"])

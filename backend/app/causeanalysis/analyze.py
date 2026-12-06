@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..rolltrend.features import SIGMA_R  # (U-194)
 from ..rolltrend import margin as rtmargin
 from ..rolltrend.light import _arr, bar_modes
 from ..rolltrend.roll import approach, change_point, trend
@@ -560,7 +561,7 @@ def _rel_roll(feat: dict, s: dict, cfg: dict) -> tuple[np.ndarray, np.ndarray] |
             res = y[m] - rel[c, ax] * x[m]  # (검토 R4-1: the slope's standard error — few points, a scattered camera)
             se[c, ax] = float(np.sqrt((res ** 2).sum() / max(1, m.sum() - 1)) / np.sqrt((x[m] ** 2).sum()))
             move = float(np.sqrt((x[m] ** 2).mean()))
-            ok[c, ax] = move >= 0.5 * s["min_effect_um"] and move >= cfg["camera"].get("read_k", 1.0) * float(jit[ax * 4 + c] if np.isfinite(jit[ax * 4 + c]) else np.inf)
+            ok[c, ax] = move >= 0.5 * s["min_effect_um"] and move >= cfg["camera"].get("read_k", 1.0) / SIGMA_R * float(jit[ax * 4 + c] if np.isfinite(jit[ax * 4 + c]) else np.inf)  # (U-194: read_k ÷ R — the same cameras readable)
     return rel, ok, se
 
 

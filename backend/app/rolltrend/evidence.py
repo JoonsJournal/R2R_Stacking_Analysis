@@ -8,6 +8,7 @@ import warnings
 
 import numpy as np
 
+from .features import share_sigma  # (U-194)
 from .light import _arr, bar_modes
 from .modes import MODES
 
@@ -162,7 +163,7 @@ def collect(eq: str, product: str, rolls: list[dict], feats: list[dict], s: dict
                 warnings.simplefilter("ignore", RuntimeWarning)
                 vr = float(np.nanmean(np.nanvar(R, axis=1)))
                 vd = float(np.nanmean(np.nanvar(_arr(bars, "D"), axis=0)))
-                vj = float(np.nanmedian(_arr(bars, "sigma"))) ** 2
+                vj = float(share_sigma(np.nanmedian(_arr(bars, "sigma")))) ** 2  # (U-194: SIGMA_SHARE)
             tot = vr + vd + vj
             if tot > 0:
                 sh.append((vr / tot, vd / tot, vj / tot))

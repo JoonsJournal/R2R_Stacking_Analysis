@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..rolltrend.features import share_sigma  # (U-194)
 from ..eqview.stats import seed_of
 from ..rolltrend.light import bar_modes
 from ..rolltrend.modes import MODES
@@ -87,7 +88,7 @@ def stats(rolls: list[dict], fams: list[dict], cfg: dict) -> dict:
         if keep.sum() < 2:
             continue
         bm = bar_modes(r["feat"], bars)
-        sig = np.array([[np.nan if v is None else v for v in (b["f"]["sigma"] if b["f"].get("sigma") is not None else [np.nan] * 8)] for b in bars], float)[keep]
+        sig = share_sigma(np.array([[np.nan if v is None else v for v in (b["f"]["sigma"] if b["f"].get("sigma") is not None else [np.nan] * 8)] for b in bars], float)[keep])  # (U-194: SIGMA_SHARE)
         row = {"roll": r["roll"], "n": int(keep.sum()), "R": float(np.nansum(0.25 * np.nansum(sig ** 2, axis=1))), "m": {}, "x": {}}
         for m in MODES:
             c = (np.asarray(bm["D"][m], float) + np.asarray(bm["E"][m], float) / 2)[keep]

@@ -15,6 +15,7 @@ import warnings
 
 import numpy as np
 
+from .features import SIGMA_R  # (U-194)
 from . import margin as rtmargin
 from .light import _arr, bar_levels, bar_modes, growth_wording, trends
 from .modes import MODES, describe, modes
@@ -420,7 +421,7 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
             found.append({"id": "B12", "level": "roll", "mode": m, "size": ap["A"], "tau_bars": ap["tau"]})
             break
     jt = trend(_nanmed(_arr(keep, "sigma"), axis=1))
-    if jt["p"] is not None and jt["p"] < 0.01 and abs(jt["change"] or 0) >= 0.3 * max(noise, 0.1):  # (검토 R3-2 섞음: the jitter is measured around the growth — a growth does not hide it)
+    if jt["p"] is not None and jt["p"] < 0.01 and abs(jt["change"] or 0) >= 0.3 * max(noise, 0.1 * SIGMA_R):  # (검토 R3-2 섞음: the jitter is measured around the growth — a growth does not hide it · U-194: 0.1 µm moves with the σ constant)
         found.append({"id": "B8", "level": "roll", "change": jt["change"]})
     zt = trend(_nanmed(np.abs(_arr(keep, "z")), axis=1))
     if zt["p"] is not None and zt["p"] < 0.01 and abs(zt["change"] or 0) >= me:
