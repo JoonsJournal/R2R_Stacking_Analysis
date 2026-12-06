@@ -1325,6 +1325,9 @@ def _cause_cfg(eq: str, rl: list[str]) -> tuple[dict, dict | None]:
     return cfg, dims
 
 
+_CAUSE_MADE = {"n": 0}
+
+
 def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
     """⑤'s analysis of these rolls under this condition (kept per condition) — the cause page and the diagnosis panel's
     conclusion read this one result (RC7 N1 ~ N4: two calculations gave two answers for the same rolls)."""
@@ -1376,7 +1379,13 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
                 if fam.get("key") == "sway" and left:  # (the meander reads the layers — its note says the bars left out)
                     fam["note"] = " · ".join(x for x in (fam.get("note"), notes[0]) if x)
         return res
-    return store.memo(_cause_key(eq, rl, ex, cfg), make)
+
+    key = _cause_key(eq, rl, ex, cfg)
+    had = store.view is not None and key in store.view.agg
+    out = store.memo(key, make)
+    if not had:
+        _CAUSE_MADE["n"] += 1  # (검토 S7-125 ③: a new cause answer moves the windows' context stamp — even when the ledger is not written again)
+    return out
 
 
 def _cause_key(eq: str, rl: list[str], ex: frozenset, cfg: dict | None = None) -> tuple:
@@ -1504,11 +1513,20 @@ def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
         out = barnorm.bar_norm(store.bf, barnorm.cached_table(store.registry.path(v.id), store.bf), u, mixed=jobmod.dummy_reload(getattr(getattr(v, "data", None), "info", None) or {}))
         return out if out.get("found") else None
 
-    def peek(e: str, r: list[str]) -> dict | None:
-        v = store.view
-        return v.agg.get(_cause_key(e, r, frozenset())) if v is not None else None
+    v = store.view
+    made = [(k, a) for k, a in (list(v.agg.items()) if v is not None else []) if isinstance(k, tuple) and k and k[0] == "cause" and len(k) > 3 and k[1] == eq and isinstance(a, dict)]
+    g = store.frame(eq) if eq and made else None
 
-    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), states=states, norm=norm, cause_peek=peek)
+    def answer_for(e: str, r: str):
+        """(검토 S7-125 ②) the newest cause answer already made that holds roll r with none of its bars left out — (answer, r's place, its rolls)."""
+        uids = set(g.loc[g["roll_id"].astype(str) == str(r), "uid"].astype(str)) if g is not None and len(g) else set()
+        for k, a in reversed(made):  # (the memo keeps the order made — the newest last)
+            rs = [str(x) for x in k[2]]
+            if str(r) in rs and not (set(k[3]) & uids):
+                return a, rs.index(str(r)), rs
+        return None
+
+    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), states=states, norm=norm, answer_for=answer_for)
 
 
 @data.get("/equipments/{eq}/cause")
@@ -3117,7 +3135,7 @@ def _set_stamps() -> dict[str, str]:
     from .eqview import job as l1job
     from . import compare as _cmp
     from . import causeledger
-    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}|{causeledger.version()}", "eqview.ctx": f"{d}|{l1job.moved()}|{causeledger.version()}",  # (7-나 걸음 1: a new cause verdict — the windows' context asks again)  # (U-175: a new verdict — the maps ask again)  # (7단계 차례 1: L1 rows came — the maps ask again)
+    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}|{causeledger.version()}", "eqview.ctx": f"{d}|{l1job.moved()}|{causeledger.version()}|{_CAUSE_MADE['n']}",  # (7-나 걸음 1: a new cause verdict — the windows' context asks again)  # (U-175: a new verdict — the maps ask again)  # (7단계 차례 1: L1 rows came — the maps ask again)
             "eqview.quality": "|".join(str(v) for v in _cmp.levels().values())}  # (걸음 4: rc8's two sample levels — the screen's overrides)
 
 
