@@ -1375,7 +1375,43 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
                 if fam.get("key") == "sway" and left:  # (the meander reads the layers — its note says the bars left out)
                     fam["note"] = " · ".join(x for x in (fam.get("note"), notes[0]) if x)
         return res
-    return store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest()), make)
+    return store.memo(_cause_key(eq, rl, ex, cfg), make)
+
+
+def _cause_key(eq: str, rl: list[str], ex: frozenset, cfg: dict | None = None) -> tuple:
+    """The memo key of _cause (7-나 걸음 1: ctx.span peeks it — the cause analysis is never started from there)."""
+    from .causeanalysis import records as rec
+    from .rolltrend.settings import digest
+    if cfg is None:
+        cfg, _ = _cause_cfg(eq, rl)
+    return ("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest())
+
+
+@data.get("/eqview/ctx")
+def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
+    """7-나 걸음 1 (S7_rc6_걸음0_7나 §1): a roll · Bar window's context — seven names read from what is made (app/ctx · read
+    only: the cause answer only if already made, never started)."""
+    from . import barnorm, causeledger, ctx
+    from .eqview import api, job, phenom
+    rl = _roll_list(rolls) if rolls else []
+    st, p = job.stamp(), job.ds_path()
+
+    def states(e: str, r: list[str]) -> dict | None:
+        rows = phenom.read(p, st) if p is not None else None
+        return api.roll_states(job.rolls(), rows, e, r)["rolls"] if rows is not None else None
+
+    def norm(u: str) -> dict | None:
+        v = store.view
+        if v is None:
+            return None
+        out = barnorm.bar_norm(store.bf, barnorm.cached_table(store.registry.path(v.id), store.bf), u, mixed=jobmod.dummy_reload(getattr(getattr(v, "data", None), "info", None) or {}))
+        return out if out.get("found") else None
+
+    def peek(e: str, r: list[str]) -> dict | None:
+        v = store.view
+        return v.agg.get(_cause_key(e, r, frozenset())) if v is not None else None
+
+    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), states=states, norm=norm, cause_peek=peek)
 
 
 @data.get("/equipments/{eq}/cause")
@@ -2984,7 +3020,7 @@ def _set_stamps() -> dict[str, str]:
     from .eqview import job as l1job
     from . import compare as _cmp
     from . import causeledger
-    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}|{causeledger.version()}",  # (U-175: a new verdict — the maps ask again)  # (7단계 차례 1: L1 rows came — the maps ask again)
+    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}|{causeledger.version()}", "eqview.ctx": f"{d}|{l1job.moved()}|{causeledger.version()}",  # (7-나 걸음 1: a new cause verdict — the windows' context asks again)  # (U-175: a new verdict — the maps ask again)  # (7단계 차례 1: L1 rows came — the maps ask again)
             "eqview.quality": "|".join(str(v) for v in _cmp.levels().values())}  # (걸음 4: rc8's two sample levels — the screen's overrides)
 
 
