@@ -1,3 +1,8 @@
+**12/6 13:15 — S7-123 읽음 · CHECK 마지막 보기 끝 · 22:00 까지 검토 기다림(뒤에서 · .waiting 1 분마다)**
+- CHECK_rc5 볼 줄을 코드와 견줌: 22 '제품 모델끼리 묶기'(용어 그대로)로 고침 `4a79b608`(rc5 · push). 13 · 14 · 15 · 22 · 28 은 eqdetail · causean · eqgrid_order · fprun 시험이 밤에 봄.
+- 22:00 차례: rc5 머리(문서만 더 붙었으면 그것) = rc5 커밋 → `tools/night.sh <rc5> ~/r2r_v070/night_1206`(혼자 · 다른 확인 · 브라우저 없음) → 30 분 간격으로 봄 → 12/7 아침 가름.
+- rc6 걸음 0 넷(공통 · 7나 · 만약보기 · 영향보기)은 rc5 커밋 뒤에 읽음.
+
 **12/6 12:55 — rc5 = `53d5c672`(CHECK 6 · 12 · 20 을 코드의 말로 · push) · 밤 앞 미리 보기: sync_sweep 어긋남 0 / 19(rc5 · 큰 사본 · 혼자)**
 - rc5 빌드 · 큰 사본: **sync_sweep 0 / 19**(S35 · S36 은 까닭과 함께 건너뜀) · cause_carry CARD=1(EQ017) 4 / 4 · bar_detail 지남 · causean 모두. 서버 닫음.
 - CHECK_rc5 볼 줄 중 틀 동작(2 · 4 ~ 6 · 25 ~ 28)은 밤 시험의 place · tabs · bar3d · bar_detail · group_cmp 가 같은 동작을 봄 — 밤 결과로 다시 확인.
