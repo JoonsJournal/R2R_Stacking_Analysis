@@ -13,7 +13,7 @@ const BASE = process.argv[2], OUT = process.argv[3]; // (OUT: the glyph picture 
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];
   try {
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, ...(OUT ? { colorScheme: 'dark' } : {}) })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, ...(OUT ? { colorScheme: 'dark', deviceScaleFactor: 2 } : {}) }) /* (OUT: dark · 2 × — the glyph column's picture, 검토 S7-122) */).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
     const asked = [];
     p.on('request', (r) => { const u = r.url(); if (/\/roll-trend\?/.test(u)) { const s = new URL(u).searchParams; asked.push(`${s.get('rolls')}|${s.get('exclude') ?? ''}`); } });
@@ -49,7 +49,9 @@ const BASE = process.argv[2], OUT = process.argv[3]; // (OUT: the glyph picture 
     }
     { // (U-191 · 그림 문자: in the modes view each mode row with a B glyph has it under its name — the camera view none)
       const gl = await body.evaluate((e) => ({ rows: [...e.querySelectorAll('[data-testid^=rt-row-]')].filter((x) => x.querySelector('[data-testid=rt-glyph]')).length, ks: [...e.querySelectorAll('[data-testid=rt-glyph]')].map((x) => x.dataset.k) }));
-      if (OUT) { const { shot } = require('./shot_guard.cjs'); await shot(p, { path: `${OUT}/U191_rolltrend_glyph_d1920.png` }); }
+      if (OUT) { const { shot } = require('./shot_guard.cjs'); await shot(p, { path: `${OUT}/U191_rolltrend_glyph_d1920.png` });
+        const r0 = await body.locator('[data-testid^=rt-row-]').first().boundingBox(), gs = await body.getByTestId('rt-glyph').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return r.bottom; }));
+        if (r0 && gs.length) await shot(p, { path: `${OUT}/U191_rolltrend_glyph_x2.png`, clip: { x: r0.x, y: r0.y, width: 100, height: Math.max(...gs) - r0.y + 8 } }); }
       check(`그림 문자: 모드 줄의 그림 ${gl.rows} (${gl.ks.join(',')})`, gl.rows >= 4 && gl.ks.every((k) => ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky', 'Ax', 'By'].includes(k)), gl); }
     await win.locator('.core-win-tools [data-cmd="opt.rolltrend.view.cams"]').click(); await p.waitForTimeout(1500); // (two values — the tool row's segment)
     const cams = await body.evaluate((e) => [...e.querySelectorAll('[data-testid^=rt-row-]')].map((x) => x.getAttribute('aria-label')).slice(0, 3));
