@@ -1,3 +1,11 @@
+**12/6 17:05 — S7-127 읽음 · M4 추세 절편 = 공개 whatif.rebase(`200388cd` · wip/rc6-s1b · 시험 13 지남 · 게이트는 내일 첫 것) · σ 상수는 사용자 답 기다림**
+- M4: base mid(judge 그대로) · trend(rebase 의 마지막 등급 · 마진 — 층 줄 없음 · 혼자만 · rc7 에 층 줄) · 시험: 둘 다 rebase 의 값과 같음.
+- **σ 상수(0.7886 → 0.6616)를 고치면 함께 옮길 자리 — 미리 본 목록(손대지 않음)**: σ(`features._jitter` · f.sigma)를 **절대 µm** 에 견주는 곳
+  1. `rolltrend/cases.py:189` 이상 bar 표지의 '흔들림' — `outliers(jit, k, floor=fl["jitter"])` · 바닥 = `rolltrend/margin.py:116 · 125` 의 jitter 바닥(옛 0.2 µm · 마진이 있으면 cut ÷ k µm).
+  2. `rolltrend/cases.py:423` B8 '흔들림이 롤을 따라 바뀜' — `abs(change) ≥ 0.3 × max(noise, 0.1)` 의 0.1 µm.
+  그 밖(비 · 백분위라 그대로): `cases.py:174` 카메라 흔들림 비(cam_noise_ratio) · `causeanalysis/analyze.py` `_cam_noise`(noise_ratio × 0.75) · `eqview/camsigma.py` 'all four large'(백분위 금) · 카드 · 순위(다른 셋 대비). 
+- 남은 오늘: 21:30 멈춤 → 22:00 rc5 커밋 · 밤 시험. 새 걸음은 시작하지 않음(S7-127).
+
 **12/6 16:30 — rc6s2 게이트 지남(`a5049bfb` · 15:41 ~ 16:28 · 혼자): 단위 831 · 빌드 · 백엔드 1198 · e2e 884** · rc5wt 는 feat/v0.7-rc5(`4a79b608`)로 되돌림. wip/rc6-s1b(장부 덧붙임 · M2 · M4 · 곡선 · 열쇠 고침 · ctx 답 셋 · compjobs)는 게이트 지남 — rc6 가지를 만들 때 올림. 남은 오늘: 검토 기다림 → 21:30 멈춤 → 22:00 rc5 커밋 · 밤 시험.
 
 **12/6 15:45 — S7-126 읽음 · 장부 덧붙임 · 만약 보기 M2 · M4 · 곡선 · 열쇠 고장 하나 찾아 고침 · 게이트 도는 중(rc6s2 · wip/rc6-s1b · 혼자)**
