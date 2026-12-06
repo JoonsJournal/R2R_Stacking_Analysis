@@ -18,6 +18,11 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         plates: await c.getByTestId('radius-film-plate').count(), sc: await c.getByTestId('radius-sc-roll').count(), path: await c.getByTestId('radius-path-roll').count() } : null;
       check(`${th}: card ${n} · ${JSON.stringify(v)}`, n === 1 && v.dx === '+3.0 µm' && v.dy === '−1.1 µm' && /반대 5 \/ 6/.test(v.way) && v.plates === 6 && v.sc === 6 && v.path === 6, v);
       if (OUT && n) await shot(c, { path: `${OUT}/S7_radius_card_${th}.png` });
+      if (th === 'dark' && n) { // (U-191: the card's [그림으로] · [PDF 로] — a PNG about twice the card · one A4 page with its JPEG)
+        const dl = async (id) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), c.getByTestId(id).click()]); return { name: d.suggestedFilename(), buf: require('fs').readFileSync(await d.path()) }; };
+        const png = await dl('radius-card-png'), pdf = await dl('radius-card-pdf'), pt = pdf.buf.toString('latin1');
+        check(`그림으로 '${png.name}' ${png.buf.readUInt32BE(16)}×${png.buf.readUInt32BE(20)} · PDF 로 '${pdf.name}' ${Math.round(pdf.buf.length / 1024)} KB`, png.buf.slice(1, 4).toString() === 'PNG' && png.name === '변하는모양_SYN-X7.png' && pdf.name === '변하는모양_SYN-X7.pdf' && pt.startsWith('%PDF') && /\/DCTDecode/.test(pt), { png: png.name, pdf: pdf.name });
+      }
       if (th === 'dark' && n) { // (U-185 on ②: the zoom key + wheel narrows the layers across · Home both back)
         const ob = c.getByTestId('radius-sc-box'), r0 = await ob.getAttribute('data-range'), bb = await ob.boundingBox();
         await p.mouse.move(bb.x + bb.width * 0.6, bb.y + 60); const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -30,5 +35,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 3 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
