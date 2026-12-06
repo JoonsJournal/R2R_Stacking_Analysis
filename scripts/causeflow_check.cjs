@@ -26,7 +26,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
     await body.locator('[data-testid=causeflow-go]').click(); await p.waitForTimeout(1500);
     const running = (await body.getAttribute('data-running')) === '1';
     if (OUT) await shot(p, { path: `${OUT}/S7_5_4_causeflow_running_d1920.png` });
-    for (let i = 0; i < 180 && Number(await body.getAttribute('data-done')) < total; i++) await p.waitForTimeout(1000);
+    for (let i = 0; i < 720 && Number(await body.getAttribute('data-done')) < total; i++) await p.waitForTimeout(1000); // (검토 S7-132: until the job's end — 138 cells take ~4 min on the Mac; 12 min at most)
     await p.waitForTimeout(2500);
     const done = Number(await body.getAttribute('data-done')), head1 = ((await body.locator('[data-testid=causeflow-third]').textContent()) ?? '');
     const sides1 = await body.locator('[data-testid=sankey-band][data-to^="s:"]').count();

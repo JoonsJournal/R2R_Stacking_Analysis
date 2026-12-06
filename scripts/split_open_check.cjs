@@ -44,7 +44,8 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       await q.getByTestId('quick-menu').locator('[role=menuitem]', { hasText: /^롤 분석/ }).first().hover(); await q.waitForTimeout(500);
       const sub = await q.locator('[role=menu] [role=menuitem]').allTextContents(); if (process.env.DBG) console.log('SUB', JSON.stringify(sub.filter((x) => /FP 연속/.test(x))));
       const line = sub.find((x) => /FP 연속 차트/.test(x) && /나눠 엶/.test(x)) ?? sub.find((x) => /FP 연속 차트/.test(x)) ?? '';
-      check(`④ two equipment: 3D off ${off3d} · 롤 분석 ▸ "${line.trim().slice(0, 50)}"`, off3d && /2개로 나눠 엶/.test(line), { off3d, line });
+      // (검토 S7-132: with the representative bars on (U-174) a Bar window opens above a bar too — two equipment = a window each: 3D on)
+      check(`④ two equipment: 3D off ${off3d} (U-174: on) · 롤 분석 ▸ "${line.trim().slice(0, 50)}"`, !off3d && /2개로 나눠 엶/.test(line), { off3d, line });
       await q.context().close();
     }
     { // ⑤ one equipment of two models → FP 연속 차트 opens two windows
