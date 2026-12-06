@@ -44,19 +44,33 @@ def read(p: Path | None, stamp: str) -> dict[str, dict]:
     return d.get("eqs", {}) if d.get("stamp") == stamp else {}
 
 
+def read_models(p: Path | None, stamp: str) -> dict[str, dict]:
+    """(검토 S7-126 · 7-나 걸음 2) the latest entry per equipment × model — keys 'EQ|MODEL'. An older file without them: {} (the
+    readers fall back to the equipment's latest, tagged as another model's)."""
+    if p is None:
+        return {}
+    d = _load(p)
+    return d.get("models", {}) if d.get("stamp") == stamp else {}
+
+
 def write(p: Path | None, stamp: str, eq: str, entry: dict) -> bool:
-    """Keep `entry` as the equipment's latest — True when it says something new (the version moves)."""
+    """Keep `entry` as the equipment's latest — and as its model's latest (검토 S7-126: added beside, the equipment's kept as it
+    was) — True when it says something new (the version moves)."""
     if p is None:
         return False
     with _lock:
         d = _load(p)
-        eqs = d.get("eqs", {}) if d.get("stamp") == stamp else {}
-        same = {k: v for k, v in (eqs.get(eq) or {}).items() if k != "at"} == {k: v for k, v in entry.items() if k != "at"}
-        if same:
+        mine = d.get("stamp") == stamp
+        eqs = d.get("eqs", {}) if mine else {}
+        models = d.get("models", {}) if mine else {}
+        mk = f"{eq}|{entry.get('product') or ''}"
+        strip = lambda e: {k: v for k, v in (e or {}).items() if k != "at"}  # noqa: E731
+        if strip(eqs.get(eq)) == strip(entry) and strip(models.get(mk)) == strip(entry):
             return False
         eqs[eq] = entry
+        models[mk] = entry
         tmp = p / (FILE + ".tmp")
-        tmp.write_text(json.dumps({"stamp": stamp, "eqs": eqs}, ensure_ascii=False), encoding="utf-8")
+        tmp.write_text(json.dumps({"stamp": stamp, "eqs": eqs, "models": models}, ensure_ascii=False), encoding="utf-8")
         tmp.replace(p / FILE)
         _ver["n"] += 1
         return True

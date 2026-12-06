@@ -1,0 +1,79 @@
+"""7-나 걸음 1 (S7_rc6_걸음0_7나 §1 · 검토 S7-125): the seven context names — read only · the forms when missing (with what makes
+them) · none · later; another model's verdict kept with its tag; the places per roll from the newest answer holding that roll
+(never started); a new cause answer moves the context stamp."""
+from __future__ import annotations
+
+from app import ctx
+
+
+def _g(eq="EQ1", product="M1", rolls=("R1", "R2"), bar="u1", **kw):
+    r = dict(ledger=lambda: {}, states=lambda e, x: None, norm=lambda u: None, answer_for=lambda e, x: None)
+    r.update(kw)
+    return ctx.gather(eq, product, list(rolls), bar, **r)
+
+
+def test_seven_names_in_order_and_missing_forms():
+    out = _g()
+    assert tuple(out) == ctx.NAMES
+    assert out["eq"] == {"state": "missing", "why": "원인 분석 전", "act": "cause"}
+    assert out["roll"] == {"state": "missing", "why": "설비 분석 전", "act": "l1"}
+    assert out["bar"]["state"] == "missing" and out["bar"]["act"] == "l1"
+    assert out["span"] == {"state": "missing", "why": "원인 분석 전", "act": "cause"}
+    assert all(out[k]["state"] == "later" for k in ("model", "band", "action"))
+
+
+LED = {"EQ1": {"verdict": "사행 문제", "side": "process", "pct": 62, "keys": ["sway"], "product": "M1", "rolls": ["R1", "R2"], "at": "2026-12-06T14:20:00", "excluded": False}}
+RES = {"families": [{"key": "sway", "candidates": [{"x": 1}], "verdict": "문제", "ridge_x": [[100, 300], [50]], "period_layers": 38},
+                    {"key": "settle", "candidates": [], "verdict": "없음", "settled_at": [7, None]},
+                    {"key": "radius", "candidates": [], "verdict": "없음"}]}
+
+
+def test_read_when_made():
+    st = {"R1": {"sway": "hit", "settle": "none"}, "R2": {"sway": "none", "settle": "none"}}
+    out = _g(ledger=lambda: LED, states=lambda e, r: st, norm=lambda u: {"found": True}, answer_for=lambda e, r: (RES, ["R1", "R2"].index(r), ["R1", "R2"]))
+    assert out["eq"]["state"] == "ready" and out["eq"]["data"]["verdict"] == "사행 문제" and "excluded" not in out["eq"]["data"] and "other_model" not in out["eq"]["data"]
+    assert out["roll"]["state"] == "ready" and out["roll"]["data"]["marked"] == {"R1": ["sway"], "R2": []}
+    assert out["bar"]["state"] == "ready"
+    sp = out["span"]
+    assert sp["state"] == "ready" and sp["data"]["n"] == 2 and sp["data"]["of"] == 2
+    r1 = sp["data"]["rolls"]["R1"]["places"]
+    assert r1[0] == {"ph": "sway", "verdict": "문제", "ridge_x": [100, 300], "period": 38}
+    assert r1[1]["bars"] == [1, 7] and r1[2] == {"ph": "radius", "verdict": "없음", "whole_roll": True, "together": True}
+    r2 = sp["data"]["rolls"]["R2"]["places"]
+    assert [p["ph"] for p in r2] == ["sway", "radius"] and r2[0]["ridge_x"] == [50]  # (R2 has no settled_at — no settle place)
+
+
+def test_another_models_verdict_is_kept_with_its_tag():
+    out = _g(product="M2", ledger=lambda: LED)
+    assert out["eq"]["state"] == "ready" and out["eq"]["data"]["other_model"] == "M1"
+
+
+def test_places_per_roll_n_of_m():
+    out = _g(rolls=("R1", "R2", "R3"), answer_for=lambda e, r: (RES, 0, ["R1", "R9"]) if r == "R1" else None)
+    sp = out["span"]["data"]
+    assert sp["n"] == 1 and sp["of"] == 3 and sp["rolls"]["R2"] is None and sp["rolls"]["R1"]["with"] == ["R1", "R9"]
+
+
+def test_none_and_pending():
+    out = _g(states=lambda e, r: {"R1": {"sway": "none"}, "R2": {"sway": "unseen"}})
+    assert out["roll"]["state"] == "none" and out["roll"]["why"] == "표지 없음"
+    assert _g(states=lambda e, r: {"R1": {"sway": "pending"}})["roll"]["state"] == "missing"
+    empty = ctx.gather(None, None, [], None, ledger=lambda: {}, states=lambda e, r: None, norm=lambda u: None, answer_for=lambda e, r: None)
+    assert all(empty[k]["state"] in ("none", "later") for k in ctx.NAMES)
+
+
+def test_a_new_cause_answer_moves_the_context_stamp():
+    import inspect
+    from app import main
+    src = inspect.getsource(main._cause)
+    assert "store.memo(key, make)" in src and "_CAUSE_MADE[\"n\"] += 1" in src
+    assert "_CAUSE_MADE['n']" in inspect.getsource(main._set_stamps)
+
+
+def test_the_windows_model_verdict_first_then_the_equipments_with_its_tag():
+    led = {"EQ1": {"verdict": "자리 잡기", "product": "M2", "keys": ["settle"], "at": "t2"}}
+    ms = {"EQ1|M1": {"verdict": "사행 문제", "product": "M1", "keys": ["sway"], "at": "t1"}, "EQ1|M2": led["EQ1"]}
+    m1 = _g(product="M1", ledger=lambda: led, models=lambda: ms)["eq"]["data"]
+    assert m1["verdict"] == "사행 문제" and "other_model" not in m1
+    m3 = _g(product="M3", ledger=lambda: led, models=lambda: ms)["eq"]["data"]
+    assert m3["verdict"] == "자리 잡기" and m3["other_model"] == "M2"

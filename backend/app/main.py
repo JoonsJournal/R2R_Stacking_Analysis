@@ -23,6 +23,7 @@ from . import equipment_sizes, layer_name, logs, paths, qapi, quality
 from . import matrix as mx
 from . import models as m
 from .store import View, bar_detail, diff_dict, feature_dict, store
+from .store import bar_margin as store_bar_margin, cause_inputs as store_cause_inputs  # (만약 보기 걸음 1)
 
 
 @asynccontextmanager
@@ -1324,6 +1325,9 @@ def _cause_cfg(eq: str, rl: list[str]) -> tuple[dict, dict | None]:
     return cfg, dims
 
 
+_CAUSE_MADE = {"n": 0}
+
+
 def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
     """⑤'s analysis of these rolls under this condition (kept per condition) — the cause page and the diagnosis panel's
     conclusion read this one result (RC7 N1 ~ N4: two calculations gave two answers for the same rolls)."""
@@ -1375,7 +1379,209 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
                 if fam.get("key") == "sway" and left:  # (the meander reads the layers — its note says the bars left out)
                     fam["note"] = " · ".join(x for x in (fam.get("note"), notes[0]) if x)
         return res
-    return store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest()), make)
+
+    key = _cause_key(eq, rl, ex, cfg)
+    had = store.view is not None and key in store.view.agg
+    out = store.memo(key, make)
+    if not had:
+        _CAUSE_MADE["n"] += 1  # (검토 S7-125 ③: a new cause answer moves the windows' context stamp — even when the ledger is not written again)
+    return out
+
+
+def _cause_key(eq: str, rl: list[str], ex: frozenset, cfg: dict | None = None) -> tuple:
+    """The memo key of _cause (7-나 걸음 1: ctx.span peeks it — the cause analysis is never started from there)."""
+    from .causeanalysis import records as rec
+    from .rolltrend.settings import digest
+    if cfg is None:
+        cfg, _ = _cause_cfg(eq, rl)
+    return ("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest())
+
+
+# ── 만약 보기 걸음 1 (S7_rc6_걸음0_만약보기 §3): the assumption's run · its result · its curve — switch app/assume.ON (off first) ──
+
+
+def _assume_on() -> None:
+    from . import assume
+    if not assume.ON:
+        raise HTTPException(409, "만약 보기 꺼짐(스위치 ASSUME)")
+
+
+class AssumeIn(_BaseModel):
+    scope: dict = _Field(default_factory=dict)  # {eq, product, rolls?}
+    scenario: dict = _Field(default_factory=dict)  # {steps: [{kind, …}]}
+
+
+def _assume_bars(scope: dict) -> list[dict]:
+    eq, prod = str(scope.get("eq") or ""), scope.get("product")
+    if not eq:
+        raise HTTPException(422, "scope.eq is required")
+    g = store.frame(eq, str(prod) if prod else None)
+    rl = [str(r) for r in scope.get("rolls") or []]
+    if rl:
+        g = g[g["roll_id"].astype(str).isin(rl)]
+    return [{"uid": str(u), "roll": str(r), "eq": eq, "product": str(p)} for u, r, p in g[["uid", "roll_id", "product"]].itertuples(index=False)]
+
+
+def _assume_ours(uid: str) -> str | None:
+    mg = store_bar_margin(uid, store.key)
+    if mg is None:
+        return None
+    g = np.asarray(mg["grade_calc"], float)
+    ok = np.isfinite(g)
+    return "ABCD"[int(g[ok][-1]) - 1] if ok.any() and 1 <= int(g[ok][-1]) <= 4 else None
+
+
+@data.post("/assume/run")
+def assume_run(body: AssumeIn, waiter: str | None = None):
+    """POST {scope, scenario} → {job, key}: the bars of the scope judged under the assumption, in the background (progress ·
+    stop) · the result kept as a file (<data set>/whatif/<key>) — asked again with the same key: the file (no new run)."""
+    _assume_on()
+    from . import assume
+    from .assume import scenario as sc, store as ast
+    from .eqview import job as l1job
+    try:
+        defn = sc.canonical(body.scenario)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    p, st = l1job.ds_path(), l1job.stamp()
+    if p is None:
+        raise HTTPException(404, "no data set")
+    k = sc.key(defn, store.key, st, body.scope)
+    if ast.read(p, k, st) is not None:
+        return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
+    bars = _assume_bars(body.scope)
+    for stp in defn["steps"]:  # (M2 without the equipment's σ: its median over the scope's bars — §2-1)
+        if stp["kind"] == "M2" and not stp.get("eq_sigma"):
+            stp["eq_sigma"] = sc.eq_sigma(bars, lambda u: store_cause_inputs(u, store.key), int(stp["cam"]), int(stp["axis"]))["sigma"]
+
+    from .assume import jobs as aj
+    job = aj.start(k, bars, defn, lambda u: store_cause_inputs(u, store.key), _assume_ours, lambda rows, sums: ast.write(p, k, st, defn, rows, sums),
+                   _job_ctx(), root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    return {"job": job.id, "key": k, "status": job.status, "label": assume.LABEL}
+
+
+@data.get("/assume/job")
+def assume_job(id: str, stop: bool = False):
+    """The assumption's job — the compjobs snapshot (the same form as every long job) · stop=1 stops it for everyone."""
+    _assume_on()
+    from . import compjobs
+    j = compjobs.stop(id) if stop else compjobs.get(id)
+    if j is None or j.kind != "assume":
+        raise HTTPException(404, "no such job")
+    return j.snapshot()
+
+
+@data.get("/assume/result")
+def assume_result(key: str, level: str = "sum"):
+    """The sums (4 × 4 flow · B / C-or-worse shares now / assumed · per roll · left out) and, level=bars, the bar table."""
+    _assume_on()
+    from . import assume
+    from .assume import store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    got = ast.read(p, key, st) if p is not None else None
+    if got is None:
+        raise HTTPException(404, "no result for this key (made under another data set · not yet)")
+    meta, df = got
+    out = {"key": key, "label": assume.LABEL, "defn": meta["defn"], "at": meta["at"], **meta["sums"]}
+    if level == "bars":
+        out["bars"] = json.loads(df.to_json(orient="records"))
+    return out
+
+
+class AssumeCurveIn(_BaseModel):
+    scope: dict = _Field(default_factory=dict)  # {eq, product, rolls?}
+    cam: int = 0
+    axis: int = 0  # 0 X · 1 Y
+
+
+@data.post("/assume/curve")
+def assume_curve_run(body: AssumeCurveIn, waiter: str | None = None):
+    """만약 보기 ④ (M2): the equipment's σ now and σ_c (the floor) for the camera · axis, then seven targets from now down to the
+    floor — the B- and C-or-worse shares per target (a compjob · kept as <key>.curve.json)."""
+    _assume_on()
+    import json as _json
+    from . import assume, compjobs
+    from .assume import scenario as sc, store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    if p is None:
+        raise HTTPException(404, "no data set")
+    k = sc.key({}, store.key, st, body.scope, {"curve": "M2", "cam": body.cam, "axis": body.axis})
+    f = p / ast.DIR / f"{k}.curve.json"
+    if f.exists():
+        return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
+    bars = _assume_bars(body.scope)
+    inputs = lambda u: store_cause_inputs(u, store.key)  # noqa: E731
+
+    def work(job):
+        job.enter("judge", len(bars))
+        es = sc.eq_sigma(bars, inputs, body.cam, body.axis)
+        if not es["sigma"]:
+            raise ValueError("이 카메라 · 축의 σ 를 잴 bar 가 없음")
+        lo = min(es["sigma"], es["sigma_c"] or es["sigma"])
+        targets = [round(float(t), 4) for t in np.linspace(es["sigma"], lo, 7)]
+        cv = sc.curve(bars, body.cam, body.axis, targets, es["sigma"], inputs, _assume_ours, stop=lambda: job.cancel_ev.is_set(), progress=lambda i, n: job.step(i))
+        job.check()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(_json.dumps({"key": k, "stamp": st, "scope": body.scope, "cam": body.cam, "axis": body.axis, "eq": es, **cv}, ensure_ascii=False), encoding="utf-8")
+        job.result = {"key": k, "n": cv["n"]}
+
+    job = compjobs.start("assume", f"assume|{k}", [("judge", "목표 일곱 점")], work, _job_ctx(), [1.0],
+                         root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    return {"job": job.id, "key": k, "status": job.status, "label": assume.LABEL}
+
+
+@data.get("/assume/curve")
+def assume_curve(key: str):
+    """The seven points (made by POST /assume/curve)."""
+    _assume_on()
+    from .assume import store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    f = (p / ast.DIR / f"{key}.curve.json") if p is not None else None
+    if f is None or not f.exists():
+        raise HTTPException(404, "no curve for this key")
+    d = json.loads(f.read_text(encoding="utf-8"))
+    if d.get("stamp") != st:
+        raise HTTPException(404, "made under another data set")
+    return d
+
+
+@data.get("/eqview/ctx")
+def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
+    """7-나 걸음 1 (S7_rc6_걸음0_7나 §1): a roll · Bar window's context — seven names read from what is made (app/ctx · read
+    only: the cause answer only if already made, never started)."""
+    from . import barnorm, causeledger, ctx
+    from .eqview import api, job, phenom
+    rl = _roll_list(rolls) if rolls else []
+    st, p = job.stamp(), job.ds_path()
+
+    def states(e: str, r: list[str]) -> dict | None:
+        rows = phenom.read(p, st) if p is not None else None
+        return api.roll_states(job.rolls(), rows, e, r)["rolls"] if rows is not None else None
+
+    def norm(u: str) -> dict | None:
+        v = store.view
+        if v is None:
+            return None
+        out = barnorm.bar_norm(store.bf, barnorm.cached_table(store.registry.path(v.id), store.bf), u, mixed=jobmod.dummy_reload(getattr(getattr(v, "data", None), "info", None) or {}))
+        return out if out.get("found") else None
+
+    v = store.view
+    made = [(k, a) for k, a in (list(v.agg.items()) if v is not None else []) if isinstance(k, tuple) and k and k[0] == "cause" and len(k) > 3 and k[1] == eq and isinstance(a, dict)]
+    g = store.frame(eq) if eq and made else None
+
+    def answer_for(e: str, r: str):
+        """(검토 S7-125 ②) the newest cause answer already made that holds roll r with none of its bars left out — (answer, r's place, its rolls)."""
+        uids = set(g.loc[g["roll_id"].astype(str) == str(r), "uid"].astype(str)) if g is not None and len(g) else set()
+        for k, a in reversed(made):  # (the memo keeps the order made — the newest last)
+            rs = [str(x) for x in k[2]]
+            if str(r) in rs and not (set(k[3]) & uids):
+                return a, rs.index(str(r)), rs
+        return None
+
+    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), models=lambda: causeledger.read_models(p, st), states=states, norm=norm, answer_for=answer_for)
 
 
 @data.get("/equipments/{eq}/cause")
@@ -2984,7 +3190,7 @@ def _set_stamps() -> dict[str, str]:
     from .eqview import job as l1job
     from . import compare as _cmp
     from . import causeledger
-    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}|{causeledger.version()}",  # (U-175: a new verdict — the maps ask again)  # (7단계 차례 1: L1 rows came — the maps ask again)
+    return {"rolltrend": d, "diagnosis": d, "cause": d, "eqview.map": f"{d}|{l1job.moved()}|{causeledger.version()}", "eqview.ctx": f"{d}|{l1job.moved()}|{causeledger.version()}|{_CAUSE_MADE['n']}",  # (7-나 걸음 1: a new cause verdict — the windows' context asks again)  # (U-175: a new verdict — the maps ask again)  # (7단계 차례 1: L1 rows came — the maps ask again)
             "eqview.quality": "|".join(str(v) for v in _cmp.levels().values())}  # (걸음 4: rc8's two sample levels — the screen's overrides)
 
 

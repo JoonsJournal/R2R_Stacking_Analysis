@@ -1,4 +1,5 @@
 import { AskError, type Answer, type Job, type Question, type Server } from '../core/results/types';
+import { EQVIEW_CTX } from './ctx';
 import { EQVIEW_PARTS } from './partcmpOptions';
 import { unitsOfKey } from '../core/targets';
 import { EQVIEW_MAP, EQVIEW_QUALITY } from './eqview/question';
@@ -60,6 +61,7 @@ const withDs = (u: string, root: string) => `${u}${u.includes('?') ? '&' : '?'}d
 export const ANALYSES: Record<string, Analysis> = {
   // 7단계 차례 1: the phenomenon maps (A · B + the split) — baro/eqview/question (the one place their question is made)
   'eqview.map': EQVIEW_MAP,
+  'eqview.ctx': EQVIEW_CTX, // (7-나 걸음 1 — a roll · Bar window's context, read only · baro/ctx)
   'eqview.quality': EQVIEW_QUALITY, // (7단계 차례 1 걸음 4-2 — the grid's quality colour)
   'eqview.cell': EQVIEW_CELL, // (걸음 6 — a map cell's rolls)
   'eqview.rollmarks': EQVIEW_ROLLMARKS, 'eqview.records': EQVIEW_RECORDS, // (차례 3 걸음 3 — the timeline's marks)
