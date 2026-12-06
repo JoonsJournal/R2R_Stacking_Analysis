@@ -13,7 +13,7 @@ const BASE = process.argv[2], OUT = process.argv[3]; // (OUT: the U-185 pictures
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];
   try {
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, ...(OUT ? { colorScheme: "dark" } : {}) }) /* (pictures dark — 검토 S7-119) */).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
     const asked = { mg: [], wi: [] };
     p.on('request', (r) => { const u = r.url(); if (/\/margin-grade\?/.test(u)) asked.mg.push(new URL(u).searchParams.get('metric')); if (/\/whatif-rolls\?/.test(u)) asked.wi.push(new URL(u).searchParams.get('rolls')); });
