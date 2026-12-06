@@ -21,6 +21,7 @@ import { SwayCard } from './cause/swayCard';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { outNote, useCardZoom } from '../lib/cardZoom';
+import { ZoomNote } from '../lib/zoomNote';
 import { Lko } from '../lib/labels';
 import { countUse } from '../lib/interaction';
 import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link';
@@ -642,7 +643,7 @@ function Overlay({ curves }: { curves: number[][] }) { // (U-185: the charts' on
       <g clipPath="url(#cause-ov-clip)">{curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${x(((j + 0.5) / c.length) * 100)},${y(v)}`).join(' ')} />)}</g>
       <text x={P} y={H - 6} fontSize={9} fill="#8A93A0">{Math.round(z.a)} %{z.a < 0.5 ? ' (바깥)' : ''}</text><text x={W - P} y={H - 6} fontSize={9} fill="#8A93A0" textAnchor="end">{Math.round(z.b)} %{z.b > 99.5 ? ' (심)' : ''}</text>
       <text x={4} y={P + 4} fontSize={9} fill="#8A93A0">{fmt(hi, 1)}</text><text x={4} y={H - P} fontSize={9} fill="#8A93A0">{fmt(lo, 1)}</text>
-      {note && <text x={W - P - 4} y={P + 12} fontSize={10} textAnchor="end" fill="#8A93A0" data-testid="zoom-out-note">{note}</text>}
+      {note && <ZoomNote x={W - P - 4} y={P + 12} text={note} fill="#8A93A0" />}
     </svg></div>);
 }
 

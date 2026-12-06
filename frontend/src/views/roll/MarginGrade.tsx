@@ -8,6 +8,7 @@ import { api, type EarlyPower, type MarginGrade as MG, type WhatIfShare } from '
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { outNote, useCardZoom } from '../../lib/cardZoom';
+import { ZoomNote } from '../../lib/zoomNote';
 import { gradeColor } from '../../lib/grade';
 import { useAppNav } from '../../lib/nav';
 import { CAUSE_COLORS } from '../../lib/palette';
@@ -160,7 +161,7 @@ function Scatter({ r }: { r: MG }) {
         <text x={P} y={H - 4} fontSize={9} fill="var(--muted)">{fmt(x0, 2)}</text>
         <text x={W - 4} y={H - 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {unitWord(r.unit, w)}</text>
         <text x={P - 4} y={10} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(y1, 0)}</text>
-        {note && <text x={W - 10} y={12} fontSize={10} textAnchor="end" fill="var(--muted)" data-testid="zoom-out-note">{note}</text>}
+        {note && <ZoomNote x={W - 10} y={lims.map((v) => Y(v) - 2).filter((ly) => ly > -4 && ly < H).sort((p, q) => p - q).reduce((yy, ly) => (Math.abs(yy - ly) < 13 ? ly + 14 : yy), 12)} text={note} fill="var(--muted)" />} {/* (검토 S7-120 §2: under the →B · →C words when they are in its way) */}
       </svg></div>
       {r.line ? (
         <div className="small" data-testid="mg-cuts">

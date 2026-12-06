@@ -18,6 +18,7 @@ import { L } from '../../lib/labels';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { outNote, useCardZoom } from '../../lib/cardZoom';
+import { ZoomNote } from '../../lib/zoomNote';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { fitDomain } from '../../lib/valueFit';
@@ -324,7 +325,7 @@ function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | nul
         <title>{`bar ${i + 1}: ${fmt(a, 2)}, ${fmt(b, 2)}${beyond(a, b) ? wd('baro.dt.beyond', {}, ' (축 밖 — 가장자리에 표시)') : ''}`}</title></circle>)}
       <text x={P} y={S - 6} fontSize={8} fill="#8A93A0">{fmt(x0, 2)}</text><text x={S - P} y={S - 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(x1, 2)}</text>
       <text x={P - 2} y={S - P} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y0, 1)}</text><text x={P - 2} y={P + 6} fontSize={8} fill="#8A93A0" textAnchor="end">{fmt(y1, 1)}</text>
-      {note && <text x={S - P - 2} y={P + 10} fontSize={9} textAnchor="end" fill="#8A93A0" data-testid="zoom-out-note">{note}</text>}
+      {note && <ZoomNote x={S - P - 2} y={P + 11} size={9} text={note} fill="#8A93A0" />}
     </svg></div>
   );
 }
