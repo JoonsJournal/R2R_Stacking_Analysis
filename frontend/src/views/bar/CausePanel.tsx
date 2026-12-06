@@ -7,8 +7,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type BarDetail, type BarContext, type MarginCause } from '../../api';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
-import { GlyphPlain } from '../../components/GlyphPlain';
-import { GLYPH_KEYS } from '../../lib/glyphs';
 import { gradeColor, gradeFromDb } from '../../lib/grade';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 import { useWinHosted } from '../../lib/winOpt';
@@ -287,7 +285,6 @@ function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | nul
           <g key={f.key} data-testid={f.kind === 'group' ? 'cause-group' : 'cause-factor'} data-key={f.key} data-name={f.name}
             data-col={f.column} data-open={f.kind === 'group' ? (f.open ? 1 : 0) : undefined} style={{ cursor: 'pointer' }} onClick={click}>
             <text x={f.kind === 'factor' ? 8 : 0} y={TY(y)} fontSize={f.kind === 'group' ? FS : FS2} fontWeight={on || f.kind === 'group' ? 700 : 400}>{label}</text>
-            {f.kind === 'factor' && hosted && RW >= 28 && GLYPH_KEYS.solid.includes(f.key.replace(/^f_/, '')) && <g transform={`translate(${LB - 30} ${y + (RW - 24) / 2})`} data-testid="cause-factor-glyph" data-key={f.key}><GlyphPlain set="solid" k={f.key.replace(/^f_/, '')} size={24} /></g>} {/* (U-191 · 그림 문자 §4 뒤: a shape-index factor's D glyph — 2판 rows 28 px or taller) */}
             <rect x={x(Math.min(a, b))} y={hosted ? y + (RW - BH) / 2 : y + 3} width={Math.max(1, Math.abs(x(a) - x(b)))} height={BH}
               fill={gave ? '#2E7D32' : '#D9480F'} opacity={f.kind === 'group' ? (f.open ? 0.35 : 0.85) : on ? 1 : 0.7} stroke={on ? '#1C1F24' : 'none'} />
             <title>{`${f.kind === 'factor' ? Ltip(f.key) : f.name}: ${fmt(f.um, 2)} µm · ${gave ? '되돌림 ' : ''}${fmt(Math.abs(f.pct), 1)} %p · 변위의 ${fmt(f.share * 100, 0)} %${f.kind === 'group' ? ' — 눌러 세부 요인 펼치기' : ''}`}</title>

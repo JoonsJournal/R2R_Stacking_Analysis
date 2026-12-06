@@ -61,12 +61,6 @@ const BASE = process.argv[2];
     await chip.click(); await p.waitForTimeout(400); const on2 = /\bon\b/.test((await chip.getAttribute('class')) ?? '');
     check(`a camera chip (${pos}) → the group's focus, read back: on ${on1} → pressed again: ${on2}`, on1 && !on2, { pos, on1, on2 });
     const grp = body.getByTestId('cause-group').first(); await grp.dispatchEvent('click'); await p.waitForTimeout(400);
-    { // (U-191 · 그림 문자: the opened group's shape-index factors carry their D glyph — the others none; the key the row's own)
-      for (const g of await body.getByTestId('cause-group').all()) { if ((await g.getAttribute('data-open')) === '0') { await g.dispatchEvent('click'); await p.waitForTimeout(200); } }
-      const fk = await body.locator('[data-testid=cause-factor]').evaluateAll((l) => l.map((e) => e.dataset.key)), gk = await body.getByTestId('cause-factor-glyph').evaluateAll((l) => l.map((e) => e.dataset.key));
-      const SOLID = ['tilt', 'bow', 'twist', 'scale_drift', 'scale_profile', 'zigzag', 'shear_drift', 'anisotropy', 'periodic', 'step', 'kink', 'overlap'];
-      const want = fk.filter((k) => SOLID.includes(String(k).replace(/^f_/, '')));
-      check(`그림 문자: 요인 폭포 요인 ${fk.length} 가운데 형상 지수 ${want.length} · 그림 ${gk.length} (${gk.join(',')})`, want.length > 0 && JSON.stringify(gk.sort()) === JSON.stringify(want.sort()), { fk, gk }); }
     const fac = body.locator('[data-testid=cause-factor][data-col]').first(); const col = await fac.getAttribute('data-col');
     await fac.dispatchEvent('click'); await p.waitForTimeout(600);
     const focused = await prof.locator('.lp-col.focused').evaluateAll((l) => l.map((x) => x.dataset.testid));
