@@ -9,6 +9,7 @@ import { localDay, saveMarkdown } from '../lib/diagMarkdown';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
+import { saveCardPng } from '../lib/cardPng';
 import type { BodyProps } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinHostContext, type WinHost } from '../lib/winStore';
@@ -40,7 +41,14 @@ export function marksOf(ref: { kind: string; id: string } | null, marks: { kind:
   if (!ref || !leadRef || ref.kind !== 'eq' || (leadRef.kind !== 'product' && leadRef.kind !== 'roll') || !leadRef.id.startsWith(`${ref.id}|`)) return marks;
   return [leadRef];
 }
-export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, leadRef }: BodyProps) {
+/** A roll of the window's equipment as the tree's node (since U-178 the unit is the equipment — a roll's id is eq|model|roll: found
+ *  under the equipment's models). */
+function rollUnder(u: TargetRef, r: string): TargetRef {
+  const tr = baroTree(); if (u.kind !== 'eq' || !tr) return { root: u.root, kind: 'roll', id: `${u.id}|${r}` };
+  for (const m of tr.children(u, {}) ?? []) { const x = (tr.children(m, {}) ?? []).find((y) => y.id.endsWith(`|${r}`)); if (x) return x; }
+  return { root: u.root, kind: 'roll', id: `${u.id}|${r}` };
+}
+export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, leadRef, lead }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const u = resolved.units[0];
@@ -51,13 +59,16 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
   const tipR = useRef(tip); tipR.current = tip;
   const optR = useRef(opt); optR.current = opt;
   const setR = useRef(setOpt); setR.current = setOpt;
-  const goR = useRef({ pick, open, say, ref: u?.ref ?? null }); goR.current = { pick, open, say, ref: u?.ref ?? null };
+  const goR = useRef({ pick, open, say, lead, ref: u?.ref ?? null }); goR.current = { pick, open, say, lead, ref: u?.ref ?? null };
   // (차례 8 걸음 1: the ribbon's [보고서 복사] · [Markdown 으로] — the report the view hands over; none yet: the commands are off)
   const rep = useRef<{ text: string; md: string; eq: string } | null>(null);
   const own = useRef<Record<string, () => void>>({});
   own.current = {
     'cause.copy': () => { const r = rep.current; if (r) void copyText(r.text).then((x) => goR.current.say?.(t(x.ok ? 'baro.cause.copied' : 'baro.cause.copyFail'))); },
     'export.md': () => { const r = rep.current; if (r) saveMarkdown(r.md, `원인분석_${(goR.current.ref?.id ?? r.eq).replace('|', '_')}_${localDay()}.md`); },
+    // (U-191 카드 PNG: the ribbon's [그림으로] — the card on the tab shown (자리 잡기 …); none: said)
+    'export.img': () => { const el = document.querySelector<HTMLElement>(`.core-win[data-win="${win}"] [data-testid=settle-card]`);
+      if (el) void saveCardPng(el, `자리잡기_${(goR.current.ref?.id ?? '').replace('|', '_')}`); else goR.current.say?.(t('baro.cause.noCard')); },
   };
   useWindowHandlers(win, own, () => !!rep.current);
   // (1b: the family · tab · candidate chosen kept as the window's values — hidden options, reset on another target)
@@ -65,12 +76,9 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
     keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } },
     toRolls: (rolls, words, fp) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (차례 7 걸음 3: the evidence rolls → the pick → the FP run chart)
       if (fp) setFpCarry({ root: g.ref.root, ...fp }); // (U-183 B: that camera · axis — taken by the fprun window)
-      // (since U-178 the window's unit is the equipment — a roll's id is eq|model|roll: found under the equipment's models in the tree)
-      const tr = baroTree(), under = (r: string): TargetRef => { const u = g.ref!; if (u.kind !== 'eq' || !tr) return { root: u.root, kind: 'roll', id: `${u.id}|${r}` };
-        for (const m of tr.children(u, {}) ?? []) { const x = (tr.children(m, {}) ?? []).find((y) => y.id.endsWith(`|${r}`)); if (x) return x; }
-        return { root: u.root, kind: 'roll', id: `${u.id}|${r}` }; };
-      rolls.forEach((r, i) => g.pick(under(r), i ? { ctrl: true } : {}));
+      rolls.forEach((r, i) => g.pick(rollUnder(g.ref!, r), i ? { ctrl: true } : {}));
       g.open?.('fprun'); g.say?.(words); },
+    toLead: (r) => { const g = goR.current; if (g.ref && r) g.lead?.(rollUnder(g.ref, r)); }, // (걸음 0 S7 자리 잡기 §4 나: the card's roll → '지금 묶음')
     unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);
   // (U-181 §2-1: a map cell's meaning carried here — taken once (then empty) when this window is on its equipment · let go when the
   //  window's target changes · the address names the family · its tab · the rolls it came out on; [대상대로] lets it go)

@@ -65,13 +65,14 @@ export type AppDef = {
   commands?: CommandDef[];
   /** The app's say over a kind's open line, before the kind's own resolve (7단계 차례 0 걸음 2-1): off with its reason ·
    *  left out of a quick menu. Null: nothing to say (the resolve decides, as before). */
-  gate?(kind: string, c: CmdCtx): { off: Off | null; hide: boolean; /** 검토 S7-57d: open these parts side by side (the app decides that and which — the frame only opens them). */ side?: TargetRef[][] } | null;
+  gate?(kind: string, c: CmdCtx): { off: Off | null; hide: boolean; /** the table's ↑ — off to open from here, but an open window follows (reads a level up) */ up?: boolean; /** 검토 S7-57d: open these parts side by side (the app decides that and which — the frame only opens them). */ side?: TargetRef[][] } | null;
   /** Words after a quick menu's head for what is picked or pressed (걸음 2-2 — e.g. how a mixed pick is read); null: none. */
   menuHead?(c: CmdCtx): string | null;
   /** A build for the work: the kinds not done open their windows (marked) — else they go to the old frame (ARCH_07 6.2). */
   unfinished?(): boolean;
   /** The term of the old frame's mark on a command that goes there (the same as the app's own such commands). */
   oldBadge?: string;
+  /** 별도 창 걸음 0 (switch): a tab let go outside the browser window opens as a separate window · off: as before */ sepWin?: boolean;
   /** The explorer's kinds of filter (one choice each, '' = none) and sort keys (the first = the usual one) — their
    *  meaning is the process's, the panel · chips · memory are the frame's (UI_07 E-27 ~ E-33). Texts are term keys. */
   filters?: { id: string; term: string; options: { id: string; term: string }[] }[];

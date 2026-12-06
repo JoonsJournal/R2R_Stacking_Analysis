@@ -95,7 +95,7 @@ export function BarPickedPart({ resolved, win, view }: BodyProps) {
 export function BarMarginPart({ resolved, win, open }: BodyProps) {
   const { detail } = useBarDetail(resolved, `${win}:dt`);
   if (!detail?.margin) return null;
-  return <div className="baro-old" data-testid="bar-margin-part" style={{ padding: '0 12px 8px' }}><MarginCard detail={detail} onPress={open ? () => open('barcause') : undefined} /></div>;
+  return <div className="baro-old" data-testid="bar-margin-part" style={{ padding: '0 12px 8px' }}><MarginCard detail={detail} onPress={open ? () => open('barcause') : undefined} words={(k) => t(k)} /></div>;
 }
 
 /** A kind's own '결과' with the MARGIN card above it. */

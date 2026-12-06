@@ -26,7 +26,10 @@ const BASE = process.argv[2];
     await p.waitForTimeout(2500);
     const rw = (await cmd.getAttribute('data-tip-off')) ?? '';
     // (7단계 차례 0 — U-142: the FP 차트 takes bars only; a roll goes down through 넘기기 › Bar 분석으로 — its bars, then on)
-    check(`a roll picked: FP 차트 off — "bar 를 고르세요" (${await cmd.getAttribute('aria-disabled')} · "${rw}")`, (await cmd.getAttribute('aria-disabled')) === 'true' && /bar 를 고르세요/.test(rw), rw);
+    // (검토 S7-103 §2 · levels.ts barRow: with 대표 켬 (U-174) a Bar window opens on a roll — its representative bar)
+    const REP_ON = await p.evaluate(async () => { try { const ds = await (await fetch('/api/datasets')).json(); return (await fetch('/api/eqview/base/rep?dataset=' + ds[0].id)).ok; } catch { return false; } });
+    if (REP_ON) check(`대표 켬 — a roll picked: FP 차트 on (${await cmd.getAttribute('aria-disabled')})`, (await cmd.getAttribute('aria-disabled')) !== 'true', rw);
+    else check(`a roll picked: FP 차트 off — "bar 를 고르세요" (${await cmd.getAttribute('aria-disabled')} · "${rw}")`, (await cmd.getAttribute('aria-disabled')) === 'true' && /bar 를 고르세요/.test(rw), rw);
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
     await p.locator('.core-ribbon [data-cmd="baro.go.bar"]').first().click(); await p.waitForTimeout(2500);
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.waitForTimeout(300);

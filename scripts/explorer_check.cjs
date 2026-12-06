@@ -132,7 +132,7 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     await a.click('.core-rbtn[data-cmd^="open."]'); await a.waitForTimeout(300);
     const head = await a.locator('.core-win-target').first().textContent();
     const right = await a.locator('[data-testid=explorer-foot] .t-label').first().textContent();
-    check('S4-12: the window head\'s target is the set\'s name (EQ · model), not the data set\'s', head === right && /^EQ\d+ · /.test(head), { head, right });
+    check('S4-12: the window head\'s target is the set\'s name (EQ · model), not the data set\'s', (head === right || right.startsWith(head + ' · 대표 ')) && /^EQ\d+ · /.test(head), { head, right }); // (검토 S7-103 §2: 대표 켬(U-174) — the foot's right adds '· 대표 bar: …' after the set's name)
     await a.click('.core-win [data-cmd="win.close"]');
     await a.click('[data-cmd="explorer.unpick"]'); await a.waitForTimeout(200);
     check('E-79: [✕ 선택 해제] empties it', (await foot(a)) === '선택한 것이 없습니다' && (await a.locator('[role=treeitem].picked').count()) === 0, await foot(a));
@@ -198,9 +198,9 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     const s30 = await open(ctx30);
     await s30.locator('[role=treeitem][aria-level="2"]').nth(0).locator('.core-fold').click(); await s30.waitForTimeout(200);
     await s30.locator('[role=treeitem][aria-level="3"]').nth(0).locator('.core-fold').click(); await s30.waitForTimeout(300);
-    const byNameShown = (await rows(s30)).filter((x) => x.level === 4).map((x) => x.text);
+    const byNameShown = (await rows(s30)).filter((x) => x.level === 4).map((x) => x.text.replace(/ [★◆◇]$/, '')); // (검토 S7-103 §2: 대표 켬 — a roll's mark after its name)
     await btn(s30, 'sort').click(); await s30.waitForTimeout(300);
-    const byTimeShown = (await rows(s30)).filter((x) => x.level === 4).map((x) => x.text);
+    const byTimeShown = (await rows(s30)).filter((x) => x.level === 4).map((x) => x.text.replace(/ [★◆◇]$/, '')); // (검토 S7-103 §2: 대표 켬 — a roll's mark after its name)
     check("E-30: rolls by name, then by time (the roll's first bar — the times from the server)", !!model && model.byName.length > 1 && byNameShown.join() === model.byName.join() && byTimeShown.join() === model.byTime.join(),
       { byNameShown, byTimeShown, model });
     check('E-30 · E-31 · E-32: the sort button pressed, the chip "시간순"; sorting is not "filtered"',

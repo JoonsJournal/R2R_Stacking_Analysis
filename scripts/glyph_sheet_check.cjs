@@ -6,7 +6,7 @@ const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3];
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
-const WANT = { shape: 11, mode: 8, ph: 7, solid: 13 };
+const WANT = { shape: 11, mode: 10, ph: 7, solid: 13 }; // (검토 S7-112 ①: + Ax · By — Sankey A's own two)
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   for (const th of ['dark', 'light']) {

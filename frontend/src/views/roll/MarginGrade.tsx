@@ -7,6 +7,8 @@ import { useSessionState } from '../../lib/viewState';
 import { api, type EarlyPower, type MarginGrade as MG, type WhatIfShare } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
+import { outNote, useCardZoom } from '../../lib/cardZoom';
+import { ZoomNote } from '../../lib/zoomNote';
 import { gradeColor } from '../../lib/grade';
 import { useAppNav } from '../../lib/nav';
 import { CAUSE_COLORS } from '../../lib/palette';
@@ -125,34 +127,42 @@ function Scatter({ r }: { r: MG }) {
   const w = useWinWords(), wn = useWinWordsNode();
   const W = 340, H = 220, P = 34;
   const pts = r.points;
-  if (!pts.length) return <div className="panel small muted">{w('baro.mg.scNone', {}, '지수와 최종 MARGIN 이 함께 있는 bar 가 없습니다')}</div>;
   const xs = pts.map((p) => p.value!), ys = pts.map((p) => 100 - p.final_margin!);
   const cuts = Object.values(r.line?.cuts ?? {}).map((c) => c?.value).filter((v): v is number => v != null);
   const lims = [r.line?.limits.A, r.line?.limits.B].filter((v): v is number => v != null).map((v) => 100 - v);
-  const x0 = Math.min(...xs, ...cuts.filter((c) => Math.abs(c) < 10 * Math.max(...xs.map(Math.abs)))), x1 = Math.max(...xs, ...cuts.filter((c) => Math.abs(c) < 10 * Math.max(...xs.map(Math.abs))));
-  const y0 = 0, y1 = Math.max(...ys, ...lims) * 1.1 || 1;
+  const fx0 = pts.length ? Math.min(...xs, ...cuts.filter((c) => Math.abs(c) < 10 * Math.max(...xs.map(Math.abs)))) : 0, fx1 = pts.length ? Math.max(...xs, ...cuts.filter((c) => Math.abs(c) < 10 * Math.max(...xs.map(Math.abs)))) : 1;
+  const z = useCardZoom({ full: [fx0, fx1 > fx0 ? fx1 : fx0 + 1], plotX: P, plotW: W - P - 8, valueW: P, name: 'mgscatter' }); // (U-185: the index across · Shift + wheel on the left axis — 0 stays at the bottom · Home)
+  if (!pts.length) return <div className="panel small muted">{w('baro.mg.scNone', {}, '지수와 최종 MARGIN 이 함께 있는 bar 가 없습니다')}</div>;
+  const x0 = z.a, x1 = z.b;
+  const y0 = 0, y1 = (Math.max(...ys, ...lims) * 1.1 || 1) * z.vz;
   const X = (v: number) => P + ((v - x0) / (x1 - x0 || 1)) * (W - P - 8), Y = (v: number) => H - P + 4 - ((v - y0) / (y1 - y0)) * (H - P - 4);
+  const outs = pts.filter((p) => p.value! < x0 || p.value! > x1 || 100 - p.final_margin! > y1), note = outNote(z.zoomed, outs.length, outs.filter((p) => p.final_grade != null && p.final_grade >= 'B').length); // (검토 S7-119: NG = our Grade B or worse)
   return (
     <div className="panel" data-testid="mg-scatter">
       <span className="panel-title">{wn('baro.mg.scTitle', { m: r.metric_label }, <>{r.metric_label} ↔ 마진 소모 (100 − 최종 MARGIN)</>)}</span>
+      <div ref={z.ref} style={{ width: W }} data-testid="mg-scatter-box" data-range={z.rangeAttr}>
       <svg width={W} height={H} role="img" aria-label={w('baro.mg.scAria', {}, '지수와 마진 소모 산점도, 환산선')}>
+        <defs><clipPath id="mg-clip"><rect x={P} y={0} width={W - P} height={H - P + 4} /></clipPath></defs>
         <line x1={P} x2={W} y1={H - P + 4} y2={H - P + 4} stroke="var(--line)" />
         <line x1={P} x2={P} y1={0} y2={H - P + 4} stroke="var(--line)" />
         {lims.map((v, i) => <g key={i}><line x1={P} x2={W} y1={Y(v)} y2={Y(v)} stroke={gradeColor(i === 0 ? 'B' : 'C')} strokeDasharray="4 3" />
           <text x={W - 2} y={Y(v) - 2} fontSize={9} textAnchor="end" fill="var(--muted)">→{i === 0 ? 'B' : 'C'}</text></g>)}
+        <g clipPath="url(#mg-clip)">
         {pts.map((p) => (
           <circle key={p.uid} cx={X(p.value!)} cy={Y(100 - p.final_margin!)} r={3} fill={gradeColor((p.final_grade ?? null) as 'A' | null)} stroke="#1C1F24" strokeWidth={0.4}
-            style={{ cursor: 'pointer' }} data-testid="mg-point" data-uid={p.uid}
+            style={{ cursor: 'pointer' }} data-testid="mg-point" data-nav-skip data-uid={p.uid}
             {...(host?.lookAt ? { onDoubleClick: () => host.lookAt?.(p.uid) } : { onClick: () => nav(barHref(p.uid)) })}>
             <title>{w('baro.mg.scPoint', { bar: p.label, m: r.metric_label, v: fmt(p.value, 2), u: unitWord(r.unit, w), mg: fmt(p.final_margin, 1), g: p.final_grade ?? '–' }, `${p.label} · ${r.metric_label} ${fmt(p.value, 2)} ${r.unit} · 최종 MARGIN ${fmt(p.final_margin, 1)} % (${p.final_grade ?? '–'})`)}</title>
           </circle>
         ))}
         {r.line && <line x1={X(x0)} x2={X(x1)} y1={Y(r.line.intercept + r.line.slope * x0)} y2={Y(r.line.intercept + r.line.slope * x1)} stroke="#1C1F24" strokeWidth={1.4}
           data-testid="mg-line" />}
+        </g>
         <text x={P} y={H - 4} fontSize={9} fill="var(--muted)">{fmt(x0, 2)}</text>
         <text x={W - 4} y={H - 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {unitWord(r.unit, w)}</text>
         <text x={P - 4} y={10} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(y1, 0)}</text>
-      </svg>
+        {note && <ZoomNote x={W - 10} y={lims.map((v) => Y(v) - 2).filter((ly) => ly > -4 && ly < H).sort((p, q) => p - q).reduce((yy, ly) => (Math.abs(yy - ly) < 13 ? ly + 14 : yy), 12)} text={note} fill="var(--muted)" />} {/* (검토 S7-120 §2: under the →B · →C words when they are in its way) */}
+      </svg></div>
       {r.line ? (
         <div className="small" data-testid="mg-cuts">
           {wn('baro.mg.scLine', { a: fmt(r.line.intercept, 2), b: fmt(r.line.slope, 3), r: fmt(r.line.r, 2), n: r.line.n }, <>환산선 (Theil–Sen, 벗어난 bar 에 강함): 마진 소모 = {fmt(r.line.intercept, 2)} + {fmt(r.line.slope, 3)} × 지수 (r {fmt(r.line.r, 2)}, bar {r.line.n})</>)}

@@ -16,7 +16,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];
   try {
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, ...(OUT ? { colorScheme: 'dark' } : {}) }) /* (pictures dark — 검토 S7-121) */).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
@@ -39,6 +39,10 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     await p.locator('[role=menuitemradio]:has-text("비슷한 것끼리")').first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid=eqfactors-body]')?.getAttribute('data-order') === 'similar', null, { timeout: 10000 }).catch(() => {});
     const d2 = await drawn();
+    { // (U-191 · 그림 문자: a shape-index factor (f_tilt → tilt …) has its D glyph over its column — the others none)
+      const SOLID = ['normal', 'tilt', 'bow', 'twist', 'scale_drift', 'scale_profile', 'zigzag', 'shear_drift', 'anisotropy', 'periodic', 'step', 'kink', 'overlap'];
+      const wantG = s.factors.map((f) => f.factor).filter((f) => SOLID.includes(f.replace(/^f_/, ''))).sort(), gotG = (await p.locator('[data-testid=eqfactors-glyph]').evaluateAll((l) => l.map((e) => e.dataset.factor))).sort();
+      check(`①' 열 머리 그림 ${gotG.length} = 형상 지수인 요인 ${wantG.length} (${gotG.join(',')})`, wantG.length > 0 && JSON.stringify(gotG) === JSON.stringify(wantG), { gotG, wantG }); }
     check(`② 비슷한 것끼리: the server's similar order (${JSON.stringify(d2.rows) === JSON.stringify(s.similar)}) · same rows ${d2.rows.length}`, JSON.stringify(d2.rows) === JSON.stringify(s.similar), d2.rows.slice(0, 5));
     const sel0 = await p.locator('[role=treeitem][aria-selected=true]').count();
     const row = p.locator('[data-testid=eqfactors-row]').nth(2), eq = await row.getAttribute('data-equip');
@@ -55,5 +59,5 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

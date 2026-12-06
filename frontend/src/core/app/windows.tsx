@@ -11,7 +11,8 @@ import { useDetailSlot } from './detailSlots';
 import type { Button } from '../frame/parts';
 import type { BodyProps, DetailParts, MenuAt, WinReport } from '../windows/kind';
 import { FloatBox, Icon, Main, MinStrip, SayLine, TabStrip, tipAt, WindowBox, type TabLine, type WinState } from '../frame';
-import { resolve, type Resolved, type TargetRef } from '../targets';
+import { resolve, type Resolved, type TargetRef, type TargetSet } from '../targets';
+import { offWords } from '../commands/registry';
 import { t } from '../terms';
 import { allOf, pinWindow } from '../ws/place';
 import { view } from '../ws/view';
@@ -23,7 +24,7 @@ import type { World } from './world';
 import { runHandler } from './handlers';
 import { leadFor, leadOf, putLead, within } from './lead';
 
-export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, detailWin = null }: { def: AppDef; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports, offerOf, gateOf, onOutAt, onHome, onWinIn, detailWin = null }: { def: AppDef; /** 별도 창: a tab let go outside · back to the main window · a separate window's head dropped here */ onOutAt?: (id: string, sx: number, sy: number, grabX: number) => void; onHome?: (id: string) => void; onWinIn?: (id: string) => void; /** 검토 S7-100 §2 (X1(G)): the level table on the pick for a kind — the ribbon's gate */ gateOf?: (kind: string) => { off: unknown; side?: TargetRef[][]; up?: boolean } | null; W: World; S: Selection; P: Places; showPicked: () => void; goExplorer: () => void;
   /** A tab's own menu (its right click — the window's lines: close · close the others · …). */ onTabMenu?: (win: string, x: number, y: number) => void;
   /** NOTE_1201b §2: the window the detail pane follows — its kind's tab parts drawn there. */ detailWin?: string | null;
   /** A kind's offered command as a button (걸음 2-4) — null while it cannot run. */ offerOf?: (o: { cmd: string; term: string }) => { term: string; run: () => void } | null;
@@ -44,6 +45,8 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   const anyWindow = drawn.length + P.floats.length > 0;
   const mainRef = useRef<HTMLElement>(null);
   const lead = leadOf(W.w, W.host);
+  const kept = useRef<Record<string, TargetSet | null>>({}); // (X1(G): a following window's last set — kept while the table refuses the pick)
+  useEffect(() => { kept.current = {}; }, [S.root]); // (검토 S7-105 §2-1: another data set — none of the old one's targets kept)
   // S9a §5-2: the windows that draw on a WebGL canvas — at most glMax at once (the window in use always); the least lately
   // used say so with [이 창을 그리기] (pressed: drawn — another rests)
   const used = useRef<string[]>([]);
@@ -84,15 +87,24 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           const ledBy = at0 && !(own?.cur && within(def.tree, own.cur, [at0])) ? at0 : null; // (its current one already there or below — as it is)
           const rep = !!ledBy && !!lf?.rep;
           // (in the pick: its current one moves there — paging stays · outside it: the window draws that one)
-          const set = ledBy && own ? (within(def.tree, ledBy, own.members) ? { ...own, cur: ledBy } : { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null }) : own;
-          const r = set || kind.takes.empty ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined, fill: def.leadFill?.fill }) : null; // (a fresh workspace has no set yet · 물음 ④: the app's fill)
-          const empty = noPick && !kind.takes.empty; // (S7-29 §3: a kind taking the data set whole never says 'pick')
+          const set0 = ledBy && own ? (within(def.tree, ledBy, own.members) ? { ...own, cur: ledBy } : { ...own, id: `${own.id}~lead`, members: [ledBy], cur: ledBy, span: null })
+            : ledBy ? { id: `${id}~lead`, origin: { how: 'explorer' as const }, members: [ledBy], cur: ledBy, span: null, fence: {}, kept: false, at: 0, by: '' } : own; // (S12d: nothing picked — the lead alone)
+          // (검토 S7-100 §2: the table refuses the new pick (✕ · off) or splits it (2 ~ 4) — a following window is not drawn again: its last
+          //  set stays, a chip says why · split: its current one inside → that one; else [나란히 열기] (the ribbon's command))
+          const g = !ledBy && win.binding?.set === 'follow' && own && !noPick ? gateOf?.(kind.id) : null, inSide = g?.side && own?.cur && g.side.some((p) => within(def.tree, own.cur!, p)) ? own.cur : null;
+          // (검토 S7-105 §2-2: nothing kept (a reload) — the refused pick is not drawn either: empty, the same chip)
+          const hold = !!g && ((!!g.off && !g.up) || (!!g.side && !inSide)), set = hold ? kept.current[id] ?? null : inSide && own ? { ...own, members: [inSide] } : set0;
+          if (!hold) kept.current[id] = set ?? null;
+          const r = set || (kind.takes.empty && !hold) ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined, fill: def.leadFill?.fill }) : null; // (a fresh workspace has no set yet · 물음 ④: the app's fill)
+          const empty = (noPick && !kind.takes.empty && !ledBy) || (hold && !set); // (S12d: a lead is something to draw) // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = glRest.has(id) ? { k: 'say', term: 'core.state.glRest', slots: { n: glMax }, tone: 'info', action: { term: 'core.state.glDraw', run: () => W.sync.focus(id) } } : empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
               { name: (k) => { const x = def.tree.kind(k); return x ? t(x.term) : k; }, side: kind.takes.mixed === 'refuse' && kind.takes.same?.length ? offerOf?.({ cmd: `side.${kind.id}`, term: r?.state.k === 'mixed' && r.state.groups.length > 4 ? 'core.state.sideFour' : 'core.state.sideOpen' }) ?? null : null });
           return (
             <WindowBox key={id} id={id} kind={kind.id} at={win.place?.at === 'float' ? 'float' : 'tab'} arr={!!win.place?.arr} icon={kind.icon} headDown={headDown} band={bandOf(id)} rep={rep}
+              hold={hold ? { text: g!.off ? t('core.win.noFollow', { why: offWords(g!.off as never) }) : t('core.win.sideAsk'), act: g!.off ? undefined : offerOf?.({ cmd: `open.${kind.id}`, term: 'core.win.sideOpen' }) ?? undefined } : undefined}
+              onHome={onHome ? () => onHome(id) : undefined}
               onMin={() => P.minimize(id)} onFloat={() => P.float(id)} onTab={() => P.toTab(id)} onHeadMenu={onTabMenu ? (x, y) => onTabMenu(id, x, y) : undefined} name={t(kind.term)} active={W.focused === id} summary={ledBy ? (rep && def.leadFill ? t(def.leadFill.term, { name: targetOf(r) }) : t('core.lead.follows', { name: targetOf(r) })) : sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.units.length && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
               line={r && !empty ? reports[id]?.line ?? undefined : undefined}
@@ -125,8 +137,8 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   return (
     <div className="core-board-wrap" data-area="board">
       <TabStrip tabs={P.tabs.map(line)} all={order.map(line)} shown={P.arranged.length ? null : P.shown} onPick={(id) => { const at = W.w.windows[id]?.place?.at; if (at === 'tab') P.pick(id); else W.sync.focus(id); }} onClose={P.close} onMenu={onTabMenu} onList={(id) => P.bring(id)}
-        onMove={(id, before) => P.move(id, before)} onFloatAt={(id, x, y) => { const m = mainRef.current?.getBoundingClientRect(); P.float(id, m ? { x: x - m.left - 40, y: y - m.top - 12 } : undefined); }} />
-      <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} mainRef={mainRef} onCuts={P.cuts}
+        onMove={(id, before) => P.move(id, before)} onFloatAt={(id, x, y) => { const m = mainRef.current?.getBoundingClientRect(); P.float(id, m ? { x: x - m.left - 40, y: y - m.top - 12 } : undefined); }} onOutAt={onOutAt} onWinIn={onWinIn} />
+      <Main arr={P.arranged.length ? P.arr : null} n={P.arranged.length} mainRef={mainRef} onCuts={P.cuts} onWinIn={onWinIn}
         floats={[...P.floats].sort().map((id) => { const pl = W.w.windows[id]?.place; const kd = def.kinds.get(W.w.windows[id]?.kind ?? ''); const k = P.floats.indexOf(id); return pl ? ( // (drawn in a steady order, stacked by z only — moved in the page between press and click, a button's click was lost)
           <FloatBox key={id} id={id} z={k + 1} main={mainRef} min={kd?.min} rect={pl.rect ?? P.defaultRect(k)} onRect={(r) => P.setRect(id, r)} onRaise={() => { P.raise(id); if (W.focused !== id) W.sync.focus(id); }}>
             {(down) => box(id, down)}

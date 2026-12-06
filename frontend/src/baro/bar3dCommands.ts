@@ -8,7 +8,7 @@ import { kindTab } from '../core/windows/optionCommands';
 /** 검토 S7-85 §2 (대조 hint-3d · rc8 BarView's '3D: 끌기 = 회전 · 휠 = 확대 · 오른쪽 끌기 = 이동'): where the 3D does otherwise than
  *  the frame's map — the window's [?]. Q · E: the 90° turns (bar3dBody's keys). */
 export const BAR3D_MAP: { keys: string; does: string }[] = [
-  { keys: '끌기', does: 'baro.b3.map.drag' }, { keys: '휠', does: 'baro.b3.map.wheel' }, { keys: '오른쪽 끌기', does: 'baro.b3.map.pan' }, { keys: 'Q · E', does: 'baro.b3.map.turn' },
+  { keys: 'core.map.k.drag', does: 'baro.b3.map.drag' }, { keys: 'core.map.k.wheel', does: 'baro.b3.map.wheel' }, { keys: '오른쪽 끌기', does: 'baro.b3.map.pan' }, { keys: 'Q · E', does: 'baro.b3.map.turn' },
 ];
 
 export const BAR3D_COMMANDS: CommandDef[] = [

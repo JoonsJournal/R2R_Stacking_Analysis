@@ -51,6 +51,10 @@ const MODE: Record<string, Make> = {
   shear: (l, s) => { const d = s * 5 * A3(l); return [design, sq([[C - H + d, C - H], [C + H + d, C - H], [C + H - d, C + H], [C - H - d, C + H]])]; },
   Kx: (l, s) => { const d = s * 4 * A3(l); return [design, sq([[C - H + d, C - H], [C + H - d, C - H], [C + H + d, C + H], [C - H - d, C + H]])]; }, // (the top narrower — X along Y)
   Ky: (l, s) => { const d = s * 4 * A3(l); return [design, sq([[C - H, C - H + d], [C + H, C - H - d], [C + H, C + H + d], [C - H, C + H - d]])]; },
+  // (검토 S7-112 ①: Sankey A's own two — rolltrend/modes.py: Ax = the +CD and −CD sides slide opposite along MD (top right · bottom left) ·
+  //  By = the front and back sides slide opposite along CD (right up · left down); rot is the two together)
+  Ax: (l, s) => { const d = s * 5 * A3(l); return [design, sq([[C - H + d, C - H], [C + H + d, C - H], [C + H - d, C + H], [C - H - d, C + H]])]; },
+  By: (l, s) => { const d = s * 5 * A3(l); return [design, sq([[C - H, C - H + d], [C + H, C - H - d], [C + H, C + H - d], [C - H, C + H + d]])]; },
 };
 
 // ── C · phenomena: one scene each ──

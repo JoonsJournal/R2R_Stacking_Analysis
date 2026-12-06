@@ -164,3 +164,41 @@ export function CamShakeCard({ eq, cam, sig, loud = [], of = 0 }: { eq: string; 
     </div>
   );
 }
+
+/** W-1 · switch camGrid (NOTE_1204b §2 — Correlogram): the camera × camera correlation per axis, X(MD) · Y(CD), 4 × 4 each — a
+ *  flipped camera's row and column red · the others in one quiet hue by strength · '함께 움직임 ≠ 그것 때문' (U-131) in the head. */
+export const CAM_GRID = { on: true };
+export function CamGrid({ pairs, channels, flipped }: { pairs: (number | null)[][][] | null | undefined; channels: string[]; flipped: string[] }) {
+  const w = useWinWords();
+  if (!CAM_GRID.on || !pairs || pairs.length < 2) return null;
+  const S = 34, L = 40, T = 18;
+  const grid = (m: (number | null)[][], ax: 0 | 1) => {
+    const flipC = new Set(flipped.filter((x) => x.endsWith(` ${'XY'[ax]}`)).map((x) => x.split(' ')[0]));
+    const bad = (i: number) => flipC.has(channels[i]);
+    return (
+      <div data-testid={`cam-grid-${'xy'[ax]}`}>
+        <div className="small" style={{ fontWeight: 600 }}>{ax ? w('baro.card.axis.Y', {}, 'Y(CD)') : w('baro.card.axis.X', {}, 'X(MD)')}</div>
+        <svg width={L + 4 * S + 4} height={T + 4 * S + 4} role="img" aria-label={w('baro.cam.grid.aria', {}, '카메라끼리 함께 움직이는 정도 — 1 같이 · −1 반대')}>
+          {channels.slice(0, 4).map((ch, j) => <text key={`h${j}`} x={L + j * S + S / 2} y={12} fontSize={10} textAnchor="middle" fill="currentColor">{ch}</text>)}
+          {channels.slice(0, 4).map((ch, i) => <text key={`r${i}`} x={L - 4} y={T + i * S + S / 2 + 4} fontSize={10} textAnchor="end" fill="currentColor">{ch}</text>)}
+          {m.slice(0, 4).map((row, i) => row.slice(0, 4).map((v, j) => {
+            const red = i !== j && (bad(i) || bad(j)) && v != null && v < 0;
+            const fill = v == null ? 'none' : i === j ? 'rgba(154,160,166,0.25)' : red ? `rgba(220,38,38,${(0.25 + 0.6 * Math.abs(v)).toFixed(2)})` : v >= 0 ? `rgba(59,130,246,${(0.12 + 0.5 * v).toFixed(2)})` : `rgba(154,160,166,${(0.2 + 0.4 * Math.abs(v)).toFixed(2)})`;
+            return (<g key={`${i}-${j}`} data-testid="cam-grid-cell" data-red={red ? 1 : undefined}>
+              <rect x={L + j * S} y={T + i * S} width={S - 2} height={S - 2} rx={3} fill={fill} stroke={red ? 'rgba(220,38,38,0.95)' : 'none'} />
+              <text x={L + j * S + S / 2 - 1} y={T + i * S + S / 2 + 3} fontSize={10} textAnchor="middle" fill="currentColor">{v == null ? '–' : i === j ? '' : v.toFixed(2)}</text></g>);
+          }))}
+        </svg>
+      </div>
+    );
+  };
+  return (
+    <div className="panel" data-testid="cam-grid" style={{ marginBottom: 10, padding: 10 }}>
+      <div className="row" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <b style={{ fontSize: 14 }}>{w('baro.cam.grid.title', {}, '카메라끼리 함께 움직이는가')}</b>
+        <span className="small muted">{w('baro.cam.grid.note', {}, '1 = 같이 · −1 = 반대 · 붉음 = 뒤집힌 카메라의 줄 · 열 — 함께 움직임은 원인이 아님')}</span>
+      </div>
+      <div className="row" style={{ gap: 24, flexWrap: 'wrap', marginTop: 6 }}>{grid(pairs[0], 0)}{grid(pairs[1], 1)}</div>
+    </div>
+  );
+}

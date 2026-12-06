@@ -2,6 +2,7 @@
 // table's order (state, then |ρ|) · every view cell's state = the answer's · the head says the points and '함께 나온다 ≠
 // 때문이다' · no page error. Usage: NODE_PATH=frontend/node_modules node scripts/relation_check.cjs <base> [out dir]
 const { chromium } = require('playwright');
+const { zoomCheck } = require('./lib/zoomCheck.cjs');
 const { shot } = require('./shot_guard.cjs'); // (S7-50 §3: no kept-out data set name in a picture)
 const BASE = process.argv[2], OUT = process.argv[3];
 (async () => {
@@ -9,7 +10,7 @@ const BASE = process.argv[2], OUT = process.argv[3];
   const res = [], errors = [];
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   try {
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, ...(OUT ? { colorScheme: "dark" } : {}) }) /* (pictures dark — 검토 S7-119) */).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
@@ -47,10 +48,11 @@ const BASE = process.argv[2], OUT = process.argv[3];
       const within = sc.points.filter((q) => q.wx != null && q.wy != null).length;
       check(`⑤ 점 그림(${x0}): ${sc.groups ? `groups ${groups}` : `전체 ${plots[0]} = ${sc.n} · 칸 안 ${plots[1]} = ${within} · bins ${(sc.bins ?? []).length}`}`,
         sc.groups ? groups === 1 : plots[0] === sc.n && plots[1] === within && (await body.locator('[data-testid=relation-bins]').count()) === 1, { plots, n: sc.n, within });
-      if (OUT) await shot(p, { path: `${OUT}/S7_6_3_relation_points_d1920.png` }); }
+      if (OUT) await shot(p, { path: `${OUT}/S7_6_3_relation_points_d1920.png` });
+      if (!sc.groups) { const z = await zoomCheck(p, body.locator('[data-testid=relation-plot-box]').first(), OUT && `${OUT}/U185b_relation`, '[data-testid=relation-plot] > text:first-of-type'); check(`⑤' U-185 점 그림: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); } else check(`⑤' U-185 점 그림: 무리 둘(그림 없음)`, true, {}); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

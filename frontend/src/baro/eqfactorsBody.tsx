@@ -10,6 +10,8 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import type { Analysis } from './server';
+import { Glyph } from './glyphs/Glyph';
+import { GLYPH_KEYS } from '../lib/glyphs';
 
 export type Profiles = { factors: { factor: string; name: string }[]; rows: string[]; rank: string[]; similar: string[];
   cells: Record<string, { diff_pp: number; ci_lo: number; ci_hi: number; n: number }> };
@@ -43,7 +45,8 @@ export function EqfactorsBody({ resolved, win, opt, tip, menu, lead, view }: Bod
   // (the colour's full strength at the 95th percentile of |diff| — one far cell would dim all the others; beyond it: full)
   const lim = useMemo(() => { const a = Object.values(d?.cells ?? {}).map((c) => Math.abs(c.diff_pp)).sort((x, y) => x - y); return Math.max(0.5, a.length ? a[Math.floor(0.95 * (a.length - 1))] : 0.5); }, [d]);
   const wash = (v: number, faded: boolean) => `color-mix(in srgb, var(--${v < 0 ? 'chart-neg' : 'chart-pos'}) ${Math.round(Math.min(1, Math.abs(v) / lim) * (faded ? 25 : 85))}%, transparent)`;
-  const NAME = 70, HEAD = 96, RH = 14, cw = d && d.factors.length ? Math.max(28, Math.min(90, (w - NAME) / d.factors.length)) : 40;
+  const GL = 28; // (U-191 · 걸음 0 그림 문자 §4 뒤: a factor that is a shape index (f_tilt → tilt) gets its D glyph · 24 px over its column — the rest the name alone)
+  const NAME = 70, HEAD = 96 + GL, RH = 14, cw = d && d.factors.length ? Math.max(28, Math.min(90, (w - NAME) / d.factors.length)) : 40;
   return (
     <div ref={box} className="small" data-testid="eqfactors-body" data-n={rows.length} data-order={opt.order === 'similar' ? 'similar' : 'rank'} style={{ position: 'absolute', inset: 0, overflow: 'auto', scrollbarGutter: 'stable' /* (검토 S7-88 §2-1: the bar's room always kept — the width measured never moves when a bar comes) */, padding: 10 }}>
       {!d ? <div className="muted">{t('baro.eqfactors.loading')}</div> : !rows.length ? <div data-testid="eqfactors-none">{t('baro.eqfactors.none')}</div> : (<>
@@ -53,7 +56,8 @@ export function EqfactorsBody({ resolved, win, opt, tip, menu, lead, view }: Bod
           <span>{t('baro.eqfactors.faded')}</span>
         </div>
         <svg width={NAME + cw * d.factors.length + 4} height={HEAD + rows.length * RH + 4} role="img" aria-label={t('baro.kind.eqfactors')}>
-          {d.factors.map((f, j) => <text key={f.factor} x={NAME + j * cw + cw / 2} y={HEAD - 6} fontSize={11} fill={col('text-2')} transform={`rotate(-40 ${NAME + j * cw + cw / 2} ${HEAD - 6})`}>{f.name}</text>)}
+          {d.factors.map((f, j) => <text key={f.factor} x={NAME + j * cw + cw / 2} y={HEAD - 6 - GL} fontSize={11} fill={col('text-2')} transform={`rotate(-40 ${NAME + j * cw + cw / 2} ${HEAD - 6 - GL})`}>{f.name}</text>)}
+          {d.factors.map((f, j) => { const k = f.factor.replace(/^f_/, ''); return GLYPH_KEYS.solid.includes(k) ? <g key={`g${f.factor}`} transform={`translate(${NAME + j * cw + cw / 2 - 12} ${HEAD - GL})`} data-testid="eqfactors-glyph" data-factor={f.factor}><Glyph set="solid" k={k} size={24} /></g> : null; })}
           {rows.map((e, i) => (
             <g key={e} data-testid="eqfactors-row" data-equip={e} data-picked={picked === e ? 1 : 0} style={{ cursor: 'pointer' }} onClick={() => { const off = picked === e; setPicked(off ? null : e); lead?.(off ? null : { root, kind: 'eq', id: e }); }}
               onContextMenu={(ev) => { ev.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'eq', id: e }, ev.clientX, ev.clientY); }}>

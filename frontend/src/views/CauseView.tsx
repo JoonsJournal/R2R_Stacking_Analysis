@@ -14,9 +14,14 @@ import { FishBone } from './cause/FishBone';
 import { copyText, reportMarkdown, reportText } from './cause/report';
 import { SankeyTab } from './cause/SankeyTab';
 import { CamBand, mixedSign } from './cause/camBand';
-import { CamFlipCard, CamShakeCard } from './cause/camCards';
+import { CamFlipCard, CamGrid, CamShakeCard } from './cause/camCards';
+import { SettleCard } from './cause/settleCard';
+import { RadiusCard } from './cause/radiusCard';
+import { SwayCard } from './cause/swayCard';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
+import { outNote, useCardZoom } from '../lib/cardZoom';
+import { ZoomNote } from '../lib/zoomNote';
 import { Lko } from '../lib/labels';
 import { countUse } from '../lib/interaction';
 import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link';
@@ -441,6 +446,7 @@ function ShakeCardFor({ eq, cam, loud, of }: { eq: string; cam: number; loud?: s
 
 function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void; onRolls?: (r: string[]) => void; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y') => void }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
+  const toLead = useWinHost()?.toLead; // (걸음 0 S7 자리 잡기 §4 나)
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
     const modes = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
@@ -458,15 +464,19 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
       {d.level < 2 && <div className="small muted">롤이 3개 미만 — [같은 설비의 최근 10개] 로 더하면 가를 수 있음</div>}</div>);
   }
   if (tab === 'position') {
-    const g = fam('settle') ?? fam('radius');
+    const g = fam('settle') ?? fam('radius'), st = fam('settle');
+    // (걸음 0 S7 자리 잡기 §2 · 변하는 모양 §A-2: the cards first — the larger change above · the rest below as it was)
+    const rd = fam('radius'), sz = (x: { per_roll: (number | null)[] } | undefined) => Math.max(0, ...(x?.per_roll ?? []).map((v) => Math.abs(v ?? 0)));
+    const cs = [st ? { k: 's', n: sz(st), el: <SettleCard key="s" eq={d.equip_id} f={st} rolls={d.rolls} onRoll={toLead} /> } : null, rd ? { k: 'r', n: sz(rd), el: <RadiusCard key="r" eq={d.equip_id} f={rd} rolls={d.rolls} onRoll={toLead} /> } : null].filter((x): x is { k: string; n: number; el: JSX.Element } => !!x);
+    const card = cs.length ? <>{cs.sort((a, b) => b.n - a.n).map((x) => x.el)}</> : null;
     if (!g?.curves?.length) return <div className="small muted">{head('가르는 것: 롤 바깥쪽(처음)과 심 쪽(끝) — 롤 위치(풀린 비율)로 겹침')}롤 위치에 따라 변하는 것을 찾지 못함</div>;
-    return (<div data-testid="cause-position">{head(`가르는 것: 롤 위치에 따른 모양이 롤마다 같은가 · 반지름(1/r)을 따르는가 — ${Lko(`rtmode_${g.mode ?? 'Sx'}`)} 의 시작값, 가로 = 풀린 비율 0 % (바깥) ~ 100 % (심)`)}
+    return (<div data-testid="cause-position">{card}{head(`가르는 것: 롤 위치에 따른 모양이 롤마다 같은가 · 반지름(1/r)을 따르는가 — ${Lko(`rtmode_${g.mode ?? 'Sx'}`)} 의 시작값, 가로 = 풀린 비율 0 % (바깥) ~ 100 % (심)`)}
       <Overlay curves={g.curves} />
       <div className="small">모양: {say(g.tests.shape ?? g.tests.T13, '—')} · 반지름을 따르는가(T17): {say(g.tests.T17, '판정 불가 — 롤 치수(심 · 바깥 지름)가 필요 (D14)')}</div></div>);
   }
   if (tab === 'sway') {
     const g = fam('sway');
-    return (<div data-testid="cause-sway">{head('가르는 것: 가이드 · 롤러(주기가 늘 같음)인가 감김(주기가 풀릴수록 짧아짐)인가 — 2층보다 짧은 주기는 볼 수 없음')}
+    return (<div data-testid="cause-sway">{g && <SwayCard eq={d.equip_id} f={g} rolls={d.rolls} onRoll={toLead} />}{head('가르는 것: 가이드 · 롤러(주기가 늘 같음)인가 감김(주기가 풀릴수록 짧아짐)인가 — 2층보다 짧은 주기는 볼 수 없음')}
       {g ? <><div className="small">주기 약 {g.period_layers ?? '—'}층 · 주기의 변화(T12) {say(g.tests.T12)} · 롤마다의 진폭(T5) {say(g.tests.T5)}</div>
         <table className="diag-table small"><tbody>{(g.ridges ?? []).map((rd, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td><td>{rd.map((p) => (p ? p : '·')).join(' ')}</td></tr>)}</tbody></table></>
         : <div className="small muted">사행(이동 CD 의 주기)을 찾지 못함</div>}</div>);
@@ -486,7 +496,8 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
         {v ?? '—'}{low && !ok ? ' (읽을 수 없음)' : ''}</td>;
     };
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
-      {cam && fl && <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />}{/* (U-183 D: the field card first — the tables below as they were) */}
+      {cam && fl && <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />}
+      {cam && fl && <CamGrid pairs={(fl as unknown as { pairs?: (number | null)[][][] }).pairs} channels={cam.channels} flipped={(fl.tests.relation as string[] | undefined) ?? []} />}{/* (W-1: the correlation grid under the card) */}{/* (U-183 D: the field card first — the tables below as they were) */}
       {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} loud={(nz.tests.rolls as string[] | undefined) ?? []} of={Number(nz.tests.of_rolls ?? 0)} />}{/* (검토 S7-96 §2-2: the rolls the judgement saw loud) */}
       {cam && bands.length > 1 && <CamBand bands={bands} channels={cam.channels} onRolls={onRolls} />}
       {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>
@@ -515,7 +526,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
   }
   if (tab === 'restart') {
     const g = fam('settle');
-    return (<div data-testid="cause-restart">{head('가르는 것: 열 · 안정(정지 뒤 다시 나옴)인가 시트(안 나옴)인가')}
+    return (<div data-testid="cause-restart">{g && <SettleCard eq={d.equip_id} f={g} rolls={d.rolls} onRoll={toLead} />}{head('가르는 것: 열 · 안정(정지 뒤 다시 나옴)인가 시트(안 나옴)인가')}
       {g ? <div className="small">정지 {String((g as { stops?: number }).stops ?? 0)}번 · 정지 뒤(T4) {say(g.tests.T4, '판정 불가 — 롤 안의 긴 정지가 필요 (D2)')} · 정지 길이와 크기(T14) {say(g.tests.T14, '판정 불가 — 긴 정지 3번 이상')}</div>
         : <div className="small muted">롤 초반의 자리 잡기를 찾지 못함</div>}</div>);
   }
@@ -615,19 +626,25 @@ function EquipRecordTable({ eq, onSaved }: { eq: string; onSaved: () => void }) 
     </div>);
 }
 
-function Overlay({ curves }: { curves: number[][] }) {
+function Overlay({ curves }: { curves: number[][] }) { // (U-185: the charts' one set of controls — % across · values · Home)
   const W = 520, H = 160, P = 24;
+  const z = useCardZoom({ full: [0, 100], plotX: P, plotW: W - 2 * P, valueW: P + 16, name: 'causepos', minSpan: 5 });
   const all = curves.flat().filter(Number.isFinite);
   if (!all.length) return null;
-  const lo = Math.min(...all), hi = Math.max(...all);
+  const [lo, hi] = z.zoomV(Math.min(...all), Math.max(...all));
+  const x = (pc: number) => P + ((pc - z.a) / Math.max(1e-9, z.b - z.a)) * (W - 2 * P);
   const y = (v: number) => H - P - ((v - lo) / (hi - lo || 1)) * (H - 2 * P);
+  const note = outNote(z.zoomed, curves.reduce((n, c) => n + c.filter((v, j) => { const pc = ((j + 0.5) / c.length) * 100; return Number.isFinite(v) && (pc < z.a || pc > z.b || v < lo || v > hi); }).length, 0));
   return (
+    <div ref={z.ref} style={{ width: W }} data-testid="cause-overlay-box" data-range={z.rangeAttr}>
     <svg width={W} height={H} role="img" aria-label="롤 위치로 겹친 선" data-testid="cause-overlay">
+      <defs><clipPath id="cause-ov-clip"><rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} /></clipPath></defs>
       <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--border)" />
-      {curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${P + (j + 0.5) / c.length * (W - 2 * P)},${y(v)}`).join(' ')} />)}
-      <text x={P} y={H - 6} fontSize={9} fill="#8A93A0">0 % (바깥)</text><text x={W - P} y={H - 6} fontSize={9} fill="#8A93A0" textAnchor="end">100 % (심)</text>
+      <g clipPath="url(#cause-ov-clip)">{curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${x(((j + 0.5) / c.length) * 100)},${y(v)}`).join(' ')} />)}</g>
+      <text x={P} y={H - 6} fontSize={9} fill="#8A93A0">{Math.round(z.a)} %{z.a < 0.5 ? ' (바깥)' : ''}</text><text x={W - P} y={H - 6} fontSize={9} fill="#8A93A0" textAnchor="end">{Math.round(z.b)} %{z.b > 99.5 ? ' (심)' : ''}</text>
       <text x={4} y={P + 4} fontSize={9} fill="#8A93A0">{fmt(hi, 1)}</text><text x={4} y={H - P} fontSize={9} fill="#8A93A0">{fmt(lo, 1)}</text>
-    </svg>);
+      {note && <ZoomNote x={W - P - 4} y={P + 12} text={note} fill="#8A93A0" />}
+    </svg></div>);
 }
 
 

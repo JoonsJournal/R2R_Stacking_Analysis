@@ -13,6 +13,7 @@ import { usePaint } from '../../lib/chartPaint';
 import { Lko } from '../../lib/labels';
 import { WinHostContext } from '../../lib/winStore';
 import { sankeyA, type AGraph } from './sankeyA';
+import { GlyphPlain } from '../../components/GlyphPlain';
 import { layout, type SLink, type SNode } from './sankeyLayout';
 
 type Side = 'equip' | 'roll' | 'camera';
@@ -56,13 +57,20 @@ function AFlow({ g, width, height, expand, onExpand }: { g: AGraph; width: numbe
         {L.links.map((l) => { const part = g.links.find((x) => x.from === l.from && x.to === l.to)!.part; return (
           <path key={`${l.from}>${l.to}`} d={l.path} transform={`translate(${L0},0)`} fill="none" stroke={col[part] ?? soft} strokeOpacity={0.45} strokeWidth={l.w}
             data-testid="sankey-a-band" data-from={l.from} data-to={l.to} data-v={l.value}><title>{`${l.from.replace(/^[wmf]:/, '')} → ${l.to.replace(/^[wmf]:/, '')} ${Math.round(l.value)} % — 잰 것`}</title></path>); })}
-        {g.nodes.map((nd) => { const p = at.get(nd.id)!; const x = L0 + p.x, cy = p.y + p.h / 2, c = nd.part ? col[nd.part] : nd.kind === 'fam' ? ink : soft; return (
+        {g.nodes.map((nd) => { const p = at.get(nd.id)!; const x = L0 + p.x, cy = p.y + p.h / 2, c = nd.part ? col[nd.part] : nd.kind === 'fam' ? ink : soft;
+          // (U-186 · 검토 S7-112 ②: a plate from above (B) only at 24 px or more — here the largest mode alone (≥ 50 %), 32 px in its band
+          //  when the band is that tall; the others their names only. Ax · By have their own letters (S7-112 ①))
+          const pctOf = (q: { label: string }) => Number(q.label.match(/(\d+) %$/)?.[1] ?? 0), mk = nd.kind === 'mode' ? nd.id.replace(/^m:/, '') : '';
+          const top = g.nodes.filter((q) => q.kind === 'mode' && q.id !== 'm:etc').sort((a, z) => pctOf(z) - pctOf(a))[0];
+          const gk = mk && mk !== 'etc' && top === nd && pctOf(nd) >= 50 && p.h >= 32 ? mk : '', lv = 3 as const, gx = gk ? 36 : 0;
+          return (
           <g key={nd.id} data-testid="sankey-a-node" data-id={nd.id} data-kind={nd.kind}>
             <rect x={x} y={p.y} width={10} height={p.h} fill={c} stroke={c} />
             {/* (검토 S7-92 · 1366: a label longer than the room before the next column — its '— …' part left out, the whole in the tooltip) */}
             {(() => { const next = L.nodes.filter((q) => q.col === (p as { col?: number }).col! + 1).reduce((m, q) => Math.min(m, q.x), Infinity);
               const room = Number.isFinite(next) ? next - p.x - 18 : Infinity, short = nd.label.length * 7 > room ? nd.label.replace(/ — .*?(\d+ %)$/, ' $1') : nd.label;
-              return <text x={x + 14} y={cy + 4} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke" data-short={short !== nd.label ? 1 : undefined}>{short}<title>{nd.label}</title></text>; })()}
+              return <>{gk && <g transform={`translate(${x + 13},${cy - 16})`} data-testid="sankey-a-glyph" data-k={gk}><GlyphPlain set="mode" k={gk} size={32} level={lv} /></g>}
+                <text x={x + 14 + gx} y={cy + 4} fill={ink} stroke={pc('surface-1', '#fff')} strokeWidth={3} paintOrder="stroke" data-short={short !== nd.label ? 1 : undefined}>{short}<title>{nd.label}</title></text></>; })()}
           </g>); })}
       </g>
     </svg>);

@@ -87,6 +87,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
                       onClick={(e) => { e.stopPropagation(); if (v.off) return; close(); v.run(); }}
                       onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !v.off) { e.preventDefault(); e.stopPropagation(); close(); v.run(); } }}>
                       <span className="core-menu-mark" aria-hidden="true">{v.on ? '✓' : ''}</span><LineIcon name={v.icon} /><span className="core-grow">{v.text}</span>
+                      {v.hint && <span className="t-tick core-menu-hint">{v.hint}</span>}{/* (검토 S7-104 §2: 상세 ▸ › 상세 보기 keeps '두 번 클릭') */}
                     </div>
                   )))}
                 </div>

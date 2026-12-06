@@ -134,8 +134,10 @@ registerTerms({
   'core.menu.openIn': '{name} 열기',
   'core.say.sideBySide': '창 {n}개를 좌우로 나란히 — 창마다 제 묶음',
   'core.win.side': '견줌 {i} / {k}',
+  'core.win.outDrop': '놓으면 별도 창', 'core.cmd.winHome': '본창으로', 'core.say.sepOut': '별도 창으로 뺐음 — {name}', 'core.say.sepBack': '되돌리기', 'core.say.sepBlocked': '별도 창이 열리지 않음 — 팝업이 막혔을 수 있음', 'core.say.sepRetry': '별도 창으로 열기', // (별도 창 걸음 0)
+  'core.win.noFollow': '따르지 않음 — {why}', 'core.win.sideAsk': '나란히 보려면 ', 'core.win.sideOpen': '나란히 열기', // (검토 S7-100 §2 — X1(G))
   'core.menu.sideBySide': '{name} — 묶음마다 나란히 열기 ({n})', 'core.off.notMixed': '고른 것이 한 묶음 — 그대로 엽니다', 'core.off.sideMax': '묶음 {n}개 — {max}개까지 나란히 엽니다',
-  'core.menu.detail': '상세 보기',
+  'core.menu.detail': '상세 보기', 'core.menu.detailGroup': '상세', // (검토 S7-104 §2: 상세 보기 · 속성 one line)
   'core.menu.newWin': '새 창으로 열기',
   'core.menu.dbl': '두 번 클릭',
   'core.menu.pickThis': '이것만 선택',

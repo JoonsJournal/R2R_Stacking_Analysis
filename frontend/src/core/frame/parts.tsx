@@ -269,11 +269,13 @@ export function WindowBox(p: {
   /** rc5 #1 (S9a §2 · 3 · 4 · 5): ▁ minimize · ❐ float (a tab) · ☐ back to a tab (a floating one); a double click on the head
    *  does ❐ / ☐ too. `headDown`: a press on the head (not on a button) — a floating window moves with it. */
   onMin?: () => void; onFloat?: () => void; onTab?: () => void; headDown?: (e: React.PointerEvent) => void;
+  /** 별도 창 걸음 0 §2-2: in a separate window — back to the main window */ onHome?: () => void;
   /** a right press on the head: the window's own menu (S9a §3-1 — as its tab's) */ onHeadMenu?: (x: number, y: number) => void;
   /** rc5 #2 (rc5 #2 걸음 0 §2-2 ③): a window of a split — its group's place (1 …): a band of that series colour on its head. */
   band?: number;
   /** U-174: drawn on what the app filled below the frame's '지금 묶음' — marked (data-rep). */
   rep?: boolean;
+  /** 검토 S7-100 §2: not drawn again — the table refuses the pick: why, and (split) the ribbon's command. */ hold?: { text: string; act?: { term: string; run: () => void } };
   /** 걸음 3-3: the line under the head — the app's parts in their order (none: no line). */ under?: HeadPart[];
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
@@ -284,7 +286,7 @@ export function WindowBox(p: {
   useScrollKept(p.id, bodyEl);
   return (
     <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined} data-win={p.id} data-kind={p.kind} data-at={p.at} data-arr={p.arr ? 1 : undefined} data-band={p.band || undefined} data-rep={p.rep ? 1 : undefined} style={p.band ? { ['--win-band' as string]: `var(--series-${((p.band - 1) % 8) + 1})` } : undefined}>
-      <div className="core-win-head" data-area="win-head" onPointerDown={(e) => { if (p.headDown && e.button === 0 && !(e.target as HTMLElement).closest('button, input, select, a')) p.headDown(e); }}
+      <div className="core-win-head" data-area="win-head" draggable={!!p.onHome || undefined} onDragStart={p.onHome ? (e) => { e.dataTransfer.setData('application/x-anda-win', p.id ?? ''); e.dataTransfer.effectAllowed = 'move'; } : undefined} /* (별도 창 §2-2: the head onto the main window's tab row — that type only, never text/plain) */ onPointerDown={(e) => { if (p.headDown && e.button === 0 && !(e.target as HTMLElement).closest('button, input, select, a')) p.headDown(e); }}
         onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button, input, select, a')) return; if (p.at === 'float') p.onTab?.(); else p.onFloat?.(); }} style={p.headDown ? { cursor: 'move' } : undefined}
         onContextMenu={(e) => { if (p.onHeadMenu && !(e.target as HTMLElement).closest('button, input, select, a')) { e.preventDefault(); p.onHeadMenu(e.clientX, e.clientY); } }}>
         <Icon name={p.icon} size={20} />
@@ -293,6 +295,7 @@ export function WindowBox(p: {
             from its front so its last part stays */}
         <span className="t-body core-win-target" {...tip({ name: p.summary, onlyCut: true })}><span>{p.summary}</span></span>
         <span className="t-tick core-win-count">{p.countText ?? t('core.win.count', { n: p.count })}</span>
+        {p.hold && <span className="t-mark core-chip" data-testid="win-hold">{p.hold.text}{p.hold.act && <button type="button" className="core-link" onClick={p.hold.act.run}>{t(p.hold.act.term)}</button>}</span>}
         {p.sync && <span className="t-mark core-chip" {...tip({ name: t('core.sync.group', { tag: p.sync }) })}>{p.sync}</span>}
         <span className="core-grow" />
         {p.line && <span className="t-body core-ellipsis core-win-line" {...tip({ name: p.line, onlyCut: true })}>{p.line}</span>}
@@ -300,6 +303,7 @@ export function WindowBox(p: {
         {p.onHelp && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.help') })} aria-label={t('core.cmd.help')} onClick={p.onHelp} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.help"><Icon name="help" size={16} /></button>}
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.more'), off: p.moreOff })} aria-label={t('core.cmd.more')} {...offProps(!!p.moreOff)} data-cmd="win.more"><Icon name="more" size={16} /></button>
         {p.onMin && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.winMin') })} aria-label={t('core.cmd.winMin')} onMouseDown={(e) => e.stopPropagation()} onClick={p.onMin} data-cmd="win.min"><span className="core-glyph" aria-hidden="true">▁</span></button>}
+        {p.onHome && <button type="button" className="core-link t-body" onMouseDown={(e) => e.stopPropagation()} onClick={p.onHome} data-cmd="win.home">{t('core.cmd.winHome')}</button>}
         {p.at === 'float' && p.onTab && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.winTab') })} aria-label={t('core.cmd.winTab')} onMouseDown={(e) => e.stopPropagation()} onClick={p.onTab} data-cmd="win.tab"><span className="core-glyph" aria-hidden="true">☐</span></button>}
         {p.at !== 'float' && p.onFloat && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.winFloat') })} aria-label={t('core.cmd.winFloat')} onMouseDown={(e) => e.stopPropagation()} onClick={p.onFloat} data-cmd="win.float"><span className="core-glyph" aria-hidden="true">❐</span></button>}
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close'), off: p.onClose ? undefined : t('core.off.noClose') })} aria-label={t('core.cmd.close')}

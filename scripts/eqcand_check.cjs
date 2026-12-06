@@ -36,10 +36,10 @@ const BASE = process.argv[2], OUT = process.argv[3];
     check(`③ the effect's head: up ${sorted(up, 1)} · down ${sorted(down, -1)} · a third press: the server's order again ${JSON.stringify(back) === JSON.stringify(api.rows)}`, sorted(up, 1) && sorted(down, -1) && JSON.stringify(back) === JSON.stringify(api.rows), { up: up.slice(0, 4), down: down.slice(0, 4) });
     const r0 = body.locator('[data-testid=eqcand-row]').first();
     await r0.click({ button: 'right' }); await p.waitForTimeout(400);
-    const lines = await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).length);
+    const lines = await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).length), ids = await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).map((e) => e.getAttribute('data-cmd')));
     const head = ((await p.locator('.core-menu-head').textContent().catch(() => '')) ?? '').trim();
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-    check(`④ a row's right click: the equipment's quick menu (${lines} lines ≤ 12 · "${head.slice(0, 40)}")`, lines > 0 && lines <= 12, { lines, head });
+    check(`④ a row's right click: the equipment's quick menu (${lines} lines ≤ 12 · "${head.slice(0, 40)}")`, lines > 0 && lines <= 12, { lines, head, ids });
     // ⑤ 걸음 3: the ribbon's 'Excel 로' with the window in use → a file whose sheet 후보 holds the window's rows in its order
     { await body.locator('[data-testid=eqcand-row]').first().click(); await p.waitForTimeout(200);
       await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.waitForTimeout(200);

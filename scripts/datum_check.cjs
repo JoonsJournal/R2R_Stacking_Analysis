@@ -6,15 +6,16 @@
 // one opened, at 1~20층; pressed again → the same one takes it (none more).
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/datum_check.cjs <base url>
 const { chromium } = require('playwright');
+const { zoomCheck } = require('./lib/zoomCheck.cjs');
 
-const BASE = process.argv[2];
+const BASE = process.argv[2], OUT = process.argv[3]; // (OUT: the U-185 pictures)
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const res = [];
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];
   try {
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, ...(OUT ? { colorScheme: "dark" } : {}) }) /* (pictures dark — 검토 S7-119) */).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
     const asked = { dt: 0, dm: 0, rt: 0, fp: [] };
     p.on('request', (r) => {
@@ -49,6 +50,7 @@ const BASE = process.argv[2];
       check(`Q1: the scatter's across from the tool row → 회전 R (${await body.getAttribute('data-sx')}) · its rank correlation said again ("${n0}" → "${n1}") · asked again: ${asked.dt - 1}`,
         (await body.getAttribute('data-sx')) === 'rotation' && n0 !== n1 && asked.dt === 1, { n0, n1 });
     }
+    { const z = await zoomCheck(p, body.getByTestId('datum-scatter-box'), OUT && `${OUT}/U185b_datum`); check(`U-185 산점도: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); }
     // Q2: a bar, then Shift+click another → the move map (asked once · said in the head · its × closes it)
     const pts = body.getByTestId('datum-pt');
     await pts.nth(3).click(); await p.waitForTimeout(1200);

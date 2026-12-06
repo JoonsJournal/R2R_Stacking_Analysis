@@ -4,15 +4,16 @@
 // command off with its reason (no roll picked) · two rolls picked → its head "고른 롤 2개" · the command pressed → asked.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/margin_check.cjs <base url>
 const { chromium } = require('playwright');
+const { zoomCheck } = require('./lib/zoomCheck.cjs');
 
-const BASE = process.argv[2];
+const BASE = process.argv[2], OUT = process.argv[3]; // (OUT: the U-185 pictures)
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const res = [];
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];
   try {
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, ...(OUT ? { colorScheme: "dark" } : {}) }) /* (pictures dark — 검토 S7-119) */).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
     const asked = { mg: [], wi: [] };
     p.on('request', (r) => { const u = r.url(); if (/\/margin-grade\?/.test(u)) asked.mg.push(new URL(u).searchParams.get('metric')); if (/\/whatif-rolls\?/.test(u)) asked.wi.push(new URL(u).searchParams.get('rolls')); });
@@ -32,6 +33,7 @@ const BASE = process.argv[2];
     const g = await body.evaluate((e) => ({ selects: e.querySelectorAll('select').length, rolls: e.dataset.rolls?.split(',').length, panels: e.querySelectorAll('[data-testid=mg-ranking], [data-testid=mg-scatter]').length }));
     const head = ((await win.locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();
     check(`step 4: rc8's panel from the frame's answers — no select of its own (${g.selects}) · the rolls shown (${g.rolls}) · its head "${head}"`, g.selects === 0 && g.rolls === 5 && g.panels >= 2 && /모델의 롤 모두/.test(head), g);
+    { const z = await zoomCheck(p, body.getByTestId('mg-scatter-box'), OUT && `${OUT}/U185b_margin`); check(`U-185 산점도: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); }
     { // 걸음 9: a point's double click — the detail pane on that bar (its label), the page stays
       // (a point on top where the pointer is — points of the same value lie over each other)
       const hit = await body.evaluate((e) => { for (const c of e.querySelectorAll('[data-testid=mg-point]')) { const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); if (top === c || c.contains(top)) return { x, y, lab: (c.querySelector('title')?.textContent ?? '').split(' · ')[0], under: null }; } const c = e.querySelector('[data-testid=mg-point]'); const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: 0, y: 0, lab: '', under: top ? top.tagName + '.' + top.getAttribute('class') + '#' + top.getAttribute('data-testid') : null }; });

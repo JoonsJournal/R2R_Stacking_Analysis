@@ -232,6 +232,9 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 /* presentation view (UI_08 R-29 · D-25 · UI_07 E-25): the ribbon is its tab row, the explorer and the detail pane
    folded on screen only (kept as they were), the frame's text 1.15 × */
 .core-frame.present .core-ribbon-panel { display: none; }
+/* 별도 창 · 얇은 틀 (검토 S7-110 §2 · NOTE_1201d §5): no ribbon · explorer · tab row — the window fills it; the status line stays */
+.core-frame.thin { grid-template-rows: 0 1fr 28px; grid-template-columns: 0 1fr auto; }
+.core-frame.thin .core-ribbon, .core-frame.thin .core-explorer, .core-frame.thin .core-tabs { display: none; }
 .core-frame.present { grid-template-columns: 0 1fr 0; }
 .core-frame.present .core-explorer, .core-frame.present .core-detail { display: none; }
 /* (B-13: never a zoom over the charts — their pointer maths would not know it; only the frame's own rows grow) */

@@ -135,16 +135,31 @@ def _settle_fit(bars: list[dict], y: np.ndarray, cfg: dict) -> tuple[int, dict |
     return k0, approach(np.arange(k0, dtype=float), y[:k0])
 
 
+# (걸음 0 S7 자리 잡기 §1 · switch settleCard: the settling card's numbers — values _settle already has, exported; no new verdict)
+SETTLE_CARD = True
+SETTLED_FRAC = 0.5  # (a roll 'settled' at the first bar whose fitted rest |A·e^(−j/τ)| is under min_effect × this — shown only)
+
+
+def _settled_at(ap: dict | None, k: int, me: float) -> int | None:
+    """The settled bar (1-based) on the fitted curve: the first j with |A·e^(−j/τ)| < me × SETTLED_FRAC (none: None)."""
+    if not ap or not ap.get("tau") or ap["tau"] <= 0:
+        return None
+    j = next((j for j in range(0, max(k, 60)) if abs(ap["A"]) * math.exp(-j / ap["tau"]) < me * SETTLED_FRAC), None)
+    return None if j is None else j + 1
+
+
 def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     """6.2 · 6.6 settling at the roll's start: the start values approach their level (an approach fits better than a line,
     most of the change in the first third) — per roll its size A; T5 (sizes), T13 (shapes), T4 (after a stop again), T14
     (the longer the stop, the larger)."""
     me = s["min_effect_um"]
     per, curves, stops, mode = [], [], [], None
+    fit, stop_at, settled_at = [], [], []  # (settleCard — one per roll, as per_roll)
     for r in rolls:
         bars = _bars(r["feat"])
         if len(bars) < 6:
             per.append(None)
+            fit.append(None), stop_at.append([]), settled_at.append(None)
             continue
         D = bar_modes(r["feat"], bars)["D"]
         if mode is None:  # (the mode the first roll settles in — the same mode in every roll)
@@ -159,6 +174,9 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         y = np.asarray(D[mode], float)
         _k0, ap = _settle_fit(bars, y, cfg)
         per.append(ap["A"] if ap and abs(ap["A"]) >= 0.3 * me else 0.0)
+        fit.append({"A": round(ap["A"], 3), "tau": round(ap["tau"], 3), "level": round(ap["L"], 3), "k0": int(_k0)} if ap else None)
+        settled_at.append(_settled_at(ap, len(bars), me) if per[-1] else None)
+        stop_at.append([])
         k = min(12, len(y))
         curves.append((y[:k] - np.nanmedian(y[k // 2:])) / (abs(per[-1]) or 1.0))
         for j in range(3, len(bars)):  # the stops inside the roll: the start value's jump against its settling size
@@ -166,6 +184,7 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             if g >= cfg["stop"]["min_minutes"] and per[-1]:
                 jump = float(y[j] - np.nanmedian(y[max(0, j - 3):j]))
                 stops.append((g, jump / per[-1]))
+                stop_at[-1].append({"bar": j + 1, "gap_min": round(float(g), 1), "jump": round(jump, 3)})
     facts, tests = {}, {}
     sh = _share(per)
     n = sum(1 for x in per if x is not None)
@@ -191,7 +210,10 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             if tests["T14"] == "grows":
                 facts["stop_grows"] = True
     ys = [np.asarray(bar_modes(r["feat"], _bars(r["feat"]))["D"][mode], float).round(3).tolist() if len(_bars(r["feat"])) >= 6 else [] for r in rolls]
-    return {"key": "settle", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "stops": len(stops), "curves": ys}
+    out = {"key": "settle", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "stops": len(stops), "curves": ys}
+    if SETTLE_CARD:
+        out.update(fit=fit, stop_at=stop_at, settled_at=settled_at)
+    return out
 
 
 def _shape_basis(s_: np.ndarray, C: float | None) -> dict:
@@ -212,6 +234,43 @@ def _shape_fits(y: np.ndarray, s_: np.ndarray, C: float | None) -> dict:
         coef, *_ = np.linalg.lstsq(X, y, rcond=None)
         out[k] = float(((y - X @ coef) ** 2).sum())
     return out
+
+
+# (걸음 0 S7 사행 · 변하는 모양 §A-1 · switch radiusCard: the card's numbers — Sx · Sy both, values _radius already reads; no new verdict)
+RADIUS_CARD = True
+
+
+def _theil_sen(x: np.ndarray, y: np.ndarray) -> float | None:
+    """The median of the pairwise slopes (dy/dx) — None with fewer than 3 points."""
+    ok = np.isfinite(x) & np.isfinite(y); x, y = x[ok], y[ok]
+    if len(x) < 3:
+        return None
+    i, j = np.triu_indices(len(x), 1); dx = x[j] - x[i]; m = dx != 0
+    return float(np.median((y[j] - y[i])[m] / dx[m])) if m.any() else None
+
+
+def _radius_card(rolls: list[dict], change, me: float) -> dict:
+    """Per roll: sx · sy (the start values of Sx · Sy by bar) · dxy (core − outside, as `change`) · k (X down 1 µm → Y up k µm:
+    −dY/dX of the roll's own Sx · Sy, Theil–Sen; None when either |d| < me) · way (usual: dx < 0 · dy > 0 · reverse · same · one ·
+    none) and way_all (the found rolls' most common, with its count). Shown only."""
+    sx, sy, dxy, kk, way = [], [], [], [], []
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) < 8:
+            sx.append([]), sy.append([]), dxy.append(None), kk.append(None), way.append(None)
+            continue
+        D = bar_modes(r["feat"], bars)["D"]
+        X, Y = np.asarray(D["Sx"], float), np.asarray(D["Sy"], float)
+        sx.append(X.round(3).tolist()), sy.append(Y.round(3).tolist())
+        dx, dy = change(D, "Sx"), change(D, "Sy")
+        dxy.append({"dx": round(dx, 3), "dy": round(dy, 3)})
+        big = (abs(dx) >= me, abs(dy) >= me)
+        t = _theil_sen(X, Y) if all(big) else None
+        kk.append(None if t is None else round(-t, 3))
+        way.append("usual" if all(big) and dx < 0 < dy else "reverse" if all(big) and dx > 0 > dy else "same" if all(big) else "one" if any(big) else "none")
+    seen = [w for w in way if w and w != "none"]
+    top = max(set(seen), key=seen.count) if seen else None
+    return {"sx": sx, "sy": sy, "dxy": dxy, "k": kk, "way": way, "way_all": {"way": top, "n": seen.count(top) if top else 0, "of": len(seen)}}
 
 
 def _radius(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
@@ -293,7 +352,10 @@ def _radius(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     if t1.count("당겨서 늘어남") > len(t1) / 2:
         facts["pull"], tests["T1"] = True, "pull"
     ys = [np.asarray(bar_modes(r["feat"], _bars(r["feat"]))["D"][mode], float).round(3).tolist() if len(_bars(r["feat"])) >= 8 else [] for r in rolls]
-    return {"key": "radius", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "needs": [] if C is not None else ["D14"], "curves": ys}
+    out = {"key": "radius", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "needs": [] if C is not None else ["D14"], "curves": ys}
+    if RADIUS_CARD:
+        out.update(_radius_card(rolls, change, me))
+    return out
 
 
 def _period(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
@@ -320,7 +382,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     if not all(r.get("layers") for r in rolls):
         return None
     win = cfg["sway"]["window_bars"]
-    amps, ridges = [], []
+    amps, ridges, tys = [], [], []
     for r in rolls:
         L = r["layers"]
         ty = []
@@ -337,6 +399,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             per_win.append(lag if lag and h >= 0.3 else None)
         found = [p for p in per_win if p]
         ridges.append(per_win)
+        tys.append(ty)
         amps.append(float(np.nanstd(np.concatenate(ty))) if found else None)
     hits = sum(1 for rd in ridges if sum(1 for p in rd if p) >= max(1, len(rd) // 2))
     if hits < max(1, len(rolls) // 2 + (1 if len(rolls) > 1 else 0) - 1):
@@ -363,7 +426,62 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         q = bar_len / float(np.median(periods))
         if round(q) >= 1 and abs(q - round(q)) < 0.08:
             return None
-    return {"key": "sway", "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(np.median(periods)) if periods else None, "ridges": ridges}
+    out = {"key": "sway", "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(np.median(periods)) if periods else None, "ridges": ridges}
+    if SWAY_CARD:
+        out.update(_sway_card(tys, ridges, win))
+    return out
+
+
+SWAY_CARD = True  # 걸음 0 S7 사행 §B-1 (switch swayCard): the card's pieces from the flow _sway already made — off → not sent
+
+
+def _sway_card(tys: list[list[np.ndarray]], ridges: list[list[int | None]], win: int) -> dict:
+    """Per roll, from its CD flow (the bars joined, as _sway made it): `flow` = the flow cut to ≤ 1,500 bins' medians
+    {x: the layer's place in the roll (bars joined, from 0) · y µm} · `ridge_x` = each window's middle place (as `ridges`)
+    · `wave` = the flow folded on the roll's period (the median of its windows' periods; the slow drift over one period
+    taken out first) — 24 phase bins' median · 25 · 75 % — turned so its top sits at 90° · `pp` = the wave's top − bottom
+    · `starts` = each bar's first place (main.py turns the places into the matrix's cumulative layers). No period → wave ·
+    pp None (the flow is still sent — no wave shows)."""
+    flow, rx, waves, pps, starts = [], [], [], [], []
+    for ty, rd in zip(tys, ridges):
+        lens = [len(t) for t in ty]
+        off = np.r_[0, np.cumsum(lens)].astype(int)
+        y = np.concatenate(ty) if ty else np.zeros(0)
+        n = len(y)
+        k = max(1, -(-n // 1500))
+        pts = []
+        for a in range(0, n, k):
+            seg = y[a:a + k]
+            if np.isfinite(seg).any():
+                pts.append({"x": int(a + len(seg) // 2), "y": round(float(np.nanmedian(seg)), 2)})
+        flow.append(pts)
+        starts.append(off[:-1].tolist())
+        step = max(1, win // 2)
+        rx.append([int((off[i] + off[min(i + win, len(ty))]) // 2) for i in range(0, max(1, len(ty) - win + 1), step)][:len(rd)])
+        p = [x for x in rd if x]
+        P = int(round(float(np.median(p)))) if p else 0
+        if P < 2 or n < 2 * P:
+            waves.append(None); pps.append(None); continue
+        f = np.where(np.isfinite(y), y, np.nan)
+        ok = np.isfinite(f)
+        filled = np.interp(np.arange(n), np.flatnonzero(ok), f[ok]) if ok.any() else np.zeros(n)
+        slow = np.convolve(filled, np.ones(P) / P, mode="same")  # (one period's mean — a sine's own is 0)
+        d = f - slow
+        h = P // 2
+        d[:h] = np.nan; d[n - h:] = np.nan  # (the ends where the mean ran short)
+        ph = ((np.arange(n) % P) / P * 24).astype(int)
+        med, q1, q3 = [], [], []
+        for b in range(24):
+            v = d[(ph == b) & np.isfinite(d)]
+            med.append(float(np.median(v)) if len(v) else np.nan); q1.append(float(np.percentile(v, 25)) if len(v) else np.nan); q3.append(float(np.percentile(v, 75)) if len(v) else np.nan)
+        med_a = np.asarray(med)
+        if not np.isfinite(med_a).any():
+            waves.append(None); pps.append(None); continue
+        sh = (int(np.nanargmax(med_a)) - 6) % 24  # (the top at 90°: place → up → top → place → down → back)
+        rot = lambda a: [None if not np.isfinite(x) else round(float(x), 2) for x in np.roll(np.asarray(a), -sh)]
+        waves.append({"period": P, "med": rot(med), "q25": rot(q1), "q75": rot(q3)})
+        pps.append(round(float(np.nanmax(med_a) - np.nanmin(med_a)), 2))
+    return {"flow": flow, "ridge_x": rx, "wave": waves, "pp": pps, "starts": starts}
 
 
 def _rel_matrix(rolls: list[dict], s: dict) -> np.ndarray | None:
@@ -390,6 +508,34 @@ def _rel_matrix(rolls: list[dict], s: dict) -> np.ndarray | None:
             if ok.sum() > 10 and (x[ok] ** 2).sum() > 0 and float(np.sqrt((x[ok] ** 2).mean())) >= 0.5 * s["min_effect_um"]:
                 rel[c, ax] = float((x[ok] * y[ok]).sum() / (x[ok] ** 2).sum())
     return rel
+
+
+# (NOTE_1204b §2 · W-1 · U-191 당김 · switch camGrid: camera × camera correlation per axis — the same moves as _rel_matrix; shown only)
+CAM_GRID = True
+
+
+def _pair_corr(rolls: list[dict]) -> list | None:
+    """[X 4×4, Y 4×4] Pearson correlation of the four cameras' moves (each bar's growth E and the start values' step) —
+    a flipped camera's row and column come out negative. None when too few moves; a pair without spread: None."""
+    pts = []
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) >= 3:
+            E, D = _arr(bars, "E"), _arr(bars, "D")
+            pts.append(np.concatenate([E, np.diff(D, axis=0)], axis=0))
+    if not pts:
+        return None
+    P = np.concatenate(pts)
+    out = []
+    for ax in range(2):
+        sig = P[:, ax * 4:(ax + 1) * 4]
+        ok = np.all(np.isfinite(sig), axis=1)
+        if ok.sum() <= 10:
+            return None
+        with np.errstate(invalid="ignore", divide="ignore"):
+            c = np.corrcoef(sig[ok].T)
+        out.append([[None if not np.isfinite(v) else round(float(v), 2) for v in row] for row in c])
+    return out
 
 
 def _rel_roll(feat: dict, s: dict, cfg: dict) -> tuple[np.ndarray, np.ndarray] | None:
@@ -478,6 +624,8 @@ def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     out = {"key": "cam_flip", "per_roll": [], "share": {"share": None}, "facts": {"cam_flip": True},
            "tests": {"relation": [f"{rd['names'][c]} {'XY'[ax]}" for c, ax in rd["flips"]], "rolls": rd["per_roll"]},
            "relation": np.round(rel, 2).tolist() if rel is not None else None}
+    if CAM_GRID:
+        out["pairs"] = _pair_corr(rolls)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         out["arrows"] = [{**a, "camera": rd["names"][c]} for c, a in enumerate(_arrows(rolls))]
@@ -708,6 +856,9 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                     at = dict(zip(idx, range(len(idx)), strict=True))
                     f["per_roll"] = [f["per_roll"][at[i]] if i in at else None for i in range(len(rolls))]
                     f["ridges"] = [f["ridges"][at[i]] if i in at else [] for i in range(len(rolls))]
+                    for k, e in (("flow", []), ("ridge_x", []), ("wave", None), ("pp", None), ("starts", [])):  # (§B-1 card pieces — the same places)
+                        if k in f:
+                            f[k] = [f[k][at[i]] if i in at else e for i in range(len(rolls))]
                     f["left_out"] = left
                 cands = _score(f, level)
                 f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok, short_why))

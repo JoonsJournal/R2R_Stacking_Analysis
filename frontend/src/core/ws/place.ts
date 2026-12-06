@@ -360,10 +360,10 @@ export function cloneFrame(w: W, o: { from: string; to: string; newId: () => str
 }
 
 /** 걸음 3-4 (U-152): a window pinned — bound to a kept copy of the set (its members · current one · fence) · `null`: let go. */
-export function pinWindow(w: W, o: { win: string; set: TargetSet | null }): Change[] {
+export function pinWindow(w: W, o: { win: string; set: TargetSet | null; back?: string | null }): Change[] { // (back: unpinned, bound to that set again — X7)
   const h = w.windows[o.win]; if (!h) return [];
   const old = pinOf(w, o.win);
   return [...(o.set ? [{ key: K.set(o.set.id), value: o.set }] : old ? [{ key: K.set(old), gone: true as const }] : []),
-    { key: K.win(o.win), value: { kind: h.kind, group: h.group, binding: { set: o.set?.id ?? 'follow', pick: 'all' }, ...(h.link ? { link: h.link } : {}) } }];
+    { key: K.win(o.win), value: { kind: h.kind, group: h.group, binding: { set: o.set?.id ?? o.back ?? 'follow', pick: 'all' }, ...(h.link ? { link: h.link } : {}) } }];
 }
 const pinOf = (w: W, win: string): string | null => { const s = w.windows[win]?.binding?.set; return s && w.sets[s]?.origin.how === 'pin' ? s : null; };

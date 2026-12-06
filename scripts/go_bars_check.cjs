@@ -59,14 +59,19 @@ const BASE = process.argv[2];
       up.length === 1 && up[0] === `4:${rollName}` && (await p.getByTestId('fprun-body').count()) === 1, up);
 
     // ── a Bar window that meets a roll: its words and the button ──
+    // (검토 S7-103 §2 · levels.ts barRow: with 대표 켬 (U-174) a Bar window on a roll draws the roll's representative bar — no words,
+    //  no button; the start card · the search line are on. 넘기기 keeps its own rule — one roll, else off.)
+    const REP_ON = await p.evaluate(async () => { try { const ds = await (await fetch('/api/datasets')).json(); return (await fetch('/api/eqview/base/rep?dataset=' + ds[0].id)).ok; } catch { return false; } });
     await Win.winOf(p, 'bar3d'); // (rc5 #1: the 3D is a tab behind the roll window just opened — its tab pressed)
     const w3 = p.locator('.core-win:has([data-testid=bar3d-body]), .core-win:has-text("3D 보기")').first();
     const said = ((await w3.innerText()) ?? '').replace(/\s+/g, ' ');
     const btn = w3.locator('button', { hasText: '이 롤의 bar 들로' });
+    if (REP_ON) check(`대표 켬: the 3D window on the roll draws the roll's representative bar — no "bar 를 고르세요" · no button`, /롤의 대표 bar/.test(said) && !/bar 를 고르세요/.test(said) && (await btn.count()) === 0, said.slice(0, 120));
+    else {
     check(`the 3D window on the roll says "bar 를 고르세요" and offers [이 롤의 bar 들로]`, /bar 를 고르세요/.test(said) && (await btn.count()) === 1, said.slice(0, 120));
     const before = await wins();
     await btn.first().click(); await drawn(); await p.waitForTimeout(600);
-    check(`the button pressed: the 3D draws the first bar again · no other window opened (${before} → ${await wins()})`, new RegExp(`1\\s*/\\s*${nBars}`).test(await head3d()) && (await wins()) === before, await head3d());
+    check(`the button pressed: the 3D draws the first bar again · no other window opened (${before} → ${await wins()})`, new RegExp(`1\\s*/\\s*${nBars}`).test(await head3d()) && (await wins()) === before, await head3d()); }
 
     // ── two rolls: off with its words, the window without the button ──
     if ((await row(4, 0).getAttribute('aria-expanded')) === 'true') { await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(400); } // (its bar rows folded away — the next roll's row back in view)
@@ -79,7 +84,7 @@ const BASE = process.argv[2];
     const tip = ((await p.locator('.core-tip, [role=tooltip]').first().innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
     const said2 = ((await w3.innerText()) ?? '').replace(/\s+/g, ' ');
     check(`two rolls: the ribbon's line is off ("${tip.slice(0, 60)}") · the 3D window says its words without the button`,
-      (await rb.getAttribute('aria-disabled')) === 'true' && /롤을 하나 또는 bar 를 고르세요/.test(tip) && /bar 를 고르세요/.test(said2) && (await w3.locator('button', { hasText: '이 롤의 bar 들로' }).count()) === 0, { tip, said2: said2.slice(0, 100) });
+      (await rb.getAttribute('aria-disabled')) === 'true' && /롤을 하나 또는 bar 를 고르세요/.test(tip) && (REP_ON || /bar 를 고르세요/.test(said2)) && (await w3.locator('button', { hasText: '이 롤의 bar 들로' }).count()) === 0, { tip, said2: said2.slice(0, 100) });
     await p.mouse.move(2, 2);
 
     // ── the start card of the 3D: off while a roll is picked (the same gate) ──
@@ -88,7 +93,7 @@ const BASE = process.argv[2];
     const card = p.locator('[data-testid=start] [data-card="open.bar3d"]');
     const cardOff = await card.getAttribute('aria-disabled');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-    check(`the start panel's 3D card with a roll picked: off (${cardOff}) — the same gate as the ribbon`, cardOff === 'true', cardOff);
+    check(`the start panel's 3D card with a roll picked: ${REP_ON ? 'on (대표 켬)' : 'off'} (${cardOff}) — the same gate as the ribbon`, REP_ON ? cardOff !== 'true' : cardOff === 'true', cardOff);
     // ── the line that says the pick changed goes by itself (review S7-10 §3 — 6 s; it covered a window's head) ──
     await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click().catch(() => {}); await p.waitForTimeout(250);
     await row(4, 0).click(); await p.waitForTimeout(300);
@@ -109,7 +114,7 @@ const BASE = process.argv[2];
     const found = p.locator('[data-find="c-open.bar3d"]').first();
     const fOff = await found.getAttribute('aria-disabled').catch(() => null), fText = (await found.getAttribute('data-tip-off').catch(() => null)) ?? ''; // (its reason: the tooltip's off line)
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-    check(`the search's 3D line with a roll picked: off (${fOff}) — "${fText.slice(0, 60)}"`, fOff === 'true' && /bar 를 고르세요/.test(fText), { fOff, fText });
+    check(`the search's 3D line with a roll picked: ${REP_ON ? 'on (대표 켬)' : 'off'} (${fOff}) — "${fText.slice(0, 60)}"`, REP_ON ? fOff !== 'true' : fOff === 'true' && /bar 를 고르세요/.test(fText), { fOff, fText });
 
     // ── windows with their own target stay as they are (review S7-3 §1 2 — the frame's rule; a window's 📌 comes with the
     //    filter step, so: the windows 나란히 열기 opens, each bound to its part) ──

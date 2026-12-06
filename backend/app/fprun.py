@@ -485,6 +485,6 @@ def four_by_name(lay: dict, channels: list[str] | None, ex: frozenset | set = fr
                 left += 1
                 continue
             v = v[:, [names.index(ch) for ch in four], :]
-        out.append({"layer": b["layer"], "odd": b["odd"], "v": v})
+        out.append({"layer": b["layer"], "odd": b["odd"], "v": v, "uid": b["uid"]})  # (uid: 걸음 0 S7 사행 §B-1 — the card's cumulative layer)
     return out, left
 

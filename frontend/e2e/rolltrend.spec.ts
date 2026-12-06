@@ -11,12 +11,12 @@ test('roll-trend tab: rows on the common bar axis, views, values, pick, range, â
   await expect(rt).toBeVisible({ timeout: 30000 });
   const n = Number(await rt.getAttribute('data-bars'));
   expect(n).toBeGreaterThan(1);
-  await expect(rt.getByTestId('rt-rows').locator('svg')).toHaveCount(12);
+  await expect(rt.getByTestId('rt-rows').locator('svg:not([data-testid="glyph"])')).toHaveCount(12); // (U-191: a mode row's glyph is an svg inside the row)
   await expect(rt.getByTestId('rt-row-Tx').getByTestId('rt-pt')).toHaveCount(n);
   await expect(rt.getByTestId('rt-cell')).toHaveCount(n);
   await rt.getByTestId('rt-view-cams').click();
   await expect(rt).toHaveAttribute('data-view', 'cams');
-  await expect(rt.getByTestId('rt-rows').locator('svg')).toHaveCount(12);
+  await expect(rt.getByTestId('rt-rows').locator('svg:not([data-testid="glyph"])')).toHaveCount(12); // (U-191: a mode row's glyph is an svg inside the row)
   await rt.getByTestId('rt-view-modes').click();
   await rt.getByTestId('rt-value-both').click();
   await expect(rt.getByTestId('rt-row-Tx').getByTestId('rt-pt2')).toHaveCount(n);
