@@ -109,6 +109,14 @@ const CASES = {
     if (process.env.OUT) await require('./shot_guard.cjs').shot(p.locator('section.core-win[data-kind="eqmap"]').first(), { path: `${process.env.OUT}/S7_105_chip_off_d1920.png` });
     check(`S04g 설비 하나 → 현상 지도 그대로 · 칩 '${chip}'`, !!h0 && h1.replace(chip, '') === h0 && /^따르지 않음 — ./.test(chip), { h0, h1, chip });
   },
+  // (12/7 · 밤 eqmap_verdict: a window that drew the data set whole (opened with nothing picked) and then held by the table (✕) keeps
+  //  drawing the data set whole — it went empty under the chip: the kept target was 'none', the same as 'nothing kept')
+  async S04w(p) { await start(p); await open(p, 'tab.eq', 'eqmap'); await p.waitForTimeout(3000);
+    const grid = () => p.locator('section.core-win[data-kind="eqmap"] [data-testid=eqgrid]').count();
+    const g0 = await grid(); await p.locator('[role=treeitem][aria-level="2"]').nth(0).click(); await p.waitForTimeout(2500);
+    const g1 = await grid(), chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
+    check(`S04w 아무것도 안 고르고 연 현상 지도 → 설비 하나 → 데이터 세트 전부를 그대로(격자 ${g0} → ${g1}) · 칩 '${chip}'`, g0 >= 1 && g1 >= 1 && /^따르지 않음 — ./.test(chip), { g0, g1, chip });
+  },
   // (검토 S7-105 §2-1: S04g's window kept a target — then another data set and one equipment there (✕ again) → not the old data set's target)
   async S04h(p) { await CASES.S04g(p); res.pop(); const h0 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '';
     const d0 = p.locator('[role=treeitem][aria-level="1"]').first(); if ((await d0.getAttribute('aria-expanded').catch(() => null)) === 'true') { await d0.locator('.core-fold').click(); await p.waitForTimeout(600); } /* (the tree draws only the rows in view — the first data set folded, the next one shows) */ const other = p.locator('[role=treeitem][aria-level="1"]').nth(1); if (!(await other.count())) { check('S04h 다른 데이터 세트가 없음(건너뜀)', true, {}); return; }

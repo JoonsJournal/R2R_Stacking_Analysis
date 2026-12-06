@@ -45,7 +45,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   const anyWindow = drawn.length + P.floats.length > 0;
   const mainRef = useRef<HTMLElement>(null);
   const lead = leadOf(W.w, W.host);
-  const kept = useRef<Record<string, TargetSet | null>>({}); // (X1(G): a following window's last set — kept while the table refuses the pick)
+  const kept = useRef<Record<string, TargetSet | 'whole' | null>>({}); // (X1(G): a following window's last set — kept while the table refuses the pick · 'whole': it drew the data set whole)
   useEffect(() => { kept.current = {}; }, [S.root]); // (검토 S7-105 §2-1: another data set — none of the old one's targets kept)
   // S9a §5-2: the windows that draw on a WebGL canvas — at most glMax at once (the window in use always); the least lately
   // used say so with [이 창을 그리기] (pressed: drawn — another rests)
@@ -93,10 +93,11 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
           //  set stays, a chip says why · split: its current one inside → that one; else [나란히 열기] (the ribbon's command))
           const g = !ledBy && win.binding?.set === 'follow' && own && !noPick ? gateOf?.(kind.id) : null, inSide = g?.side && own?.cur && g.side.some((p) => within(def.tree, own.cur!, p)) ? own.cur : null;
           // (검토 S7-105 §2-2: nothing kept (a reload) — the refused pick is not drawn either: empty, the same chip)
-          const hold = !!g && ((!!g.off && !g.up) || (!!g.side && !inSide)), set = hold ? kept.current[id] ?? null : inSide && own ? { ...own, members: [inSide] } : set0;
-          if (!hold) kept.current[id] = set ?? null;
-          const r = set || (kind.takes.empty && !hold) ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined, fill: def.leadFill?.fill }) : null; // (a fresh workspace has no set yet · 물음 ④: the app's fill)
-          const empty = (noPick && !kind.takes.empty && !ledBy) || (hold && !set); // (S12d: a lead is something to draw) // (S7-29 §3: a kind taking the data set whole never says 'pick')
+          const k0 = kept.current[id], keptWhole = k0 === 'whole'; // (12/7: a window that drew the data set whole keeps drawing it whole while held — not empty)
+          const hold = !!g && ((!!g.off && !g.up) || (!!g.side && !inSide)), set = hold ? (keptWhole ? null : k0 ?? null) : inSide && own ? { ...own, members: [inSide] } : set0;
+          if (!hold) kept.current[id] = set ?? (kind.takes.empty ? 'whole' : null);
+          const r = set || (kind.takes.empty && (!hold || keptWhole)) ? resolve(set ?? { id: '', origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' }, kind.takes, win.binding, def.tree, { root: S.root ? def.tree.rootRef(S.root) : undefined, fill: def.leadFill?.fill }) : null; // (a fresh workspace has no set yet · 물음 ④: the app's fill)
+          const empty = (noPick && !kind.takes.empty && !ledBy) || (hold && !set && !keptWhole); // (S12d: a lead is something to draw) // (S7-29 §3: a kind taking the data set whole never says 'pick')
           const state: WinState = glRest.has(id) ? { k: 'say', term: 'core.state.glRest', slots: { n: glMax }, tone: 'info', action: { term: 'core.state.glDraw', run: () => W.sync.focus(id) } } : empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page', kind.offer ? offerOf?.(kind.offer) ?? null : null,
