@@ -24,9 +24,11 @@ def canonical(defn: dict | None) -> dict:
     return {"steps": steps}
 
 
-def key(defn: dict | None, engine_key: str, ds_stamp: str) -> str:
-    """sha1(the definition (sorted) · the engine key · the data set's stamp · ASSUME_V) — the first 16."""
-    s = json.dumps({"d": canonical(defn), "e": engine_key, "s": ds_stamp, "v": ASSUME_V}, sort_keys=True, ensure_ascii=False)
+def key(defn: dict | None, engine_key: str, ds_stamp: str, scope: dict | None = None, extra: dict | None = None) -> str:
+    """sha1(the definition (sorted) · the scope (equipment · model · rolls) · extra (a curve's camera · axis) · the engine key · the
+    data set's stamp · ASSUME_V) — the first 16. (12/6: without the scope, two equipments' runs shared one file — found by the curve.)"""
+    sc_ = {"eq": (scope or {}).get("eq"), "product": (scope or {}).get("product"), "rolls": sorted(str(r) for r in (scope or {}).get("rolls") or [])}
+    s = json.dumps({"d": canonical(defn), "scope": sc_, "x": extra or {}, "e": engine_key, "s": ds_stamp, "v": ASSUME_V}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha1(s.encode()).hexdigest()[:16]
 
 
@@ -34,6 +36,20 @@ def _final_letter(g) -> str | None:
     a = np.asarray(g, float)
     ok = np.isfinite(a)
     return GR[int(a[ok][-1]) - 1] if ok.any() and 1 <= int(a[ok][-1]) <= 5 else None
+
+
+def left_out(x: dict | None, mine: str | None) -> str | None:
+    """The reason a bar is not used (None: used) — the same for every run and curve."""
+    if x is None:
+        return "no_margin"
+    db = _final_letter(x.get("dbg", []))
+    if db == "E":
+        return "grade_e"
+    if mine is None:
+        return "no_datum"
+    if db is not None and db != mine:
+        return "db_differs"
+    return None
 
 
 def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None], ours: Callable[[str], str | None],
@@ -47,18 +63,8 @@ def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None
         if progress:
             progress(i, len(bars))
         x = inputs(b["uid"])
-        why = None
-        if x is None:
-            why = "no_margin"
-        else:
-            db = _final_letter(x.get("dbg", []))
-            mine = ours(b["uid"])
-            if db == "E":
-                why = "grade_e"
-            elif mine is None:
-                why = "no_datum"
-            elif db is not None and db != mine:
-                why = "db_differs"
+        mine = ours(b["uid"])
+        why = left_out(x, mine)
         if why is None:
             try:
                 r = judge.judge(x, transforms.apply(x, d) if d["steps"] else None)
@@ -128,7 +134,7 @@ def curve(bars: list[dict], cam: int, axis: int, targets: list[float], eq_s: flo
             progress(i, len(bars))
         x = inputs(b["uid"])
         mine = ours(b["uid"])
-        why = "no_margin" if x is None else ("no_datum" if mine is None else None)
+        why = left_out(x, mine)
         if why is None:
             try:
                 parts = transforms.m2_parts(x, cam, axis)

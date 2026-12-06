@@ -1446,7 +1446,7 @@ def assume_run(body: AssumeIn, waiter: str | None = None):
     p, st = l1job.ds_path(), l1job.stamp()
     if p is None:
         raise HTTPException(404, "no data set")
-    k = sc.key(defn, store.key, st)
+    k = sc.key(defn, store.key, st, body.scope)
     if ast.read(p, k, st) is not None:
         return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
     bars = _assume_bars(body.scope)
@@ -1507,7 +1507,7 @@ def assume_curve_run(body: AssumeCurveIn, waiter: str | None = None):
     p, st = l1job.ds_path(), l1job.stamp()
     if p is None:
         raise HTTPException(404, "no data set")
-    k = sc.key({"curve": "M2", "scope": body.scope, "cam": body.cam, "axis": body.axis}, store.key, st)
+    k = sc.key({}, store.key, st, body.scope, {"curve": "M2", "cam": body.cam, "axis": body.axis})
     f = p / ast.DIR / f"{k}.curve.json"
     if f.exists():
         return {"job": None, "key": k, "status": "done", "label": assume.LABEL}

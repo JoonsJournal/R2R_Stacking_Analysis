@@ -65,6 +65,10 @@ def test_the_run_leaves_out_by_reason_and_sums():
 def test_the_key_and_unknown_assumptions():
     a = sc.key({"steps": [{"kind": "none"}]}, "e1", "s1")
     assert a == sc.key({}, "e1", "s1") and a != sc.key({}, "e1", "s2") and a != sc.key({}, "e2", "s1") and len(a) == 16
+    E1, E2 = {"eq": "EQ1", "product": "M1"}, {"eq": "EQ2", "product": "M1"}
+    assert sc.key({}, "e1", "s1", E1) != sc.key({}, "e1", "s1", E2)  # (the scope is in the key — 12/6)
+    assert sc.key({}, "e1", "s1", {**E1, "rolls": ["R2", "R1"]}) == sc.key({}, "e1", "s1", {**E1, "rolls": ["R1", "R2"]})
+    assert sc.key({}, "e1", "s1", E1, {"cam": 0}) != sc.key({}, "e1", "s1", E1, {"cam": 1})
     with pytest.raises(ValueError):
         sc.canonical({"steps": [{"kind": "P1", "target": 3}]})  # (P1 — step 2 second half)
 
