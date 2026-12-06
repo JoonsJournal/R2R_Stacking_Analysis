@@ -791,7 +791,8 @@ def cause_inputs(uid: str, key: str) -> dict | None:
     dbg = pd.to_numeric(pd.Series(lay.get("grade", np.full(len(li), np.nan))), errors="coerce").to_numpy(float)
     return {"z": li, "odd": odd, "d": d, "actual": actual, "lp": np.asarray(cams["l_pct"], float), "wp": np.asarray(cams["w_pct"], float),
             "L": mg["L_um"], "W": mg["W_um"], "A": mg["A"], "B": mg["B"], "C": mg["C"], "variant": cams["variant"] or "Y",
-            "params": base["params"], "xi": xi, "dbg": dbg, "points": list(cams["channels"])}
+            "params": base["params"], "xi": xi, "dbg": dbg, "points": list(cams["channels"]),
+            "P": np.array([P[g["chans"].index(c)] if c in g["chans"] else [np.nan, np.nan] for c in cams["channels"]], float)}  # (만약 보기 M2: the points' design places for the leave-one-out)
 
 
 @lru_cache(maxsize=64)

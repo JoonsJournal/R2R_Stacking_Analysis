@@ -66,7 +66,7 @@ def test_the_key_and_unknown_assumptions():
     a = sc.key({"steps": [{"kind": "none"}]}, "e1", "s1")
     assert a == sc.key({}, "e1", "s1") and a != sc.key({}, "e1", "s2") and a != sc.key({}, "e2", "s1") and len(a) == 16
     with pytest.raises(ValueError):
-        sc.canonical({"steps": [{"kind": "M2", "target": 3}]})
+        sc.canonical({"steps": [{"kind": "P1", "target": 3}]})  # (P1 — step 2 second half)
 
 
 def test_the_results_file_and_another_stamp(tmp_path):

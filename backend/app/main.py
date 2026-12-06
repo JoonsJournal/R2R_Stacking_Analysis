@@ -1450,6 +1450,9 @@ def assume_run(body: AssumeIn, waiter: str | None = None):
     if ast.read(p, k, st) is not None:
         return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
     bars = _assume_bars(body.scope)
+    for stp in defn["steps"]:  # (M2 without the equipment's σ: its median over the scope's bars — §2-1)
+        if stp["kind"] == "M2" and not stp.get("eq_sigma"):
+            stp["eq_sigma"] = sc.eq_sigma(bars, lambda u: store_cause_inputs(u, store.key), int(stp["cam"]), int(stp["axis"]))["sigma"]
 
     from .assume import jobs as aj
     job = aj.start(k, bars, defn, lambda u: store_cause_inputs(u, store.key), _assume_ours, lambda rows, sums: ast.write(p, k, st, defn, rows, sums),
@@ -1486,11 +1489,63 @@ def assume_result(key: str, level: str = "sum"):
     return out
 
 
+class AssumeCurveIn(_BaseModel):
+    scope: dict = _Field(default_factory=dict)  # {eq, product, rolls?}
+    cam: int = 0
+    axis: int = 0  # 0 X · 1 Y
+
+
+@data.post("/assume/curve")
+def assume_curve_run(body: AssumeCurveIn, waiter: str | None = None):
+    """만약 보기 ④ (M2): the equipment's σ now and σ_c (the floor) for the camera · axis, then seven targets from now down to the
+    floor — the B- and C-or-worse shares per target (a compjob · kept as <key>.curve.json)."""
+    _assume_on()
+    import json as _json
+    from . import assume, compjobs
+    from .assume import scenario as sc, store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    if p is None:
+        raise HTTPException(404, "no data set")
+    k = sc.key({"curve": "M2", "scope": body.scope, "cam": body.cam, "axis": body.axis}, store.key, st)
+    f = p / ast.DIR / f"{k}.curve.json"
+    if f.exists():
+        return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
+    bars = _assume_bars(body.scope)
+    inputs = lambda u: store_cause_inputs(u, store.key)  # noqa: E731
+
+    def work(job):
+        job.enter("judge", len(bars))
+        es = sc.eq_sigma(bars, inputs, body.cam, body.axis)
+        if not es["sigma"]:
+            raise ValueError("이 카메라 · 축의 σ 를 잴 bar 가 없음")
+        lo = min(es["sigma"], es["sigma_c"] or es["sigma"])
+        targets = [round(float(t), 4) for t in np.linspace(es["sigma"], lo, 7)]
+        cv = sc.curve(bars, body.cam, body.axis, targets, es["sigma"], inputs, _assume_ours, stop=lambda: job.cancel_ev.is_set(), progress=lambda i, n: job.step(i))
+        job.check()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(_json.dumps({"key": k, "stamp": st, "scope": body.scope, "cam": body.cam, "axis": body.axis, "eq": es, **cv}, ensure_ascii=False), encoding="utf-8")
+        job.result = {"key": k, "n": cv["n"]}
+
+    job = compjobs.start("assume", f"assume|{k}", [("judge", "목표 일곱 점")], work, _job_ctx(), [1.0],
+                         root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    return {"job": job.id, "key": k, "status": job.status, "label": assume.LABEL}
+
+
 @data.get("/assume/curve")
 def assume_curve(key: str):
-    """The seven points of a target curve (만약 보기 ④) — made with the assumptions of step 2 (M2 · P1); none yet."""
+    """The seven points (made by POST /assume/curve)."""
     _assume_on()
-    raise HTTPException(404, "목표 값 곡선은 만약 보기 걸음 2 에서(M2 · P1 의 목표 일곱 점)")
+    from .assume import store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    f = (p / ast.DIR / f"{key}.curve.json") if p is not None else None
+    if f is None or not f.exists():
+        raise HTTPException(404, "no curve for this key")
+    d = json.loads(f.read_text(encoding="utf-8"))
+    if d.get("stamp") != st:
+        raise HTTPException(404, "made under another data set")
+    return d
 
 
 @data.get("/eqview/ctx")
