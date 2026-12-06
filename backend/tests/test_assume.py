@@ -89,3 +89,40 @@ def test_the_switch_is_off_first(monkeypatch):
     with pytest.raises(HTTPException) as e:
         main._assume_on()
     assert e.value.status_code == 409
+
+
+def _wait(cond, t=5.0):
+    import time
+    t0 = time.time()
+    while not cond() and time.time() - t0 < t:
+        time.sleep(0.01)
+    return cond()
+
+
+def test_the_run_is_a_compjob_queued_cancelled_and_given_the_data_set(monkeypatch):
+    # (검토 S7-125: the server's one long-job form — two at once queue under LIMIT · a stop → cancelled, nothing written ·
+    #  ctx() runs in the job's thread first (the request's data set))
+    import threading
+    from app import compjobs
+    from app.assume import jobs as aj
+    monkeypatch.setattr(compjobs, "LIMIT", 1)
+    gate, seen, written = threading.Event(), [], []
+    local = threading.local()
+    good = _bar(seed=3)
+    g = judge.judge(good)["grade0"]
+    bars = [{"uid": f"u{i}", "roll": "R1", "eq": "EQ1", "product": "M1"} for i in range(3)]
+
+    def slow(u):
+        seen.append(getattr(local, "ds", None))
+        gate.wait(5)
+        return good
+
+    j1 = aj.start("ka", bars, {}, slow, lambda u: g, lambda r, s: written.append(("ka", s["n"])), ctx=lambda: setattr(local, "ds", "ds-1"), place="p1")
+    assert _wait(lambda: seen)  # (the first bar is being read — in the job's thread with the data set)
+    j2 = aj.start("kb", bars, {}, lambda u: good, lambda u: g, lambda r, s: written.append(("kb", s["n"])), place="p2")
+    assert j2.status == "queued"
+    compjobs.stop(j1.id)
+    gate.set()
+    assert _wait(lambda: j1.status == "cancelled") and _wait(lambda: j2.status == "done")
+    assert seen[0] == "ds-1" and written == [("kb", 3)]  # (the cancelled one wrote nothing)
+    assert j2.result == {"key": "kb", "n": 3, "left": 0} and j2.snapshot()["status"] == "done"

@@ -1389,7 +1389,6 @@ def _cause_key(eq: str, rl: list[str], ex: frozenset, cfg: dict | None = None) -
 
 
 # ── 만약 보기 걸음 1 (S7_rc6_걸음0_만약보기 §3): the assumption's run · its result · its curve — switch app/assume.ON (off first) ──
-_ASSUME_JOBS: dict[str, dict] = {}
 
 
 def _assume_on() -> None:
@@ -1424,12 +1423,10 @@ def _assume_ours(uid: str) -> str | None:
 
 
 @data.post("/assume/run")
-def assume_run(body: AssumeIn):
+def assume_run(body: AssumeIn, waiter: str | None = None):
     """POST {scope, scenario} → {job, key}: the bars of the scope judged under the assumption, in the background (progress ·
     stop) · the result kept as a file (<data set>/whatif/<key>) — asked again with the same key: the file (no new run)."""
     _assume_on()
-    import threading
-    import uuid
     from . import assume
     from .assume import scenario as sc, store as ast
     from .eqview import job as l1job
@@ -1444,34 +1441,22 @@ def assume_run(body: AssumeIn):
     if ast.read(p, k, st) is not None:
         return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
     bars = _assume_bars(body.scope)
-    jid = uuid.uuid4().hex[:12]
-    J = _ASSUME_JOBS[jid] = {"id": jid, "key": k, "status": "running", "n": 0, "total": len(bars), "stop": False}
 
-    def work():
-        try:
-            rows, left = sc.run(bars, defn, lambda u: store_cause_inputs(u, store.key), _assume_ours,
-                                progress=lambda i, n: J.update(n=i, total=n), stop=lambda: J["stop"])
-            if J["stop"]:
-                J["status"] = "stopped"
-                return
-            ast.write(p, k, st, defn, rows, sc.summary(rows, left))
-            J["status"] = "done"
-        except Exception as e:  # noqa: BLE001
-            J.update(status="failed", error=f"{type(e).__name__}: {e}"[:300])
-    import contextvars
-    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()  # (the request's data set view — a ContextVar — goes with the work)
-    return {"job": jid, "key": k, "status": "running", "label": assume.LABEL}
+    from .assume import jobs as aj
+    job = aj.start(k, bars, defn, lambda u: store_cause_inputs(u, store.key), _assume_ours, lambda rows, sums: ast.write(p, k, st, defn, rows, sums),
+                   _job_ctx(), root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    return {"job": job.id, "key": k, "status": job.status, "label": assume.LABEL}
 
 
 @data.get("/assume/job")
 def assume_job(id: str, stop: bool = False):
+    """The assumption's job — the compjobs snapshot (the same form as every long job) · stop=1 stops it for everyone."""
     _assume_on()
-    J = _ASSUME_JOBS.get(id)
-    if J is None:
+    from . import compjobs
+    j = compjobs.stop(id) if stop else compjobs.get(id)
+    if j is None or j.kind != "assume":
         raise HTTPException(404, "no such job")
-    if stop:
-        J["stop"] = True
-    return {k: v for k, v in J.items() if k != "stop"}
+    return j.snapshot()
 
 
 @data.get("/assume/result")
