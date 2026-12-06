@@ -16,7 +16,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];
   try {
-    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, ...(OUT ? { colorScheme: 'dark' } : {}) }) /* (pictures dark — 검토 S7-121) */).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
