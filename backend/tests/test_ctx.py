@@ -68,3 +68,12 @@ def test_a_new_cause_answer_moves_the_context_stamp():
     src = inspect.getsource(main._cause)
     assert "store.memo(key, make)" in src and "_CAUSE_MADE[\"n\"] += 1" in src
     assert "_CAUSE_MADE['n']" in inspect.getsource(main._set_stamps)
+
+
+def test_the_windows_model_verdict_first_then_the_equipments_with_its_tag():
+    led = {"EQ1": {"verdict": "자리 잡기", "product": "M2", "keys": ["settle"], "at": "t2"}}
+    ms = {"EQ1|M1": {"verdict": "사행 문제", "product": "M1", "keys": ["sway"], "at": "t1"}, "EQ1|M2": led["EQ1"]}
+    m1 = _g(product="M1", ledger=lambda: led, models=lambda: ms)["eq"]["data"]
+    assert m1["verdict"] == "사행 문제" and "other_model" not in m1
+    m3 = _g(product="M3", ledger=lambda: led, models=lambda: ms)["eq"]["data"]
+    assert m3["verdict"] == "자리 잡기" and m3["other_model"] == "M2"

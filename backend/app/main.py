@@ -1526,7 +1526,7 @@ def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
                 return a, rs.index(str(r)), rs
         return None
 
-    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), states=states, norm=norm, answer_for=answer_for)
+    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), models=lambda: causeledger.read_models(p, st), states=states, norm=norm, answer_for=answer_for)
 
 
 @data.get("/equipments/{eq}/cause")

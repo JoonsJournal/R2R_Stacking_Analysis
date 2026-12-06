@@ -28,7 +28,7 @@ def slot(state: str, data=None, why: str | None = None, act: str | None = None) 
 
 
 def gather(eq: str | None, product: str | None, rolls: list[str], bar: str | None, *,
-           ledger: Callable[[], dict], states: Callable[[str, list[str]], dict | None],
+           ledger: Callable[[], dict], models: Callable[[], dict] = dict, states: Callable[[str, list[str]], dict | None],
            norm: Callable[[str], dict | None], answer_for: Callable[[str, str], tuple[dict, int, list[str]] | None]) -> dict:
     """The seven slots for a target (equipment · model · rolls · bar — what the window has). Readers are given (tests: fakes)."""
     out: dict = {}
@@ -37,7 +37,8 @@ def gather(eq: str | None, product: str | None, rolls: list[str], bar: str | Non
     if not eq:
         out["eq"] = slot("none", why="설비 없음")
     else:
-        e = (ledger() or {}).get(eq)
+        own = (models() or {}).get(f"{eq}|{product}") if product else None  # (검토 S7-126: the window's model's own verdict first)
+        e = own or (ledger() or {}).get(eq)
         if not e:
             out["eq"] = slot("missing", why="원인 분석 전", act="cause")
         else:

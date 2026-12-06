@@ -44,3 +44,18 @@ def test_the_maps_settings_stamp_moves_with_it(tmp_path):
     led.write(tmp_path, "S9", "EQ09", led.summary(RES, "M1", ["R9"], False))
     after = main._set_stamps()["eqview.map"]
     assert before != after and after.endswith(f"|{led.version()}")
+
+
+def test_per_model_entries_beside_the_equipments_and_an_older_file(tmp_path):
+    # (검토 S7-126 · 7-나 걸음 2: the latest per equipment × model, added beside — the equipment's latest as it was)
+    import json
+    from app import causeledger as cl
+    e1 = {"verdict": "사행 문제", "product": "M1", "keys": ["sway"], "at": "t1"}
+    e2 = {"verdict": "자리 잡기", "product": "M2", "keys": ["settle"], "at": "t2"}
+    assert cl.write(tmp_path, "s1", "EQ1", e1) and cl.write(tmp_path, "s1", "EQ1", e2)
+    assert cl.read(tmp_path, "s1")["EQ1"]["product"] == "M2"  # (the equipment's latest — as before)
+    ms = cl.read_models(tmp_path, "s1")
+    assert ms["EQ1|M1"]["verdict"] == "사행 문제" and ms["EQ1|M2"]["verdict"] == "자리 잡기"
+    assert not cl.write(tmp_path, "s1", "EQ1", dict(e2, at="t3"))  # (the same again: not written)
+    (tmp_path / cl.FILE).write_text(json.dumps({"stamp": "s1", "eqs": {"EQ1": e1}}), encoding="utf-8")  # (an older file)
+    assert cl.read_models(tmp_path, "s1") == {} and cl.read(tmp_path, "s1")["EQ1"]["product"] == "M1"
