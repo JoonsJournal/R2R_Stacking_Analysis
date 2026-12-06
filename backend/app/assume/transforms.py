@@ -6,8 +6,8 @@
       with no fast part (shaken together — not this assumption's; step 0's √(σ_now² − σ_fast²) is unstable when the own shake is large) · the bar's target = σ_now × (target ÷ the equipment's σ now) · g = √(max(0, target² − σ_c²) ÷ (σ_now² −
       σ_c²)) (0 ~ 1 — target = now → 1 exactly) · actual′ = actual − (1 − g) × fast (that camera · axis only). Below σ_c it stops (g = 0).
   M4  the Datum again (§2-2): the mean of layers 21 ~ 40 per parity taken off the layers after 20 (layers 1 ~ 20 judged as they are)
-      — whatif.rebase's 'mid' in the same frame (the actual values) · bars under 40 layers: left out. (The trend intercept needs
-      barshape's private datum bias — asked first.)
+      — whatif.rebase's 'mid' in the same frame (the actual values) · bars under 40 layers: left out. (The trend intercept: scenario —
+      barshape's public whatif.rebase gives its last grade · margin; no layer line — 검토 S7-127.)
   (P1 meander · P2 factors by how much: step 2's second half.)
 """
 from __future__ import annotations
@@ -109,6 +109,8 @@ def apply(x: dict, scenario: dict, cache: dict | None = None) -> np.ndarray:
                 cache["m2"] = parts
             actual, _ = m2_apply(actual, parts, int(a["cam"]), int(a["axis"]), float(a["target"]), float(a["eq_sigma"]))
         elif k == "M4":
+            if a.get("base", "mid") != "mid":
+                raise ValueError("M4 trend 은 scenario 에서(whatif.rebase)")
             actual = m4_apply(x, actual)
         else:
             raise ValueError(f"가정 '{k}' 는 아직 없음(만약 보기 걸음 2 뒤 절반)")

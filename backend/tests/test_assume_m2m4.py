@@ -84,3 +84,15 @@ def test_the_run_counts_left_out_and_the_curve():
     assert cv["n"] == 1 and len(cv["points"]) == 7 and cv["left"] == {"no_design": 1}
     assert cv["points"][0]["le_c"] == cv["now"]["le_c"] and cv["points"][0]["up"] == 0  # (the first point = now)
     assert cv["points"][-1]["le_c"] <= cv["points"][0]["le_c"]
+
+
+def test_m4_both_bases_are_rebases_values():
+    # (검토 S7-127: M4's grade1 · margin1 = whatif.rebase's — mid through judge · trend from rebase itself (public) · trend alone)
+    x = _x(own=0.5, common=0.3, drift=40.0, L=20.0)
+    ref = whatif.rebase(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], "Y")
+    mine = judge.judge(x)["grade0"]
+    for base in ("mid", "trend"):
+        rows, left = sc.run([{"uid": "u", "roll": "R", "eq": "E", "product": "M"}], {"steps": [{"kind": "M4", "base": base}]}, {"u": x}.get, lambda u: mine)
+        assert left == {} and rows[0]["grade1"] == ref[base]["final_grade"] and rows[0]["margin1"] == pytest.approx(ref[base]["final_margin"], abs=1e-9)
+    with pytest.raises(ValueError):
+        sc.canonical({"steps": [{"kind": "M4", "base": "trend"}, {"kind": "M2", "cam": 0, "axis": 0, "target": 1}]})

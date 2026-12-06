@@ -21,6 +21,10 @@ def canonical(defn: dict | None) -> dict:
     for s in steps:
         if s["kind"] not in transforms.KINDS:
             raise ValueError(f"가정 '{s['kind']}' 는 아직 없음(만약 보기 걸음 2)")
+        if s["kind"] == "M4" and s.get("base", "mid") not in ("mid", "trend"):
+            raise ValueError("M4 의 base 는 mid · trend")
+    if any(s["kind"] == "M4" and s.get("base") == "trend" for s in steps) and len(steps) > 1:
+        raise ValueError("M4 추세 절편은 혼자만(층마다의 줄이 없음 — rc7)")
     return {"steps": steps}
 
 
@@ -52,6 +56,23 @@ def left_out(x: dict | None, mine: str | None) -> str | None:
     return None
 
 
+def _is_trend(d: dict) -> bool:
+    """M4 with the trend intercept (검토 S7-127: barshape's public whatif.rebase gives its last grade · margin — no layer line,
+    so it stands alone; with other assumptions: refused in canonical)."""
+    return any(s["kind"] == "M4" and s.get("base") == "trend" for s in d["steps"])
+
+
+def _m4_trend(x: dict) -> dict:
+    from barshape import whatif
+    now = judge.judge(x)
+    r = whatif.rebase(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"])["trend"]
+    if r.get("status") != "ok":
+        raise transforms.LeftOut("under_40")
+    g1, m1 = r["final_grade"], r["final_margin"]
+    return {**{k: now[k] for k in ("grade0", "margin0", "drop0")}, "grade1": g1, "margin1": m1, "drop1": None,
+            "changed": g1 != now["grade0"] or (m1 is not None and now["margin0"] is not None and abs(m1 - now["margin0"]) > 1e-9)}
+
+
 def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None], ours: Callable[[str], str | None],
         progress: Callable[[int, int], None] | None = None, stop: Callable[[], bool] | None = None) -> tuple[list[dict], dict]:
     """bars: [{uid, roll, eq, product}] → (rows of the judged bars, {reason: count} of the left-out). Stops between bars."""
@@ -67,7 +88,7 @@ def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None
         why = left_out(x, mine)
         if why is None:
             try:
-                r = judge.judge(x, transforms.apply(x, d) if d["steps"] else None)
+                r = _m4_trend(x) if _is_trend(d) else judge.judge(x, transforms.apply(x, d) if d["steps"] else None)
             except transforms.LeftOut as e:
                 why, r = str(e), None
         if why is None:
