@@ -23,6 +23,7 @@ from . import equipment_sizes, layer_name, logs, paths, qapi, quality
 from . import matrix as mx
 from . import models as m
 from .store import View, bar_detail, diff_dict, feature_dict, store
+from .store import bar_margin as store_bar_margin, cause_inputs as store_cause_inputs  # (만약 보기 걸음 1)
 
 
 @asynccontextmanager
@@ -1385,6 +1386,117 @@ def _cause_key(eq: str, rl: list[str], ex: frozenset, cfg: dict | None = None) -
     if cfg is None:
         cfg, _ = _cause_cfg(eq, rl)
     return ("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest())
+
+
+# ── 만약 보기 걸음 1 (S7_rc6_걸음0_만약보기 §3): the assumption's run · its result · its curve — switch app/assume.ON (off first) ──
+_ASSUME_JOBS: dict[str, dict] = {}
+
+
+def _assume_on() -> None:
+    from . import assume
+    if not assume.ON:
+        raise HTTPException(409, "만약 보기 꺼짐(스위치 ASSUME)")
+
+
+class AssumeIn(_BaseModel):
+    scope: dict = _Field(default_factory=dict)  # {eq, product, rolls?}
+    scenario: dict = _Field(default_factory=dict)  # {steps: [{kind, …}]}
+
+
+def _assume_bars(scope: dict) -> list[dict]:
+    eq, prod = str(scope.get("eq") or ""), scope.get("product")
+    if not eq:
+        raise HTTPException(422, "scope.eq is required")
+    g = store.frame(eq, str(prod) if prod else None)
+    rl = [str(r) for r in scope.get("rolls") or []]
+    if rl:
+        g = g[g["roll_id"].astype(str).isin(rl)]
+    return [{"uid": str(u), "roll": str(r), "eq": eq, "product": str(p)} for u, r, p in g[["uid", "roll_id", "product"]].itertuples(index=False)]
+
+
+def _assume_ours(uid: str) -> str | None:
+    mg = store_bar_margin(uid, store.key)
+    if mg is None:
+        return None
+    g = np.asarray(mg["grade_calc"], float)
+    ok = np.isfinite(g)
+    return "ABCD"[int(g[ok][-1]) - 1] if ok.any() and 1 <= int(g[ok][-1]) <= 4 else None
+
+
+@data.post("/assume/run")
+def assume_run(body: AssumeIn):
+    """POST {scope, scenario} → {job, key}: the bars of the scope judged under the assumption, in the background (progress ·
+    stop) · the result kept as a file (<data set>/whatif/<key>) — asked again with the same key: the file (no new run)."""
+    _assume_on()
+    import threading
+    import uuid
+    from . import assume
+    from .assume import scenario as sc, store as ast
+    from .eqview import job as l1job
+    try:
+        defn = sc.canonical(body.scenario)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    p, st = l1job.ds_path(), l1job.stamp()
+    if p is None:
+        raise HTTPException(404, "no data set")
+    k = sc.key(defn, store.key, st)
+    if ast.read(p, k, st) is not None:
+        return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
+    bars = _assume_bars(body.scope)
+    jid = uuid.uuid4().hex[:12]
+    J = _ASSUME_JOBS[jid] = {"id": jid, "key": k, "status": "running", "n": 0, "total": len(bars), "stop": False}
+
+    def work():
+        try:
+            rows, left = sc.run(bars, defn, lambda u: store_cause_inputs(u, store.key), _assume_ours,
+                                progress=lambda i, n: J.update(n=i, total=n), stop=lambda: J["stop"])
+            if J["stop"]:
+                J["status"] = "stopped"
+                return
+            ast.write(p, k, st, defn, rows, sc.summary(rows, left))
+            J["status"] = "done"
+        except Exception as e:  # noqa: BLE001
+            J.update(status="failed", error=f"{type(e).__name__}: {e}"[:300])
+    import contextvars
+    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()  # (the request's data set view — a ContextVar — goes with the work)
+    return {"job": jid, "key": k, "status": "running", "label": assume.LABEL}
+
+
+@data.get("/assume/job")
+def assume_job(id: str, stop: bool = False):
+    _assume_on()
+    J = _ASSUME_JOBS.get(id)
+    if J is None:
+        raise HTTPException(404, "no such job")
+    if stop:
+        J["stop"] = True
+    return {k: v for k, v in J.items() if k != "stop"}
+
+
+@data.get("/assume/result")
+def assume_result(key: str, level: str = "sum"):
+    """The sums (4 × 4 flow · B / C-or-worse shares now / assumed · per roll · left out) and, level=bars, the bar table."""
+    _assume_on()
+    from . import assume
+    from .assume import store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    got = ast.read(p, key, st) if p is not None else None
+    if got is None:
+        raise HTTPException(404, "no result for this key (made under another data set · not yet)")
+    meta, df = got
+    out = {"key": key, "label": assume.LABEL, "defn": meta["defn"], "at": meta["at"], **meta["sums"]}
+    if level == "bars":
+        out["bars"] = json.loads(df.to_json(orient="records"))
+    return out
+
+
+@data.get("/assume/curve")
+def assume_curve(key: str):
+    """The seven points of a target curve (만약 보기 ④) — made with the assumptions of step 2 (M2 · P1); none yet."""
+    _assume_on()
+    raise HTTPException(404, "목표 값 곡선은 만약 보기 걸음 2 에서(M2 · P1 의 목표 일곱 점)")
 
 
 @data.get("/eqview/ctx")
