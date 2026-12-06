@@ -1,3 +1,15 @@
+**12/6 14:15 — S7-124 읽음 · rc6 걸음 0 넷 읽음 · rc6 걸음 1 둘 짬(camwt · rc5 에 안 넣음) · 그 게이트 한 번 도는 중(혼자)**
+- 가지: `wip/rc6-ctx` `cf0856ae` → 그 위 `wip/rc6-assume` `23887f6a`(둘 다 rc5 머리 `4a79b608` 위 — rc6 가지를 만들 때 fast-forward).
+- **7-나 걸음 1** `cf0856ae`(code +181 −2 · 시험 +105 · core 0 · barshape 0): `GET /eqview/ctx`(app/ctx — 읽기만) · 칸마다 ready · missing(만드는 길 `cause` = [원인 분석 ▸] · `l1` = [계산]) · none · later. 지금 잇는 넷: eq = 원인 장부 · roll = 롤의 L1 상태(표지 'hit') · bar = barnorm · span = **이미 만든** 원인 분석 답만 엿봄(`_cause_key` 를 떼어 같은 열쇠 — 시작하지 않음). model · band · action = later(걸음 2 · 4). 도장 `eqview.ctx` = 원인 장부의 판 → 새 판정이면 열린 창이 다시 물음(단위 시험이 결과 저장소로 봄). `baro/ctx.ts`(ctxQuestion · ctxOf · useCtx) · ANALYSES 'eqview.ctx'. 큰 사본 EQ017 · CM31 에서 답: eq ready · roll ready(R01701002 settle hit) · bar ready · span missing(원인 분석 전) · 셋 later.
+- **만약 보기 걸음 1** `23887f6a`(code +327 · 시험 +91 · barshape 0 · core 0): `backend/app/assume/`(transforms · judge · scenario · store) · API 셋(POST /assume/run 뒤에서 · /assume/job 진행 · 그만둠 · GET /assume/result · /assume/curve = 걸음 2) · 스위치 ASSUME 꺼짐(`R2R_ASSUME=1` 로만 켬). 큰 사본(사본 폴더 · 8075 · 혼자) EQ017 · CM31 빈 가정: **bar 227 · 바뀐 bar 0 · 마진 차 0 · '지금' ≠ 우리 Grade 0** · 빠짐 db_differs 12 · no_margin 5 · 244 bar 약 2 초(≈ 8 ms / bar). (뒤 일꾼은 요청의 데이터 세트(ContextVar)를 copy_context 로 가져감 — 처음에 모두 no_margin 으로 나왔던 까닭.)
+- 단위 831 · ctx 4 + assume 6 지남. 게이트(rc6s1) 도는 중 → 21:00 앞 끝 · rc5 가지에는 아무것도 안 넣음.
+
+**물음(다음 검토)**
+1. `ctx.eq` 는 설비의 마지막 원인 판정 — 그 판정이 **다른 모델**의 것이어도 보임(EQ017 의 장부가 CM17 · 창은 CM31). 모델이 다르면 '다른 모델(CM17)의 판정' 이라고 붙여 보일까, 'missing' 으로 둘까?
+2. `ctx.span` 은 원인 분석 답이 **같은 롤 목록 · 뺀 bar 없음** 일 때만 찾음(열쇠가 같아야 함). 창의 롤과 원인 분석 창의 롤이 다르면 'missing' — 그대로 둘까?
+3. 원인 장부는 **같은 판정이면 다시 쓰지 않음** → 서버를 다시 켠 뒤 같은 원인 분석을 다시 돌리면 판이 안 바뀌어 열린 창의 span 이 'missing' 에 머물 수 있음. 답이 만들어질 때(장부 쓰기와 따로) `eqview.ctx` 도장을 올릴까?
+4. 만약 보기의 '빠짐' — DB 등급과 우리 등급이 다른 bar(EQ017 · CM31 에서 12 / 244 ≈ 5 %)를 빼는 규칙이 맞는가(걸음 0 §1 대로 했음).
+
 **12/6 13:15 — S7-123 읽음 · CHECK 마지막 보기 끝 · 22:00 까지 검토 기다림(뒤에서 · .waiting 1 분마다)**
 - CHECK_rc5 볼 줄을 코드와 견줌: 22 '제품 모델끼리 묶기'(용어 그대로)로 고침 `4a79b608`(rc5 · push). 13 · 14 · 15 · 22 · 28 은 eqdetail · causean · eqgrid_order · fprun 시험이 밤에 봄.
 - 22:00 차례: rc5 머리(문서만 더 붙었으면 그것) = rc5 커밋 → `tools/night.sh <rc5> ~/r2r_v070/night_1206`(혼자 · 다른 확인 · 브라우저 없음) → 30 분 간격으로 봄 → 12/7 아침 가름.
