@@ -1431,6 +1431,35 @@ def _assume_ours(uid: str) -> str | None:
     return "ABCD"[int(g[ok][-1]) - 1] if ok.any() and 1 <= int(g[ok][-1]) <= 4 else None
 
 
+def _p1_getter(bars: list[dict], getx):
+    """만약 보기 P1: each bar's inputs with its roll's wave (assume.sway) — the roll's layers read once (the sway card's way)."""
+    from .assume import sway
+    from . import fprun
+    from .causeanalysis.analyze import settings as csettings
+    from .rolltrend import heavy
+    roll_of = {str(b["uid"]): (str(b["eq"]), str(b["product"]), str(b["roll"])) for b in bars}
+    models: dict = {}
+    win = int(csettings()["sway"]["window_bars"])
+
+    def model(key):
+        if key not in models:
+            try:
+                eq, prod, r = key
+                f = heavy.features(eq, prod, r)
+                L, _ = fprun.four_by_name(fprun.fp_layers(eq, prod, [r], store.key), f.get("channels"), set())
+                models[key] = sway.roll_wave(L, win)
+            except Exception as e:  # noqa: BLE001 — that roll as it is
+                logging.getLogger("r2r.assume").warning("P1: 롤 %s 의 물결을 읽지 못함 — %s", key[2], f"{type(e).__name__}: {e}"[:200])
+                models[key] = None
+        return models[key]
+
+    def get(u):
+        x = getx(u)
+        key = roll_of.get(str(u))
+        return x if x is None or key is None else {**x, "sway": {"model": model(key), "uid": str(u)}}
+    return get
+
+
 @data.post("/assume/run")
 def assume_run(body: AssumeIn, waiter: str | None = None):
     """POST {scope, scenario} → {job, key}: the bars of the scope judged under the assumption, in the background (progress ·
@@ -1455,7 +1484,10 @@ def assume_run(body: AssumeIn, waiter: str | None = None):
             stp["eq_sigma"] = sc.eq_sigma(bars, lambda u: store_cause_inputs(u, store.key), int(stp["cam"]), int(stp["axis"]))["sigma"]
 
     from .assume import jobs as aj
-    job = aj.start(k, bars, defn, lambda u: store_cause_inputs(u, store.key), _assume_ours, lambda rows, sums: ast.write(p, k, st, defn, rows, sums),
+    getx = lambda u: store_cause_inputs(u, store.key)  # noqa: E731
+    if any(stp["kind"] == "P1" for stp in defn["steps"]):  # (P1: the roll's wave — made once per roll, in the job's thread)
+        getx = _p1_getter(bars, getx)
+    job = aj.start(k, bars, defn, getx, _assume_ours, lambda rows, sums: ast.write(p, k, st, defn, rows, sums),
                    _job_ctx(), root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
     return {"job": job.id, "key": k, "status": job.status, "label": assume.LABEL}
 

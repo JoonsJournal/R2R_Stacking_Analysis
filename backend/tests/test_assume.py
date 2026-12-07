@@ -70,7 +70,7 @@ def test_the_key_and_unknown_assumptions():
     assert sc.key({}, "e1", "s1", {**E1, "rolls": ["R2", "R1"]}) == sc.key({}, "e1", "s1", {**E1, "rolls": ["R1", "R2"]})
     assert sc.key({}, "e1", "s1", E1, {"cam": 0}) != sc.key({}, "e1", "s1", E1, {"cam": 1})
     with pytest.raises(ValueError):
-        sc.canonical({"steps": [{"kind": "P1", "target": 3}]})  # (P1 — next)
+        sc.canonical({"steps": [{"kind": "P9", "target": 3}]})  # (an unknown kind)
 
 
 def test_the_results_file_and_another_stamp(tmp_path):
@@ -150,3 +150,38 @@ def test_p2_scales_the_chosen_factors():
     assert np.allclose(gone, x["actual"] - np.nan_to_num(comp[f[0]]))
     with pytest.raises(ValueError):
         T.p2_apply(x, x["actual"], ["nope"], 0.0)
+
+
+def _sway_roll(amp=6.0, period=40, n_bars=6, L=200, seed=3):
+    rng = np.random.default_rng(seed)
+    out, at = [], 0
+    for i in range(n_bars):
+        place = at + np.arange(L)
+        y = amp * np.sin(2 * np.pi * place / period) + rng.normal(0, 0.3, L)
+        v = np.zeros((L, 4, 2))
+        v[:, :, 1] = y[:, None]
+        v[:, :, 0] = rng.normal(0, 0.3, (L, 4))
+        out.append({"uid": f"b{i}", "v": v, "odd": (np.arange(L) % 2 == 0)})
+        at += L
+    return out
+
+
+def test_p1_takes_the_meander_to_the_target():
+    """만약 보기 §2-3: the roll's wave (period 40 · ±6) → target 0: measured again, top − bottom < 1.5 · target = now: unchanged ·
+    a roll with no period: no model (left as it is)."""
+    from app.assume import sway, transforms as T
+    lay = _sway_roll()
+    m = sway.roll_wave(lay, 4, period=40)  # (the period finder is _sway's — here the fold and the taking off)
+    assert m is not None and m["P"] == 40 and 4.5 < m["now"] < 7.5
+    new = []
+    for b in lay:
+        x = {"sway": {"model": m, "uid": b["uid"]}}
+        a = T.p1_apply(x, b["v"], 0.0)
+        assert np.allclose(T.p1_apply(x, b["v"], m["now"]), b["v"])  # (target = now: nothing)
+        new.append({**b, "v": a})
+    m2 = sway.roll_wave(new, 4, period=40)
+    assert 2 * m2["now"] < 1.5
+    flat = [{**b, "v": np.where(np.arange(2)[None, None, :] == 1, 0.0, b["v"]) + np.random.default_rng(1).normal(0, 0.3, b["v"].shape)} for b in lay]
+    fm = sway.roll_wave(flat, 4)
+    assert fm is None or fm["now"] < 0.5  # (no meander: no model, or a wave too small to take off — the bars' own starts can fake a bar-long period)
+    assert np.allclose(T.p1_apply({"sway": {"model": None, "uid": "b0"}}, lay[0]["v"], 0.0), lay[0]["v"])

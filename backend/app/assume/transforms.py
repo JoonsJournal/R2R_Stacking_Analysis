@@ -10,7 +10,8 @@
       barshape's public whatif.rebase gives its last grade · margin; no layer line — 검토 S7-127.)
   P2  factors by how much (§2-4): actual′ = actual − (1 − keep) × Σ the chosen factors' parts (barshape's public
       whatif.components on the bar's d — the 0 / 100 % of the what-if analysis made continuous) · the Datum is not taken again.
-  (P1 meander: step 2's second half, next.)
+  P1  the meander → a target ± µm (§2-3): the roll's wave (assume.sway — the card's) on the bar's layers, (1 − target ÷ now)
+      of it taken off all four cameras' Y (the CD moved together) · a roll with no period: as it is.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from barshape import cause as _cause, decompose, whatif
 
 from ..rolltrend.features import _jitter
 
-KINDS = ("none", "M2", "M4", "P2")
+KINDS = ("none", "M2", "M4", "P1", "P2")
 ORDER = {"M2": 0, "M4": 1, "P1": 2, "P2": 3}  # (§2-5: measurement first, then process)
 SLOW_W = 9
 MID = (21, 40)
@@ -98,6 +99,22 @@ def m4_apply(x: dict, actual: np.ndarray) -> np.ndarray:
     return out
 
 
+def p1_apply(x: dict, actual: np.ndarray, target: float) -> np.ndarray:
+    """P1 — x["sway"] = {model, uid} (the run gives it once per roll); none or no period: unchanged."""
+    from . import sway
+    sw = x.get("sway")
+    out = np.array(actual, dtype=float, copy=True)
+    if not sw or not sw.get("model") or sw["model"]["now"] <= 0:
+        return out
+    n = out.shape[0]
+    w = sway.wave_at(sw["model"], sw["uid"], n)
+    if w is None:
+        return out
+    k = float(np.clip(1.0 - target / sw["model"]["now"], 0.0, 1.0))
+    out[:, :4, 1] -= k * w[:, None]
+    return out
+
+
 def p2_apply(x: dict, actual: np.ndarray, factors: list[str], keep: float, cache: dict | None = None) -> np.ndarray:
     """P2 — the chosen factors' parts scaled to `keep` (0 … 1)."""
     bad = [f for f in factors if f not in _cause.SHAPE_FACTORS]
@@ -128,6 +145,8 @@ def apply(x: dict, scenario: dict, cache: dict | None = None) -> np.ndarray:
             if a.get("base", "mid") != "mid":
                 raise ValueError("M4 trend 은 scenario 에서(whatif.rebase)")
             actual = m4_apply(x, actual)
+        elif k == "P1":
+            actual = p1_apply(x, actual, float(a["target"]))
         elif k == "P2":
             actual = p2_apply(x, actual, list(a.get("factors") or []), float(a.get("keep", 1.0)), cache)
         else:
