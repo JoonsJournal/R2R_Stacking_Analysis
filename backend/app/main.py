@@ -427,6 +427,18 @@ def bar_segments(uid: str, cams: bool = False):
     return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
 
 
+@data.get("/bars/u/{uid}/factor-levels")
+def bar_factor_levels(uid: str):
+    """7-나 걸음 3 (R2): the bar's margin factors at their level — equipment × model · roll · bar (factorlevels — read only)."""
+    from . import factorlevels
+    if store.bf is None:
+        raise HTTPException(404, "no data set")
+    out = factorlevels.levels(store.bf, uid)
+    if out is None:
+        raise HTTPException(404, f"bar {uid}")
+    return out
+
+
 @data.get("/bars/u/{uid}/decisive")
 def bar_decisive(uid: str):
     """PLAN B5: the bar's decisive layers — the edges of the all-layer intersection (overlap), the drops of the running

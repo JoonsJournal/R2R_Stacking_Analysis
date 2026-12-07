@@ -4,7 +4,7 @@
 // where the grade dropped. A factor focuses its profile column, a camera its pillar line, a layer the layer.
 // The numbers: GET /bars/u/{uid}/margin-cause (barshape.cause — the same arrays as the margin table).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api, type BarDetail, type BarContext, type MarginCause } from '../../api';
+import { api, type BarDetail, type BarContext, type FactorLevel, type MarginCause } from '../../api';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { gradeColor, gradeFromDb } from '../../lib/grade';
@@ -19,6 +19,8 @@ export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail
   const [layer, setLayer] = useState<number | null>(null);
   const ds = useBarDataset(); // (6단계 요인 폭포: the window's data set in a 2판 window — none in the old frame)
   const [r, err] = useAsync(() => api.marginCause(detail.uid, layer, ds), [detail.uid, layer, ds]);
+  const [lv] = useAsync(() => api.factorLevels(detail.uid, ds).catch(() => null), [detail.uid, ds]); // (7-나 걸음 3 · R2: the factors at their level)
+  const levels = useMemo(() => Object.fromEntries((lv?.factors ?? []).map((f) => [f.key, f])), [lv]);
   const set = useBarSet();
   const focusCol = useBarUI('focusCol');
   const focusCam = useBarUI('focusCam');
@@ -69,7 +71,7 @@ export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail
               ))}
             </div>
           )}
-          {!r.e_grade && <Waterfall r={r} focus={focusCol} onFactor={(col) => set({ focusCol: focusCol === col ? null : col })} />}
+          {!r.e_grade && <Waterfall r={r} levels={levels} focus={focusCol} onFactor={(col) => set({ focusCol: focusCol === col ? null : col })} />}
           <div className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
             <div>
               <div className="muted">결정 카메라 · {r.decisive.lw} 방향</div>
@@ -216,7 +218,9 @@ function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
 }
 
 /** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
-function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | null; onFactor: (col: string) => void }) {
+const LEVEL_WORD: Record<string, string> = { eq: '설비 공통', roll: '이 롤만', bar: '이 bar 만' }; // (R2's chip — a mark, not a verdict)
+
+function Waterfall({ r, levels = {}, focus, onFactor }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void }) {
   const [open, setOpen] = useState<string[]>([]);
   // (6단계 걸음 12 — S6-4 §4: a 2판 window gives the values their own column right of the bars — they lay over the bars; rc8's 320 px as it was)
   const hosted = useWinHosted();
@@ -288,7 +292,10 @@ function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | nul
             <rect x={x(Math.min(a, b))} y={hosted ? y + (RW - BH) / 2 : y + 3} width={Math.max(1, Math.abs(x(a) - x(b)))} height={BH}
               fill={gave ? '#2E7D32' : '#D9480F'} opacity={f.kind === 'group' ? (f.open ? 0.35 : 0.85) : on ? 1 : 0.7} stroke={on ? '#1C1F24' : 'none'} />
             <title>{`${f.kind === 'factor' ? Ltip(f.key) : f.name}: ${fmt(f.um, 2)} µm · ${gave ? '되돌림 ' : ''}${fmt(Math.abs(f.pct), 1)} %p · 변위의 ${fmt(f.share * 100, 0)} %${f.kind === 'group' ? ' — 눌러 세부 요인 펼치기' : ''}`}</title>
-            <text x={W - 2} y={TY(y)} fontSize={FS2} textAnchor="end" fill="var(--muted)">{fmt(f.um, 1)} µm · {gave ? '+' : '−'}{fmt(Math.abs(f.pct), 1)} %p</text>
+            {f.kind === 'factor' && levels[f.key]?.eqm != null && (() => { const L = levels[f.key]; const yy = hosted ? y + (RW - BH) / 2 : y + 3; // (R2: the equipment's usual — a tick and its 25 ~ 75 %)
+              return <g data-testid="cause-factor-usual" data-eqm={L.eqm}>{L.q25 != null && L.q75 != null && <rect x={x(a - L.q75)} y={yy + BH - 3} width={Math.max(1, x(a - L.q25) - x(a - L.q75))} height={3} fill="currentColor" opacity={0.25} />}
+                <line x1={x(a - L.eqm!)} x2={x(a - L.eqm!)} y1={yy - 2} y2={yy + BH + 2} stroke="currentColor" strokeWidth={1.5} /><title>{`설비 × 모델의 보통 ${fmt(L.eqm!, 1)} %p (25 ~ 75 %: ${fmt(L.q25 ?? 0, 1)} ~ ${fmt(L.q75 ?? 0, 1)} · bar ${L.n_eqm}) · 이 롤 ${L.roll == null ? '—' : `${fmt(L.roll, 1)} %p`}`}</title></g>; })()}
+            <text x={W - 2} y={TY(y)} fontSize={FS2} textAnchor="end" fill="var(--muted)">{fmt(f.um, 1)} µm · {gave ? '+' : '−'}{fmt(Math.abs(f.pct), 1)} %p{f.kind === 'factor' && levels[f.key]?.chip ? ` · ${LEVEL_WORD[levels[f.key].chip!]}` : ''}</text>
           </g>
         );
       })}

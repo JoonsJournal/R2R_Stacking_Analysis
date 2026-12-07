@@ -520,6 +520,8 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
   arrows?: { corner: string; camera?: string; actual: (number | null)[]; expected: (number | null)[] }[]; say?: string[] }; // (RC7 6-4: cam_flip only)
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; E_pct?: Record<string, number | null>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
 /** U-183 C (backend eqview/camsigma): per equipment × camera × axis — σ µm · its other three · the whole · the place. */
+export type FactorLevel = { key: string; bar: number; roll: number | null; eqm: number | null; q25: number | null; q75: number | null; chip: 'eq' | 'roll' | 'bar' | null; n_eqm: number; n_roll: number };
+export type FactorLevels = { uid: string; scope: 'eqm' | 'eq'; thresh: number; roll_told: boolean; factors: FactorLevel[] };
 export type CamSigmaCam = { camera: string; c: number; axis: 'X' | 'Y'; sigma: number | null; others: number | null; all: number | null; rank: number | null; of: number; pct: number | null;
   rolls?: { roll: string; t0: string | null; sigma: number | null }[] };
 export type CamSigma = { off?: boolean; eqs: Record<string, { cams: CamSigmaCam[]; n_rolls: number; n_bars: number; all4: boolean; four: number | null; stale?: { roll: string; t0: string | null }[] }>; all_median?: (number | null)[]; n?: number; missing?: number; stale?: number }; // (stale: U-194 — older-version roll files)
@@ -930,6 +932,8 @@ export const api = {
     get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index, dataset })}`),
   story: (uid: string, index: string, dataset?: string | null) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index, ...(dataset ? { dataset } : {}) })}`), // (S7-56b §1-3: a 2판 window's data set)
   whatIf: (uid: string, drop: string[], dataset: string | null = null) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null, dataset })}`),
+  /** 7-나 걸음 3 (R2): the bar's margin factors at their level (equipment × model · roll · bar). */
+  factorLevels: (uid: string, dataset: string | null = null) => get<FactorLevels>(`/bars/u/${encodeURIComponent(uid)}/factor-levels${q({ dataset })}`),
   marginCause: (uid: string, layer: number | null, dataset: string | null = null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer, dataset })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all', dataset?: string | null) => // (차례 5: a 2판 window asks in its data set)
     get<BarDetail>(`/bar${q({ uid, ref, n, mode, ...(dataset ? { dataset } : {}) })}`),
