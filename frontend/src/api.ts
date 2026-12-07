@@ -520,7 +520,7 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
   arrows?: { corner: string; camera?: string; actual: (number | null)[]; expected: (number | null)[] }[]; say?: string[] }; // (RC7 6-4: cam_flip only)
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; E_pct?: Record<string, number | null>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
 /** U-183 C (backend eqview/camsigma): per equipment × camera × axis — σ µm · its other three · the whole · the place. */
-export type FactorLevel = { key: string; bar: number; roll: number | null; eqm: number | null; q25: number | null; q75: number | null; chip: 'eq' | 'roll' | 'bar' | null; n_eqm: number; n_roll: number };
+export type FactorLevel = { key: string; name?: string; bar: number; roll: number | null; eqm: number | null; q25: number | null; q75: number | null; chip: 'eq' | 'roll' | 'bar' | null; n_eqm: number; n_roll: number };
 export type FactorLevels = { uid: string; scope: 'eqm' | 'eq'; thresh: number; roll_told: boolean; factors: FactorLevel[] };
 export type CamSigmaCam = { camera: string; c: number; axis: 'X' | 'Y'; sigma: number | null; others: number | null; all: number | null; rank: number | null; of: number; pct: number | null;
   rolls?: { roll: string; t0: string | null; sigma: number | null }[] };

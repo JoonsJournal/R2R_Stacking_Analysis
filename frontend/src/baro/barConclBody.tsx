@@ -7,7 +7,9 @@
 import { shownLayer } from '../lib/layerName';
 import { useEffect, useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import type { ConclusionFragment } from '../api';
+import { api, type ConclusionFragment } from '../api';
+import { useAsync } from '../hooks';
+import { Lshort } from '../lib/labels';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
@@ -96,6 +98,7 @@ export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
               );
             })}
           </ul>
+          {uid && <LevelLine uid={uid} dataset={dataset ?? null} />}
           {anyEngine && <div className="t-label" data-testid="barconcl-note" style={{ marginTop: 8, color: 'var(--text-2)' }}>{t('baro.bc.engine')}</div>}
         </>
       )}
@@ -123,4 +126,19 @@ function ChainHere({ detail, fragments, onCam }: { detail: NonNullable<ReturnTyp
         head={eng ? <span className="t-tick" data-testid="barconcl-chain-engine" title={t('baro.bc.engine')} style={{ marginLeft: 6, color: 'var(--text-3)' }}>{t('baro.bc.engineTag')}</span> : undefined} />
     </div>
   );
+}
+
+/** 7-나 걸음 3 (R2): the factors with a level chip — at the end of the conclusion (equipment-wide · this roll · this bar — a mark). */
+const nameOf = (k: string) => { const a = Lshort(k); return a !== k ? a : Lshort(k.replace(/^f_/, '')); }; // (the bar table's keys carry 'f_')
+
+function LevelLine({ uid, dataset }: { uid: string; dataset: string | null }) {
+  const [lv] = useAsync(() => api.factorLevels(uid, dataset).catch(() => null), [uid, dataset]);
+  const marked = (lv?.factors ?? []).filter((f) => f.chip);
+  if (!marked.length) return null;
+  return (
+    <div className="t-label" data-testid="barconcl-levels" data-n={marked.length} style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <span>{t('baro.bc.levels')}</span>
+      {marked.map((f) => <span key={f.key} className="chip" data-testid="barconcl-level" data-key={f.key} data-chip={f.chip!}
+        title={t('baro.bc.levelTip', { bar: f.bar, roll: f.roll ?? '—', eqm: f.eqm ?? '—', n: f.n_eqm })}>{f.name ?? nameOf(f.key)} — {t(`baro.bc.level.${f.chip}`)}</span>)}
+    </div>);
 }

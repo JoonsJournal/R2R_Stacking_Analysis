@@ -20,6 +20,11 @@ def _fac(s) -> dict:
         return {}
 
 
+def _name(k: str) -> str:
+    from .compare import FACTOR_KO
+    return FACTOR_KO.get(k, k)
+
+
 def _vals(rows: pd.DataFrame, k: str) -> np.ndarray:
     v = np.array([_fac(s).get(k, np.nan) for s in rows["margin_factors"]], float) if len(rows) else np.zeros(0)
     return v[np.isfinite(v)]
@@ -47,7 +52,7 @@ def levels(bf: pd.DataFrame, uid: str, thresh: float = THRESH) -> dict | None:
         em = float(np.median(e)) if len(e) else None
         rm = float(np.median(rl)) if len(rl) >= MIN_ROLL else None
         chip = "eq" if em is not None and em >= thresh else "roll" if rm is not None and rm >= thresh else "bar" if float(v) >= thresh else None
-        rows.append({"key": k, "bar": round(float(v), 2), "roll": None if rm is None else round(rm, 2), "eqm": None if em is None else round(em, 2),
+        rows.append({"key": k, "name": _name(k), "bar": round(float(v), 2), "roll": None if rm is None else round(rm, 2), "eqm": None if em is None else round(em, 2),
                      "q25": round(float(np.percentile(e, 25)), 2) if len(e) else None, "q75": round(float(np.percentile(e, 75)), 2) if len(e) else None,
                      "chip": chip, "n_eqm": int(len(e)), "n_roll": int(len(rl))})
     rows.sort(key=lambda x: -x["bar"])
