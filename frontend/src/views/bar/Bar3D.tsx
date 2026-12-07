@@ -49,6 +49,8 @@ export interface ViewState { az: Az; free: boolean; face: string; front: CamPos[
 
 const DIM_TO: RGB = [0.93, 0.94, 0.95];
 const DIM = 0.8; // share of the light grey in a dimmed layer
+/** (검토 S7-135) a layer outside the group's range under '전체': the same hue, less saturated and a little lighter — never grey. */
+const outside = (c: RGB): RGB => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return c.map((x, i) => { const d = x + (l - x) * 0.45; return d + (DIM_TO[i] - d) * 0.35; }) as RGB; };
 
 export const FIT_MARGIN = 0.08;
 /** Camera up vector for a direction: the world up, or — looking straight down — the far side turned with the azimuth. */
@@ -419,7 +421,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
       // GRADE / 마진율: the layer's own colour (grey = 값 없음); otherwise suspect layers are grey
       let c = colorSpec.quality ? colorSpec.quality.rgb[k] : colorSpec.rgb ? colorSpec.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
       if (shown && !shown[k]) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB; // ghost: faint
-      if (marked && (k < marked[0] || k > marked[1])) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB; // (검토 S7-134a: 'full' with the group's range — every layer drawn, the outside faint)
+      if (marked && (k < marked[0] || k > marked[1])) c = outside(c); // (검토 S7-134a · S7-135: 'full' with the group's range — the outside faint, its value's colour kept)
       for (let v = 0; v < 36; v++) arr.set(c, (k * 36 + v) * 3);
     }
     attr.needsUpdate = true;
