@@ -1515,6 +1515,36 @@ def assume_job(id: str, stop: bool = False):
     return j.snapshot()
 
 
+def _assume_q(scope: str, scenario: str) -> tuple[dict, dict]:
+    try:
+        return json.loads(scope or "{}"), json.loads(scenario or "{}")
+    except ValueError as e:
+        raise HTTPException(422, f"scope · scenario: {e}") from None
+
+
+@data.post("/assume/prepare")
+def assume_prepare(scope: str = "", scenario: str = "", waiter: str | None = None):
+    """만약 보기 창(걸음 3): the 2판 window's long question — the run started (or its kept file found) · the old job form the
+    frame waits on ({job_id, status, ready})."""
+    sc_, sn = _assume_q(scope, scenario)
+    r = assume_run(AssumeIn(scope=sc_, scenario=sn), waiter)
+    return {"job_id": r["job"], "status": r["status"], "ready": r["status"] == "done", "key": r["key"]}
+
+
+@data.get("/assume/answer")
+def assume_answer(scope: str = "", scenario: str = ""):
+    """만약 보기 창: the answer of a scope × scenario (its key reckoned here) — the sums and the bar table."""
+    _assume_on()
+    from .assume import scenario as sc
+    from .eqview import job as l1job
+    sc_, sn = _assume_q(scope, scenario)
+    try:
+        defn = sc.canonical(sn)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    return assume_result(sc.key(defn, store.key, l1job.stamp(), sc_), "bars")  # (the run keys the definition before M2's σ is filled in — the same key)
+
+
 @data.get("/assume/result")
 def assume_result(key: str, level: str = "sum"):
     """The sums (4 × 4 flow · B / C-or-worse shares now / assumed · per roll · left out) and, level=bars, the bar table."""

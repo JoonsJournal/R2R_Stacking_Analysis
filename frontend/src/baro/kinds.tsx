@@ -15,6 +15,7 @@ import { CARDS_OPTIONS } from './cardsOptions';
 import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
 import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
+import { WhatifBody } from './whatifBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
@@ -147,6 +148,13 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
   },
   // 5단계 차례 2 (S5_차례2_걸음0_Cards.md): ③'s cards as windows — rc8's card drawn in the window (걸음 4 — baro/cardsBody). The rolls: a model picked → its rolls · bars → their rolls · one model (the matrix's).
+  { // 만약 보기 걸음 3 (S7_rc6_걸음0_만약보기 §4): the assumptions over the rolls of one model — computed on [계산] (the server's ASSUME switch;
+    //  unfinished: shown with ?unfinished=1 only until the switch is on in the field)
+    id: 'whatif', term: 'baro.kind.whatif', one: 'baro.kind.whatif.one', icon: 'a-verdict',
+    ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }], unit: 'baro-unit-roll',
+    follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll'], same: ['product'], mixed: 'refuse', order: 'tree' },
+    options: [], Body: WhatifBody, min: { w: 560, h: 360 },
+  },
   ...(['rollsum'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: 'a-report',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',

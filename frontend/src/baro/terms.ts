@@ -1282,6 +1282,14 @@ registerTerms({
   'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)', 'baro.card.shake.rankUsual': '평소(롤들의 가운데)는 전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)',
   'baro.card.turn.title': '{eq} · {cam} · {turn}° 돌아가 설치', 'baro.card.turn.glyph': '옅은 것 = 바른 설치 · 짙은 것 = 지금', 'baro.card.turn.when': '{since} 의 롤부터 · 롤 {n} 개', 'baro.card.turn.until': ' · {until} 의 롤부터 바름',
   'baro.bc.levels': '요인의 레벨:', 'baro.bc.level.eq': '설비 공통', 'baro.bc.level.roll': '이 롤만', 'baro.bc.level.bar': '이 bar 만', 'baro.bc.levelTip': '이 bar {bar} %p · 이 롤 {roll} %p · 설비 × 모델 {eqm} %p(bar {n}) — 표지일 뿐 판정 아님', // (7-나 걸음 3 · R2)
+  'baro.kind.whatif': '만약 보기', 'baro.kind.whatif.one': '가정을 입혀 다시 판정하면 등급이 어떻게 바뀌나 — 가정일 뿐 실제 판정이 아님',
+  'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',
+  'baro.wi.m2h': 'M2 카메라 흔들림 →', 'baro.wi.m4h': 'M4 Datum 다시(21 ~ 40 층)', 'baro.wi.p1h': 'P1 사행 →', 'baro.wi.p2h': 'P2 요인을', 'baro.wi.target': '목표', 'baro.wi.keep': '남길 몫',
+  'baro.wi.m2': '{cam} {ax} 흔들림 → {v} µm', 'baro.wi.m4': 'Datum 다시', 'baro.wi.p1': '사행 → ±{v} µm', 'baro.wi.p2': '요인 {n} 개를 {k} % 로',
+  'baro.wi.head': 'C 이하 {c0} → {c1} ({dc} %p) · 오른 bar ▲ {up} · 내린 bar ▼ {down} · 그대로 {same} · 빠짐 {left}', 'baro.wi.nowAs': '지금 \\ 가정',
+  'baro.wi.upTip': '오름 — 과검 후보(측정 가정) · 얻을 bar(공정 가정)', 'baro.wi.downTip': '내림 — 유출 후보(측정 가정) · 잃을 bar(공정 가정)',
+  'baro.wi.curveGo': '목표 곡선 — {cam} {ax}', 'baro.wi.curveAria': '목표 값 곡선 — 목표 σ 마다 B · C 이하 비율', 'baro.wi.curveLegend': '노랑 = B 이하 · 빨강 = C 이하 · 가로 = 목표 σ µm(왼쪽이 지금)',
+  'baro.wi.legend': '흐름 줄의 굵기 = bar 수 · 파랑 = 오름 · 주황 = 내림 · 옅은 회색 = 그대로', 'baro.wi.flowAria': '등급 흐름 — 지금에서 가정으로', // (만약 보기 걸음 3)
   'baro.card.turn.flow': '움직임 {m} · 흐름 {f}(바름 {ok})', 'baro.card.turn.flowNone': '흐름으로는 읽을 수 없음',
   'baro.card.turn.thin': '읽힌 롤 {n} / {of} — 현장 확인',
   'baro.card.turn.score': '점수 {s}({turn}°) · 둘째 {s2}({h2}) · {axes} · 롤 {n} / {of}', // (U-196 걸음 3)
