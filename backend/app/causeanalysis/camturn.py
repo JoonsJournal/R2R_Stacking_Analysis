@@ -210,8 +210,13 @@ def judge(rolls: list[dict], s: dict, cam: dict, bars_of, arr) -> dict:
             continue
         for k, run in enumerate(runs):
             st = run["state"]
+            dd = [per[i][1][c] for i in run["rolls"]]
+            med = lambda key: round(float(np.median([x[key] for x in dd if key in x])), 3) if any(key in x for x in dd) else None  # noqa: E731
+            seconds = [x.get("second") for x in dd if x.get("second")]
             seg = {**base, "state": st, "rolls": [roll(i) for i in run["rolls"]], "since": roll(run["rolls"][0]),
-                   "until": roll(runs[k + 1]["rolls"][0]) if k + 1 < len(runs) else None, "one_roll": len(per) == 1}
+                   "until": roll(runs[k + 1]["rolls"][0]) if k + 1 < len(runs) else None, "one_roll": len(per) == 1,
+                   "score": med("score"), "second": max(set(seconds), key=seconds.count) if seconds else None, "score2": med("score2"),  # (the card's value line)
+                   "both": all(all(x.get("axes", [False, False])) for x in dd), "of": len(per)}
             if st in TURN:
                 out["turn"].append({**seg, "turn": TURN[st]})
             elif st in MIRROR:

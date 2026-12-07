@@ -34,7 +34,7 @@ import { useWinData } from '../../lib/winData';
 import { fitOpts } from '../../lib/valueFit';
 import { gridLines } from '../../lib/gridLines';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
-import { fpGuides, type Guides } from '../../lib/fpGuides';
+import { fpGuides, turnedSource, type Guides } from '../../lib/fpGuides';
 import type { SelSpan } from '../../lib/link';
 import { useLinkPointer, useWinLink } from '../../lib/winLink';
 import { shownLayer } from '../../lib/layerName';
@@ -324,15 +324,15 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const charts = useMemo(() => (d ? d.series.filter((s) => !shown || s.axis === 'm' || shown.includes(keyOf(s))) : []), [d, shown]); // (the mode rows: all eight)
   // U-183 B (검토 S7-94a · W-3 · W-4): one camera shown → '다른 셋의 가운데 값' (dashed) · [뒤집어 보기] (one axis, faint) — shown only
   const [othersOn] = useWinOpt('roll', 'fprun.others', false);
-  const [flipAx] = useWinOpt<'off' | 'x' | 'y'>('roll', 'fprun.flip', 'off');
+  const [flipAx] = useWinOpt<'off' | 'r90' | 'r180' | 'r270' | 'x' | 'y'>('roll', 'fprun.flip', 'off'); // (U-196: 돌려 보기)
   const oneCam = useMemo(() => { const cs = [...new Set(charts.filter((c) => c.axis !== 'm').map((c) => c.cam))]; return cs.length === 1 ? cs[0] : null; }, [charts]);
   const guides = useMemo(() => {
     const out: Record<string, Guides> = {};
     if (!d || !oneCam || (!othersOn && flipAx === 'off')) return out;
-    for (const c of charts) if (c.axis !== 'm' && c.cam === oneCam) out[keyOf(c)] = fpGuides(c, d.series.filter((o) => o.axis === c.axis && o.cam !== c.cam && /^FP\d+$/.test(o.cam)), d.layer_of.bar, d.layer_of.odd);
+    for (const c of charts) if (c.axis !== 'm' && c.cam === oneCam) out[keyOf(c)] = fpGuides(c, d.series.filter((o) => o.axis === c.axis && o.cam !== c.cam && /^FP\d+$/.test(o.cam)), d.layer_of.bar, d.layer_of.odd, flipAx, d.series.find((o) => o.cam === c.cam && o.axis === (c.axis === 'x' ? 'y' : 'x')) ?? null); // (U-196: the turn needs the camera's other axis)
     return out;
   }, [d, charts, oneCam, othersOn, flipAx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const guideOf = (c: FpRunSeries) => (guides[keyOf(c)] ? { g: guides[keyOf(c)], med: othersOn, flip: flipAx === c.axis } : null);
+  const guideOf = (c: FpRunSeries) => (guides[keyOf(c)] ? { g: guides[keyOf(c)], med: othersOn, flip: flipAx !== 'off' && turnedSource(flipAx, c.axis) != null } : null);
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
   const two = twoCol && wide;
   const CW = two ? Math.floor((W + AXIS_L + AXIS_R) / 2) - AXIS_L - 4 : W; // a chart's canvas width
@@ -966,16 +966,16 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       {own && <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={V.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />}
       {(othersOn || flipAx !== 'off') && <div className="fprun-guide-head small" data-testid="fprun-guide-head" style={{ padding: '2px 8px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         {!oneCam ? <span className="muted">{w('baro.fprun.guide.oneCam', {}, '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)')}</span>
-          : charts.filter((c) => guides[keyOf(c)]).map((c) => { const r = guides[keyOf(c)].r, fl = flipAx === c.axis, f = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
+          : charts.filter((c) => guides[keyOf(c)]).map((c) => { const r = guides[keyOf(c)].r, r2 = guides[keyOf(c)].r2 ?? null, fl = flipAx !== 'off' && turnedSource(flipAx, c.axis) != null, f = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
             return <span key={keyOf(c)} data-testid="fprun-guide-rel" data-axis={c.axis} data-r={r == null ? '' : r.toFixed(3)}>{r == null ? w('baro.fprun.guide.none', { cam: c.cam, ax: c.axis.toUpperCase() }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 — (값 부족)`)
-              : fl ? w('baro.fprun.guide.relFlip', { cam: c.cam, ax: c.axis.toUpperCase(), r: f(r), r2: f(-r) }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 ${f(r)} → ${f(-r)}`)
+              : fl ? w('baro.fprun.guide.relFlip', { cam: c.cam, ax: c.axis.toUpperCase(), r: f(r), r2: r2 == null ? '—' : f(r2) }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 ${f(r)} → ${r2 == null ? '—' : f(r2)}`)
               : w('baro.fprun.guide.rel', { cam: c.cam, ax: c.axis.toUpperCase(), r: f(r) }, `${c.cam} ${c.axis.toUpperCase()}: 다른 셋과의 관계 ${f(r)}`)}</span>; })}
         {oneCam && flipAx !== 'off' && <b data-testid="fprun-guide-only">{w('baro.fprun.guide.only', {}, '보이기만 — 자료와 판정은 그대로')}</b>}
         {oneCam && ( /* (검토 S7-98 §1: the three lines' legend — this camera · the other three's median (dashed) · flipped (faint)) */
           <span className="muted" data-testid="fprun-guide-legend" style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
             <span><svg width={18} height={6} aria-hidden><line x1={0} x2={18} y1={3} y2={3} stroke="currentColor" strokeWidth={2} /></svg> {w('baro.fprun.guide.lg.this', {}, '이 카메라')}</span>
             {othersOn && <span><svg width={18} height={6} aria-hidden><line x1={0} x2={18} y1={3} y2={3} stroke="currentColor" strokeWidth={1.4} strokeDasharray="5 3" /></svg> {w('baro.fprun.guide.lg.med', {}, '다른 셋의 가운데')}</span>}
-            {flipAx !== 'off' && <span><svg width={18} height={6} aria-hidden><line x1={0} x2={18} y1={3} y2={3} stroke="currentColor" strokeWidth={1.8} strokeOpacity={0.38} /></svg> {w('baro.fprun.guide.lg.flip', {}, '뒤집어 봄(옅게)')}</span>}
+            {flipAx !== 'off' && <span><svg width={18} height={6} aria-hidden><line x1={0} x2={18} y1={3} y2={3} stroke="currentColor" strokeWidth={1.8} strokeOpacity={0.38} /></svg> {w('baro.fprun.guide.lg.flip', {}, '돌려 본 값(옅게)')}</span>}
           </span>)}
       </div>}
       <div style={{ position: 'relative' }}>

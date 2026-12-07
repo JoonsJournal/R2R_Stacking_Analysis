@@ -107,9 +107,9 @@ registerTerms({
   'baro.opt.fprun.two': '2열',
   'baro.card.flip.fp': '롤 {n}개 ▸ FP 연속 차트', 'baro.card.flip.fpSay': '롤 {n}개를 고르고 FP 연속 차트를 엶 · {cam} {ax} — 다른 셋의 가운데 값 · 뒤집어 보기 켬',
   // (U-183 B: one camera shown — the other three's median · the flipped line, shown only)
-  'baro.opt.fprun.others': '다른 셋의 가운데 값', 'baro.opt.fprun.flip': '뒤집어 보기', 'baro.opt.fprun.flip.off': '끔', 'baro.opt.fprun.flip.x': 'X 축', 'baro.opt.fprun.flip.y': 'Y 축',
-  'baro.fprun.guide.oneCam': '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)', 'baro.fprun.guide.none': '{cam} {ax}: 다른 셋과의 관계 — (값 부족)',
-  'baro.fprun.guide.rel': '{cam} {ax}: 다른 셋과의 관계 {r}', 'baro.fprun.guide.relFlip': '{cam} {ax}: 다른 셋과의 관계 {r} → {r2}', 'baro.fprun.guide.only': '보이기만 — 자료와 판정은 그대로', 'baro.fprun.guide.lg.this': '이 카메라', 'baro.fprun.guide.lg.med': '다른 셋의 가운데', 'baro.fprun.guide.lg.flip': '뒤집어 봄(옅게)',
+  'baro.opt.fprun.others': '다른 셋의 가운데 값', 'baro.opt.fprun.flip': '돌려 보기', 'baro.opt.fprun.flip.off': '끔', 'baro.opt.fprun.flip.r90': '90°', 'baro.opt.fprun.flip.r180': '180°', 'baro.opt.fprun.flip.r270': '270°', 'baro.opt.fprun.flip.x': 'X 만 뒤집기', 'baro.opt.fprun.flip.y': 'Y 만 뒤집기', // (U-196: turns · the mirrors last)
+  'baro.fprun.guide.oneCam': '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 돌려 보기)', 'baro.fprun.guide.none': '{cam} {ax}: 다른 셋과의 관계 — (값 부족)',
+  'baro.fprun.guide.rel': '{cam} {ax}: 다른 셋과의 관계 {r}', 'baro.fprun.guide.relFlip': '{cam} {ax}: 다른 셋과의 관계 {r} → {r2}', 'baro.fprun.guide.only': '보이기만 — 자료와 판정은 그대로', 'baro.fprun.guide.lg.this': '이 카메라', 'baro.fprun.guide.lg.med': '다른 셋의 가운데', 'baro.fprun.guide.lg.flip': '돌려 본 값(옅게)',
   'baro.opt.fprun.tool': '도구',
   'baro.opt.fprun.tool.select': '선택',
   'baro.opt.fprun.tool.pan': '이동',
@@ -1279,6 +1279,8 @@ registerTerms({
   'baro.card.period.mixed': '롤마다 섞임 — 위의 롤의 띠를 보세요',
   'baro.card.shake.title': '{eq} · {cam} 흔들림 큼', 'baro.card.shake.this': '{cam}(이 카메라)', 'baro.card.shake.others': '같은 설비의 다른 셋',
   'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)', 'baro.card.shake.rankUsual': '평소(롤들의 가운데)는 전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)',
+  'baro.card.turn.title': '{eq} · {cam} · {turn}° 돌아가 설치', 'baro.card.turn.glyph': '옅은 것 = 바른 설치 · 짙은 것 = 지금', 'baro.card.turn.when': '{since} 의 롤부터 · 롤 {n} 개', 'baro.card.turn.until': ' · {until} 의 롤부터 바름',
+  'baro.card.turn.score': '점수 {s}({turn}°) · 둘째 {s2}({h2}) · {axes} · 롤 {n} / {of}', // (U-196 걸음 3)
   'baro.card.shake.stale': '롤 {n} 개는 다시 셈 필요(옛 판의 롤 파일)', 'baro.card.shake.recalc': '계산', 'baro.card.shake.recalcOn': '셈하는 중 — 상태줄', // (U-194 · 검토 S7-135)
   'baro.card.shake.titleSome': '{eq} · {cam} 롤 {k} / {n} 에서 흔들림 큼', 'baro.card.shake.rolls': '롤마다(때의 차례) — 막대 = 이 카메라 · 붉은빛 = 판정이 본 롤 · 선 = 다른 셋의 가운데', 'baro.card.shake.rollsAria': '롤마다의 흔들림',
   // (U-183 A: the camera tab's roll band · the pooled value's warning · the split by time)

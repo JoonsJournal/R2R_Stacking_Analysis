@@ -8,7 +8,7 @@
 import { maValue, type RowData } from './visibleValues';
 
 export type GuideRow = RowData & { cam: string; axis: string; datum: { bar: number; odd: number | null; even: number | null }[] };
-export type Guides = { med: Record<'odd' | 'even', (number | null)[]>; flip: Record<'odd' | 'even', (number | null)[]>; r: number | null; n: number };
+export type Guides = { med: Record<'odd' | 'even', (number | null)[]>; flip: Record<'odd' | 'even', (number | null)[]>; r: number | null; n: number; r2?: number | null };
 
 const SIDES = ['odd', 'even'] as const;
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -30,19 +30,36 @@ export function corr(a: number[], b: number[]): number | null {
 }
 
 /** The guides of `me` against the other cameras' rows of the same axis (`others` — the mode rows and its own left out by the caller). */
-export function fpGuides(me: GuideRow, others: GuideRow[], bars: readonly number[], odd: readonly boolean[]): Guides {
+/** U-196: the value a turned camera's row shows once turned back — about each row's own datum (what the camera read ← what is
+ *  there: 90° reads (ry, −rx) → X row gets −Y · Y row gets X; 270° X row gets Y · Y row gets −X; 180° both negated; 'x' · 'y'
+ *  one axis negated). null: this row does not change under the turn. */
+export function turnedSource(turn: string, axis: string): { from: 'own' | 'partner'; sign: 1 | -1 } | null {
+  const x = axis === 'x';
+  if (turn === 'r180') return { from: 'own', sign: -1 };
+  if (turn === 'r90') return x ? { from: 'partner', sign: -1 } : { from: 'partner', sign: 1 };
+  if (turn === 'r270') return x ? { from: 'partner', sign: 1 } : { from: 'partner', sign: -1 };
+  if (turn === 'x' || turn === 'y') return turn === axis ? { from: 'own', sign: -1 } : null;
+  return null;
+}
+
+export function fpGuides(me: GuideRow, others: GuideRow[], bars: readonly number[], odd: readonly boolean[], turn = 'off', partner: GuideRow | null = null): Guides {
   const n = bars.length;
   const out: Guides = { med: { odd: Array(n).fill(null), even: Array(n).fill(null) }, flip: { odd: Array(n).fill(null), even: Array(n).fill(null) }, r: null, n: 0 };
-  const a: number[] = [], b: number[] = [];
+  const a: number[] = [], b: number[] = [], ta: number[] = [], tb: number[] = [];
   for (const side of SIDES) for (let k = 0; k < n; k++) {
     const bar = bars[k], v = maValue(me, k, side, odd), d0 = datumAt(me, bar, side);
-    if (v != null) out.flip[side][k] = 2 * d0 - v;
+    const how = turn === 'off' ? null : turnedSource(turn, me.axis);
+    const src = how?.from === 'partner' ? (partner ? maValue(partner, k, side, odd) : null) : v;
+    const sd = how?.from === 'partner' ? (partner ? datumAt(partner, bar, side) : 0) : d0;
+    const tv = how && src != null ? d0 + how.sign * (src - sd) : null;
+    if (tv != null) out.flip[side][k] = tv;
     const ds = others.map((o) => { const x = maValue(o, k, side, odd); return x == null ? null : x - datumAt(o, bar, side); }).filter((x): x is number => x != null);
     if (!ds.length) continue;
     const m = median(ds);
     out.med[side][k] = d0 + m;
     if (v != null) { a.push(v - d0); b.push(m); }
+    if (tv != null) { ta.push(tv - d0); tb.push(m); }
   }
-  out.r = corr(a, b); out.n = a.length;
+  out.r = corr(a, b); out.n = a.length; out.r2 = corr(ta, tb); // (U-196: the relation after the turn — read, not the sign changed)
   return out;
 }

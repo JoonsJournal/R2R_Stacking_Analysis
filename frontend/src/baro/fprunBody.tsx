@@ -67,7 +67,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   // (U-183 B · 검토 S7-94a W-5: from the cause camera card — that camera's rows · the other three's median · that axis flipped; taken once)
   const fpc = useSyncExternalStore(subscribeCarry, () => fpCarryNow());
   useEffect(() => { if (!fpc) return; const c = takeFpCarry(fpc.id); if (!c) return;
-    setO.current('shown', [`${c.cam}x`, `${c.cam}y`]); setO.current('others', true); setO.current('flip', c.axis); }, [fpc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    setO.current('shown', [`${c.cam}x`, `${c.cam}y`]); setO.current('others', true); setO.current('flip', c.turn ? `r${c.turn}` : c.axis); }, [fpc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const viewR = useRef(view); viewR.current = view;
   // values the chart keeps that are not options: the hand-made value axes (now only — ARCH_요약 4장 #26) · 겹쳐 보기
   // (its own analysis window — UI_05 1.5). Kept with this body while it lives.

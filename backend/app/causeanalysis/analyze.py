@@ -667,7 +667,8 @@ def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
                "facts": {"cam_flip": True, "turn": [{k: t[k] for k in ("camera", "turn", "since", "until")} for t in jt["turn"]]},
                "tests": {"relation": sorted({f"{names[t['c']]} {ax}" for t in jt["turn"] for ax in "XY"}),
                          "rolls": [{"roll": x["roll"], "flipped": sorted(set(hit.get(x["roll"], [])))} for x in jt["per_roll"]],
-                         "turn": jt["turn"], "mirror": jt["mirror"], "onlyAxis": jt["only_axis"], "wobble": jt["wobble"], "ref": jt["ref"]},
+                         "turn": jt["turn"], "mirror": jt["mirror"], "onlyAxis": jt["only_axis"], "wobble": jt["wobble"], "ref": jt["ref"],
+                         "states": jt["per_roll"]},  # (U-196 걸음 3: the card's band — each roll's state of every camera)
                "relation": np.round(rel, 2).tolist() if rel is not None else None}
         if CAM_GRID:
             out["pairs"] = _pair_corr(rolls)

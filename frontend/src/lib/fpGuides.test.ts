@@ -19,10 +19,20 @@ describe('fpGuides (U-183 B)', () => {
     expect(g.med.even[1]).toBe(101);
   });
   it('a camera against the other three: r −1 · its flip lies on their median', () => {
-    const g = fpGuides(row('FP3', 100, -1), [row('FP1', 0), row('FP2', 5), row('FP4', -5)], bars, odd);
+    const g = fpGuides(row('FP3', 100, -1), [row('FP1', 0), row('FP2', 5), row('FP4', -5)], bars, odd, 'x');
     expect(g.r).toBeCloseTo(-1, 6);
+    expect(g.r2).toBeCloseTo(1, 6); // (U-196: the relation after the turn — read)
     expect(g.n).toBe(6);
     for (let k = 0; k < 6; k++) { const s = odd[k] ? 'odd' : 'even'; expect(g.flip[s][k]).toBeCloseTo(g.med[s][k]!, 9); }
+  });
+  it('U-196: 180° — this row negated about its datum; 90° — the X row shows −Y and the Y row X (the camera\'s other axis)', () => {
+    const others = [row('FP1', 0), row('FP2', 5), row('FP4', -5)];
+    const g = fpGuides(row('FP3', 100, -1), others, bars, odd, 'r180');
+    expect(g.r2).toBeCloseTo(1, 6);
+    const yRow = { ...row('FP3', 40, -1), axis: 'y' }; // (90°: the camera read (ry, −rx) — its Y row is the true −X: the X row takes −Y)
+    const t = fpGuides(row('FP3', 100, 0), others, bars, odd, 'r90', yRow);
+    for (let k = 0; k < 6; k++) { const s = odd[k] ? 'odd' : 'even'; expect(t.flip[s][k]).toBeCloseTo(t.med[s][k]!, 9); }
+    expect(fpGuides(row('FP3', 100, -1), others, bars, odd).flip.odd.every((x) => x == null)).toBe(true); // (off: no turned line)
   });
   it('no other value: no median there · corr needs three pairs', () => {
     const lone = row('FP1', 0); lone.ma = lone.ma!.map((x, i) => (i === 2 ? null : x));

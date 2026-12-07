@@ -15,6 +15,7 @@ import { copyText, reportMarkdown, reportText } from './cause/report';
 import { SankeyTab } from './cause/SankeyTab';
 import { CamBand, mixedSign } from './cause/camBand';
 import { CamFlipCard, CamGrid, CamShakeCard } from './cause/camCards';
+import { CamTurnCard, TurnLinesList, type TurnLines } from './cause/camTurn';
 import { SettleCard } from './cause/settleCard';
 import { RadiusCard } from './cause/radiusCard';
 import { SwayCard } from './cause/swayCard';
@@ -186,7 +187,7 @@ export default function CauseView() {
                 <div className="tabs" role="tablist" style={{ marginTop: 10, ...(inWindow ? { flexWrap: 'wrap' as const, rowGap: 4 } : {}) }} data-testid="cause-tabs">{/* (a narrow window: the tabs wrap — their words were squeezed into a column) */}
                   {(inWindow ? [['evidence', '증거의 표'] as const, ['fishbone', '어골도'] as const, ['sankey', 'Sankey'] as const, ...TABS] : TABS).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)} style={inWindow ? { whiteSpace: 'nowrap', flex: 'none' } : undefined}>{l}{tabMark(d, k)}</button>)}
                 </div>
-                <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : tab === 'sankey' ? <SankeyTab f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} picked={stair?.id ?? null} onPick={setStair} onTab={setTab} eq={eq} model={d.rolls[0]?.model ?? ''} rolls={useRolls} exclude={exclude} fams={d.families.map((x) => x.key)} onFam={(k) => { setFamKey(k); setStair(null); }} contrib={d.contrib} /> : <TabBody tab={tab} d={d} onRolls={inWindow ? setRollList : undefined} onFp={inWindow && host?.toRolls ? (rs, c, a) => host.toRolls!(rs, host.w?.('baro.card.flip.fpSay', { n: rs.length, cam: c, ax: a.toUpperCase() }) ?? `롤 ${rs.length}개를 고르고 FP 연속 차트를 엶 · ${c} ${a.toUpperCase()}`, { cam: c, axis: a }) : undefined} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
+                <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}>{tab === 'evidence' ? <EvidenceTable d={d} f={fam} onTab={setTab} picked={stair?.id ?? null} /> : tab === 'fishbone' ? <FishBone f={fam} picked={stair?.id ?? null} onPick={setStair} /> : tab === 'sankey' ? <SankeyTab f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} picked={stair?.id ?? null} onPick={setStair} onTab={setTab} eq={eq} model={d.rolls[0]?.model ?? ''} rolls={useRolls} exclude={exclude} fams={d.families.map((x) => x.key)} onFam={(k) => { setFamKey(k); setStair(null); }} contrib={d.contrib} /> : <TabBody tab={tab} d={d} onRolls={inWindow ? setRollList : undefined} onFp={inWindow && host?.toRolls ? (rs, c, a, turn?: number) => host.toRolls!(rs, host.w?.('baro.card.flip.fpSay', { n: rs.length, cam: c, ax: turn ? `${turn}°` : a.toUpperCase() }) ?? `롤 ${rs.length}개를 고르고 FP 연속 차트를 엶 · ${c} ${turn ? `${turn}°` : a.toUpperCase()}`, { cam: c, axis: a, turn }) : undefined} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />}</section>
               </>);
               if (!inWindow) return <>{cands}{stairs}{tabs}</>; // (the old frame: as it was)
               // (검토 S7-47 §1: in a window the tabs come right under the verdict — a picture tab (증거의 표 · 어골도) folds the
@@ -444,7 +445,7 @@ function ShakeCardFor({ eq, cam, loud, of }: { eq: string; cam: number; loud?: s
   return Number.isFinite(cam) ? <CamShakeCard eq={eq} cam={cam} sig={sig ?? null} loud={loud} of={of} /> : null;
 }
 
-function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void; onRolls?: (r: string[]) => void; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y') => void }) {
+function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void; onRolls?: (r: string[]) => void; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y', turn?: number) => void }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
   const toLead = useWinHost()?.toLead; // (걸음 0 S7 자리 잡기 §4 나)
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
@@ -496,7 +497,8 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
         {v ?? '—'}{low && !ok ? ' (읽을 수 없음)' : ''}</td>;
     };
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
-      {cam && fl && <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />}
+      {cam && fl && (fl.tests.turn ? <CamTurnCard eq={d.equip_id} f={fl} onFp={onFp} /> : <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />)}{/* (U-196: a turned installation · the switch off: the per-axis card) */}
+      {cam && <TurnLinesList lines={(cam as unknown as { turns?: TurnLines }).turns} />}
       {cam && fl && <CamGrid pairs={(fl as unknown as { pairs?: (number | null)[][][] }).pairs} channels={cam.channels} flipped={(fl.tests.relation as string[] | undefined) ?? []} />}{/* (W-1: the correlation grid under the card) */}{/* (U-183 D: the field card first — the tables below as they were) */}
       {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} loud={(nz.tests.rolls as string[] | undefined) ?? []} of={Number(nz.tests.of_rolls ?? 0)} />}{/* (검토 S7-96 §2-2: the rolls the judgement saw loud) */}
       {cam && bands.length > 1 && <CamBand bands={bands} channels={cam.channels} onRolls={onRolls} />}

@@ -35,7 +35,7 @@ export function carryCell(root: string, eq: string, model: string | null, ph: st
 
 /** U-183 B (검토 S7-94a · W-5): the cause camera card → the FP continuous chart: that camera · axis (the rolls go by the pick) —
  *  the fprun window opened takes it once within TTL and shows that camera's rows with the other three's median and that axis flipped. */
-export type FpCarry = { id: number; root: string; cam: string; axis: 'x' | 'y'; at: number };
+export type FpCarry = { id: number; root: string; cam: string; axis: 'x' | 'y'; turn?: number; at: number }; // (turn: U-196 — 90 · 180 · 270)
 let fp: FpCarry | null = null;
 export function setFpCarry(c: Omit<FpCarry, 'id' | 'at'>, now = Date.now()): FpCarry { fp = { ...c, id: ++n, at: now }; tell(); return fp; }
 export const fpCarryNow = (now = Date.now()): FpCarry | null => (fp && now - fp.at < TTL ? fp : null);
