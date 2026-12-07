@@ -32,7 +32,7 @@ def _sheet(rng, n, t=3.0, turn=1e-4, stretch=1e-4, sx=0.0, ty_scale=1.0, togethe
     return M + rng.normal(0, 0.2, M.shape)
 
 
-def _roll(name, rng, turned=None, n=40, **kw):
+def _roll(name, rng, turned=None, n=40, flow_turned="same", **kw):
     """A roll file's bars whose growth E and start steps ΔD carry the moves — camera `turned` = (c, hypothesis)."""
     M1, M2 = _sheet(rng, n, **kw), _sheet(rng, n - 1, **kw)
     if turned:
@@ -42,7 +42,15 @@ def _roll(name, rng, turned=None, n=40, **kw):
             M[:, c, 0], M[:, c, 1] = x, y
     D = np.vstack([np.zeros((1, 4, 2)), np.cumsum(M2, axis=0)])
     flat = lambda M: np.concatenate([M[..., 0], M[..., 1]], axis=-1)  # noqa: E731  (X four · Y four)
-    bars = [{"f": {"E": flat(M1)[i].tolist(), "D": flat(D)[i].tolist(), "sigma": [0.2] * 8}} for i in range(n)]
+    # (the slow flow — the trace: a drift of the sheet inside each bar, 40 bins; turned with the camera unless told otherwise)
+    T = np.cumsum(_sheet(rng, n * 40, t=0.5, turn=2e-5, stretch=2e-5), axis=0)
+    fh = turned[1] if turned and flow_turned == "same" else flow_turned if turned and flow_turned not in ("same", None) else None
+    if turned and fh:
+        x, y = TF[fh](T[:, turned[0], 0].copy(), T[:, turned[0], 1].copy())
+        T[:, turned[0], 0], T[:, turned[0], 1] = x, y
+    Tf = flat(T)
+    bars = [{"f": {"E": flat(M1)[i].tolist(), "D": flat(D)[i].tolist(), "sigma": [0.2] * 8,
+                   "trace": [Tf[i * 40:(i + 1) * 40, s].tolist() for s in range(8)]}} for i in range(n)]
     return {"roll": name, "feat": {"bars": bars, "channels": ["FP1", "FP2", "FP3", "FP4"], "xi": XI, "eta": ETA, "a": A, "b": B}}
 
 
@@ -127,3 +135,12 @@ def test_two_cameras_turned_no_fit_stands_both_unsure_the_right_two_plain():
     st = [r["cams"] for r in out["per_roll"]]
     assert all(x["FP1"] == "unsure" and x["FP3"] == "unsure" for x in st), st
     assert all(x["FP2"] in ("ok", "unsure") and x["FP4"] in ("ok", "unsure") for x in st) and not out["turn"] and not out["mirror"]
+
+
+def test_the_moves_turned_but_the_flow_right_is_unsure():
+    # (검토 S7-140 §2: a turn must show in the slow flow too — the moves alone say 180°, the flow says right → unsure, no family)
+    rng = np.random.default_rng(11)
+    out = _judge([_roll(f"R{i}", rng, (1, "r180"), flow_turned="ok") for i in range(3)])
+    assert not out["turn"], out["turn"]
+    st = [d["cams"]["FP2"] for d in out["detail"]]
+    assert all(x["state"] == "unsure" and x.get("why") == "flow_ok" and x.get("moves") == "r180" for x in st), st

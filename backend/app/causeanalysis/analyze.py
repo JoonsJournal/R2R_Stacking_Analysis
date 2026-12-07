@@ -676,6 +676,9 @@ def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             warnings.simplefilter("ignore", RuntimeWarning)
             out["arrows"] = [{**a, "camera": names[c]} for c, a in enumerate(_arrows(rolls))]
         out["say"] = [_turn_say(t, names) for t in jt["turn"]]
+        thin = min(jt["turn"], key=lambda t: len(t["rolls"]))
+        if len(thin["rolls"]) < 3:  # (검토 S7-140 §2: under three rolls read — said before the verdict, the probability kept beside it)
+            out["check_first"] = f"확인 필요 — 읽힌 롤 {len(thin['rolls'])} / {thin.get('of', len(thin['rolls']))}"
         if any(t["one_roll"] for t in jt["turn"]):
             out["needs"] = ["D1"]
             out["note"] = "롤 1개에서만 본 것 — 같은 설비의 롤을 더 넣으면 카메라의 설치인지 확인할 수 있음"

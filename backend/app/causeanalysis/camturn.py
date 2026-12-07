@@ -51,14 +51,35 @@ def moves(bars: list[dict], arr) -> np.ndarray | None:
     return M[keep] if keep.sum() >= 5 else None
 
 
-def reference(M: np.ndarray, P: np.ndarray | None, bad: set | None = None) -> np.ndarray:
+def flow(bars: list[dict]) -> np.ndarray | None:
+    """검토 S7-140 §2: the slow flow — each bar's trace (40 bins · the FP chart's line) joined, each signal less its roll mean
+    → [k × 4 × 2]. None when the files have no trace."""
+    rows = []
+    for b in bars:
+        t = (b.get("f") or {}).get("trace")
+        if t is None or len(t) < 8:
+            continue
+        a = np.array([[np.nan if v is None else v for v in s] for s in t[:8]], float)  # [8 × bins]
+        rows.append(a.T)
+    if not rows:
+        return None
+    F = np.concatenate(rows, axis=0)
+    F = F - np.nanmean(F, axis=0)
+    F = np.stack([F[:, :4], F[:, 4:8]], axis=2)
+    keep = np.isfinite(F).all(axis=(1, 2))
+    return F[keep] if keep.sum() >= 10 else None
+
+
+def reference(M: np.ndarray, P: np.ndarray | None, bad: set | None = None, min_rms: float = 0.0) -> np.ndarray:
     """r [n × 4 × 2]: the sheet fitted on the other three, read at each camera's place — else the others' median."""
     if P is not None:
         R = decompose.leave_one_out(M, 1.0, 1.0, P)["pred"]
         # (one turned camera is among 'the other three' of every other camera and bends their fit: the camera that fits worst,
         #  when it clearly does not fit, is replaced by what the other three say before the others are fitted — its own
         #  reference stays the one from the three)
-        ok = [scores(M[:, c], R[:, c])["ok"] for c in range(4)]
+        # (밤 12/8: only cameras whose moves can be read — in the noise 'ok' is low for all and the rule fired on most rolls)
+        rd = [float(np.sqrt((R[:, c] ** 2).mean(axis=0)).max()) >= min_rms for c in range(4)]
+        ok = [scores(M[:, c], R[:, c])["ok"] if rd[c] else np.nan for c in range(4)]
         s = int(np.nanargmin(ok)) if np.isfinite(ok).any() else -1
         if s >= 0 and ok[s] < 0.5:
             M2 = M.copy()
@@ -66,8 +87,13 @@ def reference(M: np.ndarray, P: np.ndarray | None, bad: set | None = None) -> np
             R2 = decompose.leave_one_out(M2, 1.0, 1.0, P)["pred"]
             R2[:, s] = R[:, s]
             # (검토 S7-139: a second camera that still does not fit — two are off, no fit stands: both 'unsure', the right two plain)
-            ok2 = [scores(M[:, c], R2[:, c])["ok"] if c != s else 1.0 for c in range(4)]
-            more = [c for c in range(4) if c != s and np.isfinite(ok2[c]) and ok2[c] < 0.5]
+            def off(c: int) -> bool:  # (clearly another installation — not merely a camera the sheet's fit explains poorly)
+                if c == s or not rd[c]:
+                    return False
+                sc = scores(M[:, c], R2[:, c])
+                alt = max((v for h, v in sc.items() if h != "ok" and np.isfinite(v)), default=float("nan"))
+                return bool(np.isfinite(alt) and alt >= 0.5 and alt >= (sc["ok"] if np.isfinite(sc["ok"]) else -1) + 0.2)
+            more = [c for c in range(4) if off(c)]
             if more and bad is not None:
                 bad.update({s, *more})
             return R2
@@ -153,6 +179,27 @@ def roll_state(M: np.ndarray, R: np.ndarray, jit: np.ndarray, c: int, s: dict, c
     return {**out, "state": h1 if all(ok_ax) else f"axis:{h1}"}
 
 
+def with_flow(st: dict, F: np.ndarray | None, RF: np.ndarray | None, c: int, s: dict) -> dict:
+    """검토 S7-140 §2 'the flow says the same': a turn or mirror read from the moves stands only if the slow flow's best is the
+    same with ≥ 0.5 · the flow clearly 'ok' (≥ 0.5) → unsure ('the moves and the flow differ') · the flow unreadable → kept,
+    said, and its stretch needs 3 rolls."""
+    h = st.get("state", "")
+    if F is None or RF is None:
+        return {**st, "flow_unread": True} if h in TURN or h in MIRROR else st
+    rms = np.sqrt((RF[:, c] ** 2).mean(axis=0))
+    readable = bool((rms >= 0.5 * s["min_effect_um"]).any())
+    fs = scores(F[:, c], RF[:, c])
+    fbest = max((v, k) for k, v in fs.items() if np.isfinite(v))[1] if any(np.isfinite(list(fs.values()))) else None
+    out = {**st, "flow": {"best": fbest, "score": round(fs.get(fbest, float("nan")), 3) if fbest else None, "ok": round(fs["ok"], 3) if np.isfinite(fs["ok"]) else None}}
+    if h not in TURN and h not in MIRROR:
+        return out
+    if not readable:
+        return {**out, "flow_unread": True}
+    if fbest == h and fs[h] >= 0.5:
+        return out
+    return {**out, "state": "unsure", "why": "flow_ok" if fs["ok"] >= 0.5 else "flow_other", "moves": h}
+
+
 READ = set(HYP) | {f"axis:{g}" for g in ("x_opp", "y_opp", "g90", "g270")}  # (states that make or break a stretch)
 
 
@@ -181,6 +228,14 @@ def stretches(states: list[str]) -> tuple[list[dict], list[int]]:
     return [{"state": states[r[0]], "rolls": r} for r in runs], stray
 
 
+def med_flow(dd: list[dict]) -> dict | None:
+    v = [x["flow"] for x in dd if x.get("flow") and x["flow"].get("score") is not None]
+    if not v:
+        return None
+    return {"best": max({x["best"] for x in v}, key=[x["best"] for x in v].count), "score": round(float(np.median([x["score"] for x in v])), 3),
+            "ok": round(float(np.median([x["ok"] for x in v if x["ok"] is not None])), 3) if any(x["ok"] is not None for x in v) else None}
+
+
 def judge(rolls: list[dict], s: dict, cam: dict, bars_of, arr) -> dict:
     """The equipment's rolls (time order) → per camera: its stretches and what they say —
     {turn [{camera, c, turn, since, until, rolls, one_roll}], mirror [...], only_axis [...], wobble [...], unsure [...],
@@ -197,9 +252,12 @@ def judge(rolls: list[dict], s: dict, cam: dict, bars_of, arr) -> dict:
         if P is None:
             ref_kind = "median"
         bad: set = set()
-        R = reference(M, P, bad)
+        R = reference(M, P, bad, 0.5 * s["min_effect_um"])
         jit = np.nanmedian(arr(bars, "sigma"), axis=0) if bars else None
-        per.append((str(r["roll"]), [{"state": "unsure", "two": True} if c in bad else roll_state(M, R, jit, c, s, cam) for c in range(4)]))
+        F = flow(bars)
+        RF = reference(F, P, set(), 0.5 * s["min_effect_um"]) if F is not None else None
+        sts = [{"state": "unsure", "two": True} if c in bad else roll_state(M, R, jit, c, s, cam) for c in range(4)]
+        per.append((str(r["roll"]), [with_flow(st, F, RF, c, s) for c, st in enumerate(sts)]))
     out: dict = {"turn": [], "mirror": [], "only_axis": [], "wobble": [], "names": names, "ref": ref_kind,
                  "per_roll": [{"roll": roll, "cams": {names[c]: st[c]["state"] for c in range(4)}} for roll, st in per],
                  "detail": [{"roll": roll, "cams": {names[c]: st[c] for c in range(4)}} for roll, st in per]}
@@ -216,13 +274,16 @@ def judge(rolls: list[dict], s: dict, cam: dict, bars_of, arr) -> dict:
             continue
         for k, run in enumerate(runs):
             st = run["state"]
+            if (st in TURN or st in MIRROR) and len(run["rolls"]) < 3 and any(per[i][1][c].get("flow_unread") for i in run["rolls"]) and len(per) > 1:
+                continue  # (§2-4: the flow unreadable — a stretch needs 3 rolls)
             dd = [per[i][1][c] for i in run["rolls"]]
             med = lambda key: round(float(np.median([x[key] for x in dd if key in x])), 3) if any(key in x for x in dd) else None  # noqa: E731
             seconds = [x.get("second") for x in dd if x.get("second")]
             seg = {**base, "state": st, "rolls": [roll(i) for i in run["rolls"]], "since": roll(run["rolls"][0]),
                    "until": roll(runs[k + 1]["rolls"][0]) if k + 1 < len(runs) else None, "one_roll": len(per) == 1,
                    "score": med("score"), "second": max(set(seconds), key=seconds.count) if seconds else None, "score2": med("score2"),  # (the card's value line)
-                   "both": all(all(x.get("axes", [False, False])) for x in dd), "of": len(per)}
+                   "both": all(all(x.get("axes", [False, False])) for x in dd), "of": len(per),
+                   "flow": med_flow(dd), "flow_unread": any(x.get("flow_unread") for x in dd)}
             if st in TURN:
                 out["turn"].append({**seg, "turn": TURN[st]})
             elif st in MIRROR:
