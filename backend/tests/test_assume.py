@@ -70,7 +70,7 @@ def test_the_key_and_unknown_assumptions():
     assert sc.key({}, "e1", "s1", {**E1, "rolls": ["R2", "R1"]}) == sc.key({}, "e1", "s1", {**E1, "rolls": ["R1", "R2"]})
     assert sc.key({}, "e1", "s1", E1, {"cam": 0}) != sc.key({}, "e1", "s1", E1, {"cam": 1})
     with pytest.raises(ValueError):
-        sc.canonical({"steps": [{"kind": "P1", "target": 3}]})  # (P1 — step 2 second half)
+        sc.canonical({"steps": [{"kind": "P1", "target": 3}]})  # (P1 — next)
 
 
 def test_the_results_file_and_another_stamp(tmp_path):
@@ -130,3 +130,23 @@ def test_the_run_is_a_compjob_queued_cancelled_and_given_the_data_set(monkeypatc
     assert _wait(lambda: j1.status == "cancelled") and _wait(lambda: j2.status == "done")
     assert seen[0] == "ds-1" and written == [("kb", 3)]  # (the cancelled one wrote nothing)
     assert j2.result == {"key": "kb", "n": 3, "left": 0} and j2.snapshot()["status"] == "done"
+
+
+def test_p2_scales_the_chosen_factors():
+    """만약 보기 §2-4: keep 1 → nothing changes · keep 0 → the chosen factors' parts gone · an unknown factor refused."""
+    from barshape import cause, whatif
+    from app.assume import transforms as T
+    x = _bar(seed=9)
+    n = len(x["z"])
+    x["d"] = np.array(x["actual"], copy=True)
+    x["params"] = {k: np.zeros(n) for k in ("tx", "ty", "rot", "shear", "dx", "dy")}
+    x["params"]["tx"] = np.linspace(0, 3, n)
+    x["xi"] = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]], float)
+    f = [cause.SHAPE_FACTORS[0]]
+    same = T.p2_apply(x, x["actual"], f, 1.0)
+    assert np.allclose(same, x["actual"])
+    comp = whatif.components(x["z"], x["odd"], x["d"], x["params"], x["xi"])
+    gone = T.p2_apply(x, x["actual"], f, 0.0)
+    assert np.allclose(gone, x["actual"] - np.nan_to_num(comp[f[0]]))
+    with pytest.raises(ValueError):
+        T.p2_apply(x, x["actual"], ["nope"], 0.0)

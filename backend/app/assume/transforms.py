@@ -8,16 +8,18 @@
   M4  the Datum again (§2-2): the mean of layers 21 ~ 40 per parity taken off the layers after 20 (layers 1 ~ 20 judged as they are)
       — whatif.rebase's 'mid' in the same frame (the actual values) · bars under 40 layers: left out. (The trend intercept: scenario —
       barshape's public whatif.rebase gives its last grade · margin; no layer line — 검토 S7-127.)
-  (P1 meander · P2 factors by how much: step 2's second half.)
+  P2  factors by how much (§2-4): actual′ = actual − (1 − keep) × Σ the chosen factors' parts (barshape's public
+      whatif.components on the bar's d — the 0 / 100 % of the what-if analysis made continuous) · the Datum is not taken again.
+  (P1 meander: step 2's second half, next.)
 """
 from __future__ import annotations
 
 import numpy as np
-from barshape import decompose
+from barshape import cause as _cause, decompose, whatif
 
 from ..rolltrend.features import _jitter
 
-KINDS = ("none", "M2", "M4")
+KINDS = ("none", "M2", "M4", "P2")
 ORDER = {"M2": 0, "M4": 1, "P1": 2, "P2": 3}  # (§2-5: measurement first, then process)
 SLOW_W = 9
 MID = (21, 40)
@@ -96,6 +98,20 @@ def m4_apply(x: dict, actual: np.ndarray) -> np.ndarray:
     return out
 
 
+def p2_apply(x: dict, actual: np.ndarray, factors: list[str], keep: float, cache: dict | None = None) -> np.ndarray:
+    """P2 — the chosen factors' parts scaled to `keep` (0 … 1)."""
+    bad = [f for f in factors if f not in _cause.SHAPE_FACTORS]
+    if bad or not factors:
+        raise ValueError(f"P2 의 요인: {bad or '없음'}")
+    if x.get("params") is None or x.get("xi") is None:
+        raise LeftOut("no_params")
+    comp = (cache or {}).get("p2") or whatif.components(x["z"], x["odd"], x["d"], x["params"], x["xi"])
+    if cache is not None:
+        cache["p2"] = comp
+    part = np.nansum([np.nan_to_num(comp[f]) for f in factors], axis=0)
+    return np.array(actual, dtype=float, copy=True) - (1.0 - float(np.clip(keep, 0.0, 1.0))) * part
+
+
 def apply(x: dict, scenario: dict, cache: dict | None = None) -> np.ndarray:
     """The changed `actual` (a new array — x is never changed) · steps in the fixed order M2 → M4 → P1 → P2. `cache`: M2's parts."""
     actual = np.array(x["actual"], dtype=float, copy=True)
@@ -112,6 +128,8 @@ def apply(x: dict, scenario: dict, cache: dict | None = None) -> np.ndarray:
             if a.get("base", "mid") != "mid":
                 raise ValueError("M4 trend 은 scenario 에서(whatif.rebase)")
             actual = m4_apply(x, actual)
+        elif k == "P2":
+            actual = p2_apply(x, actual, list(a.get("factors") or []), float(a.get("keep", 1.0)), cache)
         else:
             raise ValueError(f"가정 '{k}' 는 아직 없음(만약 보기 걸음 2 뒤 절반)")
     return actual
