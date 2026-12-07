@@ -1,3 +1,7 @@
+**12/08 03:02 — 밤 고침 게이트 초록 → rc6 = `d4fc55db` · 06:10 검토까지 멈춤**
+- 게이트 줄(로그 그대로): `Tests  835 passed | 7 skipped (842)` · `1224 passed, 9 skipped, 2 xfailed` · `884 passed (33.3m)` — 흔들림 0.
+- 다시 시작: 'NOW.md 를 읽고 이어 간다.' — 남은 것은 위 20:00 · 02:00 줄(x16 사본 · 90° 금 · rc8_span · barindex · scenario_walk · barprof_rail exit · 7-나 상세 표 · 만약 보기 창).
+
 **12/08 02:15 — 밤 시험 12/7(rc6 `36f7ef13` · night_1207) · 고침 혼자 게이트 도는 중(wip/night1207 `d4fc55db`)**
 - 줄(파일 그대로): `checks 02:00 · exit0 166 · not0 14 · skipped 21 · free 7795M · swap 5580.94M` · ``
 - 진 것 14 → 까닭과 한 것:
