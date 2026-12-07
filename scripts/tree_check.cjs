@@ -68,9 +68,9 @@ const BASE = process.argv[2];
     check('E-43: Shift runs from the anchor (the row pressed last) — rolls 2 ~ 4', m1.length === 3, m1);
     await row(a, 4, 0).click(); await a.waitForTimeout(200); // anchor roll 1, only it chosen
     await row(a, 3, 0).click({ modifiers: ['Meta'] }); await a.waitForTimeout(200); // a model row added (another level)
-    await row(a, 4, 3).click(); await a.waitForTimeout(200); // anchor = roll 4 (inside the chosen model: only the current one moves — E-41)
+    await row(a, 4, 3).click(); await a.waitForTimeout(200); // anchor = roll 4 (U-195: the explorer's plain click is always that one — inside the chosen model too)
     const inside = await members(a);
-    check('E-41: a click inside what is chosen moves only the current one', inside.length === 2, inside);
+    check('E-41 (U-195): a click inside what is chosen chooses that row alone', inside.length === 1 && inside[0].split('|').length === 3, inside);
 
     // the keyboard (UI_02 2.3 · UI_07 E-45 ~ E-50): ↑ ↓ move and choose · Shift widens · Space toggles · Esc never empties
     await a.locator('[role=tree]').focus();
@@ -78,7 +78,7 @@ const BASE = process.argv[2];
     const up = await members(a);
     const focused = await a.evaluate(() => { const r = document.querySelector('.core-row.focus'); return r && { key: r.getAttribute('data-key'), cur: r.classList.contains('cur') }; });
     // (the one click rule: the roll is inside the chosen model, so only the current one moves — #28 — as with the mouse)
-    check('E-45: ↑ moves the focus and chooses that row by the one click rule (here: it becomes the current one)', focused?.cur && up.length === 2, { up, focused });
+    check('E-45 (U-195): ↑ moves the focus and chooses that row alone (the keys as the click)', focused?.cur && up.length === 1, { up, focused });
     await a.keyboard.press('Shift+ArrowDown'); await a.waitForTimeout(200);
     const widened = await members(a);
     check('E-45: Shift + ↓ widens from the anchor (a range of rolls replaces)', widened.length === 2 && widened.every((m) => m.split('|').length === 3), widened);

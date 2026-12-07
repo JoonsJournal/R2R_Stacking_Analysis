@@ -30,13 +30,13 @@ export function ctxChips(c: Record<string, CtxSlot>, eq: string | null): Chip[] 
   if (e?.state === 'ready') {
     const d = e.data as { verdict?: string; other_model?: string; at?: string };
     const other = d.other_model ? t('baro.ctx.otherModel', { m: d.other_model }) : '';
-    out.push({ id: 'ctx.eq', text: t('baro.ctx.eq', { eq: eq ?? '', v: d.verdict ?? '' }) + other, short: eq ?? '', tip: `${d.verdict ?? ''}${other} · ${d.at ?? ''}`, tone: d.other_model ? 'faint' : 'ok' });
+    out.push({ id: 'ctx.eq', text: t('baro.ctx.eq', { eq: eq ?? '', v: d.verdict ?? '' }) + other, short: eq ?? '', tip: t('baro.ctx.eqTip', { v: d.verdict ?? '', other, at: d.at ?? '' }), tone: d.other_model ? 'faint' : 'ok' });
   } else if (e?.state === 'missing') out.push({ id: 'ctx.eq', text: t('baro.ctx.eqNone', { eq: eq ?? '' }), short: eq ?? '', tip: t('baro.ctx.eqNoneTip'), tone: 'muted' });
   const r = c.roll;
   if ((r?.state === 'ready' || r?.state === 'none') && (r.data as { marked?: unknown } | undefined)?.marked) { // (none without data: the window has no roll — no chip)
     const m = ((r.data as { marked?: Record<string, string[]> } | undefined)?.marked) ?? {};
     const keys = [...new Set(Object.values(m).flat())];
-    if (keys.length) out.push({ id: 'ctx.roll', text: t('baro.ctx.roll', { ph: keys.map(ph).join(' · ') }), short: keys.map(ph).join('·'), tip: Object.entries(m).filter(([, v]) => v.length).map(([k, v]) => `${k.split('@')[0]}: ${v.map(ph).join(' · ')}`).join('\n'), tone: 'ok' });
+    if (keys.length) out.push({ id: 'ctx.roll', text: t('baro.ctx.roll', { ph: keys.map(ph).join(' · ') }), short: keys.map(ph).join('·'), tip: t('baro.ctx.rollTip', { list: Object.entries(m).filter(([, v]) => v.length).map(([k, v]) => `${k.split('@')[0]}: ${v.map(ph).join(' · ')}`).join('\n') }), tone: 'ok' });
     else out.push({ id: 'ctx.roll', text: t('baro.ctx.rollNone'), short: t('baro.ctx.rollNoneShort'), tip: t('baro.ctx.rollNone'), tone: 'muted' });
   } else if (r?.state === 'missing') out.push({ id: 'ctx.roll', text: t('baro.ctx.l1None'), short: t('baro.ctx.l1None'), tip: t('baro.ctx.l1NoneTip'), tone: 'muted' });
   const s = c.span;

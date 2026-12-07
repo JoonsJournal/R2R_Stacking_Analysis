@@ -61,8 +61,11 @@ const KINDS = ['fprun', 'rollsum', 'rollmatrix', 'rolltrend'];
     await x.click(); await p.waitForTimeout(800);
     const ex = (await slice.locator('[data-slice=eq]').innerText()).trim();
     const L3 = await lines();
-    check(`a window's ✕ → the explorer's chip '${ex}' · no line left in any window (${L3.filter((y) => y.under).length}) · each body taller by the line (${L3.map((y, i) => y.body - L1[i].body).join()})`,
-      /설비 전부/.test(ex) && L3.every((y) => !y.under) && L3.every((y, i) => y.body - L1[i].body >= 28 && y.body - L1[i].body <= 30), { ex, L3: L3.map((y) => y.body), L1: L1.map((y) => y.body) });
+    // (7-나 걸음 2: a roll · Bar window keeps the context strip on that line — the slice's chips go; a window without the strip
+    //  loses the line and its body grows by it)
+    const st = await p.locator('section.core-win').evaluateAll((es) => es.map((e) => ({ slice: e.querySelectorAll('[data-testid=win-under] [data-cmd^="slice."]').length, ctx: !!e.querySelector('[data-testid=ctx-band]') })));
+    check(`a window's ✕ → the explorer's chip '${ex}' · no slice chip left (${st.map((x) => x.slice).join()}) · without the strip: no line, the body taller (${L3.map((y, i) => (st[i]?.ctx ? 'ctx' : y.body - L1[i].body)).join()})`,
+      /설비 전부/.test(ex) && st.every((x) => x.slice === 0) && L3.every((y, i) => st[i]?.ctx || (!y.under && y.body - L1[i].body >= 28 && y.body - L1[i].body <= 30)), { ex, st, L3: L3.map((y) => y.body), L1: L1.map((y) => y.body) });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

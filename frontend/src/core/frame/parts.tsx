@@ -206,7 +206,8 @@ function ToolList({ b }: { b: Button }) {
         <span className="t-body">{b.label}</span><span className="core-toollist-caret" aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div className="core-menu core-toollist-menu" role="menu" aria-label={t(b.term)} data-list={b.id}>
+        <div className="core-menu core-toollist-menu" role="menu" aria-label={t(b.term)} data-list={b.id}
+          ref={(el) => { if (el) el.style.maxHeight = `${Math.max(160, Math.min(560, innerHeight - el.getBoundingClientRect().top - 8))}px`; }}>{/* (밤 12/7: opened lower — never past the screen's bottom; it scrolls) */}
           {b.list!.map((x) => (
             <div key={x.id} role="menuitemradio" aria-checked={!!x.on} tabIndex={-1} data-cmd={x.id} className={`core-menu-line t-body${x.offText ? ' off' : ''}`}
               aria-disabled={x.offText ? true : undefined} {...(x.offText ? tip({ name: x.label ?? '', off: x.offText }) : {})}
