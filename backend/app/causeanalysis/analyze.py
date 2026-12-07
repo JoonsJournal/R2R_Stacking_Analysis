@@ -617,7 +617,68 @@ def _arrows(rolls: list[dict]) -> list[dict]:
     return [{"corner": CORNERS[c][0], "actual": [m(ys[c][0]), m(ys[c][1])], "expected": [m(xs[c][0]), m(xs[c][1])]} for c in range(4)]
 
 
+def _cam_turns(rolls: list[dict], s: dict, cfg: dict) -> dict:
+    """U-196: the cameras' installation — turned 90 · 180 · 270° (both axes) over a stretch of rolls · mirrors apart (camturn)."""
+    from . import camturn
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return camturn.judge(rolls, s, cfg["camera"], _bars, _arr)
+
+
+def _turn_say(t: dict, names: list[str]) -> str:
+    c = t["c"]
+    head = f"카메라 {names[c]} · {CORNERS[c][1]} — {t['turn']}° 돌아가 설치"
+    when = f"({t['since']} 의 롤부터 · 롤 {len(t['rolls'])} 개)" + (f" · {t['until']} 의 롤부터 바름" if t.get("until") else "")
+    return f"{head}{when}"
+
+
+def _turn_on() -> bool:
+    from . import camturn
+    return camturn.CAM_TURN
+
+
+def _turn_lines(jt: dict) -> dict:
+    """U-196 — the camera tab's lines: turned (as the family) · mirror (회전 아님) · one axis read (가를 수 없음) · changing."""
+    names = jt["names"]
+    say_m = lambda m: f"{m['camera']} — " + {"mirror_x": "X 만 반대 · Y 는 같음", "mirror_y": "Y 만 반대 · X 는 같음", "swap": "X 와 Y 가 바뀜",  # noqa: E731
+                                              "swap_neg": "X 와 Y 가 바뀌고 둘 다 반대"}[m["state"]] + " — 회전 설치로는 나올 수 없음(영상의 반전 설정 또는 그 축의 실제 모양)"
+    say_a = lambda a: f"{a['camera']} — " + {"x_opp": "X 가 반대 — 180° 인지는 Y 를 읽을 수 없어 가를 수 없음", "y_opp": "Y 가 반대 — 180° 인지는 X 를 읽을 수 없어 가를 수 없음",  # noqa: E731
+                                              "g90": "90° 꼴 — 한 축만 읽혀 가를 수 없음", "g270": "270° 꼴 — 한 축만 읽혀 가를 수 없음"}[a["group"]]
+    return {"turn": [{**t, "say": _turn_say(t, names)} for t in jt["turn"]],
+            "mirror": [{**m, "say": say_m(m)} for m in jt["mirror"]],
+            "onlyAxis": [{**a, "say": say_a(a)} for a in jt["only_axis"]],
+            "wobble": [{**w, "say": f"{w['camera']} — 방향이 롤마다 바뀜({w['changes']} 번) — 회전 설치로 보기 어려움 · 흔들림이나 실제 모양일 수 있음"} for w in jt["wobble"]],
+            "per_roll": jt["per_roll"], "ref": jt["ref"]}
+
+
 def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    from . import camturn
+    if camturn.CAM_TURN:  # (U-196: cam_flip = a turned installation only — a mirror or one axis alone is the camera tab's line)
+        jt = _cam_turns(rolls, s, cfg)
+        if not jt["turn"]:
+            return None
+        names = jt["names"]
+        rel = _rel_matrix(rolls, s)
+        hit = {}
+        for t in jt["turn"]:
+            for r in t["rolls"]:
+                hit.setdefault(r, []).extend([f"{names[t['c']]} X", f"{names[t['c']]} Y"])
+        out = {"key": "cam_flip", "per_roll": [], "share": {"share": None},
+               "facts": {"cam_flip": True, "turn": [{k: t[k] for k in ("camera", "turn", "since", "until")} for t in jt["turn"]]},
+               "tests": {"relation": sorted({f"{names[t['c']]} {ax}" for t in jt["turn"] for ax in "XY"}),
+                         "rolls": [{"roll": x["roll"], "flipped": sorted(set(hit.get(x["roll"], [])))} for x in jt["per_roll"]],
+                         "turn": jt["turn"], "mirror": jt["mirror"], "onlyAxis": jt["only_axis"], "wobble": jt["wobble"], "ref": jt["ref"]},
+               "relation": np.round(rel, 2).tolist() if rel is not None else None}
+        if CAM_GRID:
+            out["pairs"] = _pair_corr(rolls)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            out["arrows"] = [{**a, "camera": names[c]} for c, a in enumerate(_arrows(rolls))]
+        out["say"] = [_turn_say(t, names) for t in jt["turn"]]
+        if any(t["one_roll"] for t in jt["turn"]):
+            out["needs"] = ["D1"]
+            out["note"] = "롤 1개에서만 본 것 — 같은 설비의 롤을 더 넣으면 카메라의 설치인지 확인할 수 있음"
+        return out
     rd = _cam_reads(rolls, s, cfg)
     if not rd["flips"]:
         return None
@@ -888,6 +949,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
         return {"channels": (rolls[0]["feat"].get("channels") if rolls else None) or ["FP1", "FP2", "FP3", "FP4"],
                 "relation": clean(rel) if rel is not None else None, "noise": clean(nz)[0] if nz is not None else None, "start_offset": clean(np.array(off)) if off else [],
                 "unreadable": rd["unreadable"], "per_roll_flip": rd["per_roll"],  # (RC7 6-1 · 6-2)
+                **({"turns": _turn_lines(_cam_turns(rolls, s, cfg))} if _turn_on() else {}),  # (U-196: turned · mirror · one axis · changing)
                 "bands": bands(clean)}  # (U-183 A: per roll — the same numbers, handed out: the band · the warning · the split by time)
     def bands(clean) -> list[dict]:  # (U-183 A · 검토 S7-94a: each roll's relation · readable · own jitter ratio, in time order — no new reckoning)
         out = []

@@ -111,17 +111,22 @@ def test_a_record_between_the_step_rolls_supports_m7_and_raises_the_level():
 
 
 def test_a_camera_flipped_in_every_roll_is_a_candidate_one_roll_asks_for_more():
-    """RC7 6-1: FP3's X against the others in all three rolls (X16) — the camera candidate; in one roll only (X9 with one
-    roll) — still shown, with "같은 설비의 롤을 더" asked for (needs D1)."""
+    """RC7 6-1 · U-196: FP3 turned 180° in all three rolls (X16) — the camera candidate; in one roll only (X9 with one
+    roll) — still shown, with "같은 설비의 롤을 더" asked for (needs D1). X alone opposite (X20 — a mirror) is no candidate."""
     a = run("X16")
     f = fam(a, "cam_flip")
-    assert f["candidates"][0]["id"] == "M1" and f["tests"]["relation"] == ["FP3 X"]
-    assert all(x["flipped"] == ["FP3 X"] for x in f["tests"]["rolls"])
-    tr = next(a for a in f["arrows"] if a["corner"] == "TR")  # (RC7 6-4: the figure's arrows and its sentence)
+    # (U-196: X16 is FP3 turned 180° — both axes; the family names the turn and its stretch)
+    assert f["candidates"][0]["id"] == "M1" and f["tests"]["relation"] == ["FP3 X", "FP3 Y"]
+    assert all(x["flipped"] == ["FP3 X", "FP3 Y"] for x in f["tests"]["rolls"])
+    assert [(t["camera"], t["turn"], len(t["rolls"])) for t in f["tests"]["turn"]] == [("FP3", 180, 3)] and not f["tests"]["mirror"]
+    tr = next(a for a in f["arrows"] if a["corner"] == "TR")  # (RC7 6-4: the figure's arrows)
     assert tr["camera"] == "FP3" and tr["actual"][0] < 0 < tr["expected"][0]
-    assert f["say"] == ["FP3 · 오른쪽 위 (TR) 가 MD 로 − 쪽으로 움직였는데, 다른 셋으로 보면 + 쪽이어야 함"]
+    assert len(f["say"]) == 1 and f["say"][0].startswith("카메라 FP3 · 오른쪽 위 — 180° 돌아가 설치(")
     one = fam(run("X9", n_rolls=1), "cam_flip")
     assert one.get("needs") == ["D1"] and "롤을 더" in one["note"]
+    m = run("X20")
+    assert not any(f["key"] == "cam_flip" for f in m["families"])
+    assert [x["state"] for x in m["camera"]["turns"]["mirror"]] == ["mirror_x"]
 
 
 def test_one_noisy_roll_does_not_make_a_camera_candidate():
@@ -177,3 +182,11 @@ def test_camera_bands_are_the_rolls_own_numbers_handed_out():
     r2id = sy.scene_rolls("X17", size=10, seed=0)[1]["roll"]
     assert next(x for x in c if x["roll"] == r2id)["rel"][2][0] < 0
     assert all(x["rel"] is None or x["rel"][2][0] is None or x["rel"][2][0] >= 0 for x in c if x["roll"] != r2id)
+
+
+def test_the_turn_switch_off_gives_the_old_per_axis_answer(monkeypatch):
+    """U-196: CAM_TURN off — the camera relation as before (per axis): X alone opposite (X20) is 'cam_flip' again."""
+    from app.causeanalysis import camturn
+    monkeypatch.setattr(camturn, "CAM_TURN", False)
+    f = fam(run("X20"), "cam_flip")
+    assert f["tests"]["relation"] == ["FP3 X"] and "turn" not in f["tests"]

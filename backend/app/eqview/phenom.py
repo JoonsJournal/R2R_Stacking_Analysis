@@ -24,7 +24,7 @@ from .measure import FAMILIES
 log = logging.getLogger("r2r.eqview")
 
 FILE = "phenom.parquet"
-PHENOM_VERSION = 1
+PHENOM_VERSION = 2  # (U-196: cam_flip = a turned installation — the labels are made again)
 # the cause.json keys the labels read (measure · eqpass call rc8's families: _settle stop · shape · level, _radius shape ·
 # roll_dims, _sway sway, _cam_* camera) — a key outside these changing does not make the file again (test ⑨)
 PHENOM_KEYS = ("stop", "shape", "sway", "camera", "level", "roll_dims")

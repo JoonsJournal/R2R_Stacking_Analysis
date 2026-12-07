@@ -37,6 +37,24 @@ def eqpass(rolls: list[dict], s: dict, cfg: dict) -> dict[str, dict]:
             log.warning("L1 cam_flip failed on %d rolls: %s", len(rolls), f"{type(e).__name__}: {e}"[:200])
             for o in out.values():
                 o["cam_flip"]["err"] = True
+        from ..causeanalysis import camturn
+        if rd is not None and camturn.CAM_TURN:  # (U-196: hit = a roll inside a turned stretch · a mirror · one axis: seen, not hit — said)
+            try:
+                jt = ca._cam_turns(rolls, s, cfg)
+            except Exception as e:  # noqa: BLE001 — as above
+                jt = None
+                log.warning("L1 cam_turn failed on %d rolls: %s", len(rolls), f"{type(e).__name__}: {e}"[:200])
+            if jt is not None:
+                for pr in jt["per_roll"]:
+                    out[pr["roll"]]["cam_flip"]["seen"] = True
+                for t in jt["turn"]:
+                    for r in t["rolls"]:
+                        o = out[r]["cam_flip"]
+                        o["hit"], o["x"] = True, " · ".join(filter(None, [o["x"], f"{t['camera']} {t['turn']}°"]))
+                for m in jt["mirror"] + jt["only_axis"]:
+                    for r in m["rolls"]:
+                        out[r]["cam_flip"]["not_turn"] = out[r]["cam_flip"].get("not_turn", 0) + 1
+                rd = None  # (the per-axis reading below is the switch-off way)
         if rd is not None:
             keep = {f"{rd['names'][c]} {'XY'[ax]}" for c, ax in rd["flips"]}
             for pr in rd["per_roll"]:

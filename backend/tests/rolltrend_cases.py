@@ -240,6 +240,11 @@ def _flip(dx, dy):
     return dx, dy
 
 
+def _turn180(dx, dy):  # (U-196: a camera turned 180° — both axes reversed)
+    dx[2], dy[2] = -dx[2], -dy[2]
+    return dx, dy
+
+
 def _swap(dx, dy):
     dx[2], dy[2] = dy[2], dx[2]
     return dx, dy
@@ -729,7 +734,7 @@ scene("X7", "장력 — 변형률이 1/r 을 따름", _x7,
       expect=dict(side="equipment", top="E5", tests={"T17": "radius", "T1": "pull", "T5": "same"}))
 scene("X8", "심 쪽 — 끝에서 벗어남", _x8,
       expect=dict(side="roll", top="R11", tests={"T5": "differs", "shape": "end"}))
-scene("X9", "카메라 뒤집힘 — FP3 의 X 부호 반대", _x9, post=_flip,
+scene("X9", "카메라 180° 돌아가 설치 — FP3 의 X · Y 부호 반대 (U-196)", _x9, post=_turn180,
       expect=dict(side="camera", top="M1"))
 scene("X10", "카메라 인식 — FP4 의 흔들림만 3배 (제품 모델과 무관)", _x9, models=["M-A", "M-B", "M-A", "M-B", "M-A", "M-B"],
       jitter=lambda r: _J4,
@@ -749,13 +754,15 @@ def _one_roll_noisy(dx, dy, r):  # RC7 6-6: roll 2 only — the moves 5× and FP
     return dx, dy
 
 
-scene("X16", "카메라 뒤집힘 — 롤 3개 모두 FP3 의 X 부호 반대 (RC7 6-1)", _x9, n_rolls=3, post=_flip,
+scene("X16", "카메라 180° 돌아가 설치 — 롤 3개 모두 FP3 의 X · Y 부호 반대 (RC7 6-1 · U-196)", _x9, n_rolls=3, post=_turn180,
       expect=dict(side="camera", top="M1"))
 scene("X17", "한 롤만 흔들림이 큼 — 롤 2 에서만 FP3 X 가 반대로 보임 (RC7 6-1 · 6-2, 현장 11/19)", _x9, n_rolls=3, post_r=_one_roll_noisy,
       jitter=lambda r: [1, 1, 8, 1, 1, 1, 1, 1] if r == 1 else [1] * 8,
       expect=dict(no="cam_flip", side="roll"))  # (the noisy roll leans to the roll side — 6-3: one roll's jitter = that roll's pattern, R10)
 scene("X18", "한 롤만 FP4 흔들림 3배 — 그 롤의 패턴 (RC7 6-3)", _x9, n_rolls=3, jitter=lambda r: _J4 if r == 1 else [1] * 8,
       expect=dict(side="roll", top="R10"))
+scene("X20", "카메라 X 만 반대(거울) — 롤 3개 모두 FP3 의 X 부호만 반대 · 회전 아님 (U-196)", _x9, n_rolls=3, post=_flip,
+      expect=dict(no="cam_flip"))
 scene("X19", "롤 1개 · FP3 흔들림만 8배, 뒤집힘 없음 (검토 R4-1)", _x9, n_rolls=1, jitter=lambda r: [1, 1, 8, 1, 1, 1, 1, 1],
       expect=dict(no="cam_flip"))
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
