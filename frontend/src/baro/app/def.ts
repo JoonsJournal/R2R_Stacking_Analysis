@@ -29,6 +29,9 @@ import { BaroTree, fenced } from '../tree';
 import { setBaroTree } from '../treeRef';
 import { askRep, onRepCame, REP, repAnswer, repFill, repOf } from '../rep';
 import { RepLine } from '../RepLine';
+import { CtxBand } from '../CtxBand';
+
+const CTX_LEVEL: Record<string, 'roll' | 'bar'> = { 'baro-unit-roll': 'roll', 'baro-unit-bar': 'bar' }; // (7-나 걸음 2: the windows that show the context strip)
 import { SEP_WIN } from '../sepWin';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
@@ -145,7 +148,8 @@ export function baroApp(): AppDef {
     // 걸음 3-3 (§3): the slice under a window's head only when the filter narrows its target — what is picked is above its
     // unit (a data set · an equipment · a model); a roll · a bar picked as it is: none (its '밖 n' note only)
     // (rc6 걸음 2 뒤 절반: one bar that is a representative — '대표 bar …' first; the pin · the slice as before)
-    headLine: (o) => [...(REP.on && o.units.length === 1 && o.units[0].kind === 'bar' ? [{ id: 'baro.rep', order: 3, node: (tight: boolean) => createElement(RepLine, { bar: o.units[0], pick: o.pick, tight }) }] : []), ...(o.pinned ? [{ id: 'baro.pin', order: 5, node: (tight: boolean) => createElement(PinLine, { fence: o.fence, unpin: o.unpin, tight }) }] : (o.root && fenced(o.fence) && (!o.units.length || o.members.some((m) => RANK[m.kind] < o.units.reduce((n, u) => Math.min(n, RANK[u.kind] ?? 4), 4)))
+    headLine: (o) => [...(CTX_LEVEL[KINDS.get(o.kind)?.unit ?? ''] ? [{ id: 'baro.ctx', order: 1, node: (tight: boolean) => createElement(CtxBand, { win: o.win, level: CTX_LEVEL[KINDS.get(o.kind)!.unit!], units: o.units, root: o.root, tight }) }] : []), // (7-나 걸음 2 · R1: the context strip on the roll · Bar windows)
+      ...(REP.on && o.units.length === 1 && o.units[0].kind === 'bar' ? [{ id: 'baro.rep', order: 3, node: (tight: boolean) => createElement(RepLine, { bar: o.units[0], pick: o.pick, tight }) }] : []), ...(o.pinned ? [{ id: 'baro.pin', order: 5, node: (tight: boolean) => createElement(PinLine, { fence: o.fence, unpin: o.unpin, tight }) }] : (o.root && fenced(o.fence) && (!o.units.length || o.members.some((m) => RANK[m.kind] < o.units.reduce((n, u) => Math.min(n, RANK[u.kind] ?? 4), 4)))
       ? [{ id: 'slice', order: 20, node: (tight: boolean) => createElement(FilterSlice, { tree, root: o.root as string, fence: o.fence, setFence: o.setFence, where: 'window', tight }) }] : []))],
     filters: FILTERS,
     sorts: SORTS,

@@ -613,6 +613,9 @@ registerTerms({
   'baro.kind.eqmap': '현상 지도',
   'baro.kind.eqmap.one': '설비마다 어느 현상이 롤 몇 개에서 나왔나 — 칸 = 설비 × 현상 · 색 = 나온 롤 ÷ 볼 수 있던 롤',
   'baro.b3.rangeChip': '층 범위 {a} ~ {b}', 'baro.b3.rangeShow': '범위로 보기', 'baro.b3.rangeClear': '범위 풀기', // (검토 S7-134a — the 3D's 'full' with the group's range)
+  'baro.ctx.eq': '설비 {eq} · {v}', 'baro.ctx.otherModel': ' (다른 모델 {m})', 'baro.ctx.eqNone': '설비 {eq} · 원인 분석 전', 'baro.ctx.eqNoneTip': '이 설비의 원인 분석이 아직 없음 — 원인 분석 탭에서 돌리면 여기에 판정의 한 줄',
+  'baro.ctx.roll': '롤 · 표지: {ph}', 'baro.ctx.rollNone': '롤 · 표지 없음', 'baro.ctx.rollNoneShort': '표지 없음', 'baro.ctx.l1None': '설비 분석 전', 'baro.ctx.l1NoneTip': '이 롤들의 현상 표지(L1)가 아직 없음 — 현상 지도를 열면 셈함',
+  'baro.ctx.span': '구간 {n} / {of} 롤', 'baro.ctx.spanTip': '원인 분석에서 이미 찾은 현상의 자리(롤마다 — 그 롤을 담은 가장 새 답)', 'baro.ctx.bar': 'bar · {w}', 'baro.ctx.barUsual': '평소 범위', 'baro.ctx.barTip': '같은 설비 × 모델의 보통 값 대비(형상 지수 — U-140)', // (7-나 걸음 2 · R1 맥락 띠)
   'baro.eqmap.ph.settle': '초반 자리 잡기', 'baro.eqmap.ph.radius': '간격 변화', 'baro.eqmap.ph.sway': '사행',
   'baro.eqmap.ph.cam_noise': '카메라 한 대만 흔들림', 'baro.eqmap.ph.jig': 'bar 번호 주기', 'baro.eqmap.ph.cam_flip': '카메라 한 대가 반대로',
   'baro.eqmap.ph.cam_step': '카메라 시작값이 뜀', 'baro.eqmap.ph.other': '그 밖',
