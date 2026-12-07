@@ -91,7 +91,7 @@ const BASE = process.argv[2];
     }
     { // review S6-2 §2a ②: a bar that is not clean (an NG piece) says so — its group-relative numbers are for reference
       await p.locator('[role=treeitem]', { hasText: 'Bar 13-NG1' }).first().click(); await p.waitForTimeout(1200);
-      await body.getByTestId('barindex-table').waitFor({ timeout: 30000 }); await p.waitForTimeout(500);
+      await body.getByTestId('barindex-unclean').waitFor({ timeout: 30000 }); await p.waitForTimeout(500); // (U-195: that bar alone is the pick — one bar shows the cards, not the table: the line is the thing)
       const why = await body.getByTestId('barindex-unclean').getAttribute('data-why').catch(() => null);
       check(`an NG bar (${(await body.getAttribute('data-uid'))?.split('|').slice(3).join('|')}) → "${((await body.getByTestId('barindex-unclean').textContent().catch(() => '')) ?? '').slice(0, 30)}…" (why ${why})`, why === 'ng', why);
     }

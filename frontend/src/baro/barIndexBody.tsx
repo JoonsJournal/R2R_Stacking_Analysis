@@ -51,6 +51,7 @@ export function u140Line(n: { clean?: boolean; why?: string | null; k?: number; 
 export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, placeOf: (el) => { const tr = el.closest('tr[data-key]'); if (!tr) return null; const td = tr.querySelectorAll('td');
     return { place: 'cell', key: tr.getAttribute('data-key') ?? '', head: (td[0]?.textContent ?? '').trim(), value: (td[1]?.textContent ?? '').trim() }; } }); // (② a row of the bar's table — 이 값 복사) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
+  const settingsOld = useOldSettings(); // (검토 S7-140 · 밤 barindex · scenario_walk: rc8's cards read the old settings — asked here, drawn when they are in; it threw and took the app down)
   const g = (opt.cols as string) ?? 'all'; // (걸음 7: the group of columns shown — the window's option)
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
@@ -116,7 +117,7 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
         <div className="t-body" data-testid="barindex-labels" data-n={d.labels?.length ?? 0} style={{ margin: '4px 0 6px', fontWeight: 600 }}>
           {cards && detail ? t('baro.bi.cardLine', { rule: `${shapeName(detail.shape_label, detail.shape_kinds)}${detail.bsi != null ? ` (BSI ${detail.bsi.toFixed(2)})` : ''}`, u: u140Line(d) }) : u140Line(d)}{/* (검토 S7-58 §2-1: the two judgements named, one line — the rule's label · against the usual) */}
         </div>)}
-      {cards && detail && (
+      {cards && detail && settingsOld.k === 'ready' && (
         <div data-testid="barindex-cards" className="baro-old baro-index-cards">
           {d && <style>{d.indices.filter((x) => x.out && CARD_OF[x.key]).map((x) => `.baro-index-cards [data-testid=card-${CARD_OF[x.key]}] { outline: 2px solid var(--text-1); outline-offset: -2px; }`).join('\n')}</style>}{/* (S7-58 §2-1: a card off the usual marked as the table marks it) */}
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts use the router's hooks — as the 원인 분석 window) */}

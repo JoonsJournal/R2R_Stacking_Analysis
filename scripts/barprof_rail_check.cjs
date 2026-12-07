@@ -70,5 +70,5 @@ const BASE = process.argv[2], OUT = process.argv[3] || null;
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length >= 5 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1); // (③′ — a part-of-the-bar segment — makes six when the bar has one)
 })();
