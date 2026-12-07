@@ -42,7 +42,7 @@ FAM = {  # family → (title, candidate hypotheses — design 6.1 ~ 6.8, 7)
     "settle": ("롤 초반의 자리 잡기", ["E14", "R13", "E8", "E12"]),
     "radius": ("롤을 따라 변하는 간격 (내경 · 외경)", ["E5", "R11", "R6", "R1", "E11"]),
     "sway": ("사행", ["E6", "E7", "R5", "R4"]),
-    "cam_flip": ("카메라 — 한 대가 반대로 움직임", ["M1"]),
+    "cam_flip": ("카메라 — 돌아가 설치됨(90° · 180° · 270°)", ["M1"]),  # (U-196: the name stays · the meaning narrowed)
     "cam_noise": ("카메라 — 한 대만 흔들림이 큼", ["M6", "R10"]),
     "cam_step": ("카메라 — 롤 경계에서 한 대의 시작값이 뜀", ["M7", "M4"]),
     "jig": ("bar 번호의 주기 (받침)", ["E13", "E15"]),
@@ -78,7 +78,7 @@ BUNDLE = {"common": "여러 롤", "differs": "여러 롤", "same_shape": "여러
 SAY = {"common": "모든 롤에서 같은 크기", "differs": "롤마다 크기가 다름", "same_shape": "롤마다 모양이 같음", "stop_again": "정지 뒤 다시 나옴",
        "stop_not_again": "정지 뒤에는 안 나옴", "stop_grows": "정지가 길수록 큼", "radius": "반지름(1/r)을 따름", "end_only": "심 쪽(끝)에서만 벗어남",
        "early_only": "롤 초반에서만 변함", "linear": "롤 처음부터 끝까지 한 방향", "pull": "가로 · 세로가 반대 부호(당김)", "period_fixed": "주기가 롤 내내 같음",
-       "period_unwind": "주기가 풀릴수록 짧아짐(풀림 롤 한 바퀴)", "no_period": "주기 없이 한쪽으로", "cam_flip": "한 카메라가 나머지와 반대로 움직임",
+       "period_unwind": "주기가 풀릴수록 짧아짐(풀림 롤 한 바퀴)", "no_period": "주기 없이 한쪽으로", "cam_flip": "카메라 하나가 돌아가 설치됨(X · Y 함께)",
        "cam_noise": "한 카메라만 흔들림이 큼", "cam_step": "롤 경계에서 한 카메라의 시작값이 뛰고 유지", "noise_all_models": "모든 제품 모델에서 같은 카메라",
        "noise_by_model": "한 제품 모델에서만", "noise_all_rolls": "같은 설비의 모든 롤에서 같은 카메라 (고정이 헐거울 수 있음)", "noise_some_rolls": "일부 롤에서만 (그 롤의 패턴이 흐릴 수 있음)", "jig_period": "bar 몇 개마다 되풀이", "jig_none": "bar 번호의 주기 없음",
        "continues": "다음 롤로 이어짐", "reset_new_roll": "새 롤에서 처음 값으로", "step_stays": "그 뒤 모든 롤에서 유지", "step_returns": "몇 롤 뒤 돌아옴",
@@ -935,7 +935,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
         axes = {name.split()[-1].lower() for name in flip["tests"].get("relation", [])}
         for f in fams:
             if f is not flip and (f.get("mode") or "ty")[-1].lower() in axes:
-                f.update(verdict="카메라 확인이 먼저 — 한 대가 반대로 움직여 생긴 모양일 수 있음", after_camera=True)
+                f.update(verdict="카메라 확인이 먼저 — 돌아간 카메라가 만든 모양일 수 있음", after_camera=True)
     found = sorted({x["id"] for r in rolls for x in r["analysis"].get("findings", []) if x.get("show", True)})
     real = [x for x in found if x != "C7"]  # (C7: the bars' layer counts differ — not a phenomenon)
     something = bool(real) or any((r["analysis"].get("wording") or {}).get("kind") not in (None, "none") for r in rolls)

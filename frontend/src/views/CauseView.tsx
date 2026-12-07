@@ -510,7 +510,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp }: { tab
       {cam && cam.start_offset.length > 1 && <table className="diag-table small" data-testid="cause-cam-starts"><thead><tr><th>롤</th>{cam.channels.flatMap((ch) => [`${ch} X`, `${ch} Y`]).map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{cam.start_offset.map((row, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td>{[0, 4, 1, 5, 2, 6, 3, 7].map((j) => <td key={j}>{row[j] != null ? fmt(row[j]!, 1) : '—'}</td>)}</tr>)}</tbody></table>}
       {cam && cam.start_offset.length > 1 && <div className="small muted">칸 = 롤의 시작값이 같은 축의 다른 카메라 평균에서 떨어진 양(µm) — 한 열만 롤 사이에서 뛰면 그 카메라를 만진 것일 수 있음</div>}
-      <div className="small">한 대가 반대로: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}{fl?.note ? ` — ${fl.note}` : ''}</div>
+      <div className="small">돌아가 설치됨: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}{fl?.note ? ` — ${fl.note}` : ''}</div>
       {cam?.per_roll_flip && cam.per_roll_flip.length > 1 && <div className="small muted" data-testid="cause-cam-per-roll">롤마다(RC7 — 모든 롤에서 같아야 카메라의 성질): {cam.per_roll_flip.map((r) => `${r.roll} ${r.flipped.join(' · ') || '없음'}`).join(' / ')}</div>}
       {cam?.unreadable && cam.unreadable.length > 0 && <ul className="small" data-testid="cause-cam-unreadable">{cam.unreadable.map((u, i) => <li key={i}>{u.roll} · {u.camera} {u.axis}: {u.why}</li>)}</ul>}
       <div className="small">한 대만 흔들림(T15): {nz ? `카메라 ${Number(nz.tests.T15) + 1}번 · 큰 제품 모델 ${((nz.tests.models as string[] | undefined) ?? []).join(', ') || '—'}` : '없음'}</div>

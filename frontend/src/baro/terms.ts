@@ -617,7 +617,7 @@ registerTerms({
   'baro.ctx.roll': '롤 · 표지: {ph}', 'baro.ctx.rollNone': '롤 · 표지 없음', 'baro.ctx.rollNoneShort': '표지 없음', 'baro.ctx.l1None': '설비 분석 전', 'baro.ctx.l1NoneTip': '이 롤들의 현상 표지(L1)가 아직 없음 — 현상 지도를 열면 셈함',
   'baro.ctx.span': '구간 {n} / {of} 롤', 'baro.ctx.spanTip': '원인 분석에서 이미 찾은 현상의 자리(롤마다 — 그 롤을 담은 가장 새 답)', 'baro.ctx.bar': 'bar · {w}', 'baro.ctx.barUsual': '평소 범위', 'baro.ctx.barTip': '같은 설비 × 모델의 보통 값 대비(형상 지수 — U-140)', // (7-나 걸음 2 · R1 맥락 띠)
   'baro.eqmap.ph.settle': '초반 자리 잡기', 'baro.eqmap.ph.radius': '간격 변화', 'baro.eqmap.ph.sway': '사행',
-  'baro.eqmap.ph.cam_noise': '카메라 한 대만 흔들림', 'baro.eqmap.ph.jig': 'bar 번호 주기', 'baro.eqmap.ph.cam_flip': '카메라 한 대가 반대로',
+  'baro.eqmap.ph.cam_noise': '카메라 한 대만 흔들림', 'baro.eqmap.ph.jig': 'bar 번호 주기', 'baro.eqmap.ph.cam_flip': '카메라가 돌아가 설치됨',
   'baro.eqmap.ph.cam_step': '카메라 시작값이 뜀', 'baro.eqmap.ph.other': '그 밖',
   'baro.eqmap.head.settle': '자리 잡기', 'baro.eqmap.head.radius': '간격', 'baro.eqmap.head.sway': '사행',
   'baro.eqmap.head.cam_noise': '카메라 흔들림', 'baro.eqmap.head.jig': 'bar 주기', 'baro.eqmap.head.cam_flip': '카메라 반대',

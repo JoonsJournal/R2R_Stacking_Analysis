@@ -105,7 +105,7 @@ def join(rank: dict, map_a: dict, split_ans: dict | None, keep: list[str] | None
 # ── the xlsx (걸음 3 — the screen's rows as they are: a value that cannot be judged is an empty cell with the state's words) ──
 # (the words the window says — frontend baro/terms.ts 'baro.eqmap.ph.*' · 'baro.eqcand.next.*'; a test keeps them the same)
 PH_WORD = {"settle": "초반 자리 잡기", "radius": "간격 변화", "sway": "사행", "cam_noise": "카메라 한 대만 흔들림", "jig": "bar 번호 주기",
-           "cam_flip": "카메라 한 대가 반대로", "cam_step": "카메라 시작값이 뜀"}
+           "cam_flip": "카메라가 돌아가 설치됨", "cam_step": "카메라 시작값이 뜀"}
 SPLIT_WORD = {"eq_only": "설비", "model_only": "그 모델", "both": "둘 다", "unclear": "뚜렷하지 않음", "trend": "경향만", "cannot": "가를 수 없음"}
 
 

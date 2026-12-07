@@ -58,7 +58,7 @@ def test_two_columns_without_verdicts_and_few_rolls_not_enough():
 
 @pytest.mark.parametrize("word,side", [("설비 쪽 가능성이 높음", "equip"), ("설비 쪽으로 기움 — 롤 5개면 판정", "equip"), ("롤 쪽 가능성이 높음", "roll"),
     ("롤 쪽으로 기움 — 롤 5개면 판정", "roll"), ("측정(카메라)일 가능성 — 실제 변형이 아닐 수 있음", "camera"),
-    ("카메라 확인이 먼저 — 한 대가 반대로 움직여 생긴 모양일 수 있음", "camera"), ("사전에 맞는 후보가 없음", "nomatch"), ("후보 없음", "nomatch"),
+    ("카메라 확인이 먼저 — 돌아간 카메라가 만든 모양일 수 있음", "camera"), ("사전에 맞는 후보가 없음", "nomatch"), ("후보 없음", "nomatch"),
     ("가를 수 없음", "cannot"), ("가를 수 없음 (롤 2개)", "short"), ("가를 수 없음 (롤 3개 미만)", "short"), ("견줄 롤이 모자람 — 판정할 수 있는 롤이 없음", "short")])
 def test_every_verdict_word_has_a_branch(word, side):
     assert verdict_side(word) == side and side in SIDES
