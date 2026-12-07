@@ -51,7 +51,7 @@ def moves(bars: list[dict], arr) -> np.ndarray | None:
     return M[keep] if keep.sum() >= 5 else None
 
 
-def reference(M: np.ndarray, P: np.ndarray | None) -> np.ndarray:
+def reference(M: np.ndarray, P: np.ndarray | None, bad: set | None = None) -> np.ndarray:
     """r [n × 4 × 2]: the sheet fitted on the other three, read at each camera's place — else the others' median."""
     if P is not None:
         R = decompose.leave_one_out(M, 1.0, 1.0, P)["pred"]
@@ -65,6 +65,11 @@ def reference(M: np.ndarray, P: np.ndarray | None) -> np.ndarray:
             M2[:, s] = R[:, s]
             R2 = decompose.leave_one_out(M2, 1.0, 1.0, P)["pred"]
             R2[:, s] = R[:, s]
+            # (검토 S7-139: a second camera that still does not fit — two are off, no fit stands: both 'unsure', the right two plain)
+            ok2 = [scores(M[:, c], R2[:, c])["ok"] if c != s else 1.0 for c in range(4)]
+            more = [c for c in range(4) if c != s and np.isfinite(ok2[c]) and ok2[c] < 0.5]
+            if more and bad is not None:
+                bad.update({s, *more})
             return R2
         return R
     r = np.empty_like(M)
@@ -191,9 +196,10 @@ def judge(rolls: list[dict], s: dict, cam: dict, bars_of, arr) -> dict:
         P = design_places(r["feat"])
         if P is None:
             ref_kind = "median"
-        R = reference(M, P)
+        bad: set = set()
+        R = reference(M, P, bad)
         jit = np.nanmedian(arr(bars, "sigma"), axis=0) if bars else None
-        per.append((str(r["roll"]), [roll_state(M, R, jit, c, s, cam) for c in range(4)]))
+        per.append((str(r["roll"]), [{"state": "unsure", "two": True} if c in bad else roll_state(M, R, jit, c, s, cam) for c in range(4)]))
     out: dict = {"turn": [], "mirror": [], "only_axis": [], "wobble": [], "names": names, "ref": ref_kind,
                  "per_roll": [{"roll": roll, "cams": {names[c]: st[c]["state"] for c in range(4)}} for roll, st in per],
                  "detail": [{"roll": roll, "cams": {names[c]: st[c] for c in range(4)}} for roll, st in per]}

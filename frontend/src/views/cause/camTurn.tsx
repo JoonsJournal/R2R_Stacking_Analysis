@@ -66,6 +66,7 @@ export function CamTurnCard({ eq, f, onFp }: { eq: string; f: CauseFamily; onFp?
         </div>)}
       <div className="small muted" data-testid="cause-card-turn-score">{w('baro.card.turn.score', { s: t.score ?? '—', turn: t.turn ?? 0, s2: t.score2 ?? '—', h2: stateWord(t.second ?? ''), axes: t.both ? '두 축 읽힘' : '한 축만 읽힌 롤 있음', n: t.rolls.length, of: t.of ?? t.rolls.length },
         `점수 ${t.score ?? '—'}(${t.turn}°) · 둘째 ${t.score2 ?? '—'}(${stateWord(t.second ?? '')}) · ${t.both ? '두 축 읽힘' : '한 축만 읽힌 롤 있음'} · 롤 ${t.rolls.length} / ${t.of ?? t.rolls.length}`)}</div>
+      {t.rolls.length < 3 && <div className="small warn" data-testid="cause-card-turn-thin">{w('baro.card.turn.thin', { n: t.rolls.length, of: t.of ?? t.rolls.length }, `읽힌 롤 ${t.rolls.length} / ${t.of ?? t.rolls.length} — 현장 확인`)}</div>}{/* (검토 S7-139: few rolls — the field confirms) */}
       {turns.length > 1 && <div className="small" data-testid="cause-card-turn-more">{turns.slice(1).map((x) => `${x.camera} ${x.turn}°`).join(' · ')}</div>}
     </div>);
 }

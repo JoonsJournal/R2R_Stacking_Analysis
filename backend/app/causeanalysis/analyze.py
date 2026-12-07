@@ -933,9 +933,14 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
     flip = next((f for f in fams if f["key"] == "cam_flip"), None)
     if flip:  # (6.4 the camera first: one camera moving against the others makes the other phenomena of its axis — they wait)
         axes = {name.split()[-1].lower() for name in flip["tests"].get("relation", [])}
+        turned = {r for t in flip["tests"].get("turn") or [] for r in t["rolls"]}  # (U-196: the turned stretch's rolls only)
+        most = not flip["tests"].get("turn") or len(turned) * 2 >= len(rolls)
         for f in fams:
             if f is not flip and (f.get("mode") or "ty")[-1].lower() in axes:
-                f.update(verdict="카메라 확인이 먼저 — 돌아간 카메라가 만든 모양일 수 있음", after_camera=True)
+                if most:
+                    f.update(verdict="카메라 확인이 먼저 — 돌아간 카메라가 만든 모양일 수 있음", after_camera=True)
+                else:  # (the stretch is a few of the rolls — the family stands; those rolls said)
+                    f["note"] = ((f.get("note") + " · ") if f.get("note") else "") + f"카메라가 돌아간 롤 {len(turned)} 개가 들어 있음 — 그 롤은 카메라 확인이 먼저"
     found = sorted({x["id"] for r in rolls for x in r["analysis"].get("findings", []) if x.get("show", True)})
     real = [x for x in found if x != "C7"]  # (C7: the bars' layer counts differ — not a phenomenon)
     something = bool(real) or any((r["analysis"].get("wording") or {}).get("kind") not in (None, "none") for r in rolls)

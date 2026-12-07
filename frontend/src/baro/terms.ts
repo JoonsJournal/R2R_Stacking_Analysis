@@ -1280,6 +1280,7 @@ registerTerms({
   'baro.card.shake.title': '{eq} · {cam} 흔들림 큼', 'baro.card.shake.this': '{cam}(이 카메라)', 'baro.card.shake.others': '같은 설비의 다른 셋',
   'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)', 'baro.card.shake.rankUsual': '평소(롤들의 가운데)는 전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)',
   'baro.card.turn.title': '{eq} · {cam} · {turn}° 돌아가 설치', 'baro.card.turn.glyph': '옅은 것 = 바른 설치 · 짙은 것 = 지금', 'baro.card.turn.when': '{since} 의 롤부터 · 롤 {n} 개', 'baro.card.turn.until': ' · {until} 의 롤부터 바름',
+  'baro.card.turn.thin': '읽힌 롤 {n} / {of} — 현장 확인',
   'baro.card.turn.score': '점수 {s}({turn}°) · 둘째 {s2}({h2}) · {axes} · 롤 {n} / {of}', // (U-196 걸음 3)
   'baro.card.shake.stale': '롤 {n} 개는 다시 셈 필요(옛 판의 롤 파일)', 'baro.card.shake.recalc': '계산', 'baro.card.shake.recalcOn': '셈하는 중 — 상태줄', // (U-194 · 검토 S7-135)
   'baro.card.shake.titleSome': '{eq} · {cam} 롤 {k} / {n} 에서 흔들림 큼', 'baro.card.shake.rolls': '롤마다(때의 차례) — 막대 = 이 카메라 · 붉은빛 = 판정이 본 롤 · 선 = 다른 셋의 가운데', 'baro.card.shake.rollsAria': '롤마다의 흔들림',

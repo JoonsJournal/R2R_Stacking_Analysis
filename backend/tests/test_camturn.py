@@ -110,3 +110,20 @@ def test_x_alone_opposite_is_a_mirror_line_not_a_turn():
     rng = np.random.default_rng(6)
     out = _judge([_roll(f"R{i}", rng, (3, "mirror_x")) for i in range(3)])
     assert not out["turn"] and out["mirror"][0]["camera"] == "FP4" and out["mirror"][0]["state"] == "mirror_x"
+
+
+def test_two_cameras_turned_no_fit_stands_both_unsure_the_right_two_plain():
+    # (검토 S7-139: FP1 180° and FP3 90° — the fit cannot stand; no false call on FP2 · FP4)
+    rng = np.random.default_rng(8)
+    rolls = []
+    for i in range(2):
+        r = _roll(f"R{i}", rng, (0, "r180"))
+        M_bars = r["feat"]["bars"]
+        for b in M_bars:  # (FP3 turned 90° as well: (x, y) → (y, −x) on E and D — X four · Y four)
+            for k in ("E", "D"):
+                v = b["f"][k]; x, y = v[2], v[6]; v[2], v[6] = y, -x
+        rolls.append(r)
+    out = _judge(rolls)
+    st = [r["cams"] for r in out["per_roll"]]
+    assert all(x["FP1"] == "unsure" and x["FP3"] == "unsure" for x in st), st
+    assert all(x["FP2"] in ("ok", "unsure") and x["FP4"] in ("ok", "unsure") for x in st) and not out["turn"] and not out["mirror"]
