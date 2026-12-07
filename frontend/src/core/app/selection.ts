@@ -6,7 +6,7 @@ import { keyOf, sameRef, type Fence } from '../targets/types';
 import { t } from '../terms';
 import type { Off } from '../commands';
 import { K, value, type Change } from '../ws/model';
-import { targetChanges, targetsOf, type Workspace } from '../ws/view';
+import { targetChanges, targetsOf, view, type Workspace } from '../ws/view';
 import type { AppDef, Root } from './def';
 import type { World } from './world';
 
@@ -84,7 +84,8 @@ export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {
   // the root in use: the model's (every tab the same), else the registered default, else the first
   const root = value<string>(W.ws.model, K.root()) ?? roots.find((d) => d.isDefault)?.id ?? roots[0]?.id ?? null;
   const ctx = () => ({ at: Date.now(), by: W.ws.by, newId, tree: def.tree });
-  const said = (r: { said?: { k: string; n?: number } }) => { if (r.said?.k === 'replaced') W.setSay({ text: t('core.say.replaced', { n: r.said.n ?? 0 }) }); };
+  const said = (r: { said?: { k: string; n?: number } }) => { if (r.said?.k === 'replaced') W.setSay({ text: t('core.say.replaced', { n: r.said.n ?? 0 }), // (U-195: [되돌리기] — the group's one step back)
+    act: { term: 'core.say.undo', run: () => { const now = targetsOf(view(W.ws.model)); W.act(targetChanges(now, targetAct(now, GROUP, { op: 'back' }, ctx()).model)); } } }); };
   return {
     tm, set, members, membersKey: members.map(keyOf).join('|'),
     root, rootName: roots.find((d) => d.id === root)?.name ?? root ?? '',

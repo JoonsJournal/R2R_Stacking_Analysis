@@ -48,7 +48,7 @@ export function ExplorerArea(p: {
       </>}
       foot={<ExplorerFoot left={summary.left} right={summary.right} clear={S.members.length ? () => { p.unlead?.(); S.unpick(); } : undefined} /* (대조표 X3: ✕ lets the lead go too — as a tree click) */ run={p.run} />}
       extra={<WidthGrip width={X.width ?? (window.innerWidth < 1400 ? 220 : 260)} min={220} max={420} set={(w) => v.put({ width: w })} />}>
-      {X.source && <TreePane source={X.source} open={X.openNodes} setOpen={X.setOpen} members={S.members} cur={S.set?.cur ?? null} pick={(r, m) => { p.unlead?.(); S.pick(r, m); }} lead={leadChain} pickAll={S.pickAll}
+      {X.source && <TreePane source={X.source} open={X.openNodes} setOpen={X.setOpen} members={S.members} cur={S.set?.cur ?? null} pick={(r, m) => { p.unlead?.(); S.pick(r, { ...m, from: 'explorer' }); }} lead={leadChain} pickAll={S.pickAll}
         onEnter={p.onEnter} onDouble={p.onDouble} label={def.explorerLabel ? t(def.explorerLabel) : undefined} onMenu={p.onMenu}
         none={v.filter || filtered ? { text: t('core.explorer.none'), action: { text: t('core.explorer.unfilter'), run: unfilter } } : undefined} />}
       {!X.source && roots && 'list' in roots && !roots.list.length && def.emptyRoots && (

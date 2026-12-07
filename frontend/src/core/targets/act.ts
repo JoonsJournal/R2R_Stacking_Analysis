@@ -142,7 +142,7 @@ const sameMembers = (a: TargetSet, b: TargetSet) =>
 
 /** `anchor`: where a Shift range starts — the explorer keeps its own (the row pressed last, UI_07 Q4); without it the
  *  current one (charts and tables). */
-export type Mods = { ctrl?: boolean; shift?: boolean; anchor?: TargetRef | null };
+export type Mods = { ctrl?: boolean; shift?: boolean; anchor?: TargetRef | null; from?: 'explorer' }; // (from: U-195 — the explorer's plain click)
 
 /** The one click rule for every window and the explorer (ARCH_02 6.7, Q15 answer (가) — review S3-1). */
 export function pickAt(model: TargetsModel, groupId: string, ref: TargetRef, mods: Mods, c: Ctx): Result {
@@ -161,7 +161,7 @@ export function pickAt(model: TargetsModel, groupId: string, ref: TargetRef, mod
     }
     return act(model, groupId, { op: 'toggle', ref }, c);
   }
-  if (inside) return act(model, groupId, { op: 'cur', ref }, c);
+  if (inside && mods.from !== 'explorer') return act(model, groupId, { op: 'cur', ref }, c); // (U-195: the explorer's plain click is always that one — below a member too · a window's stays 'the current one')
   const r = act(model, groupId, { op: 'replace', refs: [ref] }, c);
   return { ...act(r.model, groupId, { op: 'cur', ref }, c), said: r.said };
 }

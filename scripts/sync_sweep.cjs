@@ -28,6 +28,7 @@ const start = async (p) => {
 };
 const unfold = async (p, lv) => { const r = p.locator(`[role=treeitem][aria-level="${lv}"]`).first(); if ((await r.getAttribute('aria-expanded').catch(() => null)) === 'false') { await r.locator('.core-fold').click(); await p.waitForTimeout(600); } };
 const pickModel = async (p) => { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800); await unfold(p, 2); await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first().click(); await p.waitForTimeout(1200); };
+const unfoldModel = async (p) => { const r = p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first(); if ((await r.getAttribute('aria-expanded').catch(() => null)) === 'false') { await r.locator('.core-fold').click(); await p.waitForTimeout(800); } }; // (U-195: the picked model's rolls — not the first model's)
 const open = async (p, tab, kind) => { await p.click(`.core-ribbon-tabs [data-tab="${tab}"]`); await p.waitForTimeout(200); await p.locator(`.core-ribbon [data-cmd="open.${kind}"]`).first().click(); await p.waitForTimeout(2500); };
 const repOf = (p) => p.evaluate(async (grp) => { const ds = await (await fetch('/api/datasets')).json(); const d = (ds.find((x) => x.default) ?? ds[0]).id;
   return (await (await fetch(`/api/eqview/base/rep?dataset=${d}`)).json()).groups[grp] ?? null; }, GROUP);
@@ -117,6 +118,33 @@ const CASES = {
     const g1 = await grid(), chip = await p.getByTestId('win-hold').first().innerText().catch(() => '');
     check(`S04w 아무것도 안 고르고 연 현상 지도 → 설비 하나 → 데이터 세트 전부를 그대로(격자 ${g0} → ${g1}) · 칩 '${chip}'`, g0 >= 1 && g1 >= 1 && /^따르지 않음 — ./.test(chip), { g0, g1, chip });
   },
+  // (U-195 · 검토 S7-135a: the explorer's plain click is always that one — a level down too: equipment → model → roll → bar, each
+  //  time only the pressed row is picked and the status line's 'now' names it)
+  async U95a(p) { await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800);
+    const row = (lv) => p.locator(`[role=treeitem][aria-level="${lv}"]`).first(), got = [];
+    for (const lv of [2, 3, 4, 5]) { if (lv > 2) await unfold(p, lv - 1); await row(lv).click(); await p.waitForTimeout(1200);
+      const pk = await picked(p); got.push(`${lv}→${pk.join(',')}`); }
+    check(`U95a 탐색기 아래로 누름(설비 → 모델 → 롤 → bar) — 고른 줄은 늘 누른 것 하나: ${got.join(' | ')}`, got.every((g) => { const [lv, pk] = g.split('→'); return pk.split(',').length === 1 && pk.startsWith(`${lv}:`); }), got);
+  },
+  // (U-195: three rolls picked → a plain click on one of them → that one · the line '선택한 3개를 바꿨습니다 [되돌리기]' → back to three)
+  async U95b(p) { await start(p); await pickModel(p); await unfoldModel(p);
+    const r = (i) => p.locator('[role=treeitem][aria-level="4"]').nth(i);
+    await r(0).click(); await p.waitForTimeout(500); await r(1).click({ modifiers: ['ControlOrMeta'] }); await p.waitForTimeout(400); await r(2).click({ modifiers: ['ControlOrMeta'] }); await p.waitForTimeout(600);
+    const n0 = (await picked(p)).length; await r(1).click(); await p.waitForTimeout(800);
+    const n1 = (await picked(p)).length, say = (await p.getByTestId('say-line').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    await p.locator('[data-testid=say-line] [data-cmd="say.act"]').click().catch(() => {}); await p.waitForTimeout(800);
+    const n2 = (await picked(p)).length;
+    check(`U95b 롤 셋 → 그 가운데 하나를 그냥 누름 → ${n0} → ${n1} · 말 '${say}' · [되돌리기] → ${n2}`, n0 === 3 && n1 === 1 && /3개를 바꿨습니다/.test(say) && n2 === 3, { n0, n1, say, n2 });
+  },
+  // (U-195 · 레벨의 표: a model picked with the roll trend open → a bar of a roll below → the roll window reads up to that bar's roll)
+  async U95c(p) { await start(p); await pickModel(p); await open(p, 'tab.roll', 'rolltrend'); await unfoldModel(p);
+    const roll = (await p.locator('[role=treeitem][aria-level="4"]').nth(1).innerText()).split('\n')[0].replace(/[★◆◇]/g, '').trim();
+    await p.locator('[role=treeitem][aria-level="4"]').nth(1).locator('.core-fold').click(); await p.waitForTimeout(800);
+    await p.locator('[role=treeitem][aria-level="5"]').first().click(); await p.waitForTimeout(3000);
+    const pk = await picked(p), h = (await heads(p)).find((x) => x.kind === 'rolltrend')?.head ?? '';
+    const rolls = await p.locator('section.core-win[data-kind="rolltrend"] [data-roll]').evaluateAll((es) => [...new Set(es.map((e) => e.getAttribute('data-roll')))]).catch(() => []);
+    check(`U95c 모델 → 롤 ${roll} 아래 bar 하나 → 고름 = bar(${pk.join(',')}) · 롤 경향이 그 bar 의 롤 하나로 읽음('${h.slice(0, 60)}' · 그린 롤 ${rolls.join(',') || '-'})`, pk.length === 1 && pk[0].startsWith('5:') && /이 bar 의 롤\s*1개/.test(h) && (!rolls.length || rolls.every((x) => String(x).startsWith(roll))), { pk, h, roll, rolls });
+  },
   // (검토 S7-105 §2-1: S04g's window kept a target — then another data set and one equipment there (✕ again) → not the old data set's target)
   async S04h(p) { await CASES.S04g(p); res.pop(); const h0 = (await heads(p)).find((x) => x.kind === 'eqmap')?.head ?? '';
     const d0 = p.locator('[role=treeitem][aria-level="1"]').first(); if ((await d0.getAttribute('aria-expanded').catch(() => null)) === 'true') { await d0.locator('.core-fold').click(); await p.waitForTimeout(600); } /* (the tree draws only the rows in view — the first data set folded, the next one shows) */ const other = p.locator('[role=treeitem][aria-level="1"]').nth(1); if (!(await other.count())) { check('S04h 다른 데이터 세트가 없음(건너뜀)', true, {}); return; }
@@ -165,13 +193,16 @@ const CASES = {
     const n = await body.getByTestId('sway-card').count(), t = (await body.getByTestId('sway-card-title').innerText().catch(() => '')).trim();
     check(`S36 (라) 새로 고침 뒤 사행 카드 ${n} '${t}'`, n === 1 && t.startsWith(`${SW_EQ} · `), { n, t });
   },
-  // (밤 1205 · 7893dba5: the table's ↑ — 설비 요약 reads a level up — a bar picked → its equipment drawn, not held as ✕)
+  // (밤 1205 · 7893dba5: the table's ↑ — 설비 요약 reads a level up — a roll picked → its equipment drawn, not held as ✕ · U-195: a bar alone → ✕ kept + chip)
   async S05e(p) { await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(600);
     await open(p, 'tab.eq', 'eqsummary'); await p.waitForTimeout(2000); await unfold(p, 2); await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first().click(); await p.waitForTimeout(600); // (opened on the equipment — the ribbon hides it below: its pass is the way)
-    await unfold(p, 3); await p.locator('[role=treeitem][aria-level="4"]').first().click(); await p.waitForTimeout(600);
+    await unfold(p, 3); await p.locator('[role=treeitem][aria-level="4"]').first().click(); await p.waitForTimeout(3000);
+    const hr = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '', chipR = await p.getByTestId('win-hold').count();
     await unfold(p, 4); await p.locator('[role=treeitem][aria-level="5"]').first().click(); await p.waitForTimeout(3000);
     const h = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '', chip = await p.getByTestId('win-hold').count();
-    check(`S05e 열린 설비 요약 · bar 고름 → '${h.slice(0, 40)}' · 칩 ${chip}`, h.includes(EQ) && chip === 0, { h, chip });
+    // (U-195 12/7: the explorer's click is now the bar alone — the table's B row says ✕ for 설비 분석 (one level up only): the
+    //  window keeps its equipment with the chip (X1(G)); a roll alone is ↑ — it reads its equipment, no chip)
+    check(`S05e 열린 설비 요약 · 롤 고름 → '${hr.slice(0, 40)}' · 칩 ${chipR} · bar 고름 → 그 설비 그대로 + 칩 ${chip}`, hr.includes(EQ) && chipR === 0 && h.includes(EQ) && chip === 1, { hr, chipR, h, chip });
   },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)

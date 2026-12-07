@@ -15,6 +15,19 @@ const cur = (m: TargetsModel) => m.sets[m.groups.g.target];
 const ids = (m: TargetsModel) => cur(m).members.map((x) => x.id);
 
 describe('pickAt — the one click rule (ARCH_02 6.7)', () => {
+  it("U-195: the explorer's plain click is always that one — below a member · inside 2+ (said · back) · Ctrl · Shift as before · a window's as before", () => {
+    const E = { from: 'explorer' as const };
+    const d = pickAt(mk([ref('shelf', 'A')]), 'g', ref('box', 'A2'), E, ctx());
+    expect([ids(d.model), cur(d.model).cur?.id, d.said]).toEqual([['A2'], 'A2', undefined]); // (a level below: that one, the upper let go)
+    const m3 = mk([ref('shelf', 'A'), ref('shelf', 'B'), ref('shelf', 'C')]);
+    const one = pickAt(m3, 'g', ref('shelf', 'B'), E, ctx());
+    expect([ids(one.model), cur(one.model).cur?.id, one.said]).toEqual([['B'], 'B', { k: 'replaced', n: 3 }]);
+    expect(ids(act(one.model, 'g', { op: 'back' }, ctx(11)).model)).toEqual(['A', 'B', 'C']);
+    const c = pickAt(m3, 'g', ref('box', 'A2'), { ...E, ctrl: true }, ctx());
+    expect([ids(c.model), c.said?.k]).toEqual([['A', 'B', 'C'], 'already-in']); // (Ctrl: as before)
+    const w = pickAt(mk([ref('shelf', 'A')]), 'g', ref('box', 'A2'), {}, ctx());
+    expect([ids(w.model), cur(w.model).cur?.id]).toEqual([['A'], 'A2']); // (a window's click: inside → the current one)
+  });
   it('click inside the set: only the current one moves', () => {
     const r = pickAt(mk([ref('shelf', 'A')]), 'g', ref('box', 'A2'), {}, ctx());
     expect([ids(r.model), cur(r.model).cur?.id, r.said]).toEqual([['A'], 'A2', undefined]);
