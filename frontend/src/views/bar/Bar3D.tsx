@@ -387,6 +387,8 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
   const segEdges = useMemo(() => (!selSeg ? [] : [selSeg.k0, selSeg.k1].map((l) => detail.layers.layer_idx.indexOf(l)).filter((k) => k >= 0)),
     [selSeg, detail.layers.layer_idx]);
   const set = useBarSet(); // (6단계: a layer clicked → the window's host — the group's selection there; the rest the old store's)
+  // (검토 S7-134a: 'full' with a range of the group's (a zoom elsewhere · a segment) — all drawn, the range marked: the outside faint)
+  const marked: [number, number] | null = !range && sectionMode === 'full' && layerRange && (layerRange[0] > 0 || layerRange[1] < n - 1) ? [Math.max(0, layerRange[0]), Math.min(n - 1, layerRange[1])] : null;
   // drawn layers: section → 1…k, full → all, range → [lo, hi]
   const [lo, hi] = range ?? (sectionMode === 'range' ? [Math.max(0, layerRange[0]), Math.min(n - 1, layerRange[1])]
     : sectionMode === 'section' && selected != null && selected < n ? [0, selected] : [0, n - 1]);
@@ -417,10 +419,11 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
       // GRADE / 마진율: the layer's own colour (grey = 값 없음); otherwise suspect layers are grey
       let c = colorSpec.quality ? colorSpec.quality.rgb[k] : colorSpec.rgb ? colorSpec.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
       if (shown && !shown[k]) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB; // ghost: faint
+      if (marked && (k < marked[0] || k > marked[1])) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB; // (검토 S7-134a: 'full' with the group's range — every layer drawn, the outside faint)
       for (let v = 0; v < 36; v++) arr.set(c, (k * 36 + v) * 3);
     }
     attr.needsUpdate = true;
-  }, [geom, L, colorSpec, n, shown]);
+  }, [geom, L, colorSpec, n, shown, marked?.[0], marked?.[1]]);
 
   // drawRange: section ∩ animation head (read every frame to avoid re-render)
   useFrame(() => {

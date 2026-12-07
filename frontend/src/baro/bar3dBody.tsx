@@ -155,7 +155,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: Bod
   }, [hov, hxy, detail]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div ref={bodyEl} className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-fpoff={String(opts?.get('fpOff') ?? '')} {...barMenu} tabIndex={-1} onKeyDown={layerKeys} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-dev={shown ? maxDeviation(shown.layers.d).toFixed(2) : undefined} data-comp={comp.join(',') || undefined} data-part={part} data-section={section} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
+    <div ref={bodyEl} className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-fpoff={String(opts?.get('fpOff') ?? '')} {...barMenu} tabIndex={-1} onKeyDown={layerKeys} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-dev={shown ? maxDeviation(shown.layers.d).toFixed(2) : undefined} data-comp={comp.join(',') || undefined} data-part={part} data-section={section} data-paint={detail ? (section === 'range' && lr ? Math.min(lr[1], (detail?.layers.layer_idx.length ?? 0) - 1) - Math.max(0, lr[0]) + 1 : (detail?.layers.layer_idx.length ?? 0)) : undefined} data-marked={detail && section === 'full' && lr && (lr[0] > 0 || lr[1] < (detail?.layers.layer_idx.length ?? 0) - 1) ? `${lr[0]}-${lr[1]}` : undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
@@ -187,6 +187,12 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: Bod
               </span>)}
           </div>
           <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
+          {detail && section === 'full' && lr && (lr[0] > 0 || lr[1] < detail.layers.layer_idx.length - 1) && ( // (검토 S7-134a: 'full' with the group's range — all drawn, the range marked · say it, and the two ways)
+            <span className="badge" data-testid="range-chip" data-range={`${lr[0]}-${lr[1]}`} style={{ position: 'absolute', right: 12, bottom: 56, gap: 6, pointerEvents: 'auto' }}>
+              <span>{t('baro.b3.rangeChip', { a: shownLayer(detail.layers.layer_idx[Math.max(0, lr[0])], detail.dummy ?? 0), b: shownLayer(detail.layers.layer_idx[Math.min(detail.layers.layer_idx.length - 1, lr[1])], detail.dummy ?? 0) })}</span>
+              <button type="button" className="btn sm" data-testid="range-show" onClick={() => setOpt('section', 'range')}>{t('baro.b3.rangeShow')}</button>
+              <button type="button" className="btn sm" data-testid="range-clear" onClick={() => host.set?.({ sectionMode: 'full' })}>{t('baro.b3.rangeClear')}</button>
+            </span>)}
           {detail && vis.length > 0 && (() => { // (검토 S7-57 §2 · rc8 LayerControl: the chosen layer — a slider over the shown layers · ◀ ▶ · its number · ×)
             const L = detail.layers, pos = k >= 0 ? Math.max(0, vis.indexOf(nearestVisible(vis, k, L.layer_idx) ?? vis[0])) : 0;
             const go = (i: number | null) => host.set?.({ selectedLayer: i });

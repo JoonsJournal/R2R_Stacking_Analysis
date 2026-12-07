@@ -101,7 +101,8 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
   const host = useMemo<BarHost>(() => ({
     get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : key === 'hoverLayer' ? (hoverNow() as never)
       : key === 'layerRange' ? (((cur.current.view.get('layerRange') as [number, number] | null | undefined) ?? FULL_RANGE) as never)
-      : key === 'sectionMode' ? ((opts?.get('section') === 'section' ? 'section' : opts?.get('section') === 'range' || cur.current.view.get('layerRange') ? 'range' : 'full') as never) // (S7-56b B12: the 3D's 층 보기 — 단면 · 범위 its option; a range of the group still draws as 범위)
+      : key === 'sectionMode' ? ((opts?.get('section') === undefined ? (cur.current.view.get('layerRange') ? 'range' : 'full') // (a window without the 층 보기 option — FP 모두 · 층 성분: the group's range is its zoom, as before)
+        : opts.get('section') === 'section' ? 'section' : opts.get('section') === 'range' ? 'range' : 'full') as never) // (검토 S7-134a: the 3D — what its button says is what is drawn; the group's range alone no longer makes it 'range' — under 'full' it is marked) // (S7-56b B12: the 3D's 층 보기 — 단면 · 범위 its option; a range of the group still draws as 범위)
       : isLive(key) ? ((cur.current.view.get(GROUP_LIVE[key]) ?? null) as never)
       : isWin(key) ? ((key === 'preset' ? presetOf((opts?.get('preset') as string | undefined) ?? 'iso') : opts?.get(key) ?? winDefault(key)) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
     set, dataset, sub,

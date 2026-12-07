@@ -612,6 +612,7 @@ registerTerms({
   // 7단계 차례 1 걸음 3-3 — 현상 지도 A (S7_차례1_걸음0 §5 · §8 · U-155)
   'baro.kind.eqmap': '현상 지도',
   'baro.kind.eqmap.one': '설비마다 어느 현상이 롤 몇 개에서 나왔나 — 칸 = 설비 × 현상 · 색 = 나온 롤 ÷ 볼 수 있던 롤',
+  'baro.b3.rangeChip': '층 범위 {a} ~ {b}', 'baro.b3.rangeShow': '범위로 보기', 'baro.b3.rangeClear': '범위 풀기', // (검토 S7-134a — the 3D's 'full' with the group's range)
   'baro.eqmap.ph.settle': '초반 자리 잡기', 'baro.eqmap.ph.radius': '간격 변화', 'baro.eqmap.ph.sway': '사행',
   'baro.eqmap.ph.cam_noise': '카메라 한 대만 흔들림', 'baro.eqmap.ph.jig': 'bar 번호 주기', 'baro.eqmap.ph.cam_flip': '카메라 한 대가 반대로',
   'baro.eqmap.ph.cam_step': '카메라 시작값이 뜀', 'baro.eqmap.ph.other': '그 밖',
