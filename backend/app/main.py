@@ -1555,6 +1555,9 @@ def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
     from . import barnorm, causeledger, ctx
     from .eqview import api, job, phenom
     rl = _roll_list(rolls) if rolls else []
+    if bar and not rl and store.bf is not None and "roll_id" in store.bf.columns:  # (a Bar window: its bar's roll — the strip's roll chip)
+        m = store.bf.loc[store.bf.uid == bar, "roll_id"]
+        rl = [str(m.iloc[0])] if len(m) else []
     st, p = job.stamp(), job.ds_path()
 
     def states(e: str, r: list[str]) -> dict | None:

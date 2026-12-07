@@ -481,3 +481,12 @@ def test_eqview_relation_xlsx_has_the_tables_rows_in_the_windows_order(client):
         rows = re.findall(r"<row ", z.read("xl/worksheets/sheet1.xml").decode())
     assert len(rows) == len(ordered(d["rows"])) + 1  # (the header)
     assert client.get("/eqview/relation.xlsx?y=nope").status_code == 422
+
+
+def test_eqview_ctx_a_bar_alone_gives_its_roll(client):
+    """7-나 걸음 2: a Bar window sends only the bar — the strip's roll slot reads that bar's roll (not 'none' for want of rolls)."""
+    from app.main import store as s2
+    row = s2.bf.iloc[0]
+    d = client.get(f"/eqview/ctx?eq={row['equip_id']}&bar={row['uid']}").json()
+    none = client.get(f"/eqview/ctx?eq={row['equip_id']}").json()
+    assert d["roll"] != none["roll"]  # (with the bar: its roll read · without: no rolls)
