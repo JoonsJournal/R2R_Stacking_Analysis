@@ -113,15 +113,31 @@ def make(eq: str, product: str, roll: str) -> dict:
 HEAVY_KEYS = ("fit_max_points", "min_layers")
 
 
-def key(eq: str, product: str, roll: str) -> str:
-    """The roll's key for this dataset state and the heavy step's settings (the kept file's name)."""
+def key(eq: str, product: str, roll: str, version: int | None = None) -> str:
+    """The roll's key for this dataset state and the heavy step's settings (the kept file's name) · `version`: another features
+    version's (U-194: an older file found — '다시 셈 필요')."""
     s = settings()
-    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
+    v = FEATURES_VERSION if version is None else version
+    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{v}".encode()).hexdigest()[:16]
 
 
 def _path(eq: str, product: str, roll: str):
     d = _dir()
     return d / f"{key(eq, product, roll)}.json" if d is not None else None
+
+
+def stale(eq: str, product: str, roll: str) -> bool:
+    """U-194 (검토 S7-135): no kept file for this version but one of an older features version — the roll's σ is to be made again
+    (the old numbers are never shown beside the new)."""
+    d = _dir()
+    if d is None or stored(eq, product, roll):
+        return False
+    return any((d / f"{key(eq, product, roll, v)}.json").exists() for v in range(1, FEATURES_VERSION))
+
+
+def remake(eq: str, product: str, roll: str) -> None:
+    """U-194: the roll's heavy step made again and kept (설비 분석 [계산] — the stale rolls)."""
+    _make_keep(eq, product, roll, _path(eq, product, roll), False)
 
 
 def stored(eq: str, product: str, roll: str) -> bool:

@@ -1279,6 +1279,7 @@ registerTerms({
   'baro.card.period.mixed': '롤마다 섞임 — 위의 롤의 띠를 보세요',
   'baro.card.shake.title': '{eq} · {cam} 흔들림 큼', 'baro.card.shake.this': '{cam}(이 카메라)', 'baro.card.shake.others': '같은 설비의 다른 셋',
   'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)', 'baro.card.shake.rankUsual': '평소(롤들의 가운데)는 전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)',
+  'baro.card.shake.stale': '롤 {n} 개는 다시 셈 필요(옛 판의 롤 파일)', 'baro.card.shake.recalc': '계산', 'baro.card.shake.recalcOn': '셈하는 중 — 상태줄', // (U-194 · 검토 S7-135)
   'baro.card.shake.titleSome': '{eq} · {cam} 롤 {k} / {n} 에서 흔들림 큼', 'baro.card.shake.rolls': '롤마다(때의 차례) — 막대 = 이 카메라 · 붉은빛 = 판정이 본 롤 · 선 = 다른 셋의 가운데', 'baro.card.shake.rollsAria': '롤마다의 흔들림',
   // (U-183 A: the camera tab's roll band · the pooled value's warning · the split by time)
   'baro.cam.band.title': '롤마다의 관계 — 칸 = 롤(때의 차례) · 풀빛 = 함께 · 붉은빛 = 반대(이 카메라만) · 보랏빛 점 = 여럿이 엇갈림(카메라 반대 아님) · 빗금 = 읽을 수 없음',

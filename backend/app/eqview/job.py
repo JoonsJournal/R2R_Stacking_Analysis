@@ -22,7 +22,10 @@ from . import phenom
 log = logging.getLogger("r2r.eqview")
 
 KIND = "phenom"
-STAGES = [("list", "셈할 롤 찾기"), ("rolls", "롤마다 현상 표지")]
+STAGES = [("list", "셈할 롤 찾기"), ("rolls", "롤마다 현상 표지"), ("files", "옛 판 롤 파일 다시 셈")]  # (U-194: the last — [계산] only)
+# U-194 (검토 S7-135 ②): the rolls whose kept heavy file is of an older features version — (is it stale?, make it again) · main
+#  sets them · run only when the user pressed [계산] (start) — never by a window's question (ensure — U-166 ④)
+REMAKE: tuple[Callable[[str, str, str], bool], Callable[[str, str, str], None]] | None = None
 # rc6 성분 바탕 (걸음 0 §3 ①): what runs when the job ends — main sets it (the bases whose kept files moved · read only)
 ON_END: Callable[[], None] | None = None
 # (rc6 걸음 3b · 검토 S7-94 §2: a window asks and the labels are all done already — a data set received in rc4 · L1 ended before:
@@ -122,7 +125,7 @@ def _file_mtime(p: Path | None) -> float:
         return 0.0
 
 
-def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list[str] | None, all_: bool) -> None:
+def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list[str] | None, all_: bool, remake: bool = False) -> None:
     p, st = ds_path(), stamp()
     job.enter("list", 1)
     r = rolls()
@@ -136,6 +139,8 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
     try:
         out = phenom.run(p, st, r, labels_of, eq_pass, step=step, check=job.check, front=front, all_=all_, on_write=_wrote)
         _wrote(len(out), end=True)
+        if remake and REMAKE is not None:
+            _remake(job, r)
         if ON_END is not None:
             try:
                 ON_END()
@@ -145,15 +150,34 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
         _moved["at"] = 0
 
 
+def _remake(job: compjobs.CJob, r: pd.DataFrame) -> None:
+    """U-194: the stale rolls' heavy files made again — one a step · a stop between rolls (the files made stay — [계산] again goes on)."""
+    is_stale, make = REMAKE  # type: ignore[misc]
+    todo = [(str(x.eq), str(x.product), str(x.roll)) for x in r.itertuples()] if len(r) else []
+    todo = [t for t in todo if is_stale(*t)]
+    job.enter("files", max(1, len(todo)))
+    for i, t in enumerate(todo, 1):
+        job.check()
+        job.note = t[2]
+        try:
+            make(*t)
+        except Exception as e:  # noqa: BLE001 — one roll that cannot be made: the next
+            log.warning("롤 파일을 다시 셈하지 못함 %s — %s", t[2], f"{type(e).__name__}: {e}"[:200])
+        job.step(i, t[2])
+        if i % BUMP == 0:
+            _moved["n"] += 1  # (the camera table asks again)
+    _moved["n"] += 1
+
+
 def _have(p: Path, st: str) -> dict[str, str]:
     k = phenom.read(p, st)
     return {} if k.empty else dict(zip(k["roll"].astype(str), k["row_fp"].astype(str), strict=True))
 
 
-def _start(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[str] | None, waiter: str | None, all_: bool) -> dict:
+def _start(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[str] | None, waiter: str | None, all_: bool, remake: bool = False) -> dict:
     i = ds_id()
-    key = f"{KIND}|{i}|{stamp()}|{'all' if all_ else 'cap'}"
-    job = compjobs.start(KIND, key, STAGES, lambda jb: _run(jb, labels_of, eq_pass, front, all_), ctx, [0.02, 0.98],
+    key = f"{KIND}|{i}|{stamp()}|{'all' if all_ else 'cap'}{'|files' if remake else ''}"
+    job = compjobs.start(KIND, key, STAGES, lambda jb: _run(jb, labels_of, eq_pass, front, all_, remake), ctx, [0.02, 0.68, 0.30],
                          reuse_done=False, root=i, place=waiter[:80] if waiter else None)
     if waiter:
         compjobs.attach(job, waiter[:80])
@@ -183,4 +207,4 @@ def start(labels_of: Callable, eq_pass: Callable, ctx: Callable, waiter: str | N
     j = _job()
     if j is not None and j.status in ("running", "queued") and not all_:
         return status()
-    return _start(labels_of, eq_pass, ctx, None, waiter, all_)
+    return _start(labels_of, eq_pass, ctx, None, waiter, all_, remake=True)

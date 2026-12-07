@@ -20,10 +20,10 @@ VERSION = 3  # the stored features' form (heavy step key): 2 = the spike as a bu
 # U-194 (검토 S7-127a · S7-134): the cut step σ's constant — 10 % cut each tail: a normal's σ of the middle 80 % is 0.6616 (0.7886 is the
 # 5 % cut's) — the σ shown was ≈ 0.84 of the true one. SIGMA_R moves every absolute gate on σ by the same ratio, so marks · states ·
 # verdicts stay as they were; SIGMA_SHARE: the variance shares (Sankey A′ · E12) read σ as before ('old' — σ ÷ R) or the true σ ('true')
-# — asked of the user; 'old' until then.
+# — the user's answer 12/7 (검토 S7-135a): 'true'; 'old' kept behind the switch.
 JITTER_C = 0.6616
 SIGMA_R = 0.7886 / JITTER_C
-SIGMA_SHARE = "old"
+SIGMA_SHARE = "true"
 
 
 def share_sigma(s):

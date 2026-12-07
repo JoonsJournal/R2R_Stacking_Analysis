@@ -78,7 +78,7 @@ def summarise(rolls: list[dict], series: str | None = None) -> dict:
     return {"eqs": out, "all_median": [round(x, 3) if x is not None and np.isfinite(x) else None for x in all_med], "n": N, "top_all4": TOP_ALL4}
 
 
-def rows(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str | None = None) -> tuple[list[dict], int]:
+def rows(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str | None = None, is_stale=None) -> tuple[list[dict], int, list[dict]]:
     """The data set's rolls (inside the period) → each kept file's σ [8] (read_kept(eq, model, roll) → dict | None) and how many
     had no kept file (counted, not read again — the roll trend makes them). No equipment in it: kept once, every card reads it
     (검토 S7-96 §2-4 — an equipment changed: summarise only)."""
@@ -86,21 +86,33 @@ def rows(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str |
     if len(t) and (frm or to):
         t1 = t["t1"].astype(str) if "t1" in t else t["t0"].astype(str)
         t = t[((t1 >= frm) if frm else True) & ((t["t0"].astype(str) <= to + "~") if to else True)]
-    out, missing = [], 0
+    out, missing, old = [], 0, []
     for r in t.itertuples() if len(t) else []:
         h = read_kept(str(r.eq), str(r.product), str(r.roll))
         if h is None:
-            missing += 1
+            if is_stale is not None and is_stale(str(r.eq), str(r.product), str(r.roll)):  # (U-194: an older version's file — '다시 셈 필요', no number)
+                old.append({"eq": str(r.eq), "roll": str(r.roll), "t0": str(r.t0)})
+            else:
+                missing += 1
             continue
         sig, nb = roll_sigma(h)
         if nb:
             out.append({"eq": str(r.eq), "roll": str(r.roll), "t0": str(r.t0), "sigma": sig, "bars": nb, "channels": h.get("channels")})
-    return out, missing
+    return out, missing, old
+
+
+def with_stale(out: dict, old: list[dict]) -> dict:
+    """U-194 (검토 S7-135 ①): the stale rolls counted per equipment and in all — the table says '다시 셈 필요' (never their old σ)."""
+    out["stale"] = len(old)
+    for o in old:
+        e = out["eqs"].setdefault(o["eq"], {"cams": [], "n_rolls": 0, "n_bars": 0, "all4": False, "four": None})
+        e.setdefault("stale", []).append({"roll": o["roll"], "t0": o["t0"]})
+    return out
 
 
 def read(rolls_table: pd.DataFrame, read_kept, frm: str | None = None, to: str | None = None, series: str | None = None) -> dict:
     """rows() → summarise() (the answer · `series`: that equipment's rolls' σ too)."""
-    rs, missing = rows(rolls_table, read_kept, frm, to)
+    rs, missing, _old = rows(rolls_table, read_kept, frm, to)
     out = summarise(rs, series)
     out["missing"] = missing
     return out

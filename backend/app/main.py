@@ -1921,6 +1921,8 @@ def _hook_base() -> None:
     from .eqview import job as l1job
     l1job.ON_END = _base_refresh if partsbase.ON else None  # (repOn off: the bases are never made at the L1 end — S7-87b §3-2)
     l1job.ON_DONE = _base_on_done if partsbase.ON else None  # (the same when L1 ended before — once a data set × stamp)
+    from .rolltrend import heavy as _heavy
+    l1job.REMAKE = (_heavy.stale, _heavy.remake)  # (U-194 · 검토 S7-135 ②: [계산] makes the older version's roll files again)
 
 
 _hook_base()
@@ -2036,9 +2038,9 @@ def eqview_camsigma(frm: str | None = Query(None, alias="from"), to: str | None 
         return {"off": True, "eqs": {}}
     st = job.stamp()
     # (검토 S7-96 §2-4: the rolls' σ kept once without the equipment — another equipment: summarise only)
-    rs, missing = store.memo(("eqview.camsigma.rows", frm, to, st, job.moved(), store.key),
-                             lambda: camsigma.rows(job.rolls(), lambda e, m, r: heavy._read(heavy._path(e, m, r)), frm, to))
-    out = camsigma.summarise(rs, eq)  # (eq: that equipment's rolls' σ too — the card)
+    rs, missing, old = store.memo(("eqview.camsigma.rows", frm, to, st, job.moved(), store.key),
+                                  lambda: camsigma.rows(job.rolls(), lambda e, m, r: heavy._read(heavy._path(e, m, r)), frm, to, heavy.stale))
+    out = camsigma.with_stale(camsigma.summarise(rs, eq), old)  # (eq: that equipment's rolls' σ too — the card · U-194: the stale rolls)
     out["missing"] = missing
     return out
 

@@ -522,7 +522,7 @@ export type CauseRoll = { roll: string; model: string | null; n_bars: number; en
 /** U-183 C (backend eqview/camsigma): per equipment × camera × axis — σ µm · its other three · the whole · the place. */
 export type CamSigmaCam = { camera: string; c: number; axis: 'X' | 'Y'; sigma: number | null; others: number | null; all: number | null; rank: number | null; of: number; pct: number | null;
   rolls?: { roll: string; t0: string | null; sigma: number | null }[] };
-export type CamSigma = { off?: boolean; eqs: Record<string, { cams: CamSigmaCam[]; n_rolls: number; n_bars: number; all4: boolean; four: number | null }>; all_median?: (number | null)[]; n?: number; missing?: number };
+export type CamSigma = { off?: boolean; eqs: Record<string, { cams: CamSigmaCam[]; n_rolls: number; n_bars: number; all4: boolean; four: number | null; stale?: { roll: string; t0: string | null }[] }>; all_median?: (number | null)[]; n?: number; missing?: number; stale?: number }; // (stale: U-194 — older-version roll files)
 export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][];
   unreadable?: { roll: string; camera: string; axis: string; why: string }[]; per_roll_flip?: { roll: string; flipped: string[] }[]; // (RC7 6-1 · 6-2)
   bands?: { roll: string; t0: string | null; rel: (number | null)[][] | null; ok: boolean[][] | null; noise: (number | null)[] | null }[] }; // (U-183 A: per roll, in time order)
@@ -901,6 +901,8 @@ export const api = {
   rollStates: (eq: string, rolls: string[]) => get<{ eq: string; phenomena: string[]; rolls: Record<string, Record<string, 'hit' | 'none' | 'unseen' | 'pending'>>; missing: string[] }>(`/eqview/rollstates${q({ eq, rolls: rolls.join(',') })}`),
   /** U-183 C: how much each camera shakes — one equipment's rolls' σ with the places of the whole (the kept files' sigma). */
   camSigma: (eq: string) => get<CamSigma>(`/eqview/camsigma${q({ eq })}`),
+  /** U-194 (검토 S7-135 ②): the 설비 분석 job started by the user — the labels left · then the older-version roll files made again. */
+  eqviewStart: () => send<unknown>('POST', withDataset('/eqview/phenom/start?waiter=camsigma')),
   rollHistory: (eq: string, rolls: string[]) => get<{ equip_id: string; history: Record<string, RollHistory> }>(`/equipments/${encodeURIComponent(eq)}/roll-history${q({ rolls: rolls.join(',') })}`),
   rollHistorySet: (eq: string, roll: string, row: RollHistory) => send<{ roll: string; row: RollHistory }>('PUT', withDataset(`/equipments/${encodeURIComponent(eq)}/roll-history/${encodeURIComponent(roll)}`), row),
   equipRecords: (eq: string) => get<{ equip_id: string; records: EquipRecord[] }>(`/equipments/${encodeURIComponent(eq)}/equip-records${q({})}`),

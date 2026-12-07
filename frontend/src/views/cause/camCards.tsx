@@ -5,7 +5,8 @@
 // to be in three languages — U-184) · the old frame keeps the Korean given here.
 import { useWinWords } from '../../lib/winStore';
 import { GlyphPlain } from '../../components/GlyphPlain';
-import type { CauseFamily } from '../../api';
+import { useState } from 'react';
+import { api, type CauseFamily } from '../../api';
 import { camState, relColour, type Band, FLIP } from './camBand';
 
 type Arrow = { corner: string; camera: string; actual: (number | null)[]; expected: (number | null)[] };
@@ -95,10 +96,19 @@ const med = (xs: number[]) => { const s = xs.filter(Number.isFinite).sort((a, b)
  *  place inside the axis. Every roll loud (or none given): the equipment's values as they were. */
 export function CamShakeCard({ eq, cam, sig, loud = [], of = 0 }: { eq: string; cam: number; sig: import('../../api').CamSigma | null; loud?: string[]; of?: number }) {
   const w = useWinWords();
+  const [started, setStarted] = useState(false); // (U-194: the stale rolls' [계산] pressed — the job runs on the status line)
   const e = sig?.eqs?.[eq];
   if (!e) return null;
   const rows = e.cams.filter((x) => x.c === cam);
-  if (!rows.length) return null;
+  // (U-194 · 검토 S7-135 ①: rolls whose kept file is of the older version — said, faint, never their old σ beside the new)
+  const staleN = e.stale?.length ?? 0;
+  const staleLine = staleN > 0 && (
+    <div className="small muted row" data-testid="cause-card-shake-stale" data-n={staleN} style={{ opacity: 0.75, marginTop: 4, gap: 6, alignItems: 'center' }}>
+      <span>{w('baro.card.shake.stale', { n: staleN }, `롤 ${staleN} 개는 다시 셈 필요(옛 판의 롤 파일)`)}</span>
+      <button type="button" className="btn sm" data-testid="cause-card-shake-recalc" disabled={started} onClick={() => { setStarted(true); void api.eqviewStart().catch(() => setStarted(false)); }}>
+        {started ? w('baro.card.shake.recalcOn', {}, '셈하는 중 — 상태줄') : w('baro.card.shake.recalc', {}, '계산')}</button>
+    </div>);
+  if (!rows.length) return staleLine ? <div className="panel" data-testid="cause-card-shake" data-cam="" style={{ marginBottom: 10, padding: 10 }}>{staleLine}</div> : null;
   const name = rows[0].camera;
   const some = loud.length > 0 && of > 0 && loud.length < of, inLoud = new Set(loud);
   const axes = rows.map((x) => {
@@ -156,6 +166,7 @@ export function CamShakeCard({ eq, cam, sig, loud = [], of = 0 }: { eq: string; 
             <div className="small muted" data-testid="cause-card-shake-target">{w('baro.card.shake.target', { v: (thisV - othV).toFixed(2) }, `목표(같은 설비의 다른 셋)까지 ${(thisV - othV).toFixed(2)} µm 낮춰야 함`)}</div>)}
           {strip(per)}
         </div>))}
+      {staleLine}
       {axes.some((a) => a.per.length >= 2) && <div className="small muted">{w('baro.card.shake.rolls', {}, '롤마다(때의 차례) — 막대 = 이 카메라 · 붉은빛 = 판정이 본 롤 · 선 = 다른 셋의 가운데')}</div>}
       {worst.rank != null && (
         <div className="small" data-testid="cause-card-shake-rank" style={{ marginTop: 6 }}>{some

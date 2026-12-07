@@ -81,7 +81,7 @@ def test_the_place_is_inside_one_axis_and_rows_are_kept_without_the_equipment():
     fp1x = next(c for c in a["eqs"]["E0"]["cams"] if c["camera"] == "FP1" and c["axis"] == "X")
     assert (fp1x["rank"], fp1x["of"]) == (1, 8)
     t, rd = setup()
-    got, missing = camsigma.rows(t, rd)
+    got, missing, old = camsigma.rows(t, rd)
     b = camsigma.summarise(got, "EQ03")
     b["missing"] = missing
     assert b == camsigma.read(t, rd, series="EQ03") and missing == 0 and len(got) == 20
