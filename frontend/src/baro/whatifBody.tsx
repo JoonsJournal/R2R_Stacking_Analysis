@@ -26,7 +26,7 @@ const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).
 const stepWord = (s: Step) => (s.kind === 'M2' ? t('baro.wi.m2', { cam: `FP${s.cam + 1}`, ax: s.axis ? 'Y' : 'X', v: s.target })
   : s.kind === 'M4' ? t('baro.wi.m4') : s.kind === 'P1' ? t('baro.wi.p1', { v: s.target }) : t('baro.wi.p2', { n: s.factors.length, k: Math.round(s.keep * 100) }));
 
-export function WhatifBody({ resolved, win }: BodyProps) {
+export function WhatifBody({ resolved, win, pick }: BodyProps) {
   const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
   const root = resolved.units[0]?.ref.root ?? null;
   const [eq, product] = (rolls[0] ?? '').split('|');
@@ -65,12 +65,13 @@ export function WhatifBody({ resolved, win }: BodyProps) {
         <span className="muted">{steps.map(stepWord).join(' · ') || t('baro.wi.none')}</span>
       </div>
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
-      {d && <Result d={d} />}
+      {d && <Result d={d} onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
+        us.slice(0, 200).forEach((u, i) => pick({ root, kind: 'bar', id: u }, i ? { ctrl: true } : {})); }} />}
       {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} />}
     </div>);
 }
 
-function Result({ d }: { d: Answer }) {
+function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) => void }) {
   const left = Object.values(d.left ?? {}).reduce((a, b) => a + b, 0);
   const dc = d.le_c[0] != null && d.le_c[1] != null ? (d.le_c[1]! - d.le_c[0]!) * 100 : null;
   return (<>
@@ -78,11 +79,11 @@ function Result({ d }: { d: Answer }) {
       {t('baro.wi.head', { c0: pct(d.le_c[0]), c1: pct(d.le_c[1]), dc: dc == null ? '—' : `${dc >= 0 ? '+' : ''}${dc.toFixed(1)}`, up: d.up, down: d.down, same: d.same, left })}
     </div>
     <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-      <Flow flow={d.flow} />
+      <Flow flow={d.flow} onPick={onPick} />
       <table className="core-table t-body" data-testid="whatif-table" style={{ borderCollapse: 'collapse' }}>
         <thead><tr><th>{t('baro.wi.nowAs')}</th>{GR.map((g) => <th key={g}>{g}</th>)}</tr></thead>
         <tbody>{GR.map((a) => <tr key={a}><th>{a}</th>{GR.map((b) => { const n = d.flow?.[a]?.[b] ?? 0; const up = b < a, down = b > a;
-          return <td key={b} data-testid="whatif-cell" data-from={a} data-to={b} data-n={n} style={{ textAlign: 'right', padding: '2px 8px', background: n ? (up ? 'rgba(25,118,210,0.18)' : down ? 'rgba(239,108,0,0.2)' : 'rgba(154,160,166,0.15)') : undefined }}
+          return <td key={b} data-testid="whatif-cell" data-nav-skip="" data-from={a} data-to={b} data-n={n} onClick={() => n && onPick(a, b)} style={{ cursor: n ? 'pointer' : undefined, textAlign: 'right', padding: '2px 8px', background: n ? (up ? 'rgba(25,118,210,0.18)' : down ? 'rgba(239,108,0,0.2)' : 'rgba(154,160,166,0.15)') : undefined }}
             title={up ? t('baro.wi.upTip') : down ? t('baro.wi.downTip') : ''}>{n || ''}</td>; })}</tr>)}</tbody>
       </table>
     </div>
@@ -91,7 +92,7 @@ function Result({ d }: { d: Answer }) {
 }
 
 /** ② the grade flow — now (left) → assumed (right); a line's thickness = its bars (the label on every picture). */
-function Flow({ flow }: { flow: Answer['flow'] }) {
+function Flow({ flow, onPick }: { flow: Answer['flow']; onPick: (from: string, to: string) => void }) {
   const W = 260, H = 200, top = 18, row = (H - top - 10) / 4;
   const max = Math.max(1, ...GR.flatMap((a) => GR.map((b) => flow?.[a]?.[b] ?? 0)));
   return (
@@ -100,7 +101,7 @@ function Flow({ flow }: { flow: Answer['flow'] }) {
       {GR.map((g, i) => <g key={g}><text x={4} y={top + row * i + row / 2 + 4} fontSize={12}>{g}</text><text x={W - 14} y={top + row * i + row / 2 + 4} fontSize={12}>{g}</text></g>)}
       {GR.flatMap((a, i) => GR.map((b, j) => { const n = flow?.[a]?.[b] ?? 0; if (!n) return null;
         const y0 = top + row * i + row / 2, y1 = top + row * j + row / 2, col = j < i ? '#1976D2' : j > i ? '#EF6C00' : 'rgba(154,160,166,0.6)';
-        return <path key={a + b} data-testid="whatif-flowline" data-from={a} data-to={b} data-n={n} d={`M20 ${y0} C ${W / 2} ${y0}, ${W / 2} ${y1}, ${W - 20} ${y1}`} fill="none" stroke={col} strokeWidth={Math.max(1, (n / max) * 18)} opacity={0.85}><title>{`${a} → ${b}: ${n}`}</title></path>; }))}
+        return <path key={a + b} data-testid="whatif-flowline" data-nav-skip="" style={{ cursor: 'pointer' }} onClick={() => onPick(a, b)} data-from={a} data-to={b} data-n={n} d={`M20 ${y0} C ${W / 2} ${y0}, ${W / 2} ${y1}, ${W - 20} ${y1}`} fill="none" stroke={col} strokeWidth={Math.max(1, (n / max) * 18)} opacity={0.85}><title>{`${a} → ${b}: ${n}`}</title></path>; }))}
     </svg>);
 }
 
