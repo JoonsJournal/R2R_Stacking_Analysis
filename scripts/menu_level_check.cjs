@@ -96,7 +96,7 @@ const BAR = /^open\.(bar[a-z0-9]*|fpchart)$/, ROLL = /^open\.(fprun|roll[a-z]+)$
     // B: a bar — the Bar windows · the roll windows too (U-153) · up through 넘기기
     await unpick(); await bar0.click(); await p.waitForTimeout(400);
     const mb = await menuOf(bar0);
-    judge('a bar', mb, { bars: true, rolls: (r) => r.length >= 5, pass: ['baro.go.roll', 'baro.go.cause'], noPass: ['baro.go.bar', 'baro.go.eq'] });
+    judge('a bar', mb, { bars: true, rolls: (r) => r.length >= 5, pass: ['baro.go.roll', 'baro.go.cause', 'baro.go.eq'], noPass: ['baro.go.bar'] }); // (검토 S7-138: 설비 분석 ↑ from a bar too)
     check(`a bar and another roll picked: the head says how it is read ("${mx.head.slice(0, 70)}")`, /섞여/.test(mx.head), mx.head);
     // 차례 7 걸음 1 (S7-47 §3 2): 넘기기 ▸ 원인 분석 from a bar — its roll becomes the pick and the 2판 window 원인 분석 opens (not
     //   the old frame) · then ▸ 설비 분석 from that roll — the 2판 설비 요약 opens and the pick stays (U-153)

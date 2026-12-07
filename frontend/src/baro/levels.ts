@@ -109,10 +109,10 @@ export const ANALYSIS: Record<LevelRow, Record<Analysis, Cell>> = {
   'R+': four('up', 'open', 'open', 'none'),
   'R+x': four('open', 'open', 'cond', 'none'),
   R1: four('up', 'open', 'open', 'none'),
-  // (U-153 · review S7-6b §3: one level up is *read* by itself — a bar's roll is one, so the 롤 분석 windows open from bars and
-  //  draw their rolls, the pick as it is; going *down* is many, so it changes the pick: only through 넘기기. One level only —
-  //  설비 · 원인 분석 from a bar stay ↑ / ✕.)
-  B: four('none', 'up', 'open', 'open'),
+  // (U-153 · review S7-6b §3: up is *read* by itself — a bar's roll is one, so the 롤 분석 windows open from bars and draw their
+  //  rolls, the pick as it is; going *down* is many, so it changes the pick: only through 넘기기. 검토 S7-138: up any number of
+  //  levels — above a bar is always one (its roll · model · equipment): 설비 · 원인 분석 from a bar read its equipment ↑.)
+  B: four('up', 'up', 'open', 'open'),
 };
 export const rowOf = (p: Picked): LevelRow => (p.level === 'R+' && p.mixed ? 'R+x' : p.level);
 const ANALYSIS_WHY: Record<Analysis, Why> = { eq: { how: 'pick', what: 'eq' }, cause: { how: 'pick', what: 'model' }, roll: { how: 'pick', what: 'model' }, bar: { how: 'pick', what: 'bar' } };

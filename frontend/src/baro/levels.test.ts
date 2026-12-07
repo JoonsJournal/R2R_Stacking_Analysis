@@ -90,7 +90,7 @@ describe('the four analyses × the level — NOTE_1128 §2 as written (● open 
   beforeAll(() => { REP.on = false; }); afterAll(() => { REP.on = true; }); // (as written: the 성분 바탕 off — rc5 as merged)
   //                         설비  원인  롤   Bar
   const NOTE: Record<LevelRow, string> = {
-    D: '● – – –', F: '● ● ○ –', 'E+': '● ● ○ –', E1: '● ● ● –', EP: '↑ ● ● –', P: '● ● ○ –', 'R+': '↑ ● ● –', R1: '↑ ● ● –', 'R+x': '● ● ○ –', B: '– ↑ ● ●', // (U-153: 롤 분석 from a bar — read one level up, the pick as it is)
+    D: '● – – –', F: '● ● ○ –', 'E+': '● ● ○ –', E1: '● ● ● –', EP: '↑ ● ● –', P: '● ● ○ –', 'R+': '↑ ● ● –', R1: '↑ ● ● –', 'R+x': '● ● ○ –', B: '↑ ↑ ● ●', // (U-153: 롤 분석 from a bar — read one level up, the pick as it is)
   };
   const M: Record<string, Cell> = { '●': 'open', '○': 'cond', '↑': 'up', '–': 'none' };
   it('ten rows × four = forty cells', () => {
@@ -159,9 +159,9 @@ describe('the two small rules of 롤 분석 (걸음 0 §2 · §10 물음 2 · 3)
     expect([s.cell, say(s.why), cellOf(matrix, levelOf(five, tree)).cell]).toEqual(['none', '설비 × 모델 5개 — 넷까지 나눠 엽니다 · 롤 매트릭스에서 함께 보거나 고른 것을 줄이세요', 'open']);
     expect(cellOf(fprun, levelOf(five.slice(0, 4), tree)).side).toBe(4);
   });
-  it('a bar: 롤 분석 opens (U-153 — its roll read, one level up) · 설비 분석 not · the data set: no line', () => {
+  it('a bar: 롤 분석 opens (U-153 — its roll read) · 설비 분석 ↑ (검토 S7-138 — up any number of levels) · the data set: no line', () => {
     expect([cellOf(fprun, levelOf([bar('b1')], tree)).cell, cellOf(matrix, levelOf([bar('b1')], tree)).cell, cellOf(matrix, levelOf([ref('dataset', ROOT)], tree)).cell]).toEqual(['open', 'open', 'none']);
-    expect([analysisCell('roll', levelOf([bar('b1')], tree)).cell, analysisCell('cause', levelOf([bar('b1')], tree)).cell, analysisCell('eq', levelOf([bar('b1')], tree)).cell]).toEqual(['open', 'up', 'none']); // (one level only)
+    expect([analysisCell('roll', levelOf([bar('b1')], tree)).cell, analysisCell('cause', levelOf([bar('b1')], tree)).cell, analysisCell('eq', levelOf([bar('b1')], tree)).cell]).toEqual(['open', 'up', 'up']); // (검토 S7-138: up any number of levels)
   });
 });
 

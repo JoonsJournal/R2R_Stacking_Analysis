@@ -59,8 +59,8 @@ const BASE = process.argv[2], OUT = process.argv[3];
       const ch = async () => lpb.locator('[data-testid=rail-seg][data-chosen="1"]').count();
       let presses = 0; while ((await ch()) && presses < 3) { await p.keyboard.press('Escape'); await p.waitForTimeout(1000); presses++; }
       const s5b = await st();
-      console.log(`(said: Esc presses to let go of a part-of-the-bar segment: ${presses} — 2 in rc5 too; a whole-bar one takes 1 — NOW 12/7)`);
-      check(`⑤ a segment picked (${s5.range}) → 전체 · all ${s5.paint}/${s5.n} · marked · chip; let go → no range · no chip`, s5.section === 'full' && s5.paint === s5.n && s5.marked && s5.chip === 1 && !s5b.range && !s5b.chip && s5b.paint === s5b.n, { s5, s5b });
+      console.log(`(Esc presses to let go of a part-of-the-bar segment: ${presses} — 검토 S7-136: one)`);
+      check(`⑤ a segment picked (${s5.range}) → 전체 · all ${s5.paint}/${s5.n} · marked · chip; let go → no range · no chip`, s5.section === 'full' && s5.paint === s5.n && s5.marked && s5.chip === 1 && !s5b.range && !s5b.chip && s5b.paint === s5b.n && presses === 1, { s5, s5b, presses });
     } else console.log('(⑤ said: this bar has no part-of-the-bar segment on the rail)');
     // 가 another bar (the next row) with a zoom → the 3D keeps 전체 and draws every layer of the new bar
     await zoom(); const g0 = await st();

@@ -25,6 +25,6 @@ describe('설비 타임라인', () => {
     expect(cellOf(row, picked('D')).cell).toBe('open');
     expect(cellOf(row, picked('E1')).cell).toBe('open');
     expect(cellOf(row, picked('EP')).cell).toBe('up');
-    expect(cellOf(row, picked('B')).cell).toBe('none');
+    expect(cellOf(row, picked('B')).cell).toBe('up'); // (검토 S7-138: above a bar is one — read up)
   });
 });

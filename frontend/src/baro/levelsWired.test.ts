@@ -29,9 +29,9 @@ describe('the lines that go to the old frame — their level (baro/ribbon)', () 
     expect([off('eq.timeline', [R1]), off('cause.verdict', [R1]), off('go.cause', [R1]), off('go.bar', [R1]), off('go.data', [R1])])
       .toEqual(['넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다', '', '', '', '']);
   });
-  it('a bar picked: 원인 분석 · 롤 분석 through their 넘기기 lines (the way up is on) · 설비 분석 off', () => {
+  it('a bar picked: 원인 분석 · 롤 분석 · 설비 분석 through their 넘기기 lines (the way up is on — 검토 S7-138)', () => {
     expect([off('cause.verdict', [bar('b1')]), off('go.cause', [bar('b1')]), off('go.roll', [bar('b1')]), off('eq.report', [bar('b1')])])
-      .toEqual(['넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다', '', '', '설비를 고르세요']);
+      .toEqual(['넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다', '', '', '넘기기 ▸ 에서 엽니다 — 대상이 위 레벨로 바뀝니다']);
   });
   it('an equipment picked: 설비 · 원인 · 롤 on; a row pressed outside the set is that row alone', () => {
     expect([off('eq.compare', [eq('EQ1')]), off('cause.cand', [eq('EQ1')]), off('go.roll', [eq('EQ1')]), off('go.bar', [eq('EQ1')])]).toEqual(['', '', '', '롤을 하나 또는 bar 를 고르세요']);
@@ -149,9 +149,9 @@ describe('U-153: a window that reads one level up says so in its head (baro/app/
 });
 
 describe('걸음 2 (review S7-2 §2 ②): every analysis that is ↑ at a level has its 넘기기 line there', () => {
-  it('설비 분석 from a roll · a model (↑): 설비 분석으로 is on · from a bar (✕ — two levels up): off · 원인 분석 from a bar (↑): 원인 분석으로 on', () => {
+  it('설비 분석 from a roll · a model · a bar (↑ — 검토 S7-138): 설비 분석으로 is on · 원인 분석 from a bar (↑): 원인 분석으로 on', () => {
     const cmds = ribbonCommands(tree as unknown as BaroTree), off = (id: string, members: TargetRef[]) => say(cmds.find((c) => c.id === `baro.${id}`)!.when?.({ win: null, members }) ?? null);
-    expect([off('go.eq', [R1]), off('go.eq', [model('EQ1|CM01')]), off('go.eq', [bar('b1')]), off('go.cause', [bar('b1')])]).toEqual(['', '', '설비를 고르세요', '']);
+    expect([off('go.eq', [R1]), off('go.eq', [model('EQ1|CM01')]), off('go.eq', [bar('b1')]), off('go.cause', [bar('b1')])]).toEqual(['', '', '', '']);
     // (the table itself: wherever an analysis is ↑ there is a 넘기기 line of that analysis that is on)
     const passOf: Record<string, string> = { eq: 'go.eq', cause: 'go.cause', roll: 'go.roll', bar: 'go.bar' };
     const at: [string, TargetRef[]][] = [['EP', [model('EQ1|CM01')]], ['R1', [R1]], ['R+', [R1, R2]], ['B', [bar('b1')]]];

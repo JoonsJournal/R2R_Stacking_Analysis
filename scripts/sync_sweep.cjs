@@ -193,16 +193,16 @@ const CASES = {
     const n = await body.getByTestId('sway-card').count(), t = (await body.getByTestId('sway-card-title').innerText().catch(() => '')).trim();
     check(`S36 (라) 새로 고침 뒤 사행 카드 ${n} '${t}'`, n === 1 && t.startsWith(`${SW_EQ} · `), { n, t });
   },
-  // (밤 1205 · 7893dba5: the table's ↑ — 설비 요약 reads a level up — a roll picked → its equipment drawn, not held as ✕ · U-195: a bar alone → ✕ kept + chip)
+  // (밤 1205 · 7893dba5: the table's ↑ — 설비 요약 reads a level up — a roll picked → its equipment drawn, not held as ✕ · U-195 + 검토 S7-138: a bar alone → ↑ too)
   async S05e(p) { await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(600);
     await open(p, 'tab.eq', 'eqsummary'); await p.waitForTimeout(2000); await unfold(p, 2); await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: MODEL }).first().click(); await p.waitForTimeout(600); // (opened on the equipment — the ribbon hides it below: its pass is the way)
     await unfold(p, 3); await p.locator('[role=treeitem][aria-level="4"]').first().click(); await p.waitForTimeout(3000);
     const hr = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '', chipR = await p.getByTestId('win-hold').count();
     await unfold(p, 4); await p.locator('[role=treeitem][aria-level="5"]').first().click(); await p.waitForTimeout(3000);
     const h = (await heads(p)).find((x) => x.kind === 'eqsummary')?.head ?? '', chip = await p.getByTestId('win-hold').count();
-    // (U-195 12/7: the explorer's click is now the bar alone — the table's B row says ✕ for 설비 분석 (one level up only): the
-    //  window keeps its equipment with the chip (X1(G)); a roll alone is ↑ — it reads its equipment, no chip)
-    check(`S05e 열린 설비 요약 · 롤 고름 → '${hr.slice(0, 40)}' · 칩 ${chipR} · bar 고름 → 그 설비 그대로 + 칩 ${chip}`, hr.includes(EQ) && chipR === 0 && h.includes(EQ) && chip === 1, { hr, chipR, h, chip });
+    // (U-195 12/7: the explorer's click is now the bar alone · 검토 S7-138: up any number of levels — the table's B row reads its
+    //  equipment ↑: 설비 요약 draws it, no chip, a roll and a bar alike)
+    check(`S05e 열린 설비 요약 · 롤 고름 → '${hr.slice(0, 40)}' · 칩 ${chipR} · bar 고름 → '${h.slice(0, 40)}' · 칩 ${chip}`, hr.includes(EQ) && chipR === 0 && h.includes(EQ) && chip === 0, { hr, chipR, h, chip });
   },
   async S20(p) { // a lead standing (S11's), then another data set picked → the lead let go
     await CASES.S11(p); res.pop(); // (its set-up — its own line already said)

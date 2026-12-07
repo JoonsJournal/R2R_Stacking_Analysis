@@ -117,8 +117,10 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
       const t = dir > 0 ? stops.find((l) => l > cur) : [...stops].reverse().find((l) => l < cur);
       if (t != null) { go(t); e.preventDefault(); }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // (검토 S7-136: capture — the frame's Esc (bubble, registered first) lets go of the current one and the render that follows took
+    //  this listener off mid-dispatch: a part-of-the-bar segment needed two presses. Here first: one press lets go of the segment.)
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   });
   // events on their signal's lane, decisive ◆ at the left edge, grade ▶ beside the grade band
   const lane = (k: MarkKind, m?: Mark) => {

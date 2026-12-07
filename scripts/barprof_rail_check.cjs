@@ -39,6 +39,19 @@ const BASE = process.argv[2], OUT = process.argv[3] || null;
     await p.keyboard.press('Escape'); await p.waitForTimeout(800);
     const r2 = await body.getAttribute('data-range');
     check(`③ a segment pressed on the rail: the group's range ${r0 ?? '–'} → ${r1 ?? '–'} → Esc ${r2 ?? '–'}`, !r0 && !!r1 && !r2, { r0, r1, r2 });
+    { // (검토 S7-136: a part-of-the-bar segment (zigzag-like) — one Esc lets go of it and its range (it took two: the frame's Esc
+      //  re-rendered the rail mid-dispatch)
+      const n = Number(await body.getAttribute('data-layers') ?? 0) || 0;
+      const ks = await body.locator('[data-testid=rail-seg]').evaluateAll((es) => es.map((e) => Number(e.getAttribute('data-k1')) - Number(e.getAttribute('data-k0')) + 1));
+      const part = ks.findIndex((w) => n ? w < n : w < Math.max(...ks));
+      if (part >= 0) {
+        await body.locator('[data-testid=rail-seg]').nth(part).click({ force: true }); await p.waitForTimeout(800);
+        const q1 = await body.getAttribute('data-range'), c1 = await body.locator('[data-testid=rail-seg][data-chosen="1"]').count();
+        await p.keyboard.press('Escape'); await p.waitForTimeout(800);
+        const q2 = await body.getAttribute('data-range'), c2 = await body.locator('[data-testid=rail-seg][data-chosen="1"]').count();
+        check(`③′ a part-of-the-bar segment (#${part}): range ${q1 ?? '–'} · chosen ${c1} → one Esc → range ${q2 ?? '–'} · chosen ${c2}`, !!q1 && c1 === 1 && !q2 && c2 === 0, { q1, c1, q2, c2 });
+      } else console.log('(③′ said: no part-of-the-bar segment on this bar)');
+    }
     // ④ (S7-58 · NOTE_1201b §1): rc8's row left the body — the tool · 값 맞춤 on the tool row
     const inBody = await body.locator('[data-testid=profile-tool], [data-testid=profile-full], [data-testid=profile-fit]').count();
     await win.locator('.core-win-tools [data-cmd="opt.barprof.tool.pan"]').first().click(); await p.waitForTimeout(400);
