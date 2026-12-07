@@ -97,6 +97,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const diagEl = useRef<HTMLSpanElement | null>(null);
   const [factorM, setFactorM] = useWinOpt('roll', 'anim.factor', 200);
   const [state, setState] = useState<State>('stopped');
+  const stNow = useRef<State>(state); stNow.current = state; // (검토 S7-140 · rc8_span: the state as of now — a paint drawn before the render that follows a span message must not speak)
   const [hl, setHl] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const smax = interaction().anim_speed_max;
@@ -173,7 +174,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; LS.play({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
     // RC7 2-2: paused, a place the person set here (the bar, a step, a key) is the one selection; one that came from the
     // selection is not sent back (selKey); playing, only the 재생 위치 goes (the selection does not move with the play)
-    if (!c.playing && state === 'paused' && key !== c.selKey) {  // (RC8 5장 · U-7: a place inside the span being played keeps the span everywhere — it said span: null and let it go)
+    if (!c.playing && state === 'paused' && stNow.current === 'paused' && key !== c.selKey) {  // (RC8 5장 · U-7: a place inside the span being played keeps the span everywhere — it said span: null and let it go)
       c.selKey = key;
       const sb = LS.get().span?.bars, same = !!span && !!sb && sb[0] === span.from[0] && sb[1] === span.to[0];
       if ((!span && !sb) || same) {  // (a span changing — this window's and the selection's differ for a moment, either way: say nothing — never a place outside it, never "no span" over a new one)
@@ -248,7 +249,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     if (m.t === 'value') { setKind(m.v); return; } // (the run chart's value kind — also while playing)
     if (m.t === 'hello') { announceValue(kindRef.current); return; } // (a window just opened asks — RB7)
     if (clk.current.playing || !d || !seq) return;
-    if (m.t === 'span') { setSpan(m.span); clk.current.pos = 0; setState('stopped'); LS.play(null); return; }
+    if (m.t === 'span') { stNow.current = 'stopped'; setSpan(m.span); clk.current.pos = 0; setState('stopped'); LS.play(null); return; } // (stopped at once: the paint between this and the render said 'Bar1 layer 1, no span' — a point outside the new span)
     goTo(m.uid, m.layer);
   })), [d, seq, unit, setKind]); // eslint-disable-line react-hooks/exhaustive-deps
   // a bar · layer chosen elsewhere (any view or window — RC7 2-1): not playing, the animation goes there and stays paused
