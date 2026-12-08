@@ -14,7 +14,7 @@ describe('fprun options (UI_05)', () => {
     expect(by('kind').filter((k) => !k.startsWith('rt.') && k !== 'dummyEst').length + 1).toBe(FPRUN_ROWS.kind); // (#24 rt.band · rt.reset · rt.out = one row · U-136's dummyRec · dummyEst = one row)
     expect(by('group')).toEqual(['parity', 'paritySplit', 'axisMode', 'rtOut', 'rtPick']); // (#22 · 23 = rtOut + rtPick — one row)
     expect(by('app')).toEqual(['fpMark', 'fpJoinAll', 'lineRowH']); // (U-10: the line charts' one row height — the app's)
-    expect(FPRUN_ROWS.window + FPRUN_ROWS.kind + FPRUN_ROWS.group + FPRUN_ROWS.app).toBe(31); // (UI_05's 27 + U-136 + U-130 + U-141 ②'s two)
+    expect(FPRUN_ROWS.window + FPRUN_ROWS.kind + FPRUN_ROWS.group + FPRUN_ROWS.app).toBe(32); // (UI_05's 27 + U-136 + U-130 + U-141 ②'s two + 7-나 R4)
   });
   it('what the computation reads (UI_05 ① 5): value · NG · stitch · rows · part · ma · limits · segments · parity · the analysis condition', () => {
     expect(fp.options.filter((o) => o.calc).map((o) => o.key).sort()).toEqual(['camsegs', 'dummyEst', 'dummyRec', 'lim', 'ma', 'ng', 'parity', 'part', 'rows', 'rtOut', 'rtPick', 'stitch', 'value'].sort() /* (U-136: the dummy layers' columns are the server's) */);

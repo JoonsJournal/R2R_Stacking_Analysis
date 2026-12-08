@@ -89,4 +89,4 @@ export const FPRUN_OPTIONS: OptionDef[] = [...WINDOW, ...KIND, ...GROUP, ...APP]
  *  condition is theirs too (an option of the group is kept by its key in the group's view) */
 export const RT_COND: OptionDef[] = GROUP.filter((o) => o.key === 'rtOut' || o.key === 'rtPick');
 /** UI_05's rows (one row may be more than one option — #24 is three, #22 · 23 are two). */
-export const FPRUN_ROWS = { window: 9, kind: 15, group: 4, app: 3 }; // (kind +1: U-136's row — two options · +1: U-130's pause marks · +2: U-141 ②'s grid — on · step)
+export const FPRUN_ROWS = { window: 9, kind: 16, group: 4, app: 3 }; // (kind +1: 7-나 R4's phenomena band · +1: U-136's row — two options · +1: U-130's pause marks · +2: U-141 ②'s grid — on · step)

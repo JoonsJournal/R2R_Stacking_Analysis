@@ -27,7 +27,8 @@ describe('the FP 연속 차트 window gives the chart its options (step 4)', () 
   it('the options the chart draws with all have a key (the group\'s · the app\'s through the view)', () => {
     const viaKeys = new Set([...Object.values(FPRUN_KEYS), ...Object.values(FPRUN_RT)]);
     const viaView = new Set(['parity', 'paritySplit', 'axisMode', 'fpMark', 'fpJoinAll']);
-    const later = new Set(['rtOut', 'rtPick', 'dummyRec', 'dummyEst']); // (the analysis condition — asked with the diagnosis, step 7 · U-136's two — one key 'fprun.dummy', the body's dummyOf)
+    const later = new Set(['rtOut', 'rtPick', 'dummyRec', 'dummyEst', 'phSpan']); // (+ phSpan: read by the window's body — it gives the chart the band or none, 7-나 R4)
+    // (the analysis condition — asked with the diagnosis, step 7 · U-136's two — one key 'fprun.dummy', the body's dummyOf)
     const missing = FPRUN_OPTIONS.map((o) => o.key).filter((k) => !viaKeys.has(k) && !viaView.has(k) && !later.has(k));
     expect(missing).toEqual([]);
   });
