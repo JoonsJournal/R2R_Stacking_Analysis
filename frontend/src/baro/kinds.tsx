@@ -154,7 +154,8 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     id: 'whatif', term: 'baro.kind.whatif', one: 'baro.kind.whatif.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll'], same: ['product'], mixed: 'refuse', order: 'tree' },
-    options: [], Body: WhatifBody, min: { w: 560, h: 360 },
+    options: [{ key: 'steps', term: 'baro.opt.whatif.steps', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} }], // (the assumptions kept with the window — a reload keeps them)
+    Body: WhatifBody, min: { w: 560, h: 360 },
   },
   ...(['rollsum'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: 'a-report',

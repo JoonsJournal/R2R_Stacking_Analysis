@@ -1283,6 +1283,7 @@ registerTerms({
   'baro.card.turn.title': '{eq} · {cam} · {turn}° 돌아가 설치', 'baro.card.turn.glyph': '옅은 것 = 바른 설치 · 짙은 것 = 지금', 'baro.card.turn.when': '{since} 의 롤부터 · 롤 {n} 개', 'baro.card.turn.until': ' · {until} 의 롤부터 바름',
   'baro.fl.head': '요인의 레벨(표지 · 문턱 {th} %p · 보통 = {sc})', 'baro.fl.scope.eqm': '같은 설비 × 모델', 'baro.fl.scope.eq': '같은 설비(모델의 bar 20 개 아래)', 'baro.fl.factor': '요인', 'baro.fl.bar': '이 bar %p', 'baro.fl.roll': '이 롤 %p (bar)', 'baro.fl.eqm': '보통 %p [25 ~ 75 %] (bar)', 'baro.fl.level': '레벨', 'baro.fl.rollNot': '롤 bar 6 개 아래', 'baro.fl.note': '설비 공통 = 보통이 문턱 넘음 · 이 롤만 = 롤의 가운데가 넘음 · 이 bar 만 = 이 bar 만 넘음 — 판정이 아니라 표지',
   'baro.bc.levels': '요인의 레벨:', 'baro.bc.level.eq': '설비 공통', 'baro.bc.level.roll': '이 롤만', 'baro.bc.level.bar': '이 bar 만', 'baro.bc.levelTip': '이 bar {bar} %p · 이 롤 {roll} %p · 설비 × 모델 {eqm} %p(bar {n}) — 표지일 뿐 판정 아님', // (7-나 걸음 3 · R2)
+  'baro.opt.whatif.steps': '가정', 
   'baro.kind.whatif': '만약 보기', 'baro.kind.whatif.one': '가정을 입혀 다시 판정하면 등급이 어떻게 바뀌나 — 가정일 뿐 실제 판정이 아님',
   'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',
   'baro.wi.m2h': 'M2 카메라 흔들림 →', 'baro.wi.m4h': 'M4 Datum 다시(21 ~ 40 층)', 'baro.wi.p1h': 'P1 사행 →', 'baro.wi.p2h': 'P2 요인을', 'baro.wi.target': '목표', 'baro.wi.keep': '남길 몫',
