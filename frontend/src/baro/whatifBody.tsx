@@ -156,6 +156,7 @@ function Curve({ scope, cam, axis, root, target }: { scope: Record<string, unkno
   return (
     <div data-testid="whatif-curve-box">
       <button type="button" className="core-btn t-body" data-testid="whatif-curve-go" disabled={busy} onClick={() => void go()}>{busy ? t('baro.wi.wait') : t('baro.wi.curveGo', { cam: `FP${cam + 1}`, ax: axis ? 'Y' : 'X' })}</button>
+      {c && below && <div data-testid="whatif-curve-floor" className="small" style={{ marginTop: 6 }}>{t('baro.wi.floor', { want: target })}</div>}{/* (검토 S7-145 §2: a line above the picture — inside it met the 30 % tick) */}
       {c && <svg width={W} height={H} data-testid="whatif-curve" data-n={c.n} role="img" aria-label={t('baro.wi.curveAria')} style={{ display: 'block', marginTop: 6 }}>
         <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
         {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={v ? 0.12 : 0.4} /><text x={L - 4} y={y(v) + 4} fontSize={10} textAnchor="end">{`${Math.round(v * 100)}%`}</text></g>)}
@@ -163,7 +164,6 @@ function Curve({ scope, cam, axis, root, target }: { scope: Record<string, unkno
         {last && <><text x={x(last.target) + 4} y={y(last.le_b ?? 0) + 4} fontSize={10} fill={gradeColor('B')}>{t('baro.wi.leB')}</text><text x={x(last.target) + 4} y={y(last.le_c ?? 0) + 4} fontSize={10} fill={gradeColor('C')}>{t('baro.wi.leC')}</text></>}
         {pts.map((p) => <text key={p.target} x={x(p.target)} y={H - 8} fontSize={10} textAnchor="middle">{p.target.toFixed(1)}</text>)}
         {!below && target <= hi && target >= lo && <line data-testid="whatif-curve-target" x1={x(target)} x2={x(target)} y1={T} y2={H - B} stroke="currentColor" strokeDasharray="3 3" />}
-        {below && last && <text data-testid="whatif-curve-floor" x={x(last.target)} y={T + 8} fontSize={10} textAnchor="end">{t('baro.wi.floor', { want: target })}</text>}
       </svg>}
       {c && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveAxis')}{flat && first && last ? ` · ${t('baro.wi.flat', { a: pct(first.le_b), b: pct(last.le_b) })}` : ''}</div>}
     </div>);

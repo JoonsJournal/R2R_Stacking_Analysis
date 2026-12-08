@@ -18,7 +18,7 @@ import { kindTab } from '../core/windows/optionCommands';
 import { useWindowHandlers } from '../core/app/handlers';
 
 export const EQCONTROL_OPTIONS: OptionDef[] = [
-  { key: 'metric', term: 'baro.opt.eqcontrol.metric', scope: 'window', type: 'pick', toolsOne: true, initial: 'le_c', calc: true, onTarget: 'keep', place: { tools: 5, menu: true },
+  { key: 'metric', term: 'baro.opt.eqcontrol.metric', scope: 'window', type: 'pick', toolsOne: true, initial: 'final_margin', calc: true, onTarget: 'keep', place: { tools: 5, menu: true },
     values: CONTROL_METRICS.map((id) => ({ id, term: `baro.opt.eqcontrol.metric.${id}` })) },
   // (rc5 #2 · S7-67 답 3: 자동 = two models or more, each 8 rolls or more → each model its own limits; else the equipment whole)
   { key: 'limits', term: 'baro.opt.eqcontrol.limits', scope: 'window', type: 'pick', toolsOne: true, initial: 'rule', calc: true, onTarget: 'keep', place: { tools: 7, menu: true }, // (ids not 'auto' · 'model' — core holds those words · L-2)
@@ -44,7 +44,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view, setOpt }: B
   const th = theme();
   const ref = resolved.units[0]?.ref ?? null;
   const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
-  const metric = typeof opt.metric === 'string' ? opt.metric : 'le_c';
+  const metric = typeof opt.metric === 'string' ? opt.metric : 'final_margin'; // (검토 S7-145 §2: first a metric that moves)
   const limits = opt.limits === 'eq' ? 'eq' : opt.limits === 'each' ? 'model' : 'auto'; // (the server's words)
   const q = useMemo(() => (root && eq ? controlQuestion(root, resolved.key, eq, metric, limits) : null), [root, eq, metric, limits, resolved.key]);
   const rq = useMemo(() => (root && eq ? recordsQuestion(root, resolved.key, [eq]) : null), [root, eq, resolved.key]);
@@ -89,6 +89,13 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view, setOpt }: B
   const words = t(`baro.opt.eqcontrol.metric.${metric}`);
   if (!c) return <div ref={box} className="small muted" data-testid="eqcontrol-body" data-eq={eq} style={{ position: 'absolute', inset: 0, padding: 12 }}>{t('baro.eqcontrol.loading')}</div>;
   if (c.few) return <div ref={box} className="small" data-testid="eqcontrol-body" data-eq={eq} data-few="1" style={{ position: 'absolute', inset: 0, padding: 12 }}>{t('baro.eqcontrol.few', { need: c.need ?? 8, n: c.n })}</div>;
+  // (검토 S7-145 §2: every roll the same value — no variation to chart: said so, with the way to a metric that moves)
+  const vals = c.points.map((p) => p.v).filter((v) => v != null && Number.isFinite(v));
+  if (vals.length && vals.every((v) => v === vals[0])) return (
+    <div ref={box} className="small" data-testid="eqcontrol-body" data-eq={eq} data-metric={metric} data-flat="1" style={{ position: 'absolute', inset: 0, padding: 12 }}>
+      {t('baro.eqcontrol.flat', { what: words, v: num(vals[0]), unit: c.unit })}
+      {metric !== 'final_margin' && <> <button type="button" className="core-btn t-body" data-testid="eqcontrol-flat-go" onClick={() => setOpt('metric', 'final_margin')}>{t('baro.eqcontrol.flatGo')}</button></>}
+    </div>);
   const s = scales(c, size.w, size.h - 28, undefined, { t: ctlX, v: ctlY, fit: opt.autoFit !== false });
   geo.current = { s, w: size.w, plotH: size.h - 28 };
   const rollKey = (p: { roll: string; product: string }) => `${eq}|${p.product}|${p.roll}`;
@@ -177,7 +184,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view, setOpt }: B
 function useControl(p: BodyProps) {
   const ref = p.resolved.units[0]?.ref ?? null;
   const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
-  const metric = typeof p.opt.metric === 'string' ? p.opt.metric : 'le_c';
+  const metric = typeof p.opt.metric === 'string' ? p.opt.metric : 'final_margin';
   const limits = p.opt.limits === 'eq' ? 'eq' : p.opt.limits === 'each' ? 'model' : 'auto';
   const q = useMemo(() => (root && eq ? controlQuestion(root, p.resolved.key, eq, metric, limits) : null), [root, eq, metric, limits, p.resolved.key]);
   const r = useResult(p.win, q, 'sum');
