@@ -25,6 +25,14 @@ const [BASE, OUT] = process.argv.slice(2), EQ = process.env.EQ || 'EQ017', MODEL
     const tip = (await p.locator('.core-tip, [role=tooltip]').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
     if (/원인 분석의 답/.test(tip)) { said = tip; if (OUT) await shot(p, { path: `${OUT}/R4_fprun_d1920.png` }); break; } }
   check(`the band's words "${said.slice(0, 60)}"`, !!said, said);
+  // the option 'phSpan' (현상의 구간 표시) off in the detail pane → no band
+  await p.locator('.core-win:has([data-testid=fprun-body]) .core-win-head').first().click(); await p.waitForTimeout(300);
+  if (!(await p.locator('[role=tab][data-tab=option]').count())) { await p.click('.core-ribbon-tabs [data-tab="tab.view"]').catch(() => {}); await p.locator('[data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(800); } // (the detail pane closed: opened)
+  await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(500);
+  const opt = p.locator('[data-testid=detail-options] input[data-opt="phSpan"]').first();
+  const had = await opt.count(); if (had && await opt.isChecked()) { await opt.click(); await p.waitForTimeout(2500); }
+  const off = await fp.locator('canvas[data-ph]').evaluateAll((l) => l.map((e) => e.getAttribute('data-ph')));
+  check(`옵션 '현상의 구간 표시' 끄면 띠 없음 (${off.slice(0, 4).join(' · ')})`, had > 0 && off.every((x) => x === '0'), { had, off });
   check('no page error · no fence', errs.length === 0 && !(await p.getByText('이 창을 그릴 수 없음').count()), errs);
   await b.close();
   process.exit(res.every(Boolean) ? 0 : 1);

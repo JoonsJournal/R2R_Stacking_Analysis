@@ -50,6 +50,7 @@ const KIND: OptionDef[] = [
   { key: 'rt.out', term: T('rt.out'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
   // U-130 (5단계 차례 7 걸음 2 · S5-26 Q4): the layer axis' pause marks — the kind's, first on
   { key: 'pauses', term: T('pauses'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'phSpan', term: T('phSpan'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } }, // (7-나 걸음 4 · R4: the phenomena's places — the orange band; off: none)
   // U-136 (S5_U136_걸음0 §2): the dummy layers in front of each bar's — the site's own · estimated (U-135); drawn only
   { key: 'dummyRec', term: T('dummyRec'), scope: 'kind', type: 'flag', initial: false, calc: true, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'dummyEst', term: T('dummyEst'), scope: 'kind', type: 'flag', initial: false, calc: true, onTarget: 'keep', place: { detail: true, menu: true } },

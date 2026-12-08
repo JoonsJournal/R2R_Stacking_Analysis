@@ -126,7 +126,7 @@ registerTerms({
   'baro.opt.fprun.rt.band': '유형 띠',
   'baro.opt.fprun.rt.reset': '되돌아감 줄',
   'baro.opt.fprun.rt.out': '이상 bar 줄',
-  'baro.opt.fprun.pauses': '멈춤 표시',
+  'baro.opt.fprun.pauses': '멈춤 표시', 'baro.opt.fprun.phSpan': '현상의 구간 표시',
   'baro.axis.pause': '멈춤 — 앞 층 +{dt}초 (보통의 {k}배)',
   'baro.axis.late': '앞 층 +{dt}초 (보통의 {k}배)',
   'baro.opt.fprun.dummyRec': '더미 층 보임',
