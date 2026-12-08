@@ -2,6 +2,7 @@
 // and the windows drawn — the tab shown, or the arrangement's cells (a hidden tab's body is taken down — S9a §5) — each
 // of the registered kinds: its head names what it draws (S4-12), its state from the resolve, with nothing chosen the
 // frame says it once in the window in use (UI_06 Q1 · S4-8).
+import { WinFence } from '../frame/WinFence';
 import { ResultsScope } from '../results';
 import { pickInOwnSet, setOfWindow } from './selection';
 import { stateOf } from './winState';
@@ -164,7 +165,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
 /** NOTE_1201b §2: a window's body and — for the window the detail pane follows — its kind's tab parts, drawn into the pane's
  *  nodes with the very same props (a portal: the same questions · the group's values · no second resolve). */
 function BodyWithParts({ Body, parts, ...p }: BodyProps & { Body: (p: BodyProps) => ReactNode; parts?: DetailParts }) {
-  return <><Body {...p} />{parts && <DetailPortals parts={parts} p={p} />}</>;
+  return <WinFence name={p.win}><Body {...p} />{parts && <DetailPortals parts={parts} p={p} />}</WinFence>; // (검토 S7-141: one window's error stays in it)
 }
 function DetailPortals({ parts, p }: { parts: DetailParts; p: BodyProps }) {
   const nodes = { target: useDetailSlot('target'), picked: useDetailSlot('picked'), result: useDetailSlot('result') };
