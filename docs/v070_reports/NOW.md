@@ -1,4 +1,4 @@
-**12/08 20:00 — S7-149 §2 같은 꼴 목록('설정 기다림' 위에서 appSettings() 에 닿는 곳) · 하나 더 고침(wip/same )**
+**12/08 20:00 — S7-149 §2 같은 꼴 목록('설정 기다림' 위에서 appSettings() 에 닿는 곳) · 하나 더 고침(wip/same `139fed94`)**
 - `appSettings()` 를 부르는 lib: 던지는 것 넷 = `matrixColor.limitsFor`(← `scaleFor` · `rangeScale`) · `colors.colorValues` · `analysisSettings.badges` · `period.lagMinutes` / 안 던지는 것 둘 = `labels`(try) · `interaction`(try). 뷰가 바로 부르는 것: RollControl · ChartDetached · Cards · LayerHeatmaps · FprunDetached · FpDetached · Panels · Shell(옛 틀).
 - 2판 몸(`baro/*Body.tsx`)에서 그 뷰를 쓰는 아홉(barCause · barIndex · barLayer · barProf · cards · fprun · heat · matrix · rollstats)은 모두 '설정 기다림' return 뒤에서 그 뷰를 그림 → 안전. 몸이 return **위**(훅 · useMemo)에서 바로 부르는 곳(grep `scaleFor|limitsFor|rangeScale|colorValues|badges|lagMinutes|appSettings(` in `baro/`):
   | 파일 · 줄 | 닿는 창 | 자리 |
