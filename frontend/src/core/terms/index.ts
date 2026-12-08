@@ -219,6 +219,7 @@ registerTerms({
   'core.left.thinned': '축소되어 점을 솎아 그림',
   'core.left.thinned.name': '점을 솎아 그림',
   'core.left.thinned.one': '축소된 보기라 점을 줄여 그렸습니다',
+  'core.win.fence': '이 창을 그릴 수 없음', 'core.win.retry': '다시', // (검토 S7-141 — the window's error fence)
   'core.say.replaced': '선택한 {n}개를 바꿨습니다',
   'core.say.undo': '되돌리기',
   'core.sync.group': '함께 움직임 {tag}',
