@@ -40,7 +40,6 @@ import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
 import { gradeColor } from '../../lib/grade';
-import { getPointer, setPointer, subscribePointer } from '../../lib/link';
 import { PositionLine } from '../../components/PositionLine';
 
 type Quality = 'grade' | 'margin';
@@ -492,6 +491,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   onOpen: (g: Grid, h: Hover) => void; selUid?: string | null;
   recurring?: { roll_id: string; layer: number; signal: string; kind: string; n_bars: number; n_roll: number }[];
 }) {
+  const Lk = useWinLink(); // (검토 S7-144a: the pointer through the window's link — the group's ptr in a 2판 window, the global one in the old frame)
   const host = useWinHost(); // (5단계 차례 7 걸음 9: a 2판 window gives the frame's tooltip)
   const { pc } = usePaint(); // (S5-31 §3 ①: a 2판 window's empty cells · gaps in its theme — the old frame: ink as it was)
   const wrap = useRef<HTMLDivElement>(null);
@@ -652,7 +652,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     const ctx = c.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, q.W, q.height);
-    const pt = getPointer();
+    const pt = Lk.getPointer(); // (검토 S7-144a: the group's pointer — a 2판 window's link; the old frame's link is the global one)
     const pos = pt.uid ? q.g.bars.findIndex((b) => b?.uid === pt.uid) : -1;
     const row = pos >= 0 && pt.layer != null ? q.g.rows.indexOf(pt.layer) + 1 : 0;
     c.dataset.pointer = pos >= 0 ? `${pos}|${row}` : '';
@@ -663,13 +663,13 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, q.height);
     if (row >= q.l0 && row <= q.l1) { const y = q.layerY(row) + q.ky / 2; ctx.moveTo(q.xMin, y); ctx.lineTo(q.xMax, y); }
     ctx.stroke(); ctx.setLineDash([]);
-  }, [hasAxis]);
+  }, [hasAxis, Lk]);
   useEffect(() => { drawMarks(); }); // (this panel's own changes: zoom, size, data)
   useEffect(() => {
     let raf = 0;
-    const off = subscribePointer(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawMarks(); }); });
+    const off = Lk.subscribePointer(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawMarks(); }); });
     return () => { off(); if (raf) cancelAnimationFrame(raf); };
-  }, [drawMarks]);
+  }, [drawMarks, Lk]);
   const tipSet = useRef<((t: { text: string; x: number; y: number } | null) => void) | null>(null);
 
   useEffect(() => {
@@ -734,7 +734,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
             lastHover.current = h;
             const r = e.currentTarget.getBoundingClientRect();
             if (axis) {  // RC6 MULTIWINDOW 4.1: no state of this panel — the marks layers and the tip listen
-              setPointer(h ? g.bars[h.pos]?.uid ?? null : null, h ? g.rows[h.row - 1] ?? null : null);
+              Lk.setPointer(h ? g.bars[h.pos]?.uid ?? null : null, h ? g.rows[h.row - 1] ?? null : null);
               const t = tipOf(h);
               if (host?.tip) host.tip(t ? t.split('\n') : null, e.clientX, e.clientY); // (a 2판 window: the frame's tooltip — 걸음 9)
               else tipSet.current?.(t ? { text: t, x: e.clientX - r.left, y: e.clientY - r.top } : null);
@@ -743,7 +743,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
             setHover(h);
             setLocal(h ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
           }}
-          onPointerLeave={() => { if (axis) { setPointer(null); if (host?.tip) host.tip(null, 0, 0); else tipSet.current?.(null); return; } setHover(null); setLocal(null); }}
+          onPointerLeave={() => { if (axis) { Lk.setPointer(null); if (host?.tip) host.tip(null, 0, 0); else tipSet.current?.(null); return; } setHover(null); setLocal(null); }}
           onClick={axis ? undefined : (e) => { const h = at(e); if (h) onOpen(g, h); }} // (the 차이 view: as before)
           onDoubleClick={axis ? undefined : () => { if (!detailOnDouble()) setZoom(null); }} />{/* (v0.7.0 new frame: the detail window — Home lets the zoom go) */}
         <canvas ref={ov} data-testid="lh-marks" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} />
