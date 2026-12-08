@@ -9,7 +9,7 @@ import { TipWho } from '../../shell/TipWho';
 import { ChartTools } from '../../components/ChartTools';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, type BarAxis } from '../../lib/barAxis';
-import { choose, useSelection, useSpanFollow } from '../../lib/link';
+import { choose, useSelection } from '../../lib/link';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName, wheelZooms } from '../../lib/interaction';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useSessionState } from '../../lib/viewState';
 import { useWinOptOr } from '../../lib/winOpt';
 import { useWinHost, useWinWords, useWinWordsNode } from '../../lib/winStore';
-import { useWinLink } from '../../lib/winLink';
+import { useLinkSpanFollow, useWinLink } from '../../lib/winLink';
 import { useWinView } from '../../lib/winView';
 import { api, type FpLayers, type LayerParam, type RollLayers } from '../../api';
 import { modesOf } from '../../lib/animDraw';
@@ -277,7 +277,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const sc = fitScale ?? scale;
   // RC7 3-2 · 3-4: drag = a bar range (the one selection), right click = the menu (lib/chartMenus), Esc = let it go
   const [span, setSpan] = useState<[string, string] | null>(null);
-  const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
+  const letGo = useLinkSpanFollow(Lk, span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere) (검토 S7-147 §2: through the window's link — the group's span in a 2판 window)
   const spanUids = (sp: [string, string]) => { if (!axis) return []; const a = axis.index.get(sp[0]), e = axis.index.get(sp[1]); return a == null || e == null ? [] : axis.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
   const lab = (u: string) => axis?.bars.find((b) => b.uid === u)?.label ?? u.split('|')[3] ?? u;
   const zoomTo = (sp: string[]) => { const ka = axis?.index.get(sp[0]), kz = axis?.index.get(sp[sp.length - 1]); if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); };
@@ -294,7 +294,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   };
   const panelProps = { scale: sc, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [],
     axis: view === 'diff' ? null : axis, onBar, span, menuAt,
-    onSpan: (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); }, hasSel: () => !!span, clearSel: () => letGo() };
+    onSpan: (a: string, b: string) => { setSpan([a, b]); Lk.choose({ uid: a, span: { bars: [a, b], layers: null } }); }, hasSel: () => !!span, clearSel: () => letGo() };
   const H_AVAIL = 560;
   const sideH = Math.max(160, Math.floor(H_AVAIL / Math.max(1, grids.length)));
 
