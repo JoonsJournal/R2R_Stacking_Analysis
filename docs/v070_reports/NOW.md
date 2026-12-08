@@ -1,3 +1,8 @@
+**12/08 15:23 — 게이트 초록 → rc6 = `aef0dd28`(만약 보기 PNG · Excel · whatif_check · matrix 표지 파일)**
+- 게이트 줄(로그 그대로): `Tests  837 passed | 7 skipped (844)` · `1226 passed, 9 skipped, 2 xfailed` · `884 passed (33.3m)` — 흔들림 0.
+- G7_표: 다-1(§5a ↔ levels.ts 어긋난 칸 5 — 모두 원인 줄 · 까닭 둘) · 창 안의 고름(동기화 대조표 S11 ~ S14 모두 됨) 채움.
+- 밤 22:00(rc6 머리 · 혼자 · 서버 ASSUME=1 · whatif_check 들어감).
+
 **12/08 14:34 — 만약 보기 고침 게이트 초록 → rc6 = `58e91e3d` · PNG · Excel · 동기화 시험 + matrix 표지 게이트 도는 중(wip/mxmark `aef0dd28`)**
 - 고침 게이트 줄(로그 그대로): `Tests  837 passed | 7 skipped (844)` · `1226 passed, 9 skipped, 2 xfailed` · `883 passed (34.4m)` + flaky 1 = `v070_matrix_window:12` — 표지 줄은 retry 가 지나며 첫 시도의 출력이 사라져 못 봄 → 이제 `~/r2r_v070/logs/matrix_marks.log` 에도 씀.
 - 만약 보기: [그림으로](카드 PNG) · [Excel 로](`/assume/result.xlsx` — 장 넷 · 장마다 머리에 표지 · 가정 · 때 · 빠진 bar — 큰 사본에서 받아 장 넷 모두 표지 있음 확인) · `whatif_check` 5 / 5(① 머리 · 표지 둘 · 나 칸 199 → 고름 · 라 새로 고침 뒤 M2 남음 · 가 다른 모델 CM07 → M2 남음 · [계산] 앞엔 답 없음). 다(카드 · FP 연속 차트에서 넘어옴)는 그 넘김이 아직 없어 시험 없음.
