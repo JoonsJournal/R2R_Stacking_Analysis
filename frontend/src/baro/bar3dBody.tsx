@@ -70,7 +70,8 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: Bod
   // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)
   const o = { color: (opt.color as LayerColor) ?? 's', auto: opt.auto !== false, factor: Number(opt.factor ?? 200), z: Number(opt.z ?? 1), ma: Number(opt.ma ?? 31), range: (opt.range as RangeMode) ?? 'auto' };
   const ui = { layerColor: o.color, ma: o.ma, rangeMode: o.range, xyAuto: o.auto, exaggeration: o.factor, zScale: o.z };
-  const colorSpec = useMemo(() => (!detail ? null : o.color === 'grade' || o.color === 'margin' ? qualityColors(detail, o.color) : colorValues(detail.layers, o.color, o.ma, o.range, null)), [detail, o.color, o.ma, o.range]);
+  // (검토 S7-149 §2: colorValues reads the analysis settings — only once they are in, as the roll matrix's scale · 12/8)
+  const colorSpec = useMemo(() => (!detail || settings.k !== 'ready' ? null : o.color === 'grade' || o.color === 'margin' ? qualityColors(detail, o.color) : colorValues(detail.layers, o.color, o.ma, o.range, null)), [detail, o.color, o.ma, o.range, settings.k]);
   // (걸음 7 part 2: rc8's Bar3D inside — the preset · FP lines · … — this window's options through the host)
   const setO = useRef(setOpt); setO.current = setOpt;
   const optKey = JSON.stringify(opt);
