@@ -1491,9 +1491,10 @@ def assume_run(body: AssumeIn, waiter: str | None = None):
     if ast.read(p, k, st) is not None:
         return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
     bars = _assume_bars(body.scope)
-    for stp in defn["steps"]:  # (M2 without the equipment's σ: its median over the scope's bars — §2-1)
+    for stp in defn["steps"]:  # (M2 without the equipment's σ: its median over the scope's bars — §2-1 · and its floor σ_c, said by the window)
         if stp["kind"] == "M2" and not stp.get("eq_sigma"):
-            stp["eq_sigma"] = sc.eq_sigma(bars, lambda u: store_cause_inputs(u, store.key), int(stp["cam"]), int(stp["axis"]))["sigma"]
+            es = sc.eq_sigma(bars, lambda u: store_cause_inputs(u, store.key), int(stp["cam"]), int(stp["axis"]))
+            stp["eq_sigma"], stp["sigma_c"] = es["sigma"], es.get("sigma_c")
 
     from .assume import jobs as aj
     getx = lambda u: store_cause_inputs(u, store.key)  # noqa: E731

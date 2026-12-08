@@ -1290,7 +1290,12 @@ registerTerms({
   'baro.wi.m2': '{cam} {ax} 흔들림 → {v} µm', 'baro.wi.m4': 'Datum 다시', 'baro.wi.p1': '사행 → ±{v} µm', 'baro.wi.p2': '요인 {n} 개를 {k} % 로',
   'baro.wi.head': 'C 이하 {c0} → {c1} ({dc} %p) · 오른 bar ▲ {up} · 내린 bar ▼ {down} · 그대로 {same} · 빠짐 {left}', 'baro.wi.nowAs': '지금 \\ 가정',
   'baro.wi.upTip': '오름 — 과검 후보(측정 가정) · 얻을 bar(공정 가정)', 'baro.wi.downTip': '내림 — 유출 후보(측정 가정) · 잃을 bar(공정 가정)',
-  'baro.wi.curveGo': '목표 곡선 — {cam} {ax}', 'baro.wi.curveAria': '목표 값 곡선 — 목표 σ 마다 B · C 이하 비율', 'baro.wi.curveLegend': '노랑 = B 이하 · 빨강 = C 이하 · 가로 = 목표 σ µm(왼쪽이 지금)',
+  'baro.wi.curveGo': '목표 곡선 — {cam} {ax}', 'baro.wi.curveAria': '목표 값 곡선 — 목표 σ 마다 B · C 이하 비율',
+  'baro.wi.reach': '{cam} {ax} 흔들림 {a} → {b} µm', 'baro.wi.reachFloor': '{cam} {ax} 흔들림 {a} → {b} µm(바닥 — 느린 부분이 남음 · 목표 {want} µm 은 닿지 않음)',
+  'baro.wi.head2': '{g} 이하 {c0} → {c1} ({dc} %p) · 오른 bar ▲ {up} · 내린 bar ▼ {down} · 그대로 {same}', 'baro.wi.noChange': '등급이 바뀌는 bar 없음(bar {n})', 'baro.wi.left': '빠짐 {n}',
+  'baro.wi.why.no_margin': '마진 없음', 'baro.wi.why.grade_e': 'E 등급', 'baro.wi.why.no_datum': 'Datum 없음', 'baro.wi.why.db_differs': 'DB 등급과 다름', 'baro.wi.why.now_differs': '지금 등급과 다름',
+  'baro.wi.why.no_design': '설계 자리 없음', 'baro.wi.why.no_sigma': 'σ 못 셈', 'baro.wi.why.under_40': '40 층 아래', 'baro.wi.why.no_params': '분해 없음',
+  'baro.wi.leB': 'B 이하', 'baro.wi.leC': 'C 이하', 'baro.wi.floor': '바닥 — 목표 {want} µm 은 닿지 않음', 'baro.wi.curveAxis': '가로 = 목표 σ µm(왼쪽이 지금 · 오른쪽 끝이 바닥 σc)', 'baro.wi.flat': '흔들림을 바닥까지 줄여도 B 이하 {a} → {b}',
   'baro.wi.legend': '흐름 줄의 굵기 = bar 수 · 파랑 = 오름 · 주황 = 내림 · 옅은 회색 = 그대로', 'baro.wi.flowAria': '등급 흐름 — 지금에서 가정으로', // (만약 보기 걸음 3)
   'baro.card.turn.flow': '움직임 {m} · 흐름 {f}(바름 {ok})', 'baro.card.turn.flowNone': '흐름으로는 읽을 수 없음',
   'baro.card.turn.thin': '읽힌 롤 {n} / {of} — 현장 확인',
