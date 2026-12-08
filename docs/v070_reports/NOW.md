@@ -1,3 +1,10 @@
+**12/08 09:52 — S7-141 · S7-142 읽음 · 오류 울타리 짬(wip/fence `e3c27d17` · core +24 −1) · G7_표 냄 · 만약 보기 게이트 도는 중**
+- **오류 울타리**: `core/frame/WinFence.tsx`(21 줄) — 창 몸마다(`BodyWithParts`) 감쌈 · 창 하나의 예외는 그 창만 '이 창을 그릴 수 없음 · [다시]' + 오류 글 · 콘솔에 `[window <id>]` · 다른 창 · 탐색기 그대로. core 낱말 시험(L-1)에 'margin' 이 공정 낱말이라 padding 으로. 단위 시험(상태 · 그 창만). **화면에서 던지는 창으로 본 시험은 없음** — 일부러 던지는 길을 제품 코드에 두지 않으려고(단위 시험으로 갈음 · 원하시면 work 빌드에만 스위치).
+- **barindex 가 들어온 커밋**: U-195(`ec3d001f`) — NG bar 를 누르면 그 bar 하나가 고름이 되어 지수 창이 카드 보기로 → 그 카드(rc8 `IndexCards`)가 설정을 바로 읽음(전에는 bar 여럿 = 표라 안 닿던 길).
+- **같은 꼴 목록**: ① 설정을 묻지 않고 그리는 몸 — `baro/*Body.tsx` 가운데 옛 부품을 쓰는 것 일곱(barConcl · barOverlap · causeflow · eqcand · eqcontrol · eqpareto · rollcmp)을 보니 설정을 바로 읽는 곳 없음 · 설정을 바로 읽는 옛 부품(colors · matrixColor · LayerHeatmaps · Cards …)을 쓰는 몸 다섯(bar3d · cards · heat · matrix · rollstats)은 모두 `useOldSettings` 로 막음 → **지수 창 하나뿐이었음**(바로 가져온 것만 봄 — 더 깊은 것은 울타리가 받음). ② 소식과 그림 사이에 옛 값으로 고름을 보내는 창 — 층 히트맵은 누를 때만 고름 · 3D 재생은 재생 자리(playLayer)만 씀 → **애니메이션 창 하나뿐**.
+- **G7_표** `docs/v070_reports/G7_표.md`(로그에서 옮김): 가-1 의 '아직' 둘(품질 보고서 · 원인 보고서)은 됨(`qualityreport_check exit=0 ok=2` · `causereport_check exit=0 ok=3`) · 'G7 앞' 셋과 가-2 는 **확인 필요**(이번에 대조 못 함) · 나 의 창마다 검사 줄은 12/7 밤 그대로 · '세 탭 · 창 안 고름 · 사진 · 여는 때' 칸은 비움(확인 필요).
+- 다음: 만약 보기 게이트 → rc6 → 울타리 게이트 → rc6 → 7-나 상세 표 → 만약 보기 옵션 · ⑤.
+
 **12/08 09:47 — U-196 흐름 게이트 초록 → rc6 = `ecc57d24` · 만약 보기 창 혼자 게이트 도는 중(wip/whatifwin `a0d94d40`)**
 - 흐름 게이트 줄(로그 그대로): `Tests  835 passed | 7 skipped (842)` · `1225 passed, 9 skipped, 2 xfailed` · `883 passed (34.3m)` + flaky 1 = `v070_matrix_window:12` — **오늘 게이트 셋에서 셋째**(span · flow · 아침 nightgreen 포함 넷). 데움으로 안 풀려 보임 — 시험만 한 프로젝트로 돌리거나 기다림을 늘리는 것을 검토자께.
 - 만약 보기 창 화면(큰 사본 · ASSUME=1 · ?unfinished=1 · 제 포트): EQ077 · CM03 bar 285 · M2 FP1 X → 1 µm · **6 초** · ① 'C 이하 0.0 % → 0.0 % · ▲ 3 · ▼ 2 · 그대로 256 · 빠짐 24' · ③ AA 199 · AB 2 · BA 3 · BB 57 · ② 흐름 줄 넷 · ④ 목표 곡선 일곱 점(5.8 → 4.7 µm · B 이하 약 23 % · C 0 %) · 쪽 오류 0. 사진 `WI_window_d1920` · `WI_curve_d1920`. ②③ 을 누르면 그 bar 들이 고름(§6 나).
