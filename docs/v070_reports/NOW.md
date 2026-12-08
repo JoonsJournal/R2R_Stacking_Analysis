@@ -1,3 +1,9 @@
+**12/09 07:55 — 게이트 n1209 초록 → rc6 = `4c37fdbe` · 조건 ④ ⑤ 됨 · 상자 표지(`wip/boxmark` `ece2107a`)**
+- 게이트 줄(로그 그대로): `Tests  844 passed | 7 skipped (851)` · `1235 passed, 9 skipped, 2 xfailed` · `884 passed (33.3m)` — 흔들림 0.
+- 밤 열넷 모두 혼자 지남: 남았던 menu_sweep `pressed 630 · failed 0` · lead_level(dev 사본) 4 / 0 · eqrank 은 끝의 줄 수(4)가 낡아 exit 1 이었음 → 6 으로(`ece2107a`) 6 / 0 exit 0.
+- ④ 됨: 설비 × 모델 비교가 '칸 w×h px'(eqgrid_check ⑥- 13 / 0). ⑤ `S7_대조표_다시셈_1209.md`(awk): 잇기 63 = 됨 35 · 빠짐 21 · 자리 없음 7 · 갈 곳 7-나 15 · rc7 13 / 차트 조작 19(20 아님) = 됨 8 · 경량 4 · 일부 3 · 빠짐 3 · 확인 1.
+- §4 BX_eqrank: 상자 줄마다 상태 표지(이름 앞 네모 — [값] 의 색). 다음: ZIP 미리 만들기(흔적 · 판 · 크기 · ASSUME) → U196_unsure 사진 → R3 · R7.
+
 **12/09 06:40 — S7-150(G7 조건 붙여 받음) 받음 · 조건 ① ② ③ 손댐 → `wip/night1209` `4c37fdbe`(core 0 · 게이트 전)**
 - ① 밤 짐 14 — 줄마다(혼자 다시 · 8075 큰 사본 · 제 서버 · `~/r2r_v070/fix_0609`):
   - 제 고침이 낸 것(검사 · 화면 고침 `01b2da0d`): eq_sync 5/0 · eqrank_detail 4/0 · eqcontrol 5/0 · fprun_grid 8/0 · v07 26/0
