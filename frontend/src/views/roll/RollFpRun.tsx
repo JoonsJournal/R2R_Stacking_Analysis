@@ -13,7 +13,7 @@
 import { ink, theme } from '../../lib/theme';
 import { usePaint } from '../../lib/chartPaint';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, currentDataset, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
+import { api, currentDataset, type FpRun, type FpRunBar, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { ChartHint, ChartTools, MarkChoice, XlsxButton } from '../../components/ChartTools';
 import { CorrNote } from '../bar/FpWindow';
@@ -99,7 +99,40 @@ export type FrameBits = { line: string | null; notes: FrameNote[] };
 /** A hover text: the browser's `title` in the old frame, the frame's tooltip in a 2판 window (step 11 · review S4-48 —
  *  the frame draws no browser title, U-81). */
 
-export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame }: {
+/** 7-나 걸음 4 (§3-3 R4): a phenomenon's place on a roll, as the cause answer has it (bars 1 ~ n · ridges at cumulative layers · the
+ *  whole roll) — an orange band along each row's foot, its words in the tooltip. Given by the 2판 window; the old frame: none. */
+export type PhSpan = { roll: string; ph: string; bars?: [number, number]; ridge?: number[]; whole?: boolean; text: string };
+type PhMark = { a: number; e: number; text: string };
+/** The spans in this chart's columns (a bar's layers spread over its columns i0 … i1). */
+function phColumns(spans: PhSpan[] | undefined, bars: FpRunBar[]): PhMark[] {
+  if (!spans?.length) return [];
+  const out: PhMark[] = [];
+  for (const sp of spans) {
+    const own = bars.filter((b) => b.roll_id === sp.roll || b.uid.split('|')[2] === sp.roll);
+    if (!own.length) continue;
+    if (sp.whole) { out.push({ a: own[0].i0, e: own[own.length - 1].i1, text: sp.text }); continue; }
+    if (sp.bars) {
+      const pos = (b: FpRunBar) => Number((b.label.match(/(\d+)/) ?? [])[1] ?? NaN); // (the bar's number in its roll — 'Bar 12')
+      const inn = own.filter((b) => pos(b) >= sp.bars![0] && pos(b) <= sp.bars![1]);
+      if (inn.length) out.push({ a: inn[0].i0, e: inn[inn.length - 1].i1, text: sp.text });
+      continue;
+    }
+    if (sp.ridge) {
+      let cum = 0;
+      const starts = own.map((b) => { const c0 = cum; cum += b.n_layers; return c0; });
+      for (const rx of sp.ridge) {
+        const k = own.findIndex((b, i) => rx >= starts[i] && rx < starts[i] + b.n_layers);
+        if (k < 0) continue;
+        const b = own[k], c = b.i0 + ((rx - starts[k]) / Math.max(1, b.n_layers)) * Math.max(0, b.i1 - b.i0);
+        out.push({ a: c, e: c, text: sp.text });
+      }
+    }
+  }
+  return out;
+}
+
+export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame, phSpans }: {
+  phSpans?: PhSpan[];
   /** 'own' = as it is (the old frame); 'frame' = the inner control rows are hidden and their tools go to onFrame. */
   chrome?: 'own' | 'frame'; onFrame?: (f: FrameBits) => void;
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; // R11 the matrix's outline
@@ -257,6 +290,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { dataset: V.dataset, product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
   const partFits = !!part && (playWin != null || xMode === 'time' || covers(part, win?.[0], win?.[1]));
   const d: FpRun | null = (zoom && part && partFits) ? part : full;
+  const ph = useMemo(() => (d ? phColumns(phSpans, d.bars) : []), [phSpans, d]); // (7-나 걸음 4 · R4)
   useEffect(() => {  // (RC8 묶음 D: fetch ahead — after the view's own values, never while playing or on the time axis)
     if (!part || !partFits || !full || !win || win[0] == null || win[1] == null || playWin || xMode === 'time') return undefined;
     const w = win[1] - win[0], a = Math.max(0, win[0] - w), b = Math.min(full.x, win[1] + w);
@@ -983,16 +1017,16 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           const chart = (c: FpRunSeries) => (split2 ? (  // 두 칸: the row in two lanes, 1.5 × its height — above the odd layers, below the even, each with its own value axis
             <div key={keyOf(c)} className="fprun-split" data-testid="fprun-split-row">
               {(['odd', 'even'] as const).map((pp) => (
-                <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}|${pp}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(`${keyOf(c)}|${pp}`)} onCommonPan={commonPanOf(`${keyOf(c)}|${pp}`)} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
+                <Chart late={late} ph={ph} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}|${pp}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(`${keyOf(c)}|${pp}`)} onCommonPan={commonPanOf(`${keyOf(c)}|${pp}`)} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
                   setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null} guide={guideOf(c)}
                   sel={sel} summary={summary && pp === 'even'} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />))}{/* (the row's strips once, under the lower lane) */}
             </div>
           ) : (
-            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
+            <Chart late={late} ph={ph} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
               sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} guide={guideOf(c)} />
           ));
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis (RC7 5-2: with the per-parity columns — without them a thinned row drew nothing)
-            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={`comp-${cp.key}`} s={{ ...cp, cam: cp.key, axis: 'x', datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
+            <Chart late={late} ph={ph} mark={V.fpMark} joinAll={V.fpJoinAll} key={`comp-${cp.key}`} s={{ ...cp, cam: cp.key, axis: 'x', datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
               xs={xs} common={null} parity={V.parity} sel={sel} summary={false} maOn={maOn} datumOn={false}
               pointCol={point?.col ?? null} nav={nav2} />)) : null;
           const pauses = Object.fromEntries(d.bars.map((b) => [b.uid, b.gap_before_min]));
@@ -1228,7 +1262,8 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title={gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late, shift = 0, onCommonZoom, onCommonPan, grid = null, guide = null }: {
+function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late, ph = [], shift = 0, onCommonZoom, onCommonPan, grid = null, guide = null }: {
+  ph?: PhMark[];
   guide?: { g: Guides; med: boolean; flip: boolean } | null; // (U-183 B: the row's guides — dashed median of the other three · the faint flipped line)
   grid?: number | 'auto' | null; // (U-141 ②: the value axis' grid — its step in µm · 자동 · none)
   shift?: number; onCommonZoom?: (f: number, shift: number) => void; onCommonPan?: (du: number) => void; // (U-141 ① — 같은 눈금: the window's scale · this row's centre)
@@ -1536,6 +1571,10 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       });
       c.dataset.pauses = String(drawPauseMarks(ctx, px.map((x) => (x != null && x >= 0 && x <= W ? x : null)), pc('chart-event', '#7A4FD0')));
     } else c.dataset.pauses = '0';
+    // 7-나 걸음 4 (§3-3 R4): the phenomena's places — an orange band along the row's foot (a ridge: a short mark), words in the tooltip
+    { let nph = 0; ctx.save(); ctx.fillStyle = pc('status-warn', '#E07B1F');
+      for (const m of ph) { const a = xs(m.a), e = xs(m.e); if (e < 0 || a > W) continue; const x0 = Math.max(0, a), x1 = Math.min(W, Math.max(e, a + 3)); ctx.fillRect(m.a === m.e ? x0 - 1.5 : x0, H - 4, m.a === m.e ? 3 : x1 - x0, 3); nph++; }
+      ctx.restore(); c.dataset.ph = String(nph); }
     // U-136 (S5_U136_걸음0 §3): the dummy layers in their own columns — hollow points (the site's: a solid ring · estimated:
     // a dashed ring — not by colour alone), never joined, nothing computed from them; a dashed line where the product starts
     if (s.dv || s.dlo) {
@@ -1636,7 +1675,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-ma-pts', String(drawn.maPts));
       row.setAttribute('data-guide-pts', `${gPts.med},${gPts.flip}`); // (U-183 B)
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late, grid, lo, hi, guide]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late, ph, grid, lo, hi, guide]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
@@ -1723,7 +1762,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
             Lr.current.tip(bi != null && d.bars[bi] ? [Lr.current.w('baro.fprun.tip.at', { bar: d.bars[bi].label, layer: lyr(Lr.current.hosted, d.layer_of.layer[k], d.bars[bi]), par: parW(Lr.current.w, !!d.layer_of.odd[k]) }, '') + (ll ? ` · ${ll}` : ''), `${title ?? (s.axis === 'm' ? rowNameW(Lr.current.w, s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY); // (step 13: from keys)
           }
           const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-          const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e) : undefined;
+          const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e)
+            : y >= H - 8 ? ph.map((m) => ({ a: xs(m.a) - 3, e: Math.max(xs(m.e), xs(m.a) + 3) + 3, text: m.text })).find((m) => x >= m.a && x <= m.e) : undefined; // (R4: the band at the foot)
           if (!Lr.current.hosted) setMarkTip(hit ? { x, text: hit.text } : null);
           else if (hit) Lr.current.tip([hit.text], e.clientX, e.clientY); // (step 11 · S4-48: an event ▽ · a segment — the frame's tooltip, over the value's)
         }}

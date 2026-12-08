@@ -27,6 +27,9 @@ import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import { WinLinkContext } from '../lib/winLink';
 import { WinViewContext, type AnimState, type WinView } from '../lib/winView';
 import { useFprunLink } from './fprunLink';
+import { ctxTargetOf } from './CtxBand';
+import { useCtx } from './ctx';
+import type { PhSpan } from '../views/roll/RollFpRun';
 import type { Parity } from '../lib/visibleValues';
 import { RollFpRun } from '../views/roll/RollFpRun';
 import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
@@ -61,6 +64,20 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   // the chart's body is not drawn again for nothing)
   const rKey = JSON.stringify(rollsOf(resolved));
   const r = useMemo(() => rollsOf(resolved), [rKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (7-나 걸음 4 · §3-3 R4: the phenomena's places the cause answers already made — an orange band on the layer axis; read, never asked)
+  const ctxT = useMemo(() => ctxTargetOf(resolved.units.map((u) => u.ref), resolved.units[0]?.ref.root ?? null), [rKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cx = useCtx(win, 'roll', ctxT);
+  const phSpans = useMemo<PhSpan[] | undefined>(() => {
+    if (opt.phSpan === false || cx.span.state !== 'ready') return undefined;
+    const per = ((cx.span.data as { rolls?: Record<string, { places: { ph: string; bars?: [number, number]; ridge_x?: number[]; period?: number | null; whole_roll?: boolean }[] } | null> })?.rolls) ?? {};
+    return Object.entries(per).flatMap(([roll, v]) => (v?.places ?? []).map((pl) => {
+      const name = t(`baro.eqmap.ph.${pl.ph}`);
+      const text = pl.bars ? t('baro.fprun.ph.bars', { ph: name, a: pl.bars[0], b: pl.bars[1] })
+        : pl.ridge_x ? t('baro.fprun.ph.sway', { ph: name, n: pl.ridge_x.length, p: pl.period != null ? Math.round(pl.period) : '—' })
+          : t('baro.fprun.ph.whole', { ph: name });
+      return { roll: roll.split('|').pop() ?? roll, ph: pl.ph, bars: pl.bars, ridge: pl.ridge_x, whole: !!pl.whole_roll, text };
+    }));
+  }, [cx.span, opt.phSpan]);
   const optKey = JSON.stringify(opt);
   const o = useMemo(() => opt, [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const setO = useRef(setOpt); setO.current = setOpt;
@@ -183,7 +200,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const sideTimeR = useRef<string | null>(null);
   const tell = () => { const f = lastFrame.current; if (f) reportRef.current?.({ line: f.line, notes: [...(f.notes ?? []), ...(dumNoteR.current ? [{ id: 'dummy', text: dumNoteR.current }] : []), ...(sideTimeR.current ? [{ id: 'sideTime', text: sideTimeR.current }] : [])] }); };
   useEffect(() => { dumNoteR.current = dumNote; sideTimeR.current = sideTime; tell(); }, [dumNote, sideTime]);
-  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" focus={fpFocus} onFrame={(f) => { lastFrame.current = { line: f.line, notes: f.notes }; tell(); }} />, [r, fpFocus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} phSpans={phSpans} chrome="frame" focus={fpFocus} onFrame={(f) => { lastFrame.current = { line: f.line, notes: f.notes }; tell(); }} />, [r, fpFocus?.nonce, phSpans]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;
   return (
