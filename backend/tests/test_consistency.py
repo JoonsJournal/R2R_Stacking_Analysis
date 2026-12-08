@@ -273,6 +273,21 @@ def test_the_cause_panel_matches_the_stored_margin(client):
         # (7-나 걸음 5 · §4-1: the eight rates at that layer — the panel's own numbers, smallest first = the decisive point)
         assert len(r["rates"]) == len(ours) and [x["pct"] for x in r["rates"]] == sorted(x["pct"] for x in r["rates"])
         assert r["rates"][0]["pct"] == pytest.approx(r["rate"], abs=1e-9) and sorted(x["pct"] for x in r["rates"]) == pytest.approx(sorted(ours), abs=5e-4)
+        # (7-나 걸음 5 · §4-2: '개선 뒤' — nothing dropped = the panel · every factor dropped = 100 % · the margin after = the what-if's)
+        u = b["uid"]
+        w0 = c.get(f"/bars/u/{u}/whatif-cause", params={"dataset": ds}).json()
+        assert w0["layer"] == r["layer"] and w0["rate"] == pytest.approx(r["rate"], abs=1e-9)
+        grp = ",".join(g["key"] for g in r["groups"])
+        wa = c.get(f"/bars/u/{u}/whatif-cause", params={"dataset": ds, "drop": grp}).json()
+        if wa["status"] == "ok":
+            assert wa["rate"] == pytest.approx(100.0, abs=1e-6)
+        w1 = c.get(f"/bars/u/{u}/whatif-cause", params={"dataset": ds, "drop": r["groups"][0]["key"]}).json()
+        wm = c.get(f"/bars/u/{u}/whatif", params={"dataset": ds, "drop": r["groups"][0]["key"]}).json()
+        if w1["status"] == "ok":
+            assert w1["margin"] == pytest.approx(wm["margin"][wm["layer_idx"].index(w1["layer"])], abs=1e-5)
+            gone = set(w1["drop"])
+            assert all(f["um"] == 0 for f in w1["factors"] if f["key"] in gone)  # (a factor taken out is not in the waterfall after)
+            assert 100 - sum(f["pct_p"] for f in w1["factors"]) == pytest.approx(w1["rate"], abs=1e-6)
         assert sum(f["um"] for f in r["factors"]) == pytest.approx(r["decisive"]["d_um"], abs=1e-9)
         assert 100 - sum(f["pct_p"] for f in r["factors"]) == pytest.approx(r["rate"], abs=1e-6)
         g = [x for x in mg["grade_calc"]]

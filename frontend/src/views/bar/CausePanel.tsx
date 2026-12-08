@@ -108,6 +108,18 @@ const DIAG_NOTE = '진단용, 판정은 표준 Datum';
 
 /** A8 만약 분석 (What-if): check groups / factors → the bar's margin without them (GET …/whatif), drawn dashed in the
  *  profile's margin column (ui.whatIf); the new final grade and grade-drop layers next to the original. */
+/** 7-나 §4-2: the span both waterfalls share — every rate · limit · the steps' ends of either answer (as Waterfall's own rule). */
+function spanOf(rs: MarginCause[]): [number, number] {
+  let lo = Infinity, hi = 100;
+  for (const r of rs) {
+    const gs = (r.groups ?? []).filter((g) => g.pct_p != null && Math.abs(g.pct_p) >= 0.05);
+    const used = gs.reduce((s, g) => s + Math.max(0, g.pct_p ?? 0), 0);
+    lo = Object.values(r.limits).reduce((m: number, v) => (v == null ? m : Math.min(m, v)), Math.min(lo, r.rate, 100 - used));
+    hi = gs.reduce((m, g) => Math.max(m, 100 - (g.pct_p ?? 0)), hi);
+  }
+  return [lo - 2, hi + 1];
+}
+
 function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
   const hosted = useWinHosted();
   const [drop, setDrop] = useState<string[]>([]);
@@ -122,6 +134,14 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
     return () => { live = false; };
   }, [drop.join(','), detail.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => set({ whatIf: null }), [set]); // the panel closes: the dashed line goes
+  // (7-나 걸음 5 · §4-2: the waterfall after — the decisive layer · camera · factors once the chosen ones are out; same scale)
+  const [after, setAfter] = useState<MarginCause | null>(null);
+  useEffect(() => {
+    if (!drop.length) { setAfter(null); return; }
+    let live = true;
+    api.whatIfCause(detail.uid, drop, ds).then((x) => { if (live) setAfter(x.status === 'ok' ? x : null); }).catch(() => live && setAfter(null));
+    return () => { live = false; };
+  }, [drop.join(','), detail.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (k: string) => setDrop((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
   return (
     <div className="small whatif" data-testid="whatif">
@@ -151,6 +171,15 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
         </div>
       )}
       {err && <div className="warn-txt">{err}</div>}
+      {drop.length > 0 && after && (
+        <div data-testid="whatif-after" data-layer={after.layer} data-point={`${after.decisive.point}${after.decisive.lw}`} style={{ marginTop: 6 }}>
+          <div className="small"><b>개선 뒤</b> <span style={{ color: 'var(--status-warn)' }}>가정 — 실제 판정이 아님</span>
+            {after.layer !== r.layer || after.decisive.point !== r.decisive.point || after.decisive.lw !== r.decisive.lw
+              ? ` · 결정 층 ${r.layer} → ${after.layer} · ${r.decisive.point}${r.decisive.lw} → ${after.decisive.point}${after.decisive.lw}` : ' · 결정 층 · 카메라 그대로'}
+            {` · 등급 ${r.grade ?? '–'} → ${after.grade ?? '–'} · 결정 점 마진율 ${fmt(r.rate, 1)} → ${fmt(after.rate, 1)} %`}</div>
+          <Waterfall r={after} focus={null} onFactor={() => {}} span={spanOf([r])} testid="whatif-after-waterfall" />
+        </div>)}
+      {drop.length === 0 && <div className="muted" data-testid="whatif-after-none">요인을 고르면 여기에 개선 뒤 폭포</div>}
     </div>
   );
 }
@@ -251,7 +280,7 @@ function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
 /** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
 const LEVEL_WORD: Record<string, string> = { eq: '설비 공통', roll: '이 롤만', bar: '이 bar 만' }; // (R2's chip — a mark, not a verdict)
 
-function Waterfall({ r, levels = {}, focus, onFactor }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void }) {
+function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall' }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string }) {
   const [open, setOpen] = useState<string[]>([]);
   // (6단계 걸음 12 — S6-4 §4: a 2판 window gives the values their own column right of the bars — they lay over the bars; rc8's 320 px as it was)
   const hosted = useWinHosted();
@@ -288,8 +317,8 @@ function Waterfall({ r, levels = {}, focus, onFactor }: { r: MarginCause; levels
   }
   const lims = Object.entries(r.limits).filter(([, v]) => v != null) as [string, number][];
   const used = groups.reduce((s, g) => s + Math.max(0, g.pct_p ?? 0), 0);
-  const lo = Math.min(r.rate, ...lims.map(([, v]) => v), 100 - used) - 2;
-  const hi = 100 + Math.max(0, ...groups.map((g) => -(g.pct_p ?? 0))) + 1;
+  const lo = span ? span[0] : Math.min(r.rate, ...lims.map(([, v]) => v), 100 - used) - 2;
+  const hi = span ? span[1] : 100 + Math.max(0, ...groups.map((g) => -(g.pct_p ?? 0))) + 1; // (7-나 §4-2: '개선 뒤' on the same scale as now)
   const RW = hosted && fit ? Math.max(ROW, Math.min(80, Math.ceil((fit.h * 0.45 - 14) / (rows.length + 2)))) : ROW;
   // (2판: bars at most 28 px and words in the middle of their row — rc8's positions as they were in the old frame)
   const BH = hosted ? Math.min(RW - 6, 28) : RW - 6, EH = hosted ? Math.min(RW - 8, 26) : RW - 8;
@@ -299,7 +328,7 @@ function Waterfall({ r, levels = {}, focus, onFactor }: { r: MarginCause; levels
   const H = (rows.length + 2) * RW + 14;
   const toggle = (k: string) => setOpen((o) => (o.includes(k) ? o.filter((q) => q !== k) : [...o, k]));
   return (
-    <div ref={box} style={hosted ? { width: '100%' } : undefined}><svg width={W} height={H} className="waterfall" data-testid="cause-waterfall" role="img" aria-label="요인 폭포 — 100 %에서 결정 점의 마진율까지">
+    <div ref={box} style={hosted ? { width: '100%' } : undefined}><svg width={W} height={H} className="waterfall" data-testid={testid} role="img" aria-label="요인 폭포 — 100 %에서 결정 점의 마진율까지">
       {lims.map(([g, v]) => (
         <g key={g}>
           <line x1={x(v)} x2={x(v)} y1={0} y2={H - 12} stroke={gradeColor(g as 'A')} strokeDasharray="3 2" />

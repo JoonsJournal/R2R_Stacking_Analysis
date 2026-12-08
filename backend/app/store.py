@@ -871,6 +871,46 @@ def _cam_segments(uid: str, key: str) -> list[dict]:
     return segments_trend.cam_segments(g["layer_idx"].to_numpy(float), dc, names)
 
 
+def bar_whatif_cause(uid: str, drop: list[str], key: str) -> dict | None:
+    """7-나 걸음 5 (§4-2 · U-162 · the assumed layer's first use): the factor waterfall after the dropped factors are taken out —
+    the rates made again from the displacements without them (barshape.whatif.rates) and barshape.cause.analyze once more, on
+    copies (nothing stored): the decisive layer · camera · factors after. None for file bars."""
+    from barshape import cause, whatif
+    x = cause_inputs(uid, key)
+    if x is None:
+        return None
+    comp = _components(uid, key)
+    keys = whatif.expand(drop)
+    d = np.asarray(x["d"], float)
+    dd = d - sum((comp[k] for k in keys), np.zeros_like(d))
+    on = np.isfinite(x["lp"]) | np.isfinite(x["wp"])
+    nlp, nwp = whatif.rates(dd, x["L"], x["W"], x["variant"], on)
+    r = cause.analyze(x["z"], x["odd"], dd, nlp, nwp, x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"], x["params"], x["xi"],
+                      db_grade=None, points=x["points"])
+    r["drop"] = sorted(keys)
+    if r.get("status") == "ok":
+        # (the split by factor from the components themselves — the same numbers as analyze's own split (checked to 1e-14 on the
+        #  big copy), with the dropped ones at zero: analyze fits its split from the layer parameters of the original
+        #  displacements, so a dropped factor would come back and the residual would take it away again)
+        j, ax, row = r["decisive"]["index"], "xy".index(r["decisive"]["axis"]), r["row"]
+        dv, design = float(dd[row, j, ax]), float(r["decisive"]["design_um"])
+        sgn = 1.0 if dv >= 0 else -1.0
+        for f in r["factors"]:
+            c = 0.0 if f["key"] in keys else float(comp[f["key"]][row, j, ax])
+            f.update(um=c, contrib_um=c * sgn, share=c * sgn / abs(dv) if dv else 0.0, pct_p=100.0 * c * sgn / design if design else None, dropped=f["key"] in keys)
+        for g in r["groups"]:
+            um = sum(f["um"] for f in r["factors"] if f["group"] == g["key"])
+            g.update(um=um, contrib_um=um * sgn, share=um * sgn / abs(dv) if dv else 0.0, pct_p=100.0 * um * sgn / design if design else None)
+        pos = [f for f in r["factors"] if f["contrib_um"] > 0]
+        gpos = [g for g in r["groups"] if g["contrib_um"] > 0]
+        r["main_factor"] = max(pos, key=lambda f: f["contrib_um"])["key"] if pos else None
+        r["main_group"] = max(gpos, key=lambda g: g["contrib_um"])["key"] if gpos else None
+        r["conclusion"] = cause.conclusion(r, r["factors"], r["groups"], r.get("datum_bias"))
+        from . import layer_name
+        r["conclusion"] = layer_name.rewrite(r.get("conclusion"), layer_name.bar_dummy(uid))
+    return r
+
+
 def bar_whatif(uid: str, drop: list[str], key: str) -> dict | None:
     """A8: the bar's margin without the dropped factors / groups (barshape.whatif.whatif). None for file bars."""
     from barshape import whatif

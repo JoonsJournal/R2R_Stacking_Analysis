@@ -575,6 +575,19 @@ def bar_story(uid: str, index: str):
     return _plain(story.index_story(uid, index, store.key))
 
 
+@data.get("/bars/u/{uid}/whatif-cause")
+def bar_whatif_cause(uid: str, drop: str = ""):
+    """7-나 걸음 5 (§4-2): the factor waterfall after the listed factors / groups are taken out (the same scale is the window's)."""
+    from . import store as st
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    try:
+        r = st.bar_whatif_cause(uid, [k for k in drop.split(",") if k], store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    return {"status": "no_db_margin"} if r is None else _plain(r)
+
+
 @data.get("/bars/u/{uid}/whatif")
 def bar_whatif(uid: str, drop: str = ""):
     """A8 만약 분석 (What-if): the bar's margin, final grade and grade-drop layers with the listed factors / groups

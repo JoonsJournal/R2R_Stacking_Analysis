@@ -932,6 +932,7 @@ export const api = {
   chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }, dataset: string | null = null) =>
     get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index, dataset })}`),
   story: (uid: string, index: string, dataset?: string | null) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index, ...(dataset ? { dataset } : {}) })}`), // (S7-56b §1-3: a 2판 window's data set)
+  whatIfCause: (uid: string, drop: string[], dataset: string | null = null) => get<MarginCause & { drop?: string[] }>(`/bars/u/${encodeURIComponent(uid)}/whatif-cause${q({ drop: drop.join(',') || null, dataset })}`), // 7-나 걸음 5 (§4-2)
   whatIf: (uid: string, drop: string[], dataset: string | null = null) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null, dataset })}`),
   /** 7-나 걸음 3 (R2): the bar's margin factors at their level (equipment × model · roll · bar). */
   factorLevels: (uid: string, dataset: string | null = null) => get<FactorLevels>(`/bars/u/${encodeURIComponent(uid)}/factor-levels${q({ dataset })}`),
