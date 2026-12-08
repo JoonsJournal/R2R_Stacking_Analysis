@@ -67,7 +67,7 @@ test('2판: the roll matrix — model · the index for the group · a cell · a 
   await page.reload(); mark.reload = Date.now() - t0;
   await expect(page.getByTestId('matrix-body').getByTestId('mx-main')).toBeVisible({ timeout: 60_000 }).finally(() => {
     mark.drawn = Date.now() - t0; page.off('request', onReq); page.off('response', onRes);
-    if ((mark.answer ?? mark.drawn) > 20_000) { const line = `MATRIX_SLOW ${new Date().toISOString()} ${JSON.stringify(mark)}`; console.log(line); try { appendFileSync(MARKS, `${line}\n`); } catch { /* none */ } } // (a passing retry drops the first try's output — kept in a file too)
+    if (mark.drawn > 20_000) { // (the answer may come fast and the drawing not — logged on the drawing's time, after3 18:21) const line = `MATRIX_SLOW ${new Date().toISOString()} ${JSON.stringify(mark)}`; console.log(line); try { appendFileSync(MARKS, `${line}\n`); } catch { /* none */ } } // (a passing retry drops the first try's output — kept in a file too)
   }); // (asked again cold — longer than settled's 10 s when the two projects share the server)
   await expect(page.getByText(/불러오는 중/)).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('.core-win', { has: page.getByTestId('matrix-body') }).locator('.core-win-tools')).toContainText('Tilt', { timeout: 30_000 });
