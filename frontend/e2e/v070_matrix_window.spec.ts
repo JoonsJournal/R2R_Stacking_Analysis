@@ -3,8 +3,11 @@
 // final grades) and 롤 요약 follows (the group's option) · a cell pressed → that bar is the current one ·
 // a period dragged → 롤 요약 asks in it and both heads say it · the × on one head lets it go for both · reloaded: the windows
 // and the index come back · no page problem.
+import { appendFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { settled, watch } from './util';
+
+const MARKS = `${process.env.HOME}/r2r_v070/logs/matrix_marks.log`; // (검토 S7-143 §4: the slow reloads' marks — read by the night · the gate)
 
 const row = (page: Page, level: number, text?: string) =>
   page.locator(`[role=treeitem][aria-level="${level}"]`, text ? { hasText: text } : {}).first();
@@ -64,7 +67,7 @@ test('2판: the roll matrix — model · the index for the group · a cell · a 
   await page.reload(); mark.reload = Date.now() - t0;
   await expect(page.getByTestId('matrix-body').getByTestId('mx-main')).toBeVisible({ timeout: 60_000 }).finally(() => {
     mark.drawn = Date.now() - t0; page.off('request', onReq); page.off('response', onRes);
-    if ((mark.answer ?? mark.drawn) > 20_000) console.log(`MATRIX_SLOW ${JSON.stringify(mark)}`);
+    if ((mark.answer ?? mark.drawn) > 20_000) { const line = `MATRIX_SLOW ${new Date().toISOString()} ${JSON.stringify(mark)}`; console.log(line); try { appendFileSync(MARKS, `${line}\n`); } catch { /* none */ } } // (a passing retry drops the first try's output — kept in a file too)
   }); // (asked again cold — longer than settled's 10 s when the two projects share the server)
   await expect(page.getByText(/불러오는 중/)).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('.core-win', { has: page.getByTestId('matrix-body') }).locator('.core-win-tools')).toContainText('Tilt', { timeout: 30_000 });
