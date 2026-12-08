@@ -16,6 +16,7 @@ import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
 import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
 import { WhatifBody } from './whatifBody';
+import { ImpactBody } from './impactBody';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
@@ -158,6 +159,13 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     options: [{ key: 'steps', term: 'baro.opt.whatif.steps', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} },
       { key: 'assume', term: 'baro.opt.assume', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} }], // (⑤: the result's key — carried to the roll matrix opened from here) // (the assumptions kept with the window — a reload keeps them)
     Body: WhatifBody, min: { w: 560, h: 360 },
+  },
+  { // 영향 보기 걸음 2 (S7_rc6_걸음0_영향보기 §6 ① ③ · U-190): the rolls' bars that went through a phenomenon much against little —
+    //  seen, not reckoned ('시험' in rc6 — as 만약 보기). Its level row is 만약 보기's (an equipment × model · its rolls).
+    id: 'impact', term: 'baro.kind.impact', one: 'baro.kind.impact.one', icon: 'a-verdict',
+    ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }], unit: 'baro-unit-roll',
+    follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll'], same: ['product'], mixed: 'refuse', order: 'tree' },
+    options: [], Body: ImpactBody, min: { w: 560, h: 360 },
   },
   ...(['rollsum'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: 'a-report',

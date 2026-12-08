@@ -138,7 +138,7 @@ describe('row = kind — PRECHECK_7 §5a as written', () => {
     // Bar 분석: a bar picked only · the roll matrix: many on one sheet · the others: one equipment × model
     for (const r of rows.filter((x) => x.of === 'bar')) expect(LEVELS.filter((l) => r.cells[l] !== 'none')).toEqual(['B']);
     expect(LEVELS.map((l) => rows.find((r) => r.id === 'rollmatrix')!.cells[l])).toEqual(['none', 'open', 'open', 'open', 'open', 'open', 'open', 'open', 'open']);
-    for (const r of rows.filter((x) => x.of === 'roll' && x.id !== 'rollmatrix' && x.id !== 'whatif')) expect([r.id, LEVELS.map((l) => r.cells[l])]).toEqual([r.id, ['none', 'cond', 'cond', 'cond', 'cond', 'open', 'cond', 'open', 'open']]); // (S7-57d · U-166: E+ by n too) // (만약 보기: its own row — below)
+    for (const r of rows.filter((x) => x.of === 'roll' && x.id !== 'rollmatrix' && x.id !== 'whatif' && x.id !== 'impact')) expect([r.id, LEVELS.map((l) => r.cells[l])]).toEqual([r.id, ['none', 'cond', 'cond', 'cond', 'cond', 'open', 'cond', 'open', 'open']]); // (S7-57d · U-166: E+ by n too) // (만약 보기: its own row — below)
   });
   it('a kind\'s row agrees with its analysis\'s row: no kind opens where the analysis has no line', () => {
     for (const r of kindRows(KINDS.list)) for (const l of LEVELS) if (ANALYSIS[l][r.of] === 'none') expect([r.id, l, r.cells[l]]).toEqual([r.id, l, 'none']);
@@ -210,6 +210,7 @@ describe('rc6 걸음 3 — the 성분 바탕 on (걸음 0 §4-1 · 물음 ④)',
 
 describe('만약 보기 (검토 S7-150 ②): an equipment × model · its rolls · a roll · a bar — never an equipment', () => {
   const w = kindRows(KINDS.list).find((r) => r.id === 'whatif')!;
+  it('영향 보기 has the same row', () => expect(kindRows(KINDS.list).find((r) => r.id === 'impact')?.cells).toEqual(w.cells));
   it('no line at an equipment (one model or more) — "제품 모델을 고르세요"; opens at a model of one equipment and its rolls', () => {
     for (const p of [[eq('EQ2')], [eq('EQ1')], [eq('EQ1'), eq('EQ2')]]) { const s = cellOf(w, levelOf(p, tree)); expect([s.cell, say(s.why)]).toEqual(['none', '제품 모델을 고르세요']); }
     expect(cellOf(w, levelOf([model('EQ1|CM01')], tree)).cell).toBe('open');

@@ -233,7 +233,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
   return kinds.flatMap((k) => {
     const s7 = KIND_LEVEL[k.id] ? STAGE7.find((r) => r.id === KIND_LEVEL[k.id]) : undefined;
     if (s7) return [{ ...s7, id: k.id }]; // (7단계: the kind's own row of the stage's table)
-    if (k.id === 'whatif') return [whatifRow(k.id)]; // (검토 S7-150 ②)
+    if (k.id === 'whatif' || k.id === 'impact') return [whatifRow(k.id)]; // (검토 S7-150 ② · 영향 보기 — the same row)
     if (k.id === 'partcmp') return [partsRow(k.id)]; // (S7-59a: many groups on one sheet)
     if (k.id === 'rollcmp') return [groupsRow(k.id)]; // (rc5 #4: groups on one sheet — U-164 (가))
     if (k.id === 'rolloverlay') return [groupsRow(k.id, 'over4')]; // (rc5 #4 ③)

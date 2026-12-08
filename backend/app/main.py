@@ -1684,6 +1684,75 @@ def assume_curve(key: str):
     return d
 
 
+@data.get("/eqview/impact")
+def eqview_impact(eq: str, product: str, rolls: str):
+    """영향 보기 걸음 1 (S7_rc6_걸음0_영향보기 §1 ~ §3 · §5): per phenomenon × result, inside each roll the bars that went through
+    much against little. Needs the cause answer of these rolls already made (its fits) — else missing + [원인 분석 ▸]
+    (never started here · U-166 ④). The roll files only as kept (no layer read)."""
+    from .causeanalysis.analyze import _bars
+    from .impact import compare as cp
+    from .impact import exposure as ex
+    from .rolltrend import heavy
+    from .rolltrend.light import bar_modes
+    from .rolltrend.settings import digest, settings
+    rl = _roll_list(rolls)
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    v = store.view
+    key = _cause_key(eq, rl, frozenset())
+    res = v.agg.get(key) if v is not None else None
+    if not isinstance(res, dict):
+        return {"state": "missing", "act": "cause", "why": "원인 분석 전", "n_rolls": len(rl)}
+    s = settings()
+    fam = {f.get("key"): f for f in res.get("families") or []}
+    order = [str(x.get("roll") if isinstance(x, dict) else x) for x in (res.get("rolls") or [])] or sorted(rl)  # (the answer's rolls in its order — the families' per-roll lists follow it)
+    summ = (getattr(v, "summary", None) or {}).get("bar")
+    fm = summ["final_margin"] if summ is not None and "final_margin" in summ else pd.Series(dtype=float)
+    fin = quality.bar_quality()
+    fin = fin["final"] if len(fin) else pd.Series(dtype=float)
+    bf = store.bf.set_index("uid") if store.bf is not None and "uid" in store.bf.columns else None
+    IDX = {"Tilt": ("tilt_um_per_layer", 100.0), "Bow": ("bow_um", 1.0), "Twist": ("twist_um_per_100", 1.0)}
+    per, missing = [], []
+    for i, r in enumerate(order):
+        if not heavy.stored(eq, product, r):
+            missing.append({"roll": r, "why": "롤 파일 없음"})
+            continue
+        f = heavy.features(eq, product, r)
+        bars = _bars(f)
+        uids = [b["uid"] for b in bars]
+        D = bar_modes(f, bars)["D"]
+        num = lambda ser, u: float(ser.get(u)) if u in ser.index and ser.get(u) is not None and np.isfinite(ser.get(u)) else None  # noqa: E731
+        Y = {"margin": [num(fm, u) for u in uids], "bad": [None if num(fin, u) is None else 100.0 * (num(fin, u) >= 2) for u in uids],
+             "Sx": [None if not np.isfinite(x) else float(x) for x in np.asarray(D["Sx"], float)], "Sy": [None if not np.isfinite(x) else float(x) for x in np.asarray(D["Sy"], float)]}
+        for k, (col, sc) in IDX.items():
+            Y[k] = [None if bf is None or col not in bf.columns or u not in bf.index or not np.isfinite(pd.to_numeric(bf.at[u, col], errors="coerce")) else float(bf.at[u, col]) * sc for u in uids]
+        st = fam.get("settle")
+        E: dict = {}
+        if st and i < len(st.get("fit") or []) and (st.get("per_roll") or [0])[i]:
+            E["settle"] = (ex.settle(st["fit"][i], len(bars), (st.get("stop_at") or [[]] * (i + 1))[i]), (st.get("settled_at") or [None] * (i + 1))[i])
+        rd = fam.get("radius")
+        if rd and i < len(rd.get("sx") or []) and rd["sx"][i]:
+            E["radius"] = (ex.radius(rd["sx"][i], rd["sy"][i]), None)
+        E["sway"] = ([ex.wave(b["f"].get("trace")) for b in bars], None)
+        E["restart"] = ([None if k is None else float(5 - k) for k in ex.restart([b.get("gap_before_min") for b in bars], _cause_cfg(eq, rl)[0]["stop"]["min_minutes"])], None)
+        per.append({"roll": r, "E": E, "Y": Y})
+    order_ph = ["settle", "radius", "sway", "restart"]
+    ys = ["margin", "bad", "Tilt", "Bow", "Twist", "Sx", "Sy"]
+    marks = {"margin": 2.0, "bad": 5.0, "Tilt": None, "Bow": None, "Twist": None, "Sx": s["min_effect_um"], "Sy": s["min_effect_um"]}
+    stamp = f"{store.key}|{digest()}|{eq}|{product}|{','.join(sorted(rl))}"
+    rows, pairs = [], {}
+    for ph in order_ph:
+        for y in ys:
+            if ph == "radius" and y in ("Sx", "Sy"):  # (the exposure is made of them — not a result of it)
+                continue
+            rr = [{"roll": p["roll"], "e": p["E"][ph][0], "y": p["Y"][y], "settled_at": p["E"][ph][1]} for p in per if ph in p["E"] and p["E"][ph][0] is not None]
+            r = cp.effect(rr, f"{stamp}|{ph}|{y}")
+            pairs.setdefault(ph, {})[y] = r.pop("pairs")
+            rows.append({"ph": ph, "y": y, **r})
+    return {"state": "ready", "level": "EP", "n_rolls": len(per), "n_bars": sum(len(p["Y"]["margin"]) for p in per), "order": order_ph, "ys": ys, "marks": marks,
+            "cells": cp.cells(rows, marks), "pairs": pairs, "missing": missing, "stamp": stamp}
+
+
 @data.get("/eqview/ctx")
 def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
     """7-나 걸음 1 (S7_rc6_걸음0_7나 §1): a roll · Bar window's context — seven names read from what is made (app/ctx · read

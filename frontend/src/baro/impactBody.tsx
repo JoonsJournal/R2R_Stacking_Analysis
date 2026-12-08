@@ -1,0 +1,98 @@
+// 영향 보기 걸음 2 (S7_rc6_걸음0_영향보기 §6 ① ③ · U-190 의 rc6 몫): what the rolls' flow did to their bars — seen, not reckoned.
+// ① 한눈표: rows = the phenomena (자리 잡기 · 롤 위치 · 사행 · 다시 시작) · columns = the results (마진 · B 이하 · Tilt · Bow · Twist ·
+// bar 크기 X · Y) · a cell = ▼ worse / ▲ better + ● big · ◐ small (or 'seen' — no mark) · ○ none · — cannot, and the effect.
+// ③ 짝지은 견줌: the cell picked — per roll a line from its bars that went through little to much (Y's middle), the rolls'
+// middle thick. The server's numbers only (app/impact — the rolls' cause answer already made · never started here).
+import { useEffect, useMemo } from 'react';
+import { useResult, type Question } from '../core/results';
+import { t } from '../core/terms';
+import type { BodyProps } from '../core/windows/kind';
+import type { Analysis } from './server';
+
+export const EQVIEW_IMPACT: Analysis = {
+  url: (q) => `/eqview/impact?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), product: String(q.cond?.product ?? ''), rolls: ((q.cond?.rolls as string[]) ?? []).join(',') })}`,
+};
+
+type Dose = { rho: number; lo: number | null; hi: number | null; per_um: number } | null;
+type Cell = { ph: string; y: string; effect: number | null; lo: number | null; hi: number | null; q: number | null; state: 'big' | 'small' | 'yes' | 'none' | 'cannot'; n_rolls: number; dose: Dose };
+type Pair = { roll: string; few: number; many: number; n_few: number; n_many: number };
+type Answer = { state: 'ready'; n_rolls: number; n_bars: number; order: string[]; ys: string[]; marks: Record<string, number | null>; cells: Cell[];
+  pairs: Record<string, Record<string, Pair[]>>; missing: { roll: string; why: string }[] } | { state: 'missing'; act: 'cause'; why: string; n_rolls: number };
+
+/** A result where larger is worse (마진 · its share above: larger is better). */
+const WORSE_UP: Record<string, boolean> = { margin: false, bad: true, Tilt: true, Bow: true, Twist: true, Sx: true, Sy: true };
+const GLYPH: Record<Cell['state'], string> = { big: '●', small: '◐', yes: '◐', none: '○', cannot: '—' };
+
+/** The cell's words (pure — the test's way in): its arrow (▼ worse · ▲ better), its mark and the effect. */
+export function cellWords(c: Cell): { arrow: string; glyph: string; num: string } {
+  const sig = c.state === 'big' || c.state === 'small' || c.state === 'yes';
+  const worse = c.effect != null && (WORSE_UP[c.y] ? c.effect > 0 : c.effect < 0);
+  return { arrow: sig && c.effect ? (worse ? '▼' : '▲') : '', glyph: GLYPH[c.state], num: c.effect == null ? '' : `${c.effect > 0 ? '+' : ''}${Math.abs(c.effect) >= 10 ? c.effect.toFixed(0) : c.effect.toFixed(2)}` };
+}
+
+export function ImpactBody({ resolved, win, view, report, open }: BodyProps) {
+  const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
+  const root = resolved.units[0]?.ref.root ?? null;
+  const [eq, product] = (rolls[0] ?? '').split('|');
+  const rKey = rolls.join(',');
+  const q = useMemo<Question | null>(() => (root && eq && product ? { what: 'eqview.impact', root, target: resolved.key, cond: { eq, product, rolls: rolls.map((r) => r.split('|').slice(2).join('|')) } } : null),
+    [root, eq, product, rKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useResult(win, q, 'sum');
+  const d = (r.cell?.data ?? null) as Answer | null;
+  useEffect(() => { report?.({ line: t('baro.impact.trial') }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- ('시험' in the head)
+  const picked = (view.get('impact.cell') as { ph: string; y: string } | null) ?? null;
+  if (!rolls.length) return <div className="empty small" data-testid="impact-body">{t('baro.impact.pick')}</div>;
+  if (!d) return <div className="empty small" data-testid="impact-body">{t('baro.impact.wait')}</div>;
+  if (d.state === 'missing') {
+    return (
+      <div className="small" data-testid="impact-body" data-state="missing" style={{ padding: 12 }}>
+        <div>{t('baro.impact.missing', { n: d.n_rolls })}</div>
+        {open && <button type="button" className="core-btn t-body" data-testid="impact-cause" onClick={() => open('causean')}>{t('baro.impact.toCause')}</button>}
+      </div>);
+  }
+  const cellOf = (ph: string, y: string) => d.cells.find((c) => c.ph === ph && c.y === y);
+  const pk = picked && cellOf(picked.ph, picked.y) ? picked : null;
+  const pairs = pk ? d.pairs[pk.ph]?.[pk.y] ?? [] : [];
+  return (
+    <div data-testid="impact-body" data-state="ready" data-rolls={d.n_rolls} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      <div className="small muted" data-testid="impact-head">{t('baro.impact.head', { r: d.n_rolls, b: d.n_bars })}{d.missing.length ? ` · ${t('baro.impact.left', { n: d.missing.length })}` : ''}</div>
+      <table className="small" data-testid="impact-table" style={{ borderCollapse: 'collapse', margin: '6px 0' }}>
+        <thead><tr><th />{d.ys.map((y) => <th key={y} style={{ padding: '2px 8px' }}>{t(`baro.impact.y.${y}`)}</th>)}</tr></thead>
+        <tbody>{d.order.map((ph) => (
+          <tr key={ph} data-testid="impact-row" data-ph={ph}>
+            <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t(`baro.impact.ph.${ph}`)}</th>
+            {d.ys.map((y) => { const c = cellOf(ph, y); if (!c) return <td key={y} style={{ textAlign: 'center', opacity: 0.4 }}>·</td>;
+              const w = cellWords(c), on = pk?.ph === ph && pk.y === y;
+              return (
+                <td key={y} data-testid="impact-cell" data-ph={ph} data-y={y} data-state={c.state} data-nav-skip="" onClick={() => view.set('impact.cell', on ? null : { ph, y })}
+                  title={t('baro.impact.tip', { n: c.n_rolls, e: c.effect ?? '—', lo: c.lo ?? '—', hi: c.hi ?? '—', rho: c.dose?.rho ?? '—' })}
+                  style={{ padding: '2px 8px', textAlign: 'center', cursor: 'pointer', outline: on ? '2px solid var(--accent, #1F5FBF)' : undefined, opacity: c.state === 'cannot' ? 0.55 : 1 }}>
+                  <span>{w.arrow}{w.glyph}</span> <span className="muted">{w.num}</span>
+                </td>); })}
+          </tr>))}</tbody>
+      </table>
+      <div className="small muted">{t('baro.impact.legend')}</div>
+      {pk && <Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} />}
+    </div>);
+}
+
+/** ③ — per roll a line from 'little' to 'much' (Y's middle) · the rolls' middle thick. */
+function Pairs({ pairs, label }: { pairs: Pair[]; label: string }) {
+  if (!pairs.length) return <div className="small muted" data-testid="impact-pairs" data-n={0}>{t('baro.impact.noPairs')}</div>;
+  const W = 260, H = 180, P = 24, vs = pairs.flatMap((p) => [p.few, p.many]), lo = vs.reduce((a, b) => Math.min(a, b), Infinity), hi = vs.reduce((a, b) => Math.max(a, b), -Infinity), // (K-1: no spread call)
+    span = hi - lo || 1;
+  const Y = (v: number) => H - P - ((v - lo) / span) * (H - 2 * P);
+  const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), h = (s.length - 1) / 2; return (s[Math.floor(h)] + s[Math.ceil(h)]) / 2; };
+  const mf = med(pairs.map((p) => p.few)), mm = med(pairs.map((p) => p.many));
+  return (
+    <div data-testid="impact-pairs" data-n={pairs.length} style={{ marginTop: 8 }}>
+      <div className="small"><b>{label}</b> — {t('baro.impact.pairsWords')}</div>
+      <svg width={W} height={H} role="img" aria-label={label}>
+        <text x={60} y={H - 6} fontSize={10} textAnchor="middle">{t('baro.impact.few')}</text>
+        <text x={W - 60} y={H - 6} fontSize={10} textAnchor="middle">{t('baro.impact.many')}</text>
+        <text x={4} y={Y(hi) + 4} fontSize={9}>{+hi.toFixed(3)}</text><text x={4} y={Y(lo) + 4} fontSize={9}>{+lo.toFixed(3)}</text>
+        {pairs.map((p) => <line key={p.roll} data-testid="impact-pair" x1={60} x2={W - 60} y1={Y(p.few)} y2={Y(p.many)} stroke="currentColor" strokeOpacity={0.35}><title>{`${p.roll.split('@')[0]} · ${p.few} → ${p.many} (bar ${p.n_few} · ${p.n_many})`}</title></line>)}
+        <line data-testid="impact-pair-mid" x1={60} x2={W - 60} y1={Y(mf)} y2={Y(mm)} stroke="currentColor" strokeWidth={3} />
+      </svg>
+    </div>);
+}
