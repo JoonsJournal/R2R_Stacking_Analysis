@@ -94,7 +94,7 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
 /** ② the grade flow — now (left) → assumed (right); a line's thickness = its bars (the label on every picture). */
 function Flow({ flow, onPick }: { flow: Answer['flow']; onPick: (from: string, to: string) => void }) {
   const W = 260, H = 200, top = 18, row = (H - top - 10) / 4;
-  const max = Math.max(1, ...GR.flatMap((a) => GR.map((b) => flow?.[a]?.[b] ?? 0)));
+  const max = GR.flatMap((a) => GR.map((b) => flow?.[a]?.[b] ?? 0)).reduce((m, v) => Math.max(m, v), 1);
   return (
     <svg width={W} height={H} data-testid="whatif-flow" role="img" aria-label={t('baro.wi.flowAria')}>
       <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
@@ -125,9 +125,9 @@ function Curve({ scope, cam, axis, root }: { scope: Record<string, unknown>; cam
   };
   const W = 360, H = 170, L = 40, B = 24;
   const pts = c?.points ?? [];
-  const xs = pts.map((p) => p.target), hi = Math.max(...xs, 0.001), lo = Math.min(...xs, 0);
+  const xs = pts.map((p) => p.target), hi = xs.reduce((m, v) => Math.max(m, v), 0.001), lo0 = xs.reduce((m, v) => Math.min(m, v), hi), lo = hi - lo0 < 1e-6 ? hi - 1 : lo0; // (the targets' own span — from 0 they sat in a heap)
   const x = (v: number) => L + ((hi - v) / Math.max(1e-9, hi - lo)) * (W - L - 10); // (left = now)
-  const ymax = Math.max(0.01, ...pts.flatMap((p) => [p.le_b ?? 0, p.le_c ?? 0]));
+  const ymax = pts.flatMap((p) => [p.le_b ?? 0, p.le_c ?? 0]).reduce((m, v) => Math.max(m, v), 0.01);
   const y = (v: number) => H - B - (v / ymax) * (H - B - 18);
   const line = (k: 'le_b' | 'le_c') => pts.filter((p) => p[k] != null).map((p, i) => `${i ? 'L' : 'M'}${x(p.target)} ${y(p[k]!)}`).join(' ');
   return (
@@ -137,8 +137,9 @@ function Curve({ scope, cam, axis, root }: { scope: Record<string, unknown>; cam
         <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
         <line x1={L} x2={W - 10} y1={H - B} y2={H - B} stroke="currentColor" strokeOpacity={0.4} />
         <path d={line('le_b')} fill="none" stroke="#F9A825" strokeWidth={2} /><path d={line('le_c')} fill="none" stroke="#C62828" strokeWidth={2} />
-        {pts.map((p) => <g key={p.target}><circle cx={x(p.target)} cy={y(p.le_c ?? 0)} r={3} fill="#C62828" /><text x={x(p.target)} y={H - 8} fontSize={10} textAnchor="middle">{p.target.toFixed(2)}</text></g>)}
-        <text x={W - 10} y={24} fontSize={10} textAnchor="end">{t('baro.wi.curveLegend')}</text>
+        {pts.map((p) => <g key={p.target}><circle cx={x(p.target)} cy={y(p.le_c ?? 0)} r={3} fill="#C62828" /><text x={x(p.target)} y={H - 8} fontSize={10} textAnchor="middle">{p.target.toFixed(1)}</text></g>)}
+        <text x={L - 4} y={y(ymax) + 4} fontSize={10} textAnchor="end">{`${(ymax * 100).toFixed(0)}%`}</text><text x={L - 4} y={H - B + 4} fontSize={10} textAnchor="end">0%</text>
       </svg>}
+      {c && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveLegend')}</div>}
     </div>);
 }
