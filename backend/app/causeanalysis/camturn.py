@@ -70,33 +70,58 @@ def flow(bars: list[dict]) -> np.ndarray | None:
     return F[keep] if keep.sum() >= 10 else None
 
 
-def reference(M: np.ndarray, P: np.ndarray | None, bad: set | None = None, min_rms: float = 0.0) -> np.ndarray:
-    """r [n × 4 × 2]: the sheet fitted on the other three, read at each camera's place — else the others' median."""
+TRIPLE = 0.5  # (검토 S7-144: the three without one camera clearly agree — their misfit under half of any other three's)
+
+
+def _clear(m: np.ndarray, r: np.ndarray) -> bool:
+    """Clearly another installation — another hypothesis ≥ 0.5 and ≥ 'ok' + 0.2 (not merely a camera the fit explains poorly)."""
+    sc = scores(m, r)
+    alt = max((v for h, v in sc.items() if h != "ok" and np.isfinite(v)), default=float("nan"))
+    return bool(np.isfinite(alt) and alt >= 0.5 and alt >= (sc["ok"] if np.isfinite(sc["ok"]) else -1) + 0.2)
+
+
+def _fit_two(M: np.ndarray, P: np.ndarray, c: int, s: int) -> np.ndarray:
+    """Camera c's reference from the two cameras that are neither c nor s (two points fix shift · turn · even stretch)."""
+    two = [i for i in range(4) if i not in (c, s)]
+    rows = lambda p: np.array([[1, 0, p[0], -p[1]], [0, 1, p[1], p[0]]], float)  # noqa: E731
+    A = np.vstack([rows(P[i]) for i in two])
+    theta = M[:, two, :].reshape(len(M), 4) @ np.linalg.inv(A).T
+    return theta @ rows(P[c]).T
+
+
+def reference(M: np.ndarray, P: np.ndarray | None, bad: set | None = None, min_rms: float = 0.0, can=None) -> np.ndarray:
+    """r [n × 4 × 2]: the sheet fitted on the other three, read at each camera's place — else the others' median.
+    `can(c, R)` — camera c can be judged against reference R (the roll state's own gates: readable · not moving together);
+    only such cameras count as 'clearly another installation' for the two-camera rule."""
     if P is not None:
-        R = decompose.leave_one_out(M, 1.0, 1.0, P)["pred"]
-        # (one turned camera is among 'the other three' of every other camera and bends their fit: the camera that fits worst,
-        #  when it clearly does not fit, is replaced by what the other three say before the others are fitted — its own
-        #  reference stays the one from the three)
-        # (밤 12/8: only cameras whose moves can be read — in the noise 'ok' is low for all and the rule fired on most rolls)
+        loo = decompose.leave_one_out(M, 1.0, 1.0, P)
+        R = loo["pred"]
+        # (밤 12/8: only cameras whose moves can be read — in the noise 'ok' is low for all)
         rd = [float(np.sqrt((R[:, c] ** 2).mean(axis=0)).max()) >= min_rms for c in range(4)]
-        ok = [scores(M[:, c], R[:, c])["ok"] if rd[c] else np.nan for c in range(4)]
-        s = int(np.nanargmin(ok)) if np.isfinite(ok).any() else -1
-        if s >= 0 and ok[s] < 0.5:
-            M2 = M.copy()
-            M2[:, s] = R[:, s]
-            R2 = decompose.leave_one_out(M2, 1.0, 1.0, P)["pred"]
-            R2[:, s] = R[:, s]
-            # (검토 S7-139: a second camera that still does not fit — two are off, no fit stands: both 'unsure', the right two plain)
-            def off(c: int) -> bool:  # (clearly another installation — not merely a camera the sheet's fit explains poorly)
-                if c == s or not rd[c]:
-                    return False
-                sc = scores(M[:, c], R2[:, c])
-                alt = max((v for h, v in sc.items() if h != "ok" and np.isfinite(v)), default=float("nan"))
-                return bool(np.isfinite(alt) and alt >= 0.5 and alt >= (sc["ok"] if np.isfinite(sc["ok"]) else -1) + 0.2)
-            more = [c for c in range(4) if off(c)]
+        judged = can or (lambda c, Rx: rd[c])
+        # (검토 S7-144: one off camera bends the fit of every other camera. The one set apart is the camera whose other three
+        #  agree best with each other — when clearly so (under half of any other three) and readable; each other camera's
+        #  reference then comes from the two that are neither it nor that one, so no camera's own values enter its reference.
+        #  The old rule (replace the lowest 'ok') could pick the neighbour of a 90° camera — 'ok' of a 90° camera is 0 and a
+        #  neighbour bent by it can fall below — and mix the turned camera's values into its own reference.)
+        inner = np.sqrt((loo["inner"] ** 2).mean(axis=0))
+        s = int(np.argmin(inner))
+        rest = min(float(inner[i]) for i in range(4) if i != s)
+        if rd[s] and inner[s] <= TRIPLE * rest:
+            R2 = R.copy()
+            for c in range(4):
+                if c != s:
+                    R2[:, c] = _fit_two(M, P, c, s)
+            # (검토 S7-139: a second camera clearly another installation — two are off: both 'unsure', the right two plain)
+            more = [c for c in range(4) if c != s and rd[c] and judged(c, R2) and _clear(M[:, c], R2[:, c])]
             if more and bad is not None:
                 bad.update({s, *more})
             return R2
+        # (no three agree: two or more cameras clearly another installation — no reference stands for them)
+        # (field 12/8: a camera the roll state would call 'unread' or 'together' is no installation either way — not counted)
+        cl = [c for c in range(4) if rd[c] and judged(c, R) and _clear(M[:, c], R[:, c])]
+        if len(cl) >= 2 and bad is not None:
+            bad.update(cl)
         return R
     r = np.empty_like(M)
     for c in range(4):
@@ -251,9 +276,10 @@ def judge(rolls: list[dict], s: dict, cam: dict, bars_of, arr) -> dict:
         P = design_places(r["feat"])
         if P is None:
             ref_kind = "median"
-        bad: set = set()
-        R = reference(M, P, bad, 0.5 * s["min_effect_um"])
         jit = np.nanmedian(arr(bars, "sigma"), axis=0) if bars else None
+        bad: set = set()
+        can = lambda c, Rx: roll_state(M, Rx, jit, c, s, cam)["state"] not in ("unread", "together")  # noqa: E731
+        R = reference(M, P, bad, 0.5 * s["min_effect_um"], can)
         F = flow(bars)
         RF = reference(F, P, set(), 0.5 * s["min_effect_um"]) if F is not None else None
         sts = [{"state": "unsure", "two": True} if c in bad else roll_state(M, R, jit, c, s, cam) for c in range(4)]

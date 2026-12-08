@@ -144,3 +144,58 @@ def test_the_moves_turned_but_the_flow_right_is_unsure():
     assert not out["turn"], out["turn"]
     st = [d["cams"]["FP2"] for d in out["detail"]]
     assert all(x["state"] == "unsure" and x.get("why") == "flow_ok" and x.get("moves") == "r180" for x in st), st
+
+
+# (검토 S7-144 §1: the camera replaced is the one whose other three agree best — a 90° · 270° camera scores 0 on 'ok', a
+#  neighbour bent by it can score lower; replacing the neighbour mixed the turned camera's own values into its reference)
+@pytest.mark.parametrize("h", ["r90", "r270"])
+def test_one_camera_90_or_270_over_twenty_seeds(h):
+    lost = []
+    for seed in range(20):
+        rng = np.random.default_rng(100 + seed)
+        c = seed % 4
+        out = _judge([_roll(f"R{i}", rng, (c, h)) for i in range(2)])
+        cam = f"FP{c + 1}"
+        for d in out["detail"]:
+            st = d["cams"][cam]
+            others = [d["cams"][f"FP{k + 1}"]["state"] for k in range(4) if k != c]
+            if st["state"] != h or st.get("flow", {}) and st["flow"].get("best") not in (h, None) or any(o != "ok" for o in others):
+                lost.append((seed, cam, st["state"], (st.get("flow") or {}).get("best"), others))
+    assert not lost, lost
+
+
+def test_two_cameras_180_and_90_no_false_call():
+    for seed in range(10):
+        rng = np.random.default_rng(300 + seed)
+        rolls = []
+        for i in range(2):
+            r = _roll(f"R{i}", rng, (0, "r180"))
+            for b in r["feat"]["bars"]:
+                for k in ("E", "D"):
+                    v = b["f"][k]; x, y = v[2], v[6]; v[2], v[6] = y, -x
+                tr = b["f"]["trace"]; tx, ty = tr[2], tr[6]; tr[2], tr[6] = ty, [-v for v in tx]
+            rolls.append(r)
+        out = _judge(rolls)
+        for d in out["per_roll"]:
+            assert d["cams"]["FP2"] in ("ok", "unsure") and d["cams"]["FP4"] in ("ok", "unsure"), (seed, d)
+            assert d["cams"]["FP1"] in ("r180", "unsure") and d["cams"]["FP3"] in ("r90", "unsure"), (seed, d)
+
+
+def test_one_noisy_camera_all_right():
+    for seed in range(10):
+        rng = np.random.default_rng(500 + seed)
+        rolls = []
+        for i in range(2):
+            r = _roll(f"R{i}", rng)
+            for b in r["feat"]["bars"]:
+                for k in ("E",):
+                    v = b["f"][k]; v[1] += float(rng.normal(0, 3)); v[5] += float(rng.normal(0, 3))
+            rolls.append(r)
+        out = _judge(rolls)
+        assert all(x == "ok" for d in out["per_roll"] for x in d["cams"].values()), (seed, out["per_roll"])
+
+
+def test_small_moves_right_or_unread():
+    rng = np.random.default_rng(700)
+    out = _judge([_roll(f"R{i}", rng, t=0.05, turn=1e-7, stretch=1e-7) for i in range(3)])
+    assert all(x in ("ok", "unread") or x.startswith("axis:") is False and x in ("ok", "unread") for d in out["per_roll"] for x in d["cams"].values()), out["per_roll"]
