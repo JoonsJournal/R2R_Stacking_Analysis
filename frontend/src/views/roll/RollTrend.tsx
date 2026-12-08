@@ -58,9 +58,12 @@ function flat(rolls: RollTrendRoll[]) {
  *  chart), the store through `useWinStore`, the channels through `useWinLink`; the old frame: rc8's own, as they were. */
 export type TrendGiven = { view: 'modes' | 'cams'; value: Value; show: Record<string, boolean> };
 
-export function RollTrend({ eq, product, rolls, selUid, onBar, given, refBands }: {
+export type TrendAction = { id: string; at: string; kind: string; memo: string; before: string[]; after: string[] };
+
+export function RollTrend({ eq, product, rolls, selUid, onBar, given, refBands, actions }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; given?: TrendGiven;
   /** 7-나 R3: the same equipment × model's other rolls (ctx.band) — a band behind each row. */ refBands?: RefBands | null;
+  /** 7-나 R7: the equipment's records between the drawn rolls (ctx.action) — the rolls before · after each. */ actions?: TrendAction[] | null;
 }) {
   const RT = useWinRt(eq, product, rolls);
   const { d, cond, outliers, diag, diagErr, diagRetry } = RT;
@@ -97,6 +100,9 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given, refBands }
   if (!d || !axis) return <div ref={box}><LoadState err={err} onRetry={retry} label="롤 경향을 계산하는 중…" compact job={job} /></div>;
   const names = view === 'modes' ? MODE_ROWS : Object.keys(d.rolls.find((r) => r.series)?.series?.cams ?? {});
   const refTip = refBands ? wd('baro.rt.refTip', { r: refBands.rolls, b: refBands.bars }, `설비 × 모델의 보통 — 다른 롤 ${refBands.rolls} · bar ${refBands.bars} 의 가운데 · 25 ~ 75 % · 5 ~ 95 %`) : '';
+  const acts: ActMark[] = (actions ?? []).map((x) => { const of = (rs: string[]) => bars.filter((b) => rs.includes(d.rolls[b.r].roll)).map((b) => b.uid);
+    return { id: x.id, before: of(x.before), after: of(x.after), tip: wd('baro.rt.actTip', { at: x.at.replace('T', ' ').slice(0, 16), kind: wd(`baro.eqtimeline.rk.${x.kind}`, {}, x.kind), memo: x.memo ? ` — ${x.memo}` : '' }, `${x.at.replace('T', ' ').slice(0, 16)} ${wd(`baro.eqtimeline.rk.${x.kind}`, {}, x.kind)}${x.memo ? ` — ${x.memo}` : ''} · 회색 = 앞 롤의 가운데 · 파랑 = 뒤 롤의 가운데`) }; })
+    .filter((m) => m.before.length && m.after.length);
   const rowOf = (ro: RollTrendRoll, k: string): RtRow | undefined => (view === 'modes' ? ro.series?.rows[k] : ro.series?.cams[k]);
   const pts = (k: string, key: 'g' | 'd'): Pt[] => bars.map((b) => {
     const s = d.rolls[b.r].series!, row = rowOf(d.rolls[b.r], k);
@@ -202,15 +208,15 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given, refBands }
           const g = value !== 'd' ? { p: pts(k, 'g'), ...lines(k, 'g') } : null, s = value !== 'g' ? { p: pts(k, 'd'), ...lines(k, 'd') } : null;
           return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} glyph={view === 'modes' && GLYPH_KEYS.mode.includes(k) ? k : undefined} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
             main={g ?? s!} second={g && s ? s : null} unit={value === 'd' ? 'µm' : unitW('µm/100층')} color={value === 'd' ? LAYER.barStart : LAYER.now}
-            refQ={(view === 'modes' ? refBands?.rows[k] : refBands?.cams[k])?.[value === 'd' ? 'd' : 'g']} refTip={refTip} />;
+            refQ={(view === 'modes' ? refBands?.rows[k] : refBands?.cams[k])?.[value === 'd' ? 'd' : 'g']} refTip={refTip} acts={acts} />;
         })}
         <Row testid="rt-row-rho" label={wd('baro.rt.row.rho', {}, '되돌아감')} axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
-          refQ={refBands?.misc.rho} refTip={refTip} main={{ p: misc('rho'), ln: [], cp: [] }} unit={`${wd(`baro.lbl.rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`, {}, Lko(`rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`))} · %`} color="#5B6470" bars kind="rho"
+          refQ={refBands?.misc.rho} refTip={refTip} acts={acts} main={{ p: misc('rho'), ln: [], cp: [] }} unit={`${wd(`baro.lbl.rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`, {}, Lko(`rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`))} · %`} color="#5B6470" bars kind="rho"
           empty={wd('baro.rt.rhoEmpty', {}, '계산 못 함 — bar 안에서 자란 양이 작음 (앞 bar 가 자라야 다음 bar 가 돌아갔는지 셈)')} />
         <Row testid="rt-row-jitter" label={wd('baro.rt.row.jitter', {}, '흔들림')} axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
-          refQ={refBands?.misc.jitter} refTip={refTip} main={{ p: misc('jitter'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
+          refQ={refBands?.misc.jitter} refTip={refTip} acts={acts} main={{ p: misc('jitter'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
         <Row testid="rt-row-parity" label={wd('baro.rt.row.parity', {}, '홀짝 차 변화')} axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
-          refQ={refBands?.misc.parity} refTip={refTip} main={{ p: misc('parity'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
+          refQ={refBands?.misc.parity} refTip={refTip} acts={acts} main={{ p: misc('parity'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
         <Band d={d.rolls} bars={bars} axis={axis} sel={selUid ?? null} onPick={onBar} />
       </div>
       </VDom.Provider>
@@ -220,7 +226,17 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given, refBands }
   );
 }
 
-function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan, testid, bars: asBars = false, kind, span, empty, focus, glyph, refQ, refTip }: {
+/** 7-나 R7: a record's mark in a row — the bars (uids, in axis order) of the rolls before and after it. */
+type ActMark = { id: string; before: string[]; after: string[]; tip: string };
+/** The middle value of the row's points on these bars (used ones · finite) — none: null. */
+function med(p: Pt[], uids: string[]): number | null {
+  const want = new Set(uids), v = p.filter((q) => want.has(q.uid) && q.used && q.v != null && Number.isFinite(q.v)).map((q) => q.v as number).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const h = (v.length - 1) / 2; return (v[Math.floor(h)] + v[Math.ceil(h)]) / 2;
+}
+
+function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan, testid, bars: asBars = false, kind, span, empty, focus, glyph, refQ, refTip, acts }: {
+  /** 7-나 R7: the records' marks — a line at the first bar after · the middle value of the bars before (grey) · after (blue) */ acts?: ActMark[];
   /** 7-나 R3: the reference band of this row's main value */ refQ?: RefQ | null; refTip?: string;
   /** U-191 · 그림 문자 §4 뒤: a mode row's B glyph (24 px under its name — rows 56 px or taller) */ glyph?: string;
   label: string; axis: BarAxis; main: { p: Pt[]; ln: Ln[]; cp: Cp[] }; second?: { p: Pt[]; ln: Ln[]; cp: Cp[] } | null; unit: string; color: string;
@@ -290,6 +306,13 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
       {span && axis.slot(span[0]) && axis.slot(span[1]) && <rect x={x0(span[0])} width={Math.max(1, x1(span[1]) - x0(span[0]))} y={0} height={H} fill="#1F5FBF" opacity={0.08} data-testid="rt-span-shade" />}
       {(focus ?? []).map((u) => axis.slot(u) && <rect key={`f${u}`} x={x0(u)} width={Math.max(1, x1(u) - x0(u))} y={0} height={H} fill="#DD6B20" opacity={0.12} data-testid="rt-focus" />)}
       <RefBand q={refQ} y={A.y} x0={AXIS_L} x1={W - AXIS_R} tip={refTip ?? ''} testid="rt-ref-band" />
+      {(acts ?? []).map((m) => { const mb = med(main.p, m.before), ma = med(main.p, m.after), xa = x0(m.after[0]);
+        return (<g key={m.id} data-testid="rt-act" data-id={m.id} data-before={mb ?? ''} data-after={ma ?? ''}>
+          <title>{m.tip}</title>
+          <line x1={xa} x2={xa} y1={0} y2={H} stroke="#1F5FBF" strokeWidth={1.5} strokeDasharray="5 2" />
+          {mb != null && <line data-testid="rt-act-before" x1={x0(m.before[0])} x2={xa} y1={A.y(mb)} y2={A.y(mb)} stroke="#8A93A0" strokeWidth={3} opacity={0.8} />}
+          {ma != null && <line data-testid="rt-act-after" x1={xa} x2={x1(m.after[m.after.length - 1])} y1={A.y(ma)} y2={A.y(ma)} stroke="#1F5FBF" strokeWidth={3} opacity={0.8} />}
+        </g>); })}
       <line x1={AXIS_L} x2={W - AXIS_R} y1={A.y(0)} y2={A.y(0)} stroke="var(--border)" />
       {empty && main.p.every((q) => q.v == null) && <text x={AXIS_L + 8} y={H / 2 + 3} fontSize={10} fill="#8A93A0" data-testid="rt-empty">{empty}</text>}
       <Hover axis={axis} H={H} />

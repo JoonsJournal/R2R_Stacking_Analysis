@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 NAMES = ("eq", "model", "roll", "bar", "span", "band", "action")
-LATER = {"model": "7-나 걸음 2(현상 지도 B 의 가름)", "action": "7-나 걸음 4(조치의 앞뒤)"}
+LATER = {"model": "7-나 걸음 2(현상 지도 B 의 가름)"}
 
 
 def slot(state: str, data=None, why: str | None = None, act: str | None = None) -> dict:
@@ -30,7 +30,8 @@ def slot(state: str, data=None, why: str | None = None, act: str | None = None) 
 def gather(eq: str | None, product: str | None, rolls: list[str], bar: str | None, *,
            ledger: Callable[[], dict], models: Callable[[], dict] = dict, states: Callable[[str, list[str]], dict | None],
            norm: Callable[[str], dict | None], answer_for: Callable[[str, str], tuple[dict, int, list[str]] | None],
-           band: Callable[[str, str, list[str]], tuple[list[dict], int] | None] = lambda e, p, r: None) -> dict:
+           band: Callable[[str, str, list[str]], tuple[list[dict], int] | None] = lambda e, p, r: None,
+           action: Callable[[str, list[str]], tuple[list[dict], dict[str, tuple[str, str]]] | None] = lambda e, r: None) -> dict:
     """The seven slots for a target (equipment · model · rolls · bar — what the window has). Readers are given (tests: fakes)."""
     out: dict = {}
     # ctx.eq — the cause ledger's entry of the equipment (검토 S7-125 ①: the equipment's verdict is kept even when another model's —
@@ -86,6 +87,15 @@ def gather(eq: str | None, product: str | None, rolls: list[str], bar: str | Non
             out["band"] = slot("none", {"rolls": len(ser), "of": total}, f"같은 설비 × 모델의 롤이 모자람({len(ser)})")
         else:
             out["band"] = slot("ready", {**bands(ser), "of": total})
+    # ctx.action — R7: the equipment's records (설비 기록) that fall between the window's rolls — each with the rolls drawn
+    #  before and after it (a record before the first roll or after the last: not between — not drawn). None: '조치 기록 없음'.
+    if not (eq and rolls):
+        out["action"] = slot("none", why="롤 없음")
+    else:
+        got = action(eq, rolls)
+        recs, times = got if got else ([], {})
+        between = actions(recs, times)
+        out["action"] = slot("ready", {"records": between, "all": len(recs)}) if between else slot("none", {"all": len(recs)}, "조치 기록 없음")
     for k, why in LATER.items():
         out[k] = slot("later", why=why)
     return {k: out[k] for k in NAMES}
@@ -120,4 +130,27 @@ def spans(res: dict, i: int) -> list[dict]:
         elif k.startswith("cam_"):
             e["tests"] = {t: v for t, v in (f.get("tests") or {}).items() if t in ("relation", "step")}
         out.append(e)
+    return out
+
+
+def actions(records: list[dict], times: dict[str, tuple[str, str]]) -> list[dict]:
+    """R7: the records between the rolls (times: roll → (first bar's start, last bar's start), ISO) — each with the rolls
+    before (ended before it) and after (started at or after it), in time order; a roll running across it is in neither."""
+    from datetime import datetime
+
+    def t(x):
+        try:
+            return datetime.fromisoformat(str(x).replace("Z", "").replace(" ", "T"))
+        except ValueError:
+            return None
+    rs = sorted(((r, t(a), t(b)) for r, (a, b) in times.items() if t(a) and t(b)), key=lambda x: x[1])
+    out = []
+    for rec in records:
+        at = t(rec.get("at"))
+        if at is None:
+            continue
+        before = [r for r, _a, b in rs if b < at]
+        after = [r for r, a, _b in rs if a >= at]
+        if before and after:
+            out.append({**{k: rec.get(k) for k in ("id", "at", "kind", "memo")}, "before": before, "after": after})
     return out

@@ -1742,7 +1742,17 @@ def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
             out.append(store.memo(("roll-trend", e, prod, r, frozenset(), None, store.key, digest()), make)["series"])  # (the chart's own memo)
         return out, len(others)
 
-    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), models=lambda: causeledger.read_models(p, st), states=states, norm=norm, answer_for=answer_for, band=band)
+    def action(e: str, own: list[str]):
+        """R7: the equipment's records and the window's rolls' times (first · last bar's start)."""
+        from .causeanalysis import records as rec
+        bf = store.bf
+        if bf is None or not {"equip_id", "roll_id", "start_time"} <= set(bf.columns):
+            return None
+        g = bf.loc[(bf.equip_id.astype(str) == e) & bf.roll_id.astype(str).isin([str(r) for r in own])]
+        tt = g.groupby(g.roll_id.astype(str))["start_time"].agg(["min", "max"]).dropna()
+        return rec.records(e), {r: (_iso(x["min"]), _iso(x["max"])) for r, x in tt.iterrows()}
+
+    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), models=lambda: causeledger.read_models(p, st), states=states, norm=norm, answer_for=answer_for, band=band, action=action)
 
 
 @data.get("/equipments/{eq}/cause")

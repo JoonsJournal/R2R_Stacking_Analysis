@@ -20,7 +20,7 @@ import { WinLinkContext } from '../lib/winLink';
 import { WinRtContext } from '../lib/winRt';
 import { WinHostContext, WinStoreContext, useWinStoreOf, type WinHost } from '../lib/winStore';
 import { WinViewContext, type WinView } from '../lib/winView';
-import { RollTrend, type TrendGiven } from '../views/roll/RollTrend';
+import { RollTrend, type TrendAction, type TrendGiven } from '../views/roll/RollTrend';
 import { ctxTargetOf } from './CtxBand';
 import { useCtx } from './ctx';
 import { useFprunLink } from './fprunLink';
@@ -50,6 +50,9 @@ export function TrendBody({ resolved, opt, setOpt, win, view, fence, setFence, p
   const cx = useCtx(win, 'roll', ctxT);
   const refBands = cx.band.state === 'ready' ? (cx.band.data as RefBands) : null;
   const refNone = cx.band.state === 'none' && (cx.band.data as { of?: number } | undefined)?.of ? cx.band.why ?? null : null;
+  // (7-나 R7: the equipment's records between the drawn rolls — none: said beside the band's words)
+  const actions = cx.action.state === 'ready' ? ((cx.action.data as { records?: TrendAction[] })?.records ?? null) : null;
+  const actNone = cx.action.state === 'none' && cx.action.why === '조치 기록 없음' ? (((cx.action.data as { all?: number } | undefined)?.all ?? 0) > 0 ? t('baro.rt.actNoneHere', { n: (cx.action.data as { all?: number }).all ?? 0 }) : t('baro.rt.actNone')) : null;
   // (the part's handlers — its `handle` replaces them — and this body's own, merged when a command runs)
   const partH = useRef<Record<string, () => boolean | void>>({}), ownH = useRef<Record<string, () => boolean | void>>({});
   const handlers = useMemo(() => ({ get current() { return { ...partH.current, ...ownH.current }; } }), []);
@@ -93,8 +96,8 @@ export function TrendBody({ resolved, opt, setOpt, win, view, fence, setFence, p
       {model && rolls.length > 0 && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinStoreContext.Provider value={store}><WinRtContext.Provider value={rt}>
-            {refNone && <div className="small muted" data-testid="rt-ref-none">{t('baro.rt.refNone', { why: refNone })}</div>}
-            <RollTrend eq={eq} product={product} rolls={rolls} selUid={selUid} onBar={onBar} given={given} refBands={refBands} />
+            {(refNone || actNone) && <div className="small muted" data-testid="rt-ctx-line">{refNone && <span data-testid="rt-ref-none">{t('baro.rt.refNone', { why: refNone })}</span>}{refNone && actNone ? ' · ' : ''}{actNone && <span data-testid="rt-act-none">{actNone}</span>}</div>}
+            <RollTrend eq={eq} product={product} rolls={rolls} selUid={selUid} onBar={onBar} given={given} refBands={refBands} actions={actions} />
           </WinRtContext.Provider></WinStoreContext.Provider></WinLinkContext.Provider></WinViewContext.Provider></WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}

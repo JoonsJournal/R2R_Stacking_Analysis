@@ -19,7 +19,8 @@ def test_seven_names_in_order_and_missing_forms():
     assert out["roll"] == {"state": "missing", "why": "설비 분석 전", "act": "l1"}
     assert out["bar"]["state"] == "missing" and out["bar"]["act"] == "l1"
     assert out["span"] == {"state": "missing", "why": "원인 분석 전", "act": "cause"}
-    assert all(out[k]["state"] == "later" for k in ("model", "action"))
+    assert out["model"]["state"] == "later"
+    assert out["action"] == {"state": "none", "data": {"all": 0}, "why": "조치 기록 없음"}  # (R7: no record)
     assert out["band"] == {"state": "none", "data": {"rolls": 0, "of": 0}, "why": "같은 설비 × 모델의 롤이 모자람(0)"}  # (R3: no other roll kept)
 
 
@@ -60,7 +61,7 @@ def test_none_and_pending():
     assert out["roll"]["state"] == "none" and out["roll"]["why"] == "표지 없음"
     assert _g(states=lambda e, r: {"R1": {"sway": "pending"}})["roll"]["state"] == "missing"
     empty = ctx.gather(None, None, [], None, ledger=lambda: {}, states=lambda e, r: None, norm=lambda u: None, answer_for=lambda e, r: None)
-    assert all(empty[k]["state"] in ("none", "later") for k in ctx.NAMES)
+    assert all(empty[k]["state"] in ("none", "later") for k in ctx.NAMES)  # (band · action: none without a roll)
 
 
 def test_a_new_cause_answer_moves_the_context_stamp():
@@ -98,3 +99,17 @@ def test_band_from_the_other_rolls_the_middle_and_the_two_widths():
     assert b["data"]["cams"]["FP1 X"]["d"]["q50"] == 5.5 and b["data"]["misc"]["rho"]["n"] == 7
     assert bands([])["rows"] == {} and _g(band=lambda e, p, r: (three[:2], 2))["band"]["why"] == "같은 설비 × 모델의 롤이 모자람(2)"
     assert _g(product=None, band=lambda e, p, r: (three, 3))["band"]["state"] == "none"  # (no model: no band)
+
+
+def test_action_the_records_between_the_rolls():
+    """R7: a record between two drawn rolls — the rolls before (ended before it) and after; before the first or after the last
+    roll: not between; a roll running across it is in neither side."""
+    T = {"R1": ("2026-11-01T08:00", "2026-11-02T08:00"), "R2": ("2026-11-03T08:00", "2026-11-04T08:00"), "R3": ("2026-11-05T08:00", "2026-11-06T08:00")}
+    recs = [{"id": "a", "at": "2026-11-02T20:00", "kind": "유지보수", "memo": "롤러 교체"}, {"id": "b", "at": "2026-10-30T00:00", "kind": "기타", "memo": ""},
+            {"id": "c", "at": "2026-11-03T12:00", "kind": "카메라 조정", "memo": ""}]
+    out = _g(rolls=("R1", "R2", "R3"), action=lambda e, r: (recs, T))["action"]
+    assert out["state"] == "ready" and out["data"]["all"] == 3
+    a, c = out["data"]["records"]
+    assert (a["id"], a["before"], a["after"], a["memo"]) == ("a", ["R1"], ["R2", "R3"], "롤러 교체")
+    assert (c["id"], c["before"], c["after"]) == ("c", ["R1"], ["R3"])  # (R2 runs across it)
+    assert _g(rolls=("R1",), action=lambda e, r: (recs, {"R1": T["R1"]}))["action"]["why"] == "조치 기록 없음"
