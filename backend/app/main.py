@@ -1564,6 +1564,37 @@ def assume_result(key: str, level: str = "sum"):
     return out
 
 
+@data.get("/assume/result.xlsx")
+def assume_result_xlsx(key: str):
+    """만약 보기 §4: the result as a file — sheets 합 · 등급 흐름 · 롤마다 · bar 표, every sheet headed by the label
+    '가정 — 실제 판정이 아님' · the assumption · the time · the bars left out (small: at once)."""
+    _assume_on()
+    from . import assume, xlsx
+    from .assume import store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    got = ast.read(p, key, st) if p is not None else None
+    if got is None:
+        raise HTTPException(404, "no result for this key")
+    meta, df = got
+    sums, defn = meta["sums"], meta["defn"]
+    line = " · ".join(f"{s.get('kind')} " + " ".join(f"{k}={v}" for k, v in s.items() if k != "kind") for s in defn.get("steps", [])) or "가정 없음"
+    left = sum((sums.get("left") or {}).values())
+    head = [assume.LABEL, line, str(meta.get("at", "")), f"빠진 bar {left}"]
+    pct = lambda v: None if v is None else round(100.0 * v, 2)  # noqa: E731
+    s1 = [["bar", sums.get("n")], ["B 이하 지금 %", pct(sums["le_b"][0])], ["B 이하 가정 %", pct(sums["le_b"][1])], ["C 이하 지금 %", pct(sums["le_c"][0])],
+          ["C 이하 가정 %", pct(sums["le_c"][1])], ["오른 bar", sums.get("up")], ["내린 bar", sums.get("down")], ["그대로", sums.get("same")]] + \
+         [[f"빠짐 — {k}", v] for k, v in (sums.get("left") or {}).items()]
+    flow = sums.get("flow") or {}
+    s2 = [["지금 \\ 가정", "A", "B", "C", "D"]] + [[a] + [flow.get(a, {}).get(b, 0) for b in "ABCD"] for a in "ABCD"]
+    s3 = [["롤", "bar", "오름", "내림"]] + [[r, v.get("n"), v.get("up"), v.get("down")] for r, v in (sums.get("per_roll") or {}).items()]
+    cols = list(df.columns)
+    s4 = [cols] + [[None if (isinstance(x, float) and x != x) else x for x in row] for row in df.itertuples(index=False)]
+    book = xlsx.write_book([("합", head, [["항목", "값"]] + s1), ("등급 흐름", head, s2), ("롤마다", head, s3), ("bar 표", head, s4)])
+    return Response(book, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="whatif_{key}.xlsx"'})
+
+
 class AssumeCurveIn(_BaseModel):
     scope: dict = _Field(default_factory=dict)  # {eq, product, rolls?}
     cam: int = 0

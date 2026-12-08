@@ -3,7 +3,8 @@
 // and the assumption's line · ② the grade flow (lines — thickness = bars · up blue · down orange · same faint) · ③ the 4 × 4
 // table (now × assumed) · ④ the target curve (M2: seven targets from now down to the floor). Every picture says
 // '가정 — 실제 판정이 아님'. Read only — the stored grades never change.
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { saveCardPng } from '../lib/cardPng';
 import type { Analysis } from './server';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
@@ -44,9 +45,10 @@ export function WhatifBody({ resolved, win, pick, opt, setOpt }: BodyProps) {
   const m2 = steps.find((s) => s.kind === 'M2') as Extract<Step, { kind: 'M2' }> | undefined;
   const p1 = steps.find((s) => s.kind === 'P1') as Extract<Step, { kind: 'P1' }> | undefined;
   const p2 = steps.find((s) => s.kind === 'P2') as Extract<Step, { kind: 'P2' }> | undefined;
+  const box = useRef<HTMLDivElement>(null);
   if (!eq) return <div className="small muted" data-testid="whatif-body" style={{ padding: 12 }}>{t('baro.wi.pick')}</div>;
   return (
-    <div className="small" data-testid="whatif-body" data-key={d?.key ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
+    <div ref={box} className="small" data-testid="whatif-body" data-key={d?.key ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div data-testid="whatif-label" style={{ fontWeight: 700, color: 'var(--status-warn)', marginBottom: 6 }}>{t('baro.wi.label')}</div>
       <div data-testid="whatif-steps" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 10px', alignItems: 'center', marginBottom: 8 }}>
         <label><input type="checkbox" data-testid="wi-m2" checked={has('M2')} onChange={(e) => (e.target.checked ? put({ kind: 'M2', cam: 0, axis: 0, target: 1 }) : drop('M2'))} /> {t('baro.wi.m2h')}</label>
@@ -65,6 +67,8 @@ export function WhatifBody({ resolved, win, pick, opt, setOpt }: BodyProps) {
       <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8 }}>
         <button type="button" className="core-btn t-body" data-testid="whatif-go" disabled={!steps.length} onClick={() => setAsked({ scope, steps: [...steps] })}>{t('baro.wi.go')}</button>
         <span className="muted">{steps.map(stepWord).join(' · ') || t('baro.wi.none')}</span>
+        {d && <button type="button" className="core-btn t-body" data-testid="whatif-png" onClick={() => { if (box.current) void saveCardPng(box.current, `만약보기_${eq}_${product}`); }}>{t('baro.wi.png')}</button>}{/* (§4: the picture — the label is inside it) */}
+        {d && root && <a className="core-btn t-body" data-testid="whatif-xlsx" href={`/api/assume/result.xlsx?dataset=${encodeURIComponent(root)}&key=${d.key}`} download>{t('baro.wi.xlsx')}</a>}
       </div>
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
       <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}><div>
