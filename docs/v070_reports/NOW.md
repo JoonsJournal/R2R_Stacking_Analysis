@@ -1,3 +1,8 @@
+**12/08 20:36 — mxfix 게이트 초록 → rc6 = `4d231e36` · same 게이트 도는 중(`139fed94` · 21:30 쯤) · 밤 22:00 은 그때의 rc6 머리**
+- mxfix 게이트 줄(로그 그대로): `Tests  843 passed | 7 skipped (850)` · `1235 passed, 9 skipped, 2 xfailed` · `884 passed (33.4m)` — 흔들림 0 · **matrix_window 두 프로젝트 모두 한 번에 지남**.
+- rc6 에 든 것(6f3de199 뒤): 만약 보기 ⑤ · U-197 · 7-나 R4(+ 옵션) · §4-1 결정 카메라의 까닭 · §4-2 개선 뒤 폭포(+ 뺀 묶음 점선) · 히트맵 구간 링크 · 상자 걸음 1 · 3(설비 순위 [값 | 상자]) · ptr_check ④ · matrix 표지 · **매트릭스 설정 전 눈금 고침**.
+- same(3D 색 같은 꼴 고침)이 21:55 앞에 초록이면 rc6 로 · 아니면 밤은 `4d231e36`. 제 서버(8053 · 8075)는 내림(밤이 8053 · 8054 를 씀).
+
 **12/08 20:00 — S7-149 §2 같은 꼴 목록('설정 기다림' 위에서 appSettings() 에 닿는 곳) · 하나 더 고침(wip/same `139fed94`)**
 - `appSettings()` 를 부르는 lib: 던지는 것 넷 = `matrixColor.limitsFor`(← `scaleFor` · `rangeScale`) · `colors.colorValues` · `analysisSettings.badges` · `period.lagMinutes` / 안 던지는 것 둘 = `labels`(try) · `interaction`(try). 뷰가 바로 부르는 것: RollControl · ChartDetached · Cards · LayerHeatmaps · FprunDetached · FpDetached · Panels · Shell(옛 틀).
 - 2판 몸(`baro/*Body.tsx`)에서 그 뷰를 쓰는 아홉(barCause · barIndex · barLayer · barProf · cards · fprun · heat · matrix · rollstats)은 모두 '설정 기다림' return 뒤에서 그 뷰를 그림 → 안전. 몸이 return **위**(훅 · useMemo)에서 바로 부르는 곳(grep `scaleFor|limitsFor|rangeScale|colorValues|badges|lagMinutes|appSettings(` in `baro/`):
