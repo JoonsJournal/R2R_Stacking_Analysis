@@ -8,10 +8,11 @@ import type { Analysis } from './server';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
+import { gradeColor } from '../lib/grade';
 
 const GR = ['A', 'B', 'C', 'D'] as const;
 type Step = { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P2'; factors: string[]; keep: number };
-type Answer = { key: string; label: string; n: number; flow: Record<string, Record<string, number>>; le_b: [number | null, number | null]; le_c: [number | null, number | null];
+type Answer = { key: string; label: string; n: number; defn?: { steps: (Step & { eq_sigma?: number; sigma_c?: number | null })[] }; flow: Record<string, Record<string, number>>; le_b: [number | null, number | null]; le_c: [number | null, number | null];
   up: number; down: number; same: number; left: Record<string, number>; bars?: { uid: string; roll: string; grade0: string; grade1: string }[] };
 const FACTORS = ['f_tilt', 'f_bow', 'f_zigzag', 'f_scale_drift', 'f_scale_profile', 'f_twist', 'f_envelope', 'f_scale_jitter', 'f_rotation_jitter', 'f_residual'];
 
@@ -50,34 +51,45 @@ export function WhatifBody({ resolved, win, pick, opt, setOpt }: BodyProps) {
       <div data-testid="whatif-steps" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 10px', alignItems: 'center', marginBottom: 8 }}>
         <label><input type="checkbox" data-testid="wi-m2" checked={has('M2')} onChange={(e) => (e.target.checked ? put({ kind: 'M2', cam: 0, axis: 0, target: 1 }) : drop('M2'))} /> {t('baro.wi.m2h')}</label>
         <span>{m2 && <>
-          <select data-testid="wi-m2-cam" value={m2.cam} onChange={(e) => put({ ...m2, cam: Number(e.target.value) })}>{[0, 1, 2, 3].map((c) => <option key={c} value={c}>FP{c + 1}</option>)}</select>
-          <select data-testid="wi-m2-axis" value={m2.axis} onChange={(e) => put({ ...m2, axis: Number(e.target.value) })}><option value={0}>X</option><option value={1}>Y</option></select>
-          {' '}{t('baro.wi.target')} <input type="number" step="0.1" min="0" data-testid="wi-m2-target" value={m2.target} style={{ width: 70 }} onChange={(e) => put({ ...m2, target: Number(e.target.value) })} /> µm</>}</span>
+          <select className="core-input t-body" data-testid="wi-m2-cam" value={m2.cam} onChange={(e) => put({ ...m2, cam: Number(e.target.value) })}>{[0, 1, 2, 3].map((c) => <option key={c} value={c}>FP{c + 1}</option>)}</select>
+          <select className="core-input t-body" data-testid="wi-m2-axis" value={m2.axis} onChange={(e) => put({ ...m2, axis: Number(e.target.value) })}><option value={0}>X</option><option value={1}>Y</option></select>
+          {' '}{t('baro.wi.target')} <input className="core-input t-body" type="number" step="0.1" min="0" data-testid="wi-m2-target" value={m2.target} style={{ width: 70 }} onChange={(e) => put({ ...m2, target: Number(e.target.value) })} /> µm</>}</span>
         <label><input type="checkbox" data-testid="wi-m4" checked={has('M4')} onChange={(e) => (e.target.checked ? put({ kind: 'M4' }) : drop('M4'))} /> {t('baro.wi.m4h')}</label><span />
         <label><input type="checkbox" data-testid="wi-p1" checked={has('P1')} onChange={(e) => (e.target.checked ? put({ kind: 'P1', target: 0 }) : drop('P1'))} /> {t('baro.wi.p1h')}</label>
-        <span>{p1 && <>{t('baro.wi.target')} ± <input type="number" step="0.5" min="0" data-testid="wi-p1-target" value={p1.target} style={{ width: 70 }} onChange={(e) => put({ ...p1, target: Number(e.target.value) })} /> µm</>}</span>
+        <span>{p1 && <>{t('baro.wi.target')} ± <input className="core-input t-body" type="number" step="0.5" min="0" data-testid="wi-p1-target" value={p1.target} style={{ width: 70 }} onChange={(e) => put({ ...p1, target: Number(e.target.value) })} /> µm</>}</span>
         <label><input type="checkbox" data-testid="wi-p2" checked={has('P2')} onChange={(e) => (e.target.checked ? put({ kind: 'P2', factors: ['f_tilt'], keep: 0 }) : drop('P2'))} /> {t('baro.wi.p2h')}</label>
         <span>{p2 && <>
-          <select multiple data-testid="wi-p2-factors" value={p2.factors} size={3} onChange={(e) => put({ ...p2, factors: [...e.target.selectedOptions].map((o) => o.value) })}>{FACTORS.map((f) => <option key={f} value={f}>{f.slice(2)}</option>)}</select>
-          {' '}{t('baro.wi.keep')} <input type="number" min="0" max="100" step="10" data-testid="wi-p2-keep" value={Math.round(p2.keep * 100)} style={{ width: 60 }} onChange={(e) => put({ ...p2, keep: Number(e.target.value) / 100 })} /> %</>}</span>
+          <select className="core-input t-body" multiple data-testid="wi-p2-factors" value={p2.factors} size={3} onChange={(e) => put({ ...p2, factors: [...e.target.selectedOptions].map((o) => o.value) })}>{FACTORS.map((f) => <option key={f} value={f}>{f.slice(2)}</option>)}</select>
+          {' '}{t('baro.wi.keep')} <input className="core-input t-body" type="number" min="0" max="100" step="10" data-testid="wi-p2-keep" value={Math.round(p2.keep * 100)} style={{ width: 60 }} onChange={(e) => put({ ...p2, keep: Number(e.target.value) / 100 })} /> %</>}</span>
       </div>
       <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8 }}>
         <button type="button" className="core-btn t-body" data-testid="whatif-go" disabled={!steps.length} onClick={() => setAsked({ scope, steps: [...steps] })}>{t('baro.wi.go')}</button>
         <span className="muted">{steps.map(stepWord).join(' · ') || t('baro.wi.none')}</span>
       </div>
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
+      <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}><div>
       {d && <Result d={d} onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
         us.slice(0, 200).forEach((u, i) => pick({ root, kind: 'bar', id: u }, i ? { ctrl: true } : {})); }} />}
-      {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} />}
+      </div>
+      {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} />}</div>
     </div>);
 }
 
 function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) => void }) {
   const left = Object.values(d.left ?? {}).reduce((a, b) => a + b, 0);
-  const dc = d.le_c[0] != null && d.le_c[1] != null ? (d.le_c[1]! - d.le_c[0]!) * 100 : null;
+  // (검토 S7-143 §3-2: the lowest line that has bars — C, else B; nothing moved: said)
+  const useC = (d.le_c[0] ?? 0) > 0 || (d.le_c[1] ?? 0) > 0, ln = useC ? d.le_c : d.le_b, g = useC ? 'C' : 'B';
+  const dd = ln[0] != null && ln[1] != null ? (ln[1]! - ln[0]!) * 100 : null;
+  const m2 = d.defn?.steps.find((x) => x.kind === 'M2') as (Extract<Step, { kind: 'M2' }> & { eq_sigma?: number; sigma_c?: number | null }) | undefined;
+  const floor = m2?.sigma_c ?? null, reached = m2 ? Math.max(m2.target, floor ?? 0) : null;
+  const leftTip = Object.entries(d.left ?? {}).map(([k, v]) => `${t(`baro.wi.why.${k}`)} ${v}`).join(' · ');
   return (<>
+    {m2 && m2.eq_sigma != null && <div data-testid="whatif-reach" data-reached={reached ?? ''} style={{ margin: '2px 0' }}>{m2.target < (floor ?? 0)
+      ? t('baro.wi.reachFloor', { cam: `FP${m2.cam + 1}`, ax: m2.axis ? 'Y' : 'X', a: m2.eq_sigma.toFixed(1), b: (floor ?? 0).toFixed(1), want: m2.target })
+      : t('baro.wi.reach', { cam: `FP${m2.cam + 1}`, ax: m2.axis ? 'Y' : 'X', a: m2.eq_sigma.toFixed(1), b: m2.target.toFixed(1) })}</div>}
     <div data-testid="whatif-head" data-up={d.up} data-down={d.down} data-same={d.same} data-left={left} style={{ fontSize: 14, fontWeight: 600, margin: '4px 0 8px' }}>
-      {t('baro.wi.head', { c0: pct(d.le_c[0]), c1: pct(d.le_c[1]), dc: dc == null ? '—' : `${dc >= 0 ? '+' : ''}${dc.toFixed(1)}`, up: d.up, down: d.down, same: d.same, left })}
+      {d.up + d.down === 0 ? t('baro.wi.noChange', { n: d.n }) : t('baro.wi.head2', { g, c0: pct(ln[0]), c1: pct(ln[1]), dc: dd == null ? '—' : `${dd >= 0 ? '+' : ''}${dd.toFixed(1)}`, up: d.up, down: d.down, same: d.same })}
+      {' · '}<span data-testid="whatif-left" title={leftTip} style={{ textDecoration: left ? 'underline dotted' : undefined, cursor: left ? 'help' : undefined }}>{t('baro.wi.left', { n: left })}</span>
     </div>
     <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
       <Flow flow={d.flow} onPick={onPick} />
@@ -108,8 +120,9 @@ function Flow({ flow, onPick }: { flow: Answer['flow']; onPick: (from: string, t
 
 type CurveD = { n: number; now: { le_b: number | null; le_c: number | null }; points: { target: number; le_b: number | null; le_c: number | null }[]; eq: { sigma: number; sigma_c: number | null } };
 
-/** ④ the target curve (M2) — seven targets from now down to the floor: the B- and C-or-worse shares (a job · its file kept). */
-function Curve({ scope, cam, axis, root }: { scope: Record<string, unknown>; cam: number; axis: number; root: string | null }) {
+/** ④ the target curve (M2) — seven targets from the equipment's σ now down to its floor σ_c (the part left with no fast shake):
+ *  the B- and C-or-worse shares (a job · its file kept). The person's target: a line — below the floor it is said 'floor'. */
+function Curve({ scope, cam, axis, root, target }: { scope: Record<string, unknown>; cam: number; axis: number; root: string | null; target: number }) {
   const [c, setC] = useState<CurveD | null>(null);
   const [busy, setBusy] = useState(false);
   const ds = root ? `?dataset=${encodeURIComponent(root)}` : '';
@@ -124,23 +137,30 @@ function Curve({ scope, cam, axis, root }: { scope: Record<string, unknown>; cam
       }
     } finally { setBusy(false); }
   };
-  const W = 360, H = 170, L = 40, B = 24;
+  const W = 380, H = 190, L = 40, R = 56, B = 24, T = 18;
   const pts = c?.points ?? [];
-  const xs = pts.map((p) => p.target), hi = xs.reduce((m, v) => Math.max(m, v), 0.001), lo0 = xs.reduce((m, v) => Math.min(m, v), hi), lo = hi - lo0 < 1e-6 ? hi - 1 : lo0; // (the targets' own span — from 0 they sat in a heap)
-  const x = (v: number) => L + ((hi - v) / Math.max(1e-9, hi - lo)) * (W - L - 10); // (left = now)
-  const ymax = pts.flatMap((p) => [p.le_b ?? 0, p.le_c ?? 0]).reduce((m, v) => Math.max(m, v), 0.01);
-  const y = (v: number) => H - B - (v / ymax) * (H - B - 18);
+  const xs = pts.map((p) => p.target), hi = xs.reduce((m, v) => Math.max(m, v), 0.001), lo0 = xs.reduce((m, v) => Math.min(m, v), hi), lo = hi - lo0 < 1e-6 ? hi - 1 : lo0;
+  const x = (v: number) => L + ((hi - v) / Math.max(1e-9, hi - lo)) * (W - L - R); // (left = now)
+  const top = pts.flatMap((p) => [p.le_b ?? 0, p.le_c ?? 0]).reduce((m, v) => Math.max(m, v), 0.01);
+  const step = top <= 0.1 ? 0.02 : top <= 0.4 ? 0.1 : 0.2, ymax = Math.ceil((top * 1.15) / step) * step; // (room above · even ticks)
+  const y = (v: number) => H - B - (v / ymax) * (H - B - T);
+  const ticks = Array.from({ length: Math.round(ymax / step) + 1 }, (_, i) => i * step);
   const line = (k: 'le_b' | 'le_c') => pts.filter((p) => p[k] != null).map((p, i) => `${i ? 'L' : 'M'}${x(p.target)} ${y(p[k]!)}`).join(' ');
+  const last = pts[pts.length - 1], first = pts[0];
+  const floor = c?.eq?.sigma_c ?? null, below = floor != null && target < floor;
+  const flat = first && last && Math.abs((last.le_b ?? 0) - (first.le_b ?? 0)) < 0.02;
   return (
-    <div style={{ marginTop: 10 }} data-testid="whatif-curve-box">
+    <div data-testid="whatif-curve-box">
       <button type="button" className="core-btn t-body" data-testid="whatif-curve-go" disabled={busy} onClick={() => void go()}>{busy ? t('baro.wi.wait') : t('baro.wi.curveGo', { cam: `FP${cam + 1}`, ax: axis ? 'Y' : 'X' })}</button>
       {c && <svg width={W} height={H} data-testid="whatif-curve" data-n={c.n} role="img" aria-label={t('baro.wi.curveAria')} style={{ display: 'block', marginTop: 6 }}>
         <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
-        <line x1={L} x2={W - 10} y1={H - B} y2={H - B} stroke="currentColor" strokeOpacity={0.4} />
-        <path d={line('le_b')} fill="none" stroke="#F9A825" strokeWidth={2} /><path d={line('le_c')} fill="none" stroke="#C62828" strokeWidth={2} />
-        {pts.map((p) => <g key={p.target}><circle cx={x(p.target)} cy={y(p.le_c ?? 0)} r={3} fill="#C62828" /><text x={x(p.target)} y={H - 8} fontSize={10} textAnchor="middle">{p.target.toFixed(1)}</text></g>)}
-        <text x={L - 4} y={y(ymax) + 4} fontSize={10} textAnchor="end">{`${(ymax * 100).toFixed(0)}%`}</text><text x={L - 4} y={H - B + 4} fontSize={10} textAnchor="end">0%</text>
+        {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={v ? 0.12 : 0.4} /><text x={L - 4} y={y(v) + 4} fontSize={10} textAnchor="end">{`${Math.round(v * 100)}%`}</text></g>)}
+        <path d={line('le_b')} fill="none" stroke={gradeColor('B')} strokeWidth={2} /><path d={line('le_c')} fill="none" stroke={gradeColor('C')} strokeWidth={2} />
+        {last && <><text x={x(last.target) + 4} y={y(last.le_b ?? 0) + 4} fontSize={10} fill={gradeColor('B')}>{t('baro.wi.leB')}</text><text x={x(last.target) + 4} y={y(last.le_c ?? 0) + 4} fontSize={10} fill={gradeColor('C')}>{t('baro.wi.leC')}</text></>}
+        {pts.map((p) => <text key={p.target} x={x(p.target)} y={H - 8} fontSize={10} textAnchor="middle">{p.target.toFixed(1)}</text>)}
+        {!below && target <= hi && target >= lo && <line data-testid="whatif-curve-target" x1={x(target)} x2={x(target)} y1={T} y2={H - B} stroke="currentColor" strokeDasharray="3 3" />}
+        {below && last && <text data-testid="whatif-curve-floor" x={x(last.target)} y={T + 8} fontSize={10} textAnchor="end">{t('baro.wi.floor', { want: target })}</text>}
       </svg>}
-      {c && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveLegend')}</div>}
+      {c && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveAxis')}{flat && first && last ? ` · ${t('baro.wi.flat', { a: pct(first.le_b), b: pct(last.le_b) })}` : ''}</div>}
     </div>);
 }
