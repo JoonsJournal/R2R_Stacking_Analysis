@@ -8,6 +8,8 @@ import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
+import { Ridge } from '../lib/ridge';
+import { MANY_CURVES, STACK_OPTION } from './stackOption';
 import { keyOf } from '../core/targets/types';
 import type { RollMatrix } from '../api';
 import { FLAG, axisLabel } from '../views/roll/matrixUtil';
@@ -27,7 +29,7 @@ export const ROLLCMP_OPTIONS: OptionDef[] = [...CARDS_OPTIONS,
   { key: 'xby', term: 'baro.opt.rollcmp.xby', scope: 'window', type: 'pick', toolsOne: true, initial: 'xpos', calc: false, onTarget: 'keep', place: { tools: 30, menu: true },
     values: [{ id: 'xpos', term: 'baro.opt.rollcmp.xby.xpos' }, { id: 'xpct', term: 'baro.opt.rollcmp.xby.xpct' }] },
   // (U-185 · 검토 S7-95a §2-1: the FP continuous chart's controls — its options exactly · one chart, so no [같은 눈금])
-  ...['tool', 'autoFit', 'grid', 'gridStep'].map((k) => FPRUN_OPTIONS.find((o) => o.key === k)!)];
+  ...['tool', 'autoFit', 'grid', 'gridStep'].map((k) => FPRUN_OPTIONS.find((o) => o.key === k)!), STACK_OPTION]; // (능선 걸음 4 · 자리 6)
 /** U-185: 전체 보기 · 값 맞춤 (the FP continuous chart's words · the window's handlers). */
 export const ROLLCMP_COMMANDS: CommandDef[] = [
   { id: 'rollcmp.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('rollcmp'), group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
@@ -137,8 +139,13 @@ export function RollcmpBody({ resolved, opt, win, fence, tip, report, view, lead
             <span style={{ display: 'inline-block', width: 14, height: 4, background: col(g.color), verticalAlign: 'middle', marginRight: 4 }} />
             {g.eq} · {g.product} <span className="muted">{rolls.length ? t('baro.rollcmp.rolls', { n: rolls.length }) : t('baro.rollcmp.pickRolls')}</span></span>))}
       </div>
+      {opt.stack !== 'ridge' && series.length > MANY_CURVES && <div className="small muted" data-testid="rollcmp-many">{t('baro.stack.many')}</div>}
       <div ref={cell} data-testid="rollcmp-cell" style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto' }}>
-      {cat ? <div className="muted" data-testid="rollcmp-cat">{t('baro.rollcmp.categorical')}</div>
+      {!cat && series.length > 0 && opt.stack === 'ridge' ? (
+        <Ridge rows={series.map((sr) => ({ key: `${sr.group.key}|${sr.roll}`, label: `${groups.length > 1 ? `${sr.group.eq} ` : ''}${rollLabel(sr.roll, mats[sr.group.key]?.rows.map((x) => x.roll_id) ?? [])}`, x: sr.pts.map((p) => p.x), y: sr.pts.map((p) => p.y), color: col(sr.group.color) }))}
+          width={W} height={H} x0={x0} x1={x1} board={col('surface-1')} ink={col('text-2')} picked={picked} testid="rollcmp-ridge" fmt={(v) => fmt(v, 2)}
+          onRow={(id) => { const sr = series.find((x) => `${x.group.key}|${x.roll}` === id); if (!sr) return; const off = picked === id; view.set('rollcmp.picked', off ? null : id); lead?.(off ? null : { root: sr.group.units[0].ref.root, kind: 'roll', id }); }} />)
+      : cat ? <div className="muted" data-testid="rollcmp-cat">{t('baro.rollcmp.categorical')}</div>
         : !series.length ? <div className="muted" data-testid="rollcmp-none">{noRolls ? t('baro.cards.cmpEmpty') : t('baro.rollcmp.loading')}</div>
         : <div ref={(el) => { navBox.current = el; navRef(el); }} data-zoom-guard data-testid="rollcmp-nav" data-x={xr ? xr.map((v) => v.toFixed(2)).join('~') : ''} data-y={`${y0.toFixed(3)}~${y1.toFixed(3)}`} style={{ width: W, height: H, touchAction: 'none' }}>
           <svg width={W} height={H} role="img" aria-label={t('baro.kind.rollcmp')} data-testid="rollcmp-svg" style={{ display: 'block' }}

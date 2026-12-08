@@ -47,6 +47,16 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(700);
     const rg = await p.getByTestId('rollcmp-result').getAttribute('data-groups'), rtx = (await p.getByTestId('rollcmp-result').innerText()).replace(/\s+/g, ' ');
     check(`⑦ '선택 항목' — the roll pressed (${prl} = ${mk}) · '결과' groups ${rg} · "${rtx.slice(0, 90)}"`, !!prl && prl === mk && rg === '2' && /평균의 폭/.test(rtx), { prl, mk, rg, rtx });
+    { // 능선 걸음 4 · 자리 6: [겹친 선 | 능선] — a row per curve · one scale ('↕') · a row pressed is the roll picked · back to 겹친 선
+      const n0 = await p.getByTestId('rollcmp-line').count();
+      await p.locator('section.core-win[data-kind=rollcmp] .core-win-tools [data-cmd="opt.rollcmp.stack"]').first().click(); await p.locator('[data-list="opt.rollcmp.stack"] [data-cmd="opt.rollcmp.stack.ridge"]').first().click();
+      await p.waitForSelector('[data-testid=rollcmp-ridge]', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(400);
+      const rg2 = await p.evaluate(() => { const r = document.querySelector('[data-testid=rollcmp-ridge]'); return r ? { rows: r.querySelectorAll('[data-testid=ridge-row]').length, of: Number(r.getAttribute('data-of')), scale: !!r.querySelector('[data-testid=ridge-scale]') } : null; });
+      await p.locator('[data-testid=ridge-row]').nth(1).locator('polyline').click({ force: true }); await p.waitForTimeout(400);
+      const pk = await p.locator('[data-testid=ridge-row][data-picked="1"]').getAttribute('data-key').catch(() => null);
+      await p.locator('section.core-win[data-kind=rollcmp] .core-win-tools [data-cmd="opt.rollcmp.stack"]').first().click(); await p.locator('[data-list="opt.rollcmp.stack"] [data-cmd="opt.rollcmp.stack.overlaid"]').first().click(); await p.waitForTimeout(500);
+      const back = await p.getByTestId('rollcmp-line').count();
+      check(`능선: ${rg2 ? `${rg2.rows} 줄 = 선 ${n0} · 자 ${rg2.scale}` : '없음'} · 줄 누름 → 고름 ${pk} · 겹친 선으로 돌아옴 ${back}`, !!rg2 && rg2.rows === Math.min(40, n0) && rg2.of === n0 && rg2.scale && !!pk && back === n0, { rg2, n0, pk, back }); }
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
     // ⑤ 롤 비교 — two models of two equipment: one window, a block each, their colours, one scale · [같은 눈금] off → each its own
     await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {}); await p.waitForTimeout(300);
@@ -71,5 +81,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 8 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
