@@ -117,7 +117,9 @@ function OneMatrix({ resolved, opt, setOpt, win, pick, view, fence, setFence, me
   const m = as?.m ?? m0;
   // (rc6 걸음 4 · 걸음 0 §4-3: ★ ◆ ◇ on the row heads — the same marks as the explorer's (rollMark · the kept rep answer))
   const repMarks = REP.on && model && m ? Object.fromEntries(m.rows.map((r) => [r.roll_id, rollMark({ root: model.root, kind: 'roll', id: `${model.id}|${r.roll_id}` })]).filter((x): x is [string, { sym: string; tip: string }] => !!x[1])) : undefined;
-  const own = useMemo(() => (m ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range]);
+  // (12/8 matrix_window: the scale reads the analysis settings — asked only once they are in; a reload drew the window's
+  //  fence when the answer came before /settings)
+  const own = useMemo(() => (m && settings.k === 'ready' ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range, settings.k]);
   const scale = band?.scale ?? own; // (3-나: the bands' one scale)
   useEffect(() => { band?.onM(band.model.id, m); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   const lim = m && settings.k === 'ready' ? limitsFor(m.metric) : null;
@@ -313,11 +315,12 @@ function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
   // one colour scale: the loaded bands' ranges joined — kept once every open band is read (review S5-6 Q5: it does not change
   // with scrolling, only with the pick · the index · the range mode · what is open)
   const frozen = useRef<{ key: string; s: Scale | null } | null>(null);
+  const settingsB = useOldSettings();
   const skey = `${resolved.key}|${String(opt.metric)}|${String(opt.range)}|${opened.map((x) => x.model.id).join(',')}`;
   const all = loaded.length === opened.length;
   let scale: Scale | null = null;
   if (frozen.current?.key === skey) scale = frozen.current.s;
-  else if (loaded.length) {
+  else if (loaded.length && settingsB.k === 'ready') { // (the scale reads the analysis settings — 12/8 matrix_window)
     const m0 = ms[loaded[0].model.id]!;
     const ranges = { auto: span(loaded.map((x) => ms[x.model.id]!.ranges.auto)), all: span(loaded.map((x) => ms[x.model.id]!.ranges.all)) };
     scale = scaleFor({ ...m0, ranges }, ((opt.range as RangeMode) ?? 'auto'));
