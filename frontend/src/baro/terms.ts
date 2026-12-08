@@ -1281,6 +1281,7 @@ registerTerms({
   'baro.card.shake.title': '{eq} · {cam} 흔들림 큼', 'baro.card.shake.this': '{cam}(이 카메라)', 'baro.card.shake.others': '같은 설비의 다른 셋',
   'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)', 'baro.card.shake.rankUsual': '평소(롤들의 가운데)는 전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)',
   'baro.card.turn.title': '{eq} · {cam} · {turn}° 돌아가 설치', 'baro.card.turn.glyph': '옅은 것 = 바른 설치 · 짙은 것 = 지금', 'baro.card.turn.when': '{since} 의 롤부터 · 롤 {n} 개', 'baro.card.turn.until': ' · {until} 의 롤부터 바름',
+  'baro.fl.head': '요인의 레벨(표지 · 문턱 {th} %p · 보통 = {sc})', 'baro.fl.scope.eqm': '같은 설비 × 모델', 'baro.fl.scope.eq': '같은 설비(모델의 bar 20 개 아래)', 'baro.fl.factor': '요인', 'baro.fl.bar': '이 bar %p', 'baro.fl.roll': '이 롤 %p (bar)', 'baro.fl.eqm': '보통 %p [25 ~ 75 %] (bar)', 'baro.fl.level': '레벨', 'baro.fl.rollNot': '롤 bar 6 개 아래', 'baro.fl.note': '설비 공통 = 보통이 문턱 넘음 · 이 롤만 = 롤의 가운데가 넘음 · 이 bar 만 = 이 bar 만 넘음 — 판정이 아니라 표지',
   'baro.bc.levels': '요인의 레벨:', 'baro.bc.level.eq': '설비 공통', 'baro.bc.level.roll': '이 롤만', 'baro.bc.level.bar': '이 bar 만', 'baro.bc.levelTip': '이 bar {bar} %p · 이 롤 {roll} %p · 설비 × 모델 {eqm} %p(bar {n}) — 표지일 뿐 판정 아님', // (7-나 걸음 3 · R2)
   'baro.kind.whatif': '만약 보기', 'baro.kind.whatif.one': '가정을 입혀 다시 판정하면 등급이 어떻게 바뀌나 — 가정일 뿐 실제 판정이 아님',
   'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',

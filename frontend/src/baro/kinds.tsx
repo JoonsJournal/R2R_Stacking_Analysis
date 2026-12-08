@@ -56,6 +56,7 @@ import { BARINDEX_OPTIONS } from './barindexOptions';
 import { BarOverlapBody } from './barOverlapBody';
 import { BarProfBody, BarProfResult } from './barProfBody';
 import { BAR_DETAIL, withMargin } from './barDetailParts';
+import { FactorLevelsPart } from './factorLevelsPart';
 import { BARPROF_OPTIONS } from './barprofOptions';
 import { BARPROF_COMMANDS } from './barprofCommands';
 import { BARFPALL_COMMANDS } from './barfpallCommands';
@@ -277,7 +278,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     options: [], min: { w: 360, h: 300 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     done: true, // (G6 받음 — 6단계 켬 · rc3: a build given out opens the window; toOld stays for 옛 틀로)
-    Body: BarCauseBody, detail: BAR_DETAIL, // (NOTE_1201b §5: 대상 · 선택 항목 — the Bar windows' one part)
+    Body: BarCauseBody, detail: { ...BAR_DETAIL, result: withMargin(FactorLevelsPart) }, // (NOTE_1201b §5 · 7-나 걸음 3: '결과' = the margin card + the factors at their level)
   },
   // 6단계 결론 — first light: the server's rule table, every fragment · a layer → the group's selection. Done (G6).
   {
