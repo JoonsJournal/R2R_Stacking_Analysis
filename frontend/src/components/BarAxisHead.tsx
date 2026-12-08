@@ -8,7 +8,7 @@ import { AXIS_L, type BarAxis } from '../lib/barAxis';
 import { setAxisMode } from '../lib/useRollAxis';
 import { rollCode } from '../lib/format';
 import { useUI } from '../store';
-import { usePointer } from '../lib/link';
+import { useLinkPointer, useWinLink } from '../lib/winLink';
 
 export const HEAD_H = 34;
 
@@ -23,7 +23,7 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
   onBarContext?: (bi: number, uid: string, x: number, y: number) => void; // RC6 3 ⑥ a right click on a bar's name
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const hover = usePointer((p) => p.uid);
+  const hover = useLinkPointer(useWinLink(), (p) => p.uid); // (검토 S7-144a: the window's group pointer — the old frame falls back to the global one)
   // the colour and size step (ARCH_05 6.9 ⑥-가 · review S3-36): with no provider (the old frame) everything is as it was;
   // in the new frame names are 14 px, the pause sits on the name line, and the band is 40 px so the two lines do not meet
   const { pc, pf, on } = usePaint();

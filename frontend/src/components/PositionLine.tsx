@@ -7,7 +7,7 @@ import { useWinView } from '../lib/winView';
 import { api } from '../api';
 import { useAsync } from '../hooks';
 import { fmt, shapeName } from '../lib/format';
-import { usePointer } from '../lib/link';
+import { useLinkPointer, useWinLink } from '../lib/winLink';
 
 export function PositionLine({ eq, product, rolls, head, tail, empty = null, testid = 'position-line' }: {
   eq: string; product: string | null; rolls: string[]; testid?: string; empty?: ReactNode; // what shows while nothing is pointed at
@@ -16,7 +16,7 @@ export function PositionLine({ eq, product, rolls, head, tail, empty = null, tes
 }) {
   const { dataset } = useWinView(); // (v0.7 step 4: a 2판 window's data set — none in the old frame)
   const [t] = useAsync(() => (rolls.length ? api.barResults(eq, { product, rolls, dataset }) : Promise.resolve(null)), [eq, product, rolls.join(','), dataset]); // (no rolls yet — a window just reloaded — asks nothing: it was a 422, prerelease RB11) // (the api shares one request per address among the window's charts)
-  const key = usePointer((p) => `${p.uid ?? ''}§${p.layer ?? ''}`);
+  const key = useLinkPointer(useWinLink(), (p) => `${p.uid ?? ''}§${p.layer ?? ''}`); // (검토 S7-144a: the window's group pointer — the old frame falls back to the global one)
   const [uid, ls] = key.split('§');
   const r = uid ? t?.bars[uid] : undefined;
   const layer = ls === '' ? null : Number(ls);
