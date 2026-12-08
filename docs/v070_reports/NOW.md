@@ -1,3 +1,7 @@
+**12/09 06:15 — 밤 줄(혼자 · `night_1209` · rc6 `139fed94`) → G7 가-5 · 가-6 채움**
+- 줄(로그 그대로): `checks 06:07 · exit0 170 · not0 14 · skipped 21` · `ops_check exit=0 ok=0 fail=0` · `server_quiet_check exit=0 ok=1 fail=0` · 앱이 내려간 흔적(ECONNREFUSED · Target closed · 500) 0 파일.
+- 14 중 큰 몫 = **제 고침의 되걸림**: 설비 순위가 처음 [상자] 로 열려 `cmp-row` 를 기다리는 eq_sync · eqrank_detail · eqcontrol · timeline 이 멈춤. 나머지(eqcand ④ · eqsummary ② · warm · causeflow ② · fprun_export · fprun_grid · head_line · menu_sweep · v07 1 줄)는 하나씩 확인 필요 — 오늘 첫 일.
+
 **12/09 01:50 — 밤 줄 버림 · 다시 돌림(혼자) → `night_1209` · 05:40 쯤 끝 · G7 가-5 · 가-6 은 그 줄로**
 - 21:26 에 다시 건 일(b0iprgdck)과 사라진 줄 알았던 낮의 일(b9hk71ar8)이 **둘 다 살아 있어 22:00 에 night.sh 두 벌이 같은 폴더 `night_1208` 에 함께 돔** — 같은 포트 · 같은 `_summary.txt`(줄 401 = 두 벌이 섞임) · free 121M. 먼저 끝난 벌이 01:47 에 서버를 내려 남은 벌은 빈 실패만 냄 → **이 밤 줄은 판정에 쓰지 않음**(`night_1208_mixed` 로 옮겨 둠).
 - 남은 벌 멈춤(제 일) · 서버 · 포트 비었음 확인 뒤 01:49 에 `night.sh 139fed94 night_1209` 혼자 시작. 규칙(밤은 혼자) 어김 — 다시 걸 때 앞의 일이 살아 있는지 `ps` 로 보지 않음.
