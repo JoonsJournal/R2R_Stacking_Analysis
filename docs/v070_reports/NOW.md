@@ -1,3 +1,7 @@
+**12/08 18:38 — after4 게이트 e2e 가 시작 못 함(제 SyntaxError) → 고쳐 ptr4 게이트(`88d57ded` · 19:35 쯤)**
+- 로그 그대로: `1235 passed, 9 skipped, 2 xfailed` · `STOP 18:38 (e2e)` · e2e 로그 `SyntaxError: Expression expected`. **제 잘못**: matrix_window 의 표지 줄을 한 줄로 고치며 `//` 주석을 줄 가운데에 넣어 뒤가 지워짐(오늘 kinds.tsx 에서 한 같은 실수). 고친 뒤 그 시험 혼자 지남 · `playwright test --list` 로 892 개 모두 읽힘을 봄(앞으로 e2e 를 고치면 이것부터).
+- ptr4 에 든 것: after3 모두 + matrix 표지 + `ptr_check` ④ + CHECK_rc6 14. 초록이면 rc6 → 밤 22:00 은 그 머리. 지면(matrix_window) S7-148 §3 의 가르기.
+
 **12/08 18:29 — S7-148 읽음(마감 12/9 18:00 · 물음 셋 답) · ptr_check ④ · 히트맵 구간 몸짓 · after4 게이트 도는 중**
 - **§2-1 📌**: `ptr_check` ④ = '고정한 창은 대상 그대로' — 창 머리 메뉴 `win.pin` 으로 FP 고정 → 다른 설비를 고름 → FP 머리 CM03 그대로 · 히트맵 CM22 로 — 5 / 5(wip/ptr4 `aaa36a20` · 다음 게이트). CHECK_rc6 14 에 '📌 은 대상만 붙잡음 — 마우스 위치는 따름(rc8 과 같음)'.
 - **§2-3 히트맵 구간 몸짓 — 화면에서 못 봄 · 조건을 적음**: `lib/useRollAxis.ts` `useAxisNav` → `lib/useChartNav.ts` — 왼쪽 끌기 = 창의 도구(`axisTool` — '선택' 이면 구간 · '이동' 이면 끌어 옮김), Shift + 끌기 = 옮김, **Shift + 클릭 = 구간**(헤더 주석), 4 px 아래 = 클릭. 히트맵 창 도구 줄에 `opt.rollheat.tool.select` 가 있어 누른 뒤 끌기 · 클릭 다음 Shift + 클릭 둘 다 해 봄 → 둘 다 '지금: Bar 23'(클릭)만 · 창 머리 · 상태 줄 · FP 에 구간 표지 없음. 짐작 둘: ① 도구 줄의 `tool` 옵션이 `useAxisNav` 가 읽는 `axisTool`(창의 store)로 안 이어짐 ② 끌기가 HeatPanel 의 칸 누름(navRef 가 아닌 캔버스)에 먼저 잡힘. 내일 R3 앞에 30 분 안으로 가름.
