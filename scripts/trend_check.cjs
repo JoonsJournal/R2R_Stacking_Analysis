@@ -36,6 +36,11 @@ const BASE = process.argv[2], OUT = process.argv[3]; // (OUT: the glyph picture 
     const g = await body.evaluate((e) => ({ rolls: e.dataset.rolls, rows: e.querySelectorAll('[data-testid^=rt-row-]').length, own: e.querySelectorAll('[data-testid=rt-view-cams], [data-testid^=rt-out-], [data-testid=rt-show]').length }));
     check(`Q4: the model only — the period's first roll (${g.rolls}) · ${g.rows} rows · rc8's own buttons not drawn (${g.own}) · its head "${await head()}"`,
       g.rolls && !g.rolls.includes(',') && g.rows >= 8 && g.own === 0 && /^첫 롤 — 롤을 고르면 그 롤들/.test(await head()), g);
+    { // 7-나 R3 (검토 S7-148 §2-2): the band of the same equipment × model's other rolls behind each row — or, under three, said
+      await p.waitForFunction(() => !!document.querySelector('[data-testid=trend-body] [data-testid=rt-ref-band], [data-testid=trend-body] [data-testid=rt-ref-none]'), null, { timeout: 30000 }).catch(() => {});
+      const rb = await body.evaluate((e) => ({ bands: e.querySelectorAll('[data-testid=rt-ref-band]').length, none: e.querySelector('[data-testid=rt-ref-none]')?.textContent ?? null,
+        tip: e.querySelector('[data-testid=rt-ref-band] title')?.textContent ?? '', rows: e.querySelectorAll('[data-testid^=rt-row-]').length }));
+      check(`R3 기준 띠: ${rb.bands} rows of ${rb.rows} with a band · "${(rb.none ?? rb.tip).slice(0, 70)}"`, rb.none ? /모자람\(\d+\)/.test(rb.none) : rb.bands >= 8 && /설비 × 모델의 보통 — 다른 롤 \d+ · bar \d+/.test(rb.tip), rb); }
     { // 걸음 7: rc8's tool row not drawn — the window's tool row has the tool · 전체 범위 · 값 맞춤 (the part answers them)
       const tools = await win.locator('.core-win-tools [data-cmd]').evaluateAll((l) => l.map((e) => [e.getAttribute('data-cmd'), e.getAttribute('aria-disabled')]));
       const has = (id) => tools.find(([c]) => c === id);

@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 NAMES = ("eq", "model", "roll", "bar", "span", "band", "action")
-LATER = {"model": "7-나 걸음 2(현상 지도 B 의 가름)", "band": "7-나 걸음 4(기준 띠)", "action": "7-나 걸음 4(조치의 앞뒤)"}
+LATER = {"model": "7-나 걸음 2(현상 지도 B 의 가름)", "action": "7-나 걸음 4(조치의 앞뒤)"}
 
 
 def slot(state: str, data=None, why: str | None = None, act: str | None = None) -> dict:
@@ -29,7 +29,8 @@ def slot(state: str, data=None, why: str | None = None, act: str | None = None) 
 
 def gather(eq: str | None, product: str | None, rolls: list[str], bar: str | None, *,
            ledger: Callable[[], dict], models: Callable[[], dict] = dict, states: Callable[[str, list[str]], dict | None],
-           norm: Callable[[str], dict | None], answer_for: Callable[[str, str], tuple[dict, int, list[str]] | None]) -> dict:
+           norm: Callable[[str], dict | None], answer_for: Callable[[str, str], tuple[dict, int, list[str]] | None],
+           band: Callable[[str, str, list[str]], tuple[list[dict], int] | None] = lambda e, p, r: None) -> dict:
     """The seven slots for a target (equipment · model · rolls · bar — what the window has). Readers are given (tests: fakes)."""
     out: dict = {}
     # ctx.eq — the cause ledger's entry of the equipment (검토 S7-125 ①: the equipment's verdict is kept even when another model's —
@@ -73,6 +74,18 @@ def gather(eq: str | None, product: str | None, rolls: list[str], bar: str | Non
             per[r] = None if got is None else {"places": spans(got[0], got[1]), "with": got[2]}
         n = sum(1 for v in per.values() if v is not None)
         out["span"] = slot("ready", {"rolls": per, "n": n, "of": len(rolls)}) if n else slot("missing", why="원인 분석 전", act="cause")
+    # ctx.band — R3 (검토 S7-148 §2-2): the same equipment × model's other rolls (the window's own left out) — their roll-trend
+    #  series as kept; `band` gives (their series, how many other rolls there are). Under MIN_ROLLS with a file: none, said.
+    if not (eq and product and rolls):
+        out["band"] = slot("none", why="설비 × 모델 · 롤 없음")
+    else:
+        from .ctxband import MIN_ROLLS, bands
+        got = band(eq, product, rolls)
+        ser, total = got if got else ([], 0)
+        if len(ser) < MIN_ROLLS:
+            out["band"] = slot("none", {"rolls": len(ser), "of": total}, f"같은 설비 × 모델의 롤이 모자람({len(ser)})")
+        else:
+            out["band"] = slot("ready", {**bands(ser), "of": total})
     for k, why in LATER.items():
         out[k] = slot("later", why=why)
     return {k: out[k] for k in NAMES}

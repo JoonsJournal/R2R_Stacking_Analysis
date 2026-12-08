@@ -1720,7 +1720,29 @@ def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
                 return a, rs.index(str(r)), rs
         return None
 
-    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), models=lambda: causeledger.read_models(p, st), states=states, norm=norm, answer_for=answer_for)
+    def band(e: str, prod: str, own: list[str]):
+        """R3 (검토 S7-148 §2-2): the other rolls of e × prod — the roll trend's series of those whose roll file is kept for this
+        features version and these settings (never made here · no layer read) · and how many other rolls there are."""
+        from .rolltrend import cases, heavy, series
+        from .rolltrend.settings import digest, settings
+        bf = store.bf
+        if bf is None or not {"equip_id", "product", "roll_id"} <= set(bf.columns):
+            return None
+        m = bf.loc[(bf.equip_id.astype(str) == e) & (bf["product"].astype(str) == prod), "roll_id"].astype(str)
+        others = sorted(set(m) - {str(r) for r in own})
+        out = []
+        for r in others:
+            if not heavy.stored(e, prod, r):
+                continue
+            f = heavy.features(e, prod, r)
+
+            def make(f=f) -> dict:
+                a = cases.analyse(f, settings(), set(), None)
+                return {**a, "series": series.series(f, settings(), a, set(), None)}
+            out.append(store.memo(("roll-trend", e, prod, r, frozenset(), None, store.key, digest()), make)["series"])  # (the chart's own memo)
+        return out, len(others)
+
+    return ctx.gather(eq or None, product or None, rl, bar or None, ledger=lambda: causeledger.read(p, st), models=lambda: causeledger.read_models(p, st), states=states, norm=norm, answer_for=answer_for, band=band)
 
 
 @data.get("/equipments/{eq}/cause")

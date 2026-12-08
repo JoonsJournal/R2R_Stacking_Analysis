@@ -14,12 +14,15 @@ import { color, theme } from '../core/style/theme';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
+import type { RefBands } from '../lib/band';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinLinkContext } from '../lib/winLink';
 import { WinRtContext } from '../lib/winRt';
 import { WinHostContext, WinStoreContext, useWinStoreOf, type WinHost } from '../lib/winStore';
 import { WinViewContext, type WinView } from '../lib/winView';
 import { RollTrend, type TrendGiven } from '../views/roll/RollTrend';
+import { ctxTargetOf } from './CtxBand';
+import { useCtx } from './ctx';
 import { useFprunLink } from './fprunLink';
 import { groupZoom, zoomFor } from './groupZoom';
 import { useModelRolls } from './modelRolls';
@@ -40,6 +43,13 @@ export function TrendBody({ resolved, opt, setOpt, win, view, fence, setFence, p
   const setO = useRef(setOpt); setO.current = setOpt;
   const rt = useRtHost({ win, q: qR, o: opt, setOpt: (k, v) => setO.current(k, v) });
   const given = useMemo<TrendGiven>(() => ({ view: (opt.view as TrendGiven['view']) ?? 'modes', value: (opt.value as TrendGiven['value']) ?? 'g', show: { line: opt.line !== false, cp: opt.cp !== false, err: opt.err !== false } }), [opt.view, opt.value, opt.line, opt.cp, opt.err]);
+  // (7-나 R3 · 검토 S7-148 §2-2: the same equipment × model's other rolls — ctx.band, read; a band behind each row)
+  //  (the rolls drawn — a model alone draws the period's first roll: its ctx target is that roll, not the model)
+  const uKey = rollRefs.map(keyOf).join(',');
+  const ctxT = useMemo(() => ctxTargetOf(rollRefs, model?.root ?? null), [uKey, model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cx = useCtx(win, 'roll', ctxT);
+  const refBands = cx.band.state === 'ready' ? (cx.band.data as RefBands) : null;
+  const refNone = cx.band.state === 'none' && (cx.band.data as { of?: number } | undefined)?.of ? cx.band.why ?? null : null;
   // (the part's handlers — its `handle` replaces them — and this body's own, merged when a command runs)
   const partH = useRef<Record<string, () => boolean | void>>({}), ownH = useRef<Record<string, () => boolean | void>>({});
   const handlers = useMemo(() => ({ get current() { return { ...partH.current, ...ownH.current }; } }), []);
@@ -83,7 +93,8 @@ export function TrendBody({ resolved, opt, setOpt, win, view, fence, setFence, p
       {model && rolls.length > 0 && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinStoreContext.Provider value={store}><WinRtContext.Provider value={rt}>
-            <RollTrend eq={eq} product={product} rolls={rolls} selUid={selUid} onBar={onBar} given={given} />
+            {refNone && <div className="small muted" data-testid="rt-ref-none">{t('baro.rt.refNone', { why: refNone })}</div>}
+            <RollTrend eq={eq} product={product} rolls={rolls} selUid={selUid} onBar={onBar} given={given} refBands={refBands} />
           </WinRtContext.Provider></WinStoreContext.Provider></WinLinkContext.Provider></WinViewContext.Provider></WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}

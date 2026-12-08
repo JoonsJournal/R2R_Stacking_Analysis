@@ -1285,7 +1285,7 @@ registerTerms({
   'baro.fl.head': '요인의 레벨(표지 · 문턱 {th} %p · 보통 = {sc})', 'baro.fl.scope.eqm': '같은 설비 × 모델', 'baro.fl.scope.eq': '같은 설비(모델의 bar 20 개 아래)', 'baro.fl.factor': '요인', 'baro.fl.bar': '이 bar', 'baro.fl.roll': '이 롤', 'baro.fl.eqm': '보통 [25 ~ 75 %]', 'baro.fl.counts': '%p · 이 롤 bar {r} · 보통 bar {e}', 'baro.fl.countsEq': '%p · 보통 bar {e}', 'baro.fl.chip.eq': '공통', 'baro.fl.chip.roll': '롤', 'baro.fl.chip.bar': 'bar', 'baro.fl.level': '레벨', 'baro.fl.rollNot': '롤 bar 6 개 아래', 'baro.fl.note': '설비 공통 = 보통이 문턱 넘음 · 이 롤만 = 롤의 가운데가 넘음 · 이 bar 만 = 이 bar 만 넘음 — 판정이 아니라 표지',
   'baro.bc.levels': '요인의 레벨:', 'baro.bc.level.eq': '설비 공통', 'baro.bc.level.roll': '이 롤만', 'baro.bc.level.bar': '이 bar 만', 'baro.bc.levelTip': '이 bar {bar} %p · 이 롤 {roll} %p · 설비 × 모델 {eqm} %p(bar {n}) — 표지일 뿐 판정 아님', // (7-나 걸음 3 · R2)
   'baro.opt.whatif.steps': '가정', 
-  'baro.kind.whatif': '만약 보기', 'baro.kind.whatif.one': '가정을 입혀 다시 판정하면 등급이 어떻게 바뀌나 — 가정일 뿐 실제 판정이 아님(시험)', 'baro.whatif.trial': '시험 — 가정의 셈 · 현장의 수로 다듬는 중',
+  'baro.kind.whatif': '만약 보기', 'baro.kind.whatif.one': '가정을 입혀 다시 판정하면 등급이 어떻게 바뀌나 — 가정일 뿐 실제 판정이 아님(시험)', 'baro.whatif.trial': '시험 — 가정의 셈 · 현장의 수로 다듬는 중', 'baro.rt.refNone': '기준 띠 없음 — {why}', 'baro.rt.refTip': '설비 × 모델의 보통 — 다른 롤 {r} · bar {b} 의 가운데 · 25 ~ 75 % · 5 ~ 95 %',
   'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',
   'baro.wi.m2h': 'M2 카메라 흔들림 →', 'baro.wi.m4h': 'M4 Datum 다시(21 ~ 40 층)', 'baro.wi.p1h': 'P1 사행 →', 'baro.wi.p2h': 'P2 요인을', 'baro.wi.target': '목표', 'baro.wi.keep': '남길 몫',
   'baro.wi.m2': '{cam} {ax} 흔들림 → {v} µm', 'baro.wi.m4': 'Datum 다시', 'baro.wi.p1': '사행 → ±{v} µm', 'baro.wi.p2': '요인 {n} 개를 {k} % 로',

@@ -19,7 +19,8 @@ def test_seven_names_in_order_and_missing_forms():
     assert out["roll"] == {"state": "missing", "why": "설비 분석 전", "act": "l1"}
     assert out["bar"]["state"] == "missing" and out["bar"]["act"] == "l1"
     assert out["span"] == {"state": "missing", "why": "원인 분석 전", "act": "cause"}
-    assert all(out[k]["state"] == "later" for k in ("model", "band", "action"))
+    assert all(out[k]["state"] == "later" for k in ("model", "action"))
+    assert out["band"] == {"state": "none", "data": {"rolls": 0, "of": 0}, "why": "같은 설비 × 모델의 롤이 모자람(0)"}  # (R3: no other roll kept)
 
 
 LED = {"EQ1": {"verdict": "사행 문제", "side": "process", "pct": 62, "keys": ["sway"], "product": "M1", "rolls": ["R1", "R2"], "at": "2026-12-06T14:20:00", "excluded": False}}
@@ -77,3 +78,23 @@ def test_the_windows_model_verdict_first_then_the_equipments_with_its_tag():
     assert m1["verdict"] == "사행 문제" and "other_model" not in m1
     m3 = _g(product="M3", ledger=lambda: led, models=lambda: ms)["eq"]["data"]
     assert m3["verdict"] == "자리 잡기" and m3["other_model"] == "M2"
+
+
+def _ser(g, d=None):
+    """A roll trend series of one mode row and one camera signal — the bars' g (and d)."""
+    d = d if d is not None else g
+    return {"uids": [f"u{i}" for i in range(len(g))], "rows": {"Tx": {"g": g, "d": d}}, "cams": {"FP1 X": {"g": g, "d": d}}, "rho": [None] + g[1:], "jitter": g, "parity": g}
+
+
+def test_band_from_the_other_rolls_the_middle_and_the_two_widths():
+    """R3 (검토 S7-148 §2-2): the other rolls' bars pooled — numpy linear quantiles (as lib/box) · under three rolls: none, said."""
+    from app.ctxband import bands
+    three = [_ser([1.0, 2.0, 3.0]), _ser([4.0, 5.0, None]), _ser([6.0, 7.0, 8.0, 9.0, 10.0])]
+    out = _g(band=lambda e, p, r: (three, 4))
+    b = out["band"]
+    assert b["state"] == "ready" and b["data"]["rolls"] == 3 and b["data"]["of"] == 4 and b["data"]["bars"] == 11
+    tx = b["data"]["rows"]["Tx"]["g"]
+    assert [tx[k] for k in ("q05", "q25", "q50", "q75", "q95", "n")] == [1.45, 3.25, 5.5, 7.75, 9.55, 10]  # (1 ~ 10 — lib/box.test's numbers)
+    assert b["data"]["cams"]["FP1 X"]["d"]["q50"] == 5.5 and b["data"]["misc"]["rho"]["n"] == 7
+    assert bands([])["rows"] == {} and _g(band=lambda e, p, r: (three[:2], 2))["band"]["why"] == "같은 설비 × 모델의 롤이 모자람(2)"
+    assert _g(product=None, band=lambda e, p, r: (three, 3))["band"]["state"] == "none"  # (no model: no band)
