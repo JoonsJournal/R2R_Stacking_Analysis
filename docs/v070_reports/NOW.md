@@ -1,3 +1,12 @@
+**12/09 06:40 — S7-150(G7 조건 붙여 받음) 받음 · 조건 ① ② ③ 손댐 → `wip/night1209` `4c37fdbe`(core 0 · 게이트 전)**
+- ① 밤 짐 14 — 줄마다(혼자 다시 · 8075 큰 사본 · 제 서버 · `~/r2r_v070/fix_0609`):
+  - 제 고침이 낸 것(검사 · 화면 고침 `01b2da0d`): eq_sync 5/0 · eqrank_detail 4/0 · eqcontrol 5/0 · fprun_grid 8/0 · v07 26/0
+  - 메모리 때(밤 free 63 ~ 374 MB) — 혼자면 지남: timeline 9/0 · eqsummary 5/0 · warm 2/0 · causeflow 3/0 · fprun_export 11/0
+  - eqcand ④ 13 줄 → ② 로(아래) · head_line → 빈 머리 줄 숨김(`4c37fdbe` · 12/7 부터 남은 것) · menu_sweep(첫 goto 30 s 넘김) 다시 도는 중
+- ② `levels.ts` whatifRow `✕ ✕ ✕ ✕ ✕ ● ○ ● ●`(R+ 는 한 설비 × 모델) · levels.test 한 묶음 · MENU_QUIET 로 숨긴 첫 손은 되돌림(표가 말하게).
+- ③ 리본 줄 '(시험)' · 창 머리 '시험 — …' · kinds 주석 · **run.bat / run.sh 가 R2R_ASSUME 없으면 1**(서버 기본은 그대로 꺼짐 — 시험 · 게이트는 그대로) — ZIP 미리 만들기에서 확인.
+- 다음: 빌드 다시 → eqcand · head_line · menu_level · lead_level 혼자 → 한 게이트 → ZIP 미리 → R3 · R7.
+
 **12/09 06:20 — 밤 짐 14 의 까닭 · 제 고침 넷이 냄 → `wip/night1209` `01b2da0d`(core 0 · 게이트 전)**
 - 상자 처음(설비 순위) → eq_sync · eqrank_detail 멈춤 / 관리도 처음 = 최종 마진 → eqcontrol 단추 글 없음 / U-197 처음 = 2판 → fprun_grid 옛 틀 주소 · v07 의 `r2r.shellNewByMark`(r2r.* 규칙) — 넷 다 고침.
 - 혼자 다시(8075 큰 사본 · 제 서버): `eq_sync exit=0 ok=5 fail=0` · `eqrank_detail exit=0 ok=4 fail=0` · `eqcontrol exit=0 ok=5 fail=0` · `timeline exit=0 ok=9 fail=0`(밤은 free 63 MB 때). 나머지 여덟 도는 중.
