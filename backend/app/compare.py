@@ -84,6 +84,22 @@ def compare(cut: str = "C") -> dict:
     return store.memo(("compare", cut, tuple(lv.values()), store.key), lambda: _compare(cut, lv))
 
 
+OUT_MAX = 30  # (상자 §1: at most 30 points outside 5 ~ 95 % a row — the farthest first; the rest counted)
+
+
+def box_sum(y: np.ndarray, ids: list[str]) -> dict | None:
+    """상자 · 능선 · 밀도 걸음 3 (§5): the five numbers of an equipment's final margins — numpy's linear quantiles (the screen's
+    lib/box takes the same) · the points outside 5 ~ 95 % (bar uid · the farthest first) · n. NG bars carry no final margin here."""
+    ok = np.isfinite(y)
+    y, ids = y[ok], [u for u, k in zip(ids, ok) if k]
+    if not len(y):
+        return None
+    q05, q25, q50, q75, q95 = (float(v) for v in np.quantile(y, [0.05, 0.25, 0.5, 0.75, 0.95]))
+    far = sorted(((float(v), u) for v, u in zip(y, ids) if v < q05 or v > q95), key=lambda x: -max(q05 - x[0], x[0] - q95))
+    return {"q05": q05, "q25": q25, "q50": q50, "q75": q75, "q95": q95, "n": int(len(y)),
+            "out": [{"v": v, "id": u} for v, u in far[:OUT_MAX]], "outMore": max(0, len(far) - OUT_MAX)}
+
+
 def _compare(cut: str, lv: dict) -> dict:
     d = frame()
     have = d.dropna(subset=["y"]) if len(d) else d
@@ -106,7 +122,8 @@ def _compare(cut: str, lv: dict) -> dict:
                      "bad_ratio": _f(fe.at[eq, "ratio"]) if eq in fe.index else None,
                      "bad_observed": int(fe.at[eq, "observed"]) if eq in fe.index else None,
                      "mean": _f(have.loc[have["equip"] == eq, "y"].mean()), "trend": trends.get(eq, {}).get("call"),
-                     "trend_tau": _f(trends.get(eq, {}).get("tau"))})
+                     "trend_tau": _f(trends.get(eq, {}).get("tau")),
+                     "sum": box_sum(have.loc[have["equip"] == eq, "y"].to_numpy(float), have.loc[have["equip"] == eq, "uid"].astype(str).tolist())})
     return {"available": True, "cut": cut, "n_bars": int(len(have)), "n_ng": n_ng, "n_equipments": int(have["equip"].nunique()),
             "mean": _f(have["y"].mean()), "tau2": _f(e["tau2"].iloc[0]) if len(e) else None,
             "effects": rows, "levels": {**lv, "counts": {c: int((e["cls"] == c).sum()) for c in ("문제", "보통", "우수", "표본 적음", "자료 부족")}},

@@ -1298,6 +1298,7 @@ registerTerms({
   'baro.wi.why.no_design': '설계 자리 없음', 'baro.wi.why.no_sigma': 'σ 못 셈', 'baro.wi.why.under_40': '40 층 아래', 'baro.wi.why.no_params': '분해 없음',
   'baro.wi.leB': 'B 이하', 'baro.wi.leC': 'C 이하', 'baro.wi.floor': '바닥 — 목표 {want} µm 은 닿지 않음', 'baro.wi.curveAxis': '가로 = 목표 σ µm(왼쪽이 지금 · 오른쪽 끝이 바닥 σc)', 'baro.wi.flat': '흔들림을 바닥까지 줄여도 B 이하 {a} → {b}',
   'baro.fprun.ph.bars': '{ph} · bar {a} ~ {b} (원인 분석의 답)', 'baro.fprun.ph.sway': '{ph} · 마루 {n} 곳 · 주기 약 {p} 층 (원인 분석의 답)', 'baro.fprun.ph.whole': '{ph} · 롤 전체 (원인 분석의 답)',
+  'baro.opt.eqrank.shape': '줄의 꼴', 'baro.opt.eqrank.shape.onevalue': '값', 'baro.opt.eqrank.shape.boxplot': '상자', 'baro.eqrank.boxUnit': '최종 MARGIN % 의 분포(설비마다 bar) — 차례는 설비 효과 순위 · 상자 = 가운데 절반 · 선 = 가운데 값 · 수염 = 5 ~ 95 %',
   'baro.wi.matrix': '롤 매트릭스에서 보기 ▸', 'baro.opt.assume': '가정의 결과(만약 보기)', 'baro.mx.as.now': '지금', 'baro.mx.as.as': '가정', 'baro.mx.as.changed': '바뀐 것만', 'baro.mx.as.line': '{label} · 바뀐 bar {n}(▲ {up} · ▼ {down})', 'baro.mx.as.drop': '가정 끄기', 'baro.mx.as.gone': '가정의 결과가 없음(다시 계산하세요)',
   'baro.wi.png': '그림으로', 'baro.wi.xlsx': 'Excel 로',
   'baro.wi.legend': '흐름 줄의 굵기 = bar 수 · 파랑 = 오름 · 주황 = 내림 · 옅은 회색 = 그대로', 'baro.wi.flowAria': '등급 흐름 — 지금에서 가정으로', // (만약 보기 걸음 3)

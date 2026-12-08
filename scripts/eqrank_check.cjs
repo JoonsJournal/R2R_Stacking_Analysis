@@ -26,8 +26,14 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(200);
     const t0 = Date.now();
     await p.locator('.core-ribbon [data-cmd="open.eqrank"]').first().click();
-    await p.waitForSelector('[data-testid=eqrank-body] [data-testid=cmp-row]', { timeout: 30000 });
+    // (상자 걸음 3: the rows open as boxes — one a equipment, in the ranking's order; then 값 for the forest below)
+    await p.waitForSelector('[data-testid=eqrank-body] [data-testid=box-row]', { timeout: 30000 });
     const sec = (Date.now() - t0) / 1000;
+    const boxN = await p.locator('[data-testid=eqrank-body] [data-testid=box-row]').count(), effN = (await server('C')).effects.length;
+    check(`상자 처음: 줄 ${boxN} = 설비 ${effN}`, boxN === effN && boxN > 0, { boxN, effN });
+    await p.locator('.core-win:has([data-testid=eqrank-body]) .core-win-tools [data-cmd="opt.eqrank.shape"]').first().click();
+    await p.locator('[data-list="opt.eqrank.shape"] [data-cmd="opt.eqrank.shape.onevalue"]').first().click();
+    await p.waitForSelector('[data-testid=eqrank-body] [data-testid=cmp-row]', { timeout: 30000 });
     const rows = () => p.evaluate(() => [...document.querySelectorAll('[data-testid=eqrank-body] [data-testid=cmp-row]')].map((g) => `${g.dataset.equip}:${g.dataset.cls}`));
     const s1 = await server('C'), d1 = await rows();
     const fw = await p.evaluate(() => { const svg = document.querySelector('[data-testid=eqrank-body] [data-testid=cmp-ranking]'), bd = document.querySelector('[data-testid=eqrank-body]'); return { w: svg?.getBoundingClientRect().width ?? 0, box: bd.clientWidth, ticks: document.querySelectorAll('[data-testid=eqrank-tick]').length, zero: !!document.querySelector('[data-testid=eqrank-zero]'), vals: document.querySelectorAll('[data-testid=eqrank-value]').length }; });

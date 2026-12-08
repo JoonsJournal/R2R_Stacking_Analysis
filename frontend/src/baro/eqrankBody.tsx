@@ -3,6 +3,7 @@
 // calls, the funnel), its words and colours. The data set whole at first; the explorer's pick · the fence narrow the rows drawn
 // (the computation is the data set's — the head says '설비 n / N'). A row · point picked is the window's; a right click is the
 // equipment's quick menu (넘기기 ▸ 설비 요약 · 관리도 · 타임라인).
+import { BoxRows } from '../lib/box';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
@@ -24,6 +25,9 @@ import './oldParts.css';
 export const EQRANK_OPTIONS: OptionDef[] = [
   { key: 'view', term: 'baro.opt.eqrank.view', scope: 'window', type: 'pick', toolsOne: true, initial: 'rank', calc: false, onTarget: 'keep', place: { tools: 5, menu: true },
     values: [{ id: 'rank', term: 'baro.opt.eqrank.view.rank' }, { id: 'funnel', term: 'baro.opt.eqrank.view.funnel' }] },
+  // (상자 · 능선 · 밀도 걸음 3 · §4 자리 4: the ranking's rows as one value or each equipment's final margins as a box — first the box)
+  { key: 'shape', term: 'baro.opt.eqrank.shape', scope: 'window', type: 'pick', toolsOne: true, initial: 'boxplot', calc: false, onTarget: 'keep', place: { tools: 6, menu: true },
+    values: [{ id: 'onevalue', term: 'baro.opt.eqrank.shape.onevalue' }, { id: 'boxplot', term: 'baro.opt.eqrank.shape.boxplot' }] }, // (ids not 'value' · 'box' — words of core: L-2)
   { key: 'cut', term: 'baro.opt.eqsummary.cut', scope: 'window', type: 'pick', toolsOne: true, initial: 'C', calc: true, onTarget: 'keep', place: { tools: 10, menu: true },
     values: [{ id: 'B', term: 'baro.opt.eqsummary.cut.B' }, { id: 'C', term: 'baro.opt.eqsummary.cut.C' }] },
 ];
@@ -75,7 +79,7 @@ export function compareOnce(root: string, cut: string): Promise<CompareResult> {
   return x;
 }
 
-function Rank({ cut, view, keep, picked, onPick, onMenu, onCount, width }: { cut: 'B' | 'C'; view: 'rank' | 'funnel'; keep: ReadonlySet<string> | null; picked: string | null; width: number;
+function Rank({ cut, view, shape = 'value', keep, picked, onPick, onMenu, onCount, width }: { cut: 'B' | 'C'; view: 'rank' | 'funnel'; shape?: 'value' | 'box'; keep: ReadonlySet<string> | null; picked: string | null; width: number;
   onPick: (e: string) => void; onMenu: (e: string, x: number, y: number) => void; onCount: (shown: number, all: number) => void }) {
   const [r, err, , retry] = useAsync(() => compareOnce(currentDataset() ?? '', cut), [cut]);
   const ok = r && r.available ? (r as Ok) : null;
@@ -96,7 +100,10 @@ function Rank({ cut, view, keep, picked, onPick, onMenu, onCount, width }: { cut
         {Object.entries(CLS_COLOR).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 2 }} /> {k}</span>)}
         {view === 'rank' && <span data-testid="eqrank-trend-legend">↘ 날짜 추세 악화 · ↗ 개선(설비 요약의 날짜 추세)</span>}
       </div>
-      {view === 'rank' ? <Forest r={s} sel={picked} onPick={onPick} width={width} /> : <Funnel r={s} sel={picked} onPick={onPick} cut={cut} />}
+      {view === 'rank' && shape === 'box' && s.effects.some((e) => e.sum) ? <>
+        <div className="small muted" data-testid="eqrank-box-unit">{t('baro.eqrank.boxUnit')}</div>
+        <BoxRows rows={s.effects.map((e) => ({ key: e.equip, label: e.equip, sum: e.sum ?? undefined }))} width={Math.max(360, width)} rowH={22} labelW={84} testid="cmp-ranking" onRow={onPick} />
+      </> : view === 'rank' ? <Forest r={s} sel={picked} onPick={onPick} width={width} /> : <Funnel r={s} sel={picked} onPick={onPick} cut={cut} />}
     </div>
   );
 }
@@ -127,7 +134,7 @@ export function EqrankBody({ lead, resolved, opt, tip, menu, report, view: wv }:
       {root && (
         <MemoryRouter key={root} initialEntries={['/equipment?view=compare']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}>
-            <Rank cut={cut} view={view} keep={keep} picked={picked} onPick={(e) => { const off = picked === e; setPicked(off ? null : e); lead?.(off ? null : { root, kind: 'eq', id: e }); }}
+            <Rank cut={cut} view={view} shape={opt.shape === 'onevalue' ? 'value' : 'box'} keep={keep} picked={picked} onPick={(e) => { const off = picked === e; setPicked(off ? null : e); lead?.(off ? null : { root, kind: 'eq', id: e }); }}
               width={width} onMenu={(e, x, y) => menu({ root, kind: 'eq', id: e }, x, y)} onCount={(shown, all) => setCount((c) => (c.shown === shown && c.all === all ? c : { shown, all }))} />
           </WinHostContext.Provider></PaintProvider>
         </MemoryRouter>

@@ -272,7 +272,7 @@ def test_the_cause_panel_matches_the_stored_margin(client):
         assert r["rate"] == pytest.approx(min(ours), abs=5e-4)
         # (7-나 걸음 5 · §4-1: the eight rates at that layer — the panel's own numbers, smallest first = the decisive point)
         assert len(r["rates"]) == len(ours) and [x["pct"] for x in r["rates"]] == sorted(x["pct"] for x in r["rates"])
-        assert r["rates"][0]["pct"] == pytest.approx(r["rate"], abs=1e-9) and sorted(x["pct"] for x in r["rates"]) == pytest.approx(sorted(ours), abs=5e-4)
+        assert r["rates"][0]["pct"] == pytest.approx(r["rate"], abs=1e-9) and sorted(x["pct"] for x in r["rates"]) == pytest.approx(sorted(ours), abs=1e-3)  # (the panel sends 3 decimals — 97.8125 is 97.812)
         # (7-나 걸음 5 · §4-2: '개선 뒤' — nothing dropped = the panel · every factor dropped = 100 % · the margin after = the what-if's)
         u = b["uid"]
         w0 = c.get(f"/bars/u/{u}/whatif-cause", params={"dataset": ds}).json()
