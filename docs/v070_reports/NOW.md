@@ -1,3 +1,8 @@
+**12/09 08:45 — U196_unsure 사진 앞에 본 것(검토 S7-147 · S7-150 §4) — 사진 대신 물음 하나**
+- 큰 사본(8075 · rc6 + `ece2107a` · 설비 149 의 /cause 를 모두 물음 — 스크립트가 찍은 줄 그대로): `segments {'turn': 0, 'mirror': 2, 'onlyAxis': 0, 'wobble': 0} · equipments with unsure 134` · `cells {'together': 562, 'unsure': 1117, 'ok': 1372, 'unread': 125, …}`
+- 화면에서 unsure 가 나오는 곳은 **방향 카드의 롤 띠 칸(옅은 회색 · 툴팁 '가를 수 없음') 하나뿐** — 카드는 turn 구간이 있을 때만 그려짐(`camTurn.tsx:39`). 큰 사본은 turn 0 → **unsure 는 화면 어디에도 안 나옴**(판정처럼 보이지는 않음 · '확인 필요' 라고 말하지도 않음). 지도의 판정 칩도 camera 방향은 turn · mirror 만 셈(`eqpass.py:41`).
+- **물음**: 그대로(말하지 않음 = 안전 · rc7 에서 회전 기준 다섯 자유도 뒤 다시) / 카메라 탭에 한 줄 '카메라 방향을 가를 수 없는 롤 n / m — 확인 필요'(설비마다 · 판정 아님 표시) 를 rc6 에. 답 전에는 손대지 않음 · 사진은 답 뒤.
+
 **12/09 08:20 — ZIP 미리 만들기(검토 S7-150 §5-2 · 조건 ③) — rc6 `4c37fdbe` · `0.7.0-d1209` --offline**
 - `Sherlock_BARo_ANDA_0.7.0-d1209.zip — 260 files, 105.8 MB`(105,847,521 B) · `흔적 검사: 깨끗함` · VERSION `0.7.0-d1209`.
 - ASSUME: 안의 run.bat `if not defined R2R_ASSUME set R2R_ASSUME=1` · run.sh `export R2R_ASSUME="${R2R_ASSUME:-1}"` — 서버는 시작할 때 이 값을 읽음(`app/assume/__init__.py:11`). Windows 에서 띄워 본 것은 아님.
