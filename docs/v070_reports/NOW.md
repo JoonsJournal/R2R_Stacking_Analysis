@@ -1,3 +1,8 @@
+**12/09 08:20 — ZIP 미리 만들기(검토 S7-150 §5-2 · 조건 ③) — rc6 `4c37fdbe` · `0.7.0-d1209` --offline**
+- `Sherlock_BARo_ANDA_0.7.0-d1209.zip — 260 files, 105.8 MB`(105,847,521 B) · `흔적 검사: 깨끗함` · VERSION `0.7.0-d1209`.
+- ASSUME: 안의 run.bat `if not defined R2R_ASSUME set R2R_ASSUME=1` · run.sh `export R2R_ASSUME="${R2R_ASSUME:-1}"` — 서버는 시작할 때 이 값을 읽음(`app/assume/__init__.py:11`). Windows 에서 띄워 본 것은 아님.
+- rc5 ZIP(251)과 파일 목록 견줌(해시 뗌): 더해진 것 = `backend/app/assume/*` 일곱 · `causeanalysis/camturn.py` · `ctx.py` · `factorlevels.py` / 빠진 것 = `docs/CHECK_rc5.md`(rc 판에서만 넣음 — 진짜 rc6 은 `CHECK_rc6.md` 가 들어가는지 make_bundle 이 봄).
+
 **12/09 07:55 — 게이트 n1209 초록 → rc6 = `4c37fdbe` · 조건 ④ ⑤ 됨 · 상자 표지(`wip/boxmark` `ece2107a`)**
 - 게이트 줄(로그 그대로): `Tests  844 passed | 7 skipped (851)` · `1235 passed, 9 skipped, 2 xfailed` · `884 passed (33.3m)` — 흔들림 0.
 - 밤 열넷 모두 혼자 지남: 남았던 menu_sweep `pressed 630 · failed 0` · lead_level(dev 사본) 4 / 0 · eqrank 은 끝의 줄 수(4)가 낡아 exit 1 이었음 → 6 으로(`ece2107a`) 6 / 0 exit 0.
