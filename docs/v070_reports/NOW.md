@@ -1,3 +1,11 @@
+**12/08 19:47 — matrix_window 의 까닭을 찾음 · 고침 · mxfix 게이트 도는 중(`4d231e36` · 20:45 쯤)**
+- ptr4 게이트 줄(로그 그대로): `1235 passed, 9 skipped, 2 xfailed` · `1 failed` · `1 flaky` · `882 passed (36.4m)` · `STOP 19:29 (e2e)` — 진 것 = `v070_matrix_window:15`(seoul 두 번 · utc 는 retry 에 지남).
+- **표지 파일(그림 때)**: `{"reload":61,"asked":183,"answer":184,"datasets":191,"drawn":60067}` — 답은 0.2 초에 옴 · 그림만 60 초 안 나옴.
+- **S7-148 §3 가르기**(혼자 · retries 0 · 다섯 번씩): rc6 `6f3de199` **3 / 5 짐** · ptr4 1 / 5 짐 → 오늘의 바뀜 탓 아님(전부터 있던 것).
+- **까닭**(진 때 창의 글을 찍음): 롤 매트릭스 창이 **울타리**에 — '이 창을 그릴 수 없음 · 분석 설정(/settings)을 아직 불러오지 않았습니다 · 다시'. 새로 고침 뒤 답이 `/settings` 보다 먼저 오면 색 눈금(`scaleFor` → `limitsFor` → `appSettings()`)이 던짐 — 몸의 '설정 기다림' 은 return 앞에만 있고 눈금 셈은 그 위(훅). 울타리는 [다시] 를 눌러야 풀려 그대로 남음. 12/7 부터의 'flaky matrix_window' 는 모두 이것으로 봄.
+- **고침**: 눈금을 설정이 들어온 뒤에만(한 장 `own` · 묶음 `scale` 둘 다) — 혼자 열 번 **10 / 10**. 단위 843 passed. 현장에서도 느린 PC 에서 새로 고침 뒤 매트릭스가 울타리에 걸릴 수 있었던 것.
+- mxfix 에 든 것: after3 + ptr4 + 이 고침. 초록이면 rc6 → 밤 22:00 은 그 머리.
+
 **12/08 18:38 — after4 게이트 e2e 가 시작 못 함(제 SyntaxError) → 고쳐 ptr4 게이트(`88d57ded` · 19:35 쯤)**
 - 로그 그대로: `1235 passed, 9 skipped, 2 xfailed` · `STOP 18:38 (e2e)` · e2e 로그 `SyntaxError: Expression expected`. **제 잘못**: matrix_window 의 표지 줄을 한 줄로 고치며 `//` 주석을 줄 가운데에 넣어 뒤가 지워짐(오늘 kinds.tsx 에서 한 같은 실수). 고친 뒤 그 시험 혼자 지남 · `playwright test --list` 로 892 개 모두 읽힘을 봄(앞으로 e2e 를 고치면 이것부터).
 - ptr4 에 든 것: after3 모두 + matrix 표지 + `ptr_check` ④ + CHECK_rc6 14. 초록이면 rc6 → 밤 22:00 은 그 머리. 지면(matrix_window) S7-148 §3 의 가르기.
