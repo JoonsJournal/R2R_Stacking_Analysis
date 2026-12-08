@@ -95,6 +95,7 @@ export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail
               </div>
             </div>
           </div>
+          {!r.e_grade && r.rates && r.rates.length > 0 && <WhyCam r={r} />}
           {!r.e_grade && <WhatIfBox detail={detail} r={r} />}
           {r.rebase && <DatumBox r={r} flow={flow} />}
         </>
@@ -152,6 +153,36 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
       {err && <div className="warn-txt">{err}</div>}
     </div>
   );
+}
+
+/** 7-나 걸음 5 (§4-1 · U-162 ⑥): why this camera — the eight margin rates at the decisive layer as small bars (the smallest = the
+ *  decisive one, bold), the gap to the second, the grade limits; 'nearly the same' under 0.5 %p. Why this layer: one word. */
+function WhyCam({ r }: { r: MarginCause }) {
+  const rs = r.rates ?? [], first = rs[0], second = rs[1];
+  const lim = (g: 'A' | 'B' | 'C') => r.limits?.[g] ?? null;
+  const lo = rs.reduce((m, x) => Math.min(m, x.pct), lim('C') ?? Infinity) - 2, hi = rs.reduce((m, x) => Math.max(m, x.pct), 100);
+  const X = (v: number) => `${((v - lo) / Math.max(1e-9, hi - lo)) * 100}%`;
+  const gap = second ? second.pct - first.pct : null;
+  const kind = r.kind === 'drop' ? '등급이 떨어진 층' : r.kind === 'asked' ? '고른 층' : '마진을 가장 많이 쓴 층';
+  return (
+    <div className="small" data-testid="cause-whycam" data-gap={gap == null ? '' : gap.toFixed(2)} style={{ margin: '6px 0' }}>
+      <div data-testid="cause-whycam-line">
+        {`${r.layer}층(${kind})에서 ${first.point} 의 ${first.lw} 마진율 ${first.pct.toFixed(1)} % 가 가장 작음`}
+        {second ? ` — 둘째 ${second.point} ${second.lw} ${second.pct.toFixed(1)} %(차 ${gap!.toFixed(1)} %p)` : ''}
+        {gap != null && gap < 0.5 ? ' · 거의 같음 — 결정 카메라가 바뀔 수 있음' : ''}
+      </div>
+      <div style={{ position: 'relative', marginTop: 4 }}>
+        {rs.map((x, k) => (
+          <div key={`${x.point}${x.lw}`} className="row" data-testid="cause-whycam-bar" data-first={k === 0 ? 1 : 0} style={{ gap: 6, alignItems: 'center', height: 14 }}>
+            <span style={{ width: 52, fontWeight: k === 0 ? 700 : 400 }}>{`${x.point} ${x.lw}`}</span>
+            <span style={{ position: 'relative', flex: 1, height: 8 }}>
+              <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: X(x.pct), background: k === 0 ? 'currentColor' : 'rgba(127,127,127,0.45)', outline: k === 0 ? '1px solid currentColor' : undefined }} />
+              {(['A', 'B', 'C'] as const).map((g) => { const v = lim(g); return v == null ? null : <span key={g} title={`${g} ${v} %`} style={{ position: 'absolute', left: X(v), top: -2, bottom: -2, borderLeft: '1px dashed rgba(127,127,127,0.8)' }} />; })}
+            </span>
+            <span style={{ width: 52, textAlign: 'right' }}>{`${x.pct.toFixed(1)} %`}</span>
+          </div>))}
+      </div>
+    </div>);
 }
 
 /** F2 · F4 · F5: the first 20 layers of the decisive camera — the Datum's quality, the grades with another reference

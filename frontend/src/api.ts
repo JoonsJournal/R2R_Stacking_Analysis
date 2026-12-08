@@ -319,6 +319,7 @@ export interface MarginCause {
   kind: 'drop' | 'min_margin' | 'asked'; layer: number; margin: number; rate: number; grade: string | null; db_grade: string | null;
   limits: Record<'A' | 'B' | 'C', number | null>; next_limit: number | null; e_grade: boolean;
   decisive: { point: string; index: number; lw: 'L' | 'W'; axis: 'x' | 'y'; design_um: number; d_um: number };
+  rates?: { point: string; lw: 'L' | 'W'; pct: number }[]; // 7-나 걸음 5 (§4-1): the eight margin rates at the decisive layer, smallest first
   layer_parts: Record<string, number>; factors: CauseFactor[]; groups: CauseGroup[];
   main_factor: string | null; main_group: string | null; conclusion: string;
   datum_bias: { bias_um: number; se_um: number; ci95: [number, number]; pct_p?: number } | null;

@@ -270,6 +270,9 @@ def test_the_cause_panel_matches_the_stored_margin(client):
             assert abs(r["margin"] - mg["margin_db"][k]) <= 1.0  # the DB's MARGIN is an int (reproduction)
         ours = [x for x in (mg["l_calc"][k] + mg["w_calc"][k]) if x is not None]
         assert r["rate"] == pytest.approx(min(ours), abs=5e-4)
+        # (7-나 걸음 5 · §4-1: the eight rates at that layer — the panel's own numbers, smallest first = the decisive point)
+        assert len(r["rates"]) == len(ours) and [x["pct"] for x in r["rates"]] == sorted(x["pct"] for x in r["rates"])
+        assert r["rates"][0]["pct"] == pytest.approx(r["rate"], abs=1e-9) and sorted(x["pct"] for x in r["rates"]) == pytest.approx(sorted(ours), abs=5e-4)
         assert sum(f["um"] for f in r["factors"]) == pytest.approx(r["decisive"]["d_um"], abs=1e-9)
         assert 100 - sum(f["pct_p"] for f in r["factors"]) == pytest.approx(r["rate"], abs=1e-6)
         g = [x for x in mg["grade_calc"]]

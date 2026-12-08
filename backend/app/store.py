@@ -818,6 +818,9 @@ def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
     from . import layer_name  # (review S5-5 B5: the engine writes '{k}층' with its numbers — a person reads the machine's)
     r["conclusion"] = layer_name.rewrite(r.get("conclusion"), layer_name.bar_dummy(uid))
     j, ax, row = r["decisive"]["index"], "xy".index(r["decisive"]["axis"]), r["row"]
+    # (7-나 걸음 5 · §4-1: why this camera — the eight margin rates at that layer (cameras × L · W), smallest first; no new sum)
+    r["rates"] = sorted(({"point": pt, "lw": lw, "pct": float(arr[row, k])} for k, pt in enumerate(x["points"])
+                         for lw, arr in (("L", x["lp"]), ("W", x["wp"])) if np.isfinite(arr[row, k])), key=lambda v: v["pct"])
     comp = _components(uid, key)
     r["arrows"] = whatif.arrows(comp, row, j)
     r["arrow_path"] = {"layer_idx": [int(v) for v in x["z"]], "point": r["decisive"]["point"], "groups": whatif.path(comp, j)}
