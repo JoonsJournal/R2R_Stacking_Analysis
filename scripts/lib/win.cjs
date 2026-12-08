@@ -97,3 +97,15 @@ async function openSeq(p, kinds) {
   return ids;
 }
 module.exports.openSeq = openSeq;
+
+/** 상자 걸음 3: the equipment ranking opens as boxes — older checks read its value rows (cmp-row), so pick [값] first.
+ *  Waits for either kind of row; a no-op when the rows are already values. */
+async function eqrankValues(p, timeout = 60000) {
+  const body = '[data-testid=eqrank-body]';
+  await p.waitForSelector(`${body} [data-testid=box-row], ${body} [data-testid=cmp-row]`, { timeout });
+  if (await p.locator(`${body} [data-testid=cmp-row]`).count()) return;
+  await p.locator(`.core-win:has(${body}) .core-win-tools [data-cmd="opt.eqrank.shape"]`).first().click();
+  await p.locator('[data-list="opt.eqrank.shape"] [data-cmd="opt.eqrank.shape.onevalue"]').first().click();
+  await p.waitForSelector(`${body} [data-testid=cmp-row]`, { timeout });
+}
+module.exports.eqrankValues = eqrankValues;

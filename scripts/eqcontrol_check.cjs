@@ -44,8 +44,8 @@ const BASE = process.argv[2], OUT = process.argv[3] || null, SCRATCH = process.a
     const s1 = await server('le_c'), d1 = await drawn();
     check(`① ${many} (${counts[many]} rolls): drawn in ${sec.toFixed(2)} s · points ${d1.rolls.length} = the server's ${s1.points.length} (same rolls, order) · centre ${d1.centre} · limits ${d1.ucl} · outside ${d1.out} = ${s1.out.length} · date ticks ${d1.days} · value ticks ${d1.yt} (S7-40 §2)`,
       sec <= 1 && JSON.stringify(d1.rolls) === JSON.stringify(s1.points.map((x) => x.roll)) && d1.centre && d1.ucl && d1.out === s1.out.length && d1.days >= 1 && d1.yt >= 3, { d1, n: s1.points.length });
-    await p.locator('.core-win button:has-text("C 이하 비율")').first().click(); await p.waitForTimeout(200);
-    await p.locator('[role=menuitemradio]:has-text("휨 (Bow)"), [role=menuitem]:has-text("휨 (Bow)"), [role=option]:has-text("휨 (Bow)"), .core-win button:has-text("휨 (Bow)")').first().click();
+    await p.locator('.core-win:has([data-testid=eqcontrol-body]) .core-win-tools [data-cmd="opt.eqcontrol.metric"]').first().click(); // (검토 S7-145 §2: the first metric is 최종 마진 now — the pick by its command) await p.waitForTimeout(200);
+    await p.locator('[data-cmd="opt.eqcontrol.metric.Bow"], [role=menuitemradio]:has-text("휨 (Bow)"), [role=menuitem]:has-text("휨 (Bow)"), [role=option]:has-text("휨 (Bow)"), .core-win button:has-text("휨 (Bow)")').first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid=eqcontrol-body]')?.getAttribute('data-metric') === 'Bow', null, { timeout: 10000 }).catch(() => {});
     await p.waitForSelector('[data-testid=eqcontrol-pt]', { timeout: 15000 }); await p.waitForTimeout(300);
     const s2 = await server('Bow'), d2 = await drawn();
@@ -88,8 +88,8 @@ const BASE = process.argv[2], OUT = process.argv[3] || null, SCRATCH = process.a
       await w.locator('[role=treeitem][aria-level="2"]').first().click(); await w.getByPlaceholder('이름으로 거르기').fill(''); await w.waitForTimeout(300);
       await w.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await w.locator('.core-ribbon [data-cmd="open.eqcontrol"]').first().click();
       await w.waitForSelector('[data-testid=eqcontrol-pt]', { timeout: 30000 });
-      await w.locator('.core-win-tools button:has-text("C 이하 비율")').first().click(); await w.waitForTimeout(200);
-      await w.locator('[role=menuitemradio]:has-text("휨 (Bow)")').first().click(); await w.waitForTimeout(800);
+      await w.locator('.core-win-tools [data-cmd="opt.eqcontrol.metric"]').first().click(); await w.waitForTimeout(200);
+      await w.locator('[data-cmd="opt.eqcontrol.metric.Bow"], [role=menuitemradio]:has-text("휨 (Bow)")').first().click(); await w.waitForTimeout(800);
       await w.locator('[data-testid=eqcontrol-record-hit]').first().click({ force: true });
       await w.waitForFunction(() => document.querySelector('[data-testid=eqcontrol-ba-line]')?.getAttribute('data-judged') !== '', null, { timeout: 20000 }).catch(() => {});
       const line = await w.locator('[data-testid=eqcontrol-ba-line]').innerText().catch(() => '');

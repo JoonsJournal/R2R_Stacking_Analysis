@@ -16,6 +16,7 @@ describe('resolveShellMode', () => {
     expect(resolveShellMode('', 'old', 'v07')).toBe('old');
     expect(resolveShellMode('', 'new', 'v07')).toBe('v07');
     expect(resolveShellMode('', 'new', 'v07', true)).toBe('new');
+    expect(resolveShellMode('', 'new.mark', 'v07')).toBe('new'); // (the mark kept in r2r.shell itself — no other r2r.* key)
     expect(resolveShellMode('?shell=new', 'v07', 'v07')).toBe('new');
     expect(resolveShellMode('', null, 'old')).toBe('old'); // (the old e2e run: VITE_R2R_SHELL=old)
   });

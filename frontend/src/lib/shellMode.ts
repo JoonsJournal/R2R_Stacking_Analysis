@@ -10,11 +10,11 @@ import { store, stored } from './browserStore';
  *  old one (until G10). */
 export type ShellMode = 'old' | 'new' | 'v07';
 
-const KEY = 'shell', NEW_BY_MARK = 'shellNewByMark';
+const KEY = 'shell', NEW_MARKED = 'new.mark'; // (a 1판 chosen by its address mark — kept in the one key: no other r2r.* key, v07_check)
 const listeners = new Set<() => void>();
 
 function parse(v: string | null | undefined): ShellMode | null {
-  return v === 'old' || v === 'new' || v === 'v07' ? v : null;
+  return v === 'old' || v === 'new' || v === 'v07' ? v : v === NEW_MARKED ? 'new' : null;
 }
 
 export function defaultShellMode(): ShellMode {
@@ -23,7 +23,7 @@ export function defaultShellMode(): ShellMode {
 
 /** The mode for this address: the mark in the address wins (and is remembered), then this browser's choice. */
 export function resolveShellMode(search: string, remembered: string | null, fallback: ShellMode, byMark = false): ShellMode {
-  const r = parse(remembered);
+  const r = parse(remembered); byMark = byMark || remembered === NEW_MARKED;
   // (U-197: the 1판 frame only by its address mark — a '1판' remembered from before (a field PC that once opened it) goes to
   //  the 2판 frame; one remembered after `?shell=new` in this browser (byMark) stays — a reload drops the mark)
   return parse(new URLSearchParams(search).get(KEY)) ?? (r === 'new' && !byMark ? 'v07' : r) ?? fallback;
@@ -45,8 +45,8 @@ export function shellMode(): ShellMode {
   if (current) return current;
   const search = typeof window === 'undefined' ? '' : window.location.search;
   const inAddress = parse(new URLSearchParams(search).get(KEY));
-  if (inAddress) { store(KEY, inAddress); store(NEW_BY_MARK, inAddress === 'new' ? '1' : ''); }
-  current = resolveShellMode(search, stored(KEY), defaultShellMode(), stored(NEW_BY_MARK) === '1');
+  if (inAddress) store(KEY, inAddress === 'new' ? NEW_MARKED : inAddress);
+  current = resolveShellMode(search, stored(KEY), defaultShellMode());
   if (!inAddress && current === 'v07' && stored(KEY) === 'new') store(KEY, 'v07'); // (U-197: moved once)
   markRoot(current);
   // the mark is read once: taken off the address (this history entry) so Back / a reload follow the remembered choice
@@ -57,8 +57,7 @@ export function shellMode(): ShellMode {
 
 /** Switch frames now (no reload: the screen under it — address, selection — stays as it is). */
 export function setShellMode(mode: ShellMode): void {
-  store(KEY, mode);
-  if (mode !== 'new') store(NEW_BY_MARK, '');
+  store(KEY, mode === 'new' && stored(KEY) === NEW_MARKED ? NEW_MARKED : mode);
   current = mode;
   markRoot(mode);
   dropMark();

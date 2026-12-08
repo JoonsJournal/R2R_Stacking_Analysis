@@ -19,7 +19,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
     await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400); // (the data set whole)
     await p.locator('.core-ribbon [data-cmd="open.eqrank"]').first().click();
-    await p.getByTestId('cmp-row').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(800);
+    await W.eqrankValues(p, 120000); await p.waitForTimeout(800); // (상자 처음 → [값])
     await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(500);
     const tab = async (id) => { await p.locator(`[role=tab][id=dtab-${id}]`).first().click(); await p.waitForTimeout(600); };
     await tab('picked');

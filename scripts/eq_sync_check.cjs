@@ -24,6 +24,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await rows.nth(0).click(); await rows.nth(1).click({ modifiers: [MOD] }); await rows.nth(2).click({ modifiers: [MOD] }); await p.waitForTimeout(300);
     await W.arrange(p, 'tile');
     for (const k of ['eqrank', 'eqsummary', 'eqcontrol']) { await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator(`.core-ribbon [data-cmd="open.${k}"]`).first().click(); await p.waitForTimeout(800); }
+    await W.eqrankValues(p).catch(() => {}); // (상자 처음 → [값])
     await p.getByTestId('cmp-row').first().waitFor({ timeout: 60000 }).catch(async () => { console.log('  (windows:', JSON.stringify(await W.wins(p)), JSON.stringify(await W.drawn(p)), '· rank body:', ((await p.locator('section.core-win[data-kind=eqrank]').innerText().catch(() => '')) ?? '').replace(/\n/g, ' / ').slice(0, 300), ')'); }); await p.waitForTimeout(1500);
     const head = (k) => p.locator(`section.core-win[data-kind=${k}] .core-win-target`).first().innerText().catch(() => '');
     const status = () => p.locator('[data-area=status]').innerText().catch(() => '');

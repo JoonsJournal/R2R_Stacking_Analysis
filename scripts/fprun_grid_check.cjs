@@ -55,7 +55,7 @@ const BASE = process.argv[2];
     }
     // the old frame: no grid at first
     const q = await (await b.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
-    await q.goto(`${BASE}/roll/EQ001?product=CM03`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1500);
+    await q.goto(`${BASE}/roll/EQ001?product=CM03&shell=new`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1500);
     const tab = q.locator('[data-testid=tab-fprun], [data-tab=fprun], button:has-text("FP 연속")').first(); if (await tab.count()) { await tab.click(); await q.waitForTimeout(3000); }
     await q.locator('[data-testid=fprun-chart] canvas[data-drawn]').first().waitFor({ timeout: 60000 }).catch(() => {});
     const old = await q.locator('[data-testid=fprun-chart] canvas[data-grid-n]').evaluateAll((l) => l.slice(0, 4).map((c) => Number(c.dataset.gridN))); // (the rows' value canvases)
