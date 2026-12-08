@@ -13,6 +13,8 @@ import { color, theme } from '../core/style/theme';
 import { keyOf } from '../core/targets/types';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
+import { Ridge } from '../lib/ridge';
+import { MANY_CURVES, STACK_OPTION } from './stackOption';
 import { modesOf } from '../lib/animDraw';
 import { fmt } from '../lib/format';
 import type { Selection } from '../lib/link';
@@ -37,7 +39,7 @@ export const ROLLOVERLAY_OPTIONS: OptionDef[] = [
     values: [{ id: 'vmid', term: 'baro.opt.rolloverlay.vfit.vmid' }, { id: 'vall', term: 'baro.opt.rolloverlay.vfit.vall' }] },
   { key: 'spanOnly', term: 'baro.opt.rolloverlay.spanOnly', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { tools: 30, menu: true } },
   // (U-185 · 검토 S7-95a §2-1: the FP continuous chart's controls — its options exactly · the rows keep their own value axes)
-  ...['tool', 'autoFit'].map((k) => FPRUN_OPTIONS.find((o) => o.key === k)!)];
+  ...['tool', 'autoFit'].map((k) => FPRUN_OPTIONS.find((o) => o.key === k)!), STACK_OPTION]; // (능선 걸음 4 · 자리 6)
 /** U-185: 전체 보기 · 값 맞춤 (the FP continuous chart's words · the window's handlers). */
 export const ROLLOVERLAY_COMMANDS: CommandDef[] = [
   { id: 'rolloverlay.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view', place: { ribbon: { tab: kindTab('rolloverlay'), group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
@@ -225,6 +227,7 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu, l
   const pick = (b: OverBar) => { const was = (view.get('sel') as Selection | undefined) ?? NO_SEL; // (the group's current bar — the other windows follow: rc8's onBar)
     view.set('sel', { ...was, roll: b.roll, uid: b.uid, layer: null, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
     const root = resolved.units[0]?.ref.root; if (root) lead?.({ root, kind: 'bar', id: b.uid }); }; // (잇기 대조표 R16: the Bar windows outside the group follow too — '지금 묶음')
+  const nRolls = new Set(rows[0]?.groups.flatMap((g) => g.bars.map((b) => `${g.key}|${b.roll}`)) ?? []).size;
   return (
     <div ref={box} className="t-label" data-testid="rolloverlay-body" data-groups={groups.length} data-bars={nBars} data-rows={rows.length} data-by={by} data-xby={pct ? 'xpct' : 'xpos'} data-span={span ? spanN : ''} data-sel={sel ?? ''}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10, scrollbarGutter: 'stable' /* (검토 S7-88 §2-1: the bar's room always kept) */ }}
@@ -236,7 +239,9 @@ export function RolloverlayBody({ resolved, opt, win, report, view, tip, menu, l
           <span className="muted"> {data[g.key] ? t('baro.rolloverlay.bars', { n: data[g.key]!.bars.length }) : t('baro.rollcmp.loading')}</span></span>))}
       </div>
       <div className="muted" style={{ marginBottom: 6 }}>{t('baro.rolloverlay.legend', { n: nL })}</div>
-      {rows.map((r) => <Row key={r.key} r={r} nL={nL} W={w} sel={sel} col={col} pct={pct} all={opt.vfit === 'vall'} onPick={pick} onTip={tip}
+      {opt.stack !== 'ridge' && nRolls > MANY_CURVES && <div className="small muted" data-testid="overlay-many">{t('baro.stack.many')}</div>}
+      {opt.stack === 'ridge' ? rows.map((r) => <RidgeRow key={r.key} r={r} W={w} pct={pct} col={col} sel={sel} onRoll={(g, roll) => { const b = g.bars.find((x) => x.roll === roll); if (b) pick(b); }} />)
+      : rows.map((r) => <Row key={r.key} r={r} nL={nL} W={w} sel={sel} col={col} pct={pct} all={opt.vfit === 'vall'} onPick={pick} onTip={tip}
         nav={{ xr: overX, setXr: (x) => view.set('overX', x), ym: overY[r.key] ?? null, setYm: (x) => view.set('overY', { ...overY, [r.key]: x }), tool: (opt.tool as Tool) ?? 'select', setTool: (x) => setOpt('tool', x),
           autoFit: opt.autoFit !== false, home: () => { view.set('overX', null); view.set('overY', null); } }} />)}
       {have.length > 0 && !rows.length && <div className="muted" data-testid="overlay-none">{by === 'bymode' ? t('baro.rolloverlay.noModes') : t('baro.rolloverlay.noRows')}</div>}
@@ -280,4 +285,22 @@ export function RolloverlayResult(p: BodyProps) {
     ...groups.map((g) => [t('baro.rolloverlay.r.repeat', { g: g.replace('|', ' · ') }), repeatLayers(rows, g).map((x) => t('baro.rolloverlay.r.layer', { n: x.layer, v: fmt(x.v, 1), row: x.row })).join(' · ') || '—'] as [string, string]),
   ];
   return <div data-testid="overlay-result" data-far={dev.length}><DetailRows rows={out} /></div>;
+}
+
+/** 능선 걸음 4 · 자리 6: one camera (or mode) row as a ridge — a line per roll (its bars' middle at each layer), the rolls in order
+ *  (the old at the bottom), one height scale; a line pressed = that roll's first bar picked (the group's current bar). */
+function RidgeRow({ r, W, pct, col, sel, onRoll }: { r: OverRow; W: number; pct: boolean; col: (n: string) => string; sel: string | null;
+  onRoll: (g: OverRow['groups'][number], roll: string) => void }) {
+  const lines = r.groups.flatMap((g) => { const n = g.bars.reduce((a, b) => Math.max(a, b.v.length), 1), byRoll = new Map<string, OverBar[]>();
+    for (const b of g.bars) byRoll.set(b.roll, [...(byRoll.get(b.roll) ?? []), b]);
+    return [...byRoll.entries()].map(([roll, bs]) => ({ key: `${g.key}|${roll}`, label: `${r.groups.length > 1 ? `${g.name} ` : ''}${roll.split('@')[0]}`, color: col(g.color),
+      x: Array.from({ length: n }, (_, k) => (pct ? (k + 0.5) / n : k + 0.5)), y: Array.from({ length: n }, (_, k) => median(bs.map((b) => b.v[k]).filter((v): v is number => v != null && Number.isFinite(v))) ?? NaN), g, roll })); });
+  const x1 = lines.reduce((a, l) => Math.max(a, l.x[l.x.length - 1] ?? 1), 1), H = Math.max(120, Math.round(18 * (Math.min(40, lines.length) + 0.6)) + 30);
+  const pickedKey = lines.find((l) => l.g.bars.some((b) => b.uid === sel && b.roll === l.roll))?.key ?? null;
+  return (
+    <div data-testid="overlay-ridge-row" data-row={r.key} style={{ marginBottom: 8 }}>
+      <div className="t-label" style={{ color: col('text-2') }}>{r.name}</div>
+      <Ridge rows={lines} width={Math.max(320, W)} height={H} x0={0} x1={x1} board={col('surface-1')} ink={col('text-2')} picked={pickedKey} testid="overlay-ridge"
+        fmt={(v) => fmt(v, 2)} onRow={(key) => { const l = lines.find((x) => x.key === key); if (l) onRoll(l.g, l.roll); }} />
+    </div>);
 }

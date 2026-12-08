@@ -12,6 +12,7 @@ import { t } from '../core/terms';
 import type { TargetRef } from '../core/targets/types';
 import type { BodyProps, DetailParts } from '../core/windows/kind';
 import { fmt } from '../lib/format';
+import { Ridge } from '../lib/ridge';
 import { useChartNav } from '../lib/useChartNav';
 import type { Tool } from '../lib/interaction';
 import { runXlsx } from './exportJob';
@@ -258,7 +259,12 @@ export function PartcmpBody(p: BodyProps) {
         {!repeat && <span style={{ color: color('chart-note') }}>{t('baro.partcmp.flowLegend')}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(4, ${pw}px)`, gap: 0 }}>
-        {panels.map((pp) => <Panel key={pp.name} name={pp.name} lines={pp.lines} w={pw} h={ph} yr={yr} datumX={datumX} sel={sel} tipOf={tipOf} xLabel={xLabel}
+        {repeat && opt.stack === 'ridge' ? panels.map((pp) => { const xs = pp.lines.flatMap((l) => l.xs), xa = xr?.[0] ?? xs.reduce((a, b) => Math.min(a, b), Infinity), xb = xr?.[1] ?? xs.reduce((a, b) => Math.max(a, b), -Infinity);
+          return (<div key={pp.name} data-testid="partcmp-ridge-panel" data-signal={pp.name}><div className="small" style={{ paddingLeft: 4 }}>{pp.name}</div>
+            <Ridge rows={pp.lines.map((l) => ({ key: l.id, label: l.roll ? l.roll.split('@')[0] : (() => { const g = d.groups.find((x) => x.id === l.g); return g ? `${g.eq} · ${g.product}` : l.g; })(), x: l.xs, y: l.ys, color: l.color }))} width={pw} height={Math.max(80, ph - 16)}
+              x0={Number.isFinite(xa) ? xa : 0} x1={Number.isFinite(xb) ? xb : 1} board={color('surface-1')} ink={color('text-2')} testid="partcmp-ridge" fmt={(v: number) => v.toFixed(2)}
+              onRow={(id: string) => { const l = pp.lines.find((x) => x.id === id); if (l) view.set('partSel', { g: l.g, roll: l.roll ?? d.groups.find((g) => g.id === l.g)?.rolls[0]?.roll ?? '' }); }} /></div>); })
+        : panels.map((pp) => <Panel key={pp.name} name={pp.name} lines={pp.lines} w={pw} h={ph} yr={yr} datumX={datumX} sel={sel} tipOf={tipOf} xLabel={xLabel}
           nav={{ xr, setXr: (r) => view.set('partX', r), ym: opt.common ? null : ymAll[pp.name] ?? null, setYm: (r) => view.set('partY', { ...ymAll, [pp.name]: r }), tool: (opt.tool as Tool) ?? 'select', setTool: (x) => setOpt('tool', x),
             autoFit: opt.autoFit !== false, grid: opt.grid !== false, gridStep: Number(opt.gridStep ?? 0), home: () => { view.set('partX', null); view.set('partY', null); } }}
           onPick={(l) => view.set('partSel', { g: l.g, roll: l.roll ?? d.groups.find((g) => g.id === l.g)?.rolls[0]?.roll ?? '' })} />)}

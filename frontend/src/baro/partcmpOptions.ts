@@ -3,6 +3,7 @@
 // position % | bar number | start time) · the signals (the cameras' 4 × X · Y | the eight modes) on the tool row; the band ·
 // the Datum stretch · one scale · the windows (repeat's moving average · flow's moving median) · names hidden in the file in
 // the menu and the detail pane.
+import { STACK_OPTION } from './stackOption';
 import type { OptionDef } from '../core/windows/kind';
 import type { CommandDef } from '../core/commands/types';
 import { kindTab } from '../core/windows/optionCommands';
@@ -28,6 +29,7 @@ export const PARTCMP_OPTIONS: OptionDef[] = [
   { key: 'ma', term: T('ma'), scope: 'window', type: 'pick', values: v('ma', ['1', '11', '31', '61']), initial: '31', calc: true, onTarget: 'keep', place: { menu: true, detail: true } },
   { key: 'fline', term: T('fline'), scope: 'window', type: 'pick', values: v('fline', ['1', '5', '9']), initial: '5', calc: true, onTarget: 'keep', place: { menu: true, detail: true } },
   { key: 'anon', term: T('anon'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
+  { ...STACK_OPTION, place: { menu: true, detail: true } }, // (능선 걸음 4 · 자리 6 — [반복] 의 판마다 · the tool row is full here: ten — R2)
 ];
 
 const enc = (o: Record<string, string>) => new URLSearchParams(Object.entries(o).filter(([, x]) => x !== '')).toString();

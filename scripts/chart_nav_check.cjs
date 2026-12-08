@@ -12,10 +12,10 @@ const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3], NAME = process.env.CHART || 'partcmp';
 const CHARTS = {
   partcmp: { tab: 'tab.eq', cmd: 'open.partcmp', pick: 'eq3', nav: '[data-testid=partcmp-nav]', ready: '[data-testid=partcmp-panel]', body: 'partcmp-body',
-    grid: 'line[stroke-opacity="0.5"]', common: true, line: '[data-testid=partcmp-line]', picked: (e) => e.getAttribute('stroke-width') === '3' },
+    grid: 'line[stroke-opacity="0.5"]', common: true, line: '[data-testid=partcmp-line]', picked: (e) => e.getAttribute('stroke-width') === '3', ridge: 'partcmp-ridge', ridgeVia: 'detail' },
   rollcmp: { tab: 'tab.roll', cmd: 'open.rollcmp', pick: 'rolls2:EQ077' /* (the big copy — a value metric) */, nav: '[data-testid=rollcmp-nav]', ready: '[data-testid=rollcmp-line]', body: 'rollcmp-body',
     grid: 'line', line: '[data-testid=rollcmp-line]', picked: (e) => e.getAttribute('data-picked') === '1' },
-  rolloverlay: { tab: 'tab.roll', cmd: 'open.rolloverlay', pick: 'model', nav: '[data-testid=overlay-row]', ready: '[data-testid=overlay-canvas]', body: 'rolloverlay-body' },
+  rolloverlay: { tab: 'tab.roll', cmd: 'open.rolloverlay', pick: 'model', nav: '[data-testid=overlay-row]', ready: '[data-testid=overlay-canvas]', body: 'rolloverlay-body', ridge: 'overlay-ridge' },
   eqcontrol: { tab: 'tab.eq', cmd: 'open.eqcontrol', pick: 'eq:EQ077' /* (the big copy — 8 rolls or more) */, nav: '[data-testid=eqcontrol-nav]', ready: '[data-testid=eqcontrol-pt]', body: 'eqcontrol-body', grid: '[data-testid=eqcontrol-ytick] line' },
 };
 const C = CHARTS[NAME];
@@ -51,7 +51,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const n0 = await navs.nth(0).boundingBox(), n1 = await navs.nth(many ? 1 : 0).boundingBox();
     const plot = { x: n0.x + n0.width * 0.6, y: n0.y + n0.height / 2 };
     const s0 = await st();
-    want = 5 + (C.common ? 1 : 0) + (C.grid ? 1 : 0) + (C.line ? 1 : 0);
+    want = 5 + (C.common ? 1 : 0) + (C.grid ? 1 : 0) + (C.line ? 1 : 0) + (C.ridge ? 1 : 0);
     // ① zoom key + wheel over the plot
     await p.mouse.move(plot.x, plot.y); await p.keyboard.down(MOD); await p.mouse.wheel(0, -300); await p.keyboard.up(MOD); await p.waitForTimeout(600);
     const s1 = await st();
@@ -103,6 +103,17 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
       const g1 = await navs.nth(0).locator(C.grid).count();
       check(`⑦ the Y grid off: lines ${g0} → ${g1}`, g0 > 0 && g1 < g0, { g0, g1 });
       await p.locator('[data-testid=detail-options] input[data-opt="grid"]').first().click(); await p.waitForTimeout(300); // (as it was)
+    }
+    if (C.ridge) { // (능선 걸음 4 · 자리 6: [겹친 선 | 능선] — a ridge a row · a line a roll · back)
+      const kind = C.cmd.replace('open.', '');
+      const setStack = async (v) => { if (C.ridgeVia === 'detail') { await p.locator(`[data-testid=detail-options] [data-opt="stack.${v}"]`).first().click(); return; }
+        await p.locator(`section.core-win[data-kind=${kind}] .core-win-tools [data-cmd="opt.${kind}.stack"]`).first().click(); await p.locator(`[data-list="opt.${kind}.stack"] [data-cmd="opt.${kind}.stack.${v}"]`).first().click(); };
+      await setStack('ridge');
+      await p.waitForSelector(`[data-testid=${C.ridge}]`, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
+      const rg = await p.locator(`[data-testid=${C.ridge}]`).evaluateAll((l) => l.map((e) => ({ rows: e.querySelectorAll('[data-testid=ridge-row]').length, scale: !!e.querySelector('[data-testid=ridge-scale]') })));
+      await setStack('overlaid'); await p.waitForTimeout(800);
+      const back = await p.locator(C.nav).count();
+      check(`능선: ${rg.length} 판 · 줄 ${rg.map((x) => x.rows).join(',')} · 자 ${rg.every((x) => x.scale)} · 겹친 선으로 돌아옴 ${back}`, rg.length > 0 && rg.every((x) => x.rows > 0 && x.scale) && back > 0, { rg, back });
     }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
