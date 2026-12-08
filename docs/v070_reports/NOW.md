@@ -1,3 +1,9 @@
+**12/09 06:20 — 밤 짐 14 의 까닭 · 제 고침 넷이 냄 → `wip/night1209` `01b2da0d`(core 0 · 게이트 전)**
+- 상자 처음(설비 순위) → eq_sync · eqrank_detail 멈춤 / 관리도 처음 = 최종 마진 → eqcontrol 단추 글 없음 / U-197 처음 = 2판 → fprun_grid 옛 틀 주소 · v07 의 `r2r.shellNewByMark`(r2r.* 규칙) — 넷 다 고침.
+- 혼자 다시(8075 큰 사본 · 제 서버): `eq_sync exit=0 ok=5 fail=0` · `eqrank_detail exit=0 ok=4 fail=0` · `eqcontrol exit=0 ok=5 fail=0` · `timeline exit=0 ok=9 fail=0`(밤은 free 63 MB 때). 나머지 여덟 도는 중.
+- **물음(검토) — eqcand ④ 빠른 메뉴 13 줄**: 새 창 '만약 보기'(원인 분석 탭 · roll 단위)가 설비 줄에서도 열려 `원인 분석 ▸` 줄 하나가 늘어남(그 아래는 `open.whatif` 하나뿐 · 브라우저로 확인). 셋 중 고름: ① 만약 보기를 설비(여러 모델)에서는 끄기(mixed — 앱 표) ② 탭 줄의 아래가 하나뿐이면 그 줄을 '다른 분석에서 열기' 로 접기(core) ③ 그대로 두고 검사의 12 를 바꾸지 않음(=짐). 기본은 ① 로 둠 — 답 전에는 손대지 않음.
+- 곁에서 본 것: 만약 보기는 `done` 이 없고 `toOld` 도 없어 **?unfinished=1 없이도 메뉴에 나옴**(일 빌드에서 확인) — kinds 의 주석('?unfinished=1 일 때만')과 다름. 내놓는 빌드에서도 열릴 수 있음 — 확인 필요.
+
 **12/09 06:15 — 밤 줄(혼자 · `night_1209` · rc6 `139fed94`) → G7 가-5 · 가-6 채움**
 - 줄(로그 그대로): `checks 06:07 · exit0 170 · not0 14 · skipped 21` · `ops_check exit=0 ok=0 fail=0` · `server_quiet_check exit=0 ok=1 fail=0` · 앱이 내려간 흔적(ECONNREFUSED · Target closed · 500) 0 파일.
 - 14 중 큰 몫 = **제 고침의 되걸림**: 설비 순위가 처음 [상자] 로 열려 `cmp-row` 를 기다리는 eq_sync · eqrank_detail · eqcontrol · timeline 이 멈춤. 나머지(eqcand ④ · eqsummary ② · warm · causeflow ② · fprun_export · fprun_grid · head_line · menu_sweep · v07 1 줄)는 하나씩 확인 필요 — 오늘 첫 일.
