@@ -1,3 +1,8 @@
+**12/08 16:24 — 회전 기준 게이트 초록 → rc6 = `4e30d465` · 동기화 둘 + 사진 넷 게이트 도는 중(wip/sync2 `6f3de199`)**
+- 회전 기준 게이트 줄(로그 그대로): `Tests  837 passed | 7 skipped (844)` · `1231 passed, 9 skipped, 2 xfailed` · `884 passed (33.7m)` — 흔들림 0.
+- S7-145 §2 사진 넷(고친 판 · 같은 이름으로 바꿔 둠): `G7_eqmap`(줄이 글보다 낮으면 판정 칩은 표지만 — 글은 툴팁 · 겹침 없음) · `G7_eqcontrol`(처음 지표 = 최종 마진 — 변동이 보임 · 모든 롤 같은 값이면 '모든 롤 … — 관리도로 볼 변동 없음' + [최종 마진으로 보기]) · `R2_table`(머리 '%p · 이 롤 bar 42 · 보통 bar 234' · 칸 안 꺾임 없음 · '−0.0' 없음 · 레벨 칩 '롤' + 툴팁) · `WI_fix`(곡선 위 바닥 글 = 그림 위 한 줄). 바뀐 줄: eqcontrolBody +10 −3 · EqGrid +4 −1 · factorLevelsPart +9 −6 · terms +2 −1 · whatifBody +1 −1(numstat).
+- 이 게이트에 든 것: 144a 가리킴(`fc17cfb7` → `f1d08c2b`) · 145 시험(`bc0cb863` → `f4c31dd0`) · 사진 넷(`79f44c64` → `6f3de199`) — rc6 위에 cherry-pick(이미 push 된 가지라 rebase 대신 새 가지).
+
 **12/08 16:16 — S7-144a 가리킴 고침 · S7-145 §1 재현 — wip/ptr `bc0cb863`(회전 기준 게이트 뒤 혼자 게이트 · core 0)**
 - **144a**: `LayerHeatmaps`(HeatPanel 의 표지 그림 · 마우스 → 가리킴) · `PositionLine` · `BarAxisHead` 가 전역 `lib/link` 대신 `useWinLink()` 의 `getPointer · subscribePointer · setPointer` / `useLinkPointer` — 옛 틀은 그대로 전역(제공자 없음). 바뀐 줄 2 + 2 + 7(numstat).
 - `ptr_check`(큰 사본 · FP 연속 차트와 층 히트맵 나란히 · 이어 붙이기): ① FP 위 마우스 → 히트맵 표지 `data-pointer` "36|357" ② 히트맵 위 → FP 표지 `…|Bar38|S1|301|…` · 히트맵 위치 줄 Bar38 ③ 떼면 지워짐 — **고치기 전 빌드에서 ① ② FAIL**(사용자가 본 그것) · 고친 뒤 4 / 4. 사진 `S7_144a_ptr_d1920`.
