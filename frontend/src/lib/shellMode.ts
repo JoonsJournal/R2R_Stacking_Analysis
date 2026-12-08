@@ -1,7 +1,7 @@
 // v0.7.0 (plan 2.2): the new frame (title bar · ribbon · explorer · document tabs · status bar) and the old v0.6 frame
 // (top bar + "분석 단계" side bar) live side by side until the demo. One mark at the end of the address picks the old
 // one (`?shell=old`) or the new one (`?shell=new`); the choice is remembered in this browser (localStorage r2r.shell).
-// Without a mark or a stored choice: VITE_R2R_SHELL (the old e2e run sets it to 'old'), else the new frame.
+// Without a mark or a stored choice: VITE_R2R_SHELL (the old e2e run sets it to 'old'), else the 2판 frame (U-197).
 import { useSyncExternalStore } from 'react';
 import { store, stored } from './browserStore';
 
@@ -10,7 +10,7 @@ import { store, stored } from './browserStore';
  *  old one (until G10). */
 export type ShellMode = 'old' | 'new' | 'v07';
 
-const KEY = 'shell';
+const KEY = 'shell', NEW_BY_MARK = 'shellNewByMark';
 const listeners = new Set<() => void>();
 
 function parse(v: string | null | undefined): ShellMode | null {
@@ -18,12 +18,15 @@ function parse(v: string | null | undefined): ShellMode | null {
 }
 
 export function defaultShellMode(): ShellMode {
-  return parse(import.meta.env.VITE_R2R_SHELL as string | undefined) ?? 'new';
+  return parse(import.meta.env.VITE_R2R_SHELL as string | undefined) ?? 'v07'; // (U-197 · 검토 S7-146a: a browser opening first — Edge too — gets the 2판 frame)
 }
 
 /** The mode for this address: the mark in the address wins (and is remembered), then this browser's choice. */
-export function resolveShellMode(search: string, remembered: string | null, fallback: ShellMode): ShellMode {
-  return parse(new URLSearchParams(search).get(KEY)) ?? parse(remembered) ?? fallback;
+export function resolveShellMode(search: string, remembered: string | null, fallback: ShellMode, byMark = false): ShellMode {
+  const r = parse(remembered);
+  // (U-197: the 1판 frame only by its address mark — a '1판' remembered from before (a field PC that once opened it) goes to
+  //  the 2판 frame; one remembered after `?shell=new` in this browser (byMark) stays — a reload drops the mark)
+  return parse(new URLSearchParams(search).get(KEY)) ?? (r === 'new' && !byMark ? 'v07' : r) ?? fallback;
 }
 
 let current: ShellMode | null = null;
@@ -42,8 +45,9 @@ export function shellMode(): ShellMode {
   if (current) return current;
   const search = typeof window === 'undefined' ? '' : window.location.search;
   const inAddress = parse(new URLSearchParams(search).get(KEY));
-  if (inAddress) store(KEY, inAddress);
-  current = resolveShellMode(search, stored(KEY), defaultShellMode());
+  if (inAddress) { store(KEY, inAddress); store(NEW_BY_MARK, inAddress === 'new' ? '1' : ''); }
+  current = resolveShellMode(search, stored(KEY), defaultShellMode(), stored(NEW_BY_MARK) === '1');
+  if (!inAddress && current === 'v07' && stored(KEY) === 'new') store(KEY, 'v07'); // (U-197: moved once)
   markRoot(current);
   // the mark is read once: taken off the address (this history entry) so Back / a reload follow the remembered choice
   // and never an old mark (v0.7.0 G01-8)
@@ -54,6 +58,7 @@ export function shellMode(): ShellMode {
 /** Switch frames now (no reload: the screen under it — address, selection — stays as it is). */
 export function setShellMode(mode: ShellMode): void {
   store(KEY, mode);
+  if (mode !== 'new') store(NEW_BY_MARK, '');
   current = mode;
   markRoot(mode);
   dropMark();

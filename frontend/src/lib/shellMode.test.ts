@@ -11,6 +11,14 @@ describe('resolveShellMode', () => {
     expect(resolveShellMode('', null, 'new')).toBe('new');
     expect(resolveShellMode('', null, 'old')).toBe('old');
   });
+  it('U-197: the 2판 frame first · a 1판 remembered from before goes to the 2판 · one chosen by its mark here stays', () => {
+    expect(resolveShellMode('', null, 'v07')).toBe('v07');
+    expect(resolveShellMode('', 'old', 'v07')).toBe('old');
+    expect(resolveShellMode('', 'new', 'v07')).toBe('v07');
+    expect(resolveShellMode('', 'new', 'v07', true)).toBe('new');
+    expect(resolveShellMode('?shell=new', 'v07', 'v07')).toBe('new');
+    expect(resolveShellMode('', null, 'old')).toBe('old'); // (the old e2e run: VITE_R2R_SHELL=old)
+  });
   it('ignores unknown values', () => {
     expect(resolveShellMode('?shell=xyz', 'bogus', 'new')).toBe('new');
   });
