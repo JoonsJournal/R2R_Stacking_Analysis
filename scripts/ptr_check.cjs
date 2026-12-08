@@ -45,6 +45,21 @@ const check = (name, ok, got) => { res.push(!!ok); console.log(`${ok ? 'ok  ' : 
     await p.mouse.move(3, 1070); await p.waitForTimeout(900);
     const gone = (await marks.getAttribute('data-pointer')) ?? '';
     check(`③ 마우스를 떼면 표지 지워짐 ("${gone}")`, gone === '', gone);
+    // ④ 📌 (검토 S7-148 §2-1): a pinned window keeps its target — another model picked moves the heat map, not the FP chart
+    //   (the mouse position it still follows — rc8's 📌 held the target only)
+    const head = (sel) => p.locator(`.core-win:has([data-testid=${sel}]) .core-win-head`).first().innerText().then((x) => x.replace(/\s+/g, ' '));
+    await p.locator('.core-win:has([data-testid=fprun-body]) .core-win-head').first().click({ button: 'right' }); await p.waitForTimeout(500);
+    const pin = p.locator('[data-cmd="win.pin"]').first();
+    if (!(await pin.count())) throw new Error('no 📌 in the window head menu');
+    await pin.click(); await p.waitForTimeout(800);
+    const fp0 = await head('fprun-body');
+    const other = p.locator('[role=treeitem][aria-level="2"]').nth(1); // (another equipment)
+    if (await other.count()) {
+      await other.click(); await p.waitForTimeout(4000);
+      const fp1 = await head('fprun-body'), ht1 = await head('heat-body');
+      const m = (x) => (x.match(/CM\d+/) ?? [''])[0];
+      check(`④ 📌 고정한 FP 는 대상 그대로 (FP "${m(fp1)}" · 히트맵 "${m(ht1)}")`, m(fp1) === m(fp0) && m(ht1) !== m(fp0), { fp0, fp1, ht1 });
+    } else check('④ another equipment to pick', false, 'none');
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   check('no page error', errors.length === 0, errors);
   await b.close();
