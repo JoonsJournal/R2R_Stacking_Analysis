@@ -3,7 +3,7 @@
 // and the assumption's line · ② the grade flow (lines — thickness = bars · up blue · down orange · same faint) · ③ the 4 × 4
 // table (now × assumed) · ④ the target curve (M2: seven targets from now down to the floor). Every picture says
 // '가정 — 실제 판정이 아님'. Read only — the stored grades never change.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { saveCardPng } from '../lib/cardPng';
 import type { Analysis } from './server';
 import { useResult, type Question } from '../core/results';
@@ -28,17 +28,21 @@ const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).
 const stepWord = (s: Step) => (s.kind === 'M2' ? t('baro.wi.m2', { cam: `FP${s.cam + 1}`, ax: s.axis ? 'Y' : 'X', v: s.target })
   : s.kind === 'M4' ? t('baro.wi.m4') : s.kind === 'P1' ? t('baro.wi.p1', { v: s.target }) : t('baro.wi.p2', { n: s.factors.length, k: Math.round(s.keep * 100) }));
 
-export function WhatifBody({ resolved, win, pick, opt, setOpt }: BodyProps) {
+export function WhatifBody({ resolved, win, pick, opt, setOpt, open }: BodyProps) {
   const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
   const root = resolved.units[0]?.ref.root ?? null;
   const [eq, product] = (rolls[0] ?? '').split('|');
   const scope = useMemo(() => ({ eq, product, rolls: rolls.map((r) => r.split('|').slice(2).join('|')) }), [eq, product, rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const [steps, setSteps0] = useState<Step[]>(() => { try { return JSON.parse(String(opt.steps || '[]')) as Step[]; } catch { return []; } }); // (kept with the window)
   const setSteps = (f: (xs: Step[]) => Step[]) => setSteps0((xs) => { const v = f(xs); setOpt('steps', JSON.stringify(v)); return v; });
-  const [asked, setAsked] = useState<{ scope: typeof scope; steps: Step[] } | null>(null);
-  const q = useMemo<Question | null>(() => (root && asked ? { what: 'assume.run', root, target: resolved.key, cond: { scope: asked.scope, scenario: { steps: asked.steps } } } : null), [root, asked, resolved.key]);
+  // (a window put elsewhere — arranged · a tab — is made again: a result had (its key kept) is asked again, the server keeps it)
+  const [asked, setAsked] = useState<{ scope: typeof scope; steps: Step[] } | null>(() => (opt.assume && eq ? { scope, steps } : null));
+  const sameScope = !!asked && JSON.stringify(asked.scope) === JSON.stringify(scope); // (another model · rolls picked: the answer asked for others is not shown here — [계산] again)
+  const q = useMemo<Question | null>(() => (root && asked && sameScope ? { what: 'assume.run', root, target: resolved.key, cond: { scope: asked.scope, scenario: { steps: asked.steps } } } : null), [root, asked, sameScope, resolved.key]);
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Answer | null;
+  // (⑤: the result's key kept as the window's option — the roll matrix opened from here carries it)
+  useEffect(() => { if (d?.key && !String(opt.assume ?? '').startsWith(`${d.key}|`)) setOpt('assume', `${d.key}|changed`); }, [d?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const has = (k: Step['kind']) => steps.some((s) => s.kind === k);
   const put = (s: Step) => setSteps((xs) => [...xs.filter((x) => x.kind !== s.kind), s]);
   const drop = (k: Step['kind']) => setSteps((xs) => xs.filter((x) => x.kind !== k));
@@ -69,6 +73,7 @@ export function WhatifBody({ resolved, win, pick, opt, setOpt }: BodyProps) {
         <span className="muted">{steps.map(stepWord).join(' · ') || t('baro.wi.none')}</span>
         {d && <button type="button" className="core-btn t-body" data-testid="whatif-png" onClick={() => { if (box.current) void saveCardPng(box.current, `만약보기_${eq}_${product}`); }}>{t('baro.wi.png')}</button>}{/* (§4: the picture — the label is inside it) */}
         {d && root && <a className="core-btn t-body" data-testid="whatif-xlsx" href={`/api/assume/result.xlsx?dataset=${encodeURIComponent(root)}&key=${d.key}`} download>{t('baro.wi.xlsx')}</a>}
+        {d && open && <button type="button" className="core-btn t-body" data-testid="whatif-matrix" onClick={() => open('rollmatrix')}>{t('baro.wi.matrix')}</button>}{/* (⑤: the roll matrix in 지금 · 가정 · 바뀐 것만) */}
       </div>
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
       <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}><div>

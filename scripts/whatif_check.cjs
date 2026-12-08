@@ -25,6 +25,14 @@ const check = (name, ok, got) => { res.push(!!ok); console.log(`${ok ? 'ok  ' : 
     const head = (await p.getByTestId('whatif-head').innerText()).replace(/\s+/g, ' '), labels = await p.getByText('가정 — 실제 판정이 아님').count();
     check(`① [계산] → head "${head.slice(0, 80)}" · labels ${labels}`, /▲|바뀌는 bar 없음/.test(head) && labels >= 2, { head, labels });
     if (OUT) await shot(p, { path: `${OUT}/WI_check_d1920.png` });
+    // ⑤: [롤 매트릭스에서 보기 ▸] → the matrix opens with the result's key — 바뀐 것만 first · its line · 지금 / 가정 switch
+    await p.getByTestId('whatif-matrix').click(); await p.waitForTimeout(1500);
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="arrange.side"]'); await p.waitForTimeout(2500);
+    const mxa = p.getByTestId('mx-assume'); await mxa.waitFor({ timeout: 120000 }); await p.waitForTimeout(2500);
+    const v0 = await mxa.getAttribute('data-view'), line5 = (await mxa.innerText()).replace(/\s+/g, ' ');
+    if (OUT) await shot(p, { path: `${OUT}/WI_matrix_d1920.png` });
+    await p.getByTestId('mx-assume-as').click(); await p.waitForTimeout(800); const v1 = await mxa.getAttribute('data-view');
+    check(`⑤ 매트릭스: 처음 "${v0}" · 줄 "${line5.slice(0, 90)}" · [가정] → "${v1}"`, v0 === 'changed' && /바뀐 bar \d+/.test(line5) && v1 === 'as', { v0, line5, v1 });
     // 나: a cell pressed → those bars are the pick
     const cell = p.locator('[data-testid=whatif-cell]:not([data-n="0"])').first(), n = Number(await cell.getAttribute('data-n'));
     await cell.click(); await p.waitForTimeout(1500);
@@ -39,7 +47,7 @@ const check = (name, ok, got) => { res.push(!!ok); console.log(`${ok ? 'ok  ' : 
     const e3 = p.locator('[role=treeitem][aria-level="2"]').first(); if ((await e3.getAttribute('aria-expanded')) === 'false') { await e3.locator('.core-fold').click(); await p.waitForTimeout(500); }
     await model(OTHER).click(); await p.waitForTimeout(2500);
     const kept2 = await p.getByTestId('wi-m2').isChecked().catch(() => false), headNow = await p.getByTestId('whatif-head').count(), win = (await p.locator('.core-win-head').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
-    check(`가: another model (${OTHER}) → M2 kept (${kept2}) · head ${headNow} until [계산] · window "${win.slice(0, 40)}"`, kept2 && win.includes(OTHER), { kept2, headNow, win });
+    check(`가: another model (${OTHER}) → M2 kept (${kept2}) · head ${headNow} until [계산] · window "${win.slice(0, 40)}"`, kept2 && headNow === 0 && win.includes(OTHER), { kept2, headNow, win });
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   check('no page error', errors.length === 0, errors);
   await b.close();

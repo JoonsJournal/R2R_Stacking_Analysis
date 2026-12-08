@@ -5,6 +5,7 @@
 // pick — the window does not decide what a click does); modifiers · the region · the pointer are step 6.
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { periodOf, withPeriod } from './period';
+import { useAsync } from '../hooks';
 import type { RollMatrix } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay, onTopCount } from '../core/frame';
@@ -53,7 +54,7 @@ const NARROW_PX = 720; // (review S5-6: 1366 with two windows = 565 inside · 19
 type BandApi = { fit: () => void; clearRegion: () => void; enter: (dir: 1 | -1, x: number) => void };
 
 /** One model's matrix: the window's body (3-가), or a band of a mixed pick (3-나 — `band`). */
-function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip, look, report, band }: BodyProps & { band?: BandCtx }) {
+function OneMatrix({ resolved, opt, setOpt, win, pick, view, fence, setFence, menu, tip, look, report, band }: BodyProps & { band?: BandCtx }) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
@@ -95,7 +96,25 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
   const markLine = useMemo(() => { if (!ph || !rowMarks) return null; const v = Object.values(rowMarks), read = v.filter((s) => s !== 'pending').length;
     return read < v.length ? t('baro.matrix.ph.reading', { ph: t(`baro.eqmap.ph.${ph}`), a: read, b: v.length })
       : t('baro.matrix.ph.line', { ph: t(`baro.eqmap.ph.${ph}`), k: v.filter((s) => s === 'hit').length, n: v.filter((s) => s === 'hit' || s === 'none').length }); }, [ph, rowMarks]);
-  const m = (r.cell?.data ?? null) as RollMatrix | null;
+  const m0 = (r.cell?.data ?? null) as RollMatrix | null;
+  // (만약 보기 ⑤ — 걸음 0 §3 ⑤: opened from 만약 보기 with its result's key — the grade cells coloured now · assumed · only the
+  //  changed (the rest faint), no new drawing; the label said on the line above)
+  const [asKey, asView] = String(opt.assume ?? '').split('|');
+  const [asBars] = useAsync(() => (asKey && model ? fetch(`/api/assume/bars?dataset=${encodeURIComponent(model.root)}&key=${encodeURIComponent(asKey)}`).then((x) => (x.ok ? x.json() : { bars: null })).catch(() => ({ bars: null })) as Promise<{ bars: Record<string, [string | null, string | null]> | null; label?: string }> : Promise.resolve(null)), [asKey, model?.root]);
+  const as = useMemo(() => {
+    if (!m0 || !asBars?.bars || m0.kind !== 'grade' || !m0.cells.final_grade) return null;
+    const b = asBars.bars, rank = (g: string | null) => (g ? 'ABCDE'.indexOf(g) : -1);
+    let up = 0, down = 0;
+    const fg = m0.cells.uid.map((u, i) => {
+      const x = b[u], now = m0.cells.final_grade![i];
+      if (!x) return asView === 'changed' ? null : now;
+      const changed = x[0] !== x[1];
+      if (changed && rank(x[1]) < rank(x[0])) up++; else if (changed) down++;
+      return asView === 'now' ? now : asView === 'as' ? (x[1] as typeof now) : changed ? (x[1] as typeof now) : null;
+    });
+    return { m: { ...m0, cells: { ...m0.cells, final_grade: fg } } as RollMatrix, up, down, label: asBars.label ?? '' };
+  }, [m0, asBars, asView]);
+  const m = as?.m ?? m0;
   // (rc6 걸음 4 · 걸음 0 §4-3: ★ ◆ ◇ on the row heads — the same marks as the explorer's (rollMark · the kept rep answer))
   const repMarks = REP.on && model && m ? Object.fromEntries(m.rows.map((r) => [r.roll_id, rollMark({ root: model.root, kind: 'roll', id: `${model.id}|${r.roll_id}` })]).filter((x): x is [string, { sym: string; tip: string }] => !!x[1])) : undefined;
   const own = useMemo(() => (m ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range]);
@@ -175,6 +194,12 @@ function OneMatrix({ resolved, opt, win, pick, view, fence, setFence, menu, tip,
           {/* (rc8's period bar — the bars per hour, dragged to choose: the group's period · a plain press does not clear it) */}
           {!band && <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
             onChange={(f, t) => setFence(withPeriod(fence, f || t ? { from: f, to: t } : null))} />}
+          {asKey && <div className="row small" data-testid="mx-assume" data-view={asView} style={{ gap: 6, alignItems: 'center', margin: '2px 0 4px' }}>
+            {(['now', 'as', 'changed'] as const).map((v) => <button key={v} type="button" className={`core-btn t-body${asView === v ? ' on' : ''}`} aria-pressed={asView === v} data-testid={`mx-assume-${v}`} onClick={() => setOpt('assume', `${asKey}|${v}`)}>{t(`baro.mx.as.${v}`)}</button>)}
+            {as ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.mx.as.line', { label: as.label, n: as.up + as.down, up: as.up, down: as.down })}</span>
+              : asBars && !asBars.bars ? <span className="muted">{t('baro.mx.as.gone')}</span> : null}
+            <button type="button" className="core-btn t-body" data-testid="mx-assume-drop" onClick={() => setOpt('assume', '')}>{t('baro.mx.as.drop')}</button>
+          </div>}
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} rowMarks={rowMarks} repMarks={repMarks} maxH={band ? band.maxH : h} selUid={selUid}
             axisMax={band?.axisMax} rowPx={band?.rowPx} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}

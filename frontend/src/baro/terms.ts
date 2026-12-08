@@ -1297,6 +1297,7 @@ registerTerms({
   'baro.wi.why.no_margin': '마진 없음', 'baro.wi.why.grade_e': 'E 등급', 'baro.wi.why.no_datum': 'Datum 없음', 'baro.wi.why.db_differs': 'DB 등급과 다름', 'baro.wi.why.now_differs': '지금 등급과 다름',
   'baro.wi.why.no_design': '설계 자리 없음', 'baro.wi.why.no_sigma': 'σ 못 셈', 'baro.wi.why.under_40': '40 층 아래', 'baro.wi.why.no_params': '분해 없음',
   'baro.wi.leB': 'B 이하', 'baro.wi.leC': 'C 이하', 'baro.wi.floor': '바닥 — 목표 {want} µm 은 닿지 않음', 'baro.wi.curveAxis': '가로 = 목표 σ µm(왼쪽이 지금 · 오른쪽 끝이 바닥 σc)', 'baro.wi.flat': '흔들림을 바닥까지 줄여도 B 이하 {a} → {b}',
+  'baro.wi.matrix': '롤 매트릭스에서 보기 ▸', 'baro.opt.assume': '가정의 결과(만약 보기)', 'baro.mx.as.now': '지금', 'baro.mx.as.as': '가정', 'baro.mx.as.changed': '바뀐 것만', 'baro.mx.as.line': '{label} · 바뀐 bar {n}(▲ {up} · ▼ {down})', 'baro.mx.as.drop': '가정 끄기', 'baro.mx.as.gone': '가정의 결과가 없음(다시 계산하세요)',
   'baro.wi.png': '그림으로', 'baro.wi.xlsx': 'Excel 로',
   'baro.wi.legend': '흐름 줄의 굵기 = bar 수 · 파랑 = 오름 · 주황 = 내림 · 옅은 회색 = 그대로', 'baro.wi.flowAria': '등급 흐름 — 지금에서 가정으로', // (만약 보기 걸음 3)
   'baro.card.turn.flow': '움직임 {m} · 흐름 {f}(바름 {ok})', 'baro.card.turn.flowNone': '흐름으로는 읽을 수 없음',

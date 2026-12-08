@@ -25,4 +25,5 @@ export const MATRIX_OPTIONS: OptionDef[] = [
   // 3-나 걸음 3: a mixed pick's bands — equipment › model (first) · model › equipment (the window's; S5_차례3나 §1)
   { key: 'group', term: T('group'), scope: 'window', type: 'pick', values: v('group', ['eq', 'model']), initial: 'eq', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'onlySel', term: T('onlySel'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } }, // (in menus: three options only — 지수 · 겹치기 · 열 기준, NOTE_1125 8.5)
+  { key: 'assume', term: 'baro.opt.assume', scope: 'window', initial: '', calc: false, onTarget: 'keep', place: {} }, // (만약 보기 ⑤: '{key}|{now·as·changed}' — set only by 만약 보기)
 ];

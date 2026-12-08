@@ -185,3 +185,24 @@ def test_p1_takes_the_meander_to_the_target():
     fm = sway.roll_wave(flat, 4)
     assert fm is None or fm["now"] < 0.5  # (no meander: no model, or a wave too small to take off — the bars' own starts can fake a bar-long period)
     assert np.allclose(T.p1_apply({"sway": {"model": None, "uid": "b0"}}, lay[0]["v"], 0.0), lay[0]["v"])
+
+
+def test_the_bars_and_the_file_for_a_key(monkeypatch, tmp_path):
+    # (만약 보기 ⑤ · §4: the roll matrix's grades now · assumed by uid; the Excel's four sheets each headed by the label)
+    from app import assume, main
+    from app.eqview import job as l1job
+    rows = [{"uid": "u1", "roll": "R1", "eq": "EQ1", "product": "M1", "grade0": "B", "grade1": "A", "margin0": 85.0, "margin1": 91.0, "drop0": 30, "drop1": None, "changed": True},
+            {"uid": "u2", "roll": "R1", "eq": "EQ1", "product": "M1", "grade0": "C", "grade1": "C", "margin0": 75.0, "margin1": 75.0, "drop0": 10, "drop1": 10, "changed": False}]
+    ast.write(tmp_path, "k9", "s9", {"steps": [{"kind": "M2", "cam": 0, "axis": 0, "target": 1.0}]}, rows, sc.summary(rows, {}))
+    monkeypatch.setattr(main, "_assume_on", lambda: None)
+    monkeypatch.setattr(l1job, "ds_path", lambda: tmp_path)
+    monkeypatch.setattr(l1job, "stamp", lambda: "s9")
+    got = main.assume_bars("k9")
+    assert got["bars"] == {"u1": ["B", "A"], "u2": ["C", "C"]} and got["label"] == assume.LABEL
+    with pytest.raises(main.HTTPException):
+        main.assume_bars("nokey")
+    import io
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(main.assume_result_xlsx("k9").body))
+    sheets = [n for n in z.namelist() if n.startswith("xl/worksheets/sheet")]
+    assert len(sheets) == 4 and all(assume.LABEL in z.read(n).decode() for n in sheets)

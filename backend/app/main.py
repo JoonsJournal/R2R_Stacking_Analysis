@@ -1564,6 +1564,23 @@ def assume_result(key: str, level: str = "sum"):
     return out
 
 
+@data.get("/assume/bars")
+def assume_bars(key: str):
+    """만약 보기 ⑤ (걸음 0 §3 ⑤): each judged bar's grade now and assumed — the roll matrix's [지금 | 가정 | 바뀐 것만] colours its
+    own cells with them (no new drawing). {bars: {uid: [now, assumed]}, label}."""
+    _assume_on()
+    from . import assume
+    from .assume import store as ast
+    from .eqview import job as l1job
+    p, st = l1job.ds_path(), l1job.stamp()
+    got = ast.read(p, key, st) if p is not None else None
+    if got is None:
+        raise HTTPException(404, "no result for this key")
+    _, df = got
+    bars = {str(u): [None if g0 != g0 else g0, None if g1 != g1 else g1] for u, g0, g1 in zip(df["uid"], df["grade0"], df["grade1"])}
+    return {"bars": bars, "label": assume.LABEL}
+
+
 @data.get("/assume/result.xlsx")
 def assume_result_xlsx(key: str):
     """만약 보기 §4: the result as a file — sheets 합 · 등급 흐름 · 롤마다 · bar 표, every sheet headed by the label

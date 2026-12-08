@@ -154,7 +154,8 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     id: 'whatif', term: 'baro.kind.whatif', one: 'baro.kind.whatif.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll'], same: ['product'], mixed: 'refuse', order: 'tree' },
-    options: [{ key: 'steps', term: 'baro.opt.whatif.steps', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} }], // (the assumptions kept with the window — a reload keeps them)
+    options: [{ key: 'steps', term: 'baro.opt.whatif.steps', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} },
+      { key: 'assume', term: 'baro.opt.assume', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} }], // (⑤: the result's key — carried to the roll matrix opened from here) // (the assumptions kept with the window — a reload keeps them)
     Body: WhatifBody, min: { w: 560, h: 360 },
   },
   ...(['rollsum'] as const).map((id): WindowKind => ({
@@ -188,7 +189,7 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview', big: true }], unit: 'baro-unit-roll',
     // (7단계 차례 0 걸음 1 — the level table's E1 · E+: an equipment picked → its models as bands; down from an equipment only)
     follows: 'product', takes: { unit: 'product', way: 'one', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1000, over: 'refuse', mixed: 'refuse', order: 'tree' },
-    options: MATRIX_OPTIONS, Body: MatrixBody, detail: { result: MatrixLegendPart }, min: { w: 480, h: 280 }, done: true, // (rc5 #6: the legends in '결과') // (걸음 15 켬 — opened here in a build given out)
+    options: MATRIX_OPTIONS, carry: ['assume'], Body: MatrixBody, detail: { result: MatrixLegendPart }, min: { w: 480, h: 280 }, done: true, // (rc5 #6: the legends in '결과') // (걸음 15 켬 — opened here in a build given out) // (만약 보기 ⑤: opened from 만약 보기 — its result's key goes on: carry)
     commands: MATRIX_COMMANDS, optionsAt: ['cell', 'empty'], map: GRID_MAP, // (걸음 10 — the grid's map: UI_02 2.2b) // (걸음 9 — its quick menu's places · its options at a cell · empty space — NOTE_1125 8.5) // (걸음 4 — rc8's MatrixPanel, given its model · marks · options)
   },
   // 5단계 차례 4 (S5_차례4_걸음0_풀링_마진.md · review S5-8 §2): 풀링 추세 · 마진·Grade — off, their places kept and why said
