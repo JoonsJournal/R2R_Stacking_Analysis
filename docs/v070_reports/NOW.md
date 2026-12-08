@@ -1,3 +1,9 @@
+**12/08 18:29 — S7-148 읽음(마감 12/9 18:00 · 물음 셋 답) · ptr_check ④ · 히트맵 구간 몸짓 · after4 게이트 도는 중**
+- **§2-1 📌**: `ptr_check` ④ = '고정한 창은 대상 그대로' — 창 머리 메뉴 `win.pin` 으로 FP 고정 → 다른 설비를 고름 → FP 머리 CM03 그대로 · 히트맵 CM22 로 — 5 / 5(wip/ptr4 `aaa36a20` · 다음 게이트). CHECK_rc6 14 에 '📌 은 대상만 붙잡음 — 마우스 위치는 따름(rc8 과 같음)'.
+- **§2-3 히트맵 구간 몸짓 — 화면에서 못 봄 · 조건을 적음**: `lib/useRollAxis.ts` `useAxisNav` → `lib/useChartNav.ts` — 왼쪽 끌기 = 창의 도구(`axisTool` — '선택' 이면 구간 · '이동' 이면 끌어 옮김), Shift + 끌기 = 옮김, **Shift + 클릭 = 구간**(헤더 주석), 4 px 아래 = 클릭. 히트맵 창 도구 줄에 `opt.rollheat.tool.select` 가 있어 누른 뒤 끌기 · 클릭 다음 Shift + 클릭 둘 다 해 봄 → 둘 다 '지금: Bar 23'(클릭)만 · 창 머리 · 상태 줄 · FP 에 구간 표지 없음. 짐작 둘: ① 도구 줄의 `tool` 옵션이 `useAxisNav` 가 읽는 `axisTool`(창의 store)로 안 이어짐 ② 끌기가 HeatPanel 의 칸 누름(navRef 가 아닌 캔버스)에 먼저 잡힘. 내일 R3 앞에 30 분 안으로 가름.
+- **§2-2 R3** = 롤 경향 값 그대로 · 같은 설비 × 모델의 다른 롤(이 롤 뺌) `rolltrend/*.json` 에서 · 가운데 + 25 ~ 75 % · 셋 아래면 띠 없음 · 같은 판만 — 내일 첫 일(G7 뒤). R7 = 기록 있는 롤만.
+- **§3**: after4 가 또 지면 rc6 `6f3de199` 와 after4 에서 matrix_window 하나만 다섯 번씩(혼자 · retries 0)으로 가름.
+
 **12/08 18:23 — after3 게이트 e2e 에서 멈춤(matrix_window 두 번 다) → 표지 고쳐 after4 게이트 다시(`2f6d65a2` · 19:15 쯤)**
 - 로그 그대로: `Tests  843 passed | 7 skipped (850)` · `1235 passed, 9 skipped, 2 xfailed` · `1 failed` · `883 passed (35.4m)` · `STOP 18:21 (e2e)`. 진 것 = `v070_matrix_window:15`(새로 고침 뒤 `mx-main` 60 초) — retry 도 짐(전에는 retry 가 지남). **혼자 두 번 돌리면 둘 다 지남(17.3 s)**.
 - 표지 파일이 비어 있었음: 조건이 `answer ?? drawn` 이라 답은 빨리 오고 그림이 안 나온 경우가 안 적힘 → **그림 쪽 문제일 수 있음**(서버가 느린 것이 아니라). 이제 그림의 때로 씀.
