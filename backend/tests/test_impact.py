@@ -40,6 +40,8 @@ def test_a_planted_effect_found_none_planted_none_few_rolls_cannot():
     r = cp.effect(_rolls(8, -3.0), "k1")
     assert abs(r["effect"] + 3) < 0.5 and r["lo"] < r["hi"] < 0 and r["n_rolls"] == 8 and len(r["pairs"]) == 8
     assert r["dose"]["rho"] < 0 and r["dose"]["per_um"] < 0
+    b = r["bins"]  # ('클수록 큰가': five equal bins · the top third planted lower → the last bins lower)
+    assert len(b) == 5 and sum(x["sum"]["n"] for x in b) == 240 and b[-1]["sum"]["q50"] < b[0]["sum"]["q50"] - 2 and b[0]["lo"] <= b[0]["hi"] <= b[1]["lo"]
     z = cp.effect(_rolls(8, 0.0, seed=1), "k2")
     c = cp.cells([{**r, "ph": "settle", "y": "margin"}, {**z, "ph": "radius", "y": "margin"}], {"margin": 2.0})
     assert [x["state"] for x in c] == ["big", "none"]
@@ -51,3 +53,18 @@ def test_a_planted_effect_found_none_planted_none_few_rolls_cannot():
 def test_settling_splits_at_its_settled_bar_and_a_short_side_leaves_the_roll_out():
     assert cp.split([5, 4, 3, 2, 1, 0, 0, 0], [1] * 8, settled_at=4) == ([3, 4, 5, 6, 7], [0, 1, 2])
     assert cp.split([5, 4, 1, 0], [1] * 4, settled_at=2) is None
+
+
+def test_a_share_is_compared_by_its_share():
+    """B 이하 (0 / 100 per bar): each side's share — 2 of 9 against 5 of 9 is +33.3 %p (a median would say 0 or 100)."""
+    rolls = []
+    for i in range(6):
+        e = list(range(27))
+        y = [0.0] * 27
+        for j in (0, 1):
+            y[j] = 100.0  # (little: 2 of the bottom 9)
+        for j in (18, 19, 20, 21, 22):
+            y[j] = 100.0  # (much: 5 of the top 9)
+        rolls.append({"roll": f"R{i}", "e": e, "y": y})
+    r = cp.effect(rolls, "share", share=True)
+    assert round(r["effect"], 1) == 33.3 and r["pairs"][0]["few"] == round(200 / 9, 4)

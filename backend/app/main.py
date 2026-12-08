@@ -1746,7 +1746,7 @@ def eqview_impact(eq: str, product: str, rolls: str):
             if ph == "radius" and y in ("Sx", "Sy"):  # (the exposure is made of them — not a result of it)
                 continue
             rr = [{"roll": p["roll"], "e": p["E"][ph][0], "y": p["Y"][y], "settled_at": p["E"][ph][1]} for p in per if ph in p["E"] and p["E"][ph][0] is not None]
-            r = cp.effect(rr, f"{stamp}|{ph}|{y}")
+            r = cp.effect(rr, f"{stamp}|{ph}|{y}", share=y == "bad")  # (B 이하: each side's share)
             pairs.setdefault(ph, {})[y] = r.pop("pairs")
             rows.append({"ph": ph, "y": y, **r})
     return {"state": "ready", "level": "EP", "n_rolls": len(per), "n_bars": sum(len(p["Y"]["margin"]) for p in per), "order": order_ph, "ys": ys, "marks": marks,

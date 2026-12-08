@@ -8,13 +8,15 @@ import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { Analysis } from './server';
+import { BoxRows, READ_WORDS, type BoxSum } from '../lib/box';
 
 export const EQVIEW_IMPACT: Analysis = {
   url: (q) => `/eqview/impact?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), product: String(q.cond?.product ?? ''), rolls: ((q.cond?.rolls as string[]) ?? []).join(',') })}`,
 };
 
 type Dose = { rho: number; lo: number | null; hi: number | null; per_um: number } | null;
-type Cell = { ph: string; y: string; effect: number | null; lo: number | null; hi: number | null; q: number | null; state: 'big' | 'small' | 'yes' | 'none' | 'cannot'; n_rolls: number; dose: Dose };
+type Bin = { lo: number; hi: number; sum: BoxSum };
+type Cell = { ph: string; y: string; effect: number | null; lo: number | null; hi: number | null; q: number | null; state: 'big' | 'small' | 'yes' | 'none' | 'cannot'; n_rolls: number; dose: Dose; bins?: Bin[] | null };
 type Pair = { roll: string; few: number; many: number; n_few: number; n_many: number };
 type Answer = { state: 'ready'; n_rolls: number; n_bars: number; order: string[]; ys: string[]; marks: Record<string, number | null>; cells: Cell[];
   pairs: Record<string, Record<string, Pair[]>>; missing: { roll: string; why: string }[] } | { state: 'missing'; act: 'cause'; why: string; n_rolls: number };
@@ -72,7 +74,10 @@ export function ImpactBody({ resolved, win, view, report, open }: BodyProps) {
           </tr>))}</tbody>
       </table>
       <div className="small muted">{t('baro.impact.legend')}</div>
-      {pk && <Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} />}
+      {pk && <div className="row" style={{ gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} />
+        <Dose c={cellOf(pk.ph, pk.y)!} />
+      </div>}
     </div>);
 }
 
@@ -94,5 +99,17 @@ function Pairs({ pairs, label }: { pairs: Pair[]; label: string }) {
         {pairs.map((p) => <line key={p.roll} data-testid="impact-pair" x1={60} x2={W - 60} y1={Y(p.few)} y2={Y(p.many)} stroke="currentColor" strokeOpacity={0.35}><title>{`${p.roll.split('@')[0]} · ${p.few} → ${p.many} (bar ${p.n_few} · ${p.n_many})`}</title></line>)}
         <line data-testid="impact-pair-mid" x1={60} x2={W - 60} y1={Y(mf)} y2={Y(mm)} stroke="currentColor" strokeWidth={3} />
       </svg>
+    </div>);
+}
+
+/** ③ 옆 '클수록 큰가' — the exposure in five equal bins (µm) · each bin's result (each roll's middle taken off) as a box · ρ. */
+function Dose({ c }: { c: Cell }) {
+  if (!c.bins?.length) return <div className="small muted" data-testid="impact-dose" data-n={0}>{t('baro.impact.noDose')}</div>;
+  const f = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2));
+  return (
+    <div data-testid="impact-dose" data-n={c.bins.length} style={{ marginTop: 8 }}>
+      <div className="small"><b>{t('baro.impact.dose')}</b>{c.dose ? ` — ρ ${c.dose.rho} (${c.dose.lo ?? '—'} ~ ${c.dose.hi ?? '—'}) · ${t('baro.impact.perUm', { v: c.dose.per_um })}` : ''}</div>
+      <BoxRows rows={c.bins.map((b, i) => ({ key: String(i), label: `${f(b.lo)} ~ ${f(b.hi)}`, sum: b.sum }))} width={380} rowH={22} labelW={96} testid="impact-dose-box" />
+      <div className="small muted">{t('baro.impact.doseWords')} · {READ_WORDS}</div>
     </div>);
 }
