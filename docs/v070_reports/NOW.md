@@ -1,3 +1,7 @@
+**12/08 11:26 — 울타리 게이트 초록 → rc6 = `24f72c2d` · 상세 표 + 가정 옵션 게이트 도는 중(wip/whatifopt `48eacb66`)**
+- 울타리 게이트 줄(로그 그대로): `Tests  836 passed | 7 skipped (843)` · `1225 passed, 9 skipped, 2 xfailed` · `883 passed (34.3m)` + flaky 1 = `v070_matrix_window:12`(오늘 다섯째 게이트에서 넷째). core 누계에 +24 −1.
+- 가정 옵션: 만약 보기의 가정을 창 옵션 `steps`(자리 없는 옵션 — 원인 분석 창과 같은 꼴 · `optionRules` 시험에 이름)로 — 새로 고침 뒤 남음.
+
 **12/08 10:36 — 만약 보기 게이트 초록 → rc6 = `a0d94d40` · 울타리 혼자 게이트 도는 중(wip/fence2 `24f72c2d`)**
 - 만약 보기 게이트 줄(로그 그대로): `Tests  835 passed | 7 skipped (842)` · `1225 passed, 9 skipped, 2 xfailed` · `884 passed (33.2m)` — 흔들림 0.
 - 7-나 상세 표 짬: 요인 폭포 창 상세 '결과' 에 요인 × 레벨 표(마진 카드 아래) — wip/r2table2 `46534c18`(울타리 위 · code +33 −1 · core 0) · 사진은 게이트 뒤.
