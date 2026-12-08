@@ -141,8 +141,11 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       }
       if (verdict) { // (U-175: the chip — sign + words, cut to the column)
         const x0 = W + bw + 6, room = vw - 10;
-        g.textAlign = 'left'; g.font = `${Math.min(11, Math.max(8, ky - 2))}px system-ui`;
+        // (검토 S7-145 §2: rows lower than the words — the words overlapped the next rows: the sign alone, the rest in the tooltip)
+        const fs = Math.min(11, ky - 2), words = fs >= 8;
+        g.textAlign = 'left'; g.font = `${Math.max(6, fs)}px system-ui`;
         rows.forEach((r, i) => { const v = verdict.of(r); if (!v) return;
+          if (!words) { if (ky >= 4) { g.fillStyle = text; g.fillText(v.icon, x0, i * ky + ky / 2); } return; }
           let s = `${v.icon} ${v.text}`;
           while (s.length > 2 && g.measureText(s).width > room) s = `${s.slice(0, -2)}…`;
           g.fillStyle = text; g.fillText(s, x0, i * ky + ky / 2); });

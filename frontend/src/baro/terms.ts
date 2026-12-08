@@ -704,6 +704,7 @@ registerTerms({
   'baro.ed.eq': '설비', 'baro.ed.models': '제품 모델', 'baro.ed.rollsN': '롤 {n}', 'baro.ed.rolls': '롤', 'baro.ed.bars': 'bar', 'baro.ed.barsNg': '{n} (NG {ng} 따로)',
   'baro.ed.period': '기간', 'baro.ed.grades': '롤의 최종 등급', 'baro.ed.records': '최근 기록', 'baro.ed.noRecords': '기록 없음', 'baro.ed.reading': '읽는 중',
   'baro.ed.col.mark': '표식', 'baro.ed.rep.title': '★ 대표 · ◆ ◇ 가장 다른 롤', 'baro.ed.rep.press': '누르면 이 롤이 지금 묶음', 'baro.ed.col.eq': '설비', 'baro.ed.col.models': '모델', 'baro.ed.col.rolls': '롤', 'baro.ed.col.bars': 'bar', 'baro.ed.col.period': '기간', 'baro.ed.more': '외 {n}개',
+  'baro.eqcontrol.flat': '모든 롤 {what} {v} {unit} — 관리도로 볼 변동 없음', 'baro.eqcontrol.flatGo': '최종 마진으로 보기',
   'baro.eqcontrol.line': '{what} {unit} · 가운데 {c} ± {s3} (앞 롤 {base}개로) · 한계 밖 {out}', 'baro.eqcontrol.change': '바뀐 점 {at} ({a} → {b})', 'baro.eqcontrol.nochange': '바뀐 점 없음',
   'baro.eqcontrol.base': '가운데선 · 한계는 여기까지의 롤 {n}개로', 'baro.eqcontrol.outside': '한계 밖',
   'baro.opt.eqcontrol.ban': '기록 앞뒤', 'baro.opt.eqcontrol.ban.4': '앞뒤 4 롤', 'baro.opt.eqcontrol.ban.8': '앞뒤 8 롤', 'baro.opt.eqcontrol.ban.all': '기록 사이 전부',
@@ -1281,7 +1282,7 @@ registerTerms({
   'baro.card.shake.title': '{eq} · {cam} 흔들림 큼', 'baro.card.shake.this': '{cam}(이 카메라)', 'baro.card.shake.others': '같은 설비의 다른 셋',
   'baro.card.shake.all': '전체 카메라의 가운데', 'baro.card.shake.target': '목표(같은 설비의 다른 셋)까지 {v} µm 낮춰야 함', 'baro.card.shake.rank': '전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)', 'baro.card.shake.rankUsual': '평소(롤들의 가운데)는 전체 카메라 {n} 대 가운데 위에서 {k} 번째({ax} 방향)',
   'baro.card.turn.title': '{eq} · {cam} · {turn}° 돌아가 설치', 'baro.card.turn.glyph': '옅은 것 = 바른 설치 · 짙은 것 = 지금', 'baro.card.turn.when': '{since} 의 롤부터 · 롤 {n} 개', 'baro.card.turn.until': ' · {until} 의 롤부터 바름',
-  'baro.fl.head': '요인의 레벨(표지 · 문턱 {th} %p · 보통 = {sc})', 'baro.fl.scope.eqm': '같은 설비 × 모델', 'baro.fl.scope.eq': '같은 설비(모델의 bar 20 개 아래)', 'baro.fl.factor': '요인', 'baro.fl.bar': '이 bar %p', 'baro.fl.roll': '이 롤 %p (bar)', 'baro.fl.eqm': '보통 %p [25 ~ 75 %] (bar)', 'baro.fl.level': '레벨', 'baro.fl.rollNot': '롤 bar 6 개 아래', 'baro.fl.note': '설비 공통 = 보통이 문턱 넘음 · 이 롤만 = 롤의 가운데가 넘음 · 이 bar 만 = 이 bar 만 넘음 — 판정이 아니라 표지',
+  'baro.fl.head': '요인의 레벨(표지 · 문턱 {th} %p · 보통 = {sc})', 'baro.fl.scope.eqm': '같은 설비 × 모델', 'baro.fl.scope.eq': '같은 설비(모델의 bar 20 개 아래)', 'baro.fl.factor': '요인', 'baro.fl.bar': '이 bar', 'baro.fl.roll': '이 롤', 'baro.fl.eqm': '보통 [25 ~ 75 %]', 'baro.fl.counts': '%p · 이 롤 bar {r} · 보통 bar {e}', 'baro.fl.countsEq': '%p · 보통 bar {e}', 'baro.fl.chip.eq': '공통', 'baro.fl.chip.roll': '롤', 'baro.fl.chip.bar': 'bar', 'baro.fl.level': '레벨', 'baro.fl.rollNot': '롤 bar 6 개 아래', 'baro.fl.note': '설비 공통 = 보통이 문턱 넘음 · 이 롤만 = 롤의 가운데가 넘음 · 이 bar 만 = 이 bar 만 넘음 — 판정이 아니라 표지',
   'baro.bc.levels': '요인의 레벨:', 'baro.bc.level.eq': '설비 공통', 'baro.bc.level.roll': '이 롤만', 'baro.bc.level.bar': '이 bar 만', 'baro.bc.levelTip': '이 bar {bar} %p · 이 롤 {roll} %p · 설비 × 모델 {eqm} %p(bar {n}) — 표지일 뿐 판정 아님', // (7-나 걸음 3 · R2)
   'baro.opt.whatif.steps': '가정', 
   'baro.kind.whatif': '만약 보기', 'baro.kind.whatif.one': '가정을 입혀 다시 판정하면 등급이 어떻게 바뀌나 — 가정일 뿐 실제 판정이 아님',
