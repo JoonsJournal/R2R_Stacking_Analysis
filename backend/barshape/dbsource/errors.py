@@ -35,7 +35,8 @@ DRIVER_MODULES = ("pymssql", "_mssql", "pytds")  # (F9 ②: only their exception
 FRAMES_MAX = 12
 PERMISSION_CODES = {18456, 229, 230, 262, 297, 300, 916, 4060}
 TIMEOUT_CODES = {20003}  # FreeTDS: Adaptive Server connection timed out (query timeout)
-CONNECTION_CODES = {20002, 20004, 20006, 20009, 20017, 20047, 10054, 10060, 10061, 233, 64}
+CONNECTION_CODES = {20002, 20004, 20006, 20009, 20017, 20047, 10054, 10060, 10061, 233, 64, 596}  # (596: the server killed the session — 검토 S7-143a)
+KILLED_TODO = "다시 시도하세요. 되풀이되면 기간 · 설비를 나눠 받고, 긴 조회를 끊는 규칙이나 서버 점검이 있는지 DBA 에게 확인하세요."
 
 
 @dataclass
@@ -58,7 +59,7 @@ class DbError(Exception):
         return KINDS[self.kind][0]
 
     def body(self, request_id: str | None) -> dict:
-        label, todo = KINDS[self.kind][1], KINDS[self.kind][2]
+        label, todo = KINDS[self.kind][1], (KILLED_TODO if self.code == 596 else KINDS[self.kind][2])
         return {"detail": f"{label} · {self.stage} · 경과 {self.elapsed_s:.1f} s — {self.message}. {todo}",
                 "category": label, "kind": self.kind, "stage": self.stage, "elapsed_s": round(self.elapsed_s, 2),
                 "code": self.code, "field": self.field, "request_id": request_id}
@@ -149,7 +150,7 @@ def classify(e: BaseException, stage: str, t0: float, reachable: bool | None = N
     elif kind == "internal":  # F9 ②: the type and the place on the screen — the field can send it as it is
         msg = _SAFE[kind] + f" — {type(e).__name__}" + (f" · {where}" if where else "")
     else:
-        msg = _SAFE[kind] + (f" (오류 번호 {code})" if code else "")
+        msg = "DB 서버가 이 조회를 끊었음(596)" if code == 596 else _SAFE[kind] + (f" (오류 번호 {code})" if code else "")
     return DbError(kind, stage, time.perf_counter() - t0, msg, code, type(e).__name__, where,
                    frames=_frames(e) if kind in ("internal", "memory") else ())
 

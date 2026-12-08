@@ -56,8 +56,16 @@ test('2판: the roll matrix — model · the index for the group · a cell · a 
   await expect(mx.getByTestId('period-count')).toContainText('롤 3/3');
 
   // reloaded: the windows and the index come back
-  await page.reload();
-  await expect(page.getByTestId('matrix-body').getByTestId('mx-main')).toBeVisible({ timeout: 60_000 }); // (asked again cold — longer than settled's 10 s when the two projects share the server)
+  // (검토 S7-143 §4: four time marks — reload done · data sets in · the matrix asked · its answer; over 20 s they go to the log)
+  const t0 = Date.now(), mark: Record<string, number> = {};
+  const onReq = (r: { url(): string }) => { if (/\/equipments\/[^/]+\/matrix/.test(r.url()) && mark.asked == null) mark.asked = Date.now() - t0; };
+  const onRes = (r: { url(): string }) => { const u = r.url(); if (/\/api\/datasets(\?|$)/.test(u) && mark.datasets == null) mark.datasets = Date.now() - t0; if (/\/equipments\/[^/]+\/matrix/.test(u) && mark.answer == null) mark.answer = Date.now() - t0; };
+  page.on('request', onReq); page.on('response', onRes);
+  await page.reload(); mark.reload = Date.now() - t0;
+  await expect(page.getByTestId('matrix-body').getByTestId('mx-main')).toBeVisible({ timeout: 60_000 }).finally(() => {
+    mark.drawn = Date.now() - t0; page.off('request', onReq); page.off('response', onRes);
+    if ((mark.answer ?? mark.drawn) > 20_000) console.log(`MATRIX_SLOW ${JSON.stringify(mark)}`);
+  }); // (asked again cold — longer than settled's 10 s when the two projects share the server)
   await expect(page.getByText(/불러오는 중/)).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('.core-win', { has: page.getByTestId('matrix-body') }).locator('.core-win-tools')).toContainText('Tilt', { timeout: 30_000 });
   expect(await page.locator('.core-win:has(.baro-cards-body)').count()).toBe(1);

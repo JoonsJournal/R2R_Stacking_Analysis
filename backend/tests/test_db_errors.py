@@ -193,3 +193,15 @@ def test_the_internal_errors_command_is_the_install_guides():
     guide = (Path(__file__).resolve().parents[2] / "packaging" / "INSTALL_AND_RUN.txt").read_text(encoding="utf-8")
     cmd = re.search(r"\.venv\\Scripts\\python -m [\w.]+ -n 5", guide).group(0)
     assert cmd in errors.KINDS["internal"][2] and "barshape.diag" not in errors.KINDS["internal"][2]
+
+
+def test_596_the_server_killed_the_session_is_a_connection_with_its_own_words():
+    """검토 S7-143a (현장 12/8): 596 'session is in the kill state' — the server cut the query (a DBA · a watchdog · a restart),
+    not our stop: 연결 끊김 with its own words and what to do (not 'dbcheck · 방화벽')."""
+    import time
+    import pymssql
+    from barshape.dbsource import errors as E
+    e = pymssql.OperationalError(596, b"Cannot continue the execution because the session is in the kill state.")
+    assert E.kind_of(e) == "connection"
+    d = E.classify(e, "preview", time.perf_counter()).body(None)
+    assert "596" in d["detail"] and "끊었음" in d["detail"] and "DBA" in d["detail"] and "방화벽" not in d["detail"]
