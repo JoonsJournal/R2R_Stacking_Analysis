@@ -142,6 +142,12 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
       const hint = (await w.locator('[data-testid=eqgrid-hint]').textContent()) ?? '';
       check(`⑦ on Windows the hint says Ctrl ("${hint}")`, /^Ctrl \+/.test(hint) && !hint.includes('⌘'), hint);
       await w.context().close(); }
+    // ⑥- rc8's size words (검토 S7-150 ④ · RC8_부품_대조 설비 ③ — rc8 CompareGrid's '칸 … px'): 설비 × 모델 비교 says its cell
+    { await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('.core-ribbon [data-cmd="open.eqcompare"]').first().click();
+      const cw = p.locator('.core-win:has([data-testid=eqgrid-body][data-colour])').last(), cg = cw.locator('[data-testid=eqgrid][data-ready="1"]');
+      await cg.waitFor({ timeout: 30000 }).catch(() => {}); await p.waitForTimeout(800);
+      const kk = (await cg.getAttribute('data-k').catch(() => null)) ?? '', txt = (await p.locator('body').innerText()).replace(/\s+/g, ' '), want = kk.split('x').map((v) => Math.round(Number(v))).join('×'), all = txt.match(/칸 \d+×\d+ px/g) ?? []; // (several windows say theirs — this grid's among them)
+      check(`⑥- rc8's size words (검토 S7-150 ④): 설비 × 모델 비교's cell ${kk} said "칸 ${want} px" (${all.join(' / ')})`, all.includes(`칸 ${want} px`), { kk, all }); }
     // ⑥ the quality grid over a DB data set
     if (DB) {
       const q = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
@@ -171,5 +177,5 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === (DB ? 13 : 12) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === (DB ? 14 : 13) && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

@@ -7,7 +7,9 @@
 
 export type BoxOut = { v: number; id?: string; ng?: boolean };
 export type BoxSum = { q05: number; q25: number; q50: number; q75: number; q95: number; n: number; out: BoxOut[]; outMore: number };
-export type BoxRowIn = { key: string; label: string; values?: number[]; ng?: boolean[]; ids?: string[]; sum?: BoxSum; color?: string };
+export type BoxRowIn = { key: string; label: string; values?: number[]; ng?: boolean[]; ids?: string[]; sum?: BoxSum; color?: string;
+  /** A small square before the label — the row's state in another view's colour (검토 S7-150 §4: 설비 순위 [상자] lost 문제 · 보통 · 우수). */
+  mark?: { color: string; word: string } };
 export type BoxShape = { kind: 'few' | 'strip' | 'box'; n: number; sum: BoxSum | null; points: BoxOut[] };
 
 export const OUT_MAX = 30;
@@ -82,11 +84,12 @@ export function BoxRows({ rows, width, rowH = 22, labelW = 120, onRow, onPoint, 
       {rows.map((r, i) => {
         const s = shapes[i], y0 = AX + i * rowH, mid = y0 + rowH / 2, sm = s.sum;
         const left = s.points.filter((p) => p.v < lo).length, right = s.points.filter((p) => p.v > hi).length; // (past the axis: ◀ ▶ and their count — §1)
-        const tip = sm ? `${r.label} · n ${s.n} · 가운데 ${sm.q50.toFixed(2)} · 25 ~ 75: ${sm.q25.toFixed(2)} ~ ${sm.q75.toFixed(2)} · 5 ~ 95: ${sm.q05.toFixed(2)} ~ ${sm.q95.toFixed(2)} · 밖 ${sm.out.length + sm.outMore}(NG ${sm.out.filter((o) => o.ng).length}) — ${READ_WORDS}` : `${r.label} · n ${s.n}`;
+        const tip = sm ? `${r.label}${r.mark ? ` · ${r.mark.word}` : ''} · n ${s.n} · 가운데 ${sm.q50.toFixed(2)} · 25 ~ 75: ${sm.q25.toFixed(2)} ~ ${sm.q75.toFixed(2)} · 5 ~ 95: ${sm.q05.toFixed(2)} ~ ${sm.q95.toFixed(2)} · 밖 ${sm.out.length + sm.outMore}(NG ${sm.out.filter((o) => o.ng).length}) — ${READ_WORDS}` : `${r.label} · n ${s.n}`;
         const col = r.color ?? 'currentColor';
         return (
-          <g key={r.key} data-testid="box-row" data-key={r.key} data-kind={small ? 'small' : s.kind} data-n={s.n} data-nav-skip="" style={{ cursor: onRow ? 'pointer' : undefined }} onClick={() => onRow?.(r.key)}>
+          <g key={r.key} data-testid="box-row" data-key={r.key} data-mark={r.mark?.word} data-kind={small ? 'small' : s.kind} data-n={s.n} data-nav-skip="" style={{ cursor: onRow ? 'pointer' : undefined }} onClick={() => onRow?.(r.key)}>
             <title>{tip}</title>
+            {r.mark && <rect data-testid="box-mark" x={2} y={mid - 4} width={8} height={8} rx={2} fill={r.mark.color} />}
             <text x={labelW - 6} y={mid + 4} fontSize={11} textAnchor="end">{r.label}</text>
             {small ? (sm && <circle cx={X(sm.q50)} cy={mid} r={2.5} fill={col} />)
               : s.kind === 'box' && sm ? <>

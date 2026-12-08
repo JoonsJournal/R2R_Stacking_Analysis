@@ -31,6 +31,8 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     const sec = (Date.now() - t0) / 1000;
     const boxN = await p.locator('[data-testid=eqrank-body] [data-testid=box-row]').count(), effN = (await server('C')).effects.length;
     check(`상자 처음: 줄 ${boxN} = 설비 ${effN}`, boxN === effN && boxN > 0, { boxN, effN });
+    { const marks = await p.locator('[data-testid=eqrank-body] [data-testid=box-row][data-mark]').evaluateAll((l) => l.map((g) => g.dataset.mark)), sq = await p.locator('[data-testid=eqrank-body] [data-testid=box-mark]').count();
+      check(`상자: 줄마다 상태 표지(검토 S7-150 §4) — 표지 ${sq} = 줄 ${marks.length} = 설비 ${effN} · ${[...new Set(marks)].join(' · ')}`, sq === effN && marks.length === effN, { sq, n: marks.length }); }
     await p.locator('.core-win:has([data-testid=eqrank-body]) .core-win-tools [data-cmd="opt.eqrank.shape"]').first().click();
     await p.locator('[data-list="opt.eqrank.shape"] [data-cmd="opt.eqrank.shape.onevalue"]').first().click();
     await p.waitForSelector('[data-testid=eqrank-body] [data-testid=cmp-row]', { timeout: 30000 });
@@ -71,5 +73,5 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 4 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();

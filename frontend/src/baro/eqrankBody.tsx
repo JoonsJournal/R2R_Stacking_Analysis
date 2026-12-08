@@ -102,7 +102,7 @@ function Rank({ cut, view, shape = 'value', keep, picked, onPick, onMenu, onCoun
       </div>
       {view === 'rank' && shape === 'box' && s.effects.some((e) => e.sum) ? <>
         <div className="small muted" data-testid="eqrank-box-unit">{t('baro.eqrank.boxUnit')}</div>
-        <BoxRows rows={s.effects.map((e) => ({ key: e.equip, label: e.equip, sum: e.sum ?? undefined }))} width={Math.max(360, width)} rowH={22} labelW={84} testid="cmp-ranking" onRow={onPick} />
+        <BoxRows rows={s.effects.map((e) => ({ key: e.equip, label: e.equip, sum: e.sum ?? undefined, ...(CLS_COLOR[e.cls] ? { mark: { color: CLS_COLOR[e.cls], word: e.cls } } : {}) }))} width={Math.max(360, width)} rowH={22} labelW={84} testid="cmp-ranking" onRow={onPick} />
       </> : view === 'rank' ? <Forest r={s} sel={picked} onPick={onPick} width={width} /> : <Funnel r={s} sel={picked} onPick={onPick} cut={cut} />}
     </div>
   );
