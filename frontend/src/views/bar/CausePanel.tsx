@@ -177,7 +177,7 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
             {after.layer !== r.layer || after.decisive.point !== r.decisive.point || after.decisive.lw !== r.decisive.lw
               ? ` · 결정 층 ${r.layer} → ${after.layer} · ${r.decisive.point}${r.decisive.lw} → ${after.decisive.point}${after.decisive.lw}` : ' · 결정 층 · 카메라 그대로'}
             {` · 등급 ${r.grade ?? '–'} → ${after.grade ?? '–'} · 결정 점 마진율 ${fmt(r.rate, 1)} → ${fmt(after.rate, 1)} %`}</div>
-          <Waterfall r={after} focus={null} onFactor={() => {}} span={spanOf([r])} testid="whatif-after-waterfall" />
+          <Waterfall r={after} focus={null} onFactor={() => {}} span={spanOf([r])} testid="whatif-after-waterfall" ghost={{ r, drop }} />
         </div>)}
       {drop.length === 0 && <div className="muted" data-testid="whatif-after-none">요인을 고르면 여기에 개선 뒤 폭포</div>}
     </div>
@@ -280,7 +280,7 @@ function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
 /** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
 const LEVEL_WORD: Record<string, string> = { eq: '설비 공통', roll: '이 롤만', bar: '이 bar 만' }; // (R2's chip — a mark, not a verdict)
 
-function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall' }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string }) {
+function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall', ghost }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string; ghost?: { r: MarginCause; drop: string[] } }) {
   const [open, setOpen] = useState<string[]>([]);
   // (6단계 걸음 12 — S6-4 §4: a 2판 window gives the values their own column right of the bars — they lay over the bars; rc8's 320 px as it was)
   const hosted = useWinHosted();
@@ -300,7 +300,7 @@ function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-wate
   const big = (p: number | null) => p != null && Math.abs(p) >= 0.05;
   const groups = (r.groups ?? []).filter((g) => big(g.pct_p)).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0));
   // a: where the row's step starts. An open group's factors walk its step below it; the next group starts at its end.
-  type Row = { kind: 'group' | 'factor'; key: string; name: string; um: number; share: number; pct: number; a: number; column?: string; open?: boolean };
+  type Row = { kind: 'group' | 'factor'; key: string; name: string; um: number; share: number; pct: number; a: number; column?: string; open?: boolean; ghost?: boolean };
   const rows: Row[] = [];
   let at = 100;
   for (const g of groups) {
@@ -314,6 +314,10 @@ function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-wate
       });
     }
     at -= g.pct_p ?? 0;
+  }
+  // (7-나 §4-2: '개선 뒤' — a group taken out shown where it was, an empty dashed bar from the design margin: what was taken)
+  if (ghost) for (const g of (ghost.r.groups ?? []).filter((x) => big(x.pct_p) && (ghost.drop.includes(x.key) || x.factors.every((f) => ghost.drop.includes(f))))) {
+    rows.push({ kind: 'group', key: `ghost-${g.key}`, name: `${g.name} — 뺌`, um: g.um, share: g.share, pct: g.pct_p ?? 0, a: 100, ghost: true });
   }
   const lims = Object.entries(r.limits).filter(([, v]) => v != null) as [string, number][];
   const used = groups.reduce((s, g) => s + Math.max(0, g.pct_p ?? 0), 0);
@@ -344,7 +348,13 @@ function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-wate
         const on = f.kind === 'factor' && focus === f.column;
         // narrow rows (A12): a group by its full name, a factor by its English short name (the tooltip has "한글 (English)")
         const label = f.kind === 'group' ? `${f.open ? '▾' : '▸'} ${f.name}` : Lshort(f.key);
-        const click = () => (f.kind === 'group' ? toggle(f.key) : onFactor(f.column!));
+        const click = () => (f.ghost ? undefined : f.kind === 'group' ? toggle(f.key) : onFactor(f.column!));
+        if (f.ghost) return (
+          <g key={f.key} data-testid="cause-group-dropped" data-key={f.key.slice(6)}>
+            <text x={0} y={TY(y)} fontSize={FS} fill="var(--muted)">{f.name}</text>
+            <rect x={x(Math.min(a, b))} y={hosted ? y + (RW - BH) / 2 : y + 3} width={Math.max(1, Math.abs(x(a) - x(b)))} height={BH} fill="none" stroke="currentColor" strokeOpacity={0.6} strokeDasharray="4 3" />
+            <text x={W - 2} y={TY(y)} fontSize={FS2} textAnchor="end" fill="var(--muted)">{`뺌 — 지금 ${fmt(f.um, 1)} µm · ${fmt(Math.abs(f.pct), 1)} %p`}</text>
+          </g>);
         return (
           <g key={f.key} data-testid={f.kind === 'group' ? 'cause-group' : 'cause-factor'} data-key={f.key} data-name={f.name}
             data-col={f.column} data-open={f.kind === 'group' ? (f.open ? 1 : 0) : undefined} style={{ cursor: 'pointer' }} onClick={click}>
