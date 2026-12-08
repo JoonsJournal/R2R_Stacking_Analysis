@@ -8,6 +8,7 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import { fmt } from '../lib/format';
 import { useCardZoom } from '../lib/cardZoom';
+import { BG_MIN, DensityGround, sparse } from '../lib/density';
 import type { RelRow } from './relationBody';
 import type { Analysis } from './server';
 
@@ -34,9 +35,12 @@ function Plot({ pts, title, xName, yName, line, col }: { pts: [number, number][]
   const zoomed = z.zoomed;
   const [x0, x1] = [z.a, z.b], [y0, y1] = z.zoomV(sy[0], sy[1]);
   const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R), Y = (v: number) => H - B - ((v - y0) / (y1 - y0)) * (H - B - 8);
+  // (밀도 걸음 2 · 자리 3: over 300 visible points the ground says where they crowd — only the points in sparse cells are drawn on it)
+  const inView = pts.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1).length, ground = inView > BG_MIN;
+  const lone = ground ? sparse(pts, x0, x1, y0, y1) : null;
   return (
     <div ref={z.ref} style={{ width: W }} data-testid="relation-plot-box" data-range={z.rangeAttr}>
-    <svg width={W} height={H} role="img" aria-label={title} data-testid="relation-plot" data-n={pts.length}>
+    <svg width={W} height={H} role="img" aria-label={title} data-testid="relation-plot" data-n={pts.length} data-ground={ground ? 1 : 0}>
       <defs><clipPath id="relpoints-clip"><rect x={L} y={8} width={W - L - R} height={H - B - 8} /></clipPath></defs>
       <text x={L} y={10} fontSize={11} fill={col('text-2')}>{title} · 점 {pts.length}{(() => { const o = pts.filter((p) => p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1).length; return !o ? '' : zoomed ? ` · 확대 · 범위 밖 ${o} 개` : ` · 바깥 ${o} 점은 가장자리(빈 원)`; /* (검토 S7-120 §1: zoomed — left out, not on the edge) */ })()}</text>
       <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke={col('stroke-3')} /><line x1={L} x2={L} y1={8} y2={H - B} stroke={col('stroke-3')} />
@@ -44,8 +48,10 @@ function Plot({ pts, title, xName, yName, line, col }: { pts: [number, number][]
       {[y0, (y0 + y1) / 2, y1].map((v, i) => <text key={`y${i}`} x={L - 4} y={Y(v) + 3} fontSize={10} textAnchor="end" fill={col('text-3')}>{fmt(v, 2)}</text>)}
       <text x={(L + W) / 2} y={H - 2} fontSize={10} textAnchor="middle" fill={col('text-2')}>{xName}</text>
       <text x={10} y={(H - B) / 2} fontSize={10} textAnchor="middle" fill={col('text-2')} transform={`rotate(-90 10 ${(H - B) / 2})`}>{yName}</text>
+      {ground && <g clipPath="url(#relpoints-clip)"><DensityGround pts={pts} x0={x0} x1={x1} y0={y0} y1={y1} X={X} Y={Y} color={col('accent')} testid="relation-ground" /></g>}
       {pts.map((p, i) => { const out = p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1, cx = X(Math.min(x1, Math.max(x0, p[0]))), cy = Y(Math.min(y1, Math.max(y0, p[1])));
-        if (out && zoomed) return null; // (zoomed in: the points beyond are off the plot, not piled at its edge)
+        if (out && zoomed) return null;
+        if (lone && !out && !lone[i]) return null; // (crowded: the ground says it) // (zoomed in: the points beyond are off the plot, not piled at its edge)
         return out ? <circle key={i} cx={cx} cy={cy} r={3} fill="none" stroke={col('text-3')} data-out="1" /> : <circle key={i} cx={cx} cy={cy} r={2.5} fill={col('accent')} fillOpacity={0.45} />; })}
       {line && line.length > 1 && <polyline data-testid="relation-bins" clipPath="url(#relpoints-clip)" points={line.map((p) => `${X(p[0])},${Y(p[1])}`).join(' ')} fill="none" stroke={col('text-1')} strokeWidth={2} />}
     </svg></div>);

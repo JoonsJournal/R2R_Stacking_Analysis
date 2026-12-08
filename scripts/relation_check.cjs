@@ -48,11 +48,14 @@ const BASE = process.argv[2], OUT = process.argv[3];
       const within = sc.points.filter((q) => q.wx != null && q.wy != null).length;
       check(`⑤ 점 그림(${x0}): ${sc.groups ? `groups ${groups}` : `전체 ${plots[0]} = ${sc.n} · 칸 안 ${plots[1]} = ${within} · bins ${(sc.bins ?? []).length}`}`,
         sc.groups ? groups === 1 : plots[0] === sc.n && plots[1] === within && (await body.locator('[data-testid=relation-bins]').count()) === 1, { plots, n: sc.n, within });
+      { // (밀도 걸음 2 · 자리 3: over 300 points the plot gets its ground and draws only the lone points on it)
+        const gs = await body.locator('[data-testid=relation-plot]').evaluateAll((l) => l.map((e) => ({ n: Number(e.dataset.n), g: e.dataset.ground === '1', cells: e.querySelectorAll('[data-testid=relation-ground] rect').length, dots: e.querySelectorAll('circle').length })));
+        check(`밀도 바탕: ${gs.map((x) => `점 ${x.n} → 바탕 ${x.g ? `${x.cells} 칸 · 점 ${x.dots}` : '없음'}`).join(' / ')}`, !!sc.groups || gs.length > 0 && gs.every((x) => x.g === (x.n > 300) && (!x.g || (x.cells > 0 && x.dots < x.n))), gs); }
       if (OUT) await shot(p, { path: `${OUT}/S7_6_3_relation_points_d1920.png` });
       if (!sc.groups) { const z = await zoomCheck(p, body.locator('[data-testid=relation-plot-box]').first(), OUT && `${OUT}/U185b_relation`, '[data-testid=relation-plot] > text:first-of-type'); check(`⑤' U-185 점 그림: ${z.r0} → ${z.r1} · "${z.note}" · Home → ${z.r2}`, z.ok, z); } else check(`⑤' U-185 점 그림: 무리 둘(그림 없음)`, true, {}); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n')[0]}`); }
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 6 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();
