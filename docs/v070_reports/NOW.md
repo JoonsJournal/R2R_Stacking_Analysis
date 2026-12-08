@@ -1,3 +1,14 @@
+**12/08 20:00 — S7-149 §2 같은 꼴 목록('설정 기다림' 위에서 appSettings() 에 닿는 곳) · 하나 더 고침(wip/same )**
+- `appSettings()` 를 부르는 lib: 던지는 것 넷 = `matrixColor.limitsFor`(← `scaleFor` · `rangeScale`) · `colors.colorValues` · `analysisSettings.badges` · `period.lagMinutes` / 안 던지는 것 둘 = `labels`(try) · `interaction`(try). 뷰가 바로 부르는 것: RollControl · ChartDetached · Cards · LayerHeatmaps · FprunDetached · FpDetached · Panels · Shell(옛 틀).
+- 2판 몸(`baro/*Body.tsx`)에서 그 뷰를 쓰는 아홉(barCause · barIndex · barLayer · barProf · cards · fprun · heat · matrix · rollstats)은 모두 '설정 기다림' return 뒤에서 그 뷰를 그림 → 안전. 몸이 return **위**(훅 · useMemo)에서 바로 부르는 곳(grep `scaleFor|limitsFor|rangeScale|colorValues|badges|lagMinutes|appSettings(` in `baro/`):
+  | 파일 · 줄 | 닿는 창 | 자리 |
+  |---|---|---|
+  | `baro/matrixBody.tsx:122 · 125 · 326` | 롤 매트릭스(한 장 · 묶음) | 고침(`4d231e36`) |
+  | `baro/bar3dBody.tsx:73` | 3D 보기(`colorSpec` 의 useMemo — detail 이 /settings 보다 먼저 오면 던짐) | **고침**(wip/same) |
+  | `baro/barIndexBody.tsx`(12/7) | 지수 카드 | 고침(12/7 · U-195 뒤) |
+- 상세 창 조각: `MatrixLegendPart` 는 몸이 설정 뒤에 낸 값만 씀 → 안전. 별도 창(Detached 셋)은 옛 틀 길 — 오늘 못 봄(내일 한 줄).
+- 목록 셋(다섯 아래) → 같은 꼴로 고침. wip/same 는 mxfix 게이트 뒤에 게이트.
+
 **12/08 19:47 — matrix_window 의 까닭을 찾음 · 고침 · mxfix 게이트 도는 중(`4d231e36` · 20:45 쯤)**
 - ptr4 게이트 줄(로그 그대로): `1235 passed, 9 skipped, 2 xfailed` · `1 failed` · `1 flaky` · `882 passed (36.4m)` · `STOP 19:29 (e2e)` — 진 것 = `v070_matrix_window:15`(seoul 두 번 · utc 는 retry 에 지남).
 - **표지 파일(그림 때)**: `{"reload":61,"asked":183,"answer":184,"datasets":191,"drawn":60067}` — 답은 0.2 초에 옴 · 그림만 60 초 안 나옴.
