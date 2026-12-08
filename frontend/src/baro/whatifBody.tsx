@@ -28,7 +28,8 @@ const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).
 const stepWord = (s: Step) => (s.kind === 'M2' ? t('baro.wi.m2', { cam: `FP${s.cam + 1}`, ax: s.axis ? 'Y' : 'X', v: s.target })
   : s.kind === 'M4' ? t('baro.wi.m4') : s.kind === 'P1' ? t('baro.wi.p1', { v: s.target }) : t('baro.wi.p2', { n: s.factors.length, k: Math.round(s.keep * 100) }));
 
-export function WhatifBody({ resolved, win, pick, opt, setOpt, open }: BodyProps) {
+export function WhatifBody({ resolved, win, pick, opt, setOpt, open, report }: BodyProps) {
+  useEffect(() => { report?.({ line: t('baro.whatif.trial') }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- (검토 S7-150 ③: '시험' in the head — as 성분 비교 in rc4)
   const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
   const root = resolved.units[0]?.ref.root ?? null;
   const [eq, product] = (rolls[0] ?? '').split('|');

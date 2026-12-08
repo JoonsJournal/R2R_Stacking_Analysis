@@ -33,7 +33,7 @@ const KINDS = ['fprun', 'rollsum', 'rollmatrix', 'rolltrend'];
     await p.waitForTimeout(2500);
     const lines = () => p.evaluate(() => [...document.querySelectorAll('.core-win:not(.core-win-empty)')].map((w) => {
       const u = w.querySelector('[data-testid=win-under]'), body = w.querySelector('.core-win-body');
-      return { under: !!u, h: u ? Math.round(u.getBoundingClientRect().height) : 0, over: u ? u.scrollWidth - u.clientWidth : 0, tight: u?.getAttribute('data-tight') ?? null,
+      return { under: !!u && u.getBoundingClientRect().height > 0, /* (a line with nothing in it is hidden — night_1209) */ h: u ? Math.round(u.getBoundingClientRect().height) : 0, over: u ? u.scrollWidth - u.clientWidth : 0, tight: u?.getAttribute('data-tight') ?? null,
         text: (u?.textContent ?? '').replace(/\s+/g, ' ').trim(), w: Math.round(w.getBoundingClientRect().width), body: Math.round(body?.getBoundingClientRect().height ?? 0) };
     }));
     const judge = (tag, L) => check(`${tag}: ${L.length} windows · the line in each (${L.filter((x) => x.under).length}) · 28 px (${[...new Set(L.map((x) => x.h))].join()}) · no overflow (${Math.max(0, ...L.map((x) => x.over))}) · tight ${L.map((x) => x.tight).join('')} · "${L[0]?.text.slice(0, 40)}"`,

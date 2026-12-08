@@ -8,6 +8,7 @@ set -e
 cd "$(dirname "$0")"
 echo "프로젝트 폴더: $(pwd)"
 export PYTHONUTF8=1  # UTF-8 for text I/O whatever the OS locale
+export R2R_ASSUME="${R2R_ASSUME:-1}"  # rc6 (review S7-150 (3)): the what-if window is on as a trial - ASSUME on unless set
 WEB_PORT="$1"
 API_PORT="$2"
 HOST="$3"

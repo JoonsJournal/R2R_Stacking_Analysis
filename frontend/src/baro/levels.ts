@@ -215,6 +215,10 @@ export const partsRow = (id: string): KindRow => ({ id, of: 'eq', cells: cells('
  *  up to its roll (U-153). */
 export const groupsRow = (id: string, c: Cond = 'cmp6'): KindRow => ({ id, of: 'roll', cells: cells('✕ ○ ○ ○ ○ ● ○ ● ●'), why: { how: 'pick', what: 'model' },
   cond: { F: c, 'E+': c, E1: c, P: c, 'R+': c } });
+/** 만약 보기's row (검토 S7-150 ②): the result's key is an equipment × model and its rolls — opens at EP · rolls of one EP · a
+ *  roll · a bar (read up); an equipment, several, a model across equipment: no line, the ribbon off with '제품 모델을 고르세요'.
+ *  Never split while it is '시험' (the equipment as a whole — rc7). */
+export const whatifRow = (id: string): KindRow => ({ id, of: 'roll', cells: cells('✕ ✕ ✕ ✕ ✕ ● ○ ● ●'), why: { how: 'pick', what: 'model' }, cond: { 'R+': 'sameEp' } });
 /** A Bar 분석 kind's row: a bar picked, nothing else (걸음 0 §4 · §10 물음 1 — no way down from a roll). */
 // (rc6 걸음 3 · 걸음 0 §4-1: with the 성분 바탕 on, a Bar window opens above a bar too — on the representative bar (the app's fill ·
 //  물음 ④): a roll or an equipment × model ●, rolls 2 ~ 4 · groups 2 ~ 4 a window each, more off. Off: a bar only, as before.)
@@ -229,6 +233,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
   return kinds.flatMap((k) => {
     const s7 = KIND_LEVEL[k.id] ? STAGE7.find((r) => r.id === KIND_LEVEL[k.id]) : undefined;
     if (s7) return [{ ...s7, id: k.id }]; // (7단계: the kind's own row of the stage's table)
+    if (k.id === 'whatif') return [whatifRow(k.id)]; // (검토 S7-150 ②)
     if (k.id === 'partcmp') return [partsRow(k.id)]; // (S7-59a: many groups on one sheet)
     if (k.id === 'rollcmp') return [groupsRow(k.id)]; // (rc5 #4: groups on one sheet — U-164 (가))
     if (k.id === 'rolloverlay') return [groupsRow(k.id, 'over4')]; // (rc5 #4 ③)

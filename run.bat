@@ -10,6 +10,8 @@ setlocal
 chcp 65001 >nul
 set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
+rem rc6 (review S7-150 (3)): the what-if window is on as a trial - the server starts with ASSUME on unless set
+if not defined R2R_ASSUME set R2R_ASSUME=1
 cd /d "%~dp0"
 echo Project folder: %CD%
 rem PLAN O1: the shared data / settings folder (R2R_HOME, else the first line of r2r_home.txt) - kept across versions

@@ -150,7 +150,8 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
   },
   // 5단계 차례 2 (S5_차례2_걸음0_Cards.md): ③'s cards as windows — rc8's card drawn in the window (걸음 4 — baro/cardsBody). The rolls: a model picked → its rolls · bars → their rolls · one model (the matrix's).
   { // 만약 보기 걸음 3 (S7_rc6_걸음0_만약보기 §4): the assumptions over the rolls of one model — computed on [계산] (the server's ASSUME switch;
-    //  unfinished: shown with ?unfinished=1 only until the switch is on in the field)
+    //  rc6: on as '시험' (U-192 ⑦ · 검토 S7-150 ③) — in the ribbon and the menus, '(시험)' in its line and the head; the server's
+    //  ASSUME off → the window says so. Never `done`: a done kind refusing mixed gets a side-by-side line, and it is never split)
     id: 'whatif', term: 'baro.kind.whatif', one: 'baro.kind.whatif.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll'], same: ['product'], mixed: 'refuse', order: 'tree' },
