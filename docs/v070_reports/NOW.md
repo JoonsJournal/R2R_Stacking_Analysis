@@ -1,3 +1,9 @@
+**12/10 02:57 — 밤 `night_1210` 끝(22:57 ~ 02:56 · `0666ee78` · 혼자) — 짐 둘(둘 다 page.goto 30 초) · 혼자 다시 돌리는 중**
+- 줄(`_night.txt` 그대로): `e2e exit=0 23:31 ·   8 skipped   884 passed (33.7m)  · memory free 2183M` · `checks 02:56 · exit0 183 · not0 2 · skipped 21 · free 8629M · swap 5890.88M`. `_summary.txt` 한 벌 213 줄 · FAIL 줄 0 · 'skipped(메모리_…)' 0 · e2e flaky 0(viewstate · dbwin 이 이 밤엔 흔들리지 않음).
+- 건너뜀 21 = 어제와 같은 까닭(setup 11 · 시험 DB 자리 2 · 쌍둥이 세트 1 · 두 서버 1 · L1 끝난 사본 1 · sankey_a 이 데이터에 계열 없음 1 · x16 옛 장면 넷).
+- 짐 둘: `ops_check exit=1 ok=0 fail=0 · free 668M` — relation 창을 열 때 `page.goto: Timeout 30000ms` (13 / 14 열림 · page errors 0) · `scenario_walk_check exit=1 ok=0 fail=0 · free 436M` — 612 걸음 뒤 `page.goto: Timeout 30000ms`(page errors 1 = 그것 · 5xx 0 · stuck 0). 둘 다 어젯밤 exit=0. 그때 남은 메모리가 낮았고 스왑이 끝에 5.9 GB.
+- 지금: 같은 빌드(/tmp/dist_night) · 같은 큰 사본 · 8075 / 8053 에서 이 둘만 혼자 다시(`night_1210/rerun_0300`) — 지나면 메모리 탓으로 닫음 · 다시 지면 rc6 '내도 됨' 앞에서 까닭을 찾음.
+
 **12/09 23:02 — 다시 켠 뒤 밤 `night_1210` 을 `0666ee78` 로 혼자 다시 시작(22:57)**
 - 걸기 앞 `ps`: night · gate · playwright · pytest · vitest · uvicorn · vite preview 0 · 8070 · 8054 · 8075 · 8053 비어 있음. 앞의 멈춘 폴더는 `night_1210_stopped2249` 로 이름 바꿈(지우지 않음).
 - 5 분 뒤(23:02): **night.sh 머리 하나**(pid 31568 · 그 아래 31579 → 31590 은 갈래 — 다른 머리 0). `_night.txt` 첫 줄 그대로: `start 22:57 @ 0666ee78 · memory free 92M · swap used 0.00M`. `e2e_full.log` 자람(12,287 B) · `_summary.txt` 는 1 차 e2e 끝난 뒤 생김.
