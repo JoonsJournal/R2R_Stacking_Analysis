@@ -1,3 +1,7 @@
+**12/09 12:37 — 게이트 tile1209 초록 → rc6 = `7a20e5a1`([바둑판으로] · core +12 −8) — S7-152a 의 ① ~ ⑥ 모두 rc6**
+- 줄(로그 그대로): `Tests  858 passed | 7 skipped (865)` · `1243 passed, 9 skipped, 2 xfailed` · `883 passed (33.4m)` · `1 flaky` = `[utc] v070_dbwin.spec.ts:30`(DB 받기가 창을 닫아도 이어짐). 게이트 기록 60 개 중 처음 · 게이트 나무에서 `R2R_REQUIRE_DB=1 --repeat-each=5` → `20 passed (1.1m)`(camwt 에서 돌린 첫 번은 시험 DB 설정이 없어 20 failed — 셈에 넣지 않음).
+- 남은 오늘: 새 것 없음(18:00 끊음 전 받을 것만) · 22:00 rc6 커밋 → 밤 시험(혼자 · ps 먼저 · 5 분 뒤 _summary 한 벌).
+
 **12/09 11:35 — 게이트 ch1209 초록 → rc6 = `344f43f6`(S7-152a ② ~ ⑤) · 게이트 tile1209(`wip/tile` `7a20e5a1` · 혼자 · core +12 −8) 시작**
 - 줄(로그 그대로): `Tests  858 passed | 7 skipped (865)` · `1243 passed, 9 skipped, 2 xfailed` · `883 passed (33.5m)` · `1 flaky` = `[utc] viewstate.spec.ts:25`(옛 틀 ③ → ④ → ③ · bar 따라감 — 기다린 Bar1 대신 Bar6). 게이트 기록 40 개 중 처음. 혼자 `--repeat-each=5` → `40 passed (2.1m)` — 드문 흔들림으로 봄(MatrixPanel 의 ▲ ▼ 는 옛 틀에 값이 없어 그림이 같음).
 
