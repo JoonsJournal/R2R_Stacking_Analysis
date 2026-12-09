@@ -1,3 +1,9 @@
+**12/10 03:34 — 밤 짐 둘 혼자 다시 → 둘 다 지남 · 밤 `night_1210` 짐 0 으로 닫음(메모리 탓)**
+- `night_1210/rerun_0300/_rerun.txt` 그대로: `start 02:57 @ 0666ee78 · free 8305M · swap 5834.88M` · `ops_check exit=0 ok=0 fail=0 · 03:04 · free 5492M` · `scenario_walk_check exit=0 ok=0 fail=0 · 03:34 · free 1937M`.
+- ops: `opened 14 / 14 · not by the rule …: none · page errors: 0`(밤엔 relation 에서 멈춤). scenario_walk: seed 60018 · 30 분 · 1393 걸음 · `page errors 0 · console errors 0 · 4xx not expected 0 · server 5xx 0 · stuck 0`.
+- 까닭: 밤의 두 page.goto 30 초는 남은 메모리 668M · 436M 때 — 혼자 · 메모리 넉넉할 때 지남. 8075 · 8053 내림.
+- '내도 됨'(S7-158 §3) 볼 것: _summary 한 벌 ✓ · 짐 0(둘은 혼자 다시 지남) ✓ · flaky 둘 이 밤 0 ✓ · ZIP 흔적 검사 — 검토자.
+
 **12/10 02:57 — 밤 `night_1210` 끝(22:57 ~ 02:56 · `0666ee78` · 혼자) — 짐 둘(둘 다 page.goto 30 초) · 혼자 다시 돌리는 중**
 - 줄(`_night.txt` 그대로): `e2e exit=0 23:31 ·   8 skipped   884 passed (33.7m)  · memory free 2183M` · `checks 02:56 · exit0 183 · not0 2 · skipped 21 · free 8629M · swap 5890.88M`. `_summary.txt` 한 벌 213 줄 · FAIL 줄 0 · 'skipped(메모리_…)' 0 · e2e flaky 0(viewstate · dbwin 이 이 밤엔 흔들리지 않음).
 - 건너뜀 21 = 어제와 같은 까닭(setup 11 · 시험 DB 자리 2 · 쌍둥이 세트 1 · 두 서버 1 · L1 끝난 사본 1 · sankey_a 이 데이터에 계열 없음 1 · x16 옛 장면 넷).
