@@ -1,3 +1,7 @@
+**12/10 07:59 — 게이트 mx3d1210 초록 → rc7 = `1121f7ad`(① 매트릭스 → 3D · core +3 −1) · 게이트 scene1210(`wip/rc7-scene` `a674d91d`) 시작(혼자)**
+- 줄(로그 그대로): `Tests  858 passed | 7 skipped (865)` · `1243 passed, 9 skipped, 2 xfailed, 2 warnings in 859.65s (0:14:19)` · `8 skipped` · `884 passed (33.6m)` — flaky 0.
+- `feat/v0.7-rc7` 641e52d5 → 1121f7ad(앞으로만 · force 0). camwt 떼고 rc6wt 에 `wip/rc7-scene`.
+
 **12/10 07:38 — rc7 ② 장면 → 파일 · 새 사본 `scratch_scene` · 회전 카드 검사 넷 되살림 → `a674d91d`(`wip/rc7-scene` · ① 위) · 게이트 mx3d1210 e2e 도는 중**
 - `scripts/gen_scene_files.py`: 시험 장면(`rolltrend_cases.SCENES`)의 bar 층 값(`scene_rolls` → layers.v)을 **실제 형식 zip** 으로 — 장면 = 설비 `SC{id}` · 롤 = 하루(bar 1 부터) · 설비마다 카메라 중심 어긋남 + 짝 층 설계 어긋남(−1100 µm X) · 크기 10 µm(시험과 같음). 새 장면 둘: **X21**(FP3 90° — (Y, −X)) · **X22**(FP3 180° 이나 판이 X 로만 움직여 거울과 가를 수 없음).
 - 사본: `~/r2r_v070/scratch_scene`(l1data · l1cache · incoming · logs · config(terms.json 은 옛 x16 사본의 것)) — 제 서버 8076 에 `/load`(zip 15 · done) → `scene_1210` 360 bar · active. 옛 `scratch_x16` 은 그대로 둠.
