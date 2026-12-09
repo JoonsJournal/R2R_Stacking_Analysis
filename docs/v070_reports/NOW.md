@@ -1,3 +1,10 @@
+**12/10 07:10 — S7-161 받음(rc6 릴리스 ✔ · 검토자는 릴리스 쪽을 못 열어 사용자께 ZIP 확인 부탁) · rc7 ① 매트릭스 → 3D 고침 `1121f7ad`(`wip/rc7-mx3d`) → 게이트 mx3d1210 도는 중(혼자)**
+- 고침: core `CmdCtx.cur`(읽기만 · types.ts +2) · FrameApp ctx 가 `S.set?.cur` 를 넣음(+1 −1) → **core +3 −1** · baro `def.ts` gate: 고름이 bar 아님 + 대표 없음이어도 **cur 가 그 고름 안의 bar 이면 붙잡지 않음**(+3 −1). barshape 0.
+- `mixmx_3d_check`(+72 −9): 길마다 새 컨텍스트 · 길 넷 = 모델(두 갈래) · 대표 셈 전(`/api/eqview/base/rep` 답을 비워 — 세트는 손대지 않음) · 롤 머리 누름 · 설비(앞의 것) + 같은 문의 Bar 창 넷(층 상세 · 형상 지수 · FP 차트 · 요인 폭포 — 처음 bar 고름에서 열고 바둑판). 큰 사본 8075 / 8053: **34 ok · FAIL 0**. rc6 빌드(/tmp/dist_night)에서는 모델 길 · 셈 전 길이 FAIL(3D 가 Bar1 에 머묾 · '따르지 않음 — 대표 …') — 시험이 그 짐을 잡음.
+- 롤 머리를 누르면 그 롤도 대표가 없어 3D 는 '따르지 않음' 에 머묾(롤 고름 = cur 가 롤) → 칸을 누르면 따름. 검토자의 '롤 고름 → 3D 는 그 롤의 첫 bar 또는 대표' 중 **첫 bar 로 가는 것은 하지 않음**(대표 없으면 그대로 말함) — 물음으로 남김.
+- 같이 돌린 것: tsc 0 · 단위 `Tests  858 passed | 7 skipped (865)`(처음 1 짐 = L-1: core 주석에 'Bar' — 고침) · rep_follow 3 · rep_mx 4 · rep_head 2 · rep_open 5 · rep_cmp 2 · rep_marks 2 · eq_sync 5 · bar_sync exit 0 · `sync_sweep exit=0 ok=27 fail=0`. eslint 의 FrameApp 63 줄 error 1 은 고치기 전에도 같음.
+- 게이트: camwt 떼고(detach) rc6wt 에 `wip/rc7-mx3d` · 걸기 앞 ps 0 · 제 서버 내림.
+
 **12/10 05:09 — rc6 냄: https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc6 (미리 보기) · rc7 가지 엶**
 - 판정 S7-160 '내도 됨'(`0666ee78`) · 묶을 때 볼 것 셋:
   1. CHECK_rc6 '알고 있는 것' 두 줄(밤의 ops · scenario_walk 메모리 늦음 · 회전 카드 화면 검사가 밤에 안 돎 — 9 · 10 줄을 현장에서) → `641e52d5`. `git diff --stat 0666ee78..641e52d5` = `docs/v070_reports/CHECK_rc6.md | 2 ++` · `1 file changed, 2 insertions(+)` — **문서만**.
