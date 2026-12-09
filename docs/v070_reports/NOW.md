@@ -1,3 +1,12 @@
+**12/10 07:38 — rc7 ② 장면 → 파일 · 새 사본 `scratch_scene` · 회전 카드 검사 넷 되살림 → `a674d91d`(`wip/rc7-scene` · ① 위) · 게이트 mx3d1210 e2e 도는 중**
+- `scripts/gen_scene_files.py`: 시험 장면(`rolltrend_cases.SCENES`)의 bar 층 값(`scene_rolls` → layers.v)을 **실제 형식 zip** 으로 — 장면 = 설비 `SC{id}` · 롤 = 하루(bar 1 부터) · 설비마다 카메라 중심 어긋남 + 짝 층 설계 어긋남(−1100 µm X) · 크기 10 µm(시험과 같음). 새 장면 둘: **X21**(FP3 90° — (Y, −X)) · **X22**(FP3 180° 이나 판이 X 로만 움직여 거울과 가를 수 없음).
+- 사본: `~/r2r_v070/scratch_scene`(l1data · l1cache · incoming · logs · config(terms.json 은 옛 x16 사본의 것)) — 제 서버 8076 에 `/load`(zip 15 · done) → `scene_1210` 360 bar · active. 옛 `scratch_x16` 은 그대로 둠.
+- 원인 분석 카메라 탭(브라우저 · 8076 / 8055): SCX16 = 'SCX16 · FP3 · 180° 돌아가 설치' · X ← −X · Y ← −Y · 롤 3 / SCX21 = '90° 돌아가 설치' · X ← Y · Y ← −X / SCX20 = 'FP3 — X 만 반대 · Y 는 같음 — 회전 설치로는 나올 수 없음' / SCX22 = 'FP3 — X 가 반대 — 180° 인지는 Y 를 읽을 수 없어 가를 수 없음'.
+- 검사 넷: `cam_card` **10 / 10**(돌아감 카드 180° · 90° 의 머리 · 지도 · 띠 · 때 + 거울 줄 + 가를 수 없음 줄 + 흔들림 카드 둘) · `fp_guide` **3 / 3**(돌아감 카드의 [롤 3개 ▸ FP 연속 차트] · 180° 라 두 축 모두 돌린 그림 — 앞의 '한 축만' 기대를 바꿈) · `lang_card` **3 / 3**(돌아감 카드 머리 en · zh-CN · ko) · `cam_grid` **1 / 1**(그대로 · 붉은 칸 X 6 · Y 6). page errors 0.
+- 낱말: 돌아감 카드 열쇠 여덟을 `termsLang.ts` 에(en · zh-CN — 검토 S7-153a `terms_work` 의 값 그대로 · +17). 나머지 낱말은 ⑥ U-199.
+- 시험: 새 단위 `test_a_camera_turned_90_and_one_that_cannot_be_told`(X21 = 90° 롤 3 · X22 = 돌아감 · 거울 0 · onlyAxis FP3 x_opp 롤 3) · 장면 · camturn · eqview_measure 45 passed · rolltrend_cases 47 passed · ruff 0 · tsc 0 · 단위 858 passed. core 0 · barshape 0.
+- `night.sh`(저장소 밖 · 백업 `night.sh.bak_1210`): x16 갈래를 `scratch_scene` 으로 · 건너뛰는 까닭(X16WHY) 비움 → 오늘 밤부터 넷이 돎. 제 서버 8076 · 8055 내림.
+
 **12/10 07:10 — S7-161 받음(rc6 릴리스 ✔ · 검토자는 릴리스 쪽을 못 열어 사용자께 ZIP 확인 부탁) · rc7 ① 매트릭스 → 3D 고침 `1121f7ad`(`wip/rc7-mx3d`) → 게이트 mx3d1210 도는 중(혼자)**
 - 고침: core `CmdCtx.cur`(읽기만 · types.ts +2) · FrameApp ctx 가 `S.set?.cur` 를 넣음(+1 −1) → **core +3 −1** · baro `def.ts` gate: 고름이 bar 아님 + 대표 없음이어도 **cur 가 그 고름 안의 bar 이면 붙잡지 않음**(+3 −1). barshape 0.
 - `mixmx_3d_check`(+72 −9): 길마다 새 컨텍스트 · 길 넷 = 모델(두 갈래) · 대표 셈 전(`/api/eqview/base/rep` 답을 비워 — 세트는 손대지 않음) · 롤 머리 누름 · 설비(앞의 것) + 같은 문의 Bar 창 넷(층 상세 · 형상 지수 · FP 차트 · 요인 폭포 — 처음 bar 고름에서 열고 바둑판). 큰 사본 8075 / 8053: **34 ok · FAIL 0**. rc6 빌드(/tmp/dist_night)에서는 모델 길 · 셈 전 길이 FAIL(3D 가 Bar1 에 머묾 · '따르지 않음 — 대표 …') — 시험이 그 짐을 잡음.
