@@ -67,11 +67,12 @@ export function niceStep(raw: number): number {
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
 }
 
-export function BoxRows({ rows, width, rowH = 22, labelW = 120, onRow, onPoint, testid = 'box-rows' }: {
+export function BoxRows({ rows, width, rowH = 22, labelW = 120, onRow, onPoint, testid = 'box-rows', domain }: {
   rows: BoxRowIn[]; width: number; rowH?: number; labelW?: number; testid?: string;
+  /** The axis given (e.g. 5 ~ 95 % of all the values — 검토 S7-152 §3-1) — a whisker past it gets ◀ · ▶ at the edge. */ domain?: [number, number];
   onRow?: (key: string) => void; onPoint?: (id: string) => void;
 }) {
-  const shapes = rows.map(shapeOf), [lo, hi] = boxDomain(shapes);
+  const shapes = rows.map(shapeOf), [lo, hi] = domain && domain[1] > domain[0] ? domain : boxDomain(shapes);
   const W = Math.max(40, width - labelW - 48), X = (v: number) => labelW + 12 + ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * W;
   const inside = (v: number) => v >= lo && v <= hi;
   const small = rowH < 20, AX = 18; // (the value axis on top — round ticks)
@@ -84,6 +85,7 @@ export function BoxRows({ rows, width, rowH = 22, labelW = 120, onRow, onPoint, 
       {rows.map((r, i) => {
         const s = shapes[i], y0 = AX + i * rowH, mid = y0 + rowH / 2, sm = s.sum;
         const left = s.points.filter((p) => p.v < lo).length, right = s.points.filter((p) => p.v > hi).length; // (past the axis: ◀ ▶ and their count — §1)
+        const wl = !!sm && sm.q05 < lo, wr = !!sm && sm.q95 > hi; // (a whisker past a given axis: the mark, no count — 검토 S7-152 §3-1)
         const tip = sm ? `${r.label}${r.mark ? ` · ${r.mark.word}` : ''} · n ${s.n} · 가운데 ${sm.q50.toFixed(2)} · 25 ~ 75: ${sm.q25.toFixed(2)} ~ ${sm.q75.toFixed(2)} · 5 ~ 95: ${sm.q05.toFixed(2)} ~ ${sm.q95.toFixed(2)} · 밖 ${sm.out.length + sm.outMore}(NG ${sm.out.filter((o) => o.ng).length}) — ${READ_WORDS}` : `${r.label} · n ${s.n}`;
         const col = r.color ?? 'currentColor';
         return (
@@ -98,8 +100,8 @@ export function BoxRows({ rows, width, rowH = 22, labelW = 120, onRow, onPoint, 
                 <line x1={X(sm.q50)} x2={X(sm.q50)} y1={mid - 5} y2={mid + 5} stroke={col} strokeWidth={2.5} />
                 {s.points.filter((p) => inside(p.v)).map((p, k) => <circle key={k} cx={X(p.v)} cy={mid} r={2} fill={p.ng ? NG : 'none'} stroke={p.ng ? NG : col} data-nav-skip=""
                   onClick={(e) => { if (p.id && onPoint) { e.stopPropagation(); onPoint(p.id); } }} />)}
-                {left > 0 && <text x={labelW + 1} y={mid + 4} fontSize={9} data-testid="box-past">{`◀${left}`}</text>}
-                {(right > 0 || sm.outMore > 0) && <text x={labelW + 12 + W + 3} y={mid + 4} fontSize={9} data-testid="box-past">{`${right ? `${right}▶` : ''}${sm.outMore ? ` 밖 ${sm.outMore}` : ''}`}</text>}
+                {(left > 0 || wl) && <text x={labelW + 1} y={mid + 4} fontSize={9} data-testid="box-past">{`◀${left || ''}`}</text>}
+                {(right > 0 || wr || sm.outMore > 0) && <text x={labelW + 12 + W + 3} y={mid + 4} fontSize={9} data-testid="box-past">{`${right || wr ? `${right || ''}▶` : ''}${sm.outMore ? ` 밖 ${sm.outMore}` : ''}`}</text>}
               </> : <>
                 {s.points.map((p, k) => <circle key={k} cx={X(p.v)} cy={y0 + stripY(k, s.points.length, rowH)} r={2.2} fill={p.ng ? NG : col} fillOpacity={p.ng ? 1 : 0.7} data-nav-skip=""
                   onClick={(e) => { if (p.id && onPoint) { e.stopPropagation(); onPoint(p.id); } }} />)}

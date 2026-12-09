@@ -40,6 +40,7 @@ def test_a_planted_effect_found_none_planted_none_few_rolls_cannot():
     r = cp.effect(_rolls(8, -3.0), "k1")
     assert abs(r["effect"] + 3) < 0.5 and r["lo"] < r["hi"] < 0 and r["n_rolls"] == 8 and len(r["pairs"]) == 8
     assert r["dose"]["rho"] < 0 and r["dose"]["per_um"] < 0
+    assert r["axis"][0] < r["axis"][1]
     b = r["bins"]  # ('클수록 큰가': five equal bins · the top third planted lower → the last bins lower)
     assert len(b) == 5 and sum(x["sum"]["n"] for x in b) == 240 and b[-1]["sum"]["q50"] < b[0]["sum"]["q50"] - 2 and b[0]["lo"] <= b[0]["hi"] <= b[1]["lo"]
     z = cp.effect(_rolls(8, 0.0, seed=1), "k2")
@@ -68,3 +69,11 @@ def test_a_share_is_compared_by_its_share():
         rolls.append({"roll": f"R{i}", "e": e, "y": y})
     r = cp.effect(rolls, "share", share=True)
     assert round(r["effect"], 1) == 33.3 and r["pairs"][0]["few"] == round(200 / 9, 4)
+
+
+def test_a_shape_index_by_the_relation_views_rule_on_rho():
+    """검토 S7-152 §1-2: no mark — ρ's interval off 0 → seen (● |ρ| ≥ 0.3 · ◐ below) · across 0 and ≤ 0.6 wide → none · else cannot."""
+    base = {"n_rolls": 6, "lo": -1.0, "hi": 1.0, "effect": 0.1}
+    st = lambda d: cp.state({**base, "dose": d}, None, None)  # noqa: E731
+    assert [st({"rho": 0.4, "lo": 0.2, "hi": 0.6}), st({"rho": 0.2, "lo": 0.05, "hi": 0.3}), st({"rho": 0.0, "lo": -0.2, "hi": 0.3}),
+            st({"rho": 0.1, "lo": -0.5, "hi": 0.6}), st(None)] == ["big", "small", "none", "cannot", "cannot"]

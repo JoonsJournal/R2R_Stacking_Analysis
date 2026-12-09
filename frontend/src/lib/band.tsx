@@ -7,7 +7,7 @@ export type RefQ = { q05: number; q25: number; q50: number; q75: number; q95: nu
 export type RefBands = { rows: Record<string, { g?: RefQ | null; d?: RefQ | null }>; cams: Record<string, { g?: RefQ | null; d?: RefQ | null }>;
   misc: Record<string, RefQ | null>; rolls: number; of: number; bars: number };
 
-const INK = '#5B6470';
+const INK = 'currentColor'; // (검토 S7-152 §3-2: the text's colour — dark on light, light on the dark theme)
 
 /** The band over x0 … x1 in a chart whose value → y is `y` (clamped by the chart). Nothing when the numbers are missing. */
 export function RefBand({ q, y, x0, x1, tip, one = false, testid = 'ref-band' }: { q: RefQ | null | undefined; y: (v: number) => number; x0: number; x1: number;
@@ -17,8 +17,8 @@ export function RefBand({ q, y, x0, x1, tip, one = false, testid = 'ref-band' }:
   return (
     <g data-testid={testid} data-n={q.n} pointerEvents="none">
       <title>{tip}</title>
-      {!one && <rect x={x0} width={Math.max(0, x1 - x0)} {...box(q.q05, q.q95)} fill={INK} opacity={0.07} />}
-      <rect x={x0} width={Math.max(0, x1 - x0)} {...box(q.q25, q.q75)} fill={INK} opacity={0.14} />
-      <line x1={x0} x2={x1} y1={y(q.q50)} y2={y(q.q50)} stroke={INK} strokeOpacity={0.5} strokeDasharray="4 3" />
+      {!one && <rect x={x0} width={Math.max(0, x1 - x0)} {...box(q.q05, q.q95)} fill={INK} opacity={0.12} />}
+      <rect x={x0} width={Math.max(0, x1 - x0)} {...box(q.q25, q.q75)} fill={INK} opacity={0.24} />
+      <line x1={x0} x2={x1} y1={y(q.q50)} y2={y(q.q50)} stroke={INK} strokeOpacity={0.6} strokeDasharray="4 3" />
     </g>);
 }

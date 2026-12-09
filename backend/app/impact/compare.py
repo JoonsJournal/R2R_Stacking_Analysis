@@ -4,7 +4,7 @@ difference d = middle Y(much) − middle Y(little); the effect = the rolls' midd
 400 times (a roll is the unit — the seed from the material's key, as relation.py). '클수록 큰가': the rank relation of
 exposure and Y with each roll's middle taken off (rolls pooled · the same draws) and Y per 1 µm (Theil–Sen).
 State: 판단 불가 (rolls < 5 · no interval) · 영향 있음 큼 / 작음 (q < 5 % · the interval off 0 · |effect| at or over the
-Y's mark — none for the shape indices: '있음' only) · 영향 없음 (the interval inside ± the mark) · else 판단 불가."""
+Y's mark) · 영향 없음 (the interval inside ± the mark) · else 판단 불가. The shape indices (no mark): the relation view's rule on ρ."""
 from __future__ import annotations
 
 import numpy as np
@@ -16,6 +16,8 @@ N_BOOT = 400
 MIN_SIDE = 3
 MIN_ROLLS = 5
 ALPHA = 0.05
+STRONG = 0.3  # (|ρ| of a strong relation — relation.py)
+WIDE = 0.6    # (a ρ interval wider than this cannot say 'none' — relation.py)
 
 
 def split(e: list, y: list, settled_at: int | None = None) -> tuple[list[int], list[int]] | None:
@@ -70,19 +72,30 @@ def effect(rolls: list[dict], key: str, share: bool = False) -> dict:
         rb = np.asarray(rb, float)
         rb = rb[np.isfinite(rb)]
         out["bins"] = bins(np.concatenate([p[2] for p in pooled]), yy)
+        out["axis"] = [round(float(np.quantile(yy, 0.05)), 4), round(float(np.quantile(yy, 0.95)), 4)]  # (검토 S7-152 §3-1: the boxes' axis = 5 ~ 95 % of all bars — beyond: ◀ ▶)
         out["dose"] = {"rho": round(rho, 3), "lo": round(float(np.quantile(rb, 0.025)), 3) if len(rb) else None, "hi": round(float(np.quantile(rb, 0.975)), 3) if len(rb) else None,
                        "per_um": round(float(theilslopes(yy, ex).slope), 4)}
     return out
 
 
 def state(r: dict, q: float | None, mark: float | None) -> str:
-    """big · small · yes (no mark — significant) · none · cannot."""
+    """big · small · none · cannot. With a mark (마진 · B 이하 · bar 크기): the effect against it. Without (the shape indices —
+    검토 S7-152 §1-2): the relation view's rule on ρ ('클수록 큰가' · the rolls drawn again) — its interval off 0 → seen (● when
+    |ρ| ≥ 0.3 · else ◐) · across 0 and no wider than 0.6 → none · else cannot. No new threshold."""
     if r["n_rolls"] < MIN_ROLLS or r["lo"] is None:
         return "cannot"
+    if mark is None:
+        d = r.get("dose") or {}
+        lo, hi, rho = d.get("lo"), d.get("hi"), d.get("rho")
+        if lo is None or hi is None or rho is None:
+            return "cannot"
+        if not lo <= 0 <= hi:
+            return "big" if abs(rho) >= STRONG else "small"
+        return "none" if hi - lo <= WIDE else "cannot"
     across = r["lo"] <= 0 <= r["hi"]
     if q is not None and q < ALPHA and not across:
-        return "yes" if mark is None else "big" if abs(r["effect"]) >= mark else "small"
-    if mark is not None and -mark <= r["lo"] and r["hi"] <= mark:
+        return "big" if abs(r["effect"]) >= mark else "small"
+    if -mark <= r["lo"] and r["hi"] <= mark:
         return "none"
     return "cannot"
 

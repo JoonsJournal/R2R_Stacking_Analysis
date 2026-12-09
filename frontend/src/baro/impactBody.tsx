@@ -16,7 +16,7 @@ export const EQVIEW_IMPACT: Analysis = {
 
 type Dose = { rho: number; lo: number | null; hi: number | null; per_um: number } | null;
 type Bin = { lo: number; hi: number; sum: BoxSum };
-type Cell = { ph: string; y: string; effect: number | null; lo: number | null; hi: number | null; q: number | null; state: 'big' | 'small' | 'yes' | 'none' | 'cannot'; n_rolls: number; dose: Dose; bins?: Bin[] | null };
+type Cell = { ph: string; y: string; effect: number | null; lo: number | null; hi: number | null; q: number | null; state: 'big' | 'small' | 'yes' | 'none' | 'cannot'; n_rolls: number; dose: Dose; bins?: Bin[] | null; axis?: [number, number] | null };
 type Pair = { roll: string; few: number; many: number; n_few: number; n_many: number };
 type Answer = { state: 'ready'; n_rolls: number; n_bars: number; order: string[]; ys: string[]; marks: Record<string, number | null>; cells: Cell[];
   pairs: Record<string, Record<string, Pair[]>>; missing: { roll: string; why: string }[] } | { state: 'missing'; act: 'cause'; why: string; n_rolls: number };
@@ -109,7 +109,7 @@ function Dose({ c }: { c: Cell }) {
   return (
     <div data-testid="impact-dose" data-n={c.bins.length} style={{ marginTop: 8 }}>
       <div className="small"><b>{t('baro.impact.dose')}</b>{c.dose ? ` — ρ ${c.dose.rho} (${c.dose.lo ?? '—'} ~ ${c.dose.hi ?? '—'}) · ${t('baro.impact.perUm', { v: c.dose.per_um })}` : ''}</div>
-      <BoxRows rows={c.bins.map((b, i) => ({ key: String(i), label: `${f(b.lo)} ~ ${f(b.hi)}`, sum: b.sum }))} width={380} rowH={22} labelW={96} testid="impact-dose-box" />
+      <BoxRows rows={c.bins.map((b, i) => ({ key: String(i), label: `${f(b.lo)} ~ ${f(b.hi)}`, sum: b.sum }))} width={380} rowH={22} labelW={96} testid="impact-dose-box" domain={c.axis ?? undefined} />
       <div className="small muted">{t('baro.impact.doseWords')} · {READ_WORDS}</div>
     </div>);
 }
