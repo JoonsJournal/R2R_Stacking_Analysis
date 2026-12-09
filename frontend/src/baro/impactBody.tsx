@@ -3,12 +3,14 @@
 // bar 크기 X · Y) · a cell = ▼ worse / ▲ better + ● big · ◐ small (or 'seen' — no mark) · ○ none · — cannot, and the effect.
 // ③ 짝지은 견줌: the cell picked — per roll a line from its bars that went through little to much (Y's middle), the rolls'
 // middle thick. The server's numbers only (app/impact — the rolls' cause answer already made · never started here).
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { Analysis } from './server';
 import { BoxRows, READ_WORDS, type BoxSum } from '../lib/box';
+import { saveCardPng } from '../lib/cardPng';
+import { OptCarryLine, useOptCarry } from './optCarry';
 
 export const EQVIEW_IMPACT: Analysis = {
   url: (q) => `/eqview/impact?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), product: String(q.cond?.product ?? ''), rolls: ((q.cond?.rolls as string[]) ?? []).join(',') })}`,
@@ -32,7 +34,11 @@ export function cellWords(c: Cell): { arrow: string; glyph: string; num: string 
   return { arrow: sig && c.effect ? (worse ? '▼' : '▲') : '', glyph: GLYPH[c.state], num: c.effect == null ? '' : `${c.effect > 0 ? '+' : ''}${Math.abs(c.effect) >= 10 ? c.effect.toFixed(0) : c.effect.toFixed(2)}` };
 }
 
-export function ImpactBody({ resolved, win, view, report, open }: BodyProps) {
+export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProps) {
+  const box = useRef<HTMLDivElement | null>(null);
+  // (동기화 다 — 검토 S7-152a §1-4: opened from a phenomenon (the cause card · a map cell) — that row marked · '넘어옴' in the head)
+  const oc = useOptCarry('impact', {}, (k, v) => { if (k === 'ph') view.set('impact.ph', v); });
+  const phMark = (view.get('impact.ph') as string | null | undefined) ?? null;
   const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
   const root = resolved.units[0]?.ref.root ?? null;
   const [eq, product] = (rolls[0] ?? '').split('|');
@@ -56,12 +62,17 @@ export function ImpactBody({ resolved, win, view, report, open }: BodyProps) {
   const pk = picked && cellOf(picked.ph, picked.y) ? picked : null;
   const pairs = pk ? d.pairs[pk.ph]?.[pk.y] ?? [] : [];
   return (
-    <div data-testid="impact-body" data-state="ready" data-rolls={d.n_rolls} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div ref={box} data-testid="impact-body" data-state="ready" data-rolls={d.n_rolls} data-ph={phMark ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      <OptCarryLine oc={oc} testid="impact-carried" />
+      <div className="row small" style={{ gap: 6, marginBottom: 4 }}>
+        <button type="button" className="core-btn t-body" data-testid="impact-png" onClick={() => { if (box.current) void saveCardPng(box.current, `영향보기_${eq}_${product}`); }}>{t('baro.wi.png')}</button>
+        {root && <a className="core-btn t-body" data-testid="impact-xlsx" href={`/api/eqview/impact.xlsx?${new URLSearchParams({ dataset: root, eq, product, rolls: rolls.map((r) => r.split('|').slice(2).join('|')).join(',') })}`} download>{t('baro.wi.xlsx')}</a>}
+      </div>
       <div className="small muted" data-testid="impact-head">{t('baro.impact.head', { r: d.n_rolls, b: d.n_bars })}{d.missing.length ? ` · ${t('baro.impact.left', { n: d.missing.length })}` : ''}</div>
       <table className="small" data-testid="impact-table" style={{ borderCollapse: 'collapse', margin: '6px 0' }}>
         <thead><tr><th />{d.ys.map((y) => <th key={y} style={{ padding: '2px 8px' }}>{t(`baro.impact.y.${y}`)}</th>)}</tr></thead>
         <tbody>{d.order.map((ph) => (
-          <tr key={ph} data-testid="impact-row" data-ph={ph}>
+          <tr key={ph} data-testid="impact-row" data-ph={ph} data-marked={phMark === ph ? 1 : 0} style={phMark === ph ? { outline: '2px solid var(--accent, #1F5FBF)' } : undefined}>
             <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t(`baro.impact.ph.${ph}`)}</th>
             {d.ys.map((y) => { const c = cellOf(ph, y); if (!c) return <td key={y} style={{ textAlign: 'center', opacity: 0.4 }}>·</td>;
               const w = cellWords(c), on = pk?.ph === ph && pk.y === y;
@@ -75,14 +86,14 @@ export function ImpactBody({ resolved, win, view, report, open }: BodyProps) {
       </table>
       <div className="small muted">{t('baro.impact.legend')}</div>
       {pk && <div className="row" style={{ gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} />
+        <Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} onRoll={(roll) => { if (root) lead?.({ root, kind: 'roll', id: `${eq}|${product}|${roll}` }); }} />
         <Dose c={cellOf(pk.ph, pk.y)!} />
       </div>}
     </div>);
 }
 
 /** ③ — per roll a line from 'little' to 'much' (Y's middle) · the rolls' middle thick. */
-function Pairs({ pairs, label }: { pairs: Pair[]; label: string }) {
+function Pairs({ pairs, label, onRoll }: { pairs: Pair[]; label: string; onRoll?: (roll: string) => void }) {
   if (!pairs.length) return <div className="small muted" data-testid="impact-pairs" data-n={0}>{t('baro.impact.noPairs')}</div>;
   const W = 260, H = 180, P = 24, vs = pairs.flatMap((p) => [p.few, p.many]), lo = vs.reduce((a, b) => Math.min(a, b), Infinity), hi = vs.reduce((a, b) => Math.max(a, b), -Infinity), // (K-1: no spread call)
     span = hi - lo || 1;
@@ -96,7 +107,7 @@ function Pairs({ pairs, label }: { pairs: Pair[]; label: string }) {
         <text x={60} y={H - 6} fontSize={10} textAnchor="middle">{t('baro.impact.few')}</text>
         <text x={W - 60} y={H - 6} fontSize={10} textAnchor="middle">{t('baro.impact.many')}</text>
         <text x={4} y={Y(hi) + 4} fontSize={9}>{+hi.toFixed(3)}</text><text x={4} y={Y(lo) + 4} fontSize={9}>{+lo.toFixed(3)}</text>
-        {pairs.map((p) => <line key={p.roll} data-testid="impact-pair" x1={60} x2={W - 60} y1={Y(p.few)} y2={Y(p.many)} stroke="currentColor" strokeOpacity={0.35}><title>{`${p.roll.split('@')[0]} · ${p.few} → ${p.many} (bar ${p.n_few} · ${p.n_many})`}</title></line>)}
+        {pairs.map((p) => <line key={p.roll} data-testid="impact-pair" data-roll={p.roll} data-nav-skip="" x1={60} x2={W - 60} y1={Y(p.few)} y2={Y(p.many)} stroke="currentColor" strokeOpacity={0.35} strokeWidth={4} style={{ cursor: 'pointer' }} onClick={() => onRoll?.(p.roll)}><title>{`${p.roll.split('@')[0]} · ${p.few} → ${p.many} (bar ${p.n_few} · ${p.n_many})`}</title></line>)}
         <line data-testid="impact-pair-mid" x1={60} x2={W - 60} y1={Y(mf)} y2={Y(mm)} stroke="currentColor" strokeWidth={3} />
       </svg>
     </div>);

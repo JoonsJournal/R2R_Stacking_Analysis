@@ -1686,6 +1686,29 @@ def assume_curve(key: str):
 
 @data.get("/eqview/impact")
 def eqview_impact(eq: str, product: str, rolls: str):
+    """영향 보기 (S7_rc6_걸음0_영향보기 §5) — see _impact."""
+    return _impact(eq, product, rolls)
+
+
+@data.get("/eqview/impact.xlsx")
+def eqview_impact_xlsx(eq: str, product: str, rolls: str):
+    """영향 보기 §8-4 (검토 S7-152a §1-4): the answer as a file — 한눈표 · 짝(롤마다) · 클수록, every sheet headed '시험 — 본 것 · 판정 아님'."""
+    from . import xlsx
+    a = _impact(eq, product, rolls)
+    if a.get("state") != "ready":
+        raise HTTPException(409, "원인 분석 전 — 그 롤들의 원인 분석이 있어야 함")
+    head = ["시험 — 본 것(같은 롤 안의 견줌) · 판정 아님", f"{eq} · {product}", f"롤 {a['n_rolls']} · bar {a['n_bars']}"]
+    s1 = [["현상", "결과", "효과", "구간 아래", "구간 위", "상태", "롤", "ρ", "ρ 아래", "ρ 위", "1 µm 마다"]] + [
+        [c["ph"], c["y"], c["effect"], c["lo"], c["hi"], c["state"], c["n_rolls"], *([c["dose"]["rho"], c["dose"]["lo"], c["dose"]["hi"], c["dose"]["per_um"]] if c.get("dose") else [None] * 4)] for c in a["cells"]]
+    s2 = [["현상", "결과", "롤", "적게", "많이", "bar 적게", "bar 많이"]] + [[ph, y, r["roll"], r["few"], r["many"], r["n_few"], r["n_many"]] for ph, ys in a["pairs"].items() for y, rs in ys.items() for r in rs]
+    s3 = [["현상", "결과", "노출 아래", "노출 위", "n", "5 %", "25 %", "50 %", "75 %", "95 %"]] + [
+        [c["ph"], c["y"], b["lo"], b["hi"], b["sum"]["n"], b["sum"]["q05"], b["sum"]["q25"], b["sum"]["q50"], b["sum"]["q75"], b["sum"]["q95"]] for c in a["cells"] for b in (c.get("bins") or [])]
+    book = xlsx.write_book([("한눈표", head, s1), ("짝", head, s2), ("클수록", head, s3)])
+    return Response(book, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="impact_{eq}_{product}.xlsx"'})
+
+
+def _impact(eq: str, product: str, rolls: str) -> dict:
     """영향 보기 걸음 1 (S7_rc6_걸음0_영향보기 §1 ~ §3 · §5): per phenomenon × result, inside each roll the bars that went through
     much against little. Needs the cause answer of these rolls already made (its fits) — else missing + [원인 분석 ▸]
     (never started here · U-166 ④). The roll files only as kept (no layer read)."""
@@ -1701,6 +1724,12 @@ def eqview_impact(eq: str, product: str, rolls: str):
     v = store.view
     key = _cause_key(eq, rl, frozenset())
     res = v.agg.get(key) if v is not None else None
+    if not isinstance(res, dict) and v is not None:  # (검토 S7-152a §1-4: a made answer over more rolls that holds these — its fits per roll, the others left out)
+        want = {str(r) for r in rl}
+        for k, a in reversed([(k, a) for k, a in v.agg.items() if isinstance(k, tuple) and len(k) > 3 and k[0] == "cause" and k[1] == eq and isinstance(a, dict)]):
+            if want <= {str(x) for x in k[2]} and not k[3] and k[4] == store.key:
+                res = a
+                break
     if not isinstance(res, dict):
         return {"state": "missing", "act": "cause", "why": "원인 분석 전", "n_rolls": len(rl)}
     s = settings()
@@ -1714,6 +1743,8 @@ def eqview_impact(eq: str, product: str, rolls: str):
     IDX = {"Tilt": ("tilt_um_per_layer", 100.0), "Bow": ("bow_um", 1.0), "Twist": ("twist_um_per_100", 1.0)}
     per, missing = [], []
     for i, r in enumerate(order):
+        if r not in {str(x) for x in rl}:  # (an answer over more rolls: only the ones asked)
+            continue
         if not heavy.stored(eq, product, r):
             missing.append({"roll": r, "why": "롤 파일 없음"})
             continue
