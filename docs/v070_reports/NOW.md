@@ -1,3 +1,11 @@
+**12/10 05:09 — rc6 냄: https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc6 (미리 보기) · rc7 가지 엶**
+- 판정 S7-160 '내도 됨'(`0666ee78`) · 묶을 때 볼 것 셋:
+  1. CHECK_rc6 '알고 있는 것' 두 줄(밤의 ops · scenario_walk 메모리 늦음 · 회전 카드 화면 검사가 밤에 안 돎 — 9 · 10 줄을 현장에서) → `641e52d5`. `git diff --stat 0666ee78..641e52d5` = `docs/v070_reports/CHECK_rc6.md | 2 ++` · `1 file changed, 2 insertions(+)` — **문서만**.
+  2. ZIP: rc6wt `make_bundle.py --ref 641e52d5 --version 0.7.0-rc6 --offline` → `Sherlock_BARo_ANDA_0.7.0-rc6.zip — 265 files, 105.9 MB` · **105,870,833 B** · sha256 `eafc4d9abb71be76…` · `--check` → `OK` · 안에 `VERSION`(0.7.0-rc6) · `docs/CHECK_rc6.md` · `설치와_실행.txt` · run.bat `if not defined R2R_ASSUME set R2R_ASSUME=1`.
+  3. 태그 `v0.7.0-rc6`(annotated · 한 번) → `641e52d5` · 묶음 가지 `bundle/v0.7.0-rc6` = `641e52d5` · 미리 보기 릴리스에 ZIP(올라간 크기 105,870,833 B 같음) · 본문 = CHECK_rc6 의 00 ~ 알고 있는 것. force-push 0 · main 손대지 않음.
+- **rc7**: `feat/v0.7-rc7` = `641e52d5`(태그 머리 · origin 올림). 차례(S7-160 §4): ① 매트릭스 → 3D(cur 먼저) ② x16 사본 새 장면(장면 → 파일 스크립트 · 회전 카드 검사 넷 되살림 · U-200 의 `anim_turn_check` 도 씀) ③ U-200 돌려 보기 ④ 7-나 나머지 ⑤ 작은 것 셋 ⑥ U-199 낱말표 · 곁: night.sh 무거운 둘은 1.5 GB 아래면 기다림 · 스왑 5.9 GB 몫 재기(scenario_walk 30 분 · 서버 RSS · 탭 heap 5 분마다).
+- 제 서버 0 · 도는 시험 0.
+
 **12/10 03:39 — S7-159 받음(22:12 에 쓴 것 · 다시 켜기 앞) — 넷 다 함: 건너뜀 이름 · 바뀐 곳 검사 · flaky · ZIP 미리(`0.7.0-d1210`)**
 1. `night_1210/_summary.txt`(213 줄): exit0 183 · not0 2(→ 혼자 다시 지남 · 아래 03:34) · skipped 21 · 'skipped(메모리_…)' 0. **건너뛴 이름 그대로**: bus · camoff · datumband · dummy_fprun · dummy_layers · dummy_matrix · dummy3d · field_insecure · mock_app · rebuild · ui_tip(setup 11) · db_line · load_guard(시험 DB 자리) · glyph_places(두 서버) · heat(쌍둥이 세트 둘) · l1_progress(L1 끝난 사본) · sankey_a(이 데이터에 계열 없음) · cam_card · fp_guide · lang_card · cam_grid(x16 사본이 옛 장면).
 2. rc6 에서 바뀐 곳의 검사: 밤에 돎 — whatif 7 / 0 · arrange 8 / 0 · carry_row 1 / 0 · cause_carry 3 / 0 · menu_level 14 / 0 · rep_cmp · rep_follow · rep_head · rep_marks · rep_mx · rep_open 모두 exit 0 · `sync_sweep exit=0 ok=27 fail=0`. 건너뛴 것 중 바뀐 곳에 닿는 것: **heat**(rc6 에 롤 히트맵 넘기기) → dev 사본 8070 / 8054 에서 혼자: ok 11 · FAIL 1 = 'two twin data sets on this server — []'(밤이 건너뛰는 그 까닭 · 창 · 값 · 색 범위 · 어둡게 · page error 0 은 지남). **cam_card · fp_guide · lang_card · cam_grid**(회전 카드) → 못 돌림: x16 사본이 옛 장면(새 장면으로 다시 만드는 일은 rc7 · 12/8 물음 그대로) — 남은 이름으로 적음.
