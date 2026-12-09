@@ -1,3 +1,6 @@
+**12/09 11:35 — 게이트 ch1209 초록 → rc6 = `344f43f6`(S7-152a ② ~ ⑤) · 게이트 tile1209(`wip/tile` `7a20e5a1` · 혼자 · core +12 −8) 시작**
+- 줄(로그 그대로): `Tests  858 passed | 7 skipped (865)` · `1243 passed, 9 skipped, 2 xfailed` · `883 passed (33.5m)` · `1 flaky` = `[utc] viewstate.spec.ts:25`(옛 틀 ③ → ④ → ③ · bar 따라감 — 기다린 Bar1 대신 Bar6). 게이트 기록 40 개 중 처음. 혼자 `--repeat-each=5` → `40 passed (2.1m)` — 드문 흔들림으로 봄(MatrixPanel 의 ▲ ▼ 는 옛 틀에 값이 없어 그림이 같음).
+
 **12/09 11:26 — S7-153a 받음**: `docs/v070_review/terms_work/` en · zh-CN 2,465 줄(검토자) — rc7 의 내장 사전 · 네 칸 표 · 빠진 열쇠 · lang_sweep 재료. 파일은 고쳐 쓰지 않음(고칠 것은 NOW 에). 오늘 할 일 그대로.
 
 **12/09 11:12 — S7-153 §2-1 확인: '다시 시작 × 마진 ○ +1.00' 은 맞음(상수 · n 작음 아님)**
