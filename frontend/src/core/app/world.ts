@@ -52,7 +52,7 @@ export type Side = {
 };
 
 /** The said line: words · [되돌리기] · (S7-71 §3 ①) one more button of its own. */
-export type Say = { text: string; undo?: () => void; act?: { term: string; run: () => void } };
+export type Say = { text: string; undo?: () => void; act?: { term: string; run: () => void; tip?: string } };
 export type World = {
   ws: Ws; sync: Sync; host: string; w: Workspace;
   act(changes: Change[]): void;

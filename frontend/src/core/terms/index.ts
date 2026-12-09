@@ -260,7 +260,7 @@ registerTerms({
   'core.tabs.at.tab': '탭', 'core.tabs.at.arr': '배열', 'core.tabs.at.float': '떠 있음', 'core.tabs.at.min': '내림', 'core.tabs.at.out': '별도 창',
   'core.group.arrange': '창 배열',
   'core.cmd.arrange.side': '좌우', 'core.cmd.arrange.tile': '바둑판', 'core.cmd.arrange.stack': '상하', 'core.cmd.arrange.none': '모두 탭으로',
-  'core.say.arranged': '창 {n}개를 배열 — {how}', 'core.say.arrangeLeft': '창 {n}개 — {a}개를 배열 · {b}개는 탭에', 'core.say.unarranged': '모두 탭으로 — 창 {n}개',
+  'core.say.arranged': '창 {n}개를 배열 — {how}', 'core.say.arrangeLeft': '창 {n}개 — {a}개를 배열 · {b}개는 탭에', 'core.say.toTile': '바둑판으로', 'core.say.toTileTip': '탐색기 · 상세 창을 접으면 더 들어갑니다', 'core.say.unarranged': '모두 탭으로 — 창 {n}개',
   'core.say.sideRowsFull': '앞의 배열 창 {n}개는 탭으로 — 이 창들만 나란히',
   'core.say.openedTab': '{name} — 탭으로 열었습니다', 'core.say.sideTwo': '나란히',
   'core.say.closed': '창을 닫았습니다', 'core.say.closedN': '창 {n}개를 닫았습니다',

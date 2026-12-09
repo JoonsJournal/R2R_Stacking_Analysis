@@ -38,12 +38,13 @@ export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: 
   const on = (c: Change[]) => { if (c.length) { W.act(c); keepFocus(); } };
   /** An act that can be taken back once (S9a §2 — the four that lose something): the keys' values before it are written
    *  again by [되돌리기] on the said line (this frame's memory only — gone with the line). */
-  const undoable = (changes: Change[], text: string) => {
+  const undoable = (changes: Change[], text: string, act?: { term: string; run: () => void; tip?: string }) => {
     if (!changes.length) return;
     const before = changes.map((c) => { const e = W.ws.model.get(c.key); return e && !e.gone ? { key: c.key, value: e.value } : { key: c.key, gone: true as const }; });
     W.act(changes);
-    W.setSay({ text, undo: () => { W.act(before); W.setSay(undefined); } });
+    W.setSay({ text, undo: () => { W.act(before); W.setSay(undefined); }, ...(act ? { act } : {}) });
   };
+  const arrangeRef: { current: ((how: 'tile') => void) | null } = { current: null };
   return {
     tabs, shown, arranged, arr, mins, floats,
     /** A floating window's first place (no rect kept yet): staggered — the frame keeps it inside the main area. */
@@ -106,7 +107,8 @@ export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: 
       if (W.focused !== win) W.sync.focus(win);
     },
     /** 보기 › 창 배열 — `none`: 모두 탭으로. `max`: the cells the main area has room for. */
-    arrange: (how: Arr['how'] | 'none', max?: number) => {
+    arrange: function arrangeFn(how: Arr['how'] | 'none', max?: number) {
+      arrangeRef.current = (h) => arrangeFn(h);
       const w = view(W.ws.model);
       if (how === 'none') { const n = arrangedOf(w, W.host).length; undoable(unarrange(w, { host: W.host }), t('core.say.unarranged', { n })); return; }
       const main = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('main.core-main') : null;
@@ -116,7 +118,9 @@ export function usePlaces(W: World, kindMin?: (kind: string) => { w: number; h: 
       const all = allOf(w, W.host).filter((id) => { const a = w.windows[id].place?.at; return a === 'tab' || a === 'float'; }).length;
       if (arrOf(w, W.host)?.how === how && arrangedOf(w, W.host).length === all) return; // (the same arrangement of them all — nothing to do)
       if (!all) { W.act(r.changes); return; } // (no window yet: the windows opened next take the cells — nothing to say)
-      undoable(r.changes, r.left ? t('core.say.arrangeLeft', { n: all, a: all - r.left, b: r.left }) : t('core.say.arranged', { how: t(`core.cmd.arrange.${how}`), n: all }));
+      // (검토 S7-152c ③: not all placed side by side or stacked — [바둑판으로] on the line · tile leaving some too: the words alone)
+      undoable(r.changes, r.left ? t('core.say.arrangeLeft', { n: all, a: all - r.left, b: r.left }) : t('core.say.arranged', { how: t(`core.cmd.arrange.${how}`), n: all }),
+        r.left && how !== 'tile' ? { term: 'core.say.toTile', tip: 'core.say.toTileTip', run: () => arrangeRef.current?.('tile') } : undefined);
     },
   };
 }

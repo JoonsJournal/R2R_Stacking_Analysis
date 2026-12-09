@@ -83,8 +83,15 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const s6 = await boxes(), say6 = (await p.locator('[data-testid=say-line]').innerText().catch(() => '')).split('\n')[0];
     const tabs6 = (await W.wins(p)).filter((x) => x.at === 'tab').length;
     check(`⑥ 1366 × 768 바둑판: ${s6.cells.length} arranged · ${tabs6} left as tabs · said "${say6}"`, s6.cells.length >= 1 && s6.cells.length + tabs6 === 5 && (tabs6 === 0 || /탭에/.test(say6)), { s6, tabs6, say6 });
+    { // ⑧ (검토 S7-152c ③): 좌우 leaves some as tabs → the line offers [바둑판으로] (its tooltip) · pressed → tile takes as many or more
+      await W.arrange(p, 'none'); await p.waitForTimeout(300); await W.arrange(p, 'side'); await p.waitForTimeout(700);
+      const s8 = await boxes(), btn = p.locator('[data-testid=say-line] [data-cmd="say.act"]'), offered = await btn.count() ? (await btn.innerText()).trim() : '', tip = offered ? await btn.getAttribute('title') : '';
+      if (offered) { await btn.click(); await p.waitForTimeout(800); }
+      const t8 = await boxes(), again = await p.locator('[data-testid=say-line] [data-cmd="say.act"]').count();
+      check(`⑧ 좌우 ${s8.cells.length} 칸 + 탭 → [${offered}] ("${tip}") → 바둑판 ${t8.cells.length} 칸 · 남으면 단추 없음 (${again})`, s8.arr === 'side' && offered === '바둑판으로' && /접으면 더 들어갑니다/.test(tip ?? '') && t8.arr === 'tile' && t8.cells.length >= s8.cells.length && again === 0, { s8, t8, offered, tip, again });
+    }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 8 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
