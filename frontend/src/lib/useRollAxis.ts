@@ -44,7 +44,7 @@ export function setAxisMode(m: 'layers' | 'equal'): void {
  *  mouse (`onPick`), a double click opens it in ④ (`onOpen`). `plotLeft` = the plot's left edge (page px). */
 export function useAxisNav(axis: BarAxis | null, name: string, plotLeft: () => number,
   on: { onPick?: (uid: string) => void; onOpen?: (uid: string) => void; onSpan?: (a: string, b: string) => void; span?: [string, string] | null | (() => [string, string] | null) },
-  more: Pick<NavSpec, 'onValueZoom' | 'valueAt' | 'valueZone' | 'onContext' | 'onClear' | 'hasSelection'> = {}) { // (RC7 3-1: the run chart's other operations)
+  more: Pick<NavSpec, 'onValueZoom' | 'valueAt' | 'valueZone' | 'onContext' | 'onClear' | 'hasSelection' | 'onHomeAll'> = {}) { // (RC7 3-1: the run chart's other operations)
   const S = useWinStore(); // (5단계 차례 5: a 2판 window's store — its zoom the group's; the old frame: the app store, as before)
   const zoom = S((s) => s.rollZoom);
   const tool = S((s) => s.axisTool);

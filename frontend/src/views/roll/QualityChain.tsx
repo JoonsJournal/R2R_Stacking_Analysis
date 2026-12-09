@@ -113,7 +113,9 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain & { focus?: string[] 
   const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W,
     { onPick: onBar, onOpen: open, onSpan: (a, b) => { setSpan([a, b]); Lk.choose({ uid: a, span: { bars: [a, b], layers: null } }); }, span },
     { onContext, hasSelection: () => !!span, onClear: () => letGo(),
-      onValueZoom: (f) => S.getState().set({ chainCmax: Math.max(1, cmaxRef.current * f) }) }); // (from 0: the zoom keeps 0 at the bottom)
+      onValueZoom: (f) => S.getState().set({ chainCmax: Math.max(1, cmaxRef.current * f) }), // (from 0: the zoom keeps 0 at the bottom)
+      valueZone: (_t, cx) => { const r = svgEl.current?.getBoundingClientRect(); return !!r && cx - r.left < LABEL_W; }, // (차트 조작 대조표 '품질 사슬' 일부 → 됨: the value axis' zone)
+      onHomeAll: () => S.getState().set({ rollZoom: null, chainCmax: null }) }); // (Home: both axes back)
   navRefC.current = navRef;
   const n = ch.bars.length;
   const W = LABEL_W + axis.plotW + AXIS_R; // RC5 4 (#12): the panel's full width, the common axis

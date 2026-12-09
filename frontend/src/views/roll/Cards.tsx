@@ -1,5 +1,6 @@
 // Bottom cards of ③ (wire_02_roll): colour legend with floor / caution / warning ticks, cell markers,
 // selected-roll profile comparison (up to 5 rolls).
+import { useCardZoom } from '../../lib/cardZoom';
 import { appSettings } from '../../lib/appSettings';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, type BarSummary, type ConclusionFragment, type RollMatrix } from '../../api';
@@ -296,18 +297,22 @@ export function RollStats({ m, fill = false, domain, dot }: { m: RollMatrix; fil
     ro.observe(el);
     return () => ro.disconnect();
   }, [fill]);
-  if (m.kind === 'categorical') return null;
-  const st = rollStatsOf(m), { per, all, g, shareR } = st;
+  // (차트 조작 대조표 '롤 비교' 빠짐 → 됨: cardZoom — the rolls across · the value axis on its left (Shift + wheel · the zoom key there) · Home)
+  const st0 = m.kind === 'categorical' ? null : rollStatsOf(m), nPer = st0?.per.length ?? 0;
+  const W = sz?.w ?? 360, H = sz?.h ?? 120, P = fill ? 48 : 28;
+  const z = useCardZoom({ full: [0, Math.max(1, nPer - 1)], plotX: P, plotW: W - 2 * P, valueW: P, name: 'rollstats', minSpan: 1 });
+  if (!st0) return null;
+  const st = st0, { per, all, g, shareR } = st;
   if (per.length < 2) return null;
-  const [lo, hi] = domain ?? [st.lo, st.hi];
-  const W = sz?.w ?? 360, H = sz?.h ?? 120, P = fill ? 48 : 28, X = (i: number) => P + (per.length > 1 ? (i / (per.length - 1)) * (W - 2 * P) : (W - 2 * P) / 2);
-  const Y = (v: number) => H - 18 - ((v - lo) / (hi - lo || 1)) * (H - 30);
+  const base = domain ?? [st.lo, st.hi], [lo, hi] = z.zoomV(base[0], base[1]); // (K-1: no spread call)
+  const X = (i: number) => P + ((i - z.a) / Math.max(1e-9, z.b - z.a)) * (W - 2 * P), inX = (i: number) => i >= z.a - 1e-9 && i <= z.b + 1e-9;
+  const Y = (v: number) => H - 18 - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * (H - 30);
   const ids = m.rows.map((x) => x.roll_id);
   const pic = (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={fill ? { display: 'block' } : { maxWidth: '100%', height: 'auto' }} role="img" aria-label={w('baro.cards.statsAria', {}, '롤 평균과 신뢰구간')}> {/* (narrows with its card at 1366) */}
       <text x={2} y={Y(hi) + 3} fontSize={8} fill={pc('chart-note', '#8A93A0')}>{fmt(hi, 2)}</text><text x={2} y={Y(lo) + 3} fontSize={8} fill={pc('chart-note', '#8A93A0')}>{fmt(lo, 2)}</text>
       <line x1={P} x2={W - P} y1={Y(g)} y2={Y(g)} stroke="var(--border)" strokeDasharray="3 2" />
-      {per.map((x, i) => (
+      {per.map((x, i) => !inX(i) ? null : (
         <g key={x.roll} data-testid="roll-stats-pt">
           {Number.isFinite(x.ci) && <line x1={X(i)} x2={X(i)} y1={Y(x.mean - x.ci)} y2={Y(x.mean + x.ci)} stroke={pc('chart-mark-muted', '#5B6470')} strokeWidth={2} />}
           <circle cx={X(i)} cy={Y(x.mean)} r={3.5} fill={dot ?? pc('baro-compare-0', '#1F5FBF')}><title>{`${rollLabel(x.roll, ids)}: ${fmt(x.mean, 3)} ± ${fmt(x.ci, 3)} ${m.unit} (bar ${x.n})`}</title></circle>
@@ -319,7 +324,7 @@ export function RollStats({ m, fill = false, domain, dot }: { m: RollMatrix; fil
     <div className="panel" data-testid="roll-stats" data-share-roll={shareR.toFixed(3)}>
       <span className="panel-title">{wn('baro.cards.statsTitle', { label: m.label }, <>롤 비교 — {m.label} 롤 평균 ± 95 % CI</>)}</span>
       <div className="small muted">{wn('baro.cards.statsShare', { r: Math.round(shareR * 100), b: Math.round((1 - shareR) * 100), nb: all.length, nr: per.length }, <>변동 몫: 롤 {Math.round(shareR * 100)} % · bar {Math.round((1 - shareR) * 100)} % (bar {all.length}개, 롤 {per.length}개 · 설비·제품 모델 몫은 ② 설비 비교)</>)}</div>
-      {fill ? <div ref={box} style={{ flex: '1 1 auto', minHeight: 120, overflow: 'hidden' }}>{sz && pic}</div> : pic}
+      {fill ? <div ref={(el) => { box.current = el; z.ref(el); }} data-zoom-guard data-testid="roll-stats-nav" data-range={z.rangeAttr} data-vz={z.vz} style={{ flex: '1 1 auto', minHeight: 120, overflow: 'hidden', touchAction: 'none' }}>{sz && pic}</div> : pic}
     </div>
   );
 }

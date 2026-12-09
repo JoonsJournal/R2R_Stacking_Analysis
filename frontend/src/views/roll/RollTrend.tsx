@@ -37,7 +37,7 @@ import { fitDomain } from '../../lib/valueFit';
 
 const MODE_ROWS = ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky'];
 /** RC7 3-3: each row's value axis set by hand (Shift + wheel) — none = fitted to the bars shown (80 %); [값 맞춤] clears them. */
-const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void;
+const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void; clear?: () => void;
   menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void; span?: () => [string, string] | null }>({ dom: {}, set: () => {} }); // (RC7 3-4: the rows' menu · Esc; RC8 B: the span)
 type Value = 'g' | 'd' | 'both';
 type Pt = { uid: string; v: number | null; se: number | null; used: boolean };
@@ -80,7 +80,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given, refBands, 
   useEffect(() => { Lk.handle({ 'trend.full': () => { S.getState().set({ rollZoom: null }); }, 'trend.valueFit': () => { setVdom({}); } }); }, [Lk, S]);
   const axisTool = S((st) => st.axisTool);
   const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean; hasSel: () => boolean; clearSel: () => void } | null>(null);
-  const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }),
+  const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }), clear: () => setVdom({}),
     menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => menuRef.current?.hasSel() ?? false, clearSel: () => menuRef.current?.clearSel(), span: () => spanRef.current }), [vdom]);
   const spanRef = useRef<[string, string] | null>(null);
   const focus = S((s) => s.rtFocus);
@@ -247,13 +247,15 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
   const nav = useAppNav(), Lk = useWinLink(), wd = useWinWords();
   const open = (u: string) => (Lk.look ? Lk.look(u) : nav(barHref(u)));
   const svgEl = useRef<SVGSVGElement | null>(null);
-  const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
+  const vd = useContext(VDom), manual = vd.dom[testid] ?? null, WS = useWinStore();
   const domRef = useRef<{ lo: number; hi: number }>({ lo: 0, hi: 1 }); // (this row's value axis as drawn — Shift + wheel zooms it about the mouse)
   const { ref: navRef } = useAxisNav(axis, 'rolltrend', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + AXIS_L,
     { onPick: (u) => onPick?.(u), onOpen: open, onSpan, span: () => vd.span?.() ?? null },
     { onContext: (u, x, y) => { const b = axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; return b ? vd.menu?.(b.uid, x, y) ?? false : false; },
       hasSelection: () => vd.hasSel?.() ?? false, onClear: () => vd.clearSel?.(),
       ...(kind === 'rho' ? {} : {
+      valueZone: (_t, cx) => { const r = svgEl.current?.getBoundingClientRect(); return !!r && cx - r.left < AXIS_L; }, // (차트 조작 대조표 '롤 경향' 일부 → 됨: the value axis' zone — Shift + wheel / the wheel there zooms the value)
+      onHomeAll: () => { WS.getState().set({ rollZoom: null }); vd.clear?.(); }, // (Home: both axes back — every row's value zoom too)
       valueAt: (_x, y) => { const r = svgEl.current?.getBoundingClientRect(), { lo, hi } = domRef.current; return r ? lo + ((H - 5 - (y - r.top)) / (H - 10)) * (hi - lo) : (lo + hi) / 2; },
       onValueZoom: (f, at) => { const { lo, hi } = domRef.current, c = at ?? (lo + hi) / 2; vd.set(testid, [c - (c - lo) * f, c + (hi - c) * f]); },
     }) });

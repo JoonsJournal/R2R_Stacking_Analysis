@@ -50,7 +50,7 @@ const CHARTS: [string, string][] = [['translation_md', '이동 MD'], ['translati
 const QUAL: [string, string, string][] = [['sigma_um', '흔들림 σ', 'µm'], ['slope_um_per_layer', '초기 기울기', 'µm/층'], ['bias_x_um', '치우침 β x', 'µm'], ['bias_y_um', '치우침 β y', 'µm']];
 const INDEX = (): [string, string][] => [['tilt_um_per_layer', L('tilt')], ['scale_profile_um', L('scale_profile')], ['final_margin', '최종 MARGIN']];
 /** RC7 3-3: each row's value axis set by hand (Shift + wheel) — none = fitted to the bars shown; [값 맞춤] clears them. */
-const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void; span?: [string, string] | null;
+const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void; clear?: () => void; span?: [string, string] | null;
   onSpan?: (a: string, b: string) => void; menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void }>({ dom: {}, set: () => {} }); // (RC7 3-2 · 3-4: drag = bar range, the menu, Esc)
 
 export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: {
@@ -77,7 +77,7 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: 
   const letGo = useLinkSpanFollow(Lk, span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
   const nav = Lk.nav;
   const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean } | null>(null);
-  const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }), span,
+  const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }), clear: () => setVdom({}), span,
     onSpan: (a: string, b: string) => { setSpan([a, b]); Lk.choose({ uid: a, span: { bars: [a, b], layers: null } }); },
     menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => !!span, clearSel: () => letGo() }), [vdom, span]); // eslint-disable-line react-hooks/exhaustive-deps -- (letGo: a new function each render, the same act)
   const [balloon, setBalloon] = useState<number | null>(null);
@@ -202,12 +202,14 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   const Lk = useWinLink(), nav = Lk.nav;
   const svgEl = useRef<SVGSVGElement | null>(null);
   // RC5 2.5: the common axis' controls — click = that bar chosen, double click = ④, the zoom key + wheel = the shared zoom
-  const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
+  const vd = useContext(VDom), manual = vd.dom[testid] ?? null, WS = useWinStore();
   const domRef = useRef<{ lo: number; hi: number }>({ lo: 0, hi: 1 }); // (this row's value axis as drawn — Shift + wheel zooms it about the mouse)
   const { ref: navRef } = useAxisNav(axis, 'datum', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + AXIS_L, {
     onPick: (u) => { const i = bars.findIndex((b) => b.uid === u); if (i >= 0) onPick(i, false); }, onOpen: (u) => (Lk.look ? Lk.look(u) : nav(barHref(u))), onSpan: (a, b) => vd.onSpan?.(a, b), span: vd.span ?? null }, {
     onContext: (u, x, y) => { const b = axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; return b ? vd.menu?.(b.uid, x, y) ?? false : false; },
     hasSelection: () => vd.hasSel?.() ?? false, onClear: () => vd.clearSel?.(),
+    valueZone: (_t, cx) => { const r = svgEl.current?.getBoundingClientRect(); return !!r && cx - r.left < AXIS_L; }, // (차트 조작 대조표 'Datum 줄' 일부 → 됨)
+    onHomeAll: () => { WS.getState().set({ rollZoom: null }); vd.clear?.(); },
     valueAt: (_x, y) => { const r = svgEl.current?.getBoundingClientRect(), { lo, hi } = domRef.current; return r ? lo + ((ROW_H - 6 - (y - r.top)) / (ROW_H - 12)) * (hi - lo) : (lo + hi) / 2; },
     onValueZoom: (f, at) => { const { lo, hi } = domRef.current, c = at ?? (lo + hi) / 2; vd.set(testid, [c - (c - lo) * f, c + (hi - c) * f]); },
   });
