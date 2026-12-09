@@ -33,6 +33,11 @@ const check = (name, ok, got) => { res.push(!!ok); console.log(`${ok ? 'ok  ' : 
     if (OUT) await shot(p, { path: `${OUT}/WI_matrix_d1920.png` });
     await p.getByTestId('mx-assume-as').click(); await p.waitForTimeout(800); const v1 = await mxa.getAttribute('data-view');
     check(`⑤ 매트릭스: 처음 "${v0}" · 줄 "${line5.slice(0, 90)}" · [가정] → "${v1}"`, v0 === 'changed' && /바뀐 bar \d+/.test(line5) && v1 === 'as', { v0, line5, v1 });
+    { // (검토 S7-152a §1-5: ▲ ▼ on the cells the assumption changes — as many as changed, where the cell is big enough)
+      const up = Number(await mxa.getAttribute('data-up')), down = Number(await mxa.getAttribute('data-down'));
+      const el = p.locator('section.core-win[data-kind=rollmatrix] [data-arrows]').first();
+      const arrows = await el.getAttribute('data-arrows').then(Number).catch(() => -1), cells = await el.getAttribute('data-arrow-cells').then(Number).catch(() => -1);
+      check(`⑤ ▲ ▼: 표지 칸 ${cells} = 바뀐 칸 ▲ ${up} + ▼ ${down} · 보이는 곳에 그린 ${arrows}`, cells === up + down && cells > 0 && arrows >= 0 && arrows <= cells, { arrows, cells, up, down }); }
     // 나: a cell pressed → those bars are the pick
     const cell = p.locator('[data-testid=whatif-cell]:not([data-n="0"])').first(), n = Number(await cell.getAttribute('data-n'));
     await cell.click(); await p.waitForTimeout(1500);

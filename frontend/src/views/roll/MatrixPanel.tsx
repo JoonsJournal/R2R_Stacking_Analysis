@@ -70,7 +70,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, rowMarks, repMarks, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false, rowPx }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, rowMarks, repMarks, maxH, selUid = null, pointer, onContext, onTip, cellArrow, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false, rowPx }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -81,6 +81,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   /** 걸음 8 (a 2판 window): what the pointer is over in the frame's tooltip (a cell's lines · a row head's) — rc8's own box
    *  and the head's browser title are not drawn · a double click = the detail pane on that bar (U-43). */
   onTip?: (lines: string[] | null, x: number, y: number) => void;
+  /** 만약 보기 ⑤ (검토 S7-152a §1-5): per cell (the cells' order) a grade made better (1 · ▲) or worse (−1 · ▼) by the assumption — drawn
+   *  at the cell's bottom-right, only where the cell is big enough. */
+  cellArrow?: ArrayLike<number> | null;
   onDouble?: (cell: number) => void;
   /** 걸음 9 (a 2판 window): what the window's commands ask of the drawing — the whole view · the region let go. */
   api?: { current: { fit: () => void; clearRegion: () => void } | null };
@@ -190,6 +193,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     let causeLines = 0; // H8 underlines drawn (data-cause-lines, for the tests)
     let eventDots = 0; // C2 event dots drawn (data-event-dots)
     let dummyMarks = 0; // U-133: dummy bands / corner marks drawn (data-dummy-marks)
+    let arrows = 0; // (만약 보기 ⑤: ▲ ▼ drawn — data-arrows)
     // main
     const ctx = setup(main.current, W, H);
     if (ctx) {
@@ -249,6 +253,12 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             ctx.fillStyle = CAUSE_COLORS[c.main_group?.[i] ?? 'none'];
             ctx.fillRect(left + gapX / 2, y + h - Math.max(2, Math.min(4, h / 4)), Math.max(w, 0.6), Math.max(2, Math.min(4, h / 4)));
             causeLines++;
+          }
+          if (cellArrow && cellArrow[i] && w >= 4 && h >= 4) { // (만약 보기 ⑤: ▲ better · ▼ worse — a small triangle at the cell's bottom-right, its size the cell's)
+            const z = Math.min(6, w * 0.6, h * 0.6), cx = left + gapX / 2 + w - z / 2 - 1, by = y + h - 1, up = cellArrow[i] > 0;
+            ctx.fillStyle = inkP('#1C1F24'); ctx.beginPath();
+            if (up) { ctx.moveTo(cx, by - z); ctx.lineTo(cx + z / 2, by); ctx.lineTo(cx - z / 2, by); } else { ctx.moveTo(cx - z / 2, by - z); ctx.lineTo(cx + z / 2, by - z); ctx.lineTo(cx, by); }
+            ctx.closePath(); ctx.fill(); arrows++;
           }
           if (w < 8 || h < 8) continue;
           const lx = left + gapX / 2;
@@ -548,8 +558,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         timings.current = [];
       }
     }
-    if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); main.current.dataset.dummyMarks = String(dummyMarks); }
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, rowMarks, repMarks, selUid, idx]);
+    if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); main.current.dataset.dummyMarks = String(dummyMarks); main.current.dataset.arrows = String(arrows); main.current.dataset.arrowCells = String(cellArrow ? Array.from(cellArrow).filter((x) => x !== 0).length : 0); }
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, rowMarks, repMarks, selUid, idx, cellArrow]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);

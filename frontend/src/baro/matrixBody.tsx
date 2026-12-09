@@ -113,7 +113,8 @@ function OneMatrix({ resolved, opt, setOpt, win, pick, view, fence, setFence, me
       if (changed && rank(x[1]) < rank(x[0])) up++; else if (changed) down++;
       return asView === 'now' ? now : asView === 'as' ? (x[1] as typeof now) : changed ? (x[1] as typeof now) : null;
     });
-    return { m: { ...m0, cells: { ...m0.cells, final_grade: fg } } as RollMatrix, up, down, label: asBars.label ?? '' };
+    const arrow = m0.cells.uid.map((u) => { const x = b[u]; return x && x[0] !== x[1] ? (rank(x[1]) < rank(x[0]) ? 1 : -1) : 0; }); // (검토 S7-152a §1-5: ▲ ▼ on the cells the assumption changes)
+    return { m: { ...m0, cells: { ...m0.cells, final_grade: fg } } as RollMatrix, up, down, label: asBars.label ?? '', arrow };
   }, [m0, asBars, asView]);
   const m = as?.m ?? m0;
   // (rc6 걸음 4 · 걸음 0 §4-3: ★ ◆ ◇ on the row heads — the same marks as the explorer's (rollMark · the kept rep answer))
@@ -197,13 +198,13 @@ function OneMatrix({ resolved, opt, setOpt, win, pick, view, fence, setFence, me
           {/* (rc8's period bar — the bars per hour, dragged to choose: the group's period · a plain press does not clear it) */}
           {!band && <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
             onChange={(f, t) => setFence(withPeriod(fence, f || t ? { from: f, to: t } : null))} />}
-          {asKey && <div className="row small" data-testid="mx-assume" data-view={asView} style={{ gap: 6, alignItems: 'center', margin: '2px 0 4px' }}>
+          {asKey && <div className="row small" data-testid="mx-assume" data-view={asView} data-up={as?.up ?? 0} data-down={as?.down ?? 0} style={{ gap: 6, alignItems: 'center', margin: '2px 0 4px' }}>
             {(['now', 'as', 'changed'] as const).map((v) => <button key={v} type="button" className={`core-btn t-body${asView === v ? ' on' : ''}`} aria-pressed={asView === v} data-testid={`mx-assume-${v}`} onClick={() => setOpt('assume', `${asKey}|${v}`)}>{t(`baro.mx.as.${v}`)}</button>)}
             {as ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.mx.as.line', { label: as.label, n: as.up + as.down, up: as.up, down: as.down })}</span>
               : asBars && !asBars.bars ? <span className="muted">{t('baro.mx.as.gone')}</span> : null}
             <button type="button" className="core-btn t-body" data-testid="mx-assume-drop" onClick={() => setOpt('assume', '')}>{t('baro.mx.as.drop')}</button>
           </div>}
-          <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
+          <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false} cellArrow={as && asView !== 'now' ? as.arrow : null}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} rowMarks={rowMarks} repMarks={repMarks} maxH={band ? band.maxH : h} selUid={selUid}
             axisMax={band?.axisMax} rowPx={band?.rowPx} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
             onRowHeader={(row, k) => { if (model) { pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); if (!k?.ctrl && !k?.shift) carryRow(m.rows[row].roll_id); } }}
