@@ -1,7 +1,7 @@
 // U-183 B (검토 S7-94a · W-3 · W-4 · W-5): from the cause camera card to the FP continuous chart — [롤 n개 ▸ FP 연속 차트]
 // picks the rolls it was opposite on and opens the chart with that camera's rows only · the other three's median dashed ·
 // that axis flipped, faint · the head '다른 셋과의 관계 −0.xx → +0.xx' + '보이기만 — 자료와 판정은 그대로' · page errors 0.
-// The x16 scratch (scene X16 — one camera opposite on X): EQ=SCX16 CAM=FP3.
+// The scene copy (scripts/gen_scene_files.py — scene X16 = FP3 turned 180°, U-196: the turn card's button · both axes turned): EQ=SCX16 CAM=FP3.
 // Usage: [EQ=SCX16 CAM=FP3] node scripts/fp_guide_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
@@ -21,7 +21,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);
     await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click();
     await p.getByTestId('cause-tab-camera').first().waitFor({ timeout: 120000 }); await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1500);
-    const go = p.getByTestId('cause-card-flip-fp').first();
+    const go = p.getByTestId('cause-card-turn-fp').first(); // (U-196 · rc7 ②: the turn card's button — the scene copy's SCX16 is turned 180°)
     const rolls = ((await go.getAttribute('data-rolls').catch(() => '')) ?? '').split(',').filter(Boolean);
     await go.click();
     const body = p.getByTestId('fprun-body').last(); await body.waitFor({ timeout: 120000 });
@@ -34,7 +34,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     check(`② the head: ${rel.map((x) => x.text).join(' · ')} · "${only}"`, !!rx && rx.r < -0.5 && /→/.test(rx.text) && /보이기만/.test(only), { rel, only });
     const pts = await body.locator('[data-testid=fprun-chart]').evaluateAll((es) => Object.fromEntries(es.map((e) => [e.getAttribute('data-key'), e.getAttribute('data-guide-pts')])));
     const [mx, fx] = (pts[`${CAM}x`] ?? '0,0').split(',').map(Number), [my, fy] = (pts[`${CAM}y`] ?? '0,0').split(',').map(Number);
-    check(`③ drawn: ${CAM} X median ${mx} · flipped ${fx} / ${CAM} Y median ${my} · flipped ${fy} (one axis only)`, mx > 0 && fx > 0 && my > 0 && fy === 0, { pts });
+    check(`③ drawn: ${CAM} X median ${mx} · turned ${fx} / ${CAM} Y median ${my} · turned ${fy} (a 180° turn: both axes)`, mx > 0 && fx > 0 && my > 0 && fy > 0, { pts });
     if (OUT) { await p.locator('[data-testid=say-line]').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {}); await shot(body, { path: `${OUT}/U183B_fp_guides_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();

@@ -190,3 +190,15 @@ def test_the_turn_switch_off_gives_the_old_per_axis_answer(monkeypatch):
     monkeypatch.setattr(camturn, "CAM_TURN", False)
     f = fam(run("X20"), "cam_flip")
     assert f["tests"]["relation"] == ["FP3 X"] and "turn" not in f["tests"]
+
+
+def test_a_camera_turned_90_and_one_that_cannot_be_told():
+    """rc7 ② (검토 S7-160 §4-1 — the scene copy's two new equipments): FP3 turned 90° in all three rolls (X21) — the camera
+    candidate named 90°; FP3 turned 180° while the sheet moves along X only (X22) — X alone opposite, Y not readable: no turn,
+    no mirror, the camera said as 'one axis only' in every roll."""
+    f = fam(run("X21"), "cam_flip")
+    assert [(t["camera"], t["turn"], len(t["rolls"])) for t in f["tests"]["turn"]] == [("FP3", 90, 3)] and not f["tests"]["mirror"]
+    u = run("X22")
+    assert not any(x["key"] == "cam_flip" for x in u["families"])
+    tu = u["camera"]["turns"]
+    assert not tu["turn"] and not tu["mirror"] and [(x["camera"], x["state"], len(x["rolls"])) for x in tu["onlyAxis"]] == [("FP3", "axis:x_opp", 3)]

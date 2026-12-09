@@ -5,6 +5,7 @@ import { registerTerms } from '../core/terms';
 
 /** The keys of the cards (what [낱말 표 내보내기] gives — the field's table to correct). */
 export const CARD_KEYS = [
+  'baro.card.turn.title', 'baro.card.turn.glyph', 'baro.card.turn.when', 'baro.card.turn.until', 'baro.card.turn.flow', 'baro.card.turn.flowNone', 'baro.card.turn.thin', 'baro.card.turn.score', // (rc7 ② · U-196 the turn card — words from 검토 S7-153a terms_work)
   'baro.card.flip.title', 'baro.card.check', 'baro.card.top', 'baro.card.axis.X', 'baro.card.axis.Y', 'baro.card.flip.legend',
   'baro.card.period.all', 'baro.card.period.split', 'baro.card.period.back', 'baro.card.period.mixed',
   'baro.card.shake.title', 'baro.card.shake.this', 'baro.card.shake.others', 'baro.card.shake.all', 'baro.card.shake.target', 'baro.card.shake.rank',
@@ -26,6 +27,14 @@ export const EN: Record<(typeof CARD_KEYS)[number], string> = {
   'baro.card.settle.repLate': 'This roll settles at bar {n}', 'baro.card.settle.midOf': 'middle of {k} rolls',
   'baro.card.settle.filmScale': 'Largest offset {big} µm = ¼ of the side · numbers below = µm per bar', 'baro.card.settle.heatLegend': 'Light 0 — dark {top} µm · white edge = after a long stop',
   'baro.card.settle.title': '{eq} · Settling at the start', 'baro.card.settle.band': 'Roll {k} / {n}', 'baro.card.settle.bandAria': 'Settling per roll — red found · grey not seen · hatched cannot tell', 'baro.card.settle.cannot': '{roll} — cannot tell', 'baro.card.settle.found': '{roll} — settling {a} µm', 'baro.card.settle.none': '{roll} — not seen', 'baro.card.settle.first': 'First bar\'s offset', 'baro.card.settle.at': 'Settled at', 'baro.card.settle.nth': 'bar {n}', 'baro.card.settle.ng': 'NG of the first {n} bars vs the rest', 'baro.card.settle.film': '① First eight bars from above ({roll} · exaggerated)', 'baro.card.settle.filmAria': 'The first eight bars seen from above', 'baro.card.settle.over': '② Roll starts laid over — across bar order · up offset from its level (µm)', 'baro.card.settle.overAria': 'Each roll\'s start — middle line and band', 'baro.card.settle.heat': '③ Rolls × first 12 bars — size of offset · white edge = after a long stop', 'baro.card.settle.heatAria': 'Offset of the first 12 bars per roll', 'baro.card.settle.firstN': 'First {n} bars', 'baro.card.settle.rest': 'The rest', 'baro.card.settle.later': 'Within-roll comparison: in the impact view (rc6)',
+  'baro.card.turn.title': '{eq} · {cam} · installed turned {turn}°',
+  'baro.card.turn.glyph': 'Faint = correct installation · strong = now',
+  'baro.card.turn.when': 'From the roll of {since} · {n} rolls',
+  'baro.card.turn.until': ' · correct from the roll of {until}',
+  'baro.card.turn.flow': 'Movement {m} · flow {f} (correct {ok})',
+  'baro.card.turn.flowNone': 'Cannot be read from the flow',
+  'baro.card.turn.thin': 'Rolls read {n} / {of} — check on site',
+  'baro.card.turn.score': 'Score {s} ({turn}°) · second {s2} ({h2}) · {axes} · roll {n} / {of}',
   'baro.card.flip.title': '{eq} · {cam} · {axis} direction reversed',
   'baro.card.check': 'Check needed',
   'baro.card.top': 'Bar seen from above',
@@ -70,6 +79,14 @@ export const ZH: Record<(typeof CARD_KEYS)[number], string> = {
   'baro.card.settle.repLate': '该卷在第 {n} 个 bar 稳定', 'baro.card.settle.midOf': '{k} 卷的中位数',
   'baro.card.settle.filmScale': '最大偏移 {big} µm = 边长的 ¼ · 下方数字 = 每个 bar 的 µm', 'baro.card.settle.heatLegend': '浅 0 — 深 {top} µm · 白框 = 长时间停机后',
   'baro.card.settle.title': '{eq} · 初期稳定', 'baro.card.settle.band': '卷 {k} / {n}', 'baro.card.settle.bandAria': '每卷的初期稳定 — 红色 发现 · 灰色 未出现 · 斜线 无法判断', 'baro.card.settle.cannot': '{roll} — 无法判断', 'baro.card.settle.found': '{roll} — 初期稳定 {a} µm', 'baro.card.settle.none': '{roll} — 未出现', 'baro.card.settle.first': '首个 bar 的偏移', 'baro.card.settle.at': '稳定于', 'baro.card.settle.nth': '第 {n} 个 bar', 'baro.card.settle.ng': '前 {n} 个 bar 与其余的 NG', 'baro.card.settle.film': '① 前八个 bar 俯视 ({roll} · 放大)', 'baro.card.settle.filmAria': '前八个 bar 的俯视图', 'baro.card.settle.over': '② 对齐各卷起点重叠 — 横轴 bar 顺序 · 纵轴 相对自身水平的偏移 (µm)', 'baro.card.settle.overAria': '各卷起点 — 中线与区间', 'baro.card.settle.heat': '③ 卷 × 前 12 个 bar — 偏移大小 · 白框 = 长时间停机后', 'baro.card.settle.heatAria': '各卷前 12 个 bar 的偏移', 'baro.card.settle.firstN': '前 {n} 个 bar', 'baro.card.settle.rest': '其余', 'baro.card.settle.later': '同卷内比较：见影响视图 (rc6)',
+  'baro.card.turn.title': '{eq} · {cam} · 安装旋转了 {turn}°',
+  'baro.card.turn.glyph': '浅色 = 正确安装 · 深色 = 当前',
+  'baro.card.turn.when': '自 {since} 的卷起 · {n} 个卷',
+  'baro.card.turn.until': ' · 自 {until} 的卷起正确',
+  'baro.card.turn.flow': '移动 {m} · 流 {f}(正确 {ok})',
+  'baro.card.turn.flowNone': '无法从流读取',
+  'baro.card.turn.thin': '已读取卷 {n} / {of} — 请现场确认',
+  'baro.card.turn.score': '得分 {s}({turn}°) · 第二 {s2}({h2}) · {axes} · 卷 {n} / {of}',
   'baro.card.flip.title': '{eq} · {cam} · {axis} 方向相反',
   'baro.card.check': '需要确认',
   'baro.card.top': '从上方看的 bar',

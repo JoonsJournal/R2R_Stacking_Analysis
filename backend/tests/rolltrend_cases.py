@@ -250,6 +250,11 @@ def _swap(dx, dy):
     return dx, dy
 
 
+def _turn90(dx, dy):  # (rc7 ② · 검토 S7-160 §4-1: a camera turned 90° — (x, y) seen as (y, −x), as camturn's r90)
+    dx[2], dy[2] = dy[2], -dx[2]
+    return dx, dy
+
+
 case("D1", "D", "카메라 좌표계가 뒤집힘", _base, post=_flip,
      see="한 대(그림은 FP3)의 DX 가 나머지 세 대와 거울처럼 반대로 움직인다. 느린 경향뿐 아니라 층마다의 작은 흔들림까지 반대다.",
      shape="계산으로는 큰 회전·사다리꼴이 계속 나오지만 실제 형상이 아니다.",
@@ -763,6 +768,10 @@ scene("X18", "한 롤만 FP4 흔들림 3배 — 그 롤의 패턴 (RC7 6-3)", _x
       expect=dict(side="roll", top="R10"))
 scene("X20", "카메라 X 만 반대(거울) — 롤 3개 모두 FP3 의 X 부호만 반대 · 회전 아님 (U-196)", _x9, n_rolls=3, post=_flip,
       expect=dict(no="cam_flip"))
+scene("X21", "카메라 90° 돌아가 설치 — 롤 3개 모두 FP3 가 (Y, −X) 로 봄 (rc7 ② · 검토 S7-160 §4-1)", _x9, n_rolls=3, post=_turn90,
+      expect=dict(side="camera"))
+scene("X22", "가를 수 없음 — 판이 X 로만 움직여 FP3 의 180° 와 거울이 같아 보임 (rc7 ② · 검토 S7-160 §4-1)",
+      lambda sc, r, b, u: {"tx": 0.6 * u}, n_rolls=3, post=_turn180, expect=dict(no="cam_flip"))
 scene("X19", "롤 1개 · FP3 흔들림만 8배, 뒤집힘 없음 (검토 R4-1)", _x9, n_rolls=1, jitter=lambda r: [1, 1, 8, 1, 1, 1, 1, 1],
       expect=dict(no="cam_flip"))
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
