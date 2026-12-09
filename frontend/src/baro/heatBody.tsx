@@ -5,6 +5,7 @@
 // the channels through the FP run chart's adapter. The old frame is as it was (no host: the address keys).
 // (The answers — roll_layers · fp-layers · recurring — are still asked by rc8's own calls (the API's data set); the frame's
 //  questions come with step 7, as the FP run chart's did.)
+import { OptCarryLine, useOptCarry } from './optCarry';
 import { useEffect, useMemo, useRef } from 'react';
 import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
@@ -34,6 +35,7 @@ const KEYS: Record<string, string> = { 'heat.param': 'param', 'heat.view': 'view
   'heat.sub': 'sub', 'heat.range': 'range', 'heat.fitVis': 'fitVis', 'heat.speed': 'speed' };
 
 export function HeatBody({ resolved, opt, setOpt, win, view, fence, setFence, pick, menu, look, tip, report, say }: BodyProps) {
+  const oc = useOptCarry('rollheat', opt, setOpt); // (잇기 대조표 R6: the diagnosis' evidence row of the modes → colour 'mode')
   const th = theme();
   // (S5-31 §3 ①: rc8's empty cells (#F4F5F7) · the gaps between bars (#FFFFFF) · the cells' colour stops — light as rc8's,
   //  dark: the frame's paper and a faint rule, rc8's own dark stops (palette *_DARK) — not a bright band)
@@ -90,6 +92,7 @@ export function HeatBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
   return (
     <div className="baro-heat-body baro-old" data-testid="heat-body" data-sel-layer={(view.get('sel') as { layer?: number | null } | undefined)?.layer ?? undefined} data-model={model?.id} data-rolls={rolls.join(',')} data-param={String(opt.param ?? 'tx')} data-colour={String(opt.colour ?? 'now')} data-sub={String(opt.sub ?? 'Tx')}
       data-view={String(opt.view ?? 'join')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      <OptCarryLine oc={oc} testid="heat-carried" />
       {model && rolls.length > 0 && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinStoreContext.Provider value={store}>

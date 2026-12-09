@@ -4,6 +4,7 @@
 // option. Rows narrow the equipment (걸음 3's lines) · columns the models only (이 모델로 · 빼고). The MARGIN's middle is
 // better when higher — its scale is turned so the bad side stays red (U-155). A row or column picked here is the grid's own
 // (as map A's — the grid follows the set).
+import { MATRIX_METRIC, setOptCarry } from './optCarry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
@@ -133,6 +134,8 @@ export function makeGridBody(initial: string) {
       const rows = at.place === 'cell' && selR.includes(at.rows[0]) ? selR : at.rows;
       const refs = rows.map(eqRef);
       if (at.place === 'cell' && at.cols[0] && colour.k === 'ph') carryCell(root, at.rows[0], at.cols[0], colour.ph); else if (at.place === 'row') clearCarry();
+      if (at.place === 'cell' && colour.k !== 'ph') { const m = MATRIX_METRIC[colour.metric]; if (m) setOptCarry({ kinds: ['rollmatrix'], opts: { metric: m }, from: t(initial === 'settle' ? 'baro.kind.eqmapb' : 'baro.kind.eqcompare'), what: colourName(colour) }); } // (E8: a quality colour → the roll matrix's metric)
+      if (at.place === 'cell' && colour.k === 'ph') setOptCarry({ kinds: ['rollmatrix'], opts: { overlay: 'ph', markPh: colour.ph }, from: t(initial === 'settle' ? 'baro.kind.eqmapb' : 'baro.kind.eqcompare'), what: colourName(colour) }); // (E7: the phenomenon shown → the matrix's marks)
       menu({ place: at.place, ref: refs[0] ?? null, refs }, x, y);
     };
     return (

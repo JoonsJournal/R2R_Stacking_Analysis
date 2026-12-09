@@ -3,6 +3,7 @@
 // roll. Under it what to weigh them by: equipment with one model only (their model part is in the equipment part) and the
 // median rolls per equipment × model · bars per roll (small groups inflate the 'between' parts). The data set whole at
 // first; the explorer's pick narrows the bars counted.
+import { MATRIX_METRIC, setOptCarry } from './optCarry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult, type Question } from '../core/results';
 import { DetailRows } from '../core/frame';
@@ -44,7 +45,7 @@ export function EqlevelsBody({ resolved, win, view }: BodyProps) {
       <table style={{ borderCollapse: 'collapse' }}><tbody>
         {d.rows.map((row) => { let x = 0; return (
           <tr key={row.index} data-testid="eqlevels-row" data-index={row.index} data-eq={row.eq.toFixed(1)} data-picked={picked === row.index ? 1 : 0}
-            onClick={() => view.set('eqlevels.picked', picked === row.index ? null : row.index)} style={{ cursor: 'pointer', background: picked === row.index ? col('surface-2') : undefined }}>
+            onClick={() => { view.set('eqlevels.picked', picked === row.index ? null : row.index); const m = MATRIX_METRIC[row.index]; if (m && picked !== row.index) setOptCarry({ kinds: ['rollmatrix'], opts: { metric: m }, from: t('baro.kind.eqlevels'), what: t(`baro.eqlevels.idx.${row.index}`) }); }} /* (E12: the index → the roll matrix opened next) */ style={{ cursor: 'pointer', background: picked === row.index ? col('surface-2') : undefined }}>
             <td style={{ paddingRight: 8, whiteSpace: 'nowrap', color: col('text-2') }}>{t(`baro.eqlevels.idx.${row.index}`)}</td>
             <td><svg width={W} height={14} aria-label={t(`baro.eqlevels.idx.${row.index}`)}>
               {PARTS.map((p) => { const w = (row[p] / 100) * W, x0 = x; x += w; return (<g key={p}><rect x={x0} y={1} width={Math.max(0, w)} height={12} fill={col(PART_COLOR[p])}><title>{`${t(`baro.eqlevels.part.${p}`)} ${row[p].toFixed(0)} %`}</title></rect>

@@ -3,6 +3,7 @@
 // rolls and bar picked as its marks (rc8's 둘레: the model's other rolls stay), the row order (행 정렬 · 고른 롤만), the
 // overlay · cell display · colour range · dim from the options. A row head or a cell picks that roll · bar (the frame's
 // pick — the window does not decide what a click does); modifiers · the region · the pointer are step 6.
+import { OptCarryLine, useOptCarry } from './optCarry';
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { periodOf, withPeriod } from './period';
 import { useAsync } from '../hooks';
@@ -257,7 +258,11 @@ export function MatrixBody(props: BodyProps) {
   useEffect(() => (tree ? tree.subscribe(() => setTv((x) => x + 1)) : undefined), [tree]);
   const order = (props.opt.group as BandOrder | undefined) ?? 'eq';
   const b = useMemo(() => bandsOf(props.resolved.units, (r) => tree?.describe(r).count, order), [props.resolved.key, tv, order]); // eslint-disable-line react-hooks/exhaustive-deps
-  return b.bands.length + b.left.bands <= 1 ? <OneMatrix {...props} /> : <MatrixBands {...props} b={b} tv={tv} />;
+  const oc = useOptCarry('rollmatrix', props.opt, props.setOpt); // (검토 S7-152a §1-3: the metric · phenomenon of the window it was opened from)
+  return (<>
+    {b.bands.length + b.left.bands <= 1 ? <OneMatrix {...props} /> : <MatrixBands {...props} b={b} tv={tv} />}
+    {oc && <div style={{ position: 'absolute', top: 2, right: 8, zIndex: 3, background: 'var(--surface-1, #fff)', border: '1px solid var(--stroke-2, #ccc)', borderRadius: 4 }}><OptCarryLine oc={oc} testid="matrix-carried" /></div>}
+  </>);
 }
 
 type Scale = NonNullable<ReturnType<typeof scaleFor>>;

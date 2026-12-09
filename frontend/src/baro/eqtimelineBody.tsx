@@ -3,6 +3,7 @@
 // frame: components/Shell draws nothing of its own inside a window host). It opens on the data set whole, by name (the
 // user's way — §3a-2: '설비가 이름순 · 등급의 띠'); rc8's own tool row works inside (its address is the MemoryRouter's).
 // Step 2: the options to the window's tool row · the fence (U-152) · the clicks as the window's own picks · the menu.
+import { MATRIX_METRIC, setOptCarry } from './optCarry';
 import { useWindowHandlers } from '../core/app/handlers';
 import { QUALITY_DEFAULT, TL_GROUPS } from '../lib/qualityMetrics';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -105,6 +106,9 @@ export function EqtimelineBody({ resolved, fence, tip, menu, opt, setOpt, win, r
     onMenu: (id, x, y) => { // (잇기 대조표 E14: a roll marked by the phenomenon shown — its menu opened: that meaning carried to the cause analysis)
       const [eq, model, ...rest] = id.split('|');
       if (ph && ph in TAB_OF && ix.state(id) === 'hit') setCarry({ root, eq, model, fam: ph, tab: TAB_OF[ph], rolls: [rest.join('|')], from: 'map' });
+      { const m = MATRIX_METRIC[typeof opt.metric === 'string' ? opt.metric : 'final_grade']; // (E14: the colour's metric · the phenomenon shown → the roll matrix opened from the menu)
+        setOptCarry({ kinds: ['rollmatrix'], opts: { ...(m ? { metric: m } : {}), ...(ph && ph in TAB_OF ? { overlay: 'ph', markPh: ph } : {}) }, from: t('baro.kind.eqtimeline'),
+          what: [m ? t(`baro.metric.${m}`) : null, ph ? t(`baro.eqmap.ph.${ph}`) : null].filter(Boolean).join(' · ') }); }
       menuR.current({ root, kind: 'roll', id }, x, y); },
     ...(ph ? { markOf: ix.state, rowMark: ix.row } : {}),
     ...(recs ? { records: recs.records } : {}),

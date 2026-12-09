@@ -2,6 +2,7 @@
 // the centre and ± 3σ limits from its earlier rolls (I-MR), the EWMA (an option), rc8's change point (a dashed line with
 // 'before → after'), the equipment records (lines, as on the timeline). A point: the tooltip (roll · model · time · value);
 // a click picks it in the window; a right click is the roll's quick menu. One equipment at a time (paged).
+import { MATRIX_METRIC, setOptCarry } from './optCarry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useResult } from '../core/results';
 import { color, theme } from '../core/style/theme';
@@ -45,6 +46,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view, setOpt }: B
   const ref = resolved.units[0]?.ref ?? null;
   const root = ref?.root ?? '', eq = ref?.kind === 'eq' ? ref.id : null;
   const metric = typeof opt.metric === 'string' ? opt.metric : 'final_margin'; // (검토 S7-145 §2: first a metric that moves)
+  const carryMetric = () => { const m = MATRIX_METRIC[metric]; if (m) setOptCarry({ kinds: ['rollmatrix'], opts: { metric: m }, from: t('baro.kind.eqcontrol'), what: t(`baro.opt.eqcontrol.metric.${metric}`) }); };
   const limits = opt.limits === 'eq' ? 'eq' : opt.limits === 'each' ? 'model' : 'auto'; // (the server's words)
   const q = useMemo(() => (root && eq ? controlQuestion(root, resolved.key, eq, metric, limits) : null), [root, eq, metric, limits, resolved.key]);
   const rq = useMemo(() => (root && eq ? recordsQuestion(root, resolved.key, [eq]) : null), [root, eq, resolved.key]);
@@ -171,7 +173,7 @@ export function EqcontrolBody({ resolved, opt, win, tip, menu, view, setOpt }: B
             onMouseMove={(e) => tip([`${p.roll.split('@')[0]} · ${p.product}`, when(p.t0), `${words} ${num(p.v)} ${c.unit}`.trim(), ...(bad ? [t('baro.eqcontrol.outside')] : [])], e.clientX, e.clientY)}
             onMouseLeave={() => tip(null, 0, 0)}
             onClick={(e) => setPicked((s0) => (e.ctrlKey || e.metaKey ? (s0.includes(k) ? s0.filter((x) => x !== k) : s0.concat(k)) : s0.length === 1 && s0[0] === k ? [] : [k]))}
-            data-nav-skip onContextMenu={(e) => { e.preventDefault(); tip(null, 0, 0); menu({ root, kind: 'roll', id: k }, e.clientX, e.clientY); }} />;
+            data-nav-skip onContextMenu={(e) => { e.preventDefault(); tip(null, 0, 0); carryMetric(); menu({ root, kind: 'roll', id: k }, e.clientX, e.clientY); }} />; // (E13: its metric → the roll matrix opened from the menu)
         })}
         </g>
       </svg>

@@ -4,6 +4,7 @@
 // question, so the store asks once). A candidate pressed stresses it for the group (the group's view `focus` — Q3): the
 // head says "강조: …" and its × lets it go. An evidence line: its bar → the group's current bar (here); a tab only → that
 // window when the tab is a 2판 window now (the frame's open.<kind> — review S5-11 (다)), else the old roll screen's tab.
+import { setOptCarry } from './optCarry';
 import { useEffect, useMemo, useRef } from 'react';
 import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
@@ -96,6 +97,7 @@ export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
     tabSoon.current = setTimeout(() => {
       tabSoon.current = null;
       const kind = KIND_OF_TAB[tab];
+      if (kind === 'rollheat' && row === 'mode') setOptCarry({ kinds: ['rollheat'], opts: { colour: 'mode' }, from: t('baro.kind.rolldiag'), what: t('baro.opt.heat.colour.mode') }); // (R6: the evidence of the modes → the heat map's colour)
       if (kind && open) { open(kind); return; } // (a 2판 window over the rolls chosen — the group follows it)
       const tree = baroTree();
       if (tree && model) toLegacy({ tree, screen: 'roll', root: model.root, members: rollRefs, params: { tab, ...(row ? { row } : {}) }, say: (s) => say?.(s), words: (n) => t('baro.say.narrowed', n) });
