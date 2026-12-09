@@ -92,10 +92,12 @@ export interface Draw {
   modes?: boolean; // 2.6 the mode bars (the layer's move in the eight modes of the corner cameras)
   /** 5단계 차례 7 · 애니메이션 걸음 6: a 2판 window's colours by name (its theme) and its smallest text; none: as rc8 drew. */
   ink?: (name: string, old: string) => string; small?: number;
+  /** U-200 '돌려 보기': where the turned camera's point is before the turn — a faint shadow (null: none for that camera). */
+  ghost?: ([number, number] | null)[];
 }
 
 /** One frame on the canvas (7.1 rule 5: only drawing — no state, nothing allocated beyond the few points). */
-export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpLayers, v: View, s: Draw, hl: number | null): { pts: [number, number][] } {
+export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpLayers, v: View, s: Draw, hl: number | null): { pts: [number, number][]; ghost: [number, number][] } {
   const ink = s.ink ?? ((_n: string, old: string) => old);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -162,6 +164,13 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpL
   }
   poly(s.ref, LAYER.ref, 1.2, 1, [5, 4], 4, true, false);
   poly(s.start, LAYER.barStart, 1.2, 1, null, 3, false, false);
+  if (s.ghost) { // (U-200: the place before the turn — faint, hollow, dashed to where it is drawn now)
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = LAYER.now; ctx.lineWidth = 1.5;
+    s.ghost.forEach((m, c) => { const p = at(c, m), q = at(c, s.now[c]); if (!p) return;
+      ctx.setLineDash([3, 3]); if (q) { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.globalAlpha = 1;
+  }
   poly(s.now, LAYER.now, 2.5, 1, null, 6, false, true);
   // the arrows: at each corner, outside, DX across and DY up (2.4), against the longest change; under 5 % none
   if (s.arrows !== 'off' && s.maxUm > 0) {
@@ -196,7 +205,7 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpL
   if (s.modes) drawModes(ctx, H, d, s.now, s.maxUm, ink, s.small);
   if (s.flash) { ctx.font = 'bold 28px system-ui, sans-serif'; ctx.fillStyle = LAYER.now; ctx.globalAlpha = 0.8; ctx.fillText(s.flash, cx, cy + 10); ctx.globalAlpha = 1; }
   if (s.tag) { ctx.save(); ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = ink('chart-label', '#1C1F24'); ctx.fillText(s.tag, 10, 8); ctx.restore(); }
-  return { pts: s.now.map((m, c) => at(c, m) ?? [-1e6, -1e6]) };
+  return { pts: s.now.map((m, c) => at(c, m) ?? [-1e6, -1e6]), ghost: (s.ghost ?? []).map((m, c) => at(c, m) ?? [-1e6, -1e6]) };
 }
 
 const MODE_LABEL = ['MD', 'CD', 'Δx', 'Δy', '회전', '전단', '사X', '사Y']; // (이동 MD · 이동 CD · 간격 Δx · Δy · 회전 · 전단 · 사다리꼴 X · Y)

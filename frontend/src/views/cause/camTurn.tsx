@@ -32,7 +32,8 @@ export function TurnGlyph({ state, size = 56 }: { state: string; size?: number }
     </svg>);
 }
 
-export function CamTurnCard({ eq, f, onFp }: { eq: string; f: CauseFamily; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y', turn?: number) => void }) {
+export function CamTurnCard({ eq, f, onFp, onAnim }: { eq: string; f: CauseFamily; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y', turn?: number) => void;
+  /** U-200: that roll · camera · turn → the animation, turned back (shown only). */ onAnim?: (rolls: string[], cam: string, turn: number) => void }) {
   const w = useWinWords();
   const turns = (f.tests.turn as TurnSeg[] | undefined) ?? [];
   const states = (f.tests.states as TurnStates | undefined) ?? [];
@@ -64,6 +65,8 @@ export function CamTurnCard({ eq, f, onFp }: { eq: string; f: CauseFamily; onFp?
           </svg>
           {onFp && <button type="button" className="btn sm" data-testid="cause-card-turn-fp" data-rolls={t.rolls.join(',')} onClick={() => onFp(t.rolls, cam, 'x', t.turn)}>
             {w('baro.card.flip.fp', { n: t.rolls.length }, `롤 ${t.rolls.length}개 ▸ FP 연속 차트`)}</button>}
+          {onAnim && t.turn ? <button type="button" className="btn sm" data-testid="cause-card-turn-anim" data-rolls={t.rolls.join(',')} onClick={() => onAnim(t.rolls, cam, t.turn!)}>
+            {w('baro.card.turn.anim', {}, '▶ 애니메이션 ▸')}</button> : null}
         </div>)}
       <div className="small muted" data-testid="cause-card-turn-score">{w('baro.card.turn.score', { s: t.score ?? '—', turn: t.turn ?? 0, s2: t.score2 ?? '—', h2: stateWord(t.second ?? ''), axes: t.both ? '두 축 읽힘' : '한 축만 읽힌 롤 있음', n: t.rolls.length, of: t.of ?? t.rolls.length },
         `점수 ${t.score ?? '—'}(${t.turn}°) · 둘째 ${t.score2 ?? '—'}(${stateWord(t.second ?? '')}) · ${t.both ? '두 축 읽힘' : '한 축만 읽힌 롤 있음'} · 롤 ${t.rolls.length} / ${t.of ?? t.rolls.length}`)}</div>

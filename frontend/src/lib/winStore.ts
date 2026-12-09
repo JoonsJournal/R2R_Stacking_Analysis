@@ -31,7 +31,8 @@ export type WinHost = {
   unfinished?: boolean;
   /** 7단계 차례 7 걸음 3 (증거 → 그 자리): these rolls (of the window's equipment × model) become the pick, the FP run chart
    *  opens on them, and the frame's line says `words`. The old frame: none. */
-  toRolls?: (rolls: string[], words: string, fp?: { cam: string; axis: 'x' | 'y'; turn?: number }) => void; // (U-183 B: fp — the FP chart shows that camera · axis with its guides)
+  toRolls?: (rolls: string[], words: string, fp?: { cam: string; axis: 'x' | 'y'; turn?: number }) => void;
+  toAnim?: (rolls: string[], cam: string, turn: number) => void; // (U-200: the turn card → the animation, '돌려 보기' on that camera · turn) // (U-183 B: fp — the FP chart shows that camera · axis with its guides)
   /** 걸음 0 S7 자리 잡기 §4 (동기화 나): this roll (of the window's equipment) becomes the frame's '지금 묶음' — the explorer's pick
    *  stays. The old frame: none. */
   toLead?: (roll: string) => void;

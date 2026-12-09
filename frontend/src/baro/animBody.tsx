@@ -18,6 +18,8 @@ import { useWindowHandlers } from '../core/app/handlers';
 import { useFprunLink } from './fprunLink';
 import AnimWindow from '../views/roll/AnimWindow';
 import { ANIM_KEYS } from './animOptions';
+import { OptCarryLine, useOptCarry } from './optCarry';
+import { turnDeg, type Turn } from '../lib/turnView';
 import { useModelRolls } from './modelRolls';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
@@ -53,11 +55,19 @@ export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, 
     dataset: model?.root ?? null, hosted: true,
   }), [parity, model?.root]);
   const host = useMemo<WinHost>(() => ({ w: (key, sl) => t(key, sl), dataset: model?.root ?? null }), [model?.root]); // (걸음 6: the words from terms)
+  const oc = useOptCarry('rollanim', opt, setOpt); // (U-200: from the turn card — '돌려 보기' on that camera · turn · [대상대로] puts it back · before the early return: hooks keep their order)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   const at = model && rolls.length ? animAddress(eq, product, rolls) : null;
+  const turnOn = !!opt.turn && opt.turn !== 'off';
   return (
     <div className="baro-anim-body baro-old" data-testid="anim-body" data-model={model?.id} data-rolls={rolls.join(',')} data-value={String(opt.value ?? 'actual')}
-      data-parity={parity} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      data-parity={parity} data-turn={turnOn ? `${String(opt.turnCam ?? 'FP3')}:${String(opt.turn)}` : ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      <OptCarryLine oc={oc} testid="anim-carried" />
+      {turnOn && ( // (U-200: what is shown is turned — said above the picture, with the way back)
+        <div className="row small" data-testid="anim-turn-head" style={{ gap: 8, alignItems: 'center', marginBottom: 4 }}>
+          <b>{t('baro.anim.turn.head', { cam: String(opt.turnCam ?? 'FP3'), deg: turnDeg(opt.turn as Turn) })}</b>
+          <button type="button" className="core-btn t-body" data-testid="anim-turn-off" onClick={() => setOpt('turn', 'off')}>{t('baro.anim.turn.off')}</button>
+        </div>)}
       {at && (
         <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinHostContext.Provider value={host}>

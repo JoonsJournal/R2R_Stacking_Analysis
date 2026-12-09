@@ -11,6 +11,7 @@ import { LinkButtons } from '../../components/LinkButtons';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
+import { turnFrame, type Turn } from '../../lib/turnView';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
 import { downloadUrl } from '../../lib/download';
 import { fmt, rollCode } from '../../lib/format';
@@ -87,6 +88,9 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const [trailSec, setTrailSec] = useWinOpt('roll', 'anim.trailSec', interaction().anim_trail_sec);
   const [join, setJoin] = useWinOpt('roll', 'anim.join', true);
   const [arrows, setArrows] = useWinOpt<'split' | 'one' | 'off'>('roll', 'anim.arrows', 'split');
+  // U-200 (검토 S7-158a): '돌려 보기' — one camera's moves turned back (the FP chart's rule · lib/turnView) · its place before, faint
+  const [turn] = useWinOpt<Turn>('roll', 'anim.turn', 'off');
+  const [turnCam] = useWinOpt<string>('roll', 'anim.turnCam', 'FP3');
   const [smooth, setSmooth] = useWinOpt('roll', 'anim.smooth', true);
   const [square, setSquare] = useWinOpt('roll', 'anim.square', false);
   const [autoF, setAutoF] = useWinOpt('roll', 'anim.autoF', true);
@@ -155,10 +159,12 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     const r = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
     if (canvas.width !== Math.round(W * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
     ctx.save(); ctx.scale(r, r);
-    const drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: moveBetween(d, kind, ref, seq, sp_, smooth && c.playing),
-      startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, ...(paintOn ? { ink: paintC, small: 12 } : {}), flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
+    const tc = turn !== 'off' ? d.cams.findIndex((cm) => cm.name === turnCam) : -1, T = <M extends [number, number] | null>(ms: M[]) => turnFrame(ms, tc, turn);
+    const now0 = moveBetween(d, kind, ref, seq, sp_, smooth && c.playing), ghost = tc >= 0 ? now0.map((m, i) => (i === tc ? m : null)) : undefined;
+    const drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: T(barStart(d, kind, ref, bi, odd)), now: T(now0), ghost,
+      startsAgo: startsAgo.map(T), sameAgo: sameAgo.map(T), trail: trail.map(T), trailLine: line.map(T), join, arrows, maxUm, agePhase, ...(paintOn ? { ink: paintC, small: 12 } : {}), flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
     ctx.restore();
-    if (!LS.announce && !c.playing) canvas.dataset.pts = JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])])); // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none)
+    if (!LS.announce && !c.playing) { canvas.dataset.pts = JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])])); canvas.dataset.ghost = JSON.stringify(drawn.ghost.map((q) => [Math.round(q[0]), Math.round(q[1])])); canvas.dataset.turn = tc >= 0 ? `${turnCam}:${turn}` : ''; } // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none)
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
     if (handle.current) handle.current.style.left = `${(100 * p) / Math.max(1, last)}%`;
@@ -181,7 +187,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         if (same) LS.keep();
         LS.choose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = LS.get().n;
       } }
-  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, paintOn, paintC]);  
+  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, paintOn, paintC, turn, turnCam]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
