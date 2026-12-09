@@ -23,6 +23,7 @@ import { kindGate, kindRows, raisedLine } from '../levels';
 import { splitParts } from '../splitParts';
 import { pickedOf } from '../pass';
 import { sameRef } from '../../core/targets/types';
+import { within } from '../../core/app/lead';
 import { readDatasets, realServer } from '../server';
 import '../terms';
 import { BaroTree, fenced } from '../tree';
@@ -204,7 +205,8 @@ export function baroApp(): AppDef {
         const rollsEach = row?.of === 'bar' && refs.length > 1 && refs.every((r) => r.kind === 'roll');
         const g = kindGate(row, pickedLevel(refs, tree, c), () => (rollsEach ? refs.map((r) => [r]) : splitParts(refs, tree, c.fence ?? {})));
         // (rc6 걸음 3b: open by the table, above a bar — no representative: off, the reason said (split · few · not reckoned))
-        if (REP.on && row?.of === 'bar' && !g && refs.length && refs.every((r) => r.kind !== 'bar')) { const why = repWhy(refs); if (why) return { off: why, hide: false }; }
+        // (rc7 첫 일 · 검토 S7-156 §2: the set's current bar inside the pick (a matrix cell) — followed before the representative)
+        if (REP.on && row?.of === 'bar' && !g && refs.length && refs.every((r) => r.kind !== 'bar') && !(c.cur?.kind === 'bar' && refs === c.members && within(tree, c.cur, refs))) { const why = repWhy(refs); if (why) return { off: why, hide: false }; }
         return g; })()),
     sepWin: SEP_WIN.on, // (별도 창 걸음 0 · U-188: the switch — off: '다른 브라우저 탭으로' as before)
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),

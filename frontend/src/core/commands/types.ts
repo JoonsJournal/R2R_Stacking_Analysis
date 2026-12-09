@@ -40,6 +40,8 @@ export type CmdCtx = {
   /** The members of the set in use. */
   members: TargetRef[];
   fence?: Fence; setFence?: (f: Fence) => void; // (걸음 3-1: the set's fence — the filter: read · set, said with one step back)
+  /** The set's current one, read only (검토 S7-156 §2: the app's gate lets a following window go to it before it refuses the pick). */
+  cur?: TargetRef | null;
   /** What was pressed (a quick menu's row — ARCH_05 6.4 `hit`). */
   hit?: TargetRef;
   /** A place's menu (NOTE_1125 8.5 · 5단계 차례 3-가): the place (a grid's cell · row · col · region · empty) and its targets
