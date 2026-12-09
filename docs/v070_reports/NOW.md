@@ -1,3 +1,5 @@
+**12/09 12:38 — 밤 시험을 22:00 에 걸어 둠(하나만)**: 배경 일 `bwq8m4mqk` — 22:00 이 되면 night · gate · playwright · pytest 가 도는지 ps 로 보고, 없을 때만 `night.sh <rc6 머리> night_1210`. 걸기 앞 ps: 기다리는 밤 · 게이트 일 0. **다시 걸지 말 것** — 22:06 에 night.sh 가 하나인지 · _summary 가 한 벌인지 봄.
+
 **12/09 12:37 — 게이트 tile1209 초록 → rc6 = `7a20e5a1`([바둑판으로] · core +12 −8) — S7-152a 의 ① ~ ⑥ 모두 rc6**
 - 줄(로그 그대로): `Tests  858 passed | 7 skipped (865)` · `1243 passed, 9 skipped, 2 xfailed` · `883 passed (33.4m)` · `1 flaky` = `[utc] v070_dbwin.spec.ts:30`(DB 받기가 창을 닫아도 이어짐). 게이트 기록 60 개 중 처음 · 게이트 나무에서 `R2R_REQUIRE_DB=1 --repeat-each=5` → `20 passed (1.1m)`(camwt 에서 돌린 첫 번은 시험 DB 설정이 없어 20 failed — 셈에 넣지 않음).
 - 남은 오늘: 새 것 없음(18:00 끊음 전 받을 것만) · 22:00 rc6 커밋 → 밤 시험(혼자 · ps 먼저 · 5 분 뒤 _summary 한 벌).
