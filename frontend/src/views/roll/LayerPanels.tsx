@@ -1,5 +1,6 @@
 // ③ roll view: in-roll pooled trend (bottom tab), kept from the ribbon view.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useCardZoom } from '../../lib/cardZoom';
 import { useWinHost, useWinWords, useWinWordsNode } from '../../lib/winStore';
 import { useSessionState } from '../../lib/viewState';
 import {
@@ -34,6 +35,13 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
   const host = useWinHost(), at = useRef({ x: 0, y: 0 }); // (차례 4 걸음 8: a 2판 window's frame tooltip — the old frame: Recharts' own box)
   const wins = (pooled?.windows ?? []).filter((w) => w.center >= first && w.center <= last);
   const segs = [...new Set(wins.map((w) => `${w.epoch_id}|${w.roll_id}`))];
+  // (차트 조작 대조표 '풀링 추세' 빠짐 → 됨 · 검토 S7-152a §1-2: cardZoom — the windows across (wheel with the zoom key · drag) · the value
+  //  axis on the left (Shift + wheel · the zoom key there) · Home both back)
+  const [plotW, setPlotW] = useState(600), wrap = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { const el = wrap.current; if (!el) return undefined; const ro = new ResizeObserver(() => setPlotW(Math.max(100, el.clientWidth - 60))); ro.observe(el); return () => ro.disconnect(); }, []);
+  const z = useCardZoom({ full: [first, Math.max(first + 1, last)], plotX: 44, plotW, valueW: 44, name: 'pooled', minSpan: 2 });
+  const vals = wins.flatMap((x) => [x.value, x.ci95_lo, x.ci95_hi]).filter((v): v is number => v != null && Number.isFinite(v));
+  const yDom: [number, number] | undefined = z.vz !== 1 && vals.length ? z.zoomV(vals.reduce((a, b) => Math.min(a, b), Infinity), vals.reduce((a, b) => Math.max(a, b), -Infinity)) : undefined;
   const data = wins.map((w) => ({
     x: w.center, v: w.value, tier: w.tier,
     [`v_${w.epoch_id}|${w.roll_id}`]: w.value,
@@ -60,12 +68,12 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
         <span className="chip">{wn('baro.pl.conf', { a: nConf, b: wins.length }, <>확정 창 {nConf}/{wins.length}</>)}</span>
         {best && <span className="chip">{wn('baro.pl.best', { a: label(best.index_from), b: label(best.index_to), v: fmt(best.value, 1), u: pooled?.unit ?? '', lo: fmt(best.ci95_lo, 1), hi: fmt(best.ci95_hi, 1), t: fmt(best.t, 1) }, <>최대 t 값: {label(best.index_from)}–{label(best.index_to)} → {fmt(best.value, 1)} {pooled?.unit} (95% CI {fmt(best.ci95_lo, 1)}…{fmt(best.ci95_hi, 1)}, t={fmt(best.t, 1)})</>)}</span>}
       </div>
-      <div style={{ height: 200 }} onPointerMove={host?.tip ? (e) => { at.current = { x: e.clientX, y: e.clientY }; } : undefined} onPointerLeave={host?.tip ? () => host.tip?.(null, 0, 0) : undefined}>
+      <div ref={(el) => { wrap.current = el; z.ref(el); }} data-zoom-guard data-testid="pooled-nav" data-range={z.rangeAttr} data-vz={z.vz} style={{ height: 200, touchAction: 'none' }} onPointerMove={host?.tip ? (e) => { at.current = { x: e.clientX, y: e.clientY }; } : undefined} onPointerLeave={host?.tip ? () => host.tip?.(null, 0, 0) : undefined}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
             <CartesianGrid stroke="#EEF0F3" />
-            <XAxis dataKey="x" type="number" domain={[first, last]} tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: w('baro.pl.axis', {}, '창 중심 (적층 순서)'), fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
-            <YAxis tick={{ fontSize: 10 }} width={48} label={{ value: pooled?.unit ?? '', angle: -90, position: 'insideLeft', fontSize: 10, dx: 12 }} />
+            <XAxis dataKey="x" type="number" domain={[z.a, z.b]} allowDataOverflow tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: w('baro.pl.axis', {}, '창 중심 (적층 순서)'), fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
+            <YAxis tick={{ fontSize: 10 }} width={48} domain={yDom ?? ['auto', 'auto']} allowDataOverflow={!!yDom} label={{ value: pooled?.unit ?? '', angle: -90, position: 'insideLeft', fontSize: 10, dx: 12 }} />
             {host?.tip ? <Tooltip content={<PooledFrameTip tip={host.tip} at={at} unit={pooled?.unit ?? ''} />} />
               : <Tooltip formatter={(v) => (Array.isArray(v) ? v.map((x) => fmt(Number(x), 1)).join(' … ') : fmt(Number(v), 1))}
               labelFormatter={(_, p) => (p?.[0]?.payload?.label as string) ?? ''} />}

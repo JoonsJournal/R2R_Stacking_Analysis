@@ -213,6 +213,7 @@ export function TimelineScreen() {
   const svgW = LEFT_PAD + width + RIGHT_PAD;
   // zooming keeps the time in the middle of the view where it was
   const centre = useRef<number | null>(null);
+  const dragRef = useRef<{ x: number; left: number; moved: boolean } | null>(null);
   const zoomTo = (z: number) => {
     const el = box.current;
     if (el && view) centre.current = tOf(el.scrollLeft + (el.clientWidth - LABEL_W - DIST_W) / 2);
@@ -227,8 +228,16 @@ export function TimelineScreen() {
       countUse('timeline.key.zoom+wheel');
       zoomTo(Math.max(1, Math.min(60, zoom * (e.deltaY > 0 ? 1 / 1.25 : 1.25))));
     };
+    // (차트 조작 대조표 '설비 타임라인' 빠짐 → 됨 · 검토 S7-152a §1-2: a drag moves the time across (past 4 px — a click stays a click,
+    //  the click that ends a drag picks nothing) · Home = the whole time again)
+    // (the drag kept in a ref — this effect runs again on every render, a hover's among them)
+    const down = (e: PointerEvent) => { if (e.button !== 0) return; dragRef.current = { x: e.clientX, left: el.scrollLeft, moved: false }; el.focus({ preventScroll: true }); };
+    const move = (e: PointerEvent) => { const drag = dragRef.current; if (!drag) return; const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) < 4) return; drag.moved = true; el.scrollLeft = drag.left - dx; };
+    const up = () => { const drag = dragRef.current; if (drag?.moved) { countUse('timeline.drag'); const stop = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); }; el.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 0); } dragRef.current = null; };
+    const key = (e: KeyboardEvent) => { if (e.key !== 'Home') return; e.preventDefault(); countUse('timeline.key.home'); setZoom(1); el.scrollLeft = 0; };
     el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
+    el.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); el.addEventListener('keydown', key);
+    return () => { el.removeEventListener('wheel', wheel); el.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); el.removeEventListener('keydown', key); };
   });
   useLayoutEffect(() => {
     const el = box.current;
@@ -424,7 +433,7 @@ export function TimelineScreen() {
               <Minimap rows={rows} t0={view.t0} t1={view.t1} onMove={moveTo}
                 view={{ left: vp.left, top: vp.top, width: Math.max(1, vp.w - LABEL_W - DIST_W), height: Math.max(1, vp.h - AXIS_H), fullW: svgW, fullH: Math.max(1, fullH) }} />
             </div>
-            <div className="tl-scroll" ref={box} onScroll={onScroll} data-testid="timeline" role="img" aria-label="설비 × 시간 롤 막대">
+            <div className="tl-scroll" ref={box} tabIndex={-1} onScroll={onScroll} data-testid="timeline" data-zoom={zoom} role="img" aria-label="설비 × 시간 롤 막대">
               <div className="tl-axis" style={{ width: LABEL_W + DIST_W + svgW, height: AXIS_H }}>
                 <div className="tl-corner" style={{ width: LABEL_W + DIST_W }}>설비 <span className="muted small">· 등급 분포</span></div>
                 <svg width={svgW} height={AXIS_H} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }}>
