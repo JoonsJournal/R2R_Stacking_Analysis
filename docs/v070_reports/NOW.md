@@ -1,3 +1,14 @@
+**12/10 08:10 — rc7 ③ U-200 애니메이션 '돌려 보기' → `e74b06d6`(`wip/rc7-turn` · ② 위 · +166 −15 · core 0 · barshape 0 · 서버 0) · 게이트 scene1210(②) 도는 중**
+- 규칙: `lib/turnView.ts` 가 FP 연속 차트의 `fpGuides.turnedSource` 를 그대로 씀(따로 적지 않음) · `turnView.test` — 같은 점에 FP 의 바꿈과 애니메이션의 바꿈이 같은 값(90 · 180 · 270 · 두 축) 3 / 3.
+- 창: 옵션 '돌려 보기'(끔 · 90° · 180° · 270° — 도구 줄 · 상세 · 퀵 메뉴) · '돌려 볼 카메라'(FP1 ~ FP4 · 처음 FP3) · 돌린 카메라만 돌린 값(지금 · 시작 · 잔상 · 자취) · **돌리기 전 자리 = 옅은 빈 원 + 점선** · 머리 '돌려 보기 — {cam} {θ}° · 보이기만(판정 · 등급 그대로)' + [돌려 보기 끄기].
+- 길: 원인 분석 돌아감 카드 **[▶ 애니메이션 ▸]** → 같은 롤을 고르고 애니메이션을 엶 · optCarry 로 카메라 · 각도 · '넘어옴 — 원인 분석 · 돌려 보기 FP3 180° · [대상대로]'.
+- `anim_turn_check`(장면 사본 8076 / 8055): SCX16 180° **5 / 5** · SCX21 90° **5 / 5** — ① 카드 단추(롤 3) ② 창의 옵션 · 머리 · 넘어옴 ③ 그림자 하나 · 돌린 점이 그림자에서 떨어짐(20 px · 12 px) ④ 끄면 머리 · 그림자 없음 · 그 카메라가 그림자 자리로(0 px) · 다른 셋 그대로 · page error 0.
+- 고친 것 하나: 넘김 hook 을 처음엔 AnimBody 의 이른 return 뒤에 둠 → 설정을 처음 읽는 창에서 몸이 안 뜸(`anim_check` 이 잡음) → return 앞으로. 뒤 `anim` 19 / 0 · `pause_marks` 3 / 0. `play_check` 의 FAIL 1('pressed again: stopped')은 U-200 없는 빌드에서도 같은 사본에서 같음 — 장면 사본의 데이터 몫(큰 사본에서는 밤에 지남).
+- 사진(어둡게 1920 · SCX21): `U200_turn_90_d1920.png` · `U200_turn_off_d1920.png`(shot_guard).
+- 동기화 가 · 나 · 다 · 라: 가(묶음 고름) — 카드가 그 롤을 고르고 창은 고름을 따름(그대로) · 나(지금 bar · 층) — 돌려 보기는 그림만 바꿈 · 재생 · 지금 층 그대로 · 다(옵션) — 돌려 보기는 창의 옵션(다른 창에 번지지 않음 · 넘김은 새로 연 창 한 번) · 라(다시 셈) — 셈 0 이라 다시 읽을 것 없음.
+- 영어 화면: 새 열쇠(`baro.anim.turn.head` · `.off` · `.what` · `baro.card.turn.anim` · `baro.opt.anim.turn*` · `turnCam*`)는 en · zh 에 아직 없어 한국어로 보임 → ⑥ U-199 의 빠진 열쇠 목록으로.
+- tsc 0 · 단위 `Tests  861 passed | 7 skipped (868)` · eslint error 0. 제 서버 내림.
+
 **12/10 07:59 — 게이트 mx3d1210 초록 → rc7 = `1121f7ad`(① 매트릭스 → 3D · core +3 −1) · 게이트 scene1210(`wip/rc7-scene` `a674d91d`) 시작(혼자)**
 - 줄(로그 그대로): `Tests  858 passed | 7 skipped (865)` · `1243 passed, 9 skipped, 2 xfailed, 2 warnings in 859.65s (0:14:19)` · `8 skipped` · `884 passed (33.6m)` — flaky 0.
 - `feat/v0.7-rc7` 641e52d5 → 1121f7ad(앞으로만 · force 0). camwt 떼고 rc6wt 에 `wip/rc7-scene`.
