@@ -1,3 +1,8 @@
+**12/10 16:49 — 게이트 poolc1210 초록 → rc7 = `d07bbeb3`(⑥ 조건 ② ③ ④) · 표지 걸음 일꾼 잼 · refused + labels → `wip/rc7-reflab` `a49be2f1` → 게이트 reflab1210(혼자)**
+- poolc1210 줄(로그 그대로): `1265 passed, 9 skipped, 2 xfailed, 2 warnings in 863.46s (0:14:23)` · `8 skipped` · `884 passed (33.9m)` — flaky 0 · 앞당기기 앞 검토 다시 봄(새 것 없음) → `feat/v0.7-rc7` 2db08398 → **d07bbeb3**.
+- **표지 걸음을 일꾼으로 — 받는 값**(큰 사본 복제 · 롤 120 · 롤 파일은 있음 · 게이트 없음): 본 프로세스 **59.7 s** · 일꾼 8 **18.2 s · ×3.28** · **표지 120 / 120 같음**. `worker_mb` 900(이 사본 bar 30,362 줄) · `workers()` = 7(메모리). → 표지 걸음 874 롤 ~10 분 → ~3 분 어림(롤 파일이 있는 때).
+- 한 가지에 둘(rc7 위): `f5022069`(열 때 거절 뒤의 길) + `16b3258f` → cherry-pick `a49be2f1` · 단위 863 · 둘레 51 passed.
+
 **12/10 16:27 — S7-167 받음(결함 몫 둘은 rc7 그대로 · 조건 하나) · 조건 `f5022069`(`wip/rc7-refused` · d07bbeb3 위) · 표지 걸음 일꾼 `16b3258f`(`wip/rc7-labels`) · 게이트 poolc1210 e2e 도는 중**
 - **S7-167 §1 의 조건 — 열 때 거절 뒤의 길 `f5022069`**(+43 −3 · core 0 · barshape 0 · 반나절 안): `store.get` 에서 `summary.prepare` 가 `DispLoss` 면 **`engine_refused.json`**(이 엔진 열쇠 · 저장된 열쇠 · 까닭 · 때) · '옛 길'(메모리에서 통째 다시 셈)로 떨어지지 않고 **lazy 로 저장된 그대로** · `View.notice`(데이터 세트 목록의 notice)에 '다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈하면 셈한 층 값이 빠지는 설비가 있어 다시 셈하지 않고 저장된 셈 그대로 엶(rc8 에서 고침) — 저장하지 않음 — … 설비 3 …'. 다음 열기: 엔진 · 저장된 열쇠가 같으면 다시 셈 없이 lazy · 다르면 그대로 물음.
   - 받는 값(사본 `scratch_ref` — EQ001 · EQ003 · EQ004 의 active_fp '' + 저장된 cache_key 를 옛 값으로): **첫 열기 505 s**(다시 셈 한 번 → 거절) · lazy · notice · 표시 있음 · 변위 표 그대로(빈 설비 0) / **둘째 열기(새 프로세스) 1 s** · lazy · 같은 notice · 변위 표 그대로. 시험 `test_a_refused_recompute_is_marked_and_the_next_open_skips_it`(같은 엔진 · 열쇠 → 건너뜀 · 엔진이나 열쇠가 다르면 다시 물음).
