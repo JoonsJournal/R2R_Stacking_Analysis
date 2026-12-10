@@ -28,6 +28,9 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.getByTestId('fprun-guide-head').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(2500);
     const keys = await body.locator('[data-testid=fprun-chart]').evaluateAll((es) => [...new Set(es.map((e) => e.getAttribute('data-key')).filter((k) => /^FP\d[xy]$/.test(k ?? '')))]);
     check(`① the button: ${rolls.length} rolls → the chart shows ${keys.join(' · ')}`, rolls.length > 0 && keys.length === 2 && keys.every((k) => k.startsWith(CAM)), { rolls, keys });
+    // (검토 S7-164 §6 ②: the button's rolls are the pick — all of them, not the last one alone)
+    const picked = (await p.locator('text=/^롤 \\d+ · bar \\d+/').last().innerText().catch(() => '')).trim(); // (the explorer's foot — rolls picked: '롤 n · bar N')
+    check(`①b the explorer: "${picked}" (the button's ${rolls.length})`, picked.startsWith(`롤 ${rolls.length} ·`), { picked, rolls });
     const rel = await p.getByTestId('fprun-guide-rel').evaluateAll((es) => es.map((e) => ({ ax: e.getAttribute('data-axis'), r: Number(e.getAttribute('data-r')), text: (e.textContent ?? '').trim() })));
     const only = (await p.getByTestId('fprun-guide-only').first().innerText().catch(() => '')).trim();
     const rx = rel.find((x) => x.ax === 'x');
@@ -39,5 +42,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 3 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
