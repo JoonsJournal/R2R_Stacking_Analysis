@@ -1436,6 +1436,18 @@ class AssumeIn(_BaseModel):
     scenario: dict = _Field(default_factory=dict)  # {steps: [{kind, …}]}
 
 
+def _assume_engine(scope: dict) -> str:
+    """U-201 ⑤ (검토 S7-163c §3-2): the result's key part for the data — the engine key and the scope's bars' content stamp
+    (app.rollstamp), not store.key (its 'updated' renamed every result whenever the data set grew)."""
+    from . import rollstamp
+    eq, prod = str(scope.get("eq") or ""), scope.get("product")
+    g = store.frame(eq, str(prod) if prod else None) if eq else pd.DataFrame()
+    rl = [str(r) for r in scope.get("rolls") or []]
+    if rl and len(g):
+        g = g[g["roll_id"].astype(str).isin(rl)]
+    return f"{(store.data.info.get('cache_key') or '') if store.data is not None else ''}|{rollstamp.stamp(g) if len(g) else '-'}"
+
+
 def _assume_bars(scope: dict) -> list[dict]:
     eq, prod = str(scope.get("eq") or ""), scope.get("product")
     if not eq:
@@ -1500,7 +1512,7 @@ def assume_run(body: AssumeIn, waiter: str | None = None):
     p, st = l1job.ds_path(), l1job.stamp()
     if p is None:
         raise HTTPException(404, "no data set")
-    k = sc.key(defn, store.key, st, body.scope)
+    k = sc.key(defn, _assume_engine(body.scope), st, body.scope)
     if ast.read(p, k, st) is not None:
         return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
     bars = _assume_bars(body.scope)
@@ -1556,7 +1568,7 @@ def assume_answer(scope: str = "", scenario: str = ""):
         defn = sc.canonical(sn)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
-    return assume_result(sc.key(defn, store.key, l1job.stamp(), sc_), "bars")  # (the run keys the definition before M2's σ is filled in — the same key)
+    return assume_result(sc.key(defn, _assume_engine(sc_), l1job.stamp(), sc_), "bars")  # (the run keys the definition before M2's σ is filled in — the same key)
 
 
 @data.get("/assume/result")
@@ -1643,7 +1655,7 @@ def assume_curve_run(body: AssumeCurveIn, waiter: str | None = None):
     p, st = l1job.ds_path(), l1job.stamp()
     if p is None:
         raise HTTPException(404, "no data set")
-    k = sc.key({}, store.key, st, body.scope, {"curve": "M2", "cam": body.cam, "axis": body.axis})
+    k = sc.key({}, _assume_engine(body.scope), st, body.scope, {"curve": "M2", "cam": body.cam, "axis": body.axis})
     f = p / ast.DIR / f"{k}.curve.json"
     if f.exists():
         return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
