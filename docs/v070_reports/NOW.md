@@ -1,3 +1,14 @@
+**12/11 07:28 — scenario_walk 깨끗(rc7) · S7-171 받음 · 사진 열(어둡게) · 사진이 찾은 셋 고침 `wip/rc7-shots`(게이트 앞) · 밤의 꾸린 사본 둘**
+- **scenario_walk**(rc7 `b3082ff6` 빌드 · 큰 사본 · 혼자) 줄 그대로: `page errors 0 · console errors 0 · 4xx not expected 0 · server 5xx 0 · stuck 0 · server warnings 0 · (expected 4xx 12)`.
+- **S7-171**(06:02) 받음: ① 꾸린 사본 둘을 밤에(건넘 0) ② 밤의 메모리 — 문턱을 '쓸 수 있는 메모리'로 · 모자라면 서버를 다시 띄운 뒤 · 5 분마다 큰 프로세스 셋 ③ **12/13 20:00 쯤 다시 켜고 rc7 밤**.
+- **사진**(`docs/v070_reports/img` · shot_guard): U-202 — `U202_fp_off` · `U202_fp_card_FP3`(카드 [FP ▸] → FP3 180°) · `U202_fp_FP3_90` · `U202_fp_FP1_FP3_90` · `U202_fp_anim_FP1_FP3_90`(나란히) · `U202_anim_sepwin_FP1_FP3_90`(별도 창) / 3D 까닭 — `S7_168a_3d_nogl` · `S7_168a_3d_restored` / ① 진행 줄 — `U201_calcline_running` · `U201_calcline_held`.
+- **사진을 찍다 찾은 셋 → 고침**(core 0 · barshape 0):
+  - FP 에서 FP3 줄로 내리면 돌려 보기 단추 · 머리가 화면 밖 → 창 몸 위에 붙음(sticky) `6e78b0f0` · `fprun_frame` 29 / 29(큰 사본).
+  - 애니메이션의 넘어옴 줄 '… 돌려 보기 FP3 180°' 가 FP1 · FP3 90° 로 바꾼 뒤에도 남음 → 돌림이 넘어온 것과 다르면 거둠(같은 커밋) · 새 `u202_shots.cjs` 가 '넘어옴 줄 0' 을 봄 2 / 2.
+  - **3D 를 못 그릴 때의 말 위에 3D 창의 칩 · 범례가 겹쳐 읽을 수 없음** → 말이 그림 칸 전체를 덮음 `4b2d38ba` · gl_check 3 / 3.
+- **꾸린 사본 둘을 밤에**(night.sh · `night.sh.bak_1211b`): 가지 2b — `scratch_calc`(밤마다 표지 파일을 밤 폴더로 옮김 → calcline 이 처음부터) · `scratch_dmiss`(셈한 층 값이 없는 설비 3 / 149). 오늘 혼자: calcline **5 / 5** · disp_line **2 / 2**.
+- 다음: `wip/rc7-shots` 게이트 → 잰 표(③ · ⑥ ⑤ · [정리] 큰 사본의 수) → S7-170 §2 받기 끝 겹침 → S7-171 §1 밤의 메모리 → 만약 보기 걸음 2.
+
 **12/11 06:43 — 소크 30 분 앞 / 뒤(혼자 · 장면 사본 SCX16 · 별도 창 FP + 애니메이션 · 속도 240 · 180 줄씩)**
 | | 앞 `33b9dd54` | 뒤 `b3082ff6` |
 |---|---|---|
