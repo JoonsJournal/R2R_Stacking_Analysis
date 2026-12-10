@@ -1,3 +1,10 @@
+**12/11 08:43 — 결함(rc7 안 · 만약 보기 M1 · M2): 화면의 'FP3' 이 bar 의 셋째 자리(FP4)를 셈 → 이름으로 `537bb8df` · 만약 보기 걸음 2 시작 `wip/rc7-m1ui2`**
+- **찾은 것**: ⑦ 의 시험을 짜다가 — bar 의 카메라는 모서리 차례(TL · TR · BR · BL = **FP1 · FP3 · FP4 · FP2**)로 서는데 화면(카메라 고름 'FP{c+1}') · 넘김(`m1Carry`)은 FP 번호 − 1 을 보냄 → **M1 · M2 가 FP3 대신 FP4, FP2 대신 FP3 을 셈**(rc7 M1 걸음 1 `cde24de5` · M2 부터). 180° 는 등급이 안 바뀌어 드러나지 않았고, 12/10 의 whatif_m1_check '90° ▲ 2 ▼ 2' 는 FP4 를 돌린 수.
+- **고침** `537bb8df`: `transforms.col(x, cam)` — 'FP{cam+1}' 의 자리를 이름으로(이름 없는 입력 = 자리 그대로 · 없는 카메라 = 빠짐 cam_off) · apply 의 M1 · M2 · `scenario.eq_sigma` · `curve` · **ASSUME_V 2 → 3**(옛 결과 파일은 열쇠가 달라 다시 셈). 시험 '이름으로 찾음'(FP3 만 움직임) · assume · whatif **37 passed**.
+- **걸음 2**(`wip/rc7-m1ui2`): ① `9e1460e6` 멈췄던 앞 몫을 U-202 위로 — [만약 보기에서 등급 ▸] 가 FP 연속 차트 · 애니메이션의 돌려 보기 머리 둘 다(TurnHead 하나) · 카메라 둘 넘게면 꺼짐 + 까닭 ② `540df5c9` ⑦ 의 셈 `GET /assume/bar-m1` — 지금 / M1 뒤의 형상 지수 · 모드 여덟 · 등급 · 마진 · 첫 떨어짐 · 결정 카메라(barshape 는 `pipeline.datum_view` — 받기와 같은 차례 · 모드는 롤 파일의 길) · 시험 5. 요인 폭포는 다음 몫.
+- 새 낱말(한국어만): `baro.turn.whatifOne`.
+- 게이트 shots1211b: backend `1279 passed …` · e2e 도는 중.
+
 **12/11 08:25 — 게이트 shots1211 짐(e2e 1 · 고침과 무관) · S7-172 받음 · 고침 셋 `d51f6c39` → 게이트 shots1211b(혼자)**
 - shots1211 줄(로그 그대로): `1279 passed, 9 skipped, 2 xfailed, 2 warnings in 940.23s (0:15:40)` · `1 failed` · `8 skipped` · `883 passed (34.7m)` · `STOP 08:19 (e2e)` — 진 것 `[seoul] › rollchain.spec.ts:74`(옛 틀 롤 매트릭스의 색 범례 — 이 가지가 건드리지 않은 곳) · 게이트 트리에서 혼자 `--repeat-each=3` → **6 passed**. 다시 게이트에서 또 지면 따로 봄.
 - **S7-172** 받음 — 고친 것(core 0 · barshape 0):
