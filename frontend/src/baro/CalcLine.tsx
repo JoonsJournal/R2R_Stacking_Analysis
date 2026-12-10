@@ -61,20 +61,24 @@ export function CalcLine({ root, own, testid = 'calc-line' }: { root: string | n
   const stage = j?.stages.find((s) => s.key === j.stage) ?? null;
   const word = justDone ? t('baro.calc.done') : held ? t('baro.calc.held') : j?.queued ? t('baro.calc.queued') : running ? t('baro.calc.running') : t('baro.calc.waiting');
   const remaking = j?.stage === 'files';
+  const pct = Math.floor(frac * 100);
+  // (검토 S7-172 §1 ①: seen at a glance — the % and the window's rolls a / b big first (the head's '계산 a / b' is the same a / b),
+  //  the bar across the body in the accent colour, the words at the body's size)
   return (
-    <div className="small" data-testid={testid} data-state={justDone ? 'done' : held ? 'held' : j?.queued ? 'queued' : running ? 'running' : 'waiting'}
-      data-own={`${a.done}/${a.total}`} data-all={`${st.done}/${st.total}`} style={{ padding: '4px 6px', margin: '0 0 6px', borderBottom: '1px solid var(--line, rgba(127,127,127,0.25))' }}>
-      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-        <div aria-hidden style={{ flex: '0 0 160px', height: 8, borderRadius: 4, background: 'rgba(127,127,127,0.2)', overflow: 'hidden' }}>
-          <div data-testid={`${testid}-bar`} style={{ width: `${Math.round(frac * 100)}%`, height: '100%', background: held ? 'var(--status-warn)' : 'var(--accent, #1e88e5)' }} />
-        </div>
-        <span data-testid={`${testid}-text`}>{t('baro.calc.line', { a: a.done.toLocaleString(), b: a.total.toLocaleString(), A: st.done.toLocaleString(), B: st.total.toLocaleString() })}
-          {running && j?.eta_s != null ? t('baro.calc.left', { m: mins(j.eta_s) ?? '' }) : ''} · {word}</span>
+    <div data-testid={testid} data-state={justDone ? 'done' : held ? 'held' : j?.queued ? 'queued' : running ? 'running' : 'waiting'}
+      data-own={`${a.done}/${a.total}`} data-all={`${st.done}/${st.total}`} style={{ padding: '6px 8px', margin: '0 0 6px', borderBottom: '1px solid var(--stroke-2)', color: 'var(--text-1)' }}>
+      <div className="row" style={{ gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <b data-testid={`${testid}-pct`} style={{ fontSize: 18 }}>{pct} %</b>
+        <span data-testid={`${testid}-text`} style={{ fontSize: 14 }}>{t('baro.calc.line', { a: a.done.toLocaleString(), b: a.total.toLocaleString(), A: st.done.toLocaleString(), B: st.total.toLocaleString() })}
+          {running && j?.eta_s != null ? t('baro.calc.left', { m: mins(j.eta_s) ?? '' }) : ''} · <b>{word}</b></span>
         {running && j && <button type="button" className="core-btn t-body" data-testid={`${testid}-stop`} onClick={() => { void api(root, `/q/jobs/${encodeURIComponent(j.job_id)}/stop`, { method: 'POST' }); }}>{t('baro.calc.stop')}</button>}
         {held && <button type="button" className="core-btn t-body" data-testid={`${testid}-go`} onClick={() => { void api(root, '/eqview/phenom/start', { method: 'POST' }); }}>{t('baro.calc.go')}</button>}
       </div>
-      {running && stage && <div className="muted" data-testid={`${testid}-now`}>{t('baro.calc.now', { what: stage.label })}{remaking ? t('baro.calc.remake') : ''}{j?.n != null && j.total ? ` · ${j.n} / ${j.total}` : ''}
+      <div aria-hidden style={{ margin: '6px 0 4px', minWidth: 400, height: 10, borderRadius: 5, background: 'var(--stroke-2)', overflow: 'hidden' }}>
+        <div data-testid={`${testid}-bar`} style={{ width: `${pct}%`, height: '100%', background: held ? 'var(--status-warn)' : 'var(--accent, #1e88e5)' }} />
+      </div>
+      {running && stage && <div data-testid={`${testid}-now`} style={{ fontSize: 13, color: 'var(--text-2)' }}>{t('baro.calc.now', { what: stage.label })}{remaking ? t('baro.calc.remake') : ''}{j?.n != null && j.total ? ` · ${j.n} / ${j.total}` : ''}
         {j?.stage === 'prep' && j.note ? <span data-testid={`${testid}-workers`}> · {j.note}</span> : null}</div>}{/* (U-201 ⑥: '일꾼 n(메모리)' — the job's note in its prep stage) */}
-      {st.failed > 0 && <div className="muted" data-testid={`${testid}-failed`}>{t('baro.calc.failed', { n: st.failed })}</div>}
+      {st.failed > 0 && <div data-testid={`${testid}-failed`} style={{ fontSize: 13, color: 'var(--text-2)' }}>{t('baro.calc.failed', { n: st.failed })}</div>}
     </div>);
 }
