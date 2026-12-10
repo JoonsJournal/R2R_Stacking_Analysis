@@ -1,5 +1,5 @@
 **12/10 11:21 — 게이트 cv1210 초록 → rc7 = `bf2b4226`(B `canvasKeep`) · ⑤ 는 `wip/rc7-rollkey2` `4fb0d37c`(rc7 위 cherry-pick) · 게이트 key1210 시작(혼자)**
-- 줄(로그 그대로): `Tests  863 passed | 7 skipped (870)` 이 아니라 게이트 첫 줄 그대로 → `1254 passed, 9 skipped, 2 xfailed, 2 warnings in 887.67s (0:14:47)` · `8 skipped` · `884 passed (33.6m)` — flaky 0.
+- 줄(로그 그대로): `Tests  863 passed | 7 skipped (870)` · `1254 passed, 9 skipped, 2 xfailed, 2 warnings in 887.67s (0:14:47)` · `8 skipped` · `884 passed (33.6m)` — flaky 0.
 - 실수 하나(막힘): ⑤ 를 rc7 위로 옮기려고 올린 가지를 rebase 하고 force-push 하려다 막힘(규칙: force-push 없음). 올린 `wip/rc7-rollkey`(`e559f9c9`)는 그대로 두고 **새 가지 `wip/rc7-rollkey2` 에 cherry-pick** — 앞으로 올린 가지는 고쳐 쓰지 않고 새 이름으로.
 
 **12/10 10:52 — U-201 ⑤ 롤 파일의 열쇠 `e559f9c9`(`wip/rc7-rollkey` · rc7 `cde24de5` 위 · +113 −13 · core 0 · barshape 0) — 혼자 게이트 차례(B 게이트 cv1210 e2e 도는 중)**
