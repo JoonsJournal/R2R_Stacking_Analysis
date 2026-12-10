@@ -16,7 +16,7 @@ export const sideIcon = (side: string | null) => SIDE[side ?? ''] ?? '○';
 
 /** The verdict column and the rings of a map. `ph`: map B's phenomenon (none: map A — rings on the verdict's columns). */
 export function useCauseMarks(cause: Record<string, CauseMark> | null | undefined, root: string, pick: (r: TargetRef, m: Mods) => void,
-  open: ((kind: string) => void) | undefined, ph?: string, lead?: (r: TargetRef | null) => void) {
+  open: ((kind: string) => void) | undefined, ph?: string, lead?: (r: TargetRef | null) => void, pickMany?: (refs: TargetRef[]) => void) {
   return useMemo(() => {
     const c = cause ?? {};
     const rings = new Set(Object.entries(c).flatMap(([eq, m]) => (ph === undefined ? m.keys.map((k) => `${eq}|${k}`) : m.keys.includes(ph) ? [`${eq}|${m.product}`] : [])));
@@ -31,7 +31,8 @@ export function useCauseMarks(cause: Record<string, CauseMark> | null | undefine
         // (U-181 §2-1: the verdict's meaning carried — its family · tab · rolls to the cause window's own; the explorer's pick as it is)
         const fam = m.keys[0];
         if (lead && fam) { setCarry({ root, eq: l.id, model: m.product, fam, tab: TAB_OF[fam] ?? 'evidence', rolls: m.rolls, from: 'verdict' }); lead({ root, kind: 'eq', id: l.id }); }
-        else m.rolls.forEach((r, i) => pick({ root, kind: 'roll', id: `${l.id}|${m.product}|${r}` }, i ? { ctrl: true } : {}));
+        else { const refs = m.rolls.map((r) => ({ root, kind: 'roll', id: `${l.id}|${m.product}|${r}` }));  // (검토 S7-164 §6 ②: at once)
+          if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }
         setTimeout(() => open?.('causean'), 0); },
     } : undefined;
     return { verdict, rings };

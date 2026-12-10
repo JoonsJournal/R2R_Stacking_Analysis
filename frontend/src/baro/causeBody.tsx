@@ -44,12 +44,17 @@ export function marksOf(ref: { kind: string; id: string } | null, marks: { kind:
 }
 /** A roll of the window's equipment as the tree's node (since U-178 the unit is the equipment — a roll's id is eq|model|roll: found
  *  under the equipment's models). */
+/** These rolls picked — at once when the frame can (검토 S7-164 §6 ②: one by one with Ctrl kept only the last). */
+function pickRolls(g: { ref: TargetRef | null; pick: BodyProps['pick']; pickMany?: BodyProps['pickMany'] }, rolls: string[]): void {
+  const refs = rolls.map((r) => rollUnder(g.ref!, r));
+  if (g.pickMany) g.pickMany(refs); else refs.forEach((x, i) => g.pick(x, i ? { ctrl: true } : {}));
+}
 function rollUnder(u: TargetRef, r: string): TargetRef {
   const tr = baroTree(); if (u.kind !== 'eq' || !tr) return { root: u.root, kind: 'roll', id: `${u.id}|${r}` };
   for (const m of tr.children(u, {}) ?? []) { const x = (tr.children(m, {}) ?? []).find((y) => y.id.endsWith(`|${r}`)); if (x) return x; }
   return { root: u.root, kind: 'roll', id: `${u.id}|${r}` };
 }
-export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, leadRef, lead }: BodyProps) {
+export function CauseBody({ resolved, win, tip, opt, setOpt, pick, pickMany, open, say, leadRef, lead }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const u = resolved.units[0];
@@ -60,7 +65,7 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
   const tipR = useRef(tip); tipR.current = tip;
   const optR = useRef(opt); optR.current = opt;
   const setR = useRef(setOpt); setR.current = setOpt;
-  const goR = useRef({ pick, open, say, lead, ref: u?.ref ?? null }); goR.current = { pick, open, say, lead, ref: u?.ref ?? null };
+  const goR = useRef({ pick, pickMany, open, say, lead, ref: u?.ref ?? null }); goR.current = { pick, pickMany, open, say, lead, ref: u?.ref ?? null };
   // (차례 8 걸음 1: the ribbon's [보고서 복사] · [Markdown 으로] — the report the view hands over; none yet: the commands are off)
   const rep = useRef<{ text: string; md: string; eq: string } | null>(null);
   const own = useRef<Record<string, () => void>>({});
@@ -77,11 +82,11 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, open, say, le
     keep: { get: (k) => optR.current[k], set: (k, v) => { if (optR.current[k] !== v) setR.current(k, v); } },
     toRolls: (rolls, words, fp) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (차례 7 걸음 3: the evidence rolls → the pick → the FP run chart)
       if (fp) setFpCarry({ root: g.ref.root, ...fp }); // (U-183 B: that camera · axis — taken by the fprun window)
-      rolls.forEach((r, i) => g.pick(rollUnder(g.ref!, r), i ? { ctrl: true } : {}));
+      pickRolls(g, rolls);
       g.open?.('fprun'); g.say?.(words); },
     toAnim: (rolls, cam, turn) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (U-200: the same rolls → the animation · '돌려 보기' on)
       setOptCarry({ kinds: ['rollanim'], opts: { turn: `r${turn}`, turnCam: cam }, from: t('baro.kind.causean'), what: t('baro.anim.turn.what', { cam, deg: turn }) });
-      rolls.forEach((r, i) => g.pick(rollUnder(g.ref!, r), i ? { ctrl: true } : {}));
+      pickRolls(g, rolls);
       g.open?.('rollanim'); },
     toLead: (r) => { const g = goR.current; if (g.ref && r) g.lead?.(rollUnder(g.ref, r)); }, // (걸음 0 S7 자리 잡기 §4 나: the card's roll → '지금 묶음')
     unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);

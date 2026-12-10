@@ -64,14 +64,14 @@ export function gridTip(c: Colour, row: Line, col: Line, x: Cell | undefined): s
 }
 
 export function makeGridBody(initial: string) {
-  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open, view: wv, pick, lead }: BodyProps) {
+  return function EqgridBody({ resolved, opt, win, fence, report, tip, menu, look, open, view: wv, pick, lead, pickMany }: BodyProps) {
     const root = resolved.units[0]?.ref.root ?? '';
     const colour = useMemo(() => colourOf(opt, initial), [opt]);
     const q = useMemo<Question | null>(() => (!root ? null : colour.k === 'ph' ? mapQuestion(root, resolved.key, fence, { kind: 'B', ph: colour.ph })
       : qualityQuestion(root, resolved.key, fence, colour.metric)), [root, resolved.key, fence, colour]);
     const r = useResult(win, q, 'grid');
     const ans = (r.cell?.data ?? null) as Answer | null;
-    const marks = useCauseMarks(colour.k === 'ph' ? ans?.cause : null, root, pick, open, colour.k === 'ph' ? colour.ph : undefined, lead); // (U-175 · map B: the phenomenon shown · U-181: carried)
+    const marks = useCauseMarks(colour.k === 'ph' ? ans?.cause : null, root, pick, open, colour.k === 'ph' ? colour.ph : undefined, lead, pickMany); // (U-175 · map B: the phenomenon shown · U-181: carried)
     // (걸음 5: map B's split — the same question's other piece; the quality colour has none)
     const rs = useResult(`${win}:split`, colour.k === 'ph' ? q : null, 'split');
     const split = colour.k === 'ph' ? ((rs.cell?.data as { split?: Split } | null)?.split ?? null) : null;

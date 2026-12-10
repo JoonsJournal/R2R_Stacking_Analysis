@@ -123,6 +123,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                   live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
+                pickMany={(refs) => S.pickAll(refs)}
                 pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, mods); }} /* (rc5 #2: a press in a window is the frame's '지금 묶음') */ menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at, id)} bound={!!win.binding && win.binding.set !== 'follow'}
                 lead={(ref) => W.act([putLead(W.host, ref ? { ref, win: id } : null)])}
                 leadRef={ledBy ? lead!.ref : null}

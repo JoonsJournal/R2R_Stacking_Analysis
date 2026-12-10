@@ -28,7 +28,7 @@ const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).
 const stepWord = (s: Step) => (s.kind === 'M2' ? t('baro.wi.m2', { cam: `FP${s.cam + 1}`, ax: s.axis ? 'Y' : 'X', v: s.target })
   : s.kind === 'M4' ? t('baro.wi.m4') : s.kind === 'P1' ? t('baro.wi.p1', { v: s.target }) : t('baro.wi.p2', { n: s.factors.length, k: Math.round(s.keep * 100) }));
 
-export function WhatifBody({ resolved, win, pick, opt, setOpt, open, report }: BodyProps) {
+export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, report }: BodyProps) {
   useEffect(() => { report?.({ line: t('baro.whatif.trial') }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- (검토 S7-150 ③: '시험' in the head — as 성분 비교 in rc4)
   const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
   const root = resolved.units[0]?.ref.root ?? null;
@@ -79,7 +79,7 @@ export function WhatifBody({ resolved, win, pick, opt, setOpt, open, report }: B
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
       <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}><div>
       {d && <Result d={d} onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
-        us.slice(0, 200).forEach((u, i) => pick({ root, kind: 'bar', id: u }, i ? { ctrl: true } : {})); }} />}
+        const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} />}
       </div>
       {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} />}</div>
     </div>);

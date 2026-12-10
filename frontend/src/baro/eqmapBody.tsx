@@ -51,7 +51,7 @@ export function tipOf(row: Line, col: Line, c: Cell | undefined): string[] {
     ...(c.trend ? [t('baro.eqmap.tip.trend')] : [])];
 }
 
-export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open, lead, view: wv, pick }: BodyProps) {
+export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu, look, open, lead, view: wv, pick, pickMany }: BodyProps) {
   const root = resolved.units[0]?.ref.root ?? '';
   const q = useMemo<Question | null>(() => (root ? mapQuestion(root, resolved.key, fence, { kind: 'A' }) : null), [root, resolved.key, fence]);
   const r = useResult(win, q, 'grid');
@@ -69,7 +69,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   useEffect(() => { report?.({ line: [whole, own, p].filter(Boolean).join(' · ') || null, lineClear: p ? PERIOD_CLEAR : null }); }, [whole, own, p]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqRef = (id: string): TargetRef => ({ root, kind: 'eq', id });
   // U-175: the cause ledger's verdict a row (a chip) · its phenomena's cells (a ring) · pressed → the cause window on its rolls
-  const { verdict: verdictCol, rings } = useCauseMarks(ans?.cause, root, pick, open, undefined, lead);
+  const { verdict: verdictCol, rings } = useCauseMarks(ans?.cause, root, pick, open, undefined, lead, pickMany);
   // (걸음 4-3 · 설계 §8: a cell entered → 현상 지도 B of that phenomenon for the same target — one step at a time: A → B → the matrix)
   const enterB = (ph: string) => { if (!PH7.includes(ph) || !open) return; setOpt('colour', ph); setTimeout(() => open('eqmapb'), 0); };
   // (3-4: a row picked IN the map is the map's own choice — never the set's pick: the map follows the set, so picking an

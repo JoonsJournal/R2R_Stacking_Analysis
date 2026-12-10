@@ -18,6 +18,8 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
     sub: (key: string, fn: () => void) => () => void };
   /** The one click rule (ARCH_02 6.7 — the frame decides what a click does, not the window). */
   pick: (ref: TargetRef, mods: Mods) => void;
+  /** Several at once — one act, one step back (검토 S7-164 §6 ②: a program's pick, e.g. a card's 'these' — not a press). */
+  pickMany?: (refs: TargetRef[]) => void;
   /** The frame's quick menu for this target at the point (step 6 — never a menu of the window's own). */
   menu: (at: TargetRef | MenuAt, x: number, y: number) => void;
   /** A double click (U-43): the detail pane looks at this target (step 8). */
