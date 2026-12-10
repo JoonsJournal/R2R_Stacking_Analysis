@@ -481,7 +481,7 @@ def bar_fp_series(uid: str, value: str = "rel"):
         raise HTTPException(422, "value must be rel, actual, raw or both")
     r = fpseries.fp_series(uid, value, store.key)
     if r is None:
-        raise HTTPException(404, f"bar {uid} has no camera rows")
+        raise HTTPException(409, f"bar {uid} has no camera rows")  # (a state of a bar that is there — as too short; 404 is an unknown bar)
     return r
 
 
@@ -512,7 +512,7 @@ def bar_fp_xlsx(uid: str):
     rel = fpseries.fp_series(uid, "rel", store.key)
     dn = layer_name.bar_dummy(uid)  # (the 층 column: the machine's numbers — U-133)
     if raw is None:
-        raise HTTPException(404, f"bar {uid} has no camera rows")
+        raise HTTPException(409, f"bar {uid} has no camera rows")  # (a state of a bar that is there — as too short; 404 is an unknown bar)
     head = ["층", "시각", "홀짝", "등급", "카메라", "측정값 X", "측정값 Y", "보정값 X", "보정값 Y", "Datum 상대값 X", "Datum 상대값 Y", "표시"]  # RC5 3 names
     rows = []
     for j, c in enumerate(raw["cams"]):
