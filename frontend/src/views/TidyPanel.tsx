@@ -1,5 +1,5 @@
 // 검토 S7-164 · 165 덧 ①: '안 쓰는 계산 파일 n 개 · m MB [정리]' — the roll files no roll of today uses (a growing roll leaves one
-// a load behind) and the what-if results past the latest ones · deleted only when pressed · the data set being looked at only.
+// a load behind) and the what-if results past the latest ones · deleted only when pressed · the data set this browser shows.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 

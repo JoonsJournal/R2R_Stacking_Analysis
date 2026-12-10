@@ -3360,8 +3360,8 @@ def unused_clean(ds_id: str):
 
 
 def _tidy_here(ds_id: str) -> None:
-    if store.data is None or store.data.info.get("id") != ds_id:  # (the keys are read from the data set being looked at)
-        raise HTTPException(409, "보고 있는 데이터 세트에서만 정리할 수 있음")
+    """This request reads that data set's keys (each browser chooses its own data set — as use_dataset; an unknown id: 404)."""
+    store.select(_view(ds_id))
 
 
 @app.post("/datasets/{ds_id}/recompute", response_model=m.DatasetInfo)

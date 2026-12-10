@@ -1,6 +1,6 @@
 """검토 S7-164 · 165 덧 ①: '안 쓰는 계산 파일 n 개 · m MB [정리]' — a roll file of no current key and the what-if results past the
 latest KEEP_WHATIF are counted (nothing deleted) and deleted only on [정리]; today's roll files stay; only the data set being
-looked at (another: 409)."""
+asked for (each browser its own · unknown: 404)."""
 
 import os
 import time
@@ -63,5 +63,21 @@ def test_unused_counted_then_cleaned_only_on_press(client):
     assert client.get(f"/datasets/{ds}/unused").json()["n"] == 0
 
 
-def test_only_the_data_set_looked_at(client):
-    assert client.get("/datasets/not-this-one/unused").status_code == 409
+def test_an_unknown_data_set_is_404(client):
+    assert client.get("/datasets/not-this-one/unused").status_code == 404
+
+
+def test_another_data_set_than_the_last_opened(client):
+    """Each browser picks its own data set (?dataset=): the line asks for that one — not the one the server opened last."""
+    a = store.data.info["id"]
+    pa = store.registry.path(a)
+    (pa / "rolltrend" / "0123456789abcdef.json").write_text("{}", encoding="utf-8")
+    r = client.post("/load", files=[("files", (n, b, "application/octet-stream")) for n, b in (_csv(5), _csv(6))], data={"mode": "new"})
+    jid, t = r.json()["job_id"], time.time()
+    while client.get(f"/load/{jid}").json()["status"] not in ("done", "failed", "cancelled") and time.time() - t < 60:
+        time.sleep(0.05)
+    assert store.registry.path(a).exists()
+    u = client.get(f"/datasets/{a}/unused")
+    assert u.status_code == 200 and u.json()["by"]["rolltrend"] == 1, u.text
+    assert client.post(f"/datasets/{a}/unused/clean").json()["n"] == 1
+    assert not (pa / "rolltrend" / "0123456789abcdef.json").exists()

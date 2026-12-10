@@ -6,7 +6,7 @@ file a load behind it; what-if results pile up too.
   whatif/<key>.*         all but the latest KEEP_WHATIF results (by time) — the recent what-ifs are kept
 
 Kept: the files of today's keys · the phenomena label file (its own stamp drops it) · everything else in the folder. Only the
-current data set (the keys are read from its bar table)."""
+data set asked for (the request selects it — each browser its own; the keys are read from its bar table)."""
 
 from __future__ import annotations
 
