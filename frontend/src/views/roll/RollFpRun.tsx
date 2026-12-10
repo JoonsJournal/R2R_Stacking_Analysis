@@ -771,14 +771,14 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), [la, lb] = ends(v);
     return ba < 0 || bb < 0 || la == null || lb == null ? null : { from: [d.bars[ba].uid, la], to: [d.bars[bb].uid, lb] };
   };
-  const tsvHead = (cs: FpRunSeries[]) => ['롤', 'bar', '층', '홀짝', '시각', ...cs.map((c) => `${c.cam} ${c.axis.toUpperCase()} ${Lko(value === 'raw' ? 'value_measured' : value === 'actual' ? 'value_corrected' : 'value_rel')} µm`)].join('\t');
+  const tsvHead = (cs: FpRunSeries[]) => ['롤', 'bar', '층', '홀짝', '시각', ...cs.map((c) => `${c.cam} ${c.axis.toUpperCase()} ${Lko(value === 'raw' ? 'value_measured' : value === 'actual' ? 'value_corrected' : 'value_rel')} µm${(c as TurnedSeries).turned ? ` ⟳ ${(c as TurnedSeries).turned}°` : ''}`)].join('\t'); // (U-202: a turned column says so)
   const tsvRow = (r: FpRun, k: number, cs: FpRunSeries[]) => {
     const b = r.bars[r.layer_of.bar[k]], t = timeOf ? new Date(timeOf.at(r.window[0] + k * r.step)) : null;
     return [b?.roll_id ?? '', b?.label ?? '', r.layer_of.layer[k], r.layer_of.odd[k] ? '홀' : '짝', t && Number.isFinite(t.getTime()) ? localStamp(t) : '', // (the time as the screen shows it — it was UTC with a Z, 9 h off in a spreadsheet: RF2)
       ...cs.map((c) => { const v = c.v?.[k]; return v == null ? '' : String(v); })].join('\t');
   };
   const copyCols = async (a: number, b: number) => {  // 값 복사: the layer values (all shown rows, tab separated — pastes into a spreadsheet)
-    const r = await api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: 1e9, x0: a, x1: b, dummy: dummyQ });
+    const r = turnRun(await api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: 1e9, x0: a, x1: b, dummy: dummyQ }), turnOn)!; // (U-202: the shown values)
     const cs = r.series.filter((c) => !shown || shown.includes(keyOf(c)));
     const lines = [tsvHead(cs)];
     for (let k = 0; k < (cs[0]?.v?.length ?? 0); k++) if (V.parity === 'all' || (V.parity === 'odd') === r.layer_of.odd[k]) lines.push(tsvRow(r, k, cs));
@@ -786,7 +786,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     setCopied(went ? Lr.current.w('baro.fprun.copied', { n: lines.length - 1 }, `${lines.length - 1}층 복사함`) : Lr.current.w('baro.fprun.copyFailed', {}, '복사하지 못함 (브라우저가 막음)'));
     window.setTimeout(() => setCopied(null), 2500);
   };
-  const xlsxCols = (a: number, b: number) => { void downloadUrl(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: a, x1: b }), 'fp-run.xlsx'); }; // (7.1: never the window's address)
+  const xlsxCols = (a: number, b: number) => { void downloadUrl(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: a, x1: b, ...(turnOn ? { turn: `${turnOn.cams.join(',')}@${turnOn.deg}` } : {}) }), 'fp-run.xlsx'); }; // (U-202: the server turns those columns by the same table) // (7.1: never the window's address)
   const chain = (bis: number[]) => {  // Bar 보기에서 차례로 보기: the first bar, ④'s 이전 · 다음 within these bars (RC6 7)
     const uids = bis.map((i) => d.bars[i]?.uid).filter(Boolean) as string[];
     const h = hrefOf(bis[0], null); if (h) go(h, uids);

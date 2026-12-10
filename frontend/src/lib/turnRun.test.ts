@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FpRun, FpRunSeries } from '../api';
 import rule from '../../../backend/tests/fixtures/turn_rule.json';
-import { turnNow, turnRun, type TurnDeg, type TurnedSeries } from './turnRun';
+import { groupTurn, groupTurnOf, letGoIfElsewhere, pageEpoch, turnNow, turnRun, type TurnDeg, type TurnedSeries } from './turnRun';
 import { turnMove } from './turnView';
 
 // U-202 (검토 S7-163f §2-1): several cameras turned in the FP run — the values per camera = turnMove · the one rule table ·
@@ -70,5 +70,22 @@ describe('turnRun — several cameras, the one rule', () => {
     expect(turnNow({ eq: 'EQ1', cams: ['FP3'], deg: 90 }, 'EQ2')).toBeNull();
     expect(turnNow({ eq: 'EQ1', cams: ['FP3'], deg: 0 }, 'EQ1')).toBeNull();
     expect(turnNow(undefined, 'EQ1')).toBeNull();
+  });
+
+  it('the group value: its equipment · data set only · set before this page was opened → off (the cameras kept)', () => {
+    const v = groupTurn('EQ1', 'ds1', ['FP3'], 90);
+    expect(groupTurnOf(v, 'EQ1', 'ds1')).toEqual({ cams: ['FP3'], deg: 90 });
+    expect(groupTurnOf(v, 'EQ1', 'ds2')).toBeNull();
+    expect(groupTurnOf(v, 'EQ2', 'ds1')).toBeNull();
+    expect(groupTurnOf({ ...v, at: pageEpoch() - 1 }, 'EQ1', 'ds1')).toEqual({ cams: ['FP3'], deg: 0 });
+  });
+
+  it('let go when the target is another equipment or data set — not while it is not resolved yet', () => {
+    const v = groupTurn('EQ1', 'ds1', ['FP3'], 90);
+    let n = 0; const clear = () => { n += 1; };
+    letGoIfElsewhere(v, 'EQ1', 'ds1', clear); letGoIfElsewhere(v, 'EQ1', undefined, clear); letGoIfElsewhere(v, '', 'ds1', clear);
+    expect(n).toBe(0);
+    letGoIfElsewhere(v, 'EQ2', 'ds1', clear); letGoIfElsewhere(v, 'EQ1', 'ds2', clear);
+    expect(n).toBe(2);
   });
 });

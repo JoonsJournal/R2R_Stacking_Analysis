@@ -876,8 +876,8 @@ export const api = {
     get<FpRunCams>(`/equipments/${encodeURIComponent(eq)}/fp-run-cams${q({ product: p.product, rolls: p.rolls.join(','), ng: p.ng ? 1 : 0, dataset: p.dataset })}`),
   camLead: (eq: string) => get<CamLead>(`/equipments/${encodeURIComponent(eq)}/cam-lead`),
   qualityReportUrl: (eqs?: string[]) => `${BASE}${withDataset(`/reports/quality.xlsx${q({ eqs: eqs?.length ? eqs.join(',') : null })}`)}`,
-  fpRunXlsxUrl: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; parity?: string; x0?: number; x1?: number }) =>
-    `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, parity: p.parity && p.parity !== 'all' ? p.parity : null, x0: p.x0, x1: p.x1, dataset: p.dataset })}`)}`,
+  fpRunXlsxUrl: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; parity?: string; x0?: number; x1?: number; turn?: string }) =>
+    `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, parity: p.parity && p.parity !== 'all' ? p.parity : null, x0: p.x0, x1: p.x1, dataset: p.dataset, turn: p.turn })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw', dataset?: string | null) => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value, ...(dataset ? { dataset } : {}) })}`),
   fpXlsxUrl: (uid: string, dataset?: string | null) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx${dataset ? `?dataset=${encodeURIComponent(dataset)}` : ''}`)}`,
   compare: (cut: string) => get<CompareResult>(`/compare${q({ cut })}`),

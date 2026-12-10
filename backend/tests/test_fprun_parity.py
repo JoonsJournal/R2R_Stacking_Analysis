@@ -183,3 +183,35 @@ def test_thinned_columns_say_where_their_min_and_max_lie(client):
                         assert odd[i] == (suf == "_odd")
                     n += 1
     assert n > 0
+
+
+def test_xlsx_turned_cameras_say_so_and_carry_the_shown_values(client):
+    """U-202 (검토 S7-163f §1-2 내보내기): turn=FP1@90 — FP1's rows turned back about each row's own datum by the one table
+    (tests/fixtures/turn_rule.json via app.assume.transforms.TURN_BACK) and marked '⟳ 90°' · the other cameras as measured ·
+    no turn: the file as before (no column added) · a wrong form: 422."""
+    import json
+    from pathlib import Path
+
+    from app import xlsx
+
+    c, ds = client
+    q = _q(c, ds)
+    rd = lambda r: xlsx.read_back(r.content, 1)  # noqa: E731
+    plain = rd(c.get(f"/equipments/EQA/fp-run.xlsx?{q}"))
+    turned = rd(c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1@90"))
+    assert "돌려 보기" not in plain[0] and turned[0][-1] == "돌려 보기" and len(turned) == len(plain)
+    run = c.get(f"/equipments/EQA/fp-run?{q}&max_points=1000000").json()
+    by = {(s["cam"], s["axis"]): s for s in run["series"]}
+    rule = json.loads((Path(__file__).parent / "fixtures" / "turn_rule.json").read_text(encoding="utf-8"))["back"]["90"]
+    for a, b in zip(plain[1:], turned[1:], strict=True):
+        assert b[10] == ("⟳ 90°" if b[5] == "FP1" else "")
+        if b[5] != "FP1":
+            assert b[:10] == a[:10]  # (the other cameras as measured)
+    assert rule == [-5, 3]  # (90°: X gets −Y · Y gets X — the direction checked below)
+    # (about each row's own datum: between two rows of one bar and parity the datums cancel — X moves as −Y moved · Y as X)
+    f = float
+    rows = [(a, b) for a, b in zip(plain[1:], turned[1:], strict=True) if b[5] == "FP1" and a[6] not in ("", None) and a[7] not in ("", None)]
+    (a1, b1), (a2, b2) = next(((p, q2) for i, p in enumerate(rows) for q2 in rows[i + 1:] if p[0][1] == q2[0][1] and p[0][3] == q2[0][3]))  # (one bar · one parity: next layer but one)
+    assert f(b2[6]) - f(b1[6]) == pytest.approx(-(f(a2[7]) - f(a1[7])), abs=1e-6)  # (X moves as −Y moved)
+    assert f(b2[7]) - f(b1[7]) == pytest.approx(f(a2[6]) - f(a1[6]), abs=1e-6)  # (Y moves as X moved)
+    assert ("FP1", "x") in by and c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1@45").status_code == 422
