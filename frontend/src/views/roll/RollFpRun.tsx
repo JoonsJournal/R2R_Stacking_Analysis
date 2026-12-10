@@ -135,7 +135,7 @@ function phColumns(spans: PhSpan[] | undefined, bars: FpRunBar[]): PhMark[] {
   return out;
 }
 
-const FOLLOW_MS = 250; // (하얘짐 A: the view follows the play at most four times a second)
+const FOLLOW_MS = 250; // (하얘짐 A: the page turns while playing at most four times a second)
 
 export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame, phSpans }: {
   phSpans?: PhSpan[];
@@ -354,10 +354,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const w = z[1] - z[0], n = axis.bars.length, now = performance.now(), prev = playRef.current;
     const v = prev && now > prev.t ? 0.8 * prev.v + 0.2 * (Math.abs(u - prev.u) / ((now - prev.t) / 1000)) : 0; // bars a second, smoothed
     playRef.current = { t: now, u, v };
-    // (하얘짐 A · 검토 S7-163d §3-3: the view follows the play at most four times a second — each move draws every row again)
-    if (now - lastFollow.current < FOLLOW_MS) return;
     if (v > 2 * w || slow.current.latched) {  // too fast to follow by eye, or a slow computer: turn a page when the line leaves the view
       if (u >= z[0] + 0.05 * w && u <= z[1] - 0.05 * w) return; // (the line's own place, not its bar's: a view narrower than a bar turned to the bar's start forever — prerelease RB10)
+      // (하얘짐 A · 검토 S7-163d §3-3: the page turns at most four times a second — each draws every row again; the slow
+      //  follow below keeps the line in the middle (rc6 #15) and moves only past a pixel)
+      if (now - lastFollow.current < FOLLOW_MS) return;
       const a = Math.max(0, Math.min(n - w, u - 0.1 * w)); // (a little room before the line: its place is reckoned from the layer, the drawing from the column)
       lastFollow.current = now; Vr.current.setZoom([a, a + w]);
       return;
