@@ -1,3 +1,14 @@
+**12/11 03:24 — 밤 시험 night_1210c 끝(02:19) · 진 11 → 까닭 나눔 · 고침 `64db79b7` `2aa29e1b`(`wip/rc7-tidy`) · 다시 돌림**
+- 밤 줄(로그 그대로): `checks 02:19 · exit0 185 · not0 11 · skipped 17 · free 3190M · swap 5653.75M` · 장면 사본 가지 `sync_sweep S41 exit=0 ok=5 fail=0`(S41 ~ S45 모두 ok).
+- **진 11 의 까닭**:
+  - **진짜 하나(rc7 안)**: `v07_check` — 돌려 보기의 `localStorage 'r2r.turn.epoch'` 이 rc5 #1(r2r.* 안 씀)을 어김 → `anda.baro.turn.epoch`. 같은 꼴로 제 `579a6c2c` 의 `r2r.calc.later` 도(layer.test C-4 가 잡음) → `anda.baro.calc.later`. 혼자 다시: v07 **26 / 26**.
+  - **진짜 하나([정리] · rc7 밖)**: `scenario_walk` 혼자 다시 돌리니 끝까지 걷고 '4xx 뜻밖 14' — 모두 `/datasets/{id}/unused` **409**. [정리] 가 서버가 마지막에 연 데이터 세트만 셌음(브라우저마다 ?dataset= 로 고르는데) → 요청이 그 세트를 고름 · 없는 id 404 · 시험 하나 더(고치기 전 코드에서 409 로 짐) `64db79b7` · tidy 3 passed.
+  - **검사 쪽**: `fprun_frame` 의 빈 띠 40 px = 돌려 보기 단추 줄(S7-163f §1-2 가 정한 도구 줄) → 그 줄 아래부터 잼 · 혼자 **29 / 29** / `whatif` 나 = pickMany 뒤 bar 줄이 접힌 채(고른 줄 0 으로 셈) → 탐색기 발 '선택 bar n' = 칸의 bar 수.
+  - **사본이 틀림**: `turn_view` · `anim_turn` · `gl` · sync S42 ~ S45 가 큰 사본에서 돎(SCX16 은 장면 사본에만) → night.sh 가 장면 사본 가지로(`night.sh.bak_1211`) · 큰 사본 sync 는 `NOT=S42,S43,S44,S45`. 장면 사본에서 혼자: turn_view **6 / 6** · anim_turn **8 / 8** · gl **3 / 3**.
+  - **꾸린 사본이 없음**: `calcline`(라벨 파일을 치운 사본) · `disp_line`(셈한 층 값이 없는 설비가 있는 사본) → '까닭과 함께 건넘'.
+  - **메모리**: `menu_sweep` · `scenario_walk` 가 free 62 ~ 75 M 에서 page.goto 30 s 넘김 → 혼자 다시: menu_sweep exit 0 · scenario_walk 는 위의 409(어제 밤에도 같은 goto 로 짐).
+- 지금: 고친 빌드로 whatif · scenario_walk 혼자 다시(큰 사본) → 그 뒤 [정리] 게이트(`2aa29e1b`) → 소크 30 분 앞 / 뒤 → 사진 → 잰 표.
+
 **12/10 22:17 — 다시 켰음 · 밤 시험 `night.sh 80fef6ae night_1210c` 혼자 시작(22:16) · [나중에] 도장 `wip/rc7-tidy`**
 - 다시 켠 뒤 ps: 밤 · 게이트 · playwright · pytest · 제 서버 0 · 새 검토 없음. 앞 밤 폴더 이름이 `night_1210b`(아침에 씀) 라 오늘 밤은 **`night_1210c`**.
 - night.sh 머리(로그 그대로): `start 22:16 @ 80fef6ae · memory free 88M · swap used 0.00M` · night.sh 하나(pid 33825 · 그 아래 제 subshell 33845) · 스왑 1,024M 중 80M · 세마포어 8.
