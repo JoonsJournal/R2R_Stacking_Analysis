@@ -58,7 +58,8 @@ export function CalcLine({ root, own, testid = 'calc-line' }: { root: string | n
         {running && j && <button type="button" className="core-btn t-body" data-testid={`${testid}-stop`} onClick={() => { void api(root, `/q/jobs/${encodeURIComponent(j.job_id)}/stop`, { method: 'POST' }); }}>{t('baro.calc.stop')}</button>}
         {held && <button type="button" className="core-btn t-body" data-testid={`${testid}-go`} onClick={() => { void api(root, '/eqview/phenom/start', { method: 'POST' }); }}>{t('baro.calc.go')}</button>}
       </div>
-      {running && stage && <div className="muted" data-testid={`${testid}-now`}>{t('baro.calc.now', { what: stage.label })}{remaking ? t('baro.calc.remake') : ''}{j?.n != null && j.total ? ` · ${j.n} / ${j.total}` : ''}</div>}
+      {running && stage && <div className="muted" data-testid={`${testid}-now`}>{t('baro.calc.now', { what: stage.label })}{remaking ? t('baro.calc.remake') : ''}{j?.n != null && j.total ? ` · ${j.n} / ${j.total}` : ''}
+        {j?.stage === 'prep' && j.note ? <span data-testid={`${testid}-workers`}> · {j.note}</span> : null}</div>}{/* (U-201 ⑥: '일꾼 n(메모리)' — the job's note in its prep stage) */}
       {st.failed > 0 && <div className="muted" data-testid={`${testid}-failed`}>{t('baro.calc.failed', { n: st.failed })}</div>}
     </div>);
 }

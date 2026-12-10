@@ -14,7 +14,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.goto(`${process.argv[2]}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
     await W.closeAll(p);
-    await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(500); // (one equipment — the window's own rolls)
+    await p.locator('[role=treeitem][aria-level="2"]').nth(0).click(); await p.locator('[role=treeitem][aria-level="2"]').nth(1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(500); // (two equipments — the window's own rolls; one alone: the map is off)
     await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(200);
     await p.locator('.core-ribbon [data-cmd="open.eqmap"]').first().click();
     const line = p.getByTestId('eqmap-calc').first();
@@ -34,7 +34,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.waitForFunction(() => { const o = document.querySelector('[data-testid=eqmap-calc]')?.getAttribute('data-own') ?? ''; const [a, b] = o.split('/'); return a && a === b; }, null, { timeout: 600000 }).catch(() => {});
     const own2 = await line.getAttribute('data-own').catch(() => '(gone)');
     check(`④ the window's own rolls all done: ${own2}`, !!own2 && own2.split('/')[0] === own2.split('/')[1], { own2 });
-  } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   check('no page error', errors.length === 0, errors);
   await b.close();
   process.exit(res.length === 5 && res.every((r) => r.ok) ? 0 : 1);

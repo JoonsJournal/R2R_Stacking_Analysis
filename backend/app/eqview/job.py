@@ -163,8 +163,8 @@ def _prep(job: compjobs.CJob, plan: list[tuple[str, str, str]]) -> None:
     n, why = pool.workers()
     job.note = f"일꾼 {n}" + (f"({why})" if why else "")
 
-    def step(i: int, total: int, r: tuple) -> None:
-        job.step(i, r[2])
+    def step(i: int, total: int, r: tuple) -> None:  # (the count only — the note keeps '일꾼 n' · a stop is the pool's own check)
+        job.n = i
 
     def keep(r: tuple, out: dict) -> None:
         heavy.keep(*r, out)
