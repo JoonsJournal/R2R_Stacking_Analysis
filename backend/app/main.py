@@ -2747,6 +2747,15 @@ def eqview_quality(metric: str = Query("mid", pattern="^(c|b|mid)$"), eqs: str =
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/eqview/disp-missing")
+def disp_missing():
+    """검토 S7-165c 라: '셈한 층 값이 없는 설비 n / N' of the data set in use (headers only — the screens ask it at open)."""
+    from .eqview import job
+    from .store import disp_missing as dm
+    p = job.ds_path()
+    return dm(p) if p is not None else {"n": 0, "of": 0, "eqs": []}
+
+
 @data.get("/eqview/phenom/status")
 def l1_status():
     from .eqview import job
