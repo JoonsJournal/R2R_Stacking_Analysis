@@ -248,6 +248,17 @@ def ensure(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[st
     return {"ready": True, **_start(labels_of, eq_pass, ctx, front, waiter, False)}
 
 
+def after_load(labels_of: Callable, eq_pass: Callable, ctx: Callable) -> dict | None:
+    """U-201 ② (검토 S7-163a): a load (DB · files · add) ended — the new or changed rolls' labels in the background (and the
+    older version's roll files, ③-4) · not when the user stopped it (held) · not while one runs. None: not started."""
+    if (ds_id() or "") in _hold:
+        return None
+    j = _job()
+    if j is not None and j.status in ("running", "queued"):
+        return None
+    return _start(labels_of, eq_pass, ctx, None, None, False, remake=True)
+
+
 def start(labels_of: Callable, eq_pass: Callable, ctx: Callable, waiter: str | None = None, all_: bool = False) -> dict:
     """[이어 하기] · [모두]: the hold let go — the rolls with no row or another row_fp."""
     _hold.discard(ds_id() or "")

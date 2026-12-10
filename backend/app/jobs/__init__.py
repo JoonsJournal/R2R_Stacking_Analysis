@@ -378,6 +378,9 @@ class MergeRefused(ValueError):
     pass
 
 
+# U-201 ② (검토 S7-163a): called when a load ended and its data set is the current one (set by app.main — the phenomena job)
+ON_LOADED = None
+
 def merge_problems(ds_id: str, site_id: str) -> tuple[dict | None, list[str]]:
     """(dataset info, reasons a DB load of `site_id` may not be added to it). New equipments are fine
     (camera layouts are per equipment); a model the dataset lacks is asked about by the caller."""
@@ -970,6 +973,11 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
         if took is not None:
             job.log("info", f"화면 준비(요약 표) {took:.1f}초 — 로드 완료 후 화면이 바로 열림")
         job.step(1)
+        if activate and ON_LOADED is not None:  # (U-201 ②: the phenomena labels of the new · changed rolls, in the background)
+            try:
+                ON_LOADED(main_ds.info["id"])
+            except Exception as e:  # noqa: BLE001 — the load is done whatever this does
+                job.log("warning", f"현상 표지 미리 셈을 시작하지 못함 — {type(e).__name__}: {e}"[:200])
 
     # 9) summary
     job.enter("done", 1)

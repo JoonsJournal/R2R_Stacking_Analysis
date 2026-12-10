@@ -4,6 +4,7 @@
   "app_tagline": "쌓는 즉시, 바로 안다.",
   "_app_name_note": "PLAN N1: the display name (screen header, browser tab, server banner) — Bar Alignment & Registration observer, Analysis & Diagnosis Assistant. Repository, bundle and folder names stay R2R_Stacking_Analysis.",
   "_comment": "Display settings shared by ② ③ ④ (app level, not part of the engine cache key; GET /settings). Not equipment limits — recalibrate on real data. metrics: ③ matrix / ② timeline / ③ cards per bar index — caution / warning = the 한계값 lines and colours ('abs': compare |value|, 'lower': lower is worse, colours inverted), fixed = the colour range of [색 범위: 고정] (a diverging view uses ± the larger end). layers: per-layer values — ③ layer heatmap and ④ 3D colour; sequential 0…max, diverging −max…+max; grade / margin: lib/grade colours (D2 2.4), no range.",
+  "calc": {"precompute_phenom": true, "_note": "U-201 ②: when a load (DB · files · add) ends, the phenomena labels of the new or changed rolls (and the older version's roll files) are made in the background — off: only when a map asks"},
   "interaction": {"zoom_key": "auto", "wheel_plain": "scroll", "default_tool": "select", "dblclick": "open_bar", "auto_value_fit": true,
     "fit_fill": 0.8, "fit_min_span_um": 2, "fit_trim": false, "equal_scale": false, "axis_keys": "role",
     "anim_trail_sec": 2.5, "_anim_trail_sec": "RC7 4-5 애니메이션 자취의 길이(초, 0 ~ 5) — 층 수로는 속도 × 시간, 10층보다 짧지 않음. 화면의 [자취] 로 바꿀 수 있고 그 창에서만 기억",

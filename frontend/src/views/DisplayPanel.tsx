@@ -25,7 +25,11 @@ export function DisplayPanel() {
     const v = pick(o?.[key]) ?? pick(d?.[key]);
     return typeof v === 'number' ? v : undefined;
   };
-  const put = (top: string, key: string, v: number | null, sub?: string) => {
+  const flag = (top: string, key: string): boolean => { // (U-201 ②: an on / off — the override, else the built-in value)
+    const o = cur[top] as Record<string, unknown> | undefined, d = info.display[top] as Record<string, unknown> | undefined;
+    return (o?.[key] ?? d?.[key]) !== false;
+  };
+  const put = (top: string, key: string, v: number | boolean | null, sub?: string) => {
     const next: Ov = JSON.parse(JSON.stringify(cur));
     next[top] = next[top] ?? {};
     if (sub) next[top][key] = { ...(next[top][key] as object ?? {}), [sub]: v };
@@ -46,6 +50,9 @@ export function DisplayPanel() {
           <div className="row" style={{ gap: 4 }}>{['A', 'B', 'C', 'D', 'E'].map((g) => (
             <label key={g} className="row" style={{ gap: 2 }}>{g}<input className="input sm" style={{ width: 46 }} data-testid={`disp-w-${g}`} value={val('quality_weights', g) ?? ''}
               onChange={(e) => put('quality_weights', g, num(e.target.value))} /></label>))}</div>
+          <label className="row" style={{ gap: 4, marginTop: 6 }} title="받기(DB · 파일 · 더하기)가 끝나면 새 롤 · 바뀐 롤의 현상 표지를 뒤에서 셈 — 끄면 지도가 물을 때만">
+            <input type="checkbox" data-testid="disp-precompute" checked={flag('calc', 'precompute_phenom')} onChange={(e) => put('calc', 'precompute_phenom', e.target.checked)} />
+            받기가 끝나면 현상 표지를 뒤에서 미리 셈</label>
           <b style={{ display: 'block', marginTop: 6 }}>설비 비교 표본 기준</b>
           {(['judge_min_bars', 'judge_min_rolls', 'show_min_bars', 'show_min_rolls'] as const).map((k) => (
             <label key={k} className="row" style={{ gap: 4 }}>{{ judge_min_bars: '판정 bar', judge_min_rolls: '판정 롤', show_min_bars: '표본 적음 bar', show_min_rolls: '표본 적음 롤' }[k]}

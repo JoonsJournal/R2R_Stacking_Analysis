@@ -2075,6 +2075,18 @@ def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, excl
     return job.snapshot()
 
 
+def _after_load(ds: str) -> None:
+    """U-201 ② (검토 S7-163a): a load ended — the new · changed rolls' labels (and the older roll files) in the background,
+    when the setting allows (calc.precompute_phenom — on at first) and that data set is the current one."""
+    from .display_settings import display  # noqa: PLC0415
+    if (display().get("calc") or {}).get("precompute_phenom", True) is False:
+        return
+    if store.data is None or store.data.info.get("id") != ds:
+        return
+    from .eqview import job as l1  # noqa: PLC0415
+    l1.after_load(_l1_labels, _l1_eq_pass, _job_ctx())
+
+
 def _l1_bars(eq: str, roll: str):
     b = store.bf
     return b[(b["equip_id"].astype(str) == eq) & (b["roll_id"].astype(str) == roll)]
@@ -2248,7 +2260,8 @@ def _hook_base() -> None:
     l1job.ON_END = _base_refresh if partsbase.ON else None  # (repOn off: the bases are never made at the L1 end — S7-87b §3-2)
     l1job.ON_DONE = _base_on_done if partsbase.ON else None  # (the same when L1 ended before — once a data set × stamp)
     from .rolltrend import heavy as _heavy
-    l1job.REMAKE = (_heavy.stale, _heavy.remake)  # (U-194 · 검토 S7-135 ②: [계산] makes the older version's roll files again)
+    l1job.REMAKE = (_heavy.stale, _heavy.remake)
+    jobmod.ON_LOADED = _after_load  # (U-201 ②: a load ended → the phenomena labels in the background)  # (U-194 · 검토 S7-135 ②: [계산] makes the older version's roll files again)
 
 
 _hook_base()

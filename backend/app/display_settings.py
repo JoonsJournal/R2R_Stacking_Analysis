@@ -19,7 +19,8 @@ from pathlib import Path
 from . import paths
 
 BASE = Path(__file__).with_name("display.json")
-EDIT_TOP = ("metrics", "quality_weights", "compare_levels", "interaction")
+EDIT_TOP = ("metrics", "quality_weights", "compare_levels", "interaction", "calc")
+CALC = {"precompute_phenom": (True, False)}  # (U-201 ② · 검토 S7-163a: the phenomena labels made in the background when a load ends)
 INTERACTION = {"zoom_key": ("auto", "ctrl", "meta"), "wheel_plain": ("scroll",), "default_tool": ("select", "pan", "zoom", "bar"),  # (bar: an rc5 setting, read as select)
                "dblclick": ("open_bar",), "auto_value_fit": (True, False),
                "fit_trim": (True, False), "equal_scale": (True, False), "axis_keys": ("role", "screen")}
@@ -85,7 +86,10 @@ def validate(ov: dict) -> list[str]:
             continue
         if k not in INTERACTION or v not in INTERACTION[k] or (isinstance(v, bool) != isinstance(INTERACTION[k][0], bool)):
             bad.append(f"interaction.{k}: {INTERACTION.get(k, '없는 항목')} 중 하나 ({v!r})")
-    for path, v in _flat({k: ov[k] for k in ov if k in EDIT_TOP and k != "interaction"}).items():
+    for k, v in (ov.get("calc") or {}).items():
+        if k not in CALC or v not in CALC[k] or not isinstance(v, bool):
+            bad.append(f"calc.{k}: {CALC.get(k, '없는 항목')} 중 하나 ({v!r})")
+    for path, v in _flat({k: ov[k] for k in ov if k in EDIT_TOP and k not in ("interaction", "calc")}).items():
         if not isinstance(v, (int, float)) or isinstance(v, bool) or v != v:
             bad.append(f"{path}: 숫자가 아님 ({v!r})")
     for key, m in (merged.get("metrics") or {}).items():
