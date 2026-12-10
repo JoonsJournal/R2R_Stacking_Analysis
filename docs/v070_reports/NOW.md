@@ -1,3 +1,13 @@
+**12/11 08:25 — 게이트 shots1211 짐(e2e 1 · 고침과 무관) · S7-172 받음 · 고침 셋 `d51f6c39` → 게이트 shots1211b(혼자)**
+- shots1211 줄(로그 그대로): `1279 passed, 9 skipped, 2 xfailed, 2 warnings in 940.23s (0:15:40)` · `1 failed` · `8 skipped` · `883 passed (34.7m)` · `STOP 08:19 (e2e)` — 진 것 `[seoul] › rollchain.spec.ts:74`(옛 틀 롤 매트릭스의 색 범례 — 이 가지가 건드리지 않은 곳) · 게이트 트리에서 혼자 `--repeat-each=3` → **6 passed**. 다시 게이트에서 또 지면 따로 봄.
+- **S7-172** 받음 — 고친 것(core 0 · barshape 0):
+  - ① 진행 줄: % 와 '고른 대상의 롤 a / b' 를 크게(머리 '계산 a / b' 와 같은 수) · 막대 몸 너비 · 강조색 · 본문 크기 → `U201_calcline_running` · `held` 다시.
+  - ② 회전 카드 [FP ▸] 의 말 → '롤 n개를 고르고 FP 연속 차트를 엶 · 네 카메라 여덟 줄 · FP3 180° 로 돌려 보기 켬'(`baro.card.turn.fpSay` 새 낱말) → `U202_fp_off` 다시.
+  - 작은 것: 3D 를 못 그릴 때 상태 줄 알림을 거둠(창 몸에만) → `S7_168a_3d_nogl` 다시.
+- 밤의 메모리(S7-171 §1) night.sh 에 넣음(`night.sh.bak_1211c`): 머리에 '쓸 수 있는 메모리'(free + inactive + speculative + purgeable) · memory_pressure 남은 % · 검사 앞 1,500 M 아래면 그 사본의 서버를 다시 띄운 뒤 검사(건너뛰지 않음) · 5 분마다 큰 프로세스 셋 `_mem.txt`.
+- 새 낱말(한국어만): `baro.card.turn.fpSay`.
+- 다음: 게이트 동안 잰 표 준비 → 초록이면 rc7 → **만약 보기 걸음 2(M1 화면)** → 8단계 DB 연결 창.
+
 **12/11 07:28 — scenario_walk 깨끗(rc7) · S7-171 받음 · 사진 열(어둡게) · 사진이 찾은 셋 고침 `wip/rc7-shots`(게이트 앞) · 밤의 꾸린 사본 둘**
 - **scenario_walk**(rc7 `b3082ff6` 빌드 · 큰 사본 · 혼자) 줄 그대로: `page errors 0 · console errors 0 · 4xx not expected 0 · server 5xx 0 · stuck 0 · server warnings 0 · (expected 4xx 12)`.
 - **S7-171**(06:02) 받음: ① 꾸린 사본 둘을 밤에(건넘 0) ② 밤의 메모리 — 문턱을 '쓸 수 있는 메모리'로 · 모자라면 서버를 다시 띄운 뒤 · 5 분마다 큰 프로세스 셋 ③ **12/13 20:00 쯤 다시 켜고 rc7 밤**.
