@@ -1370,6 +1370,7 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
         prod_of = {str(r): str(p) for r, p in bf[["roll_id", "product"]].drop_duplicates().itertuples(index=False)} if bf is not None and len(bf) else {}
         first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min() if bf is not None and len(bf) else {}
         order = sorted(rl, key=lambda r: (str(first.get(r, "")) if len(first) else "", r))
+        heavy.ensure_many([(eq, prod_of.get(r) or _product(eq, None), r) for r in order])  # (U-201 ⑥ ⑤: the missing roll files by workers first)
         out, left, unread = [], 0, []
         for r in order:
             # (review S7-85b §2-4: one roll that cannot be read is left out and said — the others are analysed, not a 500)

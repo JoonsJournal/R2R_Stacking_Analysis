@@ -197,6 +197,12 @@ def _remake(job: compjobs.CJob, r: pd.DataFrame) -> None:
     todo = [(str(x.eq), str(x.product), str(x.roll)) for x in r.itertuples()] if len(r) else []
     todo = [t for t in todo if is_stale(*t)]
     job.enter("files", max(1, len(todo)))
+    from ..rolltrend import heavy as _hv  # (U-201 ⑥ ⑤: [계산] — the stale rolls' files by worker processes first · then as before for what is left)
+    if make is _hv.remake and len(todo) > 1:  # (the real [계산] only — a test's own remake is left as it is)
+        ev = getattr(job, "cancel_ev", None)
+        _hv.ensure_many(todo, stop=ev.is_set if ev is not None else None, step=lambda i, n, r: setattr(job, "n", i))
+        job.check()
+        todo = [t for t in todo if is_stale(*t)]
     for i, t in enumerate(todo, 1):
         job.check()
         job.note = t[2]

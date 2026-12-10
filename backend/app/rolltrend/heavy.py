@@ -179,6 +179,22 @@ def stale(eq: str, product: str, roll: str) -> bool:
     return any((d / f"{key(eq, product, roll, v)}.json").exists() for v in range(1, FEATURES_VERSION))
 
 
+def ensure_many(rolls: list[tuple[str, str, str]], stop=None, step=None) -> dict:
+    """U-201 ⑥ ⑤ (검토 S7-165 §3): the rolls of a list with no roll file made first by worker processes (app.rolltrend.pool — the
+    same make · the files written here) — the callers then read them (원인 분석 · 설비 분석 [계산]). Never fails the caller: a
+    problem → nothing done here (the caller's own reading makes them as before)."""
+    try:
+        from . import pool  # noqa: PLC0415
+        todo = [r for r in dict.fromkeys(rolls) if not stored(*r)]
+        if len(todo) < 2 or store.data is None:
+            return {"made": 0, "workers": 0}
+        return pool.make_many(store.data.info["id"], todo, lambda r, out: keep(*r, out), stop=stop, step=step)
+    except Exception as e:  # noqa: BLE001
+        import logging  # noqa: PLC0415
+        logging.getLogger("r2r.pool").warning("롤 파일을 일꾼으로 먼저 만들지 못함 — 하나씩: %s", e)
+        return {"made": 0, "workers": 0}
+
+
 def remake(eq: str, product: str, roll: str) -> None:
     """U-194: the roll's heavy step made again and kept (설비 분석 [계산] — the stale rolls)."""
     _make_keep(eq, product, roll, _path(eq, product, roll), False)
