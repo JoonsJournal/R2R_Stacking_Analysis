@@ -9,5 +9,5 @@ changed (barshape 0 · core 0). The judged grades are ASSUMED — never the stor
 import os
 
 ON = os.environ.get("R2R_ASSUME") == "1"  # (switch ASSUME — off first: the API answers 'off' · the screen has no window · line · button; R2R_ASSUME=1 turns it on — tests · the scratch copy)
-ASSUME_V = 1  # (the results' version — in the key)
+ASSUME_V = 2  # (the results' version — in the key · 2: rc7 M1 · the M2 order after it)
 LABEL = "가정 — 실제 판정이 아님"

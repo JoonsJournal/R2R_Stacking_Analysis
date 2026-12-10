@@ -1,5 +1,10 @@
 """만약 보기 (§2): the assumptions applied to a COPY of a bar's arrays — the input is never changed.
 
+  M1  a camera turned θ in a span of rolls (rc7 걸음 0 M1 §2): that camera's displacement about its own Datum (each parity — margin.datum
+      of 'now') turned back by the screen's rule (lib/fpGuides.turnedSource · TURN_BACK here — tests/fixtures/turn_rule.json holds
+      both to one table): 90° (x, y) → (−y, x) · 180° → (−x, −y) · 270° → (y, −x) · then judged as ever (the Datum taken again). A
+      bar of a roll outside the span: unchanged (counted by the run). 180° changes no grade (the rates see the size of the move).
+
   M2  camera shake → a target σ (§2-1): the camera's own part = d − the leave-one-out prediction from the other three (that axis) ·
       slow = its moving median (9 layers, same parity) · fast = own − slow · per bar σ_now (that camera · axis, the card's rule:
       the mean over the parities of the cut step-σ) · σ_fast (the same of the fast part) · σ_c = σ(actual − fast) — what is left
@@ -16,12 +21,14 @@
 from __future__ import annotations
 
 import numpy as np
-from barshape import cause as _cause, decompose, whatif
+from barshape import cause as _cause, decompose, margin, whatif
 
 from ..rolltrend.features import _jitter
 
-KINDS = ("none", "M2", "M4", "P1", "P2")
-ORDER = {"M2": 0, "M4": 1, "P1": 2, "P2": 3}  # (§2-5: measurement first, then process)
+KINDS = ("none", "M1", "M2", "M4", "P1", "P2")
+ORDER = {"M1": 0, "M2": 1, "M4": 2, "P1": 3, "P2": 4}  # (§2-5: measurement first, then process · rc7 M1 first of all)
+# (rc7 M1: the value a turned camera shows once turned back — axis ← sign × (its own | its partner's) — the screen's turnedSource)
+TURN_BACK = {90: {"x": ("partner", -1), "y": ("partner", 1)}, 180: {"x": ("own", -1), "y": ("own", -1)}, 270: {"x": ("partner", 1), "y": ("partner", -1)}}
 SLOW_W = 9
 MID = (21, 40)
 
@@ -72,6 +79,41 @@ def m2_parts(x: dict, cam: int, axis: int) -> dict:
     if not np.isfinite(s_c):
         s_c = float(np.sqrt(max(0.0, s_now ** 2 - s_fast ** 2)))
     return {"fast": fast, "s_now": s_now, "s_fast": s_fast, "s_c": s_c}
+
+
+def turn_back(v: np.ndarray, turn: int) -> np.ndarray:
+    """(n × 2) X · Y of one camera turned back (TURN_BACK) — a new array."""
+    rule, v = TURN_BACK[int(turn)], np.asarray(v, float)
+    out = np.empty_like(v)
+    for k, ax in ((0, "x"), (1, "y")):
+        src, sign = rule[ax]
+        out[:, k] = sign * (v[:, k] if src == "own" else v[:, 1 - k])
+    return out
+
+
+def _datum(x: dict, actual: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The Datum of `actual` per parity (2 × cams × axes) and the cameras on — judge.rejudge's very rule."""
+    z, odd = np.asarray(x["z"]), np.asarray(x["odd"], bool)
+    lp0, wp0 = np.asarray(x["lp"], float), np.asarray(x["wp"], float)
+    cam_on = (np.isfinite(lp0) | np.isfinite(wp0)).any(axis=0)
+    enable = np.isfinite(actual).all(axis=2) & cam_on[None, :]
+    return np.asarray(margin.datum(actual, odd, z, enable), float), cam_on
+
+
+def m1_apply(x: dict, actual: np.ndarray, cam: int, turn: int) -> np.ndarray:
+    """M1 — camera `cam` turned back by `turn` about its own Datum (each parity)."""
+    if int(turn) not in TURN_BACK:
+        raise ValueError("M1 의 각도는 90 · 180 · 270")
+    dat, cam_on = _datum(x, actual)
+    if not cam_on[cam]:
+        raise LeftOut("cam_off")
+    if not np.isfinite(dat[:, cam, :]).all():
+        raise LeftOut("no_datum")
+    odd = np.asarray(x["odd"], bool)
+    c = np.where(odd[:, None], dat[0, cam][None], dat[1, cam][None])  # (layers × 2 — the camera's Datum of the layer's parity)
+    out = np.array(actual, dtype=float, copy=True)
+    out[:, cam, :] = c + turn_back(out[:, cam, :] - c, turn)
+    return out
 
 
 def m2_apply(actual: np.ndarray, parts: dict, cam: int, axis: int, target: float, eq_sigma: float) -> tuple[np.ndarray, float]:
@@ -129,17 +171,34 @@ def p2_apply(x: dict, actual: np.ndarray, factors: list[str], keep: float, cache
     return np.array(actual, dtype=float, copy=True) - (1.0 - float(np.clip(keep, 0.0, 1.0))) * part
 
 
-def apply(x: dict, scenario: dict, cache: dict | None = None) -> np.ndarray:
-    """The changed `actual` (a new array — x is never changed) · steps in the fixed order M2 → M4 → P1 → P2. `cache`: M2's parts."""
+def outside(scenario: dict, roll: str | None) -> bool:
+    """An M1 of a span of rolls and this bar's roll not in it — the bar is judged unchanged (rc7 M1 §2-1: '구간 밖 n')."""
+    return any(s.get("kind") == "M1" and s.get("rolls") and str(roll) not in {str(r) for r in s["rolls"]} for s in scenario.get("steps") or [])
+
+
+def apply(x: dict, scenario: dict, cache: dict | None = None, roll: str | None = None) -> np.ndarray:
+    """The changed `actual` (a new array — x is never changed) · steps in the fixed order M1 → M2 → M4 → P1 → P2. `cache`: M2's parts
+    (not with M1: M2's own part is reckoned on the turned values — a turned camera's own part is falsely large). `roll`: the bar's."""
     actual = np.array(x["actual"], dtype=float, copy=True)
+    turned = False
     for a in sorted(scenario.get("steps") or [], key=lambda s: ORDER.get(s.get("kind"), 9)):
         k = a.get("kind")
         if k == "none":
             continue
-        if k == "M2":
-            parts = (cache or {}).get("m2") or m2_parts(x, int(a["cam"]), int(a["axis"]))
-            if cache is not None:
-                cache["m2"] = parts
+        if k == "M1":
+            if a.get("rolls") and str(roll) not in {str(r) for r in a["rolls"]}:
+                continue  # (outside the span — as it is)
+            actual = m1_apply(x, actual, int(a["cam"]), int(a["turn"]))
+            turned = True
+        elif k == "M2":
+            if turned:
+                dat, _ = _datum(x, actual)
+                odd = np.asarray(x["odd"], bool)
+                parts = m2_parts({**x, "actual": actual, "d": actual - np.where(odd[:, None, None], dat[0][None], dat[1][None])}, int(a["cam"]), int(a["axis"]))
+            else:
+                parts = (cache or {}).get("m2") or m2_parts(x, int(a["cam"]), int(a["axis"]))
+                if cache is not None:
+                    cache["m2"] = parts
             actual, _ = m2_apply(actual, parts, int(a["cam"]), int(a["axis"]), float(a["target"]), float(a["eq_sigma"]))
         elif k == "M4":
             if a.get("base", "mid") != "mid":

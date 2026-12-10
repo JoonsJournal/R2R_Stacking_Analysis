@@ -23,6 +23,10 @@ def canonical(defn: dict | None) -> dict:
             raise ValueError(f"가정 '{s['kind']}' 는 아직 없음(만약 보기 걸음 2)")
         if s["kind"] == "M4" and s.get("base", "mid") not in ("mid", "trend"):
             raise ValueError("M4 의 base 는 mid · trend")
+        if s["kind"] == "M1":  # (rc7: a camera 0 ~ 3 · 90 · 180 · 270 · the span's rolls by name — sorted, so the key does not move)
+            if int(s.get("cam", -1)) not in range(4) or int(s.get("turn", 0)) not in transforms.TURN_BACK:
+                raise ValueError("M1 은 카메라 0 ~ 3 · 각도 90 · 180 · 270")
+            s["rolls"] = sorted(str(r) for r in s.get("rolls") or [])
     if any(s["kind"] == "M4" and s.get("base") == "trend" for s in steps) and len(steps) > 1:
         raise ValueError("M4 추세 절편은 혼자만(층마다의 줄이 없음 — rc7)")
     return {"steps": steps}
@@ -88,7 +92,7 @@ def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None
         why = left_out(x, mine)
         if why is None:
             try:
-                r = _m4_trend(x) if _is_trend(d) else judge.judge(x, transforms.apply(x, d) if d["steps"] else None)
+                r = _m4_trend(x) if _is_trend(d) else judge.judge(x, transforms.apply(x, d, roll=b.get("roll")) if d["steps"] else None)
             except transforms.LeftOut as e:
                 why, r = str(e), None
         if why is None:
@@ -96,7 +100,8 @@ def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None
                 why = "now_differs"
             else:
                 rows.append({"uid": b["uid"], "roll": b.get("roll"), "eq": b.get("eq"), "product": b.get("product"),
-                             **{k: r[k] for k in ("grade0", "grade1", "margin0", "margin1", "drop0", "drop1", "changed")}})
+                             **{k: r[k] for k in ("grade0", "grade1", "margin0", "margin1", "drop0", "drop1", "changed")},
+                             "outside": transforms.outside(d, b.get("roll"))})  # (rc7 M1: judged as it is — outside the span)
         if why:
             out[why] = out.get(why, 0) + 1
     if progress:
@@ -123,7 +128,7 @@ def summary(rows: list[dict], left: dict) -> dict:
             p["down"] += 1
     return {"n": n, "flow": flow, "le_b": [share("grade0", "B"), share("grade1", "B")], "le_c": [share("grade0", "C"), share("grade1", "C")],
             "up": sum(v["up"] for v in per.values()), "down": sum(v["down"] for v in per.values()), "same": n - sum(v["up"] + v["down"] for v in per.values()),
-            "per_roll": per, "left": left}
+            "per_roll": per, "left": left, "outside": sum(1 for r in rows if r.get("outside"))}
 
 
 def eq_sigma(bars: list[dict], inputs: Callable[[str], dict | None], cam: int, axis: int) -> dict:

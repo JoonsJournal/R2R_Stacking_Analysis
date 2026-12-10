@@ -32,3 +32,13 @@ describe('돌려 보기 — the FP chart\'s rule, one camera', () => {
     expect(turnFrame(ms, 2, 'off')).toBe(ms);
   });
 });
+
+// (rc7 만약 보기 M1 §2-2: one table for the server and the screen — backend/tests/fixtures/turn_rule.json, read by pytest too)
+describe('the turn rule table shared with the server', () => {
+  it('turnMove gives the table\'s values', async () => {
+    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: string) => string };
+    const cwd = (globalThis as { process?: { cwd: () => string } }).process?.cwd() ?? '.';
+    const rule = JSON.parse(fs.readFileSync(`${cwd}/../backend/tests/fixtures/turn_rule.json`, 'utf-8')) as { point: [number, number]; back: Record<string, [number, number]> };
+    for (const [deg, want] of Object.entries(rule.back)) expect(turnMove(rule.point, `r${deg}` as Turn)).toEqual(want);
+  });
+});
