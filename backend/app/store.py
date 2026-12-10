@@ -11,6 +11,7 @@ tests, start-up) the default dataset — the one loaded last, the first-visit de
 from __future__ import annotations
 
 import json
+from concurrent.futures.process import BrokenProcessPool
 import logging
 import re
 import shutil
@@ -49,6 +50,14 @@ DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase")
 
 REFUSED = "engine_refused.json"
 REFUSED_SAY = "다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈하면 셈한 층 값이 빠지는 설비가 있어 다시 셈하지 않고 저장된 셈 그대로 엶(rc8 에서 고침)"
+NOT_DONE_SAY = "다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈이 끝나지 않아({why}) 저장된 셈 그대로 엶 — [다시 셈]은 rc8"
+
+
+def _stored_storage(path: Path):
+    try:
+        return json.loads((Path(path) / "dataset.json").read_text(encoding="utf-8")).get("storage")
+    except (OSError, ValueError):
+        return None
 
 
 def _engine_of(path: Path, meta) -> tuple[str | None, str | None]:
@@ -67,19 +76,21 @@ def _refused(path: Path, meta) -> str | None:
     except (OSError, ValueError):
         return None
     eng, ck = _engine_of(path, meta)
-    return f"{REFUSED_SAY} — {m.get('why', '')}" if eng and m.get("engine") == eng and m.get("cache_key") == ck else None
+    say = m.get("say") or f"{REFUSED_SAY} — {m.get('why', '')}"
+    return say if eng and m.get("engine") == eng and m.get("cache_key") == ck else None
 
 
-def _refuse(path: Path, meta, why: str) -> str:
+def _refuse(path: Path, meta, why: str, say: str | None = None) -> str:
     """Mark the refusal (this engine · the stored key) so the next opens skip the recompute · → the notice."""
     eng, ck = _engine_of(path, meta)
+    say = say or f"{REFUSED_SAY} — {why}"
     try:
-        (Path(path) / REFUSED).write_text(json.dumps({"engine": eng, "cache_key": ck, "why": why, "at": time.strftime("%Y-%m-%dT%H:%M:%S")},
+        (Path(path) / REFUSED).write_text(json.dumps({"engine": eng, "cache_key": ck, "why": why, "say": say, "at": time.strftime("%Y-%m-%dT%H:%M:%S")},
                                                      ensure_ascii=False), encoding="utf-8")
     except OSError as e:
         LOG.warning("dataset %s: the refusal not marked: %s", Path(path).name, e)
-    LOG.warning("dataset %s: %s — %s", Path(path).name, REFUSED_SAY, why)
-    return f"{REFUSED_SAY} — {why}"
+    LOG.warning("dataset %s: %s", Path(path).name, say)
+    return say
 
 
 class DispLoss(ValueError):
@@ -514,6 +525,12 @@ class Store:
             except Exception as e:  # noqa: BLE001
                 if type(e).__name__ == "DispLoss":  # (검토 S7-167 §1: the recompute would drop computed layer values — open what is stored)
                     ready = {"storage": dataset.STORAGE, "notice": _refuse(path, meta, str(e))}
+                elif isinstance(e, (TimeoutError, BrokenProcessPool)) and _stored_storage(path) == dataset.STORAGE:
+                    # (검토 S7-168 §1: the recompute did not finish (time · its worker died) — a storage-3 data set opens as stored;
+                    #  the old way (all in memory · recomputed · not saved) is left to the very old data sets alone)
+                    lim = float(getattr(summary, "PREPARE_TIMEOUT_S", 0))
+                    why = (f"{round(lim / 60)}분 넘김" if lim >= 120 else f"{lim:.0f}초 넘김") if isinstance(e, TimeoutError) else f"일꾼이 죽음({type(e).__name__})"
+                    ready = {"storage": dataset.STORAGE, "notice": _refuse(path, meta, why, NOT_DONE_SAY.format(why=why))}
                 else:
                     LOG.warning("dataset %s: storage conversion failed, opened as before: %s: %s", ds_id, type(e).__name__, e)
                     ready = {"storage": None, "notice": f"저장 형식 변환에 실패해 이전 형식으로 엽니다 ({type(e).__name__}: {e})"}

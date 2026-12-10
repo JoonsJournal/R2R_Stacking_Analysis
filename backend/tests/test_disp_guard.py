@@ -55,3 +55,15 @@ def test_a_refused_recompute_is_marked_and_the_next_open_skips_it(tmp_path, monk
     monkeypatch.setattr(S.dataset, "engine_key", lambda meta, fmt: "new")
     (ds / "dataset.json").write_text(json.dumps({"id": "abc", "format": "f", "cache_key": "other"}), encoding="utf-8")
     assert S._refused(ds, None) is None  # (another stored key: asked again)
+
+
+def test_a_recompute_that_did_not_finish_is_marked_with_its_own_words(tmp_path, monkeypatch):
+    """검토 S7-168 §1: the mark keeps the words said (time · a dead worker) — the next open says the same and skips the recompute."""
+    import json
+    ds = tmp_path / "abc"
+    ds.mkdir()
+    (ds / "dataset.json").write_text(json.dumps({"id": "abc", "format": "f", "cache_key": "old", "storage": 3}), encoding="utf-8")
+    monkeypatch.setattr(S.dataset, "engine_key", lambda meta, fmt: "new")
+    say = S._refuse(ds, None, "30분 넘김", S.NOT_DONE_SAY.format(why="30분 넘김"))
+    assert "끝나지 않아(30분 넘김)" in say and S._refused(ds, None) == say
+    assert S._stored_storage(ds) == 3
