@@ -9,3 +9,4 @@
 .turn-bar .core-btn:disabled { opacity: 0.45; cursor: default; }
 .turn-head { color: var(--accent); }
 .fprun-chart.fprun-turned { box-shadow: inset 4px 0 0 0 transparent; background-image: repeating-linear-gradient(135deg, var(--accent) 0 2px, transparent 2px 5px); background-size: 4px 100%; background-repeat: no-repeat; }
+.turn-sticky { position: sticky; top: 0; z-index: 3; background: var(--surface-2); }

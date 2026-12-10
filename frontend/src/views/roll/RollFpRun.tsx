@@ -1016,10 +1016,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>}
       {own && <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={V.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />}
-      {V.setTurn && <TurnBar turn={V.turn ?? { cams: [], deg: 0 }} set={V.setTurn} w={w}
-        off={flipAx !== 'off' ? w('baro.turn.mirrorOn', {}, '뒤집어 보기가 켜져 있음 — 끄면 돌려 볼 수 있음') : null} />}
+      {V.setTurn && <div className="turn-sticky" data-testid="turn-sticky">{/* (the turn's buttons and head stay in view while the rows below are scrolled to — FP3's rows with what turns them) */}
+      <TurnBar turn={V.turn ?? { cams: [], deg: 0 }} set={V.setTurn} w={w}
+        off={flipAx !== 'off' ? w('baro.turn.mirrorOn', {}, '뒤집어 보기가 켜져 있음 — 끄면 돌려 볼 수 있음') : null} />
       {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!(turnOn.cams, 0)} w={w}
         hidden={lim || camOn ? w('baro.turn.hidden', {}, '돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정') : null} />}
+      </div>}
       {(othersOn || flipAx !== 'off') && <div className="fprun-guide-head small" data-testid="fprun-guide-head" style={{ padding: '2px 8px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         {!oneCam ? <span className="muted">{w('baro.fprun.guide.oneCam', {}, '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)')}</span>
           : charts.filter((c) => guides[keyOf(c)]).map((c) => { const r = guides[keyOf(c)].r, r2 = guides[keyOf(c)].r2 ?? null, fl = flipAx !== 'off' && turnedSource(flipAx, c.axis) != null, f = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;

@@ -44,7 +44,8 @@ const settle = (p) => p.waitForTimeout(1800);
     const t90 = await rows(p), others = KEYS.filter((k) => !k.startsWith('FP3'));
     check(`② FP3 90°: FP3 x · y changed (${off.FP3x?.lo}…${off.FP3x?.hi} → ${t90.FP3x?.lo}…${t90.FP3x?.hi}) · marked · six the same`,
       t90.FP3x?.t === 90 && t90.FP3y?.t === 90 && !same(off, t90, ['FP3x']) && same(off, t90, others) && (await p.getByTestId('fprun-turned-mark').count()) >= 2, { off, t90 });
-    if (OUT) await shot(p, { path: `${OUT}/U202_fp_FP3_90_d1920.png` });
+    if (OUT) { await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart][data-key=FP3x]').first().scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(800); // (FP3's rows in the picture)
+      await shot(p, { path: `${OUT}/U202_fp_FP3_90_d1920.png` }); }
     // ③ FP1 on too: four rows turned
     await p.getByTestId('turn-cam-FP1').first().click(); await settle(p);
     const t2 = await rows(p);
