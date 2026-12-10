@@ -104,7 +104,7 @@ def status() -> dict:
     #  is done again: '롤 n 개를 다시 셈 — 약 m 분 · [지금] [나중에]'; the map shows the old values meanwhile)
     state = ("running" if running else "held" if ds_id() in _hold and done < reach_n else
              "stale" if done >= reach_n and stale_n else "done" if done >= reach_n else "none")
-    return {"state": state, "done": done, "total": reach_n, "rows": rows_n, "failed": failed, "stale": stale_n, "stale_s": stale_s,
+    return {"state": state, "done": done, "total": reach_n, "rows": rows_n, "failed": failed, "stale": stale_n, "stale_s": stale_s, "stamp": str(st),
             "job": j.snapshot() if j is not None else None}
 
 
