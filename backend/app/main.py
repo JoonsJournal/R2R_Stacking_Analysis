@@ -1635,6 +1635,26 @@ def assume_result(key: str, level: str = "sum"):
     return out
 
 
+@data.get("/assume/bar-m1")
+def assume_bar_m1(uid: str, cam: int, turn: int):
+    """만약 보기 M1 ⑦ (걸음 0 M1 §2-3): one bar now and with camera `cam` turned back by `turn` — the shape indices, the eight
+    modes, the grade · margin · first drop · deciding camera (assume/shape — the load's own steps). 404: no such bar · 422: a turn
+    other than 90 · 180 · 270 or a camera the bar has not · {left}: the camera is off or has no Datum."""
+    _assume_on()
+    from .assume import shape
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    if turn not in (90, 180, 270):
+        raise HTTPException(422, "M1 의 각도는 90 · 180 · 270")
+    try:
+        r = shape.bar_m1(uid, cam, turn, store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    if r is None:
+        raise HTTPException(409, f"bar {uid} has no camera rows")
+    return r
+
+
 @data.get("/assume/bars")
 def assume_bars(key: str):
     """만약 보기 ⑤ (걸음 0 §3 ⑤): each judged bar's grade now and assumed — the roll matrix's [지금 | 가정 | 바뀐 것만] colours its

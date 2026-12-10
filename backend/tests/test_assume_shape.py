@@ -1,0 +1,97 @@
+"""만약 보기 M1 ⑦ (걸음 0 M1 §2-3): one bar now and under M1 — 'now' is the bar's stored shape (the load's own steps), 180° keeps
+the grade and margin while the shape moves, 90° may move the grade; the answer's errors (404 · 422 · the switch).
+A file bar has no margin of ours, so its judge inputs are made here from its own camera values (only cause_inputs is stood in)."""
+
+import time
+from datetime import datetime, timedelta
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app import assume
+from app import store as S
+from app.assume import shape
+from app.main import app
+from app.store import Settings, store
+from conftest import DatasetClient
+from stacker_fixtures import fname, stacker_csv
+
+T0 = datetime(2026, 10, 23, 8, 0, 0)
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    store.settings = Settings(raw_dir=tmp_path_factory.mktemp("raw_empty"), meta_dir=store.settings.meta_dir.__class__(__file__).parents[2] / "data" / "meta",
+                              datasets_dir=tmp_path_factory.mktemp("ds"), incoming_dir=tmp_path_factory.mktemp("inc"), n_workers=1)
+    store.data = None
+    with TestClient(app) as c:
+        files = [(fname(equip="EQA", product="P1", ts=T0 + timedelta(minutes=10 * b), bar=b), stacker_csv(runs=(120,), start=T0 + timedelta(minutes=10 * b), seed=b, dt_s=6))
+                 for b in (1, 2)]
+        r = c.post("/load", files=[("files", (n, x, "application/octet-stream")) for n, x in files], data={})
+        jid, t = r.json()["job_id"], time.time()
+        while c.get(f"/load/{jid}").json()["status"] not in ("done", "failed", "cancelled") and time.time() - t < 60:
+            time.sleep(0.05)
+        yield DatasetClient(c)
+
+
+def _inputs(uid, key):
+    """The judge's inputs from the bar's own camera values — every camera on, rates made finite, a narrow design (so 90° can move)."""
+    c = S.bar_cams(uid, None, key, False)
+    if c is None:
+        return None
+    on = [i for i, off in enumerate(c["off"]) if not off]
+    a = np.asarray(c["actual"], float)[:, on]
+    n = a.shape[0]
+    return {"z": np.asarray(c["layer_idx"]), "odd": np.asarray(c["odd"], bool), "actual": a, "lp": np.ones((n, len(on))), "wp": np.ones((n, len(on))),
+            "L": np.full(n, 30.0), "W": np.full(n, 45.0), "A": np.full(n, 80.0), "B": np.full(n, 60.0), "C": np.full(n, 40.0), "variant": "Y", "points": [c["channels"][i] for i in on]}
+
+
+@pytest.fixture()
+def wired(client, monkeypatch):
+    monkeypatch.setattr(S, "cause_inputs", _inputs)
+    monkeypatch.setattr(assume, "ON", True)
+    return str(store.bf.uid.iloc[0])
+
+
+def test_now_is_the_stored_shape(wired):
+    r = shape.bar_m1(wired, 2, 180, store.key)
+    row = store.bf[store.bf.uid == wired].iloc[0]
+    for k, v in r["now"]["shape"].items():
+        if v is not None and k in row and np.isfinite(row[k]):
+            assert v == pytest.approx(float(row[k]), rel=1e-6, abs=1e-9), k
+
+
+def test_180_keeps_the_grade_and_margin_and_moves_the_shape(wired):
+    r = shape.bar_m1(wired, 2, 180, store.key)
+    assert r["cam"] == "FP3" and r["now"]["grade"] == r["after"]["grade"] and not r["grade_changed"]
+    assert r["after"]["margin"] == pytest.approx(r["now"]["margin"], abs=1e-9)
+    assert r["changed"], r  # (the shape is what 180° changes)
+    assert r["after"]["modes"]["D"] == r["now"]["modes"]["D"]  # (the turn's centre is the Datum — the start stays)
+    assert r["after"]["modes"]["g"] != r["now"]["modes"]["g"]
+
+
+def test_the_answer_and_its_errors(client, wired):
+    ok = client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).json()
+    assert ok["turn"] == 90 and set(ok["now"]) == {"shape", "modes", "grade", "margin", "drop", "deciding"}
+    assert client.get("/assume/bar-m1", params={"uid": "no-such-bar", "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).status_code == 404
+    assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 45, "dataset": store.data.info["id"]}).status_code == 422
+    assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 9, "turn": 90, "dataset": store.data.info["id"]}).status_code == 422
+
+
+def test_the_switch_off_is_409(client, wired, monkeypatch):
+    monkeypatch.setattr(assume, "ON", False)
+    r = client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 90, "dataset": store.data.info["id"]})
+    assert r.status_code == 409, r.text
+
+
+def test_the_camera_is_found_by_its_name(wired):
+    """The bar's cameras stand in the corners' order (FP1 · FP3 · FP4 · FP2) — FP3 (2) is the third by name, not the third place."""
+    from app.assume.transforms import col
+    x = _inputs(wired, store.key)
+    assert x["points"][:4] == ["FP1", "FP3", "FP4", "FP2"]
+    assert [x["points"][col(x, c)] for c in range(4)] == ["FP1", "FP2", "FP3", "FP4"]
+    r = shape.bar_m1(wired, 2, 90, store.key)
+    a1 = shape.m1_apply(x, np.asarray(x["actual"], float), col(x, 2), 90)
+    moved = [x["points"][j] for j in range(len(x["points"])) if not np.allclose(a1[:, j], np.asarray(x["actual"], float)[:, j], equal_nan=True)]
+    assert r["cam"] == "FP3" and moved == ["FP3"]
