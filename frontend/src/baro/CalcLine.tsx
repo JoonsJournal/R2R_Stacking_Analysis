@@ -8,7 +8,7 @@ import { t } from '../core/terms';
 
 type Stage = { key: string; label: string; state: string };
 type Snap = { job_id: string; status: string; stage: string | null; stages: Stage[]; n: number | null; total: number | null; note: string | null; queued?: boolean; eta_s: number | null };
-type St = { state: 'running' | 'held' | 'done' | 'none'; done: number; total: number; failed: number; job: Snap | null };
+type St = { state: 'running' | 'held' | 'done' | 'none' | 'stale'; done: number; total: number; failed: number; stale?: number; stale_s?: number | null; job: Snap | null };
 
 const api = (root: string, path: string, init?: RequestInit) => fetch(`/api${path}${path.includes('?') ? '&' : '?'}dataset=${encodeURIComponent(root)}`, init);
 const mins = (s: number | null | undefined) => (s == null ? null : s < 90 ? t('baro.calc.secs', { n: Math.max(1, Math.round(s)) }) : t('baro.calc.mins', { n: Math.round(s / 60) }));
@@ -17,6 +17,7 @@ const mins = (s: number | null | undefined) => (s == null ? null : s < 90 ? t('b
 export function CalcLine({ root, own, testid = 'calc-line' }: { root: string | null; own?: { done: number; total: number } | null; testid?: string }) {
   const [st, setSt] = useState<St | null>(null);
   const [doneAt, setDoneAt] = useState<number | null>(null);
+  const [later, setLater] = useState(false); // (U-201 ③-3: [나중에] — not asked again in this window until the page is opened again)
   const was = useRef(false);
   const want = !!own && own.total > 0 && own.done < own.total;
   useEffect(() => {
@@ -39,6 +40,14 @@ export function CalcLine({ root, own, testid = 'calc-line' }: { root: string | n
   }, [root]);
   useEffect(() => { if (doneAt == null) return; const h = window.setTimeout(() => setDoneAt(null), 2000); return () => window.clearTimeout(h); }, [doneAt]);
   if (!root || !st) return null;
+  if (st.state === 'stale' && !later) return ( // (U-201 ③-3: asked before the stale families are made again — the map shows the old values)
+    <div className="small" data-testid={testid} data-state="stale" data-stale={st.stale ?? 0} style={{ padding: '4px 6px', margin: '0 0 6px', borderBottom: '1px solid var(--line, rgba(127,127,127,0.25))' }}>
+      <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span data-testid={`${testid}-stale`}>{t('baro.calc.stale', { n: (st.stale ?? 0).toLocaleString(), m: mins(st.stale_s) ?? '—' })}</span>
+        <button type="button" className="core-btn t-body" data-testid={`${testid}-now-go`} onClick={() => { void api(root, '/eqview/phenom/start', { method: 'POST' }); }}>{t('baro.calc.nowGo')}</button>
+        <button type="button" className="core-btn t-body" data-testid={`${testid}-later`} onClick={() => setLater(true)}>{t('baro.calc.later')}</button>
+      </div>
+    </div>);
   const running = st.state === 'running', held = st.state === 'held', justDone = doneAt != null && !running;
   if (!want && !running && !held && !justDone) return null;
   const j = st.job, a = own ?? { done: st.done, total: st.total };

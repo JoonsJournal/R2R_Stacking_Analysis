@@ -95,12 +95,35 @@ def status() -> dict:
     (each cell's latest CAP), the state, the job."""
     p, st = ds_path(), stamp()
     done, reach_n, rows_n, failed = _counts(p, st)
+    stale_n, stale_s = _stale(p, st)
     j = _job()
     if j is not None and j.status == "cancelled" and j.why == "stopped":  # (the user's stop — held, said at once)
         _hold.add(ds_id() or "")
     running = j is not None and j.status in ("running", "queued")
-    state = "running" if running else "held" if ds_id() in _hold and done < reach_n else "done" if done >= reach_n else "none"
-    return {"state": state, "done": done, "total": reach_n, "rows": rows_n, "failed": failed, "job": j.snapshot() if j is not None else None}
+    # (U-201 ③-3 · 검토 S7-163a: only families made stale by the settings or a new version left → 'stale' — asked before it
+    #  is done again: '롤 n 개를 다시 셈 — 약 m 분 · [지금] [나중에]'; the map shows the old values meanwhile)
+    state = ("running" if running else "held" if ds_id() in _hold and done < reach_n else
+             "stale" if done >= reach_n and stale_n else "done" if done >= reach_n else "none")
+    return {"state": state, "done": done, "total": reach_n, "rows": rows_n, "failed": failed, "stale": stale_n, "stale_s": stale_s,
+            "job": j.snapshot() if j is not None else None}
+
+
+def _stale(p: Path | None, st: str) -> tuple[int, float | None]:
+    """The rolls of the same content whose families' stamps are not today's (③) · about how long again (their kept ms ÷ the
+    workers — the ms of a full roll: an upper end)."""
+    def make():
+        kept = phenom.read(p, st) if p is not None else pd.DataFrame()
+        fam = getattr(st, "fam", None)
+        if kept.empty or not fam:
+            return 0, None
+        fp = dict(zip(rolls()["roll"], rolls()["row_fp"], strict=True)) if not rolls().empty else {}
+        rs = [r for r in kept.to_dict("records") if str(r.get("row_fp")) == str(fp.get(str(r["roll"]))) and phenom.stale_families(r, fam)]
+        if not rs:
+            return 0, None
+        from ..rolltrend import pool  # noqa: PLC0415
+        ms = sorted(float(r.get("ms") or 0) for r in rs)
+        return len(rs), round(sum(ms) / 1000 / max(1, pool.workers()[0]), 1)
+    return _kept(("stale", ds_id(), store.key, st, moved(), _file_mtime(p)), make)
 
 
 def _counts(p: Path | None, st: str) -> tuple[int, int, int, int]:
@@ -238,7 +261,7 @@ def ensure(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[st
     """A window's question: start when rows are missing — not when the user stopped it (held), not twice."""
     j = _job()
     s = status()  # (it marks a user's stop as held)
-    if s["state"] in ("running", "held", "done"):
+    if s["state"] in ("running", "held", "done", "stale"):  # (stale: asked first — not started by a window's question)
         if s["state"] == "running" and waiter and j is not None:
             compjobs.attach(j, waiter[:80])
         if s["state"] == "done" and ON_DONE is not None:
@@ -257,6 +280,8 @@ def after_load(labels_of: Callable, eq_pass: Callable, ctx: Callable) -> dict | 
         return None
     j = _job()
     if j is not None and j.status in ("running", "queued"):
+        return None
+    if status()["state"] == "stale":  # (③-3: nothing new — only families made stale: asked first, not started)
         return None
     return _start(labels_of, eq_pass, ctx, None, None, False, remake=True)
 

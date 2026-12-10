@@ -1304,6 +1304,7 @@ registerTerms({
   'baro.calc.line': '현상 표지 셈 — 고른 대상의 롤 {a} / {b} · 전체 {A} / {B} 롤', 'baro.calc.left': ' · 남은 약 {m}', // (U-201 ①)
   'baro.calc.secs': '{n} 초', 'baro.calc.mins': '{n} 분', 'baro.calc.running': '도는 중', 'baro.calc.queued': '다른 일에 자리를 내줌(기다림)', 'baro.calc.waiting': '시작을 기다림',
   'baro.calc.held': '멈춤', 'baro.calc.done': '다 됨 · 방금', 'baro.calc.stop': '멈춤', 'baro.calc.go': '이어 하기', 'baro.calc.now': '지금: {what}',
+  'baro.calc.stale': '분석 설정(또는 새 판) 때문에 롤 {n} 개를 다시 셈 — 약 {m} · 지도는 지금 옛 값', 'baro.calc.nowGo': '지금', 'baro.calc.later': '나중에', // (U-201 ③-3)
   'baro.calc.remake': ' — 롤 파일을 만드는 중(층을 읽음 · 처음 한 번)', 'baro.calc.failed': '읽지 못한 롤 {n}',
   'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',
   'baro.wi.m2h': 'M2 카메라 흔들림 →', 'baro.wi.m4h': 'M4 Datum 다시(21 ~ 40 층)', 'baro.wi.p1h': 'P1 사행 →', 'baro.wi.p2h': 'P2 요인을', 'baro.wi.target': '목표', 'baro.wi.keep': '남길 몫',

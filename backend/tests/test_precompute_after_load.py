@@ -87,3 +87,19 @@ def test_the_setting_is_an_on_off():
     assert display_settings.validate({"calc": {"precompute_phenom": 0}})
     assert display_settings.validate({"calc": {"other": True}})
     assert display_settings.base()["calc"]["precompute_phenom"] is True
+
+
+def test_only_stale_families_are_asked_first_not_started(monkeypatch):
+    """U-201 ③-3: nothing new — only families made stale by the settings or a version → 'stale': a window's question and the
+    end of a load do not start it ([지금] does — /eqview/phenom/start)."""
+    starts = []
+    monkeypatch.setattr(l1, "_start", lambda *a, **k: starts.append(1) or {})
+    monkeypatch.setattr(l1, "ds_id", lambda: "D")
+    monkeypatch.setattr(l1, "_hold", set())
+    monkeypatch.setattr(l1, "_job", lambda: None)
+    monkeypatch.setattr(l1, "status", lambda: {"state": "stale", "stale": 12})
+    assert l1.after_load(None, None, None) is None
+    assert l1.ensure(None, None, None)["state"] == "stale"
+    assert starts == []
+    l1.start(None, None, None)
+    assert starts == [1]
