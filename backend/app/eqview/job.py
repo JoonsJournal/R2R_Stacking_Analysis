@@ -22,7 +22,7 @@ from . import phenom
 log = logging.getLogger("r2r.eqview")
 
 KIND = "phenom"
-STAGES = [("list", "셈할 롤 찾기"), ("rolls", "롤마다 현상 표지"), ("files", "옛 판 롤 파일 다시 셈")]  # (U-194: the last — [계산] only)
+STAGES = [("list", "셈할 롤 찾기"), ("prep", "롤 파일 만들기(일꾼 여럿)"), ("rolls", "롤마다 현상 표지"), ("files", "옛 판 롤 파일 다시 셈")]  # (U-201 ⑥: prep — the plan's missing roll files by worker processes)  # (U-194: the last — [계산] only)
 # U-194 (검토 S7-135 ②): the rolls whose kept heavy file is of an older features version — (is it stale?, make it again) · main
 #  sets them · run only when the user pressed [계산] (start) — never by a window's question (ensure — U-166 ④)
 REMAKE: tuple[Callable[[str, str, str], bool], Callable[[str, str, str], None]] | None = None
@@ -130,7 +130,9 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
     job.enter("list", 1)
     r = rolls()
     job.step(1)
-    plan_n = len(phenom.todo(r, {} if p is None else _have(p, st), front, None, all_))
+    plan = phenom.todo(r, {} if p is None else _have(p, st), front, None, all_)
+    plan_n = len(plan)
+    _prep(job, plan)
     job.enter("rolls", max(1, plan_n))
 
     def step(i: int, n: int, roll: str) -> None:
@@ -148,6 +150,28 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
                 log.warning("성분 바탕을 셈하지 못함 — %s", f"{type(e).__name__}: {e}"[:200])
     finally:
         _moved["at"] = 0
+
+
+def _prep(job: compjobs.CJob, plan: list[tuple[str, str, str]]) -> None:
+    """U-201 ⑥: the plan's rolls with no roll file made first by worker processes (app.rolltrend.pool — the same heavy.make;
+    the files written here) — the labels then read them. Its note: '일꾼 n' (and why fewer). A stop: the waiting ones dropped."""
+    from ..rolltrend import heavy, pool
+    todo = [(str(e), str(m), str(x)) for e, m, x in plan if not heavy.stored(str(e), str(m), str(x))]
+    job.enter("prep", max(1, len(todo)))
+    if not todo:
+        return
+    n, why = pool.workers()
+    job.note = f"일꾼 {n}" + (f"({why})" if why else "")
+
+    def step(i: int, total: int, r: tuple) -> None:
+        job.step(i, r[2])
+
+    def keep(r: tuple, out: dict) -> None:
+        heavy.keep(*r, out)
+    res = pool.make_many(ds_id() or "", todo, keep, stop=job.cancel_ev.is_set, step=step)
+    if res.get("workers", n) != n or res.get("why"):
+        job.note = f"일꾼 {res.get('workers')}" + (f"({res['why']})" if res.get("why") else "")
+    job.check()
 
 
 def _remake(job: compjobs.CJob, r: pd.DataFrame) -> None:
@@ -177,7 +201,7 @@ def _have(p: Path, st: str) -> dict[str, str]:
 def _start(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[str] | None, waiter: str | None, all_: bool, remake: bool = False) -> dict:
     i = ds_id()
     key = f"{KIND}|{i}|{stamp()}|{'all' if all_ else 'cap'}{'|files' if remake else ''}"
-    job = compjobs.start(KIND, key, STAGES, lambda jb: _run(jb, labels_of, eq_pass, front, all_, remake), ctx, [0.02, 0.68, 0.30],
+    job = compjobs.start(KIND, key, STAGES, lambda jb: _run(jb, labels_of, eq_pass, front, all_, remake), ctx, [0.02, 0.38, 0.30, 0.30],
                          reuse_done=False, root=i, place=waiter[:80] if waiter else None)
     if waiter:
         compjobs.attach(job, waiter[:80])

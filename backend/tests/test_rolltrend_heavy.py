@@ -594,3 +594,21 @@ def test_a_file_under_rc6s_name_is_renamed_not_made_again(client_heavy, monkeypa
     assert heavy.stored("EQA", prod, roll) and new.exists() and not old.exists()
     new.replace(old)
     assert heavy.features("EQA", prod, roll) == a and new.exists() and not old.exists()
+
+
+def test_worker_processes_make_the_same_roll_files(client_heavy, monkeypatch):
+    """U-201 ⑥ ⓐ: two worker processes (spawn) make the same JSON as heavy.make (ms aside) · the main process writes them."""
+    import json
+    from app.rolltrend import pool
+    c, ds, heavy, st = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    rolls = sorted({("EQA", b["product"], b["roll_id"]) for b in bars})[:3]
+    monkeypatch.setenv("R2R_DATASETS_DIR", str(st.registry.root))
+    got = {}
+    try:
+        r = pool.make_many(ds, rolls, lambda roll, out: got.__setitem__(roll, out), n=2)
+    finally:
+        pool.shutdown()
+    strip = lambda d: json.dumps({k: v for k, v in d.items() if k != "ms"}, sort_keys=True)  # noqa: E731
+    assert r["made"] == len(rolls) and r["failed"] == 0
+    assert all(strip(got[x]) == strip(heavy.make(*x)) for x in rolls)

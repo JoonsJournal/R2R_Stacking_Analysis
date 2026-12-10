@@ -218,8 +218,18 @@ def _read(p) -> dict | None:
     return None
 
 
+def keep(eq: str, product: str, roll: str, out: dict, must_keep: bool = False) -> None:
+    """Write a roll file made elsewhere (U-201 ⑥: a worker process made it — the main process writes, one place)."""
+    _write(_path(eq, product, roll), out, must_keep)
+
+
 def _make_keep(eq: str, product: str, roll: str, p, must_keep: bool) -> dict:
     out = make(eq, product, roll)
+    _write(p, out, must_keep)
+    return out
+
+
+def _write(p, out: dict, must_keep: bool) -> None:
     if p is not None:
         try:
             tmp = p.with_suffix(".tmp")
@@ -229,4 +239,3 @@ def _make_keep(eq: str, product: str, roll: str, p, must_keep: bool) -> dict:
             if must_keep:
                 raise
             # (a full disk: it is made again next time)
-    return out
