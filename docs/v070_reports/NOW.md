@@ -1,3 +1,13 @@
+**12/10 18:56 — 게이트 pm2_1210 초록 → rc7 = `33b9dd54` · S7-168a 받음(3D 까닭 + 하얘짐 A 를 U-202 앞에) · U-202 ① ② ③ `wip/rc7-u202` `047ffecf`(게이트 앞)**
+- pm2_1210 줄(로그 그대로): `1267 passed, 9 skipped, 2 xfailed, 2 warnings in 912.06s (0:15:12)` · `8 skipped` · `884 passed (33.5m)` — flaky 0 · 앞당기기 앞 검토 다시 봄(S7-168a — 이 가지와 무관) → `feat/v0.7-rc7` a49be2f1 → **33b9dd54**(⑥ ⑤ · pickMany · 168 시간 넘김 · S41). core **+3**(pickMany).
+- **U-202 (S7-163f)** — core **0** 줄(묶음의 보기 값 `roll.turn` 을 `BodyProps.view` 에 — 이름 하나도 core 에 안 넣음):
+  - ① `6cdc3080` FP 연속 차트: `lib/turnRun`(규칙 한 벌 · 제 datum 둘레 · 솎은 칸의 두 홀짝은 돌린 홀짝에서) · TurnBar · TurnHead · ⟳ 90° · 못 돌리는 것 감춤 + 한 줄 · 회전 카드 [FP ▸] → 여덟 줄 · 옛 한 대만 옅게 거둠(fprun.flip 은 X · Y 뒤집기만). 처음 사진에서 **FP1 X 가 빈 줄**(두 홀짝 datum 이 1,400 µm 떨어짐 — 한 datum 으로 셈한 눈금 밖) → 고침 · 시험.
+  - ② `4b97e91b` 애니메이션: 같은 값 · 카메라 여럿 · '돌리기 전 자리 보임'(창의 옵션 · 처음 끔) · 옵션 anim.turn · turnCam 거둠(카드의 넘김은 묶음의 값으로).
+  - ③ `047ffecf` 복사 · Excel(서버 · 작업 — turn=FP1,FP3@90 · 열 '돌려 보기' ⟳ 90°) · 끔의 규칙(다른 설비 · 데이터 세트 → 끔 · 새로 고침 → 끔 · 카메라 기억 — 묶음 값이 작업 공간에 남으므로 본창의 시작 시각과 견줌) · sync_sweep S42 ~ S45.
+  - 받는 값(장면 사본 SCX16): `turn_view_check` **5 / 5** · `anim_turn_check` **8 / 8**(FP 90° → 애니메이션 · 애니메이션 FP1 → FP) · `fp_guide_check`(U-202 꼴로) 4 / 4 · cam_card · lang_card · cam_grid 그대로 · **sync S42 ~ S45 4 / 4**(S43 별도 창: 본창 FP 270° → 별도 창 애니메이션 r270 · 별도 창 180° → 본창 FP 180°) · vitest 870 · pytest fprun_parity 17. 밤 시험 장면 사본 가지에 S41 ~ S45.
+  - 새 낱말(한국어만 — 영어 · 중국어 빠진 열쇠): `baro.turn.cams · deg · off · noCam · stop · head · hidden` · `baro.opt.anim.turnGhost` · `baro.opt.fprun.flip`(뜻 바뀜: 돌려 보기 → 뒤집어 보기).
+- **차례(168a)**: 3D 가 까닭을 말함 + 하얘짐 A(재생 위치 초 30 · 쪽 넘김 초 4 · 캔버스 크기는 바뀔 때만 · anim_fp_soak 앞 / 뒤) → 그 뒤 U-202 를 그 위로 cherry-pick → 게이트 · 사진.
+
 **12/10 17:59 — S7-168 받음 · 게이트 reflab1210 초록 → rc7 = `a49be2f1` · 168 §1 덧 `dd03febf` · ⑥ ⑤ · pickMany · S41 → `wip/rc7-pm2` `33b9dd54` → 게이트 pm2_1210(혼자)**
 - reflab1210 줄(로그 그대로): `1266 passed, 9 skipped, 2 xfailed, 2 warnings in 863.59s (0:14:23)` · `1 flaky` · `8 skipped` · `883 passed (33.6m)` — flaky = `datum.spec.ts:8`(이 변경과 먼 곳) · 혼자 `--repeat-each=5 --retries=0` → `5 passed (21.4s)` · 앞당기기 앞 검토 다시 봄(S7-168 — 막는 것 없음) → `feat/v0.7-rc7` d07bbeb3 → **a49be2f1**(열 때 거절 뒤의 길 + 표지 걸음 일꾼).
 - **S7-168 §1 — 다시 셈이 시간 넘김 · 일꾼 죽음 `dd03febf`**: `TimeoutError` · `BrokenProcessPool` 이고 저장된 storage 3 → 표시(`engine_refused.json` 에 말까지) · lazy · 머리 '다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈이 끝나지 않아(30분 넘김) 저장된 셈 그대로 엶 — [다시 셈]은 rc8' · 다음 열기 건너뜀 · '옛 길' 은 storage 3 이 아닌 것만.
