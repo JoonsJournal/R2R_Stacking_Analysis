@@ -107,7 +107,9 @@ registerTerms({
   'baro.opt.fprun.two': '2열',
   'baro.card.flip.fp': '롤 {n}개 ▸ FP 연속 차트', 'baro.card.flip.fpSay': '롤 {n}개를 고르고 FP 연속 차트를 엶 · {cam} {ax} — 다른 셋의 가운데 값 · 뒤집어 보기 켬',
   // (U-183 B: one camera shown — the other three's median · the flipped line, shown only)
-  'baro.opt.fprun.others': '다른 셋의 가운데 값', 'baro.opt.fprun.flip': '돌려 보기', 'baro.opt.fprun.flip.off': '끔', 'baro.opt.fprun.flip.r90': '90°', 'baro.opt.fprun.flip.r180': '180°', 'baro.opt.fprun.flip.r270': '270°', 'baro.opt.fprun.flip.x': 'X 만 뒤집기', 'baro.opt.fprun.flip.y': 'Y 만 뒤집기', // (U-196: turns · the mirrors last)
+  'baro.opt.fprun.others': '다른 셋의 가운데 값', 'baro.opt.fprun.flip': '뒤집어 보기', 'baro.opt.fprun.flip.off': '끔', 'baro.opt.fprun.flip.x': 'X 만 뒤집기', 'baro.opt.fprun.flip.y': 'Y 만 뒤집기', // (U-183 W-4: one axis mirrored · U-202: the turns are the group's '돌려 보기')
+  'baro.turn.cams': '돌릴 카메라', 'baro.turn.deg': '돌려 보기', 'baro.turn.off': '끔', 'baro.turn.noCam': '돌릴 카메라를 먼저 고르세요', 'baro.turn.stop': '끄기', // (U-202: the group's '돌려 보기' — FP ↔ animation)
+  'baro.turn.head': '돌려 보기 — {cams} {deg}° · 보이기만(판정 · 등급 그대로)', 'baro.turn.hidden': '돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정',
   'baro.fprun.guide.oneCam': '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 돌려 보기)', 'baro.fprun.guide.none': '{cam} {ax}: 다른 셋과의 관계 — (값 부족)',
   'baro.fprun.guide.rel': '{cam} {ax}: 다른 셋과의 관계 {r}', 'baro.fprun.guide.relFlip': '{cam} {ax}: 다른 셋과의 관계 {r} → {r2}', 'baro.fprun.guide.only': '보이기만 — 자료와 판정은 그대로', 'baro.fprun.guide.lg.this': '이 카메라', 'baro.fprun.guide.lg.med': '다른 셋의 가운데', 'baro.fprun.guide.lg.flip': '돌려 본 값(옅게)',
   'baro.opt.fprun.tool': '도구',

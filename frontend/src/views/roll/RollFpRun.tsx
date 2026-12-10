@@ -36,6 +36,8 @@ import { gridLines } from '../../lib/gridLines';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { canvasScale, fitCanvas } from '../../lib/canvasSize';
 import { fpGuides, turnedSource, type Guides } from '../../lib/fpGuides';
+import { turnRun, type TurnedSeries } from '../../lib/turnRun';
+import { TurnBar, TurnHead } from './TurnBar';
 import type { SelSpan } from '../../lib/link';
 import { useLinkPointer, useWinLink } from '../../lib/winLink';
 import { shownLayer } from '../../lib/layerName';
@@ -293,7 +295,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, win?.[0], win?.[1], full?.x, lim, rowsKind, partQ]);
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { dataset: V.dataset, product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
   const partFits = !!part && (playWin != null || xMode === 'time' || covers(part, win?.[0], win?.[1]));
-  const d: FpRun | null = (zoom && part && partFits) ? part : full;
+  const dMeasured: FpRun | null = (zoom && part && partFits) ? part : full;
+  // U-202 (검토 S7-163f §1-2): the group's '돌려 보기' — the chosen cameras' X · Y rows drawn turned back in place (every value
+  // the chart reads from here on is the shown one: scales · moving average · guides · export); shown only
+  const turnOn = V.turn && V.turn.deg && V.turn.cams.length ? V.turn : null;
+  const turnKey = turnOn ? `${turnOn.cams.join(',')}@${turnOn.deg}` : '';
+  const d: FpRun | null = useMemo(() => turnRun(dMeasured, turnOn), [dMeasured, turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const ph = useMemo(() => (d ? phColumns(phSpans, d.bars) : []), [phSpans, d]); // (7-나 걸음 4 · R4)
   useEffect(() => {  // (RC8 묶음 D: fetch ahead — after the view's own values, never while playing or on the time axis)
     if (!part || !partFits || !full || !win || win[0] == null || win[1] == null || playWin || xMode === 'time') return undefined;
@@ -365,7 +372,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const charts = useMemo(() => (d ? d.series.filter((s) => !shown || s.axis === 'm' || shown.includes(keyOf(s))) : []), [d, shown]); // (the mode rows: all eight)
   // U-183 B (검토 S7-94a · W-3 · W-4): one camera shown → '다른 셋의 가운데 값' (dashed) · [뒤집어 보기] (one axis, faint) — shown only
   const [othersOn] = useWinOpt('roll', 'fprun.others', false);
-  const [flipAx] = useWinOpt<'off' | 'r90' | 'r180' | 'r270' | 'x' | 'y'>('roll', 'fprun.flip', 'off'); // (U-196: 돌려 보기)
+  const [flipRaw] = useWinOpt<'off' | 'r90' | 'r180' | 'r270' | 'x' | 'y'>('roll', 'fprun.flip', 'off'); // (U-183 W-4: 뒤집어 보기 — one axis mirrored)
+  const flipAx = flipRaw === 'x' || flipRaw === 'y' ? flipRaw : 'off'; // (U-202: the turns are the group's '돌려 보기' now — drawn in place, not faint)
   const oneCam = useMemo(() => { const cs = [...new Set(charts.filter((c) => c.axis !== 'm').map((c) => c.cam))]; return cs.length === 1 ? cs[0] : null; }, [charts]);
   const guides = useMemo(() => {
     const out: Record<string, Guides> = {};
@@ -1005,6 +1013,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>}
       {own && <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={V.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />}
+      {V.setTurn && <TurnBar turn={V.turn ?? { cams: [], deg: 0 }} set={V.setTurn} w={w} />}
+      {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!(turnOn.cams, 0)} w={w}
+        hidden={lim || camOn ? w('baro.turn.hidden', {}, '돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정') : null} />}
       {(othersOn || flipAx !== 'off') && <div className="fprun-guide-head small" data-testid="fprun-guide-head" style={{ padding: '2px 8px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         {!oneCam ? <span className="muted">{w('baro.fprun.guide.oneCam', {}, '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)')}</span>
           : charts.filter((c) => guides[keyOf(c)]).map((c) => { const r = guides[keyOf(c)].r, r2 = guides[keyOf(c)].r2 ?? null, fl = flipAx !== 'off' && turnedSource(flipAx, c.axis) != null, f = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
@@ -1025,11 +1036,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             <div key={keyOf(c)} className="fprun-split" data-testid="fprun-split-row">
               {(['odd', 'even'] as const).map((pp) => (
                 <Chart late={late} ph={ph} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}|${pp}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(`${keyOf(c)}|${pp}`)} onCommonPan={commonPanOf(`${keyOf(c)}|${pp}`)} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
-                  setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null} guide={guideOf(c)}
+                  setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim && !(c as TurnedSeries).turned} cams={camOn && !(c as TurnedSeries).turned ? camData ?? null : null} guide={guideOf(c)}
                   sel={sel} summary={summary && pp === 'even'} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />))}{/* (the row's strips once, under the lower lane) */}
             </div>
           ) : (
-            <Chart late={late} ph={ph} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
+            <Chart late={late} ph={ph} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span * commonK : null} shift={vaxes[`__s|${keyOf(c)}`]?.[0] ?? 0} grid={grid ? gridStep || 'auto' : null} onCommonZoom={commonZoomOf(keyOf(c))} onCommonPan={commonPanOf(keyOf(c))} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim && !(c as TurnedSeries).turned} cams={camOn && !(c as TurnedSeries).turned ? camData ?? null : null}
               sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} guide={guideOf(c)} />
           ));
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis (RC7 5-2: with the per-parity columns — without them a thinned row drew nothing)
@@ -1736,7 +1747,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   }, [drawMarks]);
   const tip = L.w('baro.fprun.tip.vzoom', { key: keyName(), fit: L.w('baro.lbl.value_fit', {}, Lko('value_fit')) }, `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`);
   return (
-    <div className={`fprun-chart${lane ? ` lane-${lane}` : ''}`} ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`} data-lane={lane ?? ''}
+    <div className={`fprun-chart${lane ? ` lane-${lane}` : ''}${(s as TurnedSeries).turned ? ' fprun-turned' : ''}`} ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`} data-lane={lane ?? ''}
+      data-turned={(s as TurnedSeries).turned ?? 0}
       data-limits={limits && s.axis !== 'm' && d.bars.some((b) => b.limits?.[s.axis as 'x' | 'y']) ? 1 : 0} data-yz={manual ? 'manual' : '1'}
       data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="vertical" data-parity={par}
       data-fit-min={fitted ? fitted.vis.min.toFixed(4) : ''} data-fit-max={fitted ? fitted.vis.max.toFixed(4) : ''} data-fit-n={fitted?.vis.n ?? 0}
@@ -1745,7 +1757,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} title={tip}
-        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowNameW(L.w, s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, on && Math.abs(lo) >= 100 ? 0 : 1)}…{fmt(hi, on && Math.abs(hi) >= 100 ? 0 : 1)} µm</span>
+        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowNameW(L.w, s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{(s as TurnedSeries).turned ? <span data-testid="fprun-turned-mark"> ⟳ {(s as TurnedSeries).turned}°</span> : null}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, on && Math.abs(lo) >= 100 ? 0 : 1)}…{fmt(hi, on && Math.abs(hi) >= 100 ? 0 : 1)} µm</span>
           {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" title={L.w('baro.fprun.tip.lock', { what: L.w('baro.lbl.value_manual', {}, '') }, `${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`)} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{L.w(`baro.fprun.sum.${SUM_KEYS[j]}`, {}, nm)}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */
