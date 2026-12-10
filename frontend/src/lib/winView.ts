@@ -30,6 +30,10 @@ export type WinView = {
   dataset: string | null;
   /** The 2판 frame: the old frame's other screens (the bar chain to ④, the diagnosis rows) are not here yet. */
   hosted: boolean;
+  /** U-202 (검토 S7-163f §1-1): the group's '돌려 보기' — the cameras chosen (kept while off) · the angle (0 = off) on this
+   *  equipment · and its setter (none: the old frame — not offered). */
+  turn?: { cams: string[]; deg: 0 | 90 | 180 | 270 } | null;
+  setTurn?: (cams: string[], deg: 0 | 90 | 180 | 270) => void;
 };
 export const WinViewContext = createContext<WinView | null>(null);
 

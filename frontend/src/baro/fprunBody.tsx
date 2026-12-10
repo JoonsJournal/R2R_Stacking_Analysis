@@ -32,6 +32,7 @@ import { useCtx } from './ctx';
 import type { PhSpan } from '../views/roll/RollFpRun';
 import type { Parity } from '../lib/visibleValues';
 import { RollFpRun } from '../views/roll/RollFpRun';
+import { TURN_KEY, type GroupTurn } from '../lib/turnRun';
 import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
 
 
@@ -84,7 +85,12 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   // (U-183 B · 검토 S7-94a W-5: from the cause camera card — that camera's rows · the other three's median · that axis flipped; taken once)
   const fpc = useSyncExternalStore(subscribeCarry, () => fpCarryNow());
   useEffect(() => { if (!fpc) return; const c = takeFpCarry(fpc.id); if (!c) return;
-    setO.current('shown', [`${c.cam}x`, `${c.cam}y`]); setO.current('others', true); setO.current('flip', c.turn ? `r${c.turn}` : c.axis); }, [fpc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (c.turn) { // (U-202 · 검토 S7-163f §1-2: the turn card — the group's '돌려 보기' on that camera · angle, and all eight rows to compare)
+      setO.current('shown', ['FP1', 'FP2', 'FP3', 'FP4'].flatMap((x) => [`${x}x`, `${x}y`])); setO.current('flip', 'off');
+      viewR.current.set(TURN_KEY, { eq: r.eq, cams: [c.cam], deg: (c.turn === 90 || c.turn === 180 || c.turn === 270 ? c.turn : 0) } satisfies GroupTurn);
+      return;
+    }
+    setO.current('shown', [`${c.cam}x`, `${c.cam}y`]); setO.current('others', true); setO.current('flip', c.axis); }, [fpc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const viewR = useRef(view); viewR.current = view;
   // values the chart keeps that are not options: the hand-made value axes (now only — ARCH_요약 4장 #26) · 겹쳐 보기
   // (its own analysis window — UI_05 1.5). Kept with this body while it lives.
@@ -100,6 +106,10 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   }), [o, localN]); // eslint-disable-line react-hooks/exhaustive-deps -- (localN: a value of `local` changed — a new host draws it)
   const zoom = (view.get('zoom') as [number, number] | null | undefined) ?? null;
   const zoomKey = zoom ? zoom.join('-') : '';
+  // U-202 (검토 S7-163f §1-1): the group's '돌려 보기' — on this equipment (another: off · its cameras forgotten)
+  const turnRaw = view.get(TURN_KEY) as GroupTurn | null | undefined;
+  const turnHere = turnRaw && turnRaw.eq === r.eq ? { cams: turnRaw.cams, deg: turnRaw.deg } : null;
+  const turnSig = turnHere ? `${turnHere.cams.join(',')}@${turnHere.deg}` : '';
   const playing = ((view.get('playing') as AnimState | undefined) ?? 'stopped'); // (애니메이션 걸음 5: the group's animation playing)
   const live = useRef({ zoom, playing: 'stopped' as AnimState });
   live.current = { zoom, playing };
@@ -134,7 +144,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
     setFpMark: (m) => setO.current('fpMark', m), setFpJoinAll: (on) => setO.current('fpJoinAll', on),
     now: () => ({ ...live.current, playing: (viewR.current.get('playing') as AnimState | undefined) ?? 'stopped' }), // (걸음 5: the group's play state as it is now — a live value)
     dataset: r.dataset, hosted: true,
-  }), [o, zoomKey, r.dataset, playing]); // eslint-disable-line react-hooks/exhaustive-deps
+    turn: turnHere, setTurn: (cams, deg) => viewR.current.set(TURN_KEY, { eq: r.eq, cams, deg } satisfies GroupTurn),
+  }), [o, zoomKey, r.dataset, playing, turnSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
   const handlers = useRef<Record<string, () => boolean | void>>({});
   const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers }); // (step 6 · 8 · 9 · 12-나: the channels)

@@ -27,7 +27,7 @@ const WINDOW: OptionDef[] = [
   { key: 'two', term: T('two'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   // (U-183 B · 검토 S7-94a: one camera shown → the other three's median (dashed) · its flipped line on one axis — shown only; off at first)
   { key: 'others', term: T('others'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true } },
-  { key: 'flip', term: T('flip'), scope: 'window', type: 'pick', values: v('flip', ['off', 'r90', 'r180', 'r270', 'x', 'y']), initial: 'off', calc: false, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true } },
+  { key: 'flip', term: T('flip'), scope: 'window', type: 'pick', values: v('flip', ['off', 'x', 'y']), initial: 'off', calc: false, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true } },
 ];
 
 /** UI_05 1.2 — the kind (how it draws) · 11 rows, 13 options */

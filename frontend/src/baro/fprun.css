@@ -3,3 +3,9 @@
 .baro-fprun-body .fprun-label { font-size: 12px; }
 .baro-fprun-body .fprun-label .muted { font-size: 12px; white-space: nowrap; } /* (S4-24: the range on one line — 100 and over without the decimal) */
 .baro-fprun-body .fprun-rowname { font-size: 12px; }
+
+/* U-202 (검토 S7-163f §1-2): '돌려 보기' — the buttons pressed on (cameras · the angle) · a turned row's thin hatched strip on its left */
+.turn-bar .core-btn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); font-weight: 600; }
+.turn-bar .core-btn:disabled { opacity: 0.45; cursor: default; }
+.turn-head { color: var(--accent); }
+.fprun-chart.fprun-turned { box-shadow: inset 4px 0 0 0 transparent; background-image: repeating-linear-gradient(135deg, var(--accent) 0 2px, transparent 2px 5px); background-size: 4px 100%; background-repeat: no-repeat; }
