@@ -51,6 +51,17 @@ const settle = (p) => p.waitForTimeout(1800);
     check(`③ FP1 · FP3 90°: turned ${KEYS.filter((k) => t2[k]?.t).join(',')} · FP2 · FP4 the same · head ${await p.getByTestId('turn-head').first().getAttribute('data-cams')}`,
       KEYS.filter((k) => t2[k]?.t).join(',') === 'FP1x,FP1y,FP3x,FP3y' && same(off, t2, ['FP2x', 'FP2y', 'FP4x', 'FP4y']), { t2 });
     if (OUT) await shot(p, { path: `${OUT}/U202_fp_FP1_FP3_90_d1920.png` });
+    // ⑤ (검토 S7-169 §1) the mirror '뒤집어 보기' and the turn never on together: the mirror on (quick menu) → the turn off · its angles off with the reason
+    const flipTo = async (v) => { // (the window's ribbon tab — its options)
+      await p.click('.core-ribbon-tabs [data-tab="win.fprun"]').catch(() => {}); await p.waitForTimeout(300);
+      const it = p.locator(`.core-ribbon [data-cmd="opt.fprun.flip.${v}"]`); const n = await it.count(); if (n) await it.first().click();
+      await settle(p); return n;
+    };
+    const had = await flipTo('x');
+    const mir = { head: await p.getByTestId('turn-head').count(), dis: await p.getByTestId('turn-deg-90').first().isDisabled(), why: (await p.getByTestId('turn-why').first().innerText().catch(() => '')).trim() };
+    await flipTo('off');
+    const after = await p.getByTestId('turn-deg-90').first().isDisabled();
+    check(`⑤ 뒤집어 보기 X 켬(${had}) → 돌려 보기 꺼짐(머리 ${mir.head}) · 각도 단추 꺼짐 '${mir.why}' · 끔 → 단추 다시(${!after})`, had === 1 && mir.head === 0 && mir.dis && /뒤집어 보기/.test(mir.why) && !after, mir);
     // ④ off again: the first values
     await p.getByTestId('turn-deg-0').first().click(); await settle(p);
     const back = await rows(p);
@@ -59,5 +70,5 @@ const settle = (p) => p.waitForTimeout(1800);
   await b.close();
   if (errors.length) console.log('errors:', errors);
   console.log(`${res.filter((r) => r.ok).length} / ${res.length} ok`);
-  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

@@ -6,8 +6,9 @@ import { CAMS, DEGS, type TurnDeg } from '../../lib/turnRun';
 
 type W = (key: string, slots: Record<string, string | number>, fallback: string) => string;
 
-export function TurnBar({ turn, set, w, more }: { turn: { cams: string[]; deg: TurnDeg }; set: (cams: string[], deg: TurnDeg) => void; w: W; more?: ReactNode }) {
-  const none = !turn.cams.length;
+export function TurnBar({ turn, set, w, more, off }: { turn: { cams: string[]; deg: TurnDeg }; set: (cams: string[], deg: TurnDeg) => void; w: W; more?: ReactNode;
+  /** 검토 S7-169 §1: why the angles cannot be pressed now (the mirror '뒤집어 보기' on — never both at once) · null: they can. */ off?: string | null }) {
+  const none = !turn.cams.length || !!off;
   const flip = (c: string) => { const cams = turn.cams.includes(c) ? turn.cams.filter((x) => x !== c) : [...turn.cams, c].sort(); set(cams, cams.length ? turn.deg : 0); };
   return (
     <div className="row small turn-bar" data-testid="turn-bar" data-cams={turn.cams.join(',')} data-deg={turn.deg} style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '2px 8px' }}>
@@ -17,9 +18,9 @@ export function TurnBar({ turn, set, w, more }: { turn: { cams: string[]; deg: T
       <span className="muted" style={{ marginLeft: 8 }}>{w('baro.turn.deg', {}, '돌려 보기')}</span>
       {DEGS.map((g) => (
         <button key={g} type="button" className={`core-btn t-body${turn.deg === g ? ' on' : ''}`} aria-pressed={turn.deg === g} data-testid={`turn-deg-${g}`} disabled={none && g !== 0}
-          title={none && g !== 0 ? w('baro.turn.noCam', {}, '돌릴 카메라를 먼저 고르세요') : undefined} onClick={() => set(turn.cams, g)}>
+          title={none && g !== 0 ? off ?? w('baro.turn.noCam', {}, '돌릴 카메라를 먼저 고르세요') : undefined} onClick={() => set(turn.cams, g)}>
           {g === 0 ? w('baro.turn.off', {}, '끔') : `${g}°`}</button>))}
-      {none && <span className="muted" data-testid="turn-why">{w('baro.turn.noCam', {}, '돌릴 카메라를 먼저 고르세요')}</span>}
+      {none && <span className="muted" data-testid="turn-why">{off ?? w('baro.turn.noCam', {}, '돌릴 카메라를 먼저 고르세요')}</span>}
       {more}
     </div>);
 }

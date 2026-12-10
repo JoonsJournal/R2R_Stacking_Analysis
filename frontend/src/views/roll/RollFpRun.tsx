@@ -375,6 +375,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [othersOn] = useWinOpt('roll', 'fprun.others', false);
   const [flipRaw] = useWinOpt<'off' | 'r90' | 'r180' | 'r270' | 'x' | 'y'>('roll', 'fprun.flip', 'off'); // (U-183 W-4: 뒤집어 보기 — one axis mirrored)
   const flipAx = flipRaw === 'x' || flipRaw === 'y' ? flipRaw : 'off'; // (U-202: the turns are the group's '돌려 보기' now — drawn in place, not faint)
+  // (검토 S7-169 §1: the mirror and the turn never on together — the mirror turned on lets the turn go; the turn's buttons are off while the mirror is on)
+  useEffect(() => { if (flipAx !== 'off' && V.turn?.deg && V.setTurn) V.setTurn(V.turn.cams, 0); }, [flipAx]); // eslint-disable-line react-hooks/exhaustive-deps
   const oneCam = useMemo(() => { const cs = [...new Set(charts.filter((c) => c.axis !== 'm').map((c) => c.cam))]; return cs.length === 1 ? cs[0] : null; }, [charts]);
   const guides = useMemo(() => {
     const out: Record<string, Guides> = {};
@@ -1014,7 +1016,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>}
       {own && <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={V.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />}
-      {V.setTurn && <TurnBar turn={V.turn ?? { cams: [], deg: 0 }} set={V.setTurn} w={w} />}
+      {V.setTurn && <TurnBar turn={V.turn ?? { cams: [], deg: 0 }} set={V.setTurn} w={w}
+        off={flipAx !== 'off' ? w('baro.turn.mirrorOn', {}, '뒤집어 보기가 켜져 있음 — 끄면 돌려 볼 수 있음') : null} />}
       {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!(turnOn.cams, 0)} w={w}
         hidden={lim || camOn ? w('baro.turn.hidden', {}, '돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정') : null} />}
       {(othersOn || flipAx !== 'off') && <div className="fprun-guide-head small" data-testid="fprun-guide-head" style={{ padding: '2px 8px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
