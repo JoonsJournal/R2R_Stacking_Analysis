@@ -139,6 +139,27 @@ def key(eq: str, product: str, roll: str, version: int | None = None) -> str:
     return hashlib.sha1(f"{eq}|{product}|{roll}|{content(eq, product, roll)}|{engine}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{v}".encode()).hexdigest()[:16]
 
 
+def old_key(eq: str, product: str, roll: str) -> str:
+    """rc6's name of this roll's file — the data set state (store.key, its 'updated' in it) instead of the roll's content (검토 S7-164
+    ⑤ ④: a file made under that name since the last pull is this state's — reused under the new name, not made again)."""
+    s = settings()
+    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
+
+
+def _adopt(eq: str, product: str, roll: str, p) -> bool:
+    """The rc6-named file of this state, if there, renamed to the new name `p` (True: there now)."""
+    d = _dir()
+    if d is None or p is None:
+        return False
+    o = d / f"{old_key(eq, product, roll)}.json"
+    try:
+        if o.exists() and not p.exists():
+            o.replace(p)
+    except OSError:
+        return False
+    return p.exists()
+
+
 def _path(eq: str, product: str, roll: str):
     d = _dir()
     return d / f"{key(eq, product, roll)}.json" if d is not None else None
@@ -159,9 +180,9 @@ def remake(eq: str, product: str, roll: str) -> None:
 
 
 def stored(eq: str, product: str, roll: str) -> bool:
-    """The roll's heavy step is made for this dataset state and these settings."""
+    """The roll's heavy step is made for this roll's content and these settings (rc6's name of this state counts — renamed)."""
     p = _path(eq, product, roll)
-    return p is not None and p.exists()
+    return p is not None and (p.exists() or _adopt(eq, product, roll, p))
 
 
 _making: dict[str, threading.Lock] = {}
@@ -175,6 +196,8 @@ def features(eq: str, product: str, roll: str, must_keep: bool = False) -> dict:
     once (two server jobs): the second waits and reads what the first kept."""
     p = _path(eq, product, roll)
     got = _read(p)
+    if got is None and _adopt(eq, product, roll, p):  # (검토 S7-164 ⑤ ④: rc6's name of this state — kept, renamed)
+        got = _read(p)
     if got is not None:
         return got
     with _making_lock:

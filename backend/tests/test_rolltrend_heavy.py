@@ -578,3 +578,19 @@ def test_a_save_carries_the_derived_files_into_the_new_folder(tmp_path, monkeypa
     (ds / "phenom.parquet").rename(keep / "phenom.parquet")
     lines = S.recover_leftovers(tmp_path)
     assert (ds / "phenom.parquet").exists() and not keep.exists() and any("되돌림" in x for x in lines)
+
+
+def test_a_file_under_rc6s_name_is_renamed_not_made_again(client_heavy, monkeypatch):
+    """검토 S7-164 ⑤ ④: after the change of name, a roll file rc6 made for this data set state (store.key in its name) is taken
+    under the new name — make not called · the old name gone · stored() says made."""
+    c, ds, heavy, st = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[-1]["roll_id"], bars[-1]["product"]
+    a = heavy.features("EQA", prod, roll)
+    d = heavy._dir()
+    new, old = d / f"{heavy.key('EQA', prod, roll)}.json", d / f"{heavy.old_key('EQA', prod, roll)}.json"
+    new.replace(old)  # (as rc6 left it)
+    monkeypatch.setattr(heavy, "make", lambda *x, **k: (_ for _ in ()).throw(AssertionError("made again")))
+    assert heavy.stored("EQA", prod, roll) and new.exists() and not old.exists()
+    new.replace(old)
+    assert heavy.features("EQA", prod, roll) == a and new.exists() and not old.exists()
