@@ -42,12 +42,13 @@ export function watchContext(canvas: HTMLCanvasElement, redraw: () => void, onLo
 export function GlSay({ why, retry, more, w }: { why: GlWhy; retry: () => void; more?: ReactNode; w?: (key: string, fallback: string) => string }) {
   const say = (k: string, f: string) => (w ? w(k, f) : f);
   return (
-    <div data-testid="bar3d-nogl" data-why={why} role="status" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 640 }}>
+    <div data-testid="bar3d-nogl" data-why={why} role="status" /* (over the whole drawing — the 3D window's chips · legend drawn over the canvas would cross the words) */
+      style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'var(--surface-2)', padding: 16, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'auto' }}><div style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <b>{why === 'lost' ? say('baro.gl.lost', '3D 그리기(WebGL)를 잃고 돌려받지 못함') : say('baro.gl.none', '이 브라우저가 3D 그리기(WebGL)를 내주지 않음')}</b>
       <span>{say('baro.gl.why', '그래픽 장치가 여러 번 다시 시작되면 브라우저가 3D 를 막음 — 브라우저 창을 모두 닫고 다시 열면 대개 돌아옴 · chrome://gpu 의 WebGL 줄이 Hardware accelerated 인지 보세요')}</span>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="core-btn t-body" data-testid="bar3d-nogl-retry" onClick={retry}>{say('baro.gl.retry', '다시 시도')}</button>
         {more}
       </div>
-    </div>);
+    </div></div>);
 }
