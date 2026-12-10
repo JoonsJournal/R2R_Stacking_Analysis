@@ -37,6 +37,19 @@ class LeftOut(Exception):
     """This bar cannot take the assumption (its reason is the message) — the run counts it."""
 
 
+def col(x: dict, cam: int) -> int:
+    """The column of camera `cam` (the screen's number: 0 = FP1 … 3 = FP4) in this bar's values — the bar's cameras stand in the
+    corners' order (TL · TR · BR · BL = FP1 · FP3 · FP4 · FP2 in the usual layout), not by number, so the name is looked up.
+    Inputs without names (tests) are by place. A camera the bar has not: left out (cam_off)."""
+    pts = x.get("points")
+    if not pts:
+        return int(cam)
+    name = f"FP{int(cam) + 1}"
+    if name not in pts:
+        raise LeftOut("cam_off")
+    return list(pts).index(name)
+
+
 def sigma(y: np.ndarray, odd: np.ndarray) -> float:
     """A signal's layer-to-layer σ — the card's rule (rolltrend.features: the mean over the parities of the cut step σ)."""
     with np.errstate(all="ignore"):
@@ -188,18 +201,19 @@ def apply(x: dict, scenario: dict, cache: dict | None = None, roll: str | None =
         if k == "M1":
             if a.get("rolls") and str(roll) not in {str(r) for r in a["rolls"]}:
                 continue  # (outside the span — as it is)
-            actual = m1_apply(x, actual, int(a["cam"]), int(a["turn"]))
+            actual = m1_apply(x, actual, col(x, a["cam"]), int(a["turn"]))
             turned = True
         elif k == "M2":
+            j = col(x, a["cam"])
             if turned:
                 dat, _ = _datum(x, actual)
                 odd = np.asarray(x["odd"], bool)
-                parts = m2_parts({**x, "actual": actual, "d": actual - np.where(odd[:, None, None], dat[0][None], dat[1][None])}, int(a["cam"]), int(a["axis"]))
+                parts = m2_parts({**x, "actual": actual, "d": actual - np.where(odd[:, None, None], dat[0][None], dat[1][None])}, j, int(a["axis"]))
             else:
-                parts = (cache or {}).get("m2") or m2_parts(x, int(a["cam"]), int(a["axis"]))
+                parts = (cache or {}).get("m2") or m2_parts(x, j, int(a["axis"]))
                 if cache is not None:
                     cache["m2"] = parts
-            actual, _ = m2_apply(actual, parts, int(a["cam"]), int(a["axis"]), float(a["target"]), float(a["eq_sigma"]))
+            actual, _ = m2_apply(actual, parts, j, int(a["axis"]), float(a["target"]), float(a["eq_sigma"]))
         elif k == "M4":
             if a.get("base", "mid") != "mid":
                 raise ValueError("M4 trend 은 scenario 에서(whatif.rebase)")

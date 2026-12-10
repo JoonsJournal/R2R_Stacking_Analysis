@@ -139,7 +139,7 @@ def eq_sigma(bars: list[dict], inputs: Callable[[str], dict | None], cam: int, a
         if x is None:
             continue
         try:
-            p = transforms.m2_parts(x, cam, axis)
+            p = transforms.m2_parts(x, transforms.col(x, cam), axis)
         except transforms.LeftOut:
             continue
         now.append(p["s_now"])
@@ -163,7 +163,7 @@ def curve(bars: list[dict], cam: int, axis: int, targets: list[float], eq_s: flo
         why = left_out(x, mine)
         if why is None:
             try:
-                parts = transforms.m2_parts(x, cam, axis)
+                parts = transforms.m2_parts(x, transforms.col(x, cam), axis)
             except transforms.LeftOut as e:
                 why = str(e)
         if why is None:
@@ -178,7 +178,7 @@ def curve(bars: list[dict], cam: int, axis: int, targets: list[float], eq_s: flo
         b0 += g0 >= "B"
         c0 += g0 >= "C"
         for pt in pts:
-            a1, _ = transforms.m2_apply(np.asarray(x["actual"], float), parts, cam, axis, pt["target"], eq_s)
+            a1, _ = transforms.m2_apply(np.asarray(x["actual"], float), parts, transforms.col(x, cam), axis, pt["target"], eq_s)
             g1 = judge._final(judge.rejudge(x, a1)["grade"])
             pt["le_b"] += (g1 or "A") >= "B"
             pt["le_c"] += (g1 or "A") >= "C"
