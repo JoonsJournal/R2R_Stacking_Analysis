@@ -10,7 +10,7 @@ import hashlib
 import inspect
 from pathlib import Path
 
-ACCEPTED = {3: "23a6e367da6370a0"}  # (12/10 · 검토 S7-164 ⑤ ③ — the code as at FEATURES_VERSION 3)
+ACCEPTED = {3: "d2736bdaad5f1fd0"}  # (12/10 · 검토 S7-164 ⑤ ③ — FEATURES_VERSION 3 · 165c 마: an empty file says why · the numbers unchanged — the same version)
 
 
 def fingerprint() -> str:

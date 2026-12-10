@@ -612,3 +612,17 @@ def test_worker_processes_make_the_same_roll_files(client_heavy, monkeypatch):
     strip = lambda d: json.dumps({k: v for k, v in d.items() if k != "ms"}, sort_keys=True)  # noqa: E731
     assert r["made"] == len(rolls) and r["failed"] == 0
     assert all(strip(got[x]) == strip(heavy.make(*x)) for x in rolls)
+
+
+def test_an_empty_roll_file_says_why_and_a_missing_table_is_not_kept(client_heavy, monkeypatch):
+    """검토 S7-165c 마: a roll whose bars have no computed displacement values → 'empty': '층 값 없음' · not kept as a file (made
+    again after the data set's [다시 셈]) — an empty file used to be read back as a fact of the roll."""
+    c, ds, heavy, st = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[0]["roll_id"], bars[0]["product"]
+    p = heavy._path("EQA", prod, roll)
+    if p.exists():
+        p.unlink()
+    monkeypatch.setattr(heavy, "bar_cams", lambda *a, **k: None)
+    out = heavy.features("EQA", prod, roll)
+    assert out["bars"] == [] and out["empty"] == "층 값 없음" and not p.exists()
