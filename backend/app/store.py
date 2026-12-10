@@ -47,12 +47,53 @@ STAGING_AGE_S = 12 * 3600  # a load's staging files (its DB rows, its spilled pi
 DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase")
 
 
+class DispLoss(ValueError):
+    """검토 S7-165c 다: a save that would leave equipments with layer values but no computed displacement table — refused."""
+
+
+def _disp_rows(parts: Path) -> dict[str, int]:
+    """Equipment → rows of its computed displacement table (parquet headers only)."""
+    import pyarrow.parquet as pq
+    out = {}
+    for d in parts.iterdir() if parts.is_dir() else []:
+        f = d / "layer_disp.parquet"
+        try:
+            out[d.name] = pq.ParquetFile(f).metadata.num_rows if f.exists() else 0
+        except Exception:  # noqa: BLE001 — unreadable: counted as none
+            out[d.name] = 0
+    return out
+
+
+def disp_guard(data, target: Path) -> None:
+    """검토 S7-165c 다 — before every save: an equipment that HAD displacement rows in the folder being replaced, still has
+    valid · ng bars, and would have none → DispLoss (the save not made · the old folder kept · the job fails, said). The field's
+    data set lost them on 137 of 168 equipments in a full recompute whose segments had no active cameras (active_fp '')."""
+    old = _disp_rows(Path(target) / "parts")
+    if not any(old.values()):
+        return
+    ld = getattr(data, "layer_disp", None)
+    if ld is not None and len(ld) and "equip_id" in ld.columns:
+        new = ld["equip_id"].astype(str).value_counts().to_dict()
+    elif getattr(data, "spill_dir", None) is not None and (Path(data.spill_dir) / "parts").is_dir():
+        new = _disp_rows(Path(data.spill_dir) / "parts")
+    else:
+        new = {}
+    bf = getattr(data, "bar_features", None)
+    live = set(bf.loc[bf["status"].isin(["valid", "ng"]), "equip_id"].astype(str)) if bf is not None and len(bf) and "status" in bf else set()
+    lost = sorted(e for e, n in old.items() if n > 0 and new.get(e, 0) == 0 and e in live)
+    if lost:
+        raise DispLoss(f"저장하지 않음 — 셈한 층 변위 표가 빠질 설비 {len(lost)}: {', '.join(lost[:8])}{' …' if len(lost) > 8 else ''}"
+                       " (층 값은 있음 · 옛 데이터 세트 그대로)")
+
+
 def save_keeping(data, root: Path, **kw) -> Path:
     """dataset.save — the DERIVED entries of the folder it replaces set aside (".<id>.keep-*") and put back into the new one
-    (what the new folder already has is left as it is). A save that fails: they go back into the folder as it was."""
+    (what the new folder already has is left as it is). A save that fails: they go back into the folder as it was.
+    검토 S7-165c 다: refused first when it would drop an equipment's displacement table (disp_guard)."""
     import uuid
     root = Path(root)
     target = root / str(data.info["id"])
+    disp_guard(data, target)
     aside = None
     if target.is_dir():
         have = [n for n in DERIVED if (target / n).exists()]

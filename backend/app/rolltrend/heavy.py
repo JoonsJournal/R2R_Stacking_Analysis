@@ -60,12 +60,14 @@ def make(eq: str, product: str, roll: str) -> dict:
     bars, rels, lays = [], [], []
     prev_end = None
     chans, xi, eta, lever = None, None, None, (None, None)
+    no_disp = 0  # (검토 S7-165c 마: bars with no computed displacement values — the reason an empty file says)
     for r in rows.itertuples():
         st, en = pd.to_datetime(r.start_time), pd.to_datetime(r.end_time)
         gap = (st - prev_end).total_seconds() / 60 if prev_end is not None and pd.notna(st) and pd.notna(prev_end) else None
         prev_end = en if pd.notna(en) else prev_end
         c = bar_cams(r.uid, None, store.key, False)
         if c is None:
+            no_disp += 1
             continue
         on = [i for i, off in enumerate(c["off"]) if not off]  # the four corner cameras (design 4.3; middle ones: rc6 leaves them out)
         use = [next((i for i in on if c["corner"][i] == k), None) for k in ("TL", "BL", "TR", "BR")]  # FP1 (−,+) · FP2 (−,−) · FP3 (+,+) · FP4 (+,−)
@@ -106,6 +108,8 @@ def make(eq: str, product: str, roll: str) -> dict:
     out = {"roll": str(roll), "equip_id": eq, "product": product, "signals": [f"{c} X" for c in chans or []] + [f"{c} Y" for c in chans or []],
            "channels": chans or [], "xi": xi, "eta": eta, "a": lever[0], "b": lever[1], "bars": bars, "repeat": {"k": k, "R": R.T if R.size else []},
            "ms": round((time.perf_counter() - t0) * 1000)}
+    if not bars:  # (검토 S7-165c 마: why it is empty — the windows say it · a file made for a passing reason is not kept)
+        out["empty"] = "bar 없음" if not len(rows) else "층 값 없음" if no_disp == len(rows) else "볼 수 있는 bar 없음"
     return _jsonable(out)
 
 
@@ -230,6 +234,8 @@ def _make_keep(eq: str, product: str, roll: str, p, must_keep: bool) -> dict:
 
 
 def _write(p, out: dict, must_keep: bool) -> None:
+    if out.get("empty") == "층 값 없음":  # (검토 S7-165c 마: the data set's computed table is missing — not a fact of the roll; made again after [다시 셈])
+        return
     if p is not None:
         try:
             tmp = p.with_suffix(".tmp")
