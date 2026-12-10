@@ -1,0 +1,56 @@
+// rc7 만약 보기 M1 ⑦ (걸음 0 M1 §2-3): one bar now and with the camera turned back — the shape indices (the changed ones dark),
+// the eight modes of the growth (g), the grade · margin · first drop · deciding camera. 180° keeps the grade (the rates see a move's
+// size only): what changes is here. The bar: the span's first roll's middle bar at first · [bar 고르기] another of the span's.
+import { useEffect, useMemo, useState } from 'react';
+import { t } from '../core/terms';
+import { MATRIX_METRIC } from './optCarry';
+
+type Side = { shape: Record<string, number | null> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null;
+  grade: string | null; margin: number | null; drop: number | null; deciding: string | null };
+type Ans = { uid: string; cam: string; turn: number; now?: Side; after?: Side; changed?: string[]; grade_changed?: boolean; left?: string };
+const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
+const f = (v: number | null | undefined, k = 2) => (v == null ? '—' : v.toFixed(k));
+const ixName = (k: string) => { const m = MATRIX_METRIC[k] ?? k; const w = t(`baro.opt.margin.metric.${m}`); return w.startsWith('baro.') ? m : w; };
+
+export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: number; turn: number; bars: { uid: string; roll: string }[] }) {
+  // (the span's bars in their order · the first roll's middle one first)
+  const first = useMemo(() => { const r0 = bars[0]?.roll; const of = bars.filter((b) => b.roll === r0); return of[Math.floor(of.length / 2)]?.uid ?? bars[0]?.uid ?? null; }, [bars]);
+  const [uid, setUid] = useState<string | null>(first);
+  useEffect(() => setUid(first), [first]);
+  const [a, setA] = useState<Ans | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!uid) return;
+    let live = true; setA(null); setErr(null);
+    fetch(`/api/assume/bar-m1?dataset=${encodeURIComponent(root)}&uid=${encodeURIComponent(uid)}&cam=${cam}&turn=${turn}`)
+      .then(async (r) => { const j = await r.json(); if (!live) return; if (r.ok) setA(j as Ans); else setErr(String(j.detail ?? r.status)); })
+      .catch((e: unknown) => { if (live) setErr(String(e)); });
+    return () => { live = false; };
+  }, [root, uid, cam, turn]);
+  if (!uid) return null;
+  const ch = new Set(a?.changed ?? []);
+  const keys = a?.now?.shape ? Object.keys(a.now.shape) : [];
+  const col = (s: Side | undefined, which: 'now' | 'after') => (
+    <div data-testid={`whatif-m1bar-${which}`} style={{ minWidth: 260 }}>
+      <b>{which === 'now' ? t('baro.wi.m1bar.now') : t('baro.wi.m1bar.after', { cam: a?.cam ?? '', deg: turn })}</b>
+      <div data-testid={`whatif-m1bar-${which}-grade`}>{t('baro.wi.m1bar.grade', { g: s?.grade ?? '—', m: f(s?.margin, 1), drop: s?.drop ?? '—', cam: s?.deciding ?? '—' })}</div>
+      <table className="tbl small" style={{ marginTop: 4 }}><tbody>
+        {keys.map((k) => <tr key={k} data-key={k} data-changed={ch.has(k) ? 1 : 0} style={{ fontWeight: ch.has(k) ? 700 : 400, opacity: ch.has(k) ? 1 : 0.7 }}>
+          <td>{ixName(k)}</td><td style={{ textAlign: 'right' }}>{f(s?.shape?.[k])}</td></tr>)}
+      </tbody></table>
+      {s?.modes && <div className="small" data-testid={`whatif-m1bar-${which}-modes`} style={{ marginTop: 4 }}>{t('baro.wi.m1bar.modes')} {MODES.map((m) => `${m} ${f(s.modes!.g[m], 2)}`).join(' · ')}</div>}
+    </div>);
+  return (
+    <div className="panel" data-testid="whatif-m1bar" data-uid={uid} data-changed={a?.changed?.length ?? ''} style={{ marginTop: 8, padding: 8 }}>
+      <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <b>{t('baro.wi.m1bar.head')}</b>
+        <select className="core-input t-body" data-testid="whatif-m1bar-pick" value={uid} onChange={(e) => setUid(e.target.value)}>
+          {bars.slice(0, 300).map((b) => <option key={b.uid} value={b.uid}>{b.uid.split('|').slice(2, 4).join(' · ')}</option>)}
+        </select>
+        {a && !a.left && <span className="muted" data-testid="whatif-m1bar-say">{a.grade_changed ? t('baro.wi.m1bar.gradeMoved') : t('baro.wi.m1bar.gradeSame', { n: a.changed?.length ?? 0 })}</span>}
+      </div>
+      {err && <div className="muted" data-testid="whatif-m1bar-err">{err}</div>}
+      {a?.left && <div className="muted" data-testid="whatif-m1bar-left">{t('baro.wi.m1bar.left', { why: a.left })}</div>}
+      {a && !a.left && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 6 }}>{col(a.now, 'now')}{col(a.after, 'after')}</div>}
+    </div>);
+}

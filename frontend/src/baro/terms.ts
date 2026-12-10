@@ -1309,7 +1309,9 @@ registerTerms({
   'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',
   'baro.wi.m1h': 'M1 카메라 돌아감 →', 'baro.wi.m1': '{cam} {deg}° 돌아감 → 바로잡음', 'baro.wi.m1.span': '회전 카드의 구간 · 롤 {n} 개', 'baro.wi.outside': '구간 밖 {n}', // (rc7 M1)
   'baro.wi.m1.180': '등급이 바뀐 bar 0 — 마진율은 이동의 크기만 봄 · 달라지는 것은 형상 · 요인(bar {n} 개)', 'baro.wi.m1.what': '{cam} {deg}° 바로잡음',
-  'baro.anim.turn.whatif': '만약 보기에서 등급 ▸', 'baro.turn.whatifOne': '만약 보기는 카메라 하나씩 — 카메라 하나만 고르세요',
+  'baro.anim.turn.whatif': '만약 보기에서 등급 ▸', 'baro.wi.m1bar.head': '⑦ 형상 앞 / 뒤 — bar', 'baro.wi.m1bar.now': '지금', 'baro.wi.m1bar.after': '{cam} {deg}° 바로잡은 뒤(가정)',
+  'baro.wi.m1bar.grade': '등급 {g} · 마진 {m} % · 첫 떨어짐 {drop} 층 · 결정 카메라 {cam}', 'baro.wi.m1bar.modes': '자람 모드(g · µm/100층)',
+  'baro.wi.m1bar.gradeMoved': '이 bar 의 등급 · 마진이 바뀜', 'baro.wi.m1bar.gradeSame': '등급 · 마진 그대로 — 형상 지수 {n} 개가 바뀜(굵게)', 'baro.wi.m1bar.left': '이 bar 는 셈하지 않음 — {why}', 'baro.turn.whatifOne': '만약 보기는 카메라 하나씩 — 카메라 하나만 고르세요',
   'baro.wi.m2h': 'M2 카메라 흔들림 →', 'baro.wi.m4h': 'M4 Datum 다시(21 ~ 40 층)', 'baro.wi.p1h': 'P1 사행 →', 'baro.wi.p2h': 'P2 요인을', 'baro.wi.target': '목표', 'baro.wi.keep': '남길 몫',
   'baro.wi.m2': '{cam} {ax} 흔들림 → {v} µm', 'baro.wi.m4': 'Datum 다시', 'baro.wi.p1': '사행 → ±{v} µm', 'baro.wi.p2': '요인 {n} 개를 {k} % 로',
   'baro.wi.head': 'C 이하 {c0} → {c1} ({dc} %p) · 오른 bar ▲ {up} · 내린 bar ▼ {down} · 그대로 {same} · 빠짐 {left}', 'baro.wi.nowAs': '지금 \\ 가정',

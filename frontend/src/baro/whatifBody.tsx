@@ -11,6 +11,7 @@ import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import { gradeColor } from '../lib/grade';
 import { OptCarryLine, useOptCarry } from './optCarry';
+import { WhatifM1Bar } from './whatifM1Bar';
 
 const GR = ['A', 'B', 'C', 'D'] as const;
 type Step = { kind: 'M1'; cam: number; turn: 90 | 180 | 270; rolls?: string[] } | { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P2'; factors: string[]; keep: number };
@@ -92,6 +93,13 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
         const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} />}
       </div>
       {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} />}</div>
+      {d && root && (() => { // (rc7 M1 ⑦: one bar now / turned back — the span's bars)
+        const s1 = d.defn?.steps.find((x) => x.kind === 'M1') as Extract<Step, { kind: 'M1' }> | undefined;
+        if (!s1) return null;
+        const span = new Set((s1.rolls ?? []).map(String));
+        const bs = (d.bars ?? []).filter((b) => !span.size || span.has(String(b.roll)));
+        return bs.length ? <WhatifM1Bar root={root} cam={s1.cam} turn={s1.turn} bars={bs} /> : null;
+      })()}
     </div>);
 }
 

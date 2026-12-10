@@ -48,6 +48,14 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const h180 = (await body.getByTestId('whatif-m1-180').innerText().catch(() => '')).trim();
     check(`② 180°: "${h180.slice(0, 70)}" · ② ${await body.getByTestId('whatif-flow').count()} · ③ ${await body.getByTestId('whatif-table').count()}`,
       /등급이 바뀐 bar 0/.test(h180) && !/bar 0 개/.test(h180) && (await body.getByTestId('whatif-flow').count()) === 0 && (await body.getByTestId('whatif-table').count()) === 0, { h180 });
+    { // ⑦ one bar now / turned back: 180° — the grade · margin the same · the shape changed (dark rows)
+      const bar = body.getByTestId('whatif-m1bar'); await bar.getByTestId('whatif-m1bar-say').waitFor({ timeout: 120000 }).catch(() => {});
+      const say = (await bar.getByTestId('whatif-m1bar-say').innerText().catch(() => '')).trim(), nch = Number(await bar.getAttribute('data-changed').catch(() => -1));
+      const g0 = (await bar.getByTestId('whatif-m1bar-now-grade').innerText().catch(() => '')).trim(), g1 = (await bar.getByTestId('whatif-m1bar-after-grade').innerText().catch(() => '')).trim();
+      const dark = await bar.locator('[data-testid=whatif-m1bar-after] tr[data-changed="1"]').count();
+      check(`⑦ 180° bar: "${say}" · 바뀐 지수 ${nch} · 굵은 줄 ${dark} · 지금 "${g0.slice(0, 40)}" = 뒤 "${g1.slice(0, 40)}"`,
+        /그대로/.test(say) && nch > 0 && dark === nch && g0.replace(/^.*?등급/, '') === g1.replace(/^.*?등급/, ''), { say, nch, dark, g0, g1 });
+    }
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_180_d1920.png` });
     await p.context().close();
     // ③ from the animation's '돌려 보기' head
@@ -80,5 +88,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   check('no page error', errors.length === 0, errors);
   await b.close();
-  process.exit(res.length === 5 && res.every((r) => r.ok) ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) ? 0 : 1);
 })();
