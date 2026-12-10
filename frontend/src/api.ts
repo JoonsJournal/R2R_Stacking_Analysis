@@ -1024,6 +1024,9 @@ export const api = {
   recentLoads: (limit = 20) => request('GET', `/loads${q({ limit })}`).then((r) => r.json() as Promise<LoadRecord[]>),
   serverInfo: () => get<ServerInfo>('/server-info'),
   renameDataset: (id: string, name: string) => send<DatasetInfo>('PATCH', `/datasets/${id}${q({ name })}`),
+  /** 검토 S7-164 · 165: the calculation files no key of today uses (n · bytes · by kind) — and [정리] (deletes them). */
+  unusedFiles: (ds: string) => send<{ n: number; bytes: number; by: { rolltrend: number; whatif: number }; keep_whatif: number }>('GET', `/datasets/${encodeURIComponent(ds)}/unused?dataset=${encodeURIComponent(ds)}`),
+  unusedClean: (ds: string) => send<{ n: number; bytes: number; failed: number }>('POST', `/datasets/${encodeURIComponent(ds)}/unused/clean?dataset=${encodeURIComponent(ds)}`),
   deleteDataset: async (id: string) => { const r = await send<{ deleted: string; default: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },
   /** target = the dataset on this screen (accumulate) or a new one */
   startLoad: async (files: { file: File; path: string }[], opts: { newDataset: boolean; name?: string; dataset?: string | null }) => {

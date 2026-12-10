@@ -12,6 +12,7 @@ import { useUI } from '../store';
 import RecentLoads from './RecentLoads';
 import { AccumulatePanel } from './AccumulatePanel';
 import { DisplayPanel } from './DisplayPanel';
+import { TidyPanel } from './TidyPanel';
 import { SizesPanel } from './SizesPanel';
 import { DatasetOps } from './DatasetOps';
 import { RolltrendSummary } from './RolltrendSummary';
@@ -180,6 +181,7 @@ function Datasets() {
       <SizesPanel />
       <RolltrendSummary />
       <DisplayPanel />
+      <TidyPanel ds={current} />
       <table className="tbl">
         <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>층 행</th><th>용량</th><th>기간</th><th>마지막 업로드</th><th /></tr></thead>
         <tbody>

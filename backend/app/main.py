@@ -3340,6 +3340,30 @@ def rename(ds_id: str, name: str):
     return _ds_info(v.data.info, store.default())
 
 
+@app.get("/datasets/{ds_id}/unused")
+def unused_files(ds_id: str):
+    """검토 S7-164 · 165 덧 ①: the calculation files no key of today uses — n · MB · by kind (nothing deleted)."""
+    from . import tidy
+    _tidy_here(ds_id)
+    u = tidy.unused(store.registry.path(ds_id))
+    return {"n": u["n"], "bytes": u["bytes"], "by": u["by"], "keep_whatif": tidy.KEEP_WHATIF}
+
+
+@app.post("/datasets/{ds_id}/unused/clean")
+def unused_clean(ds_id: str):
+    """[정리] — deletes what /unused names now (the user's press only)."""
+    from . import tidy
+    _tidy_here(ds_id)
+    r = tidy.clean(store.registry.path(ds_id))
+    logging.getLogger("r2r.tidy").info("정리: %s — 파일 %d 개 · %.1f MB 지움 · 못 지움 %d", ds_id, r["n"], r["bytes"] / 1e6, r["failed"])
+    return r
+
+
+def _tidy_here(ds_id: str) -> None:
+    if store.data is None or store.data.info.get("id") != ds_id:  # (the keys are read from the data set being looked at)
+        raise HTTPException(409, "보고 있는 데이터 세트에서만 정리할 수 있음")
+
+
 @app.post("/datasets/{ds_id}/recompute", response_model=m.DatasetInfo)
 def recompute(ds_id: str):
     """Recompute every index of a dataset with this version (an old schema-1 dataset → schema 2)."""
