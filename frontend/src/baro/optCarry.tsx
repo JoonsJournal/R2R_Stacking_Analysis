@@ -13,6 +13,12 @@ export const optCarryNow = (now = Date.now()): OptCarry | null => (cur && now - 
 export function takeOptCarry(kind: string, now = Date.now()): OptCarry | null { const c = optCarryNow(now); if (!c || !c.kinds.includes(kind)) return null; cur = null; return c; }
 export const _resetOptCarry = () => { cur = null; n = 0; };
 
+/** rc7 M1: the 만약 보기 window given M1 (camera 'FPn' · turn · the span's rolls) — the turn card and the animation's '돌려 보기'. */
+export function m1Carry(cam: string, turn: number, rolls: string[], from: string): OptCarry {
+  const c = Math.max(0, Number(cam.replace(/\D/g, '')) - 1);
+  return setOptCarry({ kinds: ['whatif'], opts: { steps: JSON.stringify([{ kind: 'M1', cam: c, turn, rolls }]) }, from, what: t('baro.wi.m1.what', { cam, deg: turn }) });
+}
+
 /** A metric of the equipment windows (관리도 · 타임라인 · 레벨 기여) → the roll matrix's (its group option `metric` — MX_GROUPS). */
 export const MATRIX_METRIC: Record<string, string> = {
   final_grade: 'final_grade', le_c: 'r_le_c', le_b: 'r_le_b', d_bars: 'r_D', a_bars: 'r_A', score: 'quality_score', final_margin: 'final_margin', first_drop: 'first_drop',

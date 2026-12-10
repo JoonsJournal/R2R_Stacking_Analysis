@@ -1298,6 +1298,9 @@ registerTerms({
   'baro.impact.noPairs': '짝지을 수 있는 롤이 없음(한쪽 bar 3 개 미만)', 'baro.impact.pairsWords': '롤마다 한 줄 · 굵은 줄 = 롤들의 가운데 · 같은 쪽으로 기울면 일관',
   'baro.impact.few': '적게', 'baro.impact.many': '많이', 'baro.impact.dose': '클수록 큰가', 'baro.impact.perUm': '노출 1 µm 마다 {v}', 'baro.impact.noDose': '클수록 큰가 — bar 가 모자라 셈하지 않음', 'baro.impact.doseWords': '줄 = 노출(µm)의 다섯 칸(bar 수가 같게) · 값 = 결과에서 그 롤의 가운데를 뺀 것', 'baro.rt.refNone': '기준 띠 없음 — {why}', 'baro.optCarry.line': '넘어옴 — {from} · {what}', 'baro.opt.stack': '보기', 'baro.opt.stack.overlaid': '겹친 선', 'baro.opt.stack.ridge': '능선', 'baro.stack.many': '롤이 많음 — 능선으로 보면 차례가 보임', 'baro.rt.actNone': '조치 기록 없음', 'baro.rt.actNoneHere': '고른 롤 사이에 조치 기록 없음(이 설비의 기록 {n})', 'baro.rt.actTip': '{at} {kind}{memo} · 회색 = 앞 롤의 가운데 · 파랑 = 뒤 롤의 가운데', 'baro.rt.refTip': '설비 × 모델의 보통 — 다른 롤 {r} · bar {b} 의 가운데 · 25 ~ 75 % · 5 ~ 95 %',
   'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',
+  'baro.wi.m1h': 'M1 카메라 돌아감 →', 'baro.wi.m1': '{cam} {deg}° 돌아감 → 바로잡음', 'baro.wi.m1.span': '회전 카드의 구간 · 롤 {n} 개', 'baro.wi.outside': '구간 밖 {n}', // (rc7 M1)
+  'baro.wi.m1.180': '등급이 바뀐 bar 0 — 마진율은 이동의 크기만 봄 · 달라지는 것은 형상 · 요인(bar {n} 개)', 'baro.wi.m1.what': '{cam} {deg}° 바로잡음',
+  'baro.anim.turn.whatif': '만약 보기에서 등급 ▸',
   'baro.wi.m2h': 'M2 카메라 흔들림 →', 'baro.wi.m4h': 'M4 Datum 다시(21 ~ 40 층)', 'baro.wi.p1h': 'P1 사행 →', 'baro.wi.p2h': 'P2 요인을', 'baro.wi.target': '목표', 'baro.wi.keep': '남길 몫',
   'baro.wi.m2': '{cam} {ax} 흔들림 → {v} µm', 'baro.wi.m4': 'Datum 다시', 'baro.wi.p1': '사행 → ±{v} µm', 'baro.wi.p2': '요인 {n} 개를 {k} % 로',
   'baro.wi.head': 'C 이하 {c0} → {c1} ({dc} %p) · 오른 bar ▲ {up} · 내린 bar ▼ {down} · 그대로 {same} · 빠짐 {left}', 'baro.wi.nowAs': '지금 \\ 가정',

@@ -10,11 +10,12 @@ import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import { gradeColor } from '../lib/grade';
+import { OptCarryLine, useOptCarry } from './optCarry';
 
 const GR = ['A', 'B', 'C', 'D'] as const;
-type Step = { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P2'; factors: string[]; keep: number };
+type Step = { kind: 'M1'; cam: number; turn: 90 | 180 | 270; rolls?: string[] } | { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P2'; factors: string[]; keep: number };
 type Answer = { key: string; label: string; n: number; defn?: { steps: (Step & { eq_sigma?: number; sigma_c?: number | null })[] }; flow: Record<string, Record<string, number>>; le_b: [number | null, number | null]; le_c: [number | null, number | null];
-  up: number; down: number; same: number; left: Record<string, number>; bars?: { uid: string; roll: string; grade0: string; grade1: string }[] };
+  up: number; down: number; same: number; left: Record<string, number>; outside?: number; bars?: { uid: string; roll: string; grade0: string; grade1: string }[] };
 const FACTORS = ['f_tilt', 'f_bow', 'f_zigzag', 'f_scale_drift', 'f_scale_profile', 'f_twist', 'f_envelope', 'f_scale_jitter', 'f_rotation_jitter', 'f_residual'];
 
 const qs = (o: Record<string, unknown>) => new URLSearchParams(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, JSON.stringify(v)]))).toString();
@@ -25,7 +26,7 @@ export const ASSUME_RUN: Analysis = {
 };
 
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).toFixed(1)} %`);
-const stepWord = (s: Step) => (s.kind === 'M2' ? t('baro.wi.m2', { cam: `FP${s.cam + 1}`, ax: s.axis ? 'Y' : 'X', v: s.target })
+const stepWord = (s: Step) => (s.kind === 'M1' ? t('baro.wi.m1', { cam: `FP${s.cam + 1}`, deg: s.turn }) : s.kind === 'M2' ? t('baro.wi.m2', { cam: `FP${s.cam + 1}`, ax: s.axis ? 'Y' : 'X', v: s.target })
   : s.kind === 'M4' ? t('baro.wi.m4') : s.kind === 'P1' ? t('baro.wi.p1', { v: s.target }) : t('baro.wi.p2', { n: s.factors.length, k: Math.round(s.keep * 100) }));
 
 export function WhatifBody({ resolved, win, pick, opt, setOpt, open, report }: BodyProps) {
@@ -44,9 +45,12 @@ export function WhatifBody({ resolved, win, pick, opt, setOpt, open, report }: B
   const d = (r.cell?.data ?? null) as Answer | null;
   // (⑤: the result's key kept as the window's option — the roll matrix opened from here carries it)
   useEffect(() => { if (d?.key && !String(opt.assume ?? '').startsWith(`${d.key}|`)) setOpt('assume', `${d.key}|changed`); }, [d?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const oc = useOptCarry('whatif', opt, setOpt); // (rc7 M1: from the turn card · the animation's '돌려 보기' — M1 with that camera · turn · span)
+  useEffect(() => { const s = String(opt.steps || '[]'); if (s !== JSON.stringify(steps)) { try { setSteps0(JSON.parse(s) as Step[]); } catch { /* as it is */ } } }, [opt.steps]); // eslint-disable-line react-hooks/exhaustive-deps
   const has = (k: Step['kind']) => steps.some((s) => s.kind === k);
   const put = (s: Step) => setSteps((xs) => [...xs.filter((x) => x.kind !== s.kind), s]);
   const drop = (k: Step['kind']) => setSteps((xs) => xs.filter((x) => x.kind !== k));
+  const m1 = steps.find((s) => s.kind === 'M1') as Extract<Step, { kind: 'M1' }> | undefined;
   const m2 = steps.find((s) => s.kind === 'M2') as Extract<Step, { kind: 'M2' }> | undefined;
   const p1 = steps.find((s) => s.kind === 'P1') as Extract<Step, { kind: 'P1' }> | undefined;
   const p2 = steps.find((s) => s.kind === 'P2') as Extract<Step, { kind: 'P2' }> | undefined;
@@ -55,7 +59,13 @@ export function WhatifBody({ resolved, win, pick, opt, setOpt, open, report }: B
   return (
     <div ref={box} className="small" data-testid="whatif-body" data-key={d?.key ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div data-testid="whatif-label" style={{ fontWeight: 700, color: 'var(--status-warn)', marginBottom: 6 }}>{t('baro.wi.label')}</div>
+      <OptCarryLine oc={oc} testid="whatif-carried" />
       <div data-testid="whatif-steps" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 10px', alignItems: 'center', marginBottom: 8 }}>
+        <label><input type="checkbox" data-testid="wi-m1" checked={has('M1')} onChange={(e) => (e.target.checked ? put({ kind: 'M1', cam: 2, turn: 90 }) : drop('M1'))} /> {t('baro.wi.m1h')}</label>
+        <span>{m1 && <>{/* (rc7 M1: a camera turned θ — the span's rolls come from the turn card; none: every roll here) */}
+          <select className="core-input t-body" data-testid="wi-m1-cam" value={m1.cam} onChange={(e) => put({ ...m1, cam: Number(e.target.value) })}>{[0, 1, 2, 3].map((c) => <option key={c} value={c}>FP{c + 1}</option>)}</select>
+          <select className="core-input t-body" data-testid="wi-m1-turn" value={m1.turn} onChange={(e) => put({ ...m1, turn: Number(e.target.value) as 90 | 180 | 270 })}>{[90, 180, 270].map((d) => <option key={d} value={d}>{d}°</option>)}</select>
+          {m1.rolls?.length ? <span className="muted" data-testid="wi-m1-span"> {t('baro.wi.m1.span', { n: m1.rolls.length })}</span> : null}</>}</span>
         <label><input type="checkbox" data-testid="wi-m2" checked={has('M2')} onChange={(e) => (e.target.checked ? put({ kind: 'M2', cam: 0, axis: 0, target: 1 }) : drop('M2'))} /> {t('baro.wi.m2h')}</label>
         <span>{m2 && <>
           <select className="core-input t-body" data-testid="wi-m2-cam" value={m2.cam} onChange={(e) => put({ ...m2, cam: Number(e.target.value) })}>{[0, 1, 2, 3].map((c) => <option key={c} value={c}>FP{c + 1}</option>)}</select>
@@ -93,15 +103,19 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
   const m2 = d.defn?.steps.find((x) => x.kind === 'M2') as (Extract<Step, { kind: 'M2' }> & { eq_sigma?: number; sigma_c?: number | null }) | undefined;
   const floor = m2?.sigma_c ?? null, reached = m2 ? Math.max(m2.target, floor ?? 0) : null;
   const leftTip = Object.entries(d.left ?? {}).map(([k, v]) => `${t(`baro.wi.why.${k}`)} ${v}`).join(' · ');
+  // (rc7 M1 §2-3: 180° alone moves no grade — the rates see the size of the move; said, and ② ③ folded (no empty picture made large))
+  const m1 = d.defn?.steps.find((x) => x.kind === 'M1') as Extract<Step, { kind: 'M1' }> | undefined;
+  const only180 = !!m1 && m1.turn === 180 && (d.defn?.steps.length ?? 0) === 1 && d.up + d.down === 0;
   return (<>
     {m2 && m2.eq_sigma != null && <div data-testid="whatif-reach" data-reached={reached ?? ''} style={{ margin: '2px 0' }}>{m2.target < (floor ?? 0)
       ? t('baro.wi.reachFloor', { cam: `FP${m2.cam + 1}`, ax: m2.axis ? 'Y' : 'X', a: m2.eq_sigma.toFixed(1), b: (floor ?? 0).toFixed(1), want: m2.target })
       : t('baro.wi.reach', { cam: `FP${m2.cam + 1}`, ax: m2.axis ? 'Y' : 'X', a: m2.eq_sigma.toFixed(1), b: m2.target.toFixed(1) })}</div>}
     <div data-testid="whatif-head" data-up={d.up} data-down={d.down} data-same={d.same} data-left={left} style={{ fontSize: 14, fontWeight: 600, margin: '4px 0 8px' }}>
-      {d.up + d.down === 0 ? t('baro.wi.noChange', { n: d.n }) : t('baro.wi.head2', { g, c0: pct(ln[0]), c1: pct(ln[1]), dc: dd == null ? '—' : `${dd >= 0 ? '+' : ''}${dd.toFixed(1)}`, up: d.up, down: d.down, same: d.same })}
+      {only180 ? <span data-testid="whatif-m1-180">{t('baro.wi.m1.180', { n: d.n })}</span> : d.up + d.down === 0 ? t('baro.wi.noChange', { n: d.n }) : t('baro.wi.head2', { g, c0: pct(ln[0]), c1: pct(ln[1]), dc: dd == null ? '—' : `${dd >= 0 ? '+' : ''}${dd.toFixed(1)}`, up: d.up, down: d.down, same: d.same })}
+      {d.outside ? <>{' · '}<span data-testid="whatif-outside" data-n={d.outside}>{t('baro.wi.outside', { n: d.outside })}</span></> : null}
       {' · '}<span data-testid="whatif-left" title={leftTip} style={{ textDecoration: left ? 'underline dotted' : undefined, cursor: left ? 'help' : undefined }}>{t('baro.wi.left', { n: left })}</span>
     </div>
-    <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+    {!only180 && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
       <Flow flow={d.flow} onPick={onPick} />
       <table className="core-table t-body" data-testid="whatif-table" style={{ borderCollapse: 'collapse' }}>
         <thead><tr><th>{t('baro.wi.nowAs')}</th>{GR.map((g) => <th key={g}>{g}</th>)}</tr></thead>
@@ -109,7 +123,7 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
           return <td key={b} data-testid="whatif-cell" data-nav-skip="" data-from={a} data-to={b} data-n={n} onClick={() => n && onPick(a, b)} style={{ cursor: n ? 'pointer' : undefined, textAlign: 'right', padding: '2px 8px', background: n ? (up ? 'rgba(25,118,210,0.18)' : down ? 'rgba(239,108,0,0.2)' : 'rgba(154,160,166,0.15)') : undefined }}
             title={up ? t('baro.wi.upTip') : down ? t('baro.wi.downTip') : ''}>{n || ''}</td>; })}</tr>)}</tbody>
       </table>
-    </div>
+    </div>}
     <div className="muted" style={{ marginTop: 6 }}>{t('baro.wi.legend')}</div>
   </>);
 }

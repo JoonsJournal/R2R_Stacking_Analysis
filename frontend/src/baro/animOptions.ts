@@ -32,7 +32,7 @@ export const ANIM_OPTIONS: OptionDef[] = [
   flag('diag', true, { detail: true, menu: true }),
   flag('factorAuto', true, { detail: true, menu: true }),
   // U-200 (검토 S7-158a): '돌려 보기' — a camera's moves turned back by the FP chart's rule (lib/turnView) · shown only
-  { key: 'turn', term: T('turn'), scope: 'window', type: 'pick', values: v('turn', ['off', 'r90', 'r180', 'r270']), initial: 'off', calc: false, onTarget: 'keep', place: { tools: 30, detail: true, menu: true } },
+  { key: 'turn', term: T('turn'), scope: 'window', type: 'pick', toolsOne: true, values: v('turn', ['off', 'r90', 'r180', 'r270']), initial: 'off', calc: false, onTarget: 'keep', place: { tools: 30, detail: true, menu: true } },
   { key: 'turnCam', term: T('turnCam'), scope: 'window', type: 'pick', values: v('turnCam', ['FP1', 'FP2', 'FP3', 'FP4']), initial: 'FP3', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   num('factor', 1, 5000, 1, 200),
   // the group's — the FP run chart's very one

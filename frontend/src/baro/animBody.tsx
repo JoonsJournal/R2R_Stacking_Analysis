@@ -18,7 +18,7 @@ import { useWindowHandlers } from '../core/app/handlers';
 import { useFprunLink } from './fprunLink';
 import AnimWindow from '../views/roll/AnimWindow';
 import { ANIM_KEYS } from './animOptions';
-import { OptCarryLine, useOptCarry } from './optCarry';
+import { m1Carry, OptCarryLine, useOptCarry } from './optCarry';
 import { turnDeg, type Turn } from '../lib/turnView';
 import { useModelRolls } from './modelRolls';
 import { askSettings, useOldSettings } from './oldSettings';
@@ -32,7 +32,7 @@ function animAddress(eq: string, product: string | null, rolls: string[]): strin
   return `/roll-anim?${q.toString()}`;
 }
 
-export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, look, tip, say }: BodyProps) {
+export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, look, tip, say, open }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
@@ -67,6 +67,7 @@ export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, 
         <div className="row small" data-testid="anim-turn-head" style={{ gap: 8, alignItems: 'center', marginBottom: 4 }}>
           <b>{t('baro.anim.turn.head', { cam: String(opt.turnCam ?? 'FP3'), deg: turnDeg(opt.turn as Turn) })}</b>
           <button type="button" className="core-btn t-body" data-testid="anim-turn-off" onClick={() => setOpt('turn', 'off')}>{t('baro.anim.turn.off')}</button>
+          {open && <button type="button" className="core-btn t-body" data-testid="anim-turn-whatif" onClick={() => { m1Carry(String(opt.turnCam ?? 'FP3'), turnDeg(opt.turn as Turn), rolls, t('baro.kind.rollanim')); open('whatif'); }}>{t('baro.anim.turn.whatif')}</button>}{/* (rc7 M1 §2-3: these rolls · camera · turn → 만약 보기) */}
         </div>)}
       {at && (
         <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
