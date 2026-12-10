@@ -1,3 +1,7 @@
+**12/10 09:36 — 게이트 turn1210 초록 → rc7 = `e74b06d6`(③ U-200 돌려 보기) · 게이트 m1s1210(M1 걸음 1 `cde24de5` · 혼자) 시작**
+- 줄(로그 그대로): `Tests  861 passed | 7 skipped (868)` · `1244 passed, 9 skipped, 2 xfailed, 2 warnings in 887.31s (0:14:47)` · `8 skipped` · `884 passed (33.5m)` — flaky 0.
+- rc7 의 ① ② ③ 다 듦. 다음: M1 게이트 동안 M1 걸음 2(화면) 짬 · 그 뒤 ④ 7-나 나머지와 번갈아.
+
 **12/10 09:04 — 걸음 0 '만약 보기 M1 · P3 · P4'(검토 09:20) 받음 · M1 걸음 1 `cde24de5`(`wip/rc7-m1` · ③ 위 · 혼자 게이트 차례) · 게이트 turn1210(③) e2e 도는 중**
 - 받은 것: M1 반드시 · P4 의 bar 사이 몫 + 영향 보기 ⑤ 반드시 · bar 안의 몫(P3 · P4)은 12/11 조사 J 줄 뒤 12/12 검토자가 정함 · M3 짓지 않음 · 걸음 1 ~ 6(1 · 3 · 5 혼자 게이트). `tools/field_whatif.py` J · K · L 줄은 12/11 조사에서.
 - M1 걸음 1(+197 −13 · barshape 0 · core 0): `m1_apply` — 그 카메라의 Datum(홀짝마다 · 지금) 둘레로 되돌림 · 규칙 `TURN_BACK` = 화면의 `turnedSource` · 표 한 벌 `backend/tests/fixtures/turn_rule.json` 을 pytest(`test_one_rule_table…`)와 vitest(`turnView.test` 넷째)가 함께 읽음 · 차례 M1 → M2 → M4 → P1 → P2 · M1 이 켜지면 M2 의 제 몫은 돌린 값으로(캐시 안 씀) · 구간 밖 롤의 bar 는 그대로(행의 `outside` · 합의 `outside` 수) · 정의: 카메라 0 ~ 3 · 90 · 180 · 270 · 롤 이름 정렬(열쇠에 듦) · `ASSUME_V` 1 → 2(옛 결과 버림).
