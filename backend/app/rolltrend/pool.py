@@ -14,6 +14,7 @@ from typing import Callable
 
 log = logging.getLogger("r2r.pool")
 WORKER_MB = 900  # (a worker's peak on the big copy, 12/10: ~892 MB — the data set's bar table + one roll's layers)
+WORKER_ROWS = 30_362  # (… for a bar table of this many rows — 검토 S7-166 §1: the estimate scales with the data set's)
 _pool: ProcessPoolExecutor | None = None
 _pool_key: tuple | None = None
 _lock = threading.Lock()
@@ -43,6 +44,17 @@ def _free_mb() -> float:
         return float("inf")
 
 
+def worker_mb(rows: int | None = None) -> float:
+    """A worker's memory, estimated — WORKER_MB for WORKER_ROWS bar rows, in proportion (at least 300 MB)."""
+    if not rows:
+        try:
+            from ..store import store  # noqa: PLC0415
+            rows = len(store.bf) if store.data is not None else None
+        except Exception:  # noqa: BLE001
+            rows = None
+    return max(300.0, WORKER_MB * (rows / WORKER_ROWS)) if rows else float(WORKER_MB)
+
+
 def workers() -> tuple[int, str | None]:
     """(how many, why fewer than cores − 2 — None: as many as that)."""
     env = os.environ.get("R2R_CALC_WORKERS", "0")
@@ -52,7 +64,7 @@ def workers() -> tuple[int, str | None]:
             return int(env), "설정"
     except ValueError:
         pass
-    by_mem = int(_free_mb() // WORKER_MB)
+    by_mem = int(_free_mb() // worker_mb())
     if by_mem < want:
         return max(1, by_mem), "메모리"
     return want, None
@@ -102,6 +114,7 @@ def _init(env: dict, parent: int | None = None) -> None:  # (in the worker — b
     for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
         os.environ[k] = "1"
     os.environ.update(env)
+    os.environ["R2R_WORKER"] = "1"  # (heavy._write: a worker never writes — the main process does)
     try:
         if hasattr(os, "nice"):
             os.nice(5)
@@ -161,6 +174,46 @@ def _get(n: int) -> ProcessPoolExecutor | None:
             _pool, _pool_key, _said["why"] = None, None, f"{type(e).__name__}"
             log.warning("롤 파일 일꾼을 띄우지 못함 — 하나로 셈: %s", e)
         return _pool
+
+
+def _label(ds: str, eq: str, product: str, roll: str) -> dict:  # (in the worker — one roll's labels, the very _l1_labels)
+    from .. import store as st  # noqa: PLC0415
+    if st.store.views.get(ds) is None and not _ready(ds):
+        raise NotReady(ds)
+    st._current.set(st.store.get(ds))
+    from .. import main as m  # noqa: PLC0415
+    return m._l1_labels(eq, product, roll)
+
+
+def labels_iter(ds: str, items: list[tuple[str, str, str]], one: Callable[[tuple], tuple], n: int | None = None):
+    """U-201 ⑥ (검토 S7-166a §1-4): the rolls' labels by n workers → (item, labels | the exception, ms) in the items' order;
+    a worker that cannot start · a data set not to be only read: `one(item)` in the main process. Closing it (a stop) drops the
+    waiting ones."""
+    import time  # noqa: PLC0415
+    n = n or workers()[0]
+    pool = _get(n) if n > 1 else None
+    if pool is None:
+        for it in items:
+            yield one(it)
+        return
+    t0 = time.time()
+    futs = [(it, pool.submit(_label, ds, *it)) for it in items]
+    try:
+        for it, f in futs:
+            try:
+                lab = f.result()
+                yield it, lab, (time.time() - t0) * 1000 / max(1, n)
+            except NotReady:
+                yield one(it)
+            except Exception as e:  # noqa: BLE001 — that roll here (as a worker that died — ⓕ)
+                if "BrokenProcessPool" in type(e).__name__:
+                    shutdown()
+                    yield one(it)
+                else:
+                    yield it, e, 0.0
+    finally:
+        for _, f in futs:
+            f.cancel()
 
 
 def shutdown() -> None:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import threading
 import time
 
@@ -234,6 +235,8 @@ def _make_keep(eq: str, product: str, roll: str, p, must_keep: bool) -> dict:
 
 
 def _write(p, out: dict, must_keep: bool) -> None:
+    if os.environ.get("R2R_WORKER") == "1":  # (U-201 ⑥: a worker process never writes a roll file — the main process does)
+        return
     if out.get("empty") == "층 값 없음":  # (검토 S7-165c 마: the data set's computed table is missing — not a fact of the roll; made again after [다시 셈])
         return
     if p is not None:

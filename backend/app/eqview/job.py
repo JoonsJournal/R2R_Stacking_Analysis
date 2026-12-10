@@ -139,7 +139,8 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
         job.note = roll
         job.step(i, roll)
     try:
-        out = phenom.run(p, st, r, labels_of, eq_pass, step=step, check=job.check, front=front, all_=all_, on_write=_wrote)
+        out = phenom.run(p, st, r, labels_of, eq_pass, step=step, check=job.check, front=front, all_=all_, on_write=_wrote,
+                         many=_many(labels_of))
         _wrote(len(out), end=True)
         if remake and REMAKE is not None:
             _remake(job, r)
@@ -150,6 +151,22 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
                 log.warning("성분 바탕을 셈하지 못함 — %s", f"{type(e).__name__}: {e}"[:200])
     finally:
         _moved["at"] = 0
+
+
+def _many(labels_of: Callable):
+    """U-201 ⑥ (검토 S7-166a §1-4): the labels by worker processes (app.rolltrend.pool.labels_iter — the very _l1_labels) ·
+    one roll in the main process as before when the workers cannot (none · one roll)."""
+    import time as _t
+
+    from ..rolltrend import pool
+
+    def one(it: tuple) -> tuple:
+        t = _t.time()
+        try:
+            return it, labels_of(*it), (_t.time() - t) * 1000
+        except Exception as e:  # noqa: BLE001
+            return it, e, (_t.time() - t) * 1000
+    return lambda items: pool.labels_iter(ds_id() or "", [(str(e), str(m), str(x)) for e, m, x in items], one)
 
 
 def _prep(job: compjobs.CJob, plan: list[tuple[str, str, str]]) -> None:
