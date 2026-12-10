@@ -36,3 +36,22 @@ def test_a_save_that_drops_an_equipments_displacement_table_is_refused(tmp_path,
     S.save_keeping(D(["EQ1", "EQ2", "EQ3"], ["EQ1", "EQ2", "EQ3"]), tmp_path)  # (all kept: saved)
     S.save_keeping(D(["EQ1", "EQ2"], ["EQ1", "EQ2"]), tmp_path)  # (EQ3's bars removed too — a real removal: saved)
     assert len(saved) == 2
+
+
+def test_a_refused_recompute_is_marked_and_the_next_open_skips_it(tmp_path, monkeypatch):
+    """검토 S7-167 §1: the mark holds this engine and the stored key — the same both: the open skips the recompute (notice);
+    another engine or another stored key: not refused (recomputed as ever)."""
+    import json
+    ds = tmp_path / "abc"
+    ds.mkdir()
+    (ds / "dataset.json").write_text(json.dumps({"id": "abc", "format": "f", "cache_key": "old"}), encoding="utf-8")
+    monkeypatch.setattr(S.dataset, "engine_key", lambda meta, fmt: "new")
+    assert S._refused(ds, None) is None
+    say = S._refuse(ds, None, "저장하지 않음 — 설비 3")
+    assert "다시 셈하지 않고" in say and "설비 3" in say
+    assert S._refused(ds, None) == say
+    monkeypatch.setattr(S.dataset, "engine_key", lambda meta, fmt: "newer")
+    assert S._refused(ds, None) is None  # (another engine: asked again)
+    monkeypatch.setattr(S.dataset, "engine_key", lambda meta, fmt: "new")
+    (ds / "dataset.json").write_text(json.dumps({"id": "abc", "format": "f", "cache_key": "other"}), encoding="utf-8")
+    assert S._refused(ds, None) is None  # (another stored key: asked again)

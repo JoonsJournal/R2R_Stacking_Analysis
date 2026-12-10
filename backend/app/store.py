@@ -47,6 +47,41 @@ STAGING_AGE_S = 12 * 3600  # a load's staging files (its DB rows, its spilled pi
 DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase")
 
 
+REFUSED = "engine_refused.json"
+REFUSED_SAY = "다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈하면 셈한 층 값이 빠지는 설비가 있어 다시 셈하지 않고 저장된 셈 그대로 엶(rc8 에서 고침)"
+
+
+def _engine_of(path: Path, meta) -> tuple[str | None, str | None]:
+    try:
+        info = json.loads((Path(path) / "dataset.json").read_text(encoding="utf-8"))
+        return dataset.engine_key(meta, info["format"]), info.get("cache_key")
+    except (OSError, ValueError, KeyError):
+        return None, None
+
+
+def _refused(path: Path, meta) -> str | None:
+    """검토 S7-167 §1: this engine already refused to recompute this data set (its save would drop computed layer values) —
+    the notice (open what is stored, no recompute); None: not refused, or refused under another engine · another stored key."""
+    try:
+        m = json.loads((Path(path) / REFUSED).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    eng, ck = _engine_of(path, meta)
+    return f"{REFUSED_SAY} — {m.get('why', '')}" if eng and m.get("engine") == eng and m.get("cache_key") == ck else None
+
+
+def _refuse(path: Path, meta, why: str) -> str:
+    """Mark the refusal (this engine · the stored key) so the next opens skip the recompute · → the notice."""
+    eng, ck = _engine_of(path, meta)
+    try:
+        (Path(path) / REFUSED).write_text(json.dumps({"engine": eng, "cache_key": ck, "why": why, "at": time.strftime("%Y-%m-%dT%H:%M:%S")},
+                                                     ensure_ascii=False), encoding="utf-8")
+    except OSError as e:
+        LOG.warning("dataset %s: the refusal not marked: %s", Path(path).name, e)
+    LOG.warning("dataset %s: %s — %s", Path(path).name, REFUSED_SAY, why)
+    return f"{REFUSED_SAY} — {why}"
+
+
 class DispLoss(ValueError):
     """검토 S7-165c 다: a save that would leave equipments with layer values but no computed displacement table — refused."""
 
@@ -472,14 +507,19 @@ class Store:
             from . import summary  # noqa: PLC0415 (summary imports this module)
             # PLAN P2 · approval #2 #3: recompute / convert to storage 3 / summary tables in the worker process, then
             # only the bar tables in memory; a conversion skipped (disk) or failed opens the dataset the old way
+            refused = _refused(path, meta)
             try:
-                ready = {"storage": dataset.STORAGE} if summary.ready(path, meta) else \
+                ready = {"storage": dataset.STORAGE, "notice": refused} if refused else {"storage": dataset.STORAGE} if summary.ready(path, meta) else \
                     summary.prepare(path, self.settings.meta_dir, self.settings.n_workers)
             except Exception as e:  # noqa: BLE001
-                LOG.warning("dataset %s: storage conversion failed, opened as before: %s: %s", ds_id, type(e).__name__, e)
-                ready = {"storage": None, "notice": f"저장 형식 변환에 실패해 이전 형식으로 엽니다 ({type(e).__name__}: {e})"}
+                if type(e).__name__ == "DispLoss":  # (검토 S7-167 §1: the recompute would drop computed layer values — open what is stored)
+                    ready = {"storage": dataset.STORAGE, "notice": _refuse(path, meta, str(e))}
+                else:
+                    LOG.warning("dataset %s: storage conversion failed, opened as before: %s: %s", ds_id, type(e).__name__, e)
+                    ready = {"storage": None, "notice": f"저장 형식 변환에 실패해 이전 형식으로 엽니다 ({type(e).__name__}: {e})"}
             if ready.get("storage") == dataset.STORAGE:
                 v = self.put(dataset.load(path, lazy=True))
+                v.notice = ready.get("notice")
                 summary.ensure(v, path)
                 if v.summary is not None:
                     return v
