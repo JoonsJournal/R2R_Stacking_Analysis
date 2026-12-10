@@ -1,3 +1,12 @@
+**12/10 11:41 — S7-164 받음 · ⑤ 조건 ① ② `68a45097`(`wip/rc7-rollkey2` · ⑤ `4fb0d37c` 위 · +150 −15 · barshape 0 · core 0) → 게이트 key2_1210(혼자) · **둘째 뿌리를 찾음: 더하기가 셈 파일을 모두 버렸음***
+- 받은 차례(S7-164 §7): ⑤ 게이트(+ 조건 ① ② → rc7) → ⑥(+ 조건 ③ ④) → ① 진행 막대 → **② `pickMany`(core · 혼자 게이트 · U-202 앞)** → U-202 → U-201 ② ③ → 만약 보기 걸음 2 ~ … 앞의 ⑤ 게이트 key1210 은 조건 ① ② 를 넣으려고 제가 멈춤(제 일 · 남은 프로세스 0). ① 진행 줄은 `wip/rc7-calcline` `44bcd09a` 에 wip 로(브라우저 검사 전).
+- **조건 ① — 실제로 자라는 데이터 세트**(새 사본 `scratch_grow` · 장면 파일 · 한 프로세스에서 `POST /load` → 같은 데이터 세트에 더하기): 1) SCX16 의 날 2 의 앞 절반 · 날 3 → 롤 2 · bar 36 · make 2 / 2) 더하기 — 새 설비 SCX20(롤 3) · 같은 설비의 새 롤(날 4) · 날 2 의 나머지 절반(있던 롤 R1 에 bar 12): **처음엔 make 6(바람 5) — 도장이 같은 R2 를 다시 만듦.** 까닭: **엔진의 `dataset.save` 가 새 폴더를 쓰고 `KEEP_FILES = ("loads.json",)` 만 옮김 → 더하기 · DB 받기마다 `rolltrend/` · `phenom.parquet` · `whatif/` · `partsbase/` 가 모두 사라짐**(R1 의 옛 롤 파일도 폴더에서 없어짐을 봄). 즉 현장의 '날마다 처음부터' 에는 열쇠(⑤)와 **이것 둘**이 겹쳐 있었음 — 표지 파일도 받을 때마다 통째로 사라져 지도가 늘 처음부터.
+  - 고침(app 만 · barshape 0): `app/store.save_keeping` — 저장 앞에 그 넷을 `.<id>.keep-*` 로 비켜 두고 새 폴더로 옮김(새 폴더에 이미 있는 것은 그대로) · 저장이 지면 제자리로 · 멈춘 서버가 남긴 `.keep-` 은 `recover_leftovers` 가 되돌림. 앱의 저장 다섯 자리(store · jobs 둘 · main 둘 · summary 의 변환)가 씀. `cause_ledger.json` 은 제 도장(store.key)이 있어 옮겨도 쓰이지 않으므로 넣지 않음 · `parts/` 는 열쇠를 본 뒤.
+  - 다시: 2) **make 5(새 롤 4 + bar 가 더해진 R1)** · 옛 롤 R2 도장 그대로(옛 롤 2 가운데 바뀐 것 = 자란 R1 하나) · cache_key 그대로 / 3) 같은 파일을 다시 → 도장 6 / 6 그대로 · **make 0**.
+- **조건 ② — 도장의 글**: 값마다 정해진 글(정수꼴 → 정수 · `usable` → 1 / 0 · 때 → ISO 초 · 빈 값 → '' · 그 밖 12 자리) — 시험: int / float · bool / nullable(`boolean` · `Int64`) · 글 / Timestamp · object + NaN 이 모두 같은 도장 · n_layers · usable 이 바뀌면 다름.
+- 시험: `test_rolltrend_heavy` 38(새: 꼴 · save_keeping — 옮김 · 실패하면 제자리 · `.keep-` 되돌림) · 데이터 세트 · 받기 · DB · 남은 것 147 passed(86 skipped — 시험 DB 자리, 게이트에서 돎) · ruff 0.
+- 다음: 게이트 동안 ⑥ 의 짜임(조건 ③ 지문 · ④ 옛 이름 살려 씀) · 게이트 뒤 스레드 · 프로세스 잼 · §3 의 66.5 s 롤 한 줄.
+
 **12/10 11:21 — 게이트 cv1210 초록 → rc7 = `bf2b4226`(B `canvasKeep`) · ⑤ 는 `wip/rc7-rollkey2` `4fb0d37c`(rc7 위 cherry-pick) · 게이트 key1210 시작(혼자)**
 - 줄(로그 그대로): `Tests  863 passed | 7 skipped (870)` · `1254 passed, 9 skipped, 2 xfailed, 2 warnings in 887.67s (0:14:47)` · `8 skipped` · `884 passed (33.6m)` — flaky 0.
 - 실수 하나(막힘): ⑤ 를 rc7 위로 옮기려고 올린 가지를 rebase 하고 force-push 하려다 막힘(규칙: force-push 없음). 올린 `wip/rc7-rollkey`(`e559f9c9`)는 그대로 두고 **새 가지 `wip/rc7-rollkey2` 에 cherry-pick** — 앞으로 올린 가지는 고쳐 쓰지 않고 새 이름으로.
