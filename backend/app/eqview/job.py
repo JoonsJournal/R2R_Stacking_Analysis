@@ -160,13 +160,15 @@ def _many(labels_of: Callable):
 
     from ..rolltrend import pool
 
-    def one(it: tuple) -> tuple:
-        t = _t.time()
-        try:
-            return it, labels_of(*it), (_t.time() - t) * 1000
-        except Exception as e:  # noqa: BLE001
-            return it, e, (_t.time() - t) * 1000
-    return lambda items: pool.labels_iter(ds_id() or "", [(str(e), str(m), str(x)) for e, m, x in items], one)
+    def go(items: list, only_of: dict):
+        def one(it: tuple) -> tuple:
+            t, o = _t.time(), only_of.get(it[2])
+            try:
+                return it, (labels_of(*it, only=o) if o else labels_of(*it)), (_t.time() - t) * 1000
+            except Exception as e:  # noqa: BLE001
+                return it, e, (_t.time() - t) * 1000
+        return pool.labels_iter(ds_id() or "", [(str(e), str(m), str(x)) for e, m, x in items], one, only_of=only_of)
+    return go
 
 
 def _prep(job: compjobs.CJob, plan: list[tuple[str, str, str]]) -> None:

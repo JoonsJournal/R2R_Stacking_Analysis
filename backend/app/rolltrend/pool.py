@@ -176,16 +176,17 @@ def _get(n: int) -> ProcessPoolExecutor | None:
         return _pool
 
 
-def _label(ds: str, eq: str, product: str, roll: str) -> dict:  # (in the worker — one roll's labels, the very _l1_labels)
+def _label(ds: str, eq: str, product: str, roll: str, only: frozenset | None = None) -> dict:  # (in the worker — one roll's labels, the very _l1_labels)
     from .. import store as st  # noqa: PLC0415
     if st.store.views.get(ds) is None and not _ready(ds):
         raise NotReady(ds)
     st._current.set(st.store.get(ds))
     from .. import main as m  # noqa: PLC0415
-    return m._l1_labels(eq, product, roll)
+    return m._l1_labels(eq, product, roll, only)
 
 
-def labels_iter(ds: str, items: list[tuple[str, str, str]], one: Callable[[tuple], tuple], n: int | None = None):
+def labels_iter(ds: str, items: list[tuple[str, str, str]], one: Callable[[tuple], tuple], n: int | None = None,
+                only_of: dict | None = None):
     """U-201 ⑥ (검토 S7-166a §1-4): the rolls' labels by n workers → (item, labels | the exception, ms) in the items' order;
     a worker that cannot start · a data set not to be only read: `one(item)` in the main process. Closing it (a stop) drops the
     waiting ones."""
@@ -197,7 +198,7 @@ def labels_iter(ds: str, items: list[tuple[str, str, str]], one: Callable[[tuple
             yield one(it)
         return
     t0 = time.time()
-    futs = [(it, pool.submit(_label, ds, *it)) for it in items]
+    futs = [(it, pool.submit(_label, ds, *it, (only_of or {}).get(it[2]))) for it in items]
     try:
         for it, f in futs:
             try:

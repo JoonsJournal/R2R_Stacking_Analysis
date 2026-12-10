@@ -29,9 +29,11 @@ class Fake:
         self.passes: list[tuple[str, tuple[str, ...]]] = []
         self.stop_after = stop_after
 
-    def labels(self, eq, prod, roll):
+    def labels(self, eq, prod, roll, only=None):
         self.calls.append(roll)
-        return {"settle": {"seen": True, "hit": roll.endswith("R00"), "v": 1.0, "x": "Sx"}}
+        self.only = getattr(self, "only", []) + [only]
+        out = {"settle": {"seen": True, "hit": roll.endswith("R00"), "v": 1.0, "x": "Sx"}, "sway": {"seen": True, "hit": False, "v": 2.0, "x": "P"}}
+        return out if only is None else {k: v for k, v in out.items() if k in only}
 
     def eq_pass(self, eq, rolls):
         self.passes.append((eq, tuple(rolls)))
@@ -71,15 +73,45 @@ def test_one_roll_changed_measures_that_roll_alone(tmp_path):
     assert f.calls == ["EQ02-M1-R02"]
 
 
-def test_a_key_the_labels_read_makes_all_again_another_does_not(tmp_path):
+def test_a_key_the_labels_read_makes_its_families_again_another_does_not(tmp_path):
+    """U-201 ③: a key outside the families → nothing · the camera key → cam_noise alone on every roll (+ each equipment's
+    pass for cam_flip · cam_step) · the other families' values kept."""
     bf = bars(SPEC)
     go(tmp_path, bf, Fake())
     f = Fake()
     go(tmp_path, bf, f, stamp=phenom.file_stamp("ck", "sd", {**CFG, "show": {"x": 2}}))
-    assert f.calls == []
+    assert f.calls == [] and f.passes == []
     f = Fake()
-    go(tmp_path, bf, f, stamp=phenom.file_stamp("ck", "sd", {**CFG, "camera": {"flip": -0.5}}))
-    assert len(f.calls) == 11
+    out = go(tmp_path, bf, f, stamp=phenom.file_stamp("ck", "sd", {**CFG, "camera": {"flip": -0.5}}))
+    assert len(f.calls) == 11 and set(f.only) == {frozenset({"cam_noise"})}
+    assert sorted(e for e, _ in f.passes) == ["EQ01", "EQ02"]
+    assert out["settle_v"].tolist() == [1.0] * 11 and out["sway_v"].tolist() == [2.0] * 11  # (kept — not asked again)
+
+
+def test_a_layer_key_makes_sway_alone_again_and_the_engine_key_all(tmp_path):
+    bf = bars(SPEC)
+    go(tmp_path, bf, Fake())
+    f = Fake()
+    go(tmp_path, bf, f, stamp=phenom.file_stamp("ck", "sd", {**CFG, "sway": {"window_bars": 5}}))
+    assert len(f.calls) == 11 and set(f.only) == {frozenset({"sway"})} and f.passes == []
+    f = Fake()
+    go(tmp_path, bf, f, stamp=phenom.file_stamp("ck", "sd2", {**CFG, "sway": {"window_bars": 5}}))  # (the roll-trend settings: every family that reads roll files)
+    assert len(f.calls) == 11 and set(f.only) == {frozenset({"settle", "radius", "cam_noise", "jig"})}
+    f = Fake()
+    go(tmp_path, bf, f, stamp=phenom.file_stamp("ck2", "sd2", CFG))  # (another engine key: the file dropped — all of it)
+    assert len(f.calls) == 11 and set(f.only) == {None}
+
+
+def test_the_file_before_the_family_stamps_is_taken_over(tmp_path):
+    """A file written with the whole stamp of before (today's settings) is read as it is — not made again — and its rows get
+    today's family stamps; after it, a family change is that family alone."""
+    bf = bars(SPEC)
+    st = phenom.file_stamp("ck", "sd", CFG)
+    rows = go(tmp_path, bf, Fake(), stamp=st)
+    phenom.write(tmp_path, rows.drop(columns=[c for c in rows.columns if c.endswith("_stamp")]), st.legacy)  # (the old form: no '#')
+    f = Fake()
+    go(tmp_path, bf, f, stamp=st)
+    assert f.calls == [] and f.passes == []
 
 
 def test_the_order_front_first_big_cells_latest_first():

@@ -2092,7 +2092,7 @@ def _l1_bars(eq: str, roll: str):
     return b[(b["equip_id"].astype(str) == eq) & (b["roll_id"].astype(str) == roll)]
 
 
-def _l1_labels(eq: str, prod: str, roll: str) -> dict:
+def _l1_labels(eq: str, prod: str, roll: str, only: frozenset | None = None) -> dict:
     """7단계 차례 1 (L1): one roll's labels — the bars that are not clean left out (barnorm's filter — §7b-6), its heavy
     step · light step · layers as ⑤'s _cause builds them, measured alone (eqview.measure)."""
     from . import barnorm, fprun
@@ -2105,9 +2105,13 @@ def _l1_labels(eq: str, prod: str, roll: str) -> dict:
     f = heavy.features(eq, prod, roll)
     f = {**f, "bars": [b for b in f["bars"] if b.get("uid") not in ex]}
     a = _rt_one(eq, prod, roll, ex, None)
-    lay = fprun.fp_layers(eq, prod, [roll], store.key)
-    layers, _left = fprun.four_by_name(lay, f.get("channels"), ex)  # (review S7-85b: by the bar's own camera names)
-    return measure({"roll": roll, "model": prod, "feat": f, "analysis": a, "layers": layers}, settings(), cfg)
+    from .eqview.phenom import LAYER_FAMILIES
+    if only is not None and not (set(only) & LAYER_FAMILIES):  # (U-201 ③: no family asked reads the layers — not read)
+        layers = []
+    else:
+        lay = fprun.fp_layers(eq, prod, [roll], store.key)
+        layers, _left = fprun.four_by_name(lay, f.get("channels"), ex)  # (review S7-85b: by the bar's own camera names)
+    return measure({"roll": roll, "model": prod, "feat": f, "analysis": a, "layers": layers}, settings(), cfg, only)
 
 
 def _l1_eq_pass(eq: str, rolls: list[str]) -> dict:

@@ -37,7 +37,7 @@ def seen(roll: dict, cfg: dict) -> dict[str, bool]:
             "cam_noise": nr is not None and bool(np.all(np.isfinite(nr)))}
 
 
-def measure(roll: dict, s: dict, cfg: dict) -> dict:
+def measure(roll: dict, s: dict, cfg: dict, only: frozenset | None = None) -> dict:
     """roll = {roll, model, feat (heavy step), analysis (light step), layers ([{layer, odd, v}])} → {family: {seen, hit, v, x}}.
     A family whose measurement fails is NOT 'seen and none' (review S7-20 ①): seen false · `err` true · one log line."""
     sn = seen(roll, cfg)
@@ -46,6 +46,8 @@ def measure(roll: dict, s: dict, cfg: dict) -> dict:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         for key, fn in (("settle", ca._settle), ("radius", ca._radius), ("sway", ca._sway), ("cam_noise", ca._cam_noise), ("jig", ca._jig)):
+            if only is not None and key not in only:  # (U-201 ③: those families alone — the others not asked)
+                continue
             r, err = None, False
             if sn[key]:
                 try:
