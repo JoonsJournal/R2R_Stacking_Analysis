@@ -25,3 +25,9 @@ export function turnFrame<T extends [number, number] | null>(ms: T[], c: number,
   if (turn === 'off' || c < 0) return ms;
   return ms.map((m, i) => (i === c && m ? (turnMove(m as [number, number], turn) as T) : m));
 }
+
+/** U-202: a frame with several cameras turned back (the same angle) — the others as they are; a new list (the input kept). */
+export function turnFrameMany<T extends [number, number] | null>(ms: T[], cs: number[], turn: Turn): T[] {
+  if (turn === 'off' || !cs.length) return ms;
+  return ms.map((m, i) => (cs.includes(i) && m ? (turnMove(m as [number, number], turn) as T) : m));
+}

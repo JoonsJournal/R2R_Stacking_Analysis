@@ -1017,8 +1017,7 @@ registerTerms({
   'baro.opt.anim.trailSec': "자취 (초)",
   'baro.opt.anim.join': "잇는 선",
   'baro.opt.anim.arrows': "화살표",
-  'baro.opt.anim.turn': '돌려 보기', 'baro.opt.anim.turn.off': '끔', 'baro.opt.anim.turn.r90': '90°', 'baro.opt.anim.turn.r180': '180°', 'baro.opt.anim.turn.r270': '270°', // (U-200)
-  'baro.opt.anim.turnCam': '돌려 볼 카메라', 'baro.opt.anim.turnCam.FP1': 'FP1', 'baro.opt.anim.turnCam.FP2': 'FP2', 'baro.opt.anim.turnCam.FP3': 'FP3', 'baro.opt.anim.turnCam.FP4': 'FP4',
+  'baro.opt.anim.turnGhost': '돌리기 전 자리 보임', // (U-202: '돌려 보기' is the group's — the shadow is the window's option)
   'baro.anim.turn.head': '돌려 보기 — {cam} {deg}° · 보이기만(판정 · 등급 그대로)', 'baro.anim.turn.off': '돌려 보기 끄기', 'baro.anim.turn.what': '돌려 보기 {cam} {deg}°', 'baro.card.turn.anim': '▶ 애니메이션 ▸',
   'baro.opt.anim.arrows.split': "가로·세로",
   'baro.opt.anim.arrows.one': "하나로",
