@@ -1,14 +1,15 @@
 // U-201 ① (검토 S7-163a §2-①): the labels' progress line over the map — on a data set whose labels are not made (a scratch copy
 // with its label file moved aside): the map opened → the line runs (bar · '고른 대상의 롤 a / b · 전체 A / B 롤' · '지금: …' ·
 // [멈춤]) → [멈춤] → 'held' + [이어 하기] → [이어 하기] → runs again → the window's own rolls all done (a = b).
-// Usage: [EQ=<a filter>] node scripts/calcline_check.cjs <base>
+// Usage: [EQ=<a filter>] node scripts/calcline_check.cjs <base> [out dir — pictures (dark 1920): running · held]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 300)}`); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  const OUT = process.argv[3] || null, { shot } = OUT ? require('./shot_guard.cjs') : { shot: null };
+  const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, ...(OUT ? { colorScheme: 'dark' } : {}) })).newPage();
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {
     await p.goto(`${process.argv[2]}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
@@ -24,10 +25,12 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const own = await line.getAttribute('data-own'), all = await line.getAttribute('data-all');
     check(`① running: "${txt.slice(0, 90)}" · "${now.slice(0, 50)}" · own ${own} · all ${all} · [멈춤] ${await p.getByTestId('eqmap-calc-stop').count()}`,
       /고른 대상의 롤 [\d,]+ \/ [\d,]+ · 전체 [\d,]+ \/ [\d,]+ 롤/.test(txt) && /지금:/.test(now) && (await p.getByTestId('eqmap-calc-stop').count()) === 1 && own !== all, { txt, now, own, all });
+    if (OUT) await shot(p, { path: `${OUT}/U201_calcline_running_d1920.png` });
     await p.getByTestId('eqmap-calc-stop').click();
     await p.waitForFunction(() => document.querySelector('[data-testid=eqmap-calc]')?.getAttribute('data-state') === 'held', null, { timeout: 60000 }).catch(() => {});
     const held = await line.getAttribute('data-state');
     check(`② [멈춤] → "${held}" · [이어 하기] ${await p.getByTestId('eqmap-calc-go').count()}`, held === 'held' && (await p.getByTestId('eqmap-calc-go').count()) === 1, { held });
+    if (OUT) await shot(p, { path: `${OUT}/U201_calcline_held_d1920.png` });
     await p.getByTestId('eqmap-calc-go').click();
     await p.waitForFunction(() => document.querySelector('[data-testid=eqmap-calc]')?.getAttribute('data-state') === 'running', null, { timeout: 60000 }).catch(() => {});
     check(`③ [이어 하기] → "${await line.getAttribute('data-state')}"`, (await line.getAttribute('data-state')) === 'running', null);
