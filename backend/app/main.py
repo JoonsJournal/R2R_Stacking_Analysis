@@ -43,6 +43,8 @@ async def lifespan(_: FastAPI):
     accumulator.stop()
     from .summary import _reset_pool
     _reset_pool()  # RC6 N2-2: the worker pool ends with the server (macOS keeps the named semaphores of a pool that is killed)
+    from .rolltrend import pool as roll_pool
+    roll_pool.shutdown()  # (검토 S7-165 ⑥ ③: the roll-file workers end with the server — none left behind)
 
 
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)

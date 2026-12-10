@@ -58,7 +58,47 @@ def workers() -> tuple[int, str | None]:
     return want, None
 
 
-def _init(env: dict) -> None:  # (in the worker — before numpy)
+_EARLY = {"numpy": None}
+
+
+def _parent_alive(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes  # noqa: PLC0415
+        h = ctypes.windll.kernel32.OpenProcess(0x00100000, False, pid)  # (SYNCHRONIZE)
+        if not h:
+            return False
+        try:
+            return ctypes.windll.kernel32.WaitForSingleObject(h, 0) == 0x102  # (WAIT_TIMEOUT: still running)
+        finally:
+            ctypes.windll.kernel32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return os.getppid() == pid
+
+
+def _watch(parent: int) -> None:
+    """검토 S7-165 ⑥ ③: a worker whose server was killed (run.bat's window closed · SIGKILL) ends by itself — on 12/10 four
+    workers lived on under pid 1 for ten minutes after their parent was killed."""
+    import threading  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    def run() -> None:
+        while True:
+            time.sleep(2)
+            if not _parent_alive(parent):
+                os._exit(0)
+    threading.Thread(target=run, daemon=True, name="parent-watch").start()
+
+
+def _init(env: dict, parent: int | None = None) -> None:  # (in the worker — before numpy)
+    import sys  # noqa: PLC0415
+    _EARLY["numpy"] = "numpy" in sys.modules  # (검토 S7-165 ⑥ ④: was numpy in before the threads were set?)
+    if parent:
+        _watch(parent)
     for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
         os.environ[k] = "1"
     os.environ.update(env)
@@ -72,9 +112,34 @@ def _init(env: dict) -> None:  # (in the worker — before numpy)
         pass
 
 
+class NotReady(RuntimeError):
+    """The data set is not ready to be only read (it would be converted · its summary tables made) — the main process does it."""
+
+
+def _ready(ds: str) -> bool:
+    """검토 S7-165 ⑥ ②: a worker only reads — the data set opens with nothing to convert, recompute or make (store.get would
+    otherwise do it, in every worker, on the same folder)."""
+    import json  # noqa: PLC0415
+    from .. import store as st, summary  # noqa: PLC0415
+    path = st.store.registry.path(ds)
+    if not (path / "dataset.json").exists():
+        return False
+    meta = st.store.meta or st.store.load_meta()
+    if not summary.ready(path, meta):
+        return False
+    return summary.read(path, json.loads((path / "dataset.json").read_text(encoding="utf-8"))) is not None
+
+
+def _probe() -> dict:  # (in the worker — what it started with)
+    import sys  # noqa: PLC0415
+    return {"numpy_before_init": _EARLY["numpy"], "numpy_now": "numpy" in sys.modules, "OPENBLAS_NUM_THREADS": os.environ.get("OPENBLAS_NUM_THREADS")}
+
+
 def _make(ds: str, eq: str, product: str, roll: str) -> dict:  # (in the worker)
     from .. import store as st  # noqa: PLC0415
     from . import heavy  # noqa: PLC0415
+    if st.store.views.get(ds) is None and not _ready(ds):
+        raise NotReady(ds)
     st._current.set(st.store.get(ds))
     return heavy.make(eq, product, roll)
 
@@ -90,7 +155,7 @@ def _get(n: int) -> ProcessPoolExecutor | None:
             _pool.shutdown(wait=False, cancel_futures=True)
         env = {k: v for k, v in os.environ.items() if k.startswith("R2R_")}
         try:
-            _pool = ProcessPoolExecutor(n, mp_context=mp.get_context("spawn"), initializer=_init, initargs=(env,))
+            _pool = ProcessPoolExecutor(n, mp_context=mp.get_context("spawn"), initializer=_init, initargs=(env, os.getpid()))
             _pool_key = key
         except Exception as e:  # noqa: BLE001 — (ⓕ) no workers: the main process makes them
             _pool, _pool_key, _said["why"] = None, None, f"{type(e).__name__}"

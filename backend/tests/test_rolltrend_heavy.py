@@ -602,7 +602,7 @@ def test_worker_processes_make_the_same_roll_files(client_heavy, monkeypatch):
     from app.rolltrend import pool
     c, ds, heavy, st = client_heavy
     bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
-    rolls = sorted({("EQA", b["product"], b["roll_id"]) for b in bars})[:3]
+    rolls = sorted({("EQA", b["product"], b["roll_id"]) for b in bars})[:1] * 3  # (one roll in the fixture — three times, so the workers take part)
     monkeypatch.setenv("R2R_DATASETS_DIR", str(st.registry.root))
     got = {}
     try:
@@ -610,7 +610,7 @@ def test_worker_processes_make_the_same_roll_files(client_heavy, monkeypatch):
     finally:
         pool.shutdown()
     strip = lambda d: json.dumps({k: v for k, v in d.items() if k != "ms"}, sort_keys=True)  # noqa: E731
-    assert r["made"] == len(rolls) and r["failed"] == 0
+    assert r["made"] == len(rolls) and r["failed"] == 0 and r["workers"] == 2, r
     assert all(strip(got[x]) == strip(heavy.make(*x)) for x in rolls)
 
 
@@ -626,3 +626,30 @@ def test_an_empty_roll_file_says_why_and_a_missing_table_is_not_kept(client_heav
     monkeypatch.setattr(heavy, "bar_cams", lambda *a, **k: None)
     out = heavy.features("EQA", prod, roll)
     assert out["bars"] == [] and out["empty"] == "층 값 없음" and not p.exists()
+
+
+def test_a_worker_only_reads_and_starts_with_one_blas_thread(client_heavy, monkeypatch, tmp_path):
+    """검토 S7-165 ⑥ ② ④: a worker refuses a data set it cannot only read (its rolls are made in the main process — the same
+    answer) · nothing in the data set's folder but roll files changes · the worker's numeric threads are 1."""
+    import json
+    from app.rolltrend import pool
+    c, ds, heavy, st = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    rolls = sorted({("EQA", b["product"], b["roll_id"]) for b in bars})[:1] * 2  # (the fixture has one roll — twice, so two workers take part)
+    monkeypatch.setenv("R2R_DATASETS_DIR", str(st.registry.root))
+    folder = st.registry.path(ds)
+    before = {p.relative_to(folder).as_posix(): p.stat().st_mtime_ns for p in folder.rglob("*") if p.is_file() and "rolltrend" not in p.parts}
+    got = {}
+    try:
+        r = pool.make_many("no-such-data-set", rolls, lambda roll, out: got.__setitem__(roll, out), n=2)  # (refused → the main process)
+        assert r["made"] == 2 and r["failed"] == 0 and r["workers"] == 2, (r, rolls)
+        probe = pool._get(2).submit(pool._probe).result()
+        got2 = {}
+        pool.make_many(ds, rolls, lambda roll, out: got2.__setitem__(roll, out), n=2)
+    finally:
+        pool.shutdown()
+    strip = lambda d: json.dumps({k: v for k, v in d.items() if k != "ms"}, sort_keys=True)  # noqa: E731
+    assert all(strip(got[x]) == strip(heavy.make(*x)) == strip(got2[x]) for x in rolls)
+    after = {p.relative_to(folder).as_posix(): p.stat().st_mtime_ns for p in folder.rglob("*") if p.is_file() and "rolltrend" not in p.parts}
+    assert after == before
+    assert probe["OPENBLAS_NUM_THREADS"] == "1"
