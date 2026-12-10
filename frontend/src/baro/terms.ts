@@ -590,6 +590,8 @@ registerTerms({
   'baro.b3.closeBtn': "갈라짐 빼고 보기",
   'baro.b3.closed': "갈라짐 뺌",
   'baro.kind.barfpall': "FP 모두",
+  'baro.gl.none': '이 브라우저가 3D 그리기(WebGL)를 내주지 않음', 'baro.gl.lost': '3D 그리기(WebGL)를 잃고 돌려받지 못함', 'baro.gl.retry': '다시 시도', // (검토 S7-168a §2-1)
+  'baro.gl.why': '그래픽 장치가 여러 번 다시 시작되면 브라우저가 3D 를 막음 — 브라우저 창을 모두 닫고 다시 열면 대개 돌아옴 · chrome://gpu 의 WebGL 줄이 Hardware accelerated 인지 보세요',
   'baro.kind.barfpall.one': "고른 bar 의 카메라 모두를 나란히 — X · MD 와 Y · CD",
   'baro.kind.baroverlap': "상면 겹침",
   'baro.kind.baroverlap.one': "고른 bar 의 모든 층이 겹치는 넓이를 위에서 — 변을 누르면 그 층",

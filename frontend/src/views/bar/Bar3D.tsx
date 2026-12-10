@@ -1,7 +1,8 @@
 import { GizmoHelper, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { axisInk, ink } from '../../lib/theme';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { GlFence, GlSay, glAvailable, watchContext, type GlWhy } from './GlGuard';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
@@ -620,7 +621,23 @@ const OrientationGizmo = memo(function OrientationGizmo() {
   );
 });
 
-export default function Bar3D(props: Props & { mini?: boolean }) {
+/** 검토 S7-168a §2-1: the 3D with its reason when the browser gives no WebGL context (asked first · the canvas' failure fenced ·
+ *  lost and not given back) — [다시 시도] makes a new canvas; `glMore`: the caller's 2D ways. A context given back redraws. */
+export default function Bar3D(props: Props & { mini?: boolean; glMore?: ReactNode; glWords?: (key: string, fallback: string) => string; onGl?: (why: GlWhy | null) => void }) {
+  const [tryN, setTryN] = useState(0);
+  const [why, setWhy] = useState<GlWhy | null>(null);
+  const ok = useMemo(() => glAvailable(), [tryN]); // eslint-disable-line react-hooks/exhaustive-deps -- (asked again on [다시 시도])
+  const shown = !ok ? 'none' : why;
+  const onGl = useRef(props.onGl); onGl.current = props.onGl;
+  useEffect(() => { onGl.current?.(shown); }, [shown]);
+  if (shown) return <GlSay why={shown} retry={() => { setWhy(null); setTryN((n) => n + 1); }} more={props.glMore} w={props.glWords} />;
+  return (
+    <GlFence key={tryN} onError={() => setWhy('none')}>
+      <Bar3DScene {...props} onLost={() => setWhy('lost')} />
+    </GlFence>);
+}
+
+function Bar3DScene(props: Props & { mini?: boolean; onLost: () => void }) {
   const controls = useRef<OrbitControlsImpl | null>(null);
   const { detail, exaggeration, zScale = 1, parity = null } = props;
   const L = detail.layers;
@@ -647,7 +664,8 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   const armWidthUm = useMemo(() => 2 * Math.max(...arms.map((p) => Math.abs(p[0]))), [arms]);
   return (
     <Canvas key={light ? 'lite' : 'hq'} data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'}
-      data-gfx={light ? 'lite' : 'hq'} dpr={light ? 1 : [1, 2]} gl={{ antialias: !light }} frameloop="demand">
+      data-gfx={light ? 'lite' : 'hq'} dpr={light ? 1 : [1, 2]} gl={{ antialias: !light }} frameloop="demand"
+      onCreated={({ gl, invalidate }) => { watchContext(gl.domElement, () => invalidate(), props.onLost, () => {}); }}>
       {persp
         ? <PerspectiveCamera key="cam-p" makeDefault fov={35} position={CAM_START} near={0.1} far={2000} />
         : <OrthographicCamera key="cam-o" makeDefault zoom={20} position={CAM_START} near={-1000} far={1000} />}

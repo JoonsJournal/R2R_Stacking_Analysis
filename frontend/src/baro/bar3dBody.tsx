@@ -46,7 +46,7 @@ export function Bar3DBody(p: BodyProps) {
   return <Bar3DInner {...p} />;
 }
 
-function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: BodyProps) {
+function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open, say }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
     // (S7-14 §2: 층 재생 — rc8's ▶: from the layer in use · pressed again: stopped)
     more: { 'bar3d.stop': () => { useUI.getState().set({ playing: false, playLayer: null }); }, // (rc5 #6: rc8's ■)
@@ -161,7 +161,9 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report }: Bod
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
-          <Bar3D detail={shown ?? detail} fitNonce={fit3} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} turnFor={win} onHoverXY={setHxy} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
+          <Bar3D glWords={(k, f) => { const x = t(k); return x === k ? f : x; }} onGl={(why) => { if (why) say?.(t(why === 'lost' ? 'baro.gl.lost' : 'baro.gl.none')); }}
+            glMore={open && <>{(['barfpall', 'barprof'] as const).map((k) => <button key={k} type="button" className="core-btn t-body" data-testid={`bar3d-nogl-${k}`} onClick={() => open(k)}>{t(`baro.kind.${k}`)} ▸</button>)}</>}
+            detail={shown ?? detail} fitNonce={fit3} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive shown={shownMask} ghost={ghost} vis={vis} onView={setVs} cams={cams} turnFor={win} onHoverXY={setHxy} /* (the middle cameras — FP5 · FP6 — not yet: rc8's middlePoints is BarView's own; this data has four) */ />
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)
