@@ -15,7 +15,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 import pandas as pd
 
@@ -125,7 +125,8 @@ def write(ds: Path, rows: pd.DataFrame, stamp: str) -> None:
 def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str, str], dict],
         eq_pass: Callable[[str, list[str]], dict[str, dict]], step: Callable[[int, int, str], None] | None = None,
         check: Callable[[], None] | None = None, front: list[str] | None = None, bad_share: dict[str, float] | None = None,
-        all_: bool = False, on_write: Callable[[int], None] | None = None) -> pd.DataFrame:
+        all_: bool = False, on_write: Callable[[int], None] | None = None,
+        many: Callable[[list], "Iterator[tuple[tuple, object, float]]"] | None = None) -> pd.DataFrame:
     """The job's body (job.py gives the I/O): measure the rolls to do (labels_of → measure's dict), then each touched
     equipment's pass over its measured rolls (eq_pass(eq, rolls in time order) → {roll: {cam_flip, cam_step}}); written
     every WRITE_ROLLS rolls / WRITE_S s and at the end. check() raises to stop (between rolls) — the rows so far are kept."""
@@ -159,18 +160,31 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
                 r["err"] = ",".join(errs) or None
         touched.clear()
 
+    def one(item: tuple) -> tuple[tuple, object, float]:  # (the main process: one roll — as before)
+        t = time.time()
+        try:
+            return item, labels_of(*item), (time.time() - t) * 1000
+        except Exception as e:  # noqa: BLE001
+            return item, e, (time.time() - t) * 1000
+
+    # (U-201 ⑥ · 검토 S7-166a §1-4: `many` = the rolls' labels by worker processes, in the plan's order — written, said and
+    #  stopped as before: the rows every WRITE_ROLLS · a stop between rolls (the generator closed drops the waiting ones))
+    results = many(plan) if many is not None and len(plan) > 1 else (one(x) for x in plan)
+    it, i = iter(results), -1
     try:
-        for i, (eq, prod, roll) in enumerate(plan):
+        while True:  # (the stop is asked before the next roll is taken — as before: a stop between rolls keeps every row made)
             if check:
                 check()
-            t = time.time()
-            try:  # (review S7-85b §3 (나): one roll that cannot be read is that roll's '읽지 못함' — the pass goes on)
-                lab = labels_of(eq, prod, roll)
-            except Exception as e:  # noqa: BLE001
+            try:
+                (eq, prod, roll), lab, ms = next(it)
+            except StopIteration:
+                break
+            i += 1
+            if isinstance(lab, BaseException):  # (review S7-85b §3 (나): one roll that cannot be read is that roll's '읽지 못함' — the pass goes on)
+                log.warning("현상 지도: 롤 %s 를 읽지 못함(그 롤만 '판단 못 함') — %s", roll, f"{type(lab).__name__}: {lab}"[:200])
                 lab = {k: {"seen": False, "err": True} for k in FAMILIES}
-                log.warning("현상 지도: 롤 %s 를 읽지 못함(그 롤만 '판단 못 함') — %s", roll, f"{type(e).__name__}: {e}"[:200])
             x = info[roll]
-            rows[roll] = flat(eq, prod, roll, x.row_fp, x.t0, int(x.n_bars), lab, (time.time() - t) * 1000)
+            rows[roll] = flat(eq, prod, roll, x.row_fp, x.t0, int(x.n_bars), lab, ms)
             touched.append(eq)
             since += 1
             if step:
@@ -179,6 +193,8 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
                 flush()
                 last, since = time.time(), 0
     finally:
+        if hasattr(results, "close"):
+            results.close()
         if touched or since or not (ds / FILE).exists():
             flush()
     return pd.DataFrame(list(rows.values()))
