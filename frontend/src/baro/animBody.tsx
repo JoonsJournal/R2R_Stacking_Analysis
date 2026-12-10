@@ -18,7 +18,7 @@ import { useWindowHandlers } from '../core/app/handlers';
 import { useFprunLink } from './fprunLink';
 import AnimWindow from '../views/roll/AnimWindow';
 import { ANIM_KEYS } from './animOptions';
-import { OptCarryLine, useOptCarry } from './optCarry';
+import { m1Carry, OptCarryLine, useOptCarry } from './optCarry';
 import { turnDeg, type Turn } from '../lib/turnView';
 import { TURN_KEY, groupTurn, groupTurnOf, letGoIfElsewhere, type TurnDeg } from '../lib/turnRun';
 import { TurnBar, TurnHead } from '../views/roll/TurnBar';
@@ -34,7 +34,7 @@ function animAddress(eq: string, product: string | null, rolls: string[]): strin
   return `/roll-anim?${q.toString()}`;
 }
 
-export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, look, tip, say }: BodyProps) {
+export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, look, tip, say, open }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
@@ -82,7 +82,8 @@ export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, 
       <OptCarryLine oc={carriedStill ? oc : null} testid="anim-carried" />
       <TurnBar turn={turnHere ?? { cams: [], deg: 0 }} set={setTurn} w={(k, sl) => t(k, sl)}
         more={<label className="row" style={{ gap: 4, marginLeft: 8 }}><input type="checkbox" data-testid="anim-turn-ghost" checked={!!opt.turnGhost} onChange={(e) => setOpt('turnGhost', e.target.checked)} />{t('baro.opt.anim.turnGhost')}</label>} />
-      {turnOn && <div data-testid="anim-turn-head"><TurnHead turn={turnHere!} off={() => setTurn(turnHere!.cams, 0)} w={(k, sl) => t(k, sl)} /></div>}
+      {turnOn && <div data-testid="anim-turn-head"><TurnHead turn={turnHere!} off={() => setTurn(turnHere!.cams, 0)} w={(k, sl) => t(k, sl)}
+        whatif={open ? (cam, deg) => { m1Carry(cam, deg, rolls, t('baro.kind.rollanim')); open('whatif'); } : null} /></div>}
       {at && (
         <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinHostContext.Provider value={host}>

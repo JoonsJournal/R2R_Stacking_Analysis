@@ -1019,7 +1019,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       {V.setTurn && <div className="turn-sticky" data-testid="turn-sticky">{/* (the turn's buttons and head stay in view while the rows below are scrolled to — FP3's rows with what turns them) */}
       <TurnBar turn={V.turn ?? { cams: [], deg: 0 }} set={V.setTurn} w={w}
         off={flipAx !== 'off' ? w('baro.turn.mirrorOn', {}, '뒤집어 보기가 켜져 있음 — 끄면 돌려 볼 수 있음') : null} />
-      {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!(turnOn.cams, 0)} w={w}
+      {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!(turnOn.cams, 0)} w={w} whatif={V.turnWhatif ?? null}
         hidden={lim || camOn ? w('baro.turn.hidden', {}, '돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정') : null} />}
       </div>}
       {(othersOn || flipAx !== 'off') && <div className="fprun-guide-head small" data-testid="fprun-guide-head" style={{ padding: '2px 8px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>

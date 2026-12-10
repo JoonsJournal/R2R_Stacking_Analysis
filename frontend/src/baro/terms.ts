@@ -1307,6 +1307,9 @@ registerTerms({
   'baro.calc.stale': '분석 설정(또는 새 판) 때문에 롤 {n} 개를 다시 셈 — 약 {m} · 지도는 지금 옛 값', 'baro.calc.nowGo': '지금', 'baro.calc.later': '나중에', // (U-201 ③-3)
   'baro.calc.remake': ' — 롤 파일을 만드는 중(층을 읽음 · 처음 한 번)', 'baro.calc.failed': '읽지 못한 롤 {n}',
   'baro.wi.label': '가정 — 실제 판정이 아님', 'baro.wi.pick': '모델 · 롤을 고르세요', 'baro.wi.go': '계산', 'baro.wi.none': '가정 없음', 'baro.wi.wait': '셈하는 중 — 상태줄',
+  'baro.wi.m1h': 'M1 카메라 돌아감 →', 'baro.wi.m1': '{cam} {deg}° 돌아감 → 바로잡음', 'baro.wi.m1.span': '회전 카드의 구간 · 롤 {n} 개', 'baro.wi.outside': '구간 밖 {n}', // (rc7 M1)
+  'baro.wi.m1.180': '등급이 바뀐 bar 0 — 마진율은 이동의 크기만 봄 · 달라지는 것은 형상 · 요인(bar {n} 개)', 'baro.wi.m1.what': '{cam} {deg}° 바로잡음',
+  'baro.anim.turn.whatif': '만약 보기에서 등급 ▸', 'baro.turn.whatifOne': '만약 보기는 카메라 하나씩 — 카메라 하나만 고르세요',
   'baro.wi.m2h': 'M2 카메라 흔들림 →', 'baro.wi.m4h': 'M4 Datum 다시(21 ~ 40 층)', 'baro.wi.p1h': 'P1 사행 →', 'baro.wi.p2h': 'P2 요인을', 'baro.wi.target': '목표', 'baro.wi.keep': '남길 몫',
   'baro.wi.m2': '{cam} {ax} 흔들림 → {v} µm', 'baro.wi.m4': 'Datum 다시', 'baro.wi.p1': '사행 → ±{v} µm', 'baro.wi.p2': '요인 {n} 개를 {k} % 로',
   'baro.wi.head': 'C 이하 {c0} → {c1} ({dc} %p) · 오른 bar ▲ {up} · 내린 bar ▼ {down} · 그대로 {same} · 빠짐 {left}', 'baro.wi.nowAs': '지금 \\ 가정',

@@ -34,6 +34,8 @@ export type WinView = {
    *  equipment · and its setter (none: the old frame — not offered). */
   turn?: { cams: string[]; deg: 0 | 90 | 180 | 270 } | null;
   setTurn?: (cams: string[], deg: 0 | 90 | 180 | 270) => void;
+  /** rc7 M1 §2-3: the 만약 보기 window opened with M1 on that camera · angle · the window's rolls (none: not offered). */
+  turnWhatif?: ((cam: string, deg: 0 | 90 | 180 | 270) => void) | null;
 };
 export const WinViewContext = createContext<WinView | null>(null);
 

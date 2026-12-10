@@ -4,6 +4,7 @@
 // know which), its group's view (the zoom). The chart's own control rows stay until step 11 (the frame's tool row);
 // its ways to the old screens (Bar 보기 · 진단 · the animation) are step 6's (the channels) — inside this window's own
 // router meanwhile, they go nowhere. The diagnosis rows come with step 7 (asks).
+import { m1Carry } from './optCarry';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { fpCarryNow, subscribeCarry, takeFpCarry } from './carry';
 import './fprun.css';
@@ -52,7 +53,7 @@ const freshFocus = (v: unknown): { uid: string; nonce: number } | null => {
   return f && typeof f.uid === 'string' && typeof f.nonce === 'number' && Date.now() - f.nonce < FOCUS_MS ? { uid: f.uid, nonce: f.nonce } : null;
 };
 
-export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report, say, bound }: BodyProps) {
+export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report, say, bound, open }: BodyProps) {
   const reportRef = useRef(report); reportRef.current = report; // (step 11: the chart's head line · notes go to the frame)
   // 12-가 (ARCH_05 6.9 ⑥-가 · S2-26): the chart draws with the theme's colour names and the frame's text sizes
   const th = theme();
@@ -145,7 +146,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
     now: () => ({ ...live.current, playing: (viewR.current.get('playing') as AnimState | undefined) ?? 'stopped' }), // (걸음 5: the group's play state as it is now — a live value)
     dataset: r.dataset, hosted: true,
     turn: turnHere, setTurn: (cams, deg) => viewR.current.set(TURN_KEY, groupTurn(r.eq, r.dataset, cams, deg)),
-  }), [o, zoomKey, r.dataset, playing, turnSig]); // eslint-disable-line react-hooks/exhaustive-deps
+    turnWhatif: open ? (cam, deg) => { m1Carry(cam, deg, r.rolls, t('baro.kind.fprun')); open('whatif'); } : null,
+  }), [o, zoomKey, r.dataset, playing, turnSig, r.rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
   const handlers = useRef<Record<string, () => boolean | void>>({});
   const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers }); // (step 6 · 8 · 9 · 12-나: the channels)

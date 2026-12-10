@@ -26,12 +26,17 @@ export function TurnBar({ turn, set, w, more, off }: { turn: { cams: string[]; d
 }
 
 /** The head while on: '돌려 보기 — FP1 · FP3 90° · 보이기만(판정 · 등급 그대로)' + [끄기] (+ what is hidden on the turned rows). */
-export function TurnHead({ turn, off, w, hidden }: { turn: { cams: string[]; deg: TurnDeg }; off: () => void; w: W; hidden?: string | null }) {
+export function TurnHead({ turn, off, w, hidden, whatif }: { turn: { cams: string[]; deg: TurnDeg }; off: () => void; w: W; hidden?: string | null;
+  /** rc7 M1 §2-3: '만약 보기에서 등급 ▸' — M1 on that camera · angle · these rolls (one camera at a time: several → off with the reason) · none: not offered. */
+  whatif?: ((cam: string, deg: TurnDeg) => void) | null }) {
   if (!turn.deg || !turn.cams.length) return null;
   return (
     <div className="row small turn-head" data-testid="turn-head" data-cams={turn.cams.join(',')} data-deg={turn.deg} style={{ gap: 8, alignItems: 'center', padding: '2px 8px', flexWrap: 'wrap' }}>
       <b>{w('baro.turn.head', { cams: turn.cams.join(' · '), deg: turn.deg }, `돌려 보기 — ${turn.cams.join(' · ')} ${turn.deg}° · 보이기만(판정 · 등급 그대로)`)}</b>
       <button type="button" className="core-btn t-body" data-testid="turn-off" onClick={off}>{w('baro.turn.stop', {}, '끄기')}</button>
+      {whatif && <button type="button" className="core-btn t-body" data-testid="turn-whatif" disabled={turn.cams.length !== 1}
+        title={turn.cams.length !== 1 ? w('baro.turn.whatifOne', {}, '만약 보기는 카메라 하나씩 — 카메라 하나만 고르세요') : undefined}
+        onClick={() => whatif(turn.cams[0], turn.deg)}>{w('baro.anim.turn.whatif', {}, '만약 보기에서 등급 ▸')}</button>}
       {hidden && <span className="muted" data-testid="turn-hidden">{hidden}</span>}
     </div>);
 }

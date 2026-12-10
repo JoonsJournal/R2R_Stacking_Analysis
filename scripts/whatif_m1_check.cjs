@@ -1,0 +1,84 @@
+// rc7 만약 보기 M1 걸음 2 (걸음 0 M1 §2-3): the 만약 보기 window's M1 row (camera · 90 · 180 · 270) → [계산] → the head; 180° alone:
+// 'the grade of no bar changed — …' and ② ③ folded; the animation's '돌려 보기' head → [만약 보기에서 등급 ▸] → 만약 보기 with that M1
+// ('넘어옴' line) · the FP chart's head the same (two cameras: off — M1 turns one). Both opened from the explorer's pick (a model) — a window cannot change the explorer's pick (the cause card's
+// [만약 보기 ▸] waits for rc7's '롤로 여는 길'). The big copy: bars with our margin (file bars have none — all left out) · its first
+// equipment's first model · M1 on FP3 as an assumption (90° moves grades: L ≠ W · 180° moves none).
+// Usage: node scripts/whatif_m1_check.cjs <base> [outDir]
+const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
+const { shot } = require('./shot_guard.cjs');
+const BASE = process.argv[2], OUT = process.argv[3];
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  let p;
+  const model = async (eq) => { // (a fresh page · that equipment's model picked in the explorer)
+    p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: 'dark' })).newPage();
+    p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+    await W.closeAll(p);
+    if (eq) { await p.getByPlaceholder('이름으로 거르기').fill(eq); await p.waitForTimeout(800); }
+    await p.locator('[role=treeitem][aria-level="2"]').first().locator('.core-fold').click(); await p.waitForTimeout(400);
+    await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(500);
+  };
+  const whatif = async (cam, turn) => { // (the window from the ribbon · M1 set · [계산] → the head)
+    await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="open.whatif"]').first().click();
+    const body = p.getByTestId('whatif-body').last(); await body.waitFor({ timeout: 60000 });
+    await body.getByTestId('wi-m1').check(); await body.getByTestId('wi-m1-cam').selectOption(String(cam)); await body.getByTestId('wi-m1-turn').selectOption(String(turn));
+    await body.getByTestId('whatif-go').click();
+    await body.getByTestId('whatif-head').waitFor({ timeout: 300000 }); await p.waitForTimeout(1000);
+    return body;
+  };
+  try {
+    // ① 90°
+    await model(process.env.EQ || '');
+    let body = await whatif(2, 90);
+    const hd = body.getByTestId('whatif-head'), head = (await hd.innerText()).replace(/\s+/g, ' ');
+    const n = { up: Number(await hd.getAttribute('data-up')), down: Number(await hd.getAttribute('data-down')), same: Number(await hd.getAttribute('data-same')) };
+    const chip = (await body.locator('.muted').filter({ hasText: '돌아감' }).first().innerText().catch(() => '')).trim();
+    check(`① 90°: "${chip}" · "${head.slice(0, 80)}" · ② ${await body.getByTestId('whatif-flow').count()} · up ${n.up} · down ${n.down} · same ${n.same}`,
+      /FP3 90° 돌아감 → 바로잡음/.test(chip) && (await body.getByTestId('whatif-flow').count()) === 1 && n.up + n.down > 0 && (await body.getByTestId('whatif-m1-180').count()) === 0, { chip, head, n });
+    if (OUT) await shot(body, { path: `${OUT}/M1_whatif_90_d1920.png` });
+    await p.context().close();
+    // ② 180° — no grade moves · said · ② ③ folded
+    await model(process.env.EQ || '');
+    body = await whatif(2, 180);
+    const h180 = (await body.getByTestId('whatif-m1-180').innerText().catch(() => '')).trim();
+    check(`② 180°: "${h180.slice(0, 70)}" · ② ${await body.getByTestId('whatif-flow').count()} · ③ ${await body.getByTestId('whatif-table').count()}`,
+      /등급이 바뀐 bar 0/.test(h180) && !/bar 0 개/.test(h180) && (await body.getByTestId('whatif-flow').count()) === 0 && (await body.getByTestId('whatif-table').count()) === 0, { h180 });
+    if (OUT) await shot(body, { path: `${OUT}/M1_whatif_180_d1920.png` });
+    await p.context().close();
+    // ③ from the animation's '돌려 보기' head
+    await model(process.env.EQ || '');
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rollanim"]').first().click();
+    const anim = p.getByTestId('anim-body').last(); await anim.waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
+    // (U-202: the turn's buttons in the body — the group's one value; the head's [만약 보기에서 등급 ▸])
+    await anim.getByTestId('turn-cam-FP3').first().click(); await anim.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(1000);
+    await p.getByTestId('anim-turn-head').first().waitFor({ timeout: 30000 });
+    await anim.getByTestId('turn-whatif').first().click();
+    body = p.getByTestId('whatif-body').last(); await body.waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
+    const s = { m1: await body.getByTestId('wi-m1').isChecked().catch(() => false), cam: await body.getByTestId('wi-m1-cam').inputValue().catch(() => ''), turn: await body.getByTestId('wi-m1-turn').inputValue().catch(() => ''),
+      span: (await body.getByTestId('wi-m1-span').innerText().catch(() => '')).trim(), carried: (await body.getByTestId('whatif-carried').innerText().catch(() => '')).replace(/\s+/g, ' ') };
+    check(`③ from 돌려 보기: FP${Number(s.cam) + 1} ${s.turn}° · "${s.span}" · "${s.carried.slice(0, 50)}"`, s.m1 && s.cam === '2' && s.turn === '90' && /롤 \d+ 개/.test(s.span) && /넘어옴 — 애니메이션/.test(s.carried), s);
+    await p.context().close();
+    // ④ from the FP chart's '돌려 보기' head — the same; two cameras → the button off with the reason (M1 turns one camera)
+    await model(process.env.EQ || '');
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.fprun"]').first().click();
+    const fp = p.getByTestId('fprun-body').last(); await fp.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(1500);
+    await fp.getByTestId('turn-cam-FP3').first().click(); await fp.getByTestId('turn-deg-270').first().click(); await p.waitForTimeout(1000);
+    await fp.getByTestId('turn-cam-FP1').first().click(); await p.waitForTimeout(600);
+    const two = { off: await fp.getByTestId('turn-whatif').first().isDisabled(), why: await fp.getByTestId('turn-whatif').first().getAttribute('title') };
+    await fp.getByTestId('turn-cam-FP1').first().click(); await p.waitForTimeout(600);
+    await fp.getByTestId('turn-whatif').first().click();
+    body = p.getByTestId('whatif-body').last(); await body.waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
+    const f = { m1: await body.getByTestId('wi-m1').isChecked().catch(() => false), cam: await body.getByTestId('wi-m1-cam').inputValue().catch(() => ''), turn: await body.getByTestId('wi-m1-turn').inputValue().catch(() => ''),
+      carried: (await body.getByTestId('whatif-carried').innerText().catch(() => '')).replace(/\s+/g, ' ') };
+    check(`④ from the FP chart: FP${Number(f.cam) + 1} ${f.turn}° · "${f.carried.slice(0, 50)}" · two cameras → off "${two.why}"`,
+      f.m1 && f.cam === '2' && f.turn === '270' && /넘어옴 — FP 연속 차트/.test(f.carried) && two.off && /카메라 하나/.test(two.why ?? ''), { f, two });
+  } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  check('no page error', errors.length === 0, errors);
+  await b.close();
+  process.exit(res.length === 5 && res.every((r) => r.ok) ? 0 : 1);
+})();
