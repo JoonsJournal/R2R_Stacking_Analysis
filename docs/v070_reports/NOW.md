@@ -1,3 +1,9 @@
+**12/11 05:41 — 게이트 tidy1211b 초록 → rc7 = `b3082ff6`([정리] · 열쇠 이름 · 카메라 없는 bar 409) · core 0 · barshape 0**
+- tidy1211b 줄(로그 그대로): `Tests  871 passed | 7 skipped (878)` · `1279 passed, 9 skipped, 2 xfailed, 2 warnings in 937.89s (0:15:37)` · `8 skipped` · `884 passed (34.4m)` — flaky 0 · 앞당기기 앞 검토 다시 봄(새것 없음) → `feat/v0.7-rc7` 80fef6ae → **b3082ff6**.
+- 그 사이 고침: whatif · scenario_walk 를 고친 빌드로 혼자 → whatif **7 / 7** · scenario_walk 의 409 0 · 남은 '4xx 뜻밖 3' = 큰 사본의 EQ004 · CM31 · Bar17(bar 는 있고 카메라 줄 없음)의 FP 계열 404 → **409(그 bar 의 상태 — 너무 짧은 bar 와 같은 꼴) · 404 는 없는 bar 만** `159f7e54` · 시험 하나.
+- 첫 게이트 tidy1211 짐(로그: `2 failed` · `882 passed (34.4m)` · `STOP 04:47 (e2e)`): `ops.spec.ts:18`(seoul · utc) — 같은 쪽에 [정리] 가 둘(캐시 · 계산 파일) → 제 단추를 **'계산 파일 정리'** `b3082ff6`(사람에게도 둘이 갈림 · 검토자께 알림: S7-164 의 '[정리]' 이름을 바꿈).
+- 다음: scenario_walk 혼자 한 번 더(rc7 빌드) · 소크 30 분 앞(`33b9dd54`) / 뒤(`b3082ff6`) · 사진 · 잰 표.
+
 **12/11 03:24 — 밤 시험 night_1210c 끝(02:19) · 진 11 → 까닭 나눔 · 고침 `64db79b7` `2aa29e1b`(`wip/rc7-tidy`) · 다시 돌림**
 - 밤 줄(로그 그대로): `checks 02:19 · exit0 185 · not0 11 · skipped 17 · free 3190M · swap 5653.75M` · 장면 사본 가지 `sync_sweep S41 exit=0 ok=5 fail=0`(S41 ~ S45 모두 ok).
 - **진 11 의 까닭**:
