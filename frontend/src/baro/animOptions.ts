@@ -31,9 +31,9 @@ export const ANIM_OPTIONS: OptionDef[] = [
   flag('modes', true),
   flag('diag', true, { detail: true, menu: true }),
   flag('factorAuto', true, { detail: true, menu: true }),
-  // U-200 (검토 S7-158a): '돌려 보기' — a camera's moves turned back by the FP chart's rule (lib/turnView) · shown only
-  { key: 'turn', term: T('turn'), scope: 'window', type: 'pick', values: v('turn', ['off', 'r90', 'r180', 'r270']), initial: 'off', calc: false, onTarget: 'keep', place: { tools: 30, detail: true, menu: true } },
-  { key: 'turnCam', term: T('turnCam'), scope: 'window', type: 'pick', values: v('turnCam', ['FP1', 'FP2', 'FP3', 'FP4']), initial: 'FP3', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  // U-202 (검토 S7-163f §1-3): '돌려 보기' is the group's value (roll.turn — the FP chart's too · its buttons in the body); the
+  // place before the turn (the shadow) is this window's option — off at first (seen by going off ↔ an angle)
+  { key: 'turnGhost', term: T('turnGhost'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   num('factor', 1, 5000, 1, 200),
   // the group's — the FP run chart's very one
   ...FPRUN_OPTIONS.filter((o) => o.key === 'parity'),
@@ -43,4 +43,4 @@ export const ANIM_OPTIONS: OptionDef[] = [
 export const ANIM_KEYS: Record<string, string> = { 'anim.kind': 'value', 'anim.unit': 'unit', 'anim.ng': 'ng', 'anim.speed': 'speedLayer',
   'anim.speedBar': 'speedBar', 'anim.loop': 'loop', 'anim.nStart': 'nStart', 'anim.nSame': 'nSame', 'anim.trailSec': 'trailSec',
   'anim.join': 'join', 'anim.arrows': 'arrows', 'anim.smooth': 'smooth', 'anim.square': 'square', 'anim.modes': 'modes',
-  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turn': 'turn', 'anim.turnCam': 'turnCam' };
+  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turnGhost': 'turnGhost' };

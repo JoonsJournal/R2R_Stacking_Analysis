@@ -1,7 +1,7 @@
-// U-200 (검토 S7-158a §3-2): the animation's '돌려 보기' — from the cause analysis' turn card [▶ 애니메이션 ▸] the animation opens
-// on those rolls with that camera · turn (the window's options · '넘어옴' line), its head '돌려 보기 — {cam} {θ}° · 보이기만…',
-// the turned camera drawn turned with its place before as a faint shadow (the other three as they are); [돌려 보기 끄기] → the
-// picture as without the turn (the turned camera back on its shadow's place). The scene copy (scripts/gen_scene_files.py): SCX16 =
+// U-200 · U-202 (검토 S7-163f §1-3 · §2-3): the animation's '돌려 보기' — from the cause analysis' turn card [▶ 애니메이션 ▸] the
+// animation opens on those rolls with the group's value on that camera · turn ('넘어옴' line), its head '돌려 보기 — {cam} {θ}° ·
+// 보이기만…', no shadow at first; '돌리기 전 자리 보임' on → one shadow; the FP chart in the same group (the card's [FP ▸]) and the
+// animation share the value both ways; [끄기] → the picture as without the turn (the turned camera back on its shadow's place). The scene copy (scripts/gen_scene_files.py): SCX16 =
 // FP3 turned 180° · SCX21 = 90°. Usage: [EQ=SCX16 CAM=FP3 DEG=180] node scripts/anim_turn_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
@@ -33,18 +33,35 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const cams = await cv.evaluate((c) => c.closest('[data-testid=anim-body]')?.querySelector('[data-cam-names]')?.getAttribute('data-cam-names') ?? '');
     const read = async () => cv.evaluate((c) => ({ pts: JSON.parse(c.dataset.pts || '[]'), ghost: JSON.parse(c.dataset.ghost || '[]'), turn: c.dataset.turn || '' }));
     const on = await read();
+    check(`③a no shadow at first (U-202 — an option, off)`, on.ghost.every((q) => q[0] <= -1e5), on);
+    await p.getByTestId('anim-turn-ghost').first().check(); await p.waitForTimeout(2000);
+    Object.assign(on, await read());
     const gi = on.ghost.findIndex((q) => q[0] > -1e5), far = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1]);
-    check(`③ one shadow (camera ${gi}) · the turned point away from it (${gi >= 0 ? Math.round(far(on.pts[gi], on.ghost[gi])) : '—'} px) · canvas "${on.turn}" ${cams}`,
+    check(`③ '돌리기 전 자리 보임' on: one shadow (camera ${gi}) · the turned point away from it (${gi >= 0 ? Math.round(far(on.pts[gi], on.ghost[gi])) : '—'} px) · canvas "${on.turn}" ${cams}`,
       on.ghost.filter((q) => q[0] > -1e5).length === 1 && gi >= 0 && far(on.pts[gi], on.ghost[gi]) > 1 && on.turn === `${CAM}:r${DEG}`, on);
     if (OUT) { await p.locator('[data-testid=say-line]').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {}); await shot(body, { path: `${OUT}/U200_turn_${DEG}_d1920.png` }); }
-    await p.getByTestId('anim-turn-off').first().click(); await p.waitForTimeout(2500);
+    // ⑤ the group's one value (U-202 §2-3 나): the FP chart from the card · its 90° → the animation 90° · the animation's FP1 → the chart's FP1 rows
+    await W.winOf(p, 'causean'); await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1000);
+    await p.getByTestId('cause-card-turn-fp').first().click();
+    await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 });
+    await W.arrange(p, 'tile'); await p.waitForTimeout(2500); // (the animation and the chart side by side — both drawn)
+    const fp = p.getByTestId('fprun-body').last(); await fp.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 });
+    await fp.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(2000);
+    const a90 = await body.getAttribute('data-turn'), c90 = (await read()).turn;
+    check(`⑤ the FP chart's 90° → the animation "${a90}" · canvas "${c90}"`, a90 === `${CAM}:r90` && c90 === `${CAM}:r90`, { a90, c90 });
+    await body.getByTestId('turn-cam-FP1').first().click(); await p.waitForTimeout(2000);
+    const fpT = await fp.locator('[data-testid=fprun-chart]').evaluateAll((es) => es.filter((e) => Number(e.getAttribute('data-turned') || 0) > 0).map((e) => e.getAttribute('data-key')));
+    check(`⑥ the animation's FP1 → the FP chart's turned rows ${[...new Set(fpT)].join(',')}`, [...new Set(fpT)].sort().join(',') === ['FP1x', 'FP1y', `${CAM}x`, `${CAM}y`].sort().join(','), { fpT });
+    await body.getByTestId('turn-cam-FP1').first().click(); await body.getByTestId(`turn-deg-${DEG}`).first().click(); await p.waitForTimeout(2000);
+    Object.assign(on, await read()); // (tiled: the canvas has another size — the turned picture read again here)
+    await body.getByTestId('turn-off').first().click(); await p.waitForTimeout(2500);
     const off = await read(), turnOff = await body.getAttribute('data-turn');
-    check(`④ [돌려 보기 끄기]: no head · no shadow · the camera back on its shadow (${Math.round(far(off.pts[gi], on.ghost[gi]))} px) · the others unmoved`,
+    check(`④ [끄기]: no head · no shadow · the camera back on its shadow (${Math.round(far(off.pts[gi], on.ghost[gi]))} px) · the others unmoved`,
       turnOff === '' && (await p.getByTestId('anim-turn-head').count()) === 0 && off.ghost.every((q) => q[0] <= -1e5) && far(off.pts[gi], on.ghost[gi]) <= 1
       && off.pts.every((q, i) => i === gi || far(q, on.pts[i]) <= 1), { off, on });
     if (OUT) { await shot(body, { path: `${OUT}/U200_turn_off_d1920.png` }); }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   check('no page error', errors.length === 0, errors);
   await b.close();
-  process.exit(res.length === 5 && res.every((r) => r.ok) ? 0 : 1);
+  process.exit(res.length === 8 && res.every((r) => r.ok) ? 0 : 1);
 })();

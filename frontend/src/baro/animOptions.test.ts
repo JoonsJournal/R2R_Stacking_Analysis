@@ -15,14 +15,14 @@ async function source(): Promise<string> {
 describe('애니메이션 options (차례 7 · 애니메이션 걸음 1)', () => {
   it('by whose', () => {
     const by = Object.fromEntries(ANIM_OPTIONS.map((o) => [o.key, o.scope]));
-    expect(Object.entries(by).filter(([, s]) => s === 'window').map(([k]) => k)).toEqual(['value', 'unit', 'ng', 'turn', 'turnCam']); // (U-200: '돌려 보기' — the window's)
+    expect(Object.entries(by).filter(([, s]) => s === 'window').map(([k]) => k)).toEqual(['value', 'unit', 'ng', 'turnGhost']); // (U-202: '돌려 보기' is the group's — the shadow the window's)
     expect(by.parity).toBe('group');
     expect(ANIM_OPTIONS.find((o) => o.key === 'parity')).toBe(FPRUN_OPTIONS.find((o) => o.key === 'parity'));
     expect(Object.values(by).filter((s) => s === 'kind')).toHaveLength(14);
   });
   it("every rc8 session key (useWinOpt('roll', 'anim.*') — useSessionState in the old frame) has its option — and only those", async () => {
     const keys = [...(await source()).matchAll(/useWinOpt(?:<[^>]+>)?\('roll', '(anim\.[A-Za-z]+)'/g)].map((m) => m[1]);
-    expect(keys.length).toBe(19); // (17 of rc8 + U-200's anim.turn · anim.turnCam)
+    expect(keys.length).toBe(18); // (17 of rc8 + U-202's anim.turnGhost)
     expect([...keys].sort()).toEqual(Object.keys(ANIM_KEYS).sort());
     const opts = new Set(ANIM_OPTIONS.map((o) => o.key));
     for (const k of keys) expect(opts.has(ANIM_KEYS[k]), k).toBe(true);

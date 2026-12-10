@@ -20,6 +20,8 @@ import AnimWindow from '../views/roll/AnimWindow';
 import { ANIM_KEYS } from './animOptions';
 import { OptCarryLine, useOptCarry } from './optCarry';
 import { turnDeg, type Turn } from '../lib/turnView';
+import { TURN_KEY, type GroupTurn, type TurnDeg } from '../lib/turnRun';
+import { TurnBar, TurnHead } from '../views/roll/TurnBar';
 import { useModelRolls } from './modelRolls';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
@@ -48,26 +50,37 @@ export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, 
   }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const parity = ((view.get('parity') as string | undefined) ?? 'all') as 'all' | 'odd' | 'even';
   const viewR = useRef(view); viewR.current = view;
+  // U-202 (검토 S7-163f §1-3): the group's '돌려 보기' (the FP chart's too) — on this equipment
+  const turnRaw = view.get(TURN_KEY) as GroupTurn | null | undefined;
+  const turnHere = turnRaw && turnRaw.eq === eq ? { cams: turnRaw.cams, deg: turnRaw.deg } : null;
+  const turnSig = turnHere ? `${turnHere.cams.join(',')}@${turnHere.deg}` : '';
+  const setTurn = (cams: string[], deg: TurnDeg) => viewR.current.set(TURN_KEY, { eq, cams, deg } satisfies GroupTurn);
   const winView = useMemo<WinView>(() => ({
     parity, paritySplit: false, axisMode: 'layers', fpMark: 'dot', fpJoinAll: false, zoom: null, playing: 'stopped',
     setParity: (p) => viewR.current.set('parity', p), setParitySplit: () => {}, setZoom: () => {}, setFpMark: () => {}, setFpJoinAll: () => {},
     now: () => ({ zoom: null, playing: 'stopped' }),
-    dataset: model?.root ?? null, hosted: true,
-  }), [parity, model?.root]);
+    dataset: model?.root ?? null, hosted: true, turn: turnHere, setTurn,
+  }), [parity, model?.root, turnSig, eq]); // eslint-disable-line react-hooks/exhaustive-deps
   const host = useMemo<WinHost>(() => ({ w: (key, sl) => t(key, sl), dataset: model?.root ?? null }), [model?.root]); // (걸음 6: the words from terms)
-  const oc = useOptCarry('rollanim', opt, setOpt); // (U-200: from the turn card — '돌려 보기' on that camera · turn · [대상대로] puts it back · before the early return: hooks keep their order)
+  // (U-200 · U-202: from the turn card — 'turn' · 'turnCam' carried go to the group's value · the rest are options · [대상대로] puts it back)
+  const carried = useRef<{ cam: string | null; deg: TurnDeg }>({ cam: null, deg: 0 });
+  const oc = useOptCarry('rollanim', opt, (k, v) => {
+    if (k !== 'turn' && k !== 'turnCam') { setOpt(k, v); return; }
+    if (k === 'turn') carried.current.deg = (turnDeg((v ?? 'off') as Turn) as TurnDeg);
+    else carried.current.cam = typeof v === 'string' ? v : null;
+    const c = carried.current;
+    setTurn(c.cam ? [c.cam] : turnHere?.cams ?? [], c.deg);
+  }); // (before the early return: hooks keep their order)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   const at = model && rolls.length ? animAddress(eq, product, rolls) : null;
-  const turnOn = !!opt.turn && opt.turn !== 'off';
+  const turnOn = !!turnHere?.deg && !!turnHere.cams.length;
   return (
     <div className="baro-anim-body baro-old" data-testid="anim-body" data-model={model?.id} data-rolls={rolls.join(',')} data-value={String(opt.value ?? 'actual')}
-      data-parity={parity} data-turn={turnOn ? `${String(opt.turnCam ?? 'FP3')}:${String(opt.turn)}` : ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      data-parity={parity} data-turn={turnOn ? `${turnHere!.cams.join(',')}:r${turnHere!.deg}` : ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       <OptCarryLine oc={oc} testid="anim-carried" />
-      {turnOn && ( // (U-200: what is shown is turned — said above the picture, with the way back)
-        <div className="row small" data-testid="anim-turn-head" style={{ gap: 8, alignItems: 'center', marginBottom: 4 }}>
-          <b>{t('baro.anim.turn.head', { cam: String(opt.turnCam ?? 'FP3'), deg: turnDeg(opt.turn as Turn) })}</b>
-          <button type="button" className="core-btn t-body" data-testid="anim-turn-off" onClick={() => setOpt('turn', 'off')}>{t('baro.anim.turn.off')}</button>
-        </div>)}
+      <TurnBar turn={turnHere ?? { cams: [], deg: 0 }} set={setTurn} w={(k, sl) => t(k, sl)}
+        more={<label className="row" style={{ gap: 4, marginLeft: 8 }}><input type="checkbox" data-testid="anim-turn-ghost" checked={!!opt.turnGhost} onChange={(e) => setOpt('turnGhost', e.target.checked)} />{t('baro.opt.anim.turnGhost')}</label>} />
+      {turnOn && <div data-testid="anim-turn-head"><TurnHead turn={turnHere!} off={() => setTurn(turnHere!.cams, 0)} w={(k, sl) => t(k, sl)} /></div>}
       {at && (
         <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinHostContext.Provider value={host}>

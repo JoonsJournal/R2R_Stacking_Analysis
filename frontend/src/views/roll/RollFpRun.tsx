@@ -374,7 +374,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (!d || !oneCam || (!othersOn && flipAx === 'off')) return out;
     for (const c of charts) if (c.axis !== 'm' && c.cam === oneCam) out[keyOf(c)] = fpGuides(c, d.series.filter((o) => o.axis === c.axis && o.cam !== c.cam && /^FP\d+$/.test(o.cam)), d.layer_of.bar, d.layer_of.odd, flipAx, d.series.find((o) => o.cam === c.cam && o.axis === (c.axis === 'x' ? 'y' : 'x')) ?? null); // (U-196: the turn needs the camera's other axis)
     return out;
-  }, [d, charts, oneCam, othersOn, flipAx]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d, charts, oneCam, othersOn, flipAx]);
   const guideOf = (c: FpRunSeries) => (guides[keyOf(c)] ? { g: guides[keyOf(c)], med: othersOn, flip: flipAx !== 'off' && turnedSource(flipAx, c.axis) != null } : null);
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
   const two = twoCol && wide;
