@@ -25,6 +25,7 @@ import type { Tool } from '../lib/interaction';
 import type { CommandDef } from '../core/commands/types';
 import { kindTab } from '../core/windows/optionCommands';
 import { useWindowHandlers } from '../core/app/handlers';
+import { useCanvasEpoch } from '../lib/canvasKeep';
 
 export const OVER_GROUPS = 4, OVER_ROLLS = 10, OVER_BARS = 600;
 export const ROLLOVERLAY_OPTIONS: OptionDef[] = [
@@ -141,6 +142,7 @@ function Row({ r, nL, W, sel, col, pct, all, onPick, onTip, nav }: { r: OverRow;
   const stats = useMemo(() => r.groups.map((g, gi) => Array.from({ length: nOf[gi] }, (_, k) => { const xs = g.bars.map((b) => b.v[k]).filter((x): x is number => x != null && Number.isFinite(x));
     return { m: median(xs), q1: quant(xs, 0.25), q3: quant(xs, 0.75) }; })), [r]); // eslint-disable-line react-hooks/exhaustive-deps
   const xg = (gi: number) => (k: number) => ((pos(gi, k) - xa) / Math.max(1e-9, xb - xa)) * CW, y = (v: number) => H - ((v - lo) / (hi - lo || 1)) * H;
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const c = cv.current; if (!c) return;
     const dpr = window.devicePixelRatio || 1;
@@ -163,7 +165,7 @@ function Row({ r, nL, W, sel, col, pct, all, onPick, onTip, nav }: { r: OverRow;
         for (let k = 0; k < n; k++) { let up = false, dn = false; for (const b of gr.bars) { const v = b.v[k]; if (v == null) continue; if (v > hi) up = true; else if (v < lo) dn = true; if (up && dn) break; }
           if (up) g.fillRect(x(k) - 0.5, 0, 1, 3); if (dn) g.fillRect(x(k) - 0.5, H - 3, 1, 3); } }); }
     g.globalAlpha = 1;
-  }, [r, nL, CW, lo, hi, sel, stats, pct, all, xa, xb]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cvEpoch, r, nL, CW, lo, hi, sel, stats, pct, all, xa, xb]); // eslint-disable-line react-hooks/exhaustive-deps
   const atXY = (cx: number, cy: number) => { const rc = cv.current?.getBoundingClientRect(); const px = cx - (rc?.left ?? 0), py = cy - (rc?.top ?? 0), f = xa + (px / CW) * (xb - xa);
     let best: { b: OverBar; g: OverRow['groups'][number]; gi: number; k: number; d: number } | null = null;
     r.groups.forEach((gr, gi) => { const n = pct ? nOf[gi] : nL, k = Math.max(0, Math.min(n - 1, Math.floor(f * n)));

@@ -29,6 +29,7 @@ import { Lko } from '../../lib/labels';
 import { LAYER, PLAYHEAD } from '../../lib/palette';
 import { useUI } from '../../store';
 import { useRememberWindow } from '../../lib/windowLayout';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 type State = 'stopped' | 'playing' | 'paused';
 /** 5단계 차례 7 · 애니메이션 걸음 7: the group's span (a 2판 window — the FP run chart's span is the group's choice) → the
@@ -128,6 +129,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     const x = dt < T ? c.v0 * dt + ((c.v1 - c.v0) * dt * dt) / (2 * T) : c.v0 * T + ((c.v1 - c.v0) * T) / 2 + c.v1 * (dt - T);
     return c.pos0 + x;
   };
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   const frame = useCallback((t: number) => {
     const c = clk.current, canvas = cv.current;
     if (!d || !seq || !ref || !canvas || !seq.n) return;
@@ -187,7 +189,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         if (same) LS.keep();
         LS.choose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = LS.get().n;
       } }
-  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, paintOn, paintC, turn, turnCam]);  
+  }, [cvEpoch, d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, paintOn, paintC, turn, turnCam]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now

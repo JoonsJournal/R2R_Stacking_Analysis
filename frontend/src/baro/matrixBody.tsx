@@ -35,6 +35,7 @@ import './oldParts.css';
 import { REP } from './rep';
 import { rollMark } from './explorer';
 import { setCarry, TAB_OF } from './carry';
+import { useCanvasEpoch } from '../lib/canvasKeep';
 
 /** rc8's matrix literals → the theme's chart names (걸음 12). */
 const MX_INK: Record<string, string> = {
@@ -446,6 +447,7 @@ function FoldedStrip({ shares, wide = false, testid = 'mx-band-folded', onTip, o
   const PLUS = 36; // (room for "+n")
   const n = fit ? Math.max(0, Math.min(shares.length, Math.floor((room - (shares.length * (W + G) > room ? PLUS : 0)) / (W + G)))) : shares.length;
   const shown = fit ? shares.slice(0, n) : shares;
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const el = c.current;
     if (!el) return;
@@ -463,7 +465,7 @@ function FoldedStrip({ shares, wide = false, testid = 'mx-band-folded', onTip, o
         if (wide) { const w = (s[k] ?? 0) * W; ctx.fillRect(xx, 0, w, H); xx += w; } else { const h = (s[k] ?? 0) * H; ctx.fillRect(x, y, W, h); y += h; }
       });
     });
-  }, [shown.map((s) => (s ? s.join(',') : '-')).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cvEpoch, shown.map((s) => (s ? s.join(',') : '-')).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={box} className={wide ? 'mx-band-share' : 'mx-band-folded'} data-testid={testid} data-shown={shown.length} data-all={shares.length} aria-label={t(wide ? 'baro.mx.band.layerGrades' : 'baro.mx.band.folded')}>
       <canvas ref={c} onMouseMove={onTip ? (e) => { const r = e.currentTarget.getBoundingClientRect(); onTip(Math.floor((e.clientX - r.left) / (W + G)), e.clientX, e.clientY); } : undefined} onMouseLeave={onLeave} />

@@ -13,6 +13,7 @@ import { floor, labelOn, look, seq } from './ramp';
 import { BAND_W, cellAt, cellPx, counts, HEAD_H, inRegion, MAX_Z, NAME_W, region, regionLines, scaleTop, step, type At, type Region } from './geom';
 import { cellKey, type Cell, type GridData, type Line } from './types';
 import { drawGlyph, type GlyphSet } from '../../lib/glyphs';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 export type GridHit = { kind: 'cell'; row: string; col: string } | { kind: 'row'; row: string } | { kind: 'col'; col: string };
 export type GridMenu = { place: 'cell' | 'row' | 'col' | 'region' | 'empty'; rows: string[]; cols: string[] };
@@ -85,6 +86,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
 
   const body = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null), top = useRef<HTMLCanvasElement>(null), left = useRef<HTMLCanvasElement>(null);
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const dpr = window.devicePixelRatio || 1;
     const prep = (c: HTMLCanvasElement | null, w: number, h: number) => {
@@ -176,7 +178,7 @@ export function EqGrid({ data, view, picked, onPick, onDouble, onEnter, onMenu, 
       });
     }
     setReady((x) => x + 1);
-  }, [data, rows, cols, sc, kx, ky, W, WC, H, HC, pc, pr, pk, reg, cursor, band, colBand, verdict, rings, bw, vw]);
+  }, [cvEpoch, data, rows, cols, sc, kx, ky, W, WC, H, HC, pc, pr, pk, reg, cursor, band, colBand, verdict, rings, bw, vw]);
 
   const zoomTo = (nz: number, ax = (size.w - NAME_W) / 2, ay = (size.h - HEAD_H) / 2) => { // (the point under (ax, ay) stays)
     const el = body.current, z2 = Math.max(1, Math.min(MAX_Z, nz)), k2 = cellPx(size.w, size.h, rows.length, cols.length, z2);

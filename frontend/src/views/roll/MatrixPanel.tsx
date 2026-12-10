@@ -15,6 +15,7 @@ import { GRADE_COLORS, GRADES } from '../../lib/grade';
 import { currentCut, pLe } from '../../lib/qualityCut';
 import { CAUSE_COLORS } from '../../lib/palette';
 import { useWinWords, useWinWordsNode } from '../../lib/winStore';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 const ROW_PX = 24; // 22 px cell + 2 px gap (wireframe)
 const MAX_H = 480;
@@ -568,7 +569,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => { frame.current = 0; drawRef.current(); });
   }, []);
-  useEffect(() => { redraw(); }, [draw, redraw, paint]); // (걸음 12: the theme's colours changed — drawn again)
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
+  useEffect(() => { redraw(); }, [cvEpoch, draw, redraw, paint]); // (걸음 12: the theme's colours changed — drawn again)
 
   // minimap image of the whole matrix (rebuilt when data or colours change)
   useEffect(() => {

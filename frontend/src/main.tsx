@@ -8,6 +8,9 @@ import './styles/dark.css';
 import App from './App';
 import { shellMode } from './lib/shellMode';
 import { mountDoor } from './baro/legacy/door';
+import { installCanvasKeep } from './lib/canvasKeep';
+
+installCanvasKeep(); // (검토 S7-163d B: every canvas drawn again after the GPU lost it — before anything draws)
 
 shellMode(); // <html data-shell> before the first paint (the frame's colours and fonts)
 

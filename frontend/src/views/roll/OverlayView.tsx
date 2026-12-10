@@ -13,6 +13,7 @@ import { barHref, fmt } from '../../lib/format';
 import { Lko } from '../../lib/labels';
 import { useAppNav } from '../../lib/nav';
 import { LAYER, WARNING_RED } from '../../lib/palette';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 type Row = { key: string; name: string; v: (number | null)[][] }; // v[bar][layer index]
 const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
@@ -61,6 +62,7 @@ function OverlayRow({ r, d, nL, W, outliers, selUid, hover, setHover, onBar }: {
     return [a - pad, b + pad];
   }, [r]);
   const x = (k: number) => ((k + 0.5) / nL) * CW, y = (v: number) => H - ((v - lo) / (hi - lo || 1)) * H;
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const c = cv.current; if (!c) return;
     const dpr = window.devicePixelRatio || 1;
@@ -79,7 +81,7 @@ function OverlayRow({ r, d, nL, W, outliers, selUid, hover, setHover, onBar }: {
     const sel = selUid ? d.bars.findIndex((b) => b.uid === selUid) : -1;
     if (sel >= 0) line(r.v[sel], '#1F5FBF', 2, 1);
     if (hover != null && hover !== sel) line(r.v[hover], '#1C1F24', 2, 1);
-  }, [r, d, nL, CW, H, lo, hi, med, outliers, selUid, hover]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cvEpoch, r, d, nL, CW, H, lo, hi, med, outliers, selUid, hover]); // eslint-disable-line react-hooks/exhaustive-deps
   const nearest = (e: React.MouseEvent) => {  // the bar whose line passes closest to the mouse (at that layer, within 8 px)
     const b = cv.current!.getBoundingClientRect(), k = Math.max(0, Math.min(nL - 1, Math.floor(((e.clientX - b.left) / CW) * nL))), py = e.clientY - b.top;
     let best = -1, bd = 8;

@@ -10,6 +10,7 @@ import type { CompareResult } from '../../api';
 import { fmt } from '../../lib/format';
 import { countUse, keyName, wheelZooms } from '../../lib/interaction';
 import { useSessionState } from '../../lib/viewState';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 type Ok = Extract<CompareResult, { available: true }>;
 type Order = 'group' | 'effect' | 'name';
@@ -66,6 +67,7 @@ export function CompareGrid({ r, sel, onPick }: { r: Ok; sel: string | null; onP
   };
   // draw
   const cv = useRef<HTMLCanvasElement>(null), top = useRef<HTMLCanvasElement>(null), left = useRef<HTMLCanvasElement>(null);
+  useCanvasEpoch(); // (검토 S7-163d B: a lost canvas re-renders this — the effect below runs on every render)
   useEffect(() => {
     const dpr = window.devicePixelRatio || 1;
     const prep = (c: HTMLCanvasElement | null, w: number, h: number) => {

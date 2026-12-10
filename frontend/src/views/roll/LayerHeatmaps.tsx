@@ -41,6 +41,7 @@ import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
 import { gradeColor } from '../../lib/grade';
 import { PositionLine } from '../../components/PositionLine';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 type Quality = 'grade' | 'margin';
 /** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
@@ -472,6 +473,7 @@ function gridImage(g: Grid, scale: Scale, l0: number, l1: number, stops?: Stops)
 function Thumb({ g, scale }: { g: Grid; scale: Scale }) {
   const st = useStops(), stKey = st ? st.div.join() + st.seq.join() : '';
   const ref = useRef<HTMLCanvasElement>(null);
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -479,7 +481,7 @@ function Thumb({ g, scale }: { g: Grid; scale: Scale }) {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.drawImage(gridImage(g, scale, 1, g.L, st), 0, 0, c.width, c.height);
-  }, [g, scale, stKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cvEpoch, g, scale, stKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return <canvas ref={ref} width={96} height={48} />;
 }
 
@@ -549,6 +551,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   // (RC7 묶음 7 B17: a layer NUMBER → its row — 홀수층 · 짝수층 grids hold every other layer, so number ≠ row; the nearest row)
   const rowOfLayer = (n: number) => { let best = 1, d = Infinity; g.rows.forEach((x, i) => { const e = Math.abs(x - n); if (e < d) { d = e; best = i + 1; } }); return best; };
 
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const c = cv.current;
     if (!c) return;
@@ -663,7 +666,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, q.height);
     if (row >= q.l0 && row <= q.l1) { const y = q.layerY(row) + q.ky / 2; ctx.moveTo(q.xMin, y); ctx.lineTo(q.xMax, y); }
     ctx.stroke(); ctx.setLineDash([]);
-  }, [hasAxis, Lk]);
+  }, [cvEpoch, hasAxis, Lk]);
   useEffect(() => { drawMarks(); }); // (this panel's own changes: zoom, size, data)
   useEffect(() => {
     let raf = 0;

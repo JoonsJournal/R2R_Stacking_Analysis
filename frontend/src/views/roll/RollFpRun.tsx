@@ -50,6 +50,7 @@ import { OverlayView } from './OverlayView';
 import { useUI } from '../../store';
 import { downloadUrl } from '../../lib/download';
 import { PositionLine } from '../../components/PositionLine';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 type Value = 'actual' | 'raw' | 'rel';
 const ODD = '#C2410C', EVEN = '#1F5FBF';
@@ -1138,6 +1139,7 @@ function valueAt(s: FpRunSeries, k: number, parity: Parity = 'all', odd: readonl
 function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => number; selUid: string | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { pc, pf, on } = usePaint(); // the colour and size step (ARCH_05 6.9 ⑥-가): the old frame keeps its values
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -1168,7 +1170,7 @@ function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => nu
         }
       }
     });
-  }, [d, W, xs, selUid, pc, pf, on]);
+  }, [cvEpoch, d, W, xs, selUid, pc, pf, on]);
   return <canvas ref={ref} className="fprun-head" data-testid="fprun-head" />;
 }
 
@@ -1243,6 +1245,7 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
   const { pc } = usePaint();
   const ref = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => d.layer_of.grade ?? [], [d]);
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -1257,7 +1260,7 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
       ctx.fillStyle = pc(v >= 1 && v <= 5 ? `rank-${v}` : 'rank-none', GRADE_COLORS[('ABCDE'[v - 1] ?? 'none') as keyof typeof GRADE_COLORS] ?? GRADE_COLORS.none);
       ctx.fillRect(a, 0, Math.max(1, e - a), BAND_H);
     });
-  }, [d, W, xs, g, pc]);
+  }, [cvEpoch, d, W, xs, g, pc]);
   return <canvas ref={ref} className="fprun-band" data-testid="fprun-grade-band" data-n={g.filter((v) => v != null).length}
     title={gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
@@ -1379,6 +1382,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   const drawKind: 'points' | 'line' | 'both' | 'thin' | 'thinline' | 'hide' = mark === 'hide' ? 'hide'
     : wide.current ? (mark === 'dot' ? 'points' : mark)
     : mark === 'line' ? 'line' : mark === 'both' ? 'thinline' : 'thin';
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   const draw = useCallback(() => {
     const c = ref.current;
     if (!c) return;
@@ -1675,7 +1679,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-ma-pts', String(drawn.maPts));
       row.setAttribute('data-guide-pts', `${gPts.med},${gPts.flip}`); // (U-183 B)
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late, ph, grid, lo, hi, guide]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cvEpoch, W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late, ph, grid, lo, hi, guide]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
@@ -1728,7 +1732,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     if (!pl) c.dataset.playX = '';
     c.dataset.pointer = at ? `${p.uid}|${p.layer ?? ''}|${colOf(at[0])}` : ''; // (marks for the checks)
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
-  }, [W, H, kOf, xs, ys, s, par, d, pc, pf, sel, pointCol]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cvEpoch, W, H, kOf, xs, ys, s, par, d, pc, pf, sel, pointCol]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     drawMarks();
     let raf = 0;

@@ -26,6 +26,7 @@ import { Lko } from '../../lib/labels';
 import { useBarNow, useBarSet, useBarUI } from '../../lib/barHost';
 import { datumBandName, shownLayer } from '../../lib/layerName';
 import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
+import { useCanvasEpoch } from '../../lib/canvasKeep';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
 const BAR_H = 22, HEAD = 34, FOOT = 18;
@@ -334,6 +335,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   const xOwn = (v: number) => 4 + ((v - olo) / (ohi - olo || 1)) * (w - 8);
   const n = L.layer_idx.length;
 
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const cv = data.current;
     if (!cv) return;
@@ -418,7 +420,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
       const y = Math.round(yOf(L.layer_idx[k]));
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
     }
-  }, [k, hover, w, plotH, yOf, L, n]);
+  }, [cvEpoch, k, hover, w, plotH, yOf, L, n]);
 
   const show = k ?? hover;
   // points drawn at full strength (the main series): e2e checks the parity view against the layer count

@@ -9,6 +9,7 @@ import { setAxisMode } from '../lib/useRollAxis';
 import { rollCode } from '../lib/format';
 import { useUI } from '../store';
 import { useLinkPointer, useWinLink } from '../lib/winLink';
+import { useCanvasEpoch } from '../lib/canvasKeep';
 
 export const HEAD_H = 34;
 
@@ -28,6 +29,7 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
   // in the new frame names are 14 px, the pause sits on the name line, and the band is 40 px so the two lines do not meet
   const { pc, pf, on } = usePaint();
   const H = on ? 40 : HEAD_H;
+  const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -73,7 +75,7 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
         }
       }
     });
-  }, [axis, pauses, selUid, hover, pc, pf, on, H]);
+  }, [cvEpoch, axis, pauses, selUid, hover, pc, pf, on, H]);
   return (
     <div className="axis-head" style={{ marginLeft: AXIS_L }} data-testid={testid} data-sel-uid={selUid ?? ''} {...seen(axis)}>
       <canvas ref={ref} onContextMenu={onBarContext ? (e) => {
