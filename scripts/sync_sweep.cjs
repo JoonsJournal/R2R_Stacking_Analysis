@@ -178,7 +178,8 @@ const CASES = {
   },
   // (걸음 0 S7 사행 §D-3 가 · 라: the meander card on SW_EQ · SW_MODEL (big copy) — another equipment picked → not its card · reload → its own again)
   async S41(p) { // (검토 S7-164 §6 ② · 166 §1-5 pickMany: a window's button that picks several rolls picks them all at once — the explorer's foot 'roll n' = the button's)
-    await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800);
+    const EV = process.env.EV_EQ || 'EQ102'; // (an equipment whose cause analysis finds a family — the big copy's most phenomena: EQ102)
+    await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EV); await p.waitForTimeout(800);
     await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);
     await open(p, 'tab.cause', 'causean'); await p.getByTestId('cause-tabs').first().waitFor({ timeout: 180000 });
     let rolls = [];
@@ -188,10 +189,15 @@ const CASES = {
       const go = p.getByTestId('evidence-go').first();
       if (await go.count()) { rolls = ((await go.getAttribute('data-rolls')) ?? '').split(',').filter(Boolean); if (rolls.length > 1) { await go.click(); break; } }
     }
-    if (rolls.length < 2) { console.log(`skip S41 — ${EQ} 의 원인 분석에 근거 롤이 둘 이상인 단추가 없음`); return; }
+    if (rolls.length < 2 && await p.getByTestId('cause-tab-camera').count()) { // (or the camera tab's turn card [FP ▸] — the scene copy's SCX16: EV_EQ=SCX16 on its server)
+      await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1500);
+      const go = p.getByTestId('cause-card-turn-fp').first();
+      if (await go.count()) { rolls = ((await go.getAttribute('data-rolls')) ?? '').split(',').filter(Boolean); if (rolls.length > 1) await go.click(); }
+    }
+    if (rolls.length < 2) { console.log(`skip S41 — ${EV} 의 원인 분석에 근거 롤이 둘 이상인 단추가 없음`); return; }
     await p.waitForTimeout(2500);
-    const foot = (await p.locator('text=/^롤 \\d+ · bar \\d+/').last().innerText().catch(() => '')).trim(), pk = await picked(p);
-    check(`S41 여러 롤을 고르는 단추: 근거 롤 ${rolls.length} → 탐색기 발 '${foot}' · 고름 ${pk.length}`, foot.startsWith(`롤 ${rolls.length} ·`) && pk.length === rolls.length, { foot, pk, rolls });
+    const foot = (await p.locator('text=/^롤 \\d+ · bar \\d+/').last().innerText().catch(() => '')).trim(); // (the explorer's foot — the roll rows sit folded under their model, so not counted as rows)
+    check(`S41 여러 롤을 고르는 단추: 롤 ${rolls.length} → 탐색기 발 '${foot}'`, foot.startsWith(`롤 ${rolls.length} ·`), { foot, rolls });
   },
   async S35(p) { if (!process.env.SW_GROUP) { console.log('skip S35 · S36 — SW_GROUP 없음(큰 사본 · x16 에 사행 카드가 나오는 설비가 없음 — 장면 보기 sway_card_check 로 봄)'); return; } await start(p); await p.getByPlaceholder('이름으로 거르기').fill(SW_EQ); await p.waitForTimeout(700); await unfold(p, 2);
     await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: SW_MODEL }).first().click(); await p.waitForTimeout(800);
