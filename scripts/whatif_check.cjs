@@ -41,8 +41,9 @@ const check = (name, ok, got) => { res.push(!!ok); console.log(`${ok ? 'ok  ' : 
     // 나: a cell pressed → those bars are the pick
     const cell = p.locator('[data-testid=whatif-cell]:not([data-n="0"])').first(), n = Number(await cell.getAttribute('data-n'));
     await cell.click(); await p.waitForTimeout(1500);
-    const picked = await p.locator('[role=treeitem][aria-selected=true]').count(), status = (await p.locator('[data-area=status]').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
-    check(`나: a cell (${n} bars) pressed → the pick (${picked} rows · "${status.slice(0, 40)}")`, picked >= 1 || /선택 bar/.test(status), { n, picked, status });
+    // (pickMany 45e23c22: the bars are picked in one act and their rows stay folded — the explorer's foot says how many)
+    const foot = (await p.locator('text=/^선택 bar \\d+/').last().innerText().catch(() => '')).trim(), nb = Number((foot.match(/bar (\d+)/) || [])[1]); // ('선택 bar n' — a pick of bars)
+    check(`나: a cell (${n} bars) pressed → the pick (탐색기 발 '${foot}')`, nb === Math.min(n, 200), { n, foot });
     // 라: a reload keeps the assumptions
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(4000);
     const kept = await p.getByTestId('wi-m2').isChecked().catch(() => false);

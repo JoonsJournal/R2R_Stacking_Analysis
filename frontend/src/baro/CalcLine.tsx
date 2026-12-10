@@ -12,7 +12,7 @@ type St = { state: 'running' | 'held' | 'done' | 'none' | 'stale'; done: number;
 
 // (검토 S7-170 §2: [나중에] holds for this version · these settings (the stamp) in this browser session — asked again only when
 //  they change or the browser is opened again; every window of the session reads the same)
-const LATER = 'r2r.calc.later';
+const LATER = 'anda.baro.calc.later';
 export const laterSaid = (root: string, stamp: string | undefined): boolean => { try { return !!stamp && sessionStorage.getItem(`${LATER}|${root}`) === stamp; } catch { return false; } };
 const sayLater = (root: string, stamp: string | undefined) => { try { if (stamp) sessionStorage.setItem(`${LATER}|${root}`, stamp); } catch { /* (the window's own then) */ } };
 

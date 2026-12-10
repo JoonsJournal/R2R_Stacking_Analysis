@@ -5,10 +5,10 @@
 // explorer's pick stays) · S20 another data set (the lead let go) · S22 the language there and back (the pick · the bar the same) ·
 // S08b · S08c · S15 (대조표 X3 · X4 — 선택 해제 · 아래 모두 고르기 · 넘기기가 지금 묶음을 놓음).
 // The rest of the table's rows join as CASES (one function each). Big copy · its rep answer: GROUP=EQ077|CM03.
-// Usage: [ONLY=S05,S11] [GROUP=EQ077|CM03] node scripts/sync_sweep.cjs <base>
+// Usage: [ONLY=S05,S11] [NOT=S42,S43] [GROUP=EQ077|CM03] node scripts/sync_sweep.cjs <base>
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
-const BASE = process.argv[2], GROUP = process.env.GROUP || 'EQ077|CM03', ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
+const BASE = process.argv[2], GROUP = process.env.GROUP || 'EQ077|CM03', ONLY = (process.env.ONLY || '').split(',').filter(Boolean), NOT = (process.env.NOT || '').split(',').filter(Boolean); // (NOT: rows another copy runs — the scene copy's SCX16)
 const [EQ, MODEL] = GROUP.split('|');
 const [SW_EQ, SW_MODEL] = (process.env.SW_GROUP || '|').split('|'); // (the meander card's equipment × model — S35 · S36 run only when given: 12/6 the big copy's two meander rows (EQ010 · EQ088) are 1 / 2 · 1 / 5 rolls — under the cause step's half)
 const res = [], errors = [];
@@ -339,6 +339,7 @@ const CASES = {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   for (const [id, f] of Object.entries(CASES)) {
     if (ONLY.length && !ONLY.includes(id)) continue;
+    if (NOT.includes(id)) continue;
     const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, ...(process.env.OUT ? { colorScheme: 'dark' } : {}) })).newPage(); // (OUT: pictures — dark)
     p.on('pageerror', (e) => errors.push(`${id}: ${String(e).slice(0, 160)}`));
     try { await f(p); } catch (e) { check(`${id} 멈춤`, false, String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')); }

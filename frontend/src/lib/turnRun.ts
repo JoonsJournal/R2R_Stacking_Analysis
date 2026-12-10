@@ -13,7 +13,7 @@ export type GroupTurn = { eq: string; ds?: string | null; cams: string[]; deg: T
 
 // (the group's values are kept with the workspace — over a refresh too; '돌려 보기' is not: the main page's start is told to the
 //  separate windows (same origin · their URL has `from`) so a value set before it reads as off everywhere)
-const EPOCH_KEY = 'r2r.turn.epoch';
+const EPOCH_KEY = 'anda.baro.turn.epoch'; // (rc5 #1: this browser's keys under anda.baro.* — never r2r.*)
 const popOut = (() => { try { return new URL(location.href).searchParams.has('from'); } catch { return false; } })();
 const epoch0 = (() => { try { const t = Math.floor(performance.timeOrigin); if (!popOut) localStorage.setItem(EPOCH_KEY, String(t)); return t; } catch { return 0; } })();
 export function pageEpoch(): number {

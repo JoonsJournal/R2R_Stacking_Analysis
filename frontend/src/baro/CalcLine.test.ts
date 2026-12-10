@@ -11,7 +11,7 @@ describe('[나중에] per stamp', () => {
   it('kept for its stamp and data set only', () => {
     sessionStorage.clear();
     expect(laterSaid('D', 'ck|f3#aaa')).toBe(false);
-    sessionStorage.setItem('r2r.calc.later|D', 'ck|f3#aaa');
+    sessionStorage.setItem('anda.baro.calc.later|D', 'ck|f3#aaa');
     expect(laterSaid('D', 'ck|f3#aaa')).toBe(true);
     expect(laterSaid('D', 'ck|f3#bbb')).toBe(false); // (the settings changed: asked again)
     expect(laterSaid('E', 'ck|f3#aaa')).toBe(false);

@@ -49,9 +49,11 @@ const SCENES = [
         let drawn = 0;
         for (let y = Math.ceil(body.top); y < body.bottom; y++) if (draws.some((r) => r.top <= y && r.bottom > y)) drawn++;
         const first = draws.length ? Math.min(...draws.map((r) => r.top)) : null;
+        // (U-202 · 검토 S7-163f §1-2: the turn buttons are the FP window's tool row — the band is measured below them)
+        const top = Math.max(body.top, ...[...w.querySelectorAll('[data-testid=turn-bar], [data-testid=turn-head]')].map((e) => e.getBoundingClientRect().bottom));
         return {
           body: Math.round(body.height), drawn, share: body.height ? Math.round((drawn / body.height) * 1000) / 10 : 0,
-          band: first != null ? Math.round(first - body.top) : null,
+          band: first != null ? Math.round(first - top) : null,
           tools: tools ? [...tools.querySelectorAll('[data-cmd]')].map((x) => x.dataset.cmd) : [],
           inner: w.querySelectorAll('[data-testid=fprun-tools], [data-testid=fprun-show], .chart-sel, [data-testid=fprun-info], [data-testid=fprun-bundle-all]').length,
           titles: w.querySelectorAll('[data-testid=fprun] [title]').length + w.querySelectorAll('[data-testid=fprun] svg title').length,
