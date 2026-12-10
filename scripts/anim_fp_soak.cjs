@@ -1,0 +1,74 @@
+// 검토 S7-163d §3 · 168a §2-2 (하얘짐 A): the FP continuous chart and the animation each in a separate window, the animation
+// playing at 240 layers a second (played again when it ends), for DUR seconds — every 10 s: ① the play places sent (the
+// animation's window — every message to the other windows) ② canvas width · height sets (every window) ③ the chart's range requests (/fp-run) ④ JS heap ⑤ contexts lost
+// ⑥ frames drawn. Before / after a change: the same build, the same copy. The scene copy (EQ=SCX16 — its cause card opens both).
+// Usage: [EQ=SCX16 DUR=1800 SPEED=240] node scripts/anim_fp_soak.cjs <base> [out.json]
+const { chromium } = require('playwright');
+const fs = require('fs');
+const W = require('./lib/win.cjs');
+const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || 'SCX16', DUR = Number(process.env.DUR || 1800), SPEED = process.env.SPEED || '240';
+const errors = [];
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
+  await ctx.addInitScript(() => {
+    const g = window; g.__frames = 0; g.__lost = 0;
+    const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    for (const ev of ['webglcontextlost', 'contextlost']) document.addEventListener(ev, () => { g.__lost += 1; }, true);
+    // (the same counts on any build: messages to the other windows · canvas backings set — hooked here, not the app's own)
+    g.__msgs = 0; g.__sets = 0;
+    const bc = BroadcastChannel.prototype.postMessage; BroadcastChannel.prototype.postMessage = function (...a) { g.__msgs += 1; return bc.apply(this, a); };
+    const si = Storage.prototype.setItem; Storage.prototype.setItem = function (...a) { g.__msgs += 1; return si.apply(this, a); };
+    for (const k of ['width', 'height']) { const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k);
+      Object.defineProperty(HTMLCanvasElement.prototype, k, { get() { return d.get.call(this); }, set(v) { g.__sets += 1; d.set.call(this, v); }, configurable: true }); }
+  });
+  let fetches = 0;
+  ctx.on('request', (r) => { if (/\/fp-run(\?|$)/.test(r.url())) fetches += 1; });
+  const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+  const rows = [];
+  try {
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+    await W.closeAll(p);
+    await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800);
+    await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);
+    await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click();
+    await p.getByTestId('cause-tab-camera').first().waitFor({ timeout: 180000 }); await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1500);
+    await p.getByTestId('cause-card-turn-fp').first().click(); await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 180000 });
+    await W.winOf(p, 'causean'); await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1000);
+    await p.getByTestId('cause-card-turn-anim').first().click(); await p.getByTestId('anim-body').last().waitFor({ timeout: 120000 }); await p.waitForTimeout(2000);
+    const out = async (kind) => { // (its tab let go outside the page → a separate window)
+      await W.arrange(p, 'none'); await p.waitForTimeout(600);
+      const id = (await W.wins(p)).find((x) => x.kind === kind)?.id, t = p.locator(`[data-tab-win="${id}"]`).first(), bb = await t.boundingBox();
+      const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), (async () => { await p.mouse.move(bb.x + 30, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + 60, bb.y + 40, { steps: 4 }); await p.mouse.move(-80, 300, { steps: 6 }); await p.waitForTimeout(200); await p.mouse.up(); })()]);
+      pop.on('pageerror', (e) => errors.push(`${kind}: ${String(e).slice(0, 200)}`)); await pop.waitForTimeout(3000); return pop;
+    };
+    const fpw = await out('fprun'), anw = await out('rollanim');
+    await anw.getByTestId('anim-body').first().waitFor({ timeout: 120000 }); await anw.waitForTimeout(2000);
+    const sp = anw.getByTestId('anim-speed').first(); await sp.fill(SPEED); await sp.press('Enter'); await anw.waitForTimeout(500);
+    const play = async () => { const b2 = anw.getByTestId('anim-play').first(); if ((await b2.getAttribute('aria-pressed')) !== 'true') await b2.click(); };
+    await play();
+    const pages = { main: p, fp: fpw, anim: anw };
+    const read = async () => Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([k, pg]) => [k, await pg.evaluate(() => ({
+      sent: window.__msgs ?? 0, resized: window.__sets ?? 0, frames: window.__frames ?? 0, lost: window.__lost ?? 0,
+      heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6) })).catch(() => null)])));
+    let prev = await read(), prevF = fetches; const t0 = Date.now();
+    while ((Date.now() - t0) / 1000 < DUR) {
+      await p.waitForTimeout(10000); await play().catch(() => {});
+      const now = await read(), d = (k, f) => (now[k] && prev[k] ? now[k][f] - prev[k][f] : null);
+      rows.push({ t: Math.round((Date.now() - t0) / 1000), sentPerS: d('anim', 'sent') / 10, resized: { main: d('main', 'resized'), fp: d('fp', 'resized'), anim: d('anim', 'resized') },
+        fetches: fetches - prevF, heapMB: { fp: now.fp?.heap, anim: now.anim?.heap }, lost: (now.fp?.lost ?? 0) + (now.anim?.lost ?? 0) + (now.main?.lost ?? 0),
+        fps: { fp: d('fp', 'frames') / 10, anim: d('anim', 'frames') / 10 } });
+      prev = now; prevF = fetches;
+    }
+  } catch (e) { errors.push(String(e).slice(0, 300)); }
+  await b.close();
+  const sum = (f) => rows.reduce((s, r) => s + (f(r) ?? 0), 0), n = rows.length || 1;
+  const summary = { rows: rows.length, sentPerS: +(sum((r) => r.sentPerS) / n).toFixed(1), resizedPer10s: +(sum((r) => (r.resized.fp ?? 0) + (r.resized.anim ?? 0) + (r.resized.main ?? 0)) / n).toFixed(1),
+    fetchesPer10s: +(sum((r) => r.fetches) / n).toFixed(1), heapEnd: rows.at(-1)?.heapMB, heapStart: rows[0]?.heapMB, lost: rows.at(-1)?.lost ?? null,
+    fps: { fp: +(sum((r) => r.fps.fp) / n).toFixed(1), anim: +(sum((r) => r.fps.anim) / n).toFixed(1) }, errors: errors.length };
+  console.log(JSON.stringify(summary));
+  if (errors.length) console.log('errors:', errors.slice(0, 3));
+  if (OUT) fs.writeFileSync(OUT, JSON.stringify({ summary, rows }, null, 1));
+  process.exit(errors.length ? 1 : 0);
+})();

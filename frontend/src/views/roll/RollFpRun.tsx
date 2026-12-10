@@ -34,6 +34,7 @@ import { useWinData } from '../../lib/winData';
 import { fitOpts } from '../../lib/valueFit';
 import { gridLines } from '../../lib/gridLines';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
+import { canvasScale, fitCanvas } from '../../lib/canvasSize';
 import { fpGuides, turnedSource, type Guides } from '../../lib/fpGuides';
 import type { SelSpan } from '../../lib/link';
 import { useLinkPointer, useWinLink } from '../../lib/winLink';
@@ -131,6 +132,8 @@ function phColumns(spans: PhSpan[] | undefined, bars: FpRunBar[]): PhMark[] {
   }
   return out;
 }
+
+const FOLLOW_MS = 250; // (하얘짐 A: the view follows the play at most four times a second)
 
 export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame, phSpans }: {
   phSpans?: PhSpan[];
@@ -315,6 +318,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const cwRef = useRef(1);
   // RC6 8-2: following the line redraws the chart every frame — on a slow computer (this window's frames over 22 ms for
   // half a second, CPU 4× measured 110 ~ 135 ms) it turns pages instead until the playback stops (latched: no flip-flop)
+  const lastFollow = useRef(0); // (하얘짐 A: when the view last followed the play)
   const slow = useRef({ ema: 0, since: 0, latched: false });
   useEffect(() => {
     if (animState !== 'playing') { if (animState === 'stopped') slow.current = { ema: 0, since: 0, latched: false }; return; }
@@ -343,15 +347,17 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const w = z[1] - z[0], n = axis.bars.length, now = performance.now(), prev = playRef.current;
     const v = prev && now > prev.t ? 0.8 * prev.v + 0.2 * (Math.abs(u - prev.u) / ((now - prev.t) / 1000)) : 0; // bars a second, smoothed
     playRef.current = { t: now, u, v };
+    // (하얘짐 A · 검토 S7-163d §3-3: the view follows the play at most four times a second — each move draws every row again)
+    if (now - lastFollow.current < FOLLOW_MS) return;
     if (v > 2 * w || slow.current.latched) {  // too fast to follow by eye, or a slow computer: turn a page when the line leaves the view
       if (u >= z[0] + 0.05 * w && u <= z[1] - 0.05 * w) return; // (the line's own place, not its bar's: a view narrower than a bar turned to the bar's start forever — prerelease RB10)
       const a = Math.max(0, Math.min(n - w, u - 0.1 * w)); // (a little room before the line: its place is reckoned from the layer, the drawing from the column)
-      Vr.current.setZoom([a, a + w]);
+      lastFollow.current = now; Vr.current.setZoom([a, a + w]);
       return;
     }
     const a = Math.max(0, Math.min(n - w, u - w / 2));
     if ((Math.abs(a - z[0]) / w) * cwRef.current < 1) return; // (under a pixel)
-    Vr.current.setZoom([a, a + w]);
+    lastFollow.current = now; Vr.current.setZoom([a, a + w]);
     setPlayWin((pw) => (pw && a >= pw[0] && a + w <= pw[1] - w ? pw : [Math.max(0, a - w), Math.min(n, a + 4 * w)]));
   }), [axis, full]);
   const keyOf = (s: FpRunSeries) => `${s.cam}${s.axis}`;
@@ -1143,10 +1149,7 @@ function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => nu
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const r = window.devicePixelRatio || 1;
-    c.width = W * r; c.height = HEAD * r; c.style.width = `${W}px`; c.style.height = `${HEAD}px`;
-    const ctx = c.getContext('2d')!;
-    ctx.scale(r, r);
+    const { ctx } = fitCanvas(c, W, HEAD); // (하얘짐 A: the backing only when its size changes)
     ctx.font = pf('label', '10px system-ui');
     ctx.textBaseline = 'top';
     let last = -1e9;
@@ -1249,11 +1252,7 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const r = window.devicePixelRatio || 1;
-    c.width = W * r; c.height = BAND_H * r; c.style.width = `${W}px`; c.style.height = `${BAND_H}px`;
-    const ctx = c.getContext('2d')!;
-    ctx.scale(r, r);
-    ctx.clearRect(0, 0, W, BAND_H);
+    const { ctx } = fitCanvas(c, W, BAND_H); // (하얘짐 A)
     g.forEach((v, k) => {
       if (v == null) return;
       const col = d.window[0] + k * d.step, a = xs(col), e = xs(col + d.step);
@@ -1386,12 +1385,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   const draw = useCallback(() => {
     const c = ref.current;
     if (!c) return;
-    const r = window.devicePixelRatio || 1;
     const TH = H + (summary ? SUM_H : 0);
-    c.width = W * r; c.height = TH * r; c.style.width = `${W}px`; c.style.height = `${TH}px`;
-    const ctx = c.getContext('2d')!;
-    ctx.scale(r, r);
-    ctx.clearRect(0, 0, W, TH);
+    const { ctx } = fitCanvas(c, W, TH); // (하얘짐 A)
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
     { // U-141 ②: the grid under the values — faint lines · the value at the right end (a label too close to the last one left out)
       const g = gridLines(lo, hi, grid);
@@ -1699,7 +1694,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   const drawMarks = useCallback(() => {
     const c = ov.current;
     if (!c) return;
-    const r = window.devicePixelRatio || 1;
+    const r = canvasScale(W, H); // (하얘짐 A: an upper end — scale ≤ 2 · ≤ 16 M pixels)
     if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); c.style.width = `${W}px`; c.style.height = `${H}px`; }
     const ctx = c.getContext('2d')!;
     ctx.setTransform(r, 0, 0, r, 0, 0);

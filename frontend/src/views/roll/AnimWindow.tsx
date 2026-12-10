@@ -11,6 +11,7 @@ import { LinkButtons } from '../../components/LinkButtons';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
+import { canvasScale } from '../../lib/canvasSize';
 import { turnFrame, type Turn } from '../../lib/turnView';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
 import { downloadUrl } from '../../lib/download';
@@ -43,6 +44,8 @@ const TICKS = [1, 2, 5, 10, 20, 50, 100, 200, 480, 1000, 2000, 5000]; // (RC8 F 
 const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
 
 /** `selUid`: a 2판 window's group's current bar (its body gives it — 걸음 4); the old frame's page has none. */
+const PLAY_SEND_MS = 1000 / 30; // (하얘짐 A: the play place sent at most 30 a second)
+
 export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) {
   useRememberWindow(); // RC6 7-4 창 배치
   (window as unknown as { __animRenders?: number }).__animRenders = ((window as unknown as { __animRenders?: number }).__animRenders ?? 0) + 1; // (ANIMATION 10.1 #24: no re-render while playing)
@@ -114,7 +117,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const cv = useRef<HTMLCanvasElement | null>(null), handle = useRef<HTMLDivElement | null>(null), info = useRef<HTMLSpanElement | null>(null), timeEl = useRef<HTMLSpanElement | null>(null);
   // the clock (7.1 rule 1 · 6): pos = pos0 + the integral of the speed since t0; a new speed is reached over 0.2 s
   const mineN = useRef(0); // (RC7 2-1: this window's own last choice)
-  const clk = useRef({ pos: 0, pos0: 0, t0: 0, v0: 0, v1: 0, playing: false, lastBar: -1, barT: 0, flashT: 0, sentKey: '', selKey: '', view: { factor: 200, zoom: 1, tx: 0, ty: 0 } as View, prevState: 'stopped' as State });
+  const clk = useRef({ pos: 0, pos0: 0, t0: 0, v0: 0, v1: 0, playing: false, lastBar: -1, barT: 0, flashT: 0, sentKey: '', sentAt: 0, selKey: '', view: { factor: 200, zoom: 1, tx: 0, ty: 0 } as View, prevState: 'stopped' as State });
   const stepsOf = useCallback(() => (unit === 'bar' && seq ? seq.barFirst.length * 2 - 1 : (seq?.n ?? 1) - 1), [unit, seq]);
   const toSeqPos = useCallback((p: number) => {  // [bar 마다]: a step is a bar's start or end
     if (unit !== 'bar' || !seq) return p;
@@ -158,8 +161,8 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     c.view.factor = factor;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const r = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
-    if (canvas.width !== Math.round(W * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
+    const W = canvas.clientWidth, H = canvas.clientHeight, r = canvasScale(W, H); // (하얘짐 A: the backing only when its size changes · an upper end)
+    if (canvas.width !== Math.round(W * r) || canvas.height !== Math.round(H * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
     ctx.save(); ctx.scale(r, r);
     const tc = turn !== 'off' ? d.cams.findIndex((cm) => cm.name === turnCam) : -1, T = <M extends [number, number] | null>(ms: M[]) => turnFrame(ms, tc, turn);
     const now0 = moveBetween(d, kind, ref, seq, sp_, smooth && c.playing), ghost = tc >= 0 ? now0.map((m, i) => (i === tc ? m : null)) : undefined;
@@ -179,7 +182,13 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
       timeEl.current.textContent = Number.isFinite(t0) && Number.isFinite(t1) ? new Date(t0 + (t1 - t0) * f).toLocaleTimeString('ko-KR', { hour12: false }) : '';
     }
     const key = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`;
-    if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; LS.play({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
+    // (하얘짐 A · 검토 S7-163d §3-1: at most 30 a second while playing — a layer change between them is folded into the next;
+    //  paused or stepped: at once, so the last place always goes)
+    const tNow = performance.now();
+    if (key !== c.sentKey && state !== 'stopped' && (!c.playing || tNow - c.sentAt >= PLAY_SEND_MS)) {
+      c.sentKey = key; c.sentAt = tNow; LS.play({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] });
+      const g = window as unknown as { __playSent?: number }; g.__playSent = (g.__playSent ?? 0) + 1; // (the soak check counts them)
+    }
     // RC7 2-2: paused, a place the person set here (the bar, a step, a key) is the one selection; one that came from the
     // selection is not sent back (selKey); playing, only the 재생 위치 goes (the selection does not move with the play)
     if (!c.playing && state === 'paused' && stNow.current === 'paused' && key !== c.selKey) {  // (RC8 5장 · U-7: a place inside the span being played keeps the span everywhere — it said span: null and let it go)
