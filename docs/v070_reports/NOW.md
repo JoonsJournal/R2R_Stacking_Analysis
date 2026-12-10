@@ -1,3 +1,9 @@
+**12/10 09:04 — 걸음 0 '만약 보기 M1 · P3 · P4'(검토 09:20) 받음 · M1 걸음 1 `cde24de5`(`wip/rc7-m1` · ③ 위 · 혼자 게이트 차례) · 게이트 turn1210(③) e2e 도는 중**
+- 받은 것: M1 반드시 · P4 의 bar 사이 몫 + 영향 보기 ⑤ 반드시 · bar 안의 몫(P3 · P4)은 12/11 조사 J 줄 뒤 12/12 검토자가 정함 · M3 짓지 않음 · 걸음 1 ~ 6(1 · 3 · 5 혼자 게이트). `tools/field_whatif.py` J · K · L 줄은 12/11 조사에서.
+- M1 걸음 1(+197 −13 · barshape 0 · core 0): `m1_apply` — 그 카메라의 Datum(홀짝마다 · 지금) 둘레로 되돌림 · 규칙 `TURN_BACK` = 화면의 `turnedSource` · 표 한 벌 `backend/tests/fixtures/turn_rule.json` 을 pytest(`test_one_rule_table…`)와 vitest(`turnView.test` 넷째)가 함께 읽음 · 차례 M1 → M2 → M4 → P1 → P2 · M1 이 켜지면 M2 의 제 몫은 돌린 값으로(캐시 안 씀) · 구간 밖 롤의 bar 는 그대로(행의 `outside` · 합의 `outside` 수) · 정의: 카메라 0 ~ 3 · 90 · 180 · 270 · 롤 이름 정렬(열쇠에 듦) · `ASSUME_V` 1 → 2(옛 결과 버림).
+- 받는 값(`test_assume_m1.py` 10): ① 180° → 바뀐 bar 0 · |Δ마진| ≤ 1e-9 — 카메라 넷 × 시드 넷 · **variant Y · X 둘 다**(`whatif.rates` 가 \|d\| 를 봄 — 부호를 보는 자리 없음 → U-192 ⓐ 의 말 그대로) ② 90° · 270° 로 돌려 읽힌 카메라를 되돌리면 참 마진과 1e-6 안(돌린 채로는 다름) ③ 돌리는 가운데(카메라 중심)를 바꿔도 마진 1e-9 안 ④ M1 → M2: 되돌린 뒤 그 카메라의 제 몫 σ_fast < 돌린 채의 절반 · 다른 카메라의 1.5 배 안 · 차례대로 = 손으로 셈. 처음 둘이 진 것은 시험 바탕의 L = W(90° 가 마진을 못 바꿈) — L 30 · W 45 로.
+- 같이: assume · m2m4 · whatif 32 passed · ruff 0 · 단위 `Tests  862 passed | 7 skipped (869)`. pytest 는 게이트 turn1210 의 backend 가 끝난 뒤(09:02) 돌림.
+
 **12/10 08:48 — 게이트 scene1210 초록 → rc7 = `a674d91d`(② 장면 사본 · 회전 카드 검사 넷) · 게이트 turn1210(③ U-200 `e74b06d6`) 시작(혼자)**
 - 줄(로그 그대로): `Tests  858 passed | 7 skipped (865)` · `1244 passed, 9 skipped, 2 xfailed, 2 warnings in 904.96s (0:15:04)`(+1 = X21 · X22 시험) · `8 skipped` · `884 passed (33.4m)` — flaky 0.
 
