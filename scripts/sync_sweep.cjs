@@ -39,6 +39,25 @@ const leadByCell = async (p) => { // (a model picked · the roll matrix · a cel
   await p.mouse.click(m.x + m.w * 0.3, m.y + 10); await p.waitForTimeout(2000);
 };
 const noLead = async (p, name) => { const now = await nowLine(p), h = await heads(p); check(`${name}: 지금 '${now}' · 머리에 '따름:' ${h.filter((x) => /따름:/.test(x.head)).length}`, !now && h.every((x) => !/따름:/.test(x.head)), { now, h }); };
+
+// (U-202 · 검토 S7-163f §2-3: '돌려 보기' is the group's value — the scene copy's turned equipment (EV_EQ=SCX16): its cause card [FP ▸])
+const turnOpen = async (p) => {
+  const EV = process.env.EV_EQ || 'SCX16';
+  await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EV); await p.waitForTimeout(800);
+  await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);
+  await open(p, 'tab.cause', 'causean'); await p.getByTestId('cause-tab-camera').first().waitFor({ timeout: 180000 }).catch(() => {});
+  if (!(await p.getByTestId('cause-tab-camera').count())) return false;
+  await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1500);
+  if (!(await p.getByTestId('cause-card-turn-fp').count())) return false;
+  await p.getByTestId('cause-card-turn-fp').first().click();
+  await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 180000 }); await p.waitForTimeout(1500);
+  return true;
+};
+const turnHead = async (p) => ({ n: await p.getByTestId('turn-head').count(), deg: await p.getByTestId('turn-head').first().getAttribute('data-deg').catch(() => null),
+  cams: await p.getByTestId('turn-head').first().getAttribute('data-cams').catch(() => null), bar: await p.getByTestId('turn-bar').first().getAttribute('data-cams').catch(() => null),
+  barDeg: await p.getByTestId('turn-bar').first().getAttribute('data-deg').catch(() => null) });
+const turnedRows = (p) => p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').evaluateAll((es) => [...new Set(es.filter((e) => Number(e.getAttribute('data-turned') || 0) > 0).map((e) => e.getAttribute('data-key')))].sort());
+const noTurnCard = (id) => console.log(`skip ${id} — 회전 카드가 있는 설비가 아님(EV_EQ=SCX16 · 장면 사본)`);
 const CASES = {
   async S05(p) { // a model picked → the Bar window on its representative · the summary on its equipment · no lead
     await start(p); await pickModel(p); await open(p, 'tab.bar', 'barlayer'); await p.waitForTimeout(1500);
@@ -177,6 +196,65 @@ const CASES = {
     check(`S34 (라) 새로 고침 뒤 카드 ${n} '${t}'`, n === 1 && t.startsWith('EQ017 · '), { n, t });
   },
   // (걸음 0 S7 사행 §D-3 가 · 라: the meander card on SW_EQ · SW_MODEL (big copy) — another equipment picked → not its card · reload → its own again)
+  async S42(p) { // (다) the turn card's [FP ▸] → the group's value on — that camera · angle · its two rows turned
+    if (!(await turnOpen(p))) return noTurnCard('S42');
+    const h = await turnHead(p), rows = await turnedRows(p);
+    check(`S42 회전 카드 [FP ▸] → 돌려 보기 켜짐: ${h.cams} ${h.deg}° · 돌린 줄 ${rows.join(',')}`, h.n === 1 && !!h.cams && !h.cams.includes(',') && Number(h.deg) > 0 && rows.join(',') === `${h.cams}x,${h.cams}y`, { h, rows });
+  },
+  async S43(p) { // (나) the FP chart ↔ the animation — in the page and in a separate window, both ways
+    if (!(await turnOpen(p))) return noTurnCard('S43');
+    const cam = (await turnHead(p)).cams;
+    await W.winOf(p, 'causean'); await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1000);
+    await p.getByTestId('cause-card-turn-anim').first().click(); await p.getByTestId('anim-body').last().waitFor({ timeout: 120000 }); await p.waitForTimeout(1500);
+    await W.arrange(p, 'tile'); await p.waitForTimeout(2000);
+    const fp = p.getByTestId('fprun-body').last(), an = () => p.getByTestId('anim-body').last().getAttribute('data-turn');
+    await fp.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(1500);
+    const a90 = await an();
+    // the animation's tab let go outside the page → a separate window takes it
+    const aid = (await W.wins(p)).find((x) => x.kind === 'rollanim')?.id;
+    await W.arrange(p, 'none'); await p.waitForTimeout(800);
+    const t = p.locator(`[data-tab-win="${aid}"]`).first(), bb = await t.boundingBox().catch(() => null);
+    let pop = null;
+    if (bb) {
+      [pop] = await Promise.all([p.context().waitForEvent('page', { timeout: 15000 }).catch(() => null), (async () => { await p.mouse.move(bb.x + 30, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + 60, bb.y + 40, { steps: 4 }); await p.mouse.move(-80, 300, { steps: 6 }); await p.waitForTimeout(200); await p.mouse.up(); })()]);
+    }
+    let sep = null, back = null;
+    if (pop) {
+      await pop.getByTestId('anim-body').first().waitFor({ timeout: 120000 }).catch(() => {}); await pop.waitForTimeout(2000);
+      await W.winOf(p, 'fprun'); await p.getByTestId('fprun-body').last().getByTestId('turn-deg-270').first().click(); await p.waitForTimeout(2500);
+      sep = await pop.getByTestId('anim-body').first().getAttribute('data-turn').catch(() => null);
+      await pop.getByTestId('turn-deg-180').first().click(); await p.waitForTimeout(2500);
+      back = await p.getByTestId('turn-head').first().getAttribute('data-deg').catch(() => null);
+      await pop.close().catch(() => {});
+    }
+    check(`S43 FP ↔ 애니메이션: 본창 FP 90° → 애니메이션 "${a90}" · FP 270° → 별도 창 애니메이션 "${sep}" · 별도 창 180° → FP ${back}°`,
+      a90 === `${cam}:r90` && sep === `${cam}:r270` && back === '180', { a90, sep, back, pop: !!pop });
+  },
+  async S44(p) { // (가) the pick moved inside the equipment → the value stays · another equipment → off (its cameras forgotten)
+    if (!(await turnOpen(p))) return noTurnCard('S44');
+    const h0 = await turnHead(p), EV = process.env.EV_EQ || 'SCX16', OTHER = process.env.EV_OTHER || 'SCX17';
+    await unfold(p, 2); await unfold(p, 3).catch(() => {}); const r4 = p.locator('[role=treeitem][aria-level="4"]').first();
+    if (await r4.count()) { await r4.click(); await p.waitForTimeout(2500); }
+    const h1 = await turnHead(p);
+    await p.getByPlaceholder('이름으로 거르기').fill(OTHER); await p.waitForTimeout(800); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(3000);
+    await p.getByPlaceholder('이름으로 거르기').fill(EV); await p.waitForTimeout(800); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(3000);
+    const h2 = await turnHead(p);
+    check(`S44 고름이 설비 안에서 바뀜 → 그대로(${h1.cams} ${h1.deg}°) · 다른 설비 ${OTHER} 를 다녀옴 → 끔(머리 ${h2.n} · 카메라 '${h2.bar ?? ''}')`,
+      h1.n === 1 && h1.deg === h0.deg && h1.cams === h0.cams && h2.n === 0 && !h2.bar, { h0, h1, h2 });
+  },
+  async S45(p) { // (라) a refresh → off (the cameras kept) · another data set → off
+    if (!(await turnOpen(p))) return noTurnCard('S45');
+    const h0 = await turnHead(p);
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
+    if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+    await (await W.winOf(p, 'fprun'))?.waitFor?.().catch(() => {}); await p.getByTestId('turn-bar').first().waitFor({ timeout: 120000 }).catch(() => {}); await p.waitForTimeout(1500);
+    const h1 = await turnHead(p);
+    const d0 = p.locator('[role=treeitem][aria-level="1"]'); await p.getByPlaceholder('이름으로 거르기').fill(''); await p.waitForTimeout(600);
+    const other = d0.nth(1); let h2 = null;
+    if (await other.count()) { await other.click(); await p.waitForTimeout(3000); await d0.first().click(); await p.waitForTimeout(3000); await W.winOf(p, 'fprun').catch(() => {}); await p.waitForTimeout(1500); h2 = await turnHead(p); }
+    check(`S45 새로 고침 → 끔(머리 ${h1.n} · 카메라 '${h1.bar}' 기억 · 각도 ${h1.barDeg}) · 데이터 세트를 다녀옴 → 끔(머리 ${h2?.n ?? '—'})`,
+      h0.n === 1 && h1.n === 0 && h1.bar === h0.cams && h1.barDeg === '0' && (!h2 || h2.n === 0), { h0, h1, h2 });
+  },
   async S41(p) { // (검토 S7-164 §6 ② · 166 §1-5 pickMany: a window's button that picks several rolls picks them all at once — the explorer's foot 'roll n' = the button's)
     const EV = process.env.EV_EQ || 'EQ102'; // (an equipment whose cause analysis finds a family — the big copy's most phenomena: EQ102)
     await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EV); await p.waitForTimeout(800);

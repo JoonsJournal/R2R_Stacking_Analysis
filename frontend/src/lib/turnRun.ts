@@ -7,8 +7,27 @@ import { turnedSource } from './fpGuides';
 import type { Turn } from './turnView';
 
 export type TurnDeg = 0 | 90 | 180 | 270;
-/** The group's value (its view key `roll.turn`): `eq` — the equipment it was set on (another equipment: off). */
-export type GroupTurn = { eq: string; cams: string[]; deg: TurnDeg };
+/** The group's value (its view key `roll.turn`): `eq` · `ds` — the equipment · data set it was set on (another: off) · `at`
+ *  — when (a value from before the page was opened again: off — shown only, not kept over a refresh · 검토 S7-163f §1-1). */
+export type GroupTurn = { eq: string; ds?: string | null; cams: string[]; deg: TurnDeg; at?: number };
+
+// (the group's values are kept with the workspace — over a refresh too; '돌려 보기' is not: the main page's start is told to the
+//  separate windows (same origin · their URL has `from`) so a value set before it reads as off everywhere)
+const EPOCH_KEY = 'r2r.turn.epoch';
+const popOut = (() => { try { return new URL(location.href).searchParams.has('from'); } catch { return false; } })();
+const epoch0 = (() => { try { const t = Math.floor(performance.timeOrigin); if (!popOut) localStorage.setItem(EPOCH_KEY, String(t)); return t; } catch { return 0; } })();
+export function pageEpoch(): number {
+  if (!popOut) return epoch0;
+  try { return Number(localStorage.getItem(EPOCH_KEY)) || 0; } catch { return 0; }
+}
+
+/** The group's value as this window reads it: null — none · another equipment or data set; deg 0 — set before this page. */
+export function groupTurnOf(v: unknown, eq: string, ds: string | null | undefined): { cams: string[]; deg: TurnDeg } | null {
+  const t = v as GroupTurn | null | undefined;
+  if (!t || t.eq !== eq || (t.ds ?? null) !== (ds ?? null) || !Array.isArray(t.cams)) return null;
+  return { cams: t.cams, deg: (t.at ?? 0) >= pageEpoch() ? t.deg : 0 };
+}
+export const groupTurn = (eq: string, ds: string | null | undefined, cams: string[], deg: TurnDeg): GroupTurn => ({ eq, ds: ds ?? null, cams, deg, at: Date.now() });
 export const TURN_KEY = 'roll.turn';
 export const DEGS: TurnDeg[] = [0, 90, 180, 270];
 export const CAMS = ['FP1', 'FP2', 'FP3', 'FP4'];
@@ -85,4 +104,12 @@ export function turnRun(d: FpRun | null, t: { cams: string[]; deg: TurnDeg } | n
     return out;
   });
   return { ...d, series };
+}
+
+/** 검토 S7-163f §1-1: the window's target moved to another equipment or data set → the group's value is let go (off · its cameras
+ *  forgotten — they are remembered on one equipment only). Called by the bodies when their target changes. */
+export function letGoIfElsewhere(v: unknown, eq: string, ds: string | null | undefined, clear: () => void): void {
+  const t = v as GroupTurn | null | undefined;
+  if (!t || !eq || ds == null) return; // (not yet resolved — nothing said)
+  if (t.eq !== eq || (t.ds ?? null) !== ds) clear();
 }

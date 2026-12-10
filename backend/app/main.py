@@ -964,7 +964,8 @@ def fp_layers_api(request: Request, eq: str, rolls: str, product: str | None = N
 
 @data.get("/equipments/{eq}/fp-run.xlsx")
 def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
-                layers: str | None = None, ma: int = 31, parity: str = "all", x0: int | None = None, x1: int | None = None):
+                layers: str | None = None, ma: int = 31, parity: str = "all", x0: int | None = None, x1: int | None = None,
+                turn: str | None = None):
     """PLAN R13: the run chart's values as xlsx — roll, bar, layer, parity, camera, X, Y and their moving averages,
     one row per bar × layer × camera (full detail, names as text). RC6 5: parity = odd / even exports only those layers
     (their moving average counted in that parity's layers, as on the screen). RC6 3: x0-x1 = a span's columns only
@@ -972,12 +973,45 @@ def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "a
     from fastapi.responses import Response
     if parity not in ("all", "odd", "even"):
         raise HTTPException(422, "parity must be all, odd or even")
-    return Response(_fp_run_xlsx(eq, rolls, product, value, ng, layers, ma, parity, x0, x1), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    tn = _turn_arg(turn)
+    return Response(_fp_run_xlsx(eq, rolls, product, value, ng, layers, ma, parity, x0, x1, turn=tn), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="FP_run_{eq}.xlsx"'})
 
 
+def _turn_arg(turn: str | None) -> tuple[frozenset, int] | None:
+    """U-202: 'FP1,FP3@90' → (cameras, angle) · None: none / off · 422: not that form."""
+    if not turn:
+        return None
+    try:
+        cams, deg = turn.split("@")
+        d = int(deg)
+    except ValueError:
+        raise HTTPException(422, "turn must be CAMS@DEG (e.g. FP1,FP3@90)") from None
+    if d not in (0, 90, 180, 270):
+        raise HTTPException(422, "turn's angle must be 0, 90, 180 or 270")
+    cs = frozenset(c for c in cams.split(",") if c)
+    return (cs, d) if d and cs else None
+
+
+def _turned_xy(sx: dict, sy: dict, i: int, bar: int, odd: bool, deg: int, key: str) -> tuple[float | None, float | None]:
+    """U-202 (검토 S7-163f §1-2 내보내기): one camera's X · Y at column i turned back about each row's own datum (the screen's
+    table — app.assume.transforms.TURN_BACK · tests/fixtures/turn_rule.json)."""
+    import numpy as np  # noqa: PLC0415
+
+    from .assume.transforms import turn_back  # noqa: PLC0415
+    vx, vy = sx[key][i], sy[key][i]
+    if vx is None or vy is None:
+        return None, None
+    side = "odd" if odd else "even"
+    dat = lambda s: next(((d.get(side) if d.get(side) is not None else (d.get("even") if side == "odd" else d.get("odd"))) or 0.0  # noqa: E731
+                          for d in s.get("datum", []) if d.get("bar") == bar), 0.0)
+    dx, dy = dat(sx), dat(sy)
+    t = turn_back(np.array([[vx - dx, vy - dy]], dtype=float), deg)[0]
+    return float(dx + t[0]), float(dy + t[1])
+
+
 def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool, layers: str | None, ma: int, parity: str,
-                 x0: int | None, x1: int | None, job=None) -> bytes:
+                 x0: int | None, x1: int | None, job=None, turn: tuple[frozenset, int] | None = None) -> bytes:
     """The run chart's xlsx body (RC8 묶음 C: also as a server job — read, rows, write)."""
     from . import xlsx
     if job is not None:
@@ -991,6 +1025,8 @@ def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool,
     lo = r["layer_of"]
     kind = {"raw": "측정값", "actual": "보정값", "rel": "Datum 상대값"}[value]  # RC5 3: the value kind named in the columns
     head = ["롤", "bar", "층", "홀짝", "NG", "카메라", f"X {kind}", f"Y {kind}", f"X {kind} 이동평균", f"Y {kind} 이동평균"]
+    if turn:  # (U-202: '돌려 보기' — the turned cameras' rows say so · their values as the screen shows them)
+        head.append("돌려 보기")
     rows = []
     a0, a1 = (x0 or 0), (x1 if x1 is not None else len(lo["bar"]))
     for i in range(len(lo["bar"])):
@@ -1001,8 +1037,15 @@ def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool,
         b = r["bars"][lo["bar"][i]]
         for cam in cams:
             sx, sy = by.get((cam, "x")), by.get((cam, "y"))
-            rows.append([b["roll_id"], b["label"], layer_name.shown(lo["layer"][i], b.get("dummy", 0)), "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
-                         sx["v"][i] if sx else None, sy["v"][i] if sy else None, sx["ma"][i] if sx else None, sy["ma"][i] if sy else None])
+            row = [b["roll_id"], b["label"], layer_name.shown(lo["layer"][i], b.get("dummy", 0)), "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
+                   sx["v"][i] if sx else None, sy["v"][i] if sy else None, sx["ma"][i] if sx else None, sy["ma"][i] if sy else None]
+            if turn:
+                on = cam in turn[0] and sx is not None and sy is not None
+                if on:
+                    row[6], row[7] = _turned_xy(sx, sy, i, lo["bar"][i], bool(lo["odd"][i]), turn[1], "v")
+                    row[8], row[9] = _turned_xy(sx, sy, i, lo["bar"][i], bool(lo["odd"][i]), turn[1], "ma")
+                row.append(f"⟳ {turn[1]}°" if on else "")
+            rows.append(row)
     if job is not None:
         job.step(1)
         job.enter("write", 1)
@@ -2864,15 +2907,16 @@ def job_quality_xlsx(eqs: str | None = None, models: str = "", frm: str | None =
 
 @data.post("/jobs/xlsx/fp-run")
 def job_fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
-                    ma: int = 31, parity: str = "all", x0: int | None = None, x1: int | None = None):
+                    ma: int = 31, parity: str = "all", x0: int | None = None, x1: int | None = None, turn: str | None = None):
     """The run chart's xlsx (PLAN R13) as a job: read, rows, write."""
     from . import compjobs
     if parity not in ("all", "odd", "even"):
         raise HTTPException(422, "parity must be all, odd or even")
+    tn = _turn_arg(turn)
 
     def work(job) -> None:
-        job.file = (_fp_run_xlsx(eq, rolls, product, value, ng, layers, ma, parity, x0, x1, job=job), _XLSX, f"FP_run_{eq}.xlsx")
-    key = f"xlsx-fprun|{store.key}|{eq}|{rolls}|{product}|{value}|{ng}|{layers}|{ma}|{parity}|{x0}|{x1}"
+        job.file = (_fp_run_xlsx(eq, rolls, product, value, ng, layers, ma, parity, x0, x1, job=job, turn=tn), _XLSX, f"FP_run_{eq}.xlsx")
+    key = f"xlsx-fprun|{store.key}|{eq}|{rolls}|{product}|{value}|{ng}|{layers}|{ma}|{parity}|{x0}|{x1}|{turn or ''}"
     return compjobs.start("xlsx", key, [("read", "값 읽기"), ("rows", "줄 만들기"), ("write", "파일 쓰기")], work, _job_ctx(), [0.25, 0.35, 0.4]).snapshot()
 
 

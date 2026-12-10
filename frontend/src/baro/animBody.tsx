@@ -4,7 +4,7 @@
 // rc8 reads its equipment · model · rolls from the address: a memory router holds that address (new rolls: a new one).
 // 걸음 3: the keys are the window's commands (animCommands — rc8 gives its doings through the window's link). Not yet:
 // the span · the words (걸음 4: the group's bar · the frame's tooltip · quick menu · the detail pane).
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
 import type { BodyProps } from '../core/windows/kind';
@@ -20,7 +20,7 @@ import AnimWindow from '../views/roll/AnimWindow';
 import { ANIM_KEYS } from './animOptions';
 import { OptCarryLine, useOptCarry } from './optCarry';
 import { turnDeg, type Turn } from '../lib/turnView';
-import { TURN_KEY, type GroupTurn, type TurnDeg } from '../lib/turnRun';
+import { TURN_KEY, groupTurn, groupTurnOf, letGoIfElsewhere, type TurnDeg } from '../lib/turnRun';
 import { TurnBar, TurnHead } from '../views/roll/TurnBar';
 import { useModelRolls } from './modelRolls';
 import { askSettings, useOldSettings } from './oldSettings';
@@ -51,10 +51,10 @@ export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, 
   const parity = ((view.get('parity') as string | undefined) ?? 'all') as 'all' | 'odd' | 'even';
   const viewR = useRef(view); viewR.current = view;
   // U-202 (검토 S7-163f §1-3): the group's '돌려 보기' (the FP chart's too) — on this equipment
-  const turnRaw = view.get(TURN_KEY) as GroupTurn | null | undefined;
-  const turnHere = turnRaw && turnRaw.eq === eq ? { cams: turnRaw.cams, deg: turnRaw.deg } : null;
+  const turnHere = groupTurnOf(view.get(TURN_KEY), eq, model?.root);
+  useEffect(() => letGoIfElsewhere(viewR.current.get(TURN_KEY), eq, model?.root, () => viewR.current.set(TURN_KEY, null)), [eq, model?.root]);
   const turnSig = turnHere ? `${turnHere.cams.join(',')}@${turnHere.deg}` : '';
-  const setTurn = (cams: string[], deg: TurnDeg) => viewR.current.set(TURN_KEY, { eq, cams, deg } satisfies GroupTurn);
+  const setTurn = (cams: string[], deg: TurnDeg) => viewR.current.set(TURN_KEY, groupTurn(eq, model?.root, cams, deg));
   const winView = useMemo<WinView>(() => ({
     parity, paritySplit: false, axisMode: 'layers', fpMark: 'dot', fpJoinAll: false, zoom: null, playing: 'stopped',
     setParity: (p) => viewR.current.set('parity', p), setParitySplit: () => {}, setZoom: () => {}, setFpMark: () => {}, setFpJoinAll: () => {},
