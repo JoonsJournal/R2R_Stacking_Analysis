@@ -475,3 +475,43 @@ def test_record_before_after_route(client_heavy):
     assert c.get(f"/eqview/beforeafter?eq=EQA&at=2026-11-05T09:00&metric=score&n=all&dataset={ds}").json()["better"] == "higher"
     assert c.get(f"/eqview/beforeafter?eq=EQA&at=2026-11-05T09:00&n=5&dataset={ds}").status_code == 422
     c.delete(f"/equipments/EQA/equip-records/{a['id']}?dataset={ds}")
+
+
+def test_the_roll_file_key_is_the_rolls_content_not_the_data_sets_time(client_heavy, monkeypatch):
+    """U-201 ⑤ (검토 S7-163b): the data set's 'updated' (a DB pull · a reload) no longer renames every roll file — the key is the
+    roll's content stamp · the engine key · the heavy settings; after 'updated' changes the kept file is read (make not called)."""
+    c, ds, heavy, st = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[0]["roll_id"], bars[0]["product"]
+    a = heavy.features("EQA", prod, roll)
+    k0, info = heavy.key("EQA", prod, roll), st.data.info
+    old_u, old_ck = info.get("updated"), info.get("cache_key")
+    try:
+        info["updated"] = "2099-01-01T00:00:00"
+        assert heavy.key("EQA", prod, roll) == k0
+        monkeypatch.setattr(heavy, "make", lambda *x, **k: (_ for _ in ()).throw(AssertionError("made again")))
+        assert heavy.features("EQA", prod, roll) == a  # (read — not made)
+        info["cache_key"] = (old_ck or "") + "-another-engine"
+        assert heavy.key("EQA", prod, roll) != k0  # (another engine: made again — the rule kept)
+    finally:
+        info["updated"], info["cache_key"] = old_u, old_ck
+
+
+def test_the_content_stamp_moves_with_the_rolls_own_bars_only():
+    """U-201 ⑤: one function for the roll file and the label row (app.rollstamp) — a bar added · its status · its layers'
+    content changed → another stamp; another roll's bars · the row order → the same stamp; a restarted bar: its last segment."""
+    import pandas as pd
+    from app.eqview.phenom import row_fp
+    from app.rollstamp import stamp
+    b = pd.DataFrame({"roll_id": ["R1"] * 3, "bar_id": [1, 2, 3], "uid": ["u1", "u2", "u3"], "status": ["valid"] * 3, "usable": [True] * 3,
+                      "src": ["db"] * 3, "seg_no": [1, 1, 1], "n_layers": [600] * 3, "start_time": ["t1", "t2", "t3"], "end_time": ["e1", "e2", "e3"],
+                      "content_hash": ["h1", "h2", "h3"]})
+    s0 = stamp(b)
+    assert stamp(b.iloc[::-1]) == s0 and row_fp(b) == s0
+    assert stamp(pd.concat([b, b.assign(roll_id="R2", uid=["x1", "x2", "x3"])]).query("roll_id == 'R1'")) == s0
+    for col, v in (("content_hash", "h9"), ("status", "ng"), ("n_layers", 598), ("usable", False)):
+        assert stamp(b.assign(**{col: [b[col][0], b[col][1], v]})) != s0, col
+    assert stamp(pd.concat([b, b.iloc[[0]].assign(bar_id=4, uid="u4", start_time="t4")])) != s0
+    assert stamp(b.assign(status=["valid", "valid", "invalid"])) == stamp(b.iloc[:2])  # (an invalid bar is not read)
+    restarted = pd.concat([b.iloc[[0]].assign(seg_no=1, content_hash="old", start_time="t0"), b])  # (bar 1 restarted — its last segment counts)
+    assert stamp(restarted) == s0

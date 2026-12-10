@@ -1,6 +1,7 @@
 """The heavy step (docs/RC6_DESIGN_ROLL_TREND.md 10 · RC6_MULTIWINDOW 5): one roll's layer values → its bars' features
-(P1 · P2) and the repeat component's lines (P4), made once and kept per roll in <dataset>/rolltrend/ (key = the roll,
-the dataset's state and the settings' hash; deleting it only makes it again). The light step reads only this."""
+(P1 · P2) and the repeat component's lines (P4), made once and kept per roll in <dataset>/rolltrend/ (key = the roll, its
+content stamp (U-201 ⑤ — app.rollstamp: not the data set's 'updated', which changed every roll's key whenever the data set grew)
+· the engine key · the settings' hash; deleting it only makes it again). The light step reads only this."""
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +12,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from .. import camlead
+from .. import camlead, rollstamp
 from ..store import bar_cams, store
 from .features import VERSION as FEATURES_VERSION
 from .features import bar_features
@@ -113,12 +114,29 @@ def make(eq: str, product: str, roll: str) -> dict:
 HEAVY_KEYS = ("fit_max_points", "min_layers")
 
 
+_stamps: dict[tuple, str] = {}
+
+
+def content(eq: str, product: str, roll: str) -> str:
+    """The roll's content stamp (app.rollstamp) — remembered per data set state (a dict, dropped when it grows past 50,000)."""
+    k = (store.key, eq, product, roll)
+    got = _stamps.get(k)
+    if got is None:
+        if len(_stamps) > 50_000:
+            _stamps.clear()
+        bf = store.bf  # (no data set loaded · no bar table: the empty stamp)
+        got = _stamps[k] = rollstamp.stamp(roll_bars(eq, product, roll) if len(bf) and "equip_id" in bf.columns else pd.DataFrame())
+    return got
+
+
 def key(eq: str, product: str, roll: str, version: int | None = None) -> str:
-    """The roll's key for this dataset state and the heavy step's settings (the kept file's name) · `version`: another features
-    version's (U-194: an older file found — '다시 셈 필요')."""
+    """The roll's key for its content and the heavy step's settings (the kept file's name) · `version`: another features
+    version's (U-194: an older file found — '다시 셈 필요'). U-201 ⑤: the roll's content stamp and the engine key — the data set's
+    'updated' is not in it (a grown data set keeps the other rolls' files)."""
     s = settings()
     v = FEATURES_VERSION if version is None else version
-    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{v}".encode()).hexdigest()[:16]
+    engine = (store.data.info.get("cache_key") or "") if store.data is not None else ""
+    return hashlib.sha1(f"{eq}|{product}|{roll}|{content(eq, product, roll)}|{engine}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{v}".encode()).hexdigest()[:16]
 
 
 def _path(eq: str, product: str, roll: str):

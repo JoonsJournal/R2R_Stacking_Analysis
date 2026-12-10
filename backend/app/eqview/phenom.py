@@ -38,10 +38,10 @@ def file_stamp(cache_key: str, s_digest: str, cfg: dict) -> str:
 
 
 def row_fp(bars: pd.DataFrame) -> str:
-    """One roll's bars → its row stamp (uid · status · usable · dummy mark — what changes a label)."""
-    cols = [c for c in ("uid", "status", "usable", "src") if c in bars.columns]
-    t = bars[cols].astype(str).sort_values(cols[0]).to_csv(index=False) if len(bars) else ""
-    return hashlib.sha1(t.encode()).hexdigest()[:16]
+    """One roll's bars → its row stamp — the roll file's very content stamp (U-201 ⑤ · app.rollstamp: uid · status · usable ·
+    source · segment · layers · times · content — one function, so the label file and the roll file go stale together)."""
+    from ..rollstamp import stamp
+    return stamp(bars)
 
 
 def roll_table(bf: pd.DataFrame) -> pd.DataFrame:
