@@ -64,6 +64,26 @@ def _disp_rows(parts: Path) -> dict[str, int]:
     return out
 
 
+def disp_missing(ds: Path) -> dict:
+    """검토 S7-165c 라: the equipments of a data set folder whose layer values are there but whose computed displacement table is
+    empty (parquet headers only — cheap at open) → {n, of, eqs}."""
+    import pyarrow.parquet as pq
+    eqs, of = [], 0
+    parts = Path(ds) / "parts"
+    for d in sorted(parts.iterdir()) if parts.is_dir() else []:
+        lt, ld = d / "layers.parquet", d / "layer_disp.parquet"
+        try:
+            n_lt = pq.ParquetFile(lt).metadata.num_rows if lt.exists() else 0
+            n_ld = pq.ParquetFile(ld).metadata.num_rows if ld.exists() else 0
+        except Exception:  # noqa: BLE001
+            continue
+        if n_lt > 0:
+            of += 1
+            if n_ld == 0:
+                eqs.append(d.name)
+    return {"n": len(eqs), "of": of, "eqs": eqs}
+
+
 def disp_guard(data, target: Path) -> None:
     """검토 S7-165c 다 — before every save: an equipment that HAD displacement rows in the folder being replaced, still has
     valid · ng bars, and would have none → DispLoss (the save not made · the old folder kept · the job fails, said). The field's

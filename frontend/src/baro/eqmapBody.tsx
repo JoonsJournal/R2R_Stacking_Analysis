@@ -21,6 +21,7 @@ import { type CauseMark, useCauseMarks } from './eqview/causeMarks';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { carryCell, clearCarry } from './carry';
+import { DispLine } from './DispLine';
 import { CalcLine } from './CalcLine';
 
 /** The phenomena (the columns — the server's order): their short head and their full name. */
@@ -99,6 +100,7 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
   return (
     <div className="baro-eqmap-body" data-testid="eqmap-body" data-ds={root} data-l1={l1 ? `${l1.done}/${l1.total}` : ''}
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
+      <DispLine root={root} />{/* (검토 S7-165c 라 · 마: equipments with no computed layer values — said, not an empty map) */}
       <CalcLine root={root} own={l1 ?? null} testid="eqmap-calc" />{/* (U-201 ①: the labels' progress — this target's a / b and the whole) */}
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
