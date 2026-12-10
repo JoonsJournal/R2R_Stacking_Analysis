@@ -27,7 +27,7 @@ from barshape import dataset, dedup, formats, segments
 from barshape.dbsource.cancel import CancelToken
 
 from .. import aggregate, layer_name
-from ..store import store
+from ..store import save_keeping, store
 
 STAGES = [
     ("upload", "업로드 수신"),
@@ -945,7 +945,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             else:
                 new.info.setdefault("source", "file")
             new.info.setdefault("uploads", []).append(entry)
-            dataset.save(new, reg.root)
+            save_keeping(new, reg.root)
         main_ds = new
         job.step(i, current=new.info["name"])
     job.db.pop("db_rows", None)  # saved with the dataset; not kept in the job
@@ -1133,7 +1133,7 @@ def resolve(job: Job, choices: dict[str, str]) -> dict:
         add = [job.raws[want]] if want not in present and want in job.raws else []
         remove = {o["content_hash"] for o in c["options"] if o["content_hash"] != want and o["content_hash"] in present}
         new = dataset.ingest(data, add, meta, remove_hashes=remove, n_workers=store.settings.n_workers)
-        dataset.save(new, reg.root)
+        save_keeping(new, reg.root)
         if new.info["id"] in store.views:
             from .. import summary  # noqa: PLC0415
             p = reg.path(new.info["id"])

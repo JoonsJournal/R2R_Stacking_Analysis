@@ -22,7 +22,7 @@ from . import db as dbapi
 from . import equipment_sizes, layer_name, logs, paths, qapi, quality
 from . import matrix as mx
 from . import models as m
-from .store import View, bar_detail, diff_dict, feature_dict, store
+from .store import View, bar_detail, diff_dict, feature_dict, save_keeping, store
 from .store import bar_margin as store_bar_margin, cause_inputs as store_cause_inputs  # (만약 보기 걸음 1)
 
 
@@ -2977,7 +2977,7 @@ def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
         ov["by"] = request.client.host if request.client else None
         new = dataset.regroup(_full(v), store.meta or store.load_meta(), ov)
         timings["rolls_s"] = round(time.perf_counter() - t0, 3)
-        dataset.save(new, store.registry.root)
+        save_keeping(new, store.registry.root)
         timings["save_s"] = round(time.perf_counter() - t0 - timings["rolls_s"], 3)
         if v.data.lazy_path is not None:  # the server keeps the bar tables only (PLAN P2)
             new = dataset.load(store.registry.path(new.info["id"]), lazy=True)
@@ -3275,7 +3275,7 @@ def recompute(ds_id: str):
     with v.lock:
         new = dataset.ingest(_full(v), [], store.meta or store.load_meta(), recompute_all=True,
                              n_workers=store.settings.n_workers)
-        dataset.save(new, store.registry.root)
+        save_keeping(new, store.registry.root)
         store.drop(ds_id)
     return _ds_info(new.info, store.default())
 

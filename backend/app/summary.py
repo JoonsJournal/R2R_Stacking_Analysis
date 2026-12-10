@@ -272,7 +272,8 @@ def _prepare_at(path: str, meta_dir: str, n_workers: int | None, progress: str |
                                 stage=lambda name: say.stage(name))
         out["recomputed"] = fresh is not data
         say.stage("save")
-        dataset.save(fresh, p.parent, verify=old)
+        from .store import save_keeping  # (검토 S7-164 ⑤ ①: the derived files keyed by content carried into the new folder)
+        save_keeping(fresh, p.parent, verify=old)
         out["converted"], out["storage"] = old, dataset.STORAGE
         info = fresh.info
     if read(p, info) is None:

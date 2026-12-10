@@ -41,6 +41,44 @@ LEFTOVER_AGE_S = 3600  # a save / conversion writes its folder well within this;
 STAGING_AGE_S = 12 * 3600  # a load's staging files (its DB rows, its spilled pieces) live while it runs
 
 
+# 검토 S7-164 ⑤ ①: the files the app makes in a data set's folder that are keyed by what the rolls ARE (U-201 ⑤ — rollstamp) —
+# the engine's dataset.save writes a new folder and carries only its KEEP_FILES (loads.json), so every append dropped them all:
+# every roll file · every label row was made again after each DB pull. save_keeping carries these into the new folder.
+DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase")
+
+
+def save_keeping(data, root: Path, **kw) -> Path:
+    """dataset.save — the DERIVED entries of the folder it replaces set aside (".<id>.keep-*") and put back into the new one
+    (what the new folder already has is left as it is). A save that fails: they go back into the folder as it was."""
+    import uuid
+    root = Path(root)
+    target = root / str(data.info["id"])
+    aside = None
+    if target.is_dir():
+        have = [n for n in DERIVED if (target / n).exists()]
+        if have:
+            aside = root / f".{data.info['id']}.keep-{uuid.uuid4().hex[:6]}"
+            aside.mkdir()
+            for n in have:
+                (target / n).rename(aside / n)
+    try:
+        out = dataset.save(data, root, **kw)
+    except BaseException:
+        if aside is not None:
+            _put_back(aside, target)
+        raise
+    if aside is not None:
+        _put_back(aside, out)
+    return out
+
+
+def _put_back(aside: Path, target: Path) -> None:
+    for p in list(aside.iterdir()):
+        if target.is_dir() and not (target / p.name).exists():
+            p.rename(target / p.name)
+    shutil.rmtree(aside, ignore_errors=True)
+
+
 def recover_leftovers(root: Path, now: float | None = None) -> list[str]:
     """At server start (item 3 of the 11/14 install check): what a server stopped in the middle of a save left in
     the datasets folder (dataset.save writes ".<id>.tmp-*", swaps the folder through ".<id>.old-*").
@@ -60,10 +98,15 @@ def recover_leftovers(root: Path, now: float | None = None) -> list[str]:
         except OSError:
             return 0.0
     for p in sorted(root.iterdir()):
-        m = re.fullmatch(r"\.(.+)\.(tmp|old)-[0-9a-f]{6}", p.name)
+        m = re.fullmatch(r"\.(.+)\.(tmp|old|keep)-[0-9a-f]{6}", p.name)
         if not m or not p.is_dir():
             continue
         target = root / m.group(1)
+        if m.group(2) == "keep":  # (save_keeping stopped in the middle: the derived files go back where they are missing)
+            if target.is_dir():
+                _put_back(p, target)
+                out.append(f"되돌림: {m.group(1)} 의 셈 파일(저장 도중 멈춘 서버가 비켜 둔 것)")
+            continue
         try:
             if m.group(2) == "old" and not target.exists() and (p / "dataset.json").exists():
                 p.rename(target)
@@ -458,7 +501,7 @@ class Store:
             base = dataset.empty("synthetic_v0", "synthetic_v0", existing["id"] if existing else None)
             data = dataset.ingest(base, raws, meta, n_workers=self.settings.n_workers)
             data.info["raw_dir_key"] = raw_key
-            dataset.save(data, reg.root)
+            save_keeping(data, reg.root)
             reg.activate(data.info["id"])
             self.activate(data)
             return data

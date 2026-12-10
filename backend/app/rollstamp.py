@@ -22,9 +22,37 @@ def last_segments(bars: pd.DataFrame) -> pd.DataFrame:
     return (b.sort_values(by) if by else b).groupby(["roll_id", "bar_id"], sort=False).tail(1)
 
 
+TIMES = ("start_time", "end_time")
+FLAGS = ("usable",)
+
+
+def _word(v, col: str) -> str:
+    """One value's text, whatever the column's dtype (검토 S7-164 ⑤ ②: a data set grown by appending turns int columns into
+    float ('600' → '600.0'), bool into nullable bool, times into another form — the stamp must not move with that):
+    missing → '' · a flag → '1' / '0' · a time → ISO seconds · a whole number → its integer · another number → 12 digits · text as is."""
+    if v is None or (not isinstance(v, str) and pd.isna(v)):
+        return ""
+    if col in FLAGS:
+        return "1" if str(v).strip().lower() in ("1", "true", "1.0", "yes") else "0"
+    if col in TIMES:
+        t = pd.to_datetime(v, errors="coerce")
+        return str(v) if pd.isna(t) else t.tz_localize(None).strftime("%Y-%m-%dT%H:%M:%S") if t.tzinfo else t.strftime("%Y-%m-%dT%H:%M:%S")
+    if isinstance(v, bool):
+        return "1" if v else "0"
+    if isinstance(v, (int, float)) or hasattr(v, "dtype"):
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return str(v)
+        return str(int(f)) if f.is_integer() else f"{f:.12g}"
+    return str(v)
+
+
 def stamp(bars: pd.DataFrame) -> str:
-    """sha1 of the roll's bars (COLS that exist · by uid) — the first 16."""
+    """sha1 of the roll's bars (COLS that exist · each value's text by _word · by uid) — the first 16."""
     b = last_segments(bars)
     cols = [c for c in COLS if c in b.columns]
-    t = b[cols].astype(str).sort_values(cols[0]).to_csv(index=False) if len(b) and cols else ""
-    return hashlib.sha1(t.encode()).hexdigest()[:16]
+    if not len(b) or not cols:
+        return hashlib.sha1(b"").hexdigest()[:16]
+    rows = sorted("\t".join(_word(v, c) for c, v in zip(cols, r, strict=True)) for r in b[cols].itertuples(index=False, name=None))
+    return hashlib.sha1(("\t".join(cols) + "\n" + "\n".join(rows)).encode()).hexdigest()[:16]

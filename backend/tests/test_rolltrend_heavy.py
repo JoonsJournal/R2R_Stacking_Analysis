@@ -504,14 +504,77 @@ def test_the_content_stamp_moves_with_the_rolls_own_bars_only():
     from app.eqview.phenom import row_fp
     from app.rollstamp import stamp
     b = pd.DataFrame({"roll_id": ["R1"] * 3, "bar_id": [1, 2, 3], "uid": ["u1", "u2", "u3"], "status": ["valid"] * 3, "usable": [True] * 3,
-                      "src": ["db"] * 3, "seg_no": [1, 1, 1], "n_layers": [600] * 3, "start_time": ["t1", "t2", "t3"], "end_time": ["e1", "e2", "e3"],
+                      "src": ["db"] * 3, "seg_no": [1, 1, 1], "n_layers": [600] * 3, "start_time": ["2026-11-02 06:00:00", "2026-11-02 06:40:00", "2026-11-02 07:20:00"],
+                      "end_time": ["2026-11-02 06:15:00", "2026-11-02 06:55:00", "2026-11-02 07:35:00"],
                       "content_hash": ["h1", "h2", "h3"]})
     s0 = stamp(b)
     assert stamp(b.iloc[::-1]) == s0 and row_fp(b) == s0
     assert stamp(pd.concat([b, b.assign(roll_id="R2", uid=["x1", "x2", "x3"])]).query("roll_id == 'R1'")) == s0
     for col, v in (("content_hash", "h9"), ("status", "ng"), ("n_layers", 598), ("usable", False)):
         assert stamp(b.assign(**{col: [b[col][0], b[col][1], v]})) != s0, col
-    assert stamp(pd.concat([b, b.iloc[[0]].assign(bar_id=4, uid="u4", start_time="t4")])) != s0
+    assert stamp(pd.concat([b, b.iloc[[0]].assign(bar_id=4, uid="u4", start_time="2026-11-02 08:00:00")])) != s0
     assert stamp(b.assign(status=["valid", "valid", "invalid"])) == stamp(b.iloc[:2])  # (an invalid bar is not read)
-    restarted = pd.concat([b.iloc[[0]].assign(seg_no=1, content_hash="old", start_time="t0"), b])  # (bar 1 restarted — its last segment counts)
+    restarted = pd.concat([b.iloc[[0]].assign(seg_no=1, content_hash="old", start_time="2026-11-02 05:50:00"), b])  # (bar 1 restarted — its last segment counts)
     assert stamp(restarted) == s0
+
+
+def test_the_content_stamp_does_not_move_with_the_columns_dtype():
+    """검토 S7-164 ⑤ ②: appending to a data set turns int into float · bool into nullable bool · times into Timestamps — the
+    same bars give the same stamp whatever the dtypes."""
+    import numpy as np
+    import pandas as pd
+    from app.rollstamp import stamp
+    b = pd.DataFrame({"roll_id": ["R1"] * 2, "bar_id": [1, 2], "uid": ["u1", "u2"], "status": ["valid", "ng"], "usable": [True, False], "src": ["db", "db"],
+                      "seg_no": [1, 1], "n_layers": [600, 598], "start_time": ["2026-11-02 06:00:00", "2026-11-02 06:40:00"],
+                      "end_time": ["2026-11-02 06:15:00", None], "content_hash": ["h1", "h2"]})
+    s0 = stamp(b)
+    as_float = b.assign(n_layers=b["n_layers"].astype(float), seg_no=b["seg_no"].astype(float), bar_id=b["bar_id"].astype(float))
+    nullable = b.assign(usable=b["usable"].astype("boolean"), n_layers=b["n_layers"].astype("Int64"))
+    times = b.assign(start_time=pd.to_datetime(b["start_time"]), end_time=pd.to_datetime(b["end_time"]))
+    as_text = b.assign(usable=b["usable"].astype(str), n_layers=b["n_layers"].astype(str))
+    obj = b.astype(object).assign(end_time=[b["end_time"][0], np.nan])
+    for x in (as_float, nullable, times, as_text, obj):
+        assert stamp(x) == s0
+    assert stamp(b.assign(n_layers=[600, 597])) != s0 and stamp(b.assign(usable=[True, True])) != s0
+
+
+def test_a_save_carries_the_derived_files_into_the_new_folder(tmp_path, monkeypatch):
+    """검토 S7-164 ⑤ ①: the engine's dataset.save writes a new folder (only loads.json carried) — save_keeping puts the files keyed
+    by content (rolltrend/ · phenom.parquet · whatif/ · partsbase/) back; what the save wrote itself stays; a failed save leaves
+    them where they were; a keep folder left by a stopped server goes back at start."""
+    from app import store as S
+    ds = tmp_path / "abc"
+    (ds / "rolltrend").mkdir(parents=True)
+    (ds / "rolltrend" / "k.json").write_text("{}")
+    (ds / "phenom.parquet").write_text("p")
+    (ds / "bar_features.parquet").write_text("old")
+
+    class D:
+        info = {"id": "abc"}
+
+    def fake_save(data, root, **kw):  # (as the engine: a new folder, swapped in · the old one removed)
+        new = root / ".abc.tmp-000000"
+        new.mkdir()
+        (new / "bar_features.parquet").write_text("new")
+        import shutil
+        shutil.rmtree(root / "abc")
+        new.rename(root / "abc")
+        return root / "abc"
+    monkeypatch.setattr(S.dataset, "save", fake_save)
+    out = S.save_keeping(D(), tmp_path)
+    assert (out / "rolltrend" / "k.json").exists() and (out / "phenom.parquet").read_text() == "p" and (out / "bar_features.parquet").read_text() == "new"
+    assert not [p for p in tmp_path.iterdir() if ".keep-" in p.name]
+
+    def broken(data, root, **kw):
+        raise OSError("disk full")
+    monkeypatch.setattr(S.dataset, "save", broken)
+    try:
+        S.save_keeping(D(), tmp_path)
+    except OSError:
+        pass
+    assert (ds / "rolltrend" / "k.json").exists() and (ds / "phenom.parquet").exists()
+    keep = tmp_path / ".abc.keep-a1b2c3"
+    keep.mkdir()
+    (ds / "phenom.parquet").rename(keep / "phenom.parquet")
+    lines = S.recover_leftovers(tmp_path)
+    assert (ds / "phenom.parquet").exists() and not keep.exists() and any("되돌림" in x for x in lines)
