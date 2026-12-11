@@ -3,6 +3,7 @@
 // mark (ARCH_07 6.2 — on, never kept off). What comes after keeps its place, off, with the reason (U-46). The frame's
 // own (windows · boards · explorer · detail pane · theme · 발표 보기) are core's; the FP run chart is the first model
 // window's (`open.fprun`). A chart's tool row (value kinds · layers · zoom — R-23) comes with that window.
+import { DbConnect } from './dbConnect';
 import type { Command } from '../core/commands';
 import { pickedLevel } from './pickedLevel';
 import { sameRef } from '../core/targets/types';
@@ -20,7 +21,7 @@ type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
   // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
   // (차례 8 걸음 1: `win` — a window with that handler takes the line first; else the old frame's)
-  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' }
+  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' | 'db' }
     // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
     | { go: 'bars' | 'roll' | 'cause' | 'eq'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
@@ -41,7 +42,7 @@ const hp = (group: string, big = true): P => ({ tab: 'tab.help', group, big });
 export const ROWS: Row[] = [
   // 파일 · 홈
   { id: 'go.data', term: 'baro.c.go.data', one: 'baro.c1.go.data', icon: 'o-db', places: [f('baro.g.data')], old: 'data' },
-  { id: 'data.db', term: 'baro.c.data.db', one: 'baro.c1.data.db', icon: 'a-dbin', places: [f('baro.g.data'), h('baro.g.import')], old: 'data' },
+  { id: 'data.db', term: 'baro.c.data.db', one: 'baro.c1.data.db', icon: 'a-dbin', places: [f('baro.g.data'), h('baro.g.import')], panel: 'db' }, // (8단계 §2-1: the 2판 modal — not the old ① screen)
   { id: 'data.file', term: 'baro.c.data.file', one: 'baro.c1.data.file', icon: 'a-filein', places: [f('baro.g.data'), h('baro.g.import')], old: 'data' },
   { id: 'ws.save', term: 'baro.c.ws.save', one: 'baro.c1.ws.save', icon: 'save', places: [f('baro.g.ws'), h('baro.g.save')], later: 'baro.off.u46' },
   { id: 'ws.open', term: 'baro.c.ws.open', one: 'baro.c1.ws.open', icon: 'folder', places: [f('baro.g.ws')], later: 'baro.off.u46' },
@@ -117,7 +118,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
       run: (cx) => { const u = qualityReportUrl(cx.root, cx.members, cx.fence); if (!u) { cx.say?.(t('baro.report.outside')); return; }
         void runXlsx(u, 'quality_report.xlsx', (s) => cx.say?.(s)).catch((e) => cx.say?.(String(e instanceof Error ? e.message : e))); },
     } : 'panel' in x ? {
-      run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : createElement(About, { root: cx.root ?? null })),
+      run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : x.panel === 'db' ? createElement(DbConnect, { root: cx.root ?? null }) : createElement(About, { root: cx.root ?? null })),
     } : {
       badge: 'baro.badge.old',
       // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)

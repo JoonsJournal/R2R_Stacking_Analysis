@@ -32,14 +32,16 @@ function StatusChip({ st, busy, site }: { st: SiteStatus | null; busy: boolean; 
   );
 }
 
-export default function DbLoad() {
+/** `fixedSite` (8단계 §2-1 걸음 2 · 3): the 2판 DB connection modal chose the site in its first step — this screen takes it as
+ *  given (no site picker here) and is the range · preview · load of that site. */
+export default function DbLoad({ fixedSite }: { fixedSite?: string } = {}) {
   const current = useDatasetId();
   const set = useUI((s) => s.set);
   const version = useUI((s) => s.dsVersion);
   const [sitesRes, sitesErr, , sitesRetry] = useAsync(() => api.sites(), []);
   const [siteId, setSiteId] = useState<string | null>(null);
   const site: Site | undefined = sitesRes?.sites.find((s) => s.id === siteId);
-  useEffect(() => { if (sitesRes && !siteId) setSiteId(knownSite(sitesRes)); }, [sitesRes, siteId]); // only a configured site
+  useEffect(() => { if (sitesRes && !siteId) setSiteId(fixedSite && sitesRes.sites.some((x) => x.id === fixedSite) ? fixedSite : knownSite(sitesRes)); }, [sitesRes, siteId, fixedSite]); // only a configured site
   const [st, setSt] = useState<SiteStatus | null>(null);
   const [stBusy, setStBusy] = useState(false);
   const siteNow = useRef<string | null>(null); // an answer for a site no longer chosen is dropped
@@ -285,10 +287,10 @@ export default function DbLoad() {
   return (
     <div className="db-load" data-testid="db-load">
       <div className="row" style={{ gap: 8 }}>
-        <label htmlFor="db-site" className="small">사이트</label>
+        {!fixedSite && <><label htmlFor="db-site" className="small">사이트</label>
         <select id="db-site" className="select sm" value={siteId ?? ''} onChange={(e) => { setSiteId(e.target.value); setEquips([]); }}>
           {sitesRes.sites.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.tz})</option>)}
-        </select>
+        </select></>}
         <StatusChip st={st} busy={stBusy} site={site?.name ?? siteId ?? ''} />
         <button type="button" className="btn sm" onClick={() => check(true)} disabled={stBusy}>연결 테스트</button>
         {site && !site.usable && <span className="small muted" data-testid="db-not-usable">이 사이트는 아직 쓸 수 없음 — 서버 담당자에게</span>}{/* (v0.7.0 H4 · review S5-12 §2: site names only — no address · database · table, in either frame) */}
