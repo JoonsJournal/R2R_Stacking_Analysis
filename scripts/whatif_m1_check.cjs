@@ -34,12 +34,12 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   try {
     // ① 90°
     await model(process.env.EQ || '');
-    let body = await whatif(2, 90);
+    let body = await whatif(3, 90); // (FP4 — the camera that decides this model's margins; FP3 at 90° moves no grade here: FP4 stays the worst)
     const hd = body.getByTestId('whatif-head'), head = (await hd.innerText()).replace(/\s+/g, ' ');
     const n = { up: Number(await hd.getAttribute('data-up')), down: Number(await hd.getAttribute('data-down')), same: Number(await hd.getAttribute('data-same')) };
     const chip = (await body.locator('.muted').filter({ hasText: '돌아감' }).first().innerText().catch(() => '')).trim();
     check(`① 90°: "${chip}" · "${head.slice(0, 80)}" · ② ${await body.getByTestId('whatif-flow').count()} · up ${n.up} · down ${n.down} · same ${n.same}`,
-      /FP3 90° 돌아감 → 바로잡음/.test(chip) && (await body.getByTestId('whatif-flow').count()) === 1 && n.up + n.down > 0 && (await body.getByTestId('whatif-m1-180').count()) === 0, { chip, head, n });
+      /FP4 90° 돌아감 → 바로잡음/.test(chip) && (await body.getByTestId('whatif-flow').count()) === 1 && n.up + n.down > 0 && (await body.getByTestId('whatif-m1-180').count()) === 0, { chip, head, n });
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_90_d1920.png` });
     await p.context().close();
     // ② 180° — no grade moves · said · ② ③ folded

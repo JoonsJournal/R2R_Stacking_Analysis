@@ -34,20 +34,21 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
     <div data-testid={`whatif-m1bar-${which}`} style={{ minWidth: 260 }}>
       <b>{which === 'now' ? t('baro.wi.m1bar.now') : t('baro.wi.m1bar.after', { cam: a?.cam ?? '', deg: turn })}</b>
       <div data-testid={`whatif-m1bar-${which}-grade`}>{t('baro.wi.m1bar.grade', { g: s?.grade ?? '—', m: f(s?.margin, 1), drop: s?.drop ?? '—', cam: s?.deciding ?? '—' })}</div>
-      <table className="tbl small" style={{ marginTop: 4 }}><tbody>
+      <table className="small" style={{ marginTop: 4, borderCollapse: 'collapse', width: '100%' }}><tbody>
         {keys.map((k) => <tr key={k} data-key={k} data-changed={ch.has(k) ? 1 : 0} style={{ fontWeight: ch.has(k) ? 700 : 400, opacity: ch.has(k) ? 1 : 0.7 }}>
-          <td>{ixName(k)}</td><td style={{ textAlign: 'right' }}>{f(s?.shape?.[k])}</td></tr>)}
+          <td style={{ padding: '2px 8px 2px 0', borderBottom: '1px solid var(--stroke-1)' }}>{ixName(k)}</td><td style={{ textAlign: 'right', padding: '2px 0', borderBottom: '1px solid var(--stroke-1)' }}>{f(s?.shape?.[k])}</td></tr>)}
       </tbody></table>
-      {s?.modes && <div className="small" data-testid={`whatif-m1bar-${which}-modes`} style={{ marginTop: 4 }}>{t('baro.wi.m1bar.modes')} {MODES.map((m) => `${m} ${f(s.modes!.g[m], 2)}`).join(' · ')}</div>}
+      {s?.modes && <div className="small" style={{ marginTop: 4, color: 'var(--text-2)' }} data-testid={`whatif-m1bar-${which}-modes`}>{t('baro.wi.m1bar.modes')} {MODES.map((m) => `${m} ${f(s.modes!.g[m], 2)}`).join(' · ')}</div>}
     </div>);
   return (
-    <div className="panel" data-testid="whatif-m1bar" data-uid={uid} data-changed={a?.changed?.length ?? ''} style={{ marginTop: 8, padding: 8 }}>
+    <div data-testid="whatif-m1bar" data-uid={uid} data-changed={a?.changed?.length ?? ''} /* (the window's own colours — a 'panel' is light in the dark theme) */
+      style={{ marginTop: 8, padding: 8, border: '1px solid var(--stroke-2)', borderRadius: 6, color: 'var(--text-1)' }}>
       <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>{t('baro.wi.m1bar.head')}</b>
         <select className="core-input t-body" data-testid="whatif-m1bar-pick" value={uid} onChange={(e) => setUid(e.target.value)}>
           {bars.slice(0, 300).map((b) => <option key={b.uid} value={b.uid}>{b.uid.split('|').slice(2, 4).join(' · ')}</option>)}
         </select>
-        {a && !a.left && <span className="muted" data-testid="whatif-m1bar-say">{a.grade_changed ? t('baro.wi.m1bar.gradeMoved') : t('baro.wi.m1bar.gradeSame', { n: a.changed?.length ?? 0 })}</span>}
+        {a && !a.left && <span data-testid="whatif-m1bar-say" style={{ color: 'var(--text-2)' }}>{a.grade_changed ? t('baro.wi.m1bar.gradeMoved') : t('baro.wi.m1bar.gradeSame', { n: a.changed?.length ?? 0 })}</span>}
       </div>
       {err && <div className="muted" data-testid="whatif-m1bar-err">{err}</div>}
       {a?.left && <div className="muted" data-testid="whatif-m1bar-left">{t('baro.wi.m1bar.left', { why: a.left })}</div>}
