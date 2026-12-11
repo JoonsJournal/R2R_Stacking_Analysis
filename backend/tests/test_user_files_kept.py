@@ -29,7 +29,7 @@ def test_the_users_own_files_survive_a_save(tmp_path):
 ENGINE = {"dataset.json", "loads.json", "layers.parquet", "layer_disp.parquet", "segments.parquet", "bar_features.parquet", "db_rows.parquet"}
 ELSEWHERE = {"thresholds.json", "rolltrend_overrides.json", "ports.json", "loader.json", "jobs.json", "display.json", "accumulate.json",
              "usage_counts.json", "terms.json", "site_stats.json", "rolltrend.json", "roll_matrix.json", "display_overrides.json", "cause.json",
-             "cause_overrides.json", "accumulate_state.json"}  # (config · logs · the app's own folder — not a data set's)
+             "cause_overrides.json", "accumulate_state.json", "eta_records.json"}  # (config · logs · the app's own folder — not a data set's)
 
 
 def test_every_name_the_app_writes_into_a_path_is_classified():

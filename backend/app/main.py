@@ -3465,8 +3465,13 @@ def recompute_job(ds_id: str):
             store.drop(ds_id)
         job.enter("open")
         job.result = {"dataset": ds_id, "bars": int(new.info.get("n_bars") or 0)}
+        from . import eta
+        eta.record("recompute", int(new.info.get("n_bars") or 0), time.time() - job.started, guess["s"])
+    from . import eta as _eta
+    info = json.loads((store.registry.path(ds_id) / "dataset.json").read_text(encoding="utf-8"))
+    guess = _eta.eta("recompute", int(info.get("n_bars") or 0))
     job = compjobs.start("recompute", f"recompute|{ds_id}", RECOMPUTE_STAGES, fn, weights=RECOMPUTE_WEIGHTS, reuse_done=False, root=ds_id, steady=True)
-    return {"job_id": job.id}
+    return {"job_id": job.id, "eta": guess}
 
 
 @app.get("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)

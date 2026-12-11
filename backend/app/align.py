@@ -65,7 +65,12 @@ def check(path: Path, key: str | None = None, progress: Callable[[int, int], Non
             pass
     bf = path / "bar_features.parquet"
     st = pd.read_parquet(bf, columns=["status"])["status"].value_counts().to_dict() if bf.exists() else {}
+    import time as _t
+    t0 = _t.time()
     dup = duplicates(path, progress)
+    if dup:
+        from . import eta
+        eta.record("check", dup["rows"], _t.time() - t0)
     dm = disp_missing(path)
     h = {"stamp": stamp, "format": d.get("format"), "storage": d.get("storage"), "schema_version": d.get("schema_version"),
          "engine_current": (d.get("cache_key") == key) if key else None, "refused": (path / "engine_refused.json").exists(),

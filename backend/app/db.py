@@ -340,6 +340,10 @@ def rebuild_from_rows(ds_id: str):
         raise HTTPException(404, f"데이터 세트 {ds_id} 이 없습니다")
     if not (p / "db_rows.parquet").exists():
         raise HTTPException(409, "받은 행이 없는 데이터 세트 — 지수만 다시 계산하거나, 같은 범위를 다시 받으세요")
-    job = jobmod.jobs.create([], source="db", rebuild_of=ds_id, db={})
+    import pyarrow.parquet as pq
+
+    from . import eta
+    guess = eta.eta("rebuild", pq.ParquetFile(p / "db_rows.parquet").metadata.num_rows)
+    job = jobmod.jobs.create([], source="db", rebuild_of=ds_id, db={"eta_s": guess["s"]})
     jobmod.jobs.start(job)
-    return {"job_id": job.id}
+    return {"job_id": job.id, "eta": guess}

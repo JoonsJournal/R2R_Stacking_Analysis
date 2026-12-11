@@ -480,6 +480,9 @@ def run(job: Job, activate: bool = True) -> None:
             fmts = sorted({r.fmt for r in raws})
             common(job, raws, fmts, meta, reg, activate)
             del raws
+            if job.rebuild_of and job.db.get("rebuild_t0"):
+                from .. import eta
+                eta.record("rebuild", job.db.get("rebuild_rows") or 0, time.time() - job.db["rebuild_t0"], job.db.get("eta_s"))
         finally:
             f = job.db.pop("db_rows_file", None) if isinstance(job.db, dict) else None
             if f:  # a load that stopped before its save: no staging file left behind
@@ -686,6 +689,7 @@ def rows_source(job: Job) -> list[formats.RawFile]:
     from ..dbrows import drop_repeated
     work, dup = drop_repeated(rows)
     job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), len(rows)
+    job.db["rebuild_t0"], job.db["rebuild_rows"] = time.time(), len(rows)  # (U-204 차례 6: the actual time recorded at the end)
     raws, rep = normalize.normalize(list(rows.columns), work, str(info.get("site") or "?"), f, tz=info.get("tz"))
     rep.update(dup)
     del work
