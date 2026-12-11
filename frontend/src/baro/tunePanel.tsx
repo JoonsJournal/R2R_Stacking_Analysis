@@ -6,11 +6,13 @@ import { api, setApiDataset, type LoadRecord } from '../api';
 import { RolltrendSummary } from '../views/RolltrendSummary';
 import { t } from '../core/terms';
 import './oldParts.css';
+import { LoadState } from '../components/LoadState';
 
 export function TunePanel({ root }: { root: string | null }) {
   const [tab, setTab] = useState<'load' | 'tune'>('load');
   const [rec, setRec] = useState<LoadRecord | null | undefined>(undefined);
-  useEffect(() => { let live = true; api.recentLoads(50).then((l) => { if (live) setRec(l.find((x) => x.dataset_id === root) ?? null); }).catch(() => { if (live) setRec(null); }); return () => { live = false; }; }, [root]);
+  const [err, setErr] = useState<string | null>(null), [tries, setTries] = useState(0); // (§9-2: waits and fails in the old form — a failure is not 'no record')
+  useEffect(() => { let live = true; api.recentLoads(50).then((l) => { if (live) setRec(l.find((x) => x.dataset_id === root) ?? null); }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); }); return () => { live = false; }; }, [root, tries]);
   setApiDataset(root); // (rc8's summary reads the data set the frame shows)
   const row = (k: string, v: number | string | null | undefined) => (
     <tr key={k} data-key={k}><td style={{ padding: '3px 12px 3px 0', color: 'var(--text-2)' }}>{t(`baro.tune.${k}`)}</td><td style={{ textAlign: 'right' }}>{v == null ? '—' : typeof v === 'number' ? v.toLocaleString() : v}</td></tr>);
@@ -19,7 +21,7 @@ export function TunePanel({ root }: { root: string | null }) {
       <div className="row" role="tablist" style={{ gap: 6, marginBottom: 8 }}>
         {(['load', 'tune'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`tune-tab-${k}`} className={`core-btn t-body${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t(`baro.tune.tab.${k}`)}</button>)}
       </div>
-      {tab === 'load' ? (rec === undefined ? <div className="small">{t('baro.dsp.wait')}</div> : rec === null ? <div className="small" data-testid="tune-none">{t('baro.tune.none')}</div> : (
+      {tab === 'load' ? (err ? <div data-testid="tune-err"><LoadState err={err} onRetry={() => { setErr(null); setRec(undefined); setTries((x) => x + 1); }} compact /></div> : rec === undefined ? <div className="small"><LoadState err={null} label={t('baro.dsp.wait')} compact /></div> : rec === null ? <div className="small" data-testid="tune-none">{t('baro.tune.none')}</div> : (
         <div data-testid="tune-load">
           <div className="row" style={{ gap: 10, alignItems: 'center', marginBottom: 12 }}>
             <span className="small" data-testid="tune-chip" style={{ border: '1px solid var(--stroke-2)', borderRadius: 4, padding: '3px 10px' }}>{t('baro.tune.when', { at: rec.finished_at?.replace('T', ' ').slice(0, 16) ?? '—', src: rec.source === 'db' ? `DB · ${rec.site ?? ''}` : t('baro.dsp.file') })}</span>

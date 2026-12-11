@@ -86,7 +86,7 @@ export const ROWS: Row[] = [
   { id: 'cause.copy', term: 'baro.c.cause.copy', one: 'baro.c1.cause.copy', icon: 'copy', places: [c('baro.g.report', false)], old: 'cause', level: { of: 'cause' }, win: 'cause.copy' }, // (차례 8 걸음 1: a 원인 분석 window with its report takes it — else the old frame's as before)
   // 도구 · 보기 · 도움말
   { id: 'tool.tune', term: 'baro.c.tool.tune', one: 'baro.c1.tool.tune', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'tune' }, // (8단계 §2-5: the 2판 modal)
-  { id: 'tool.settings', term: 'baro.c.tool.settings', one: 'baro.c1.tool.settings', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'settings' }, // (8단계 §2-4)
+  { id: 'tool.settings', term: 'baro.c.tool.settings', one: 'baro.c1.tool.settings', icon: 'gear', places: [o('baro.g.tune')], panel: 'settings' }, // (8단계 §2-4)
   { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
   { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], later: 'baro.off.docsRc8' }, // (S7-174a: rc8)
   { id: 'help.keys', term: 'baro.c.help.keys', one: 'baro.c1.help.keys', icon: 'kbd', places: [hp('baro.g.help')], panel: 'keys' }, // (S7-174a)

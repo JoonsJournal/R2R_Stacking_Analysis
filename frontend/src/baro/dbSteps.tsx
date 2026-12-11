@@ -194,6 +194,9 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
       </details>
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, padding: '14px 20px', justifyContent: 'space-between' }}>
         <button type="button" className="core-btn t-body" data-testid="dbs-bg" onClick={close}>{t('baro.dbs.bg')}</button>
+        {snap.source === 'db' && snap.status === 'running' && <span style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>{snap.pause /* (F21 — the old load window's, at any time: the page being read ends, then it waits) */
+          ? <button type="button" className="core-btn t-body on" data-testid="dbs-resume" onClick={() => void api.loadResume(job.id).catch(() => {})}>{t('baro.dbs.resume')}</button>
+          : <button type="button" className="core-btn t-body" data-testid="dbs-pause" title={t('baro.dbs.pauseTip')} onClick={() => void api.loadPause(job.id).catch(() => {})}>{t('baro.dbs.pause')}</button>}</span>}
         {snap.status === 'cancelling' && (snap.cancel?.elapsed_s ?? 0) > 30
           ? <button type="button" className="core-btn t-body" data-testid="dbs-abandon" onClick={() => void api.abandonLoad(job.id).then(close)}>{t('baro.dbs.abandon')}</button>
           : <button type="button" className="core-btn t-body" data-testid="dbs-stop" disabled={snap.status === 'cancelling'} onClick={() => void api.cancelLoad(job.id)}>{snap.status === 'cancelling' ? t('baro.dbs.stopping') : t('baro.dbs.stop')}</button>}

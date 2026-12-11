@@ -14,6 +14,7 @@ import './oldParts.css';
 import { Icon } from '../core/frame';
 import { openPanel } from './ribbon';
 import { countryName } from './whereChips';
+import { LoadState } from '../components/LoadState';
 
 const KEEP = 'anda.baro.db.site'; // ('다음에도 이 사이트로' — this browser's)
 const kept = (): string | null => { try { return localStorage.getItem(KEEP); } catch { return null; } };
@@ -28,6 +29,7 @@ const closeDialog = () => { document.querySelector<HTMLButtonElement>('.core-dia
 export function DbConnect({ root }: { root: string | null }) {
   const [sites, setSites] = useState<Site[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [tries, setTries] = useState(0); // ([다시 시도] — §9-2: step 1 waits and fails in the old screens' form)
   const [country, setCountry] = useState<string | null>(null);
   const [site, setSite] = useState<string | null>(null);
   const [again, setAgain] = useState(() => kept() != null);
@@ -48,7 +50,7 @@ export function DbConnect({ root }: { root: string | null }) {
       setSite(first); setCountry(r.sites.find((s) => s.id === first)?.country ?? r.sites[0]?.country ?? null);
     }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
-  }, []);
+  }, [tries]);
   const ask = async (id: string, refresh = false) => {
     setBusy(true); setSt(null);
     try { setSt(await api.siteStatus(id, refresh)); } catch (e) { setSt({ ok: false, error: e instanceof Error ? e.message : String(e), checked_at: '', cached: false, latency_ms: null }); }
@@ -58,8 +60,8 @@ export function DbConnect({ root }: { root: string | null }) {
   const countries = useMemo(() => [...new Set((sites ?? []).map((s) => s.country))], [sites]);
   const shown = (sites ?? []).filter((s) => !country || s.country === country);
   const cur = (sites ?? []).find((s) => s.id === site) ?? null;
-  if (err) return <div className="small" data-testid="dbc-err">{err}</div>;
-  if (!sites) return <div className="small" data-testid="dbc-wait">{t('baro.dbc.wait')}</div>;
+  if (err) return <div className="small" data-testid="dbc-err"><LoadState err={err} onRetry={() => { setErr(null); setTries((x) => x + 1); }} compact /></div>;
+  if (!sites) return <div className="small" data-testid="dbc-wait"><LoadState err={null} label={t('baro.dbc.wait')} compact /></div>;
   if (!sites.length) return <div className="small" data-testid="dbc-none">{t('baro.dbc.none')}</div>;
   const head = (
     <div className="row small" data-testid="dbc-steps" data-step={step} style={{ gap: 12, marginBottom: 8, color: 'var(--text-2)' }}>
@@ -77,7 +79,7 @@ export function DbConnect({ root }: { root: string | null }) {
         {steps && <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.dbc.step.server')} ✓ · <b style={{ color: step === 'range' ? 'var(--accent)' : undefined }}>{t('baro.dbc.step.range')}</b> · <b style={{ color: step === 'load' ? 'var(--accent)' : undefined }}>{t('baro.dbc.step.load')}</b></span>}
       </div>);
     return (
-      <div className="baro-old baro-modal" data-testid="dbc" data-site={site}>
+      <div className="baro-old baro-modal" data-own-head="" data-testid="dbc" data-site={site}>
         {settings.k !== 'ready' ? <SettingsSay st={settings} retry={() => askSettings()} />
           : step === 'range' ? <DbRange site={site} back={() => setStep('server')} close={closeDialog} head={top(t('baro.dbs.rangeTitle'), '')} />
           : <DbProgress close={closeDialog} again={() => setStep('range')} head={(title, sub) => top(title, sub || `${cur.name}`, false)} />}
@@ -85,7 +87,7 @@ export function DbConnect({ root }: { root: string | null }) {
   }
   const d = cur ? ahead(cur.tz) : 0;
   return (
-    <div className="baro-old baro-modal" data-testid="dbc" data-site={site ?? ''} style={{ minWidth: 560, maxWidth: 720 }}>
+    <div className="baro-old baro-modal" data-own-head="" data-testid="dbc" data-site={site ?? ''} style={{ minWidth: 560, maxWidth: 720 }}>
       <div className="row" data-testid="dbc-title" style={{ gap: 14, alignItems: 'center', paddingBottom: 12, marginBottom: 12, borderBottom: '1px solid var(--stroke-1)' }}>
         <span style={{ color: 'var(--accent)' }}><Icon name="a-dbin" size={32} /></span>
         <span><span className="small" style={{ color: 'var(--text-2)', display: 'block' }}>{t('baro.app')}</span><b style={{ fontSize: 20 }}>{t('baro.dbc.title')}</b></span>

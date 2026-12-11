@@ -131,3 +131,6 @@
 .baro-old.baro-modal .btn { background: var(--surface-2); color: var(--text-1); border: 1px solid var(--stroke-2); border-radius: 4px; }
 /* (the modals' picked and first buttons: the frame's selected fill — `.core-btn.on` drew nothing: the section · the language · [연결]) */
 .baro-modal .core-btn.on, .baro-modal .core-btn[aria-pressed="true"], .baro-modal .core-btn[aria-selected="true"], .baro-modal .core-btn[aria-checked="true"] { background: var(--fill-selected); border-color: var(--accent); color: var(--text-1); }
+/* (S7-178 '되면': a modal with its own head — DB 연결's '서버에 연결' · '받을 범위' · '받는 중' — the frame's title row keeps only ✕) */
+.core-dialog:has(.baro-modal[data-own-head]) > .core-dialog-head { border-bottom: 0; padding-bottom: 0; }
+.core-dialog:has(.baro-modal[data-own-head]) > .core-dialog-head > .t-head { visibility: hidden; }

@@ -3,7 +3,7 @@
 // the way it came · its numbers · [열기] (the explorer's own go — sync '라') · [더 받기…] · [다시 계산] · [이름 바꾸기] · [조정 요약] ·
 // [지우기…] (asked once more · not the one shown — said why). '한 데이터 세트는 한 사이트의 자료' at the foot.
 import { useEffect, useState } from 'react';
-import { api, type DatasetInfo } from '../api';
+import { api, type DatasetInfo, type DiskInfo } from '../api';
 import { t } from '../core/terms';
 import { openPanel } from './ribbon';
 import { myTz } from './whereChips';
@@ -11,6 +11,7 @@ import { DiagButton } from '../views/DatasetOps';
 import { confirmShared } from '../lib/sharedSettings';
 import './oldParts.css';
 import { rootsChanged } from '../core/app/roots';
+import RecentLoads from '../views/RecentLoads';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
@@ -34,6 +35,8 @@ export function DatasetsPanel({ root }: { root: string | null }) {
   const [busy, setBusy] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => { let live = true; api.datasets().then((l) => { if (live) { setList(l); setSel((s) => (s && l.some((d) => d.id === s) ? s : l[0]?.id ?? null)); } }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); }); return () => { live = false; }; }, [n]);
+  const [disk, setDisk] = useState<DiskInfo | null>(null); // (§9-2 · C32: the disk line — free space · the DB row cache)
+  useEffect(() => { let live = true; api.disk().then((x) => { if (live) setDisk(x); }).catch(() => {}); return () => { live = false; }; }, [n]);
   const run = async (f: () => Promise<unknown>, done: string) => {
     setBusy(true); setSaid(null);
     try { await f(); setSaid(done); setN((k) => k + 1); } catch (e) { setSaid(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
@@ -51,6 +54,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
     <div className="baro-old baro-modal" data-testid="dsp" style={{ width: 'min(1200px, 88cqw)', color: 'var(--text-1)' }}>
       <div className="row" style={{ padding: '4px 0 12px', gap: 10, alignItems: 'center', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 2, background: 'var(--surface-1)' }}> {/* (the head and its buttons stay when [옵션 ≫] grows the body — S7-177 §3-3) */}
         <span className="small" style={{ color: C.sub }} data-testid="dsp-count">{t('baro.dsp.count', { n: list.length, size: mb(total) })}</span>
+        {disk && <span className="small" data-testid="dsp-disk" style={{ color: disk.warn ? 'var(--status-warn)' : C.sub }} title={disk.warning ?? undefined}>{t('baro.dsp.disk', { free: mb(disk.free_bytes), cache: mb(disk.cache_bytes) })}</span>}
         <span style={{ flex: 1 }} />
         <button type="button" className="core-btn t-body on" data-testid="dsp-db" onClick={() => openPanel('db')}>{t('baro.c.data.db')}…</button>
         <button type="button" className="core-btn t-body" data-testid="dsp-file" onClick={() => openPanel('file')}>{t('baro.dsp.fileOpen')}…</button>
@@ -77,6 +81,8 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             <div style={{ color: C.sub, margin: '6px 0' }}>{t('baro.dsp.oldNote')}</div>
             <div className="row" style={{ gap: 8, alignItems: 'center' }}><CacheClear /><DiagButton /></div>
           </details>
+          <details data-testid="dsp-history" className="small" style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dsp.history')}</summary>{/* (§9-2 · F60 ~ F68: the old ①'s 최근 로드 as it is) */}
+            <RecentLoads /></details>
           {said && <div className="small" data-testid="dsp-said" style={{ color: C.sub, marginTop: 6 }}>{said}</div>}
         </div>
         {d && <div data-testid="dsp-side" style={{ padding: '12px 0 12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>

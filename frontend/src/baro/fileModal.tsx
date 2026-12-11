@@ -9,6 +9,7 @@ import { useUI } from '../store';
 import { t } from '../core/terms';
 import { useEffect, useRef, useState } from 'react';
 import './oldParts.css';
+import { openPanel } from './ribbon';
 
 const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)' };
 const closeDialog = () => { document.querySelector<HTMLButtonElement>('.core-dialog [data-cmd="dialog.close"]')?.click(); };
@@ -58,6 +59,7 @@ export function FileModal({ root }: { root: string | null }) {
       <div className="small" style={{ color: C.sub, marginTop: 10 }}>{t('baro.fm.note', { size: mb(F.total) })}</div>
       {F.err && <div className="small" data-testid="filem-err" style={{ color: 'var(--status-warn)', marginTop: 6 }}>{F.err}</div>}
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, marginTop: 14, paddingTop: 14, gap: 8, justifyContent: 'flex-end' }}>
+        <button type="button" className="core-btn t-body" data-testid="filem-help" style={{ marginRight: 'auto' }} onClick={() => openPanel('keys')}>{t('baro.dbc.help')}</button>
         <button type="button" className="core-btn t-body" onClick={closeDialog}>{t('baro.dbc.cancel')}</button>
         <button type="button" className="core-btn t-body on" data-testid="filem-go" disabled={!F.files.length || F.running || F.starting} onClick={() => void F.start()}>{F.starting ? t('baro.fm.uploading') : t('baro.fm.go')}</button>
       </div>
