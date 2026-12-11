@@ -1,3 +1,14 @@
+**12/11 13:33 — 게이트 s8b1211e(`dae75bb3`) 짐: backend 지남 · e2e 12(같은 6 시험이 seoul · utc 둘 다 · S-8 은 seoul 만) → 다섯은 고침 · S-8 은 이 가지에서 생긴 경쟁 — 둘로 나눠 찾는 중**
+- 줄(로그 그대로): `12 failed` · `1 flaky` · `8 skipped` · `883 passed (40.8m)` · `STOP 13:17 (e2e)`. rc7 은 그대로 `61b9e69c`.
+- **고침 `cf39582b`**:
+  - 새 모달 시험 다섯(dbconnect · datasets · filemodal · settings · keys)과 사진 spec: 시작 창이 `goto` 뒤에 늦게 떠서 '?' · 클릭을 먹음 — 옛 spec 처럼 `settled(page)` 를 기다림(시험 쪽).
+  - **제품 — 내 위치**: 설정에서 내 위치를 바꿔도 칩이 1 분 시계 때만 다시 읽음 → 바꿀 때 이벤트를 보내 곧 바뀜.
+  - **제품 — 표시 한계(ops O8)**: 묻기(`shared.display`)를 넣으면서 저장의 422 가 `.then` 밖으로 새 창에 '표본 적음 기준 ≤ 판정 기준' 이 안 나옴 → 세 단추 모두 `done(...)` 이 거절을 받음.
+  - dbconnect 띠: '왕복 0.7 ms' — 시험의 꼴이 정수만 받았음(시험 쪽).
+- **고침 `8849ecab`(제품)**: 2판 틀에서 창 없이 [DB 연결] → [연결] 하면 걸음 2 가 분석 설정(`/settings` — 롤 나눔 · 지연)을 읽기 전이라 던지고 **모달이 닫힘**(dbconnect:44). 창들과 같이 `useOldSettings` 로 기다림 · 실패는 까닭 + [다시 읽기]. 게이트 트리(시험 DB)에서 dbconnect 둘 · O8 seoul · utc 지남.
+- **S-8 (v070_g4:68 · 옛 틀의 문으로 돌아옴 → 탐색기 발 '롤 1 · bar 0' 에 멈춤)**: 같은 조건 6 × 2 로 rc7 `61b9e69c` **12 / 12 지남** · 가지 `8849ecab` **7 / 12 짐** → 이 가지가 만든 것. `/explorer/bars` 는 200 으로 옴(같은 차례) — 답이 와도 발이 안 바뀜. `git bisect`(utc 5 번 · 하나라도 지면 나쁨) 도는 중.
+- 제 잘못 하나: 단위 시험을 `npx vitest run --root` 로 돌려 e2e 파일까지 잡혀 '13 failed' 로 보였는데 `;` 로 커밋을 이음(멈춤 없음) — `npm run test` 로 다시: `876 passed | 7 skipped`. 그 뒤 커밋은 `&&` 로.
+
 **12/11 12:22 — S7-175 받음 · 게이트 backend 1 의 이름: `test_q_jobs_loads::test_a_running_load_is_listed_and_a_finished_one_not` → 고침 `ccf38786` · U-199 표(1211) 넣음 · 게이트 s8b1211e(`dae75bb3`) 도는 중**
 - **이름 · 까닭 · 고침**(S7-175 §2): 같은 커밋을 게이트 트리에서 혼자 온 벌 돌림 → 줄(로그 그대로) `FAILED tests/test_q_jobs_loads.py::test_a_running_load_is_listed_and_a_finished_one_not` · `1 failed, 1290 passed … in 892.29s`. **제가 오늘 짠 시험** — 받기 목록 전체가 제 가짜 줄 하나뿐이라고 봄 · 온 벌에서는 앞 시험의 받기가 아직 목록에 있어 짐. 시험 쪽 고침: 제 두 줄(load:L1 · L2)만 봄. 제품 코드는 그대로.
 - **U-199** `dae75bb3`: 검토자의 표 `missing_en_zh_1211.json`(481)을 내장 사전에 — 한국어가 표와 같은 열쇠만 · **빠진 목록 488 → 27**(표 뒤에 생긴 열쇠 · 한국어가 바뀐 것). 한국어보다 먼저 돌면 아무것도 안 맞아서(모듈의 import 가 몸보다 먼저) `applyTable1211()` 을 `baro/terms` 끝에서 부름.
