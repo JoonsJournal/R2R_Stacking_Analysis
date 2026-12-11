@@ -1,12 +1,13 @@
 """DB source API: sites, connection status (cached 30 s), catalogue, query preview, DB loads.
 
-Nothing here returns a user name or password (Site.public); connection errors are scrubbed by
+Nothing here returns an address · database · table · user or password (Site.public — U-198 ②); connection errors are scrubbed by
 barshape.dbsource.conn.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 
 from datetime import datetime, timedelta
@@ -44,15 +45,21 @@ def connectable(site_id: str) -> sites.Site:
     try:
         s = sites.with_password(site(site_id), paths.config_dir())
     except sites.SiteError as e:
-        raise HTTPException(422, str(e)) from None
+        logging.getLogger("r2r.db").warning("site %s not usable: %s", site_id, e)
+        raise HTTPException(422, NOT_USABLE) from None
     site_columns.ensure(s)  # (U-133 · review S5-5 B1: the optional columns known before the first read)
     return s
+
+
+# (U-198 ② · 8단계 §3-1: what the browser is never sent — the site's place and make; the server's record keeps the why)
+NOT_USABLE = "이 사이트는 아직 쓸 수 없음 — 서버 담당자에게"
+HIDDEN_STATUS = ("driver", "server_version", "server_name", "encrypted", "database", "host")
 
 
 @router.get("/sites")
 def list_sites():
     ss, default = all_sites()
-    return {"default": default, "sites": [s.public() for s in ss], "config_dir": str(paths.config_dir())}
+    return {"default": default, "sites": [s.public() for s in ss]}  # (U-198 ②: no folder of the server's)
 
 
 @router.get("/sites/{site_id}/status")
@@ -65,7 +72,8 @@ async def site_status(site_id: str, refresh: bool = False):
     try:
         full = sites.with_password(s, paths.config_dir())
     except sites.SiteError as e:
-        r = {"ok": False, "driver": None, "latency_ms": None, "server_version": None, "encrypted": None, "error": str(e)}
+        logging.getLogger("r2r.db").warning("site %s not usable: %s", site_id, e)  # (the server's record has the why — the screen not)
+        r = {"ok": False, "latency_ms": None, "error": NOT_USABLE}
     else:
         t0 = time.perf_counter()
         r = await asyncio.to_thread(conn.test, full.target)
@@ -74,6 +82,7 @@ async def site_status(site_id: str, refresh: bool = False):
             err = errors.classify(conn.ConnectError(r["error"] or ""), "연결 테스트", t0, reachable=alive)
             errors.record(err)
             r = {**r, "error": str(err), "error_info": err.body(None)}
+    r = {k: v for k, v in r.items() if k not in HIDDEN_STATUS}  # (U-198 ②: no driver · server version · encryption words to the screen)
     r = {**r, "site": site_id, "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     if r["ok"]:
         r["last_ok"] = r["checked_at"]
