@@ -1,6 +1,7 @@
 // 8단계 §2-2: the 2판 frame's 파일 불러오기 — a modal from the ribbon (not the old ① screen): a file picked → its row (file · kind ·
 // size) → 새 데이터셋 with a name → [로드 시작] → the load ends with the new data set on the server (the progress in the modal).
 import { expect, test } from '@playwright/test';
+import { settled } from './util';
 
 function csv(): string {
   const rows: string[] = [];
@@ -18,6 +19,7 @@ function csv(): string {
 test('a file picked in the modal is loaded into a new data set', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/?shell=v07');
+  await settled(page);
   const start = page.getByTestId('start');
   if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.home"]').click();

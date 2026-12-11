@@ -1,6 +1,7 @@
 // 검토 S7-175 §4: the step-8 modals made again on the 시안 — pictures to set beside docs/v070/ui/S8_시안 (dark · 1440 × 900 · scale 2 ·
 // seed data). Runs only when SHOTS=<folder> is given (not part of the gate's run). [옵션 ≫] closed and open where there is one.
 import { expect, test, type Page } from '@playwright/test';
+import { settled } from './util';
 
 const OUT = process.env.SHOTS;
 test.skip(!OUT, 'pictures only when SHOTS is given');
@@ -8,6 +9,7 @@ test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorSc
 
 async function frame(page: Page) {
   await page.goto('/?shell=v07');
+  await settled(page);
   const start = page.getByTestId('start');
   if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
 }

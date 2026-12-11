@@ -13,6 +13,7 @@ export const myTz = (): string => { try { return Intl.DateTimeFormat().resolvedO
 const offsetH = (tz: string): number => { try { const now = new Date(); return Math.round((new Date(now.toLocaleString('en-US', { timeZone: tz })).getTime() - new Date(now.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()) / 36e5); } catch { return 0; } };
 const clock = (tz: string) => { try { return new Date().toLocaleTimeString('ko-KR', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }); } catch { return '—'; } };
 /** The viewer's country from the browser's clock (the settings may say otherwise — `anda.baro.where`). */
+export const WHERE_EVENT = 'anda-baro-where'; // (the settings' 내 위치 changed — the chips read it again at once)
 export function myCountry(): string {
   try { const s = localStorage.getItem('anda.baro.where'); if (s) return s; } catch { /* the browser's own */ }
   const tz = myTz(), c = TZ_COUNTRY[tz];
@@ -31,7 +32,12 @@ export function WhereChips({ root }: { root: string | null }) {
   const [open, setOpen] = useState(false);
   const [, tick] = useState(0);
   useEffect(() => { let live = true; api.datasets().then((l) => { if (live) setDs(l.find((d) => d.id === root) ?? null); }).catch(() => {}); return () => { live = false; }; }, [root]);
-  useEffect(() => { const h = window.setInterval(() => tick((x) => x + 1), 60000); return () => window.clearInterval(h); }, []); // (the clocks once a minute)
+  useEffect(() => {
+    const h = window.setInterval(() => tick((x) => x + 1), 60000); // (the clocks once a minute)
+    const now = () => tick((x) => x + 1);
+    window.addEventListener(WHERE_EVENT, now);
+    return () => { window.clearInterval(h); window.removeEventListener(WHERE_EVENT, now); };
+  }, []);
   const me = myCountry(), there = ds?.country ?? null, tz = ds?.tz ?? null;
   const d = tz ? offsetH(tz) - offsetH(myTz()) : 0;
   const notice = !!there && there !== me && !told(there);

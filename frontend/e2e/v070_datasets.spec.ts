@@ -2,11 +2,13 @@
 // country · site (a file data set: '파일') · the data's time · bars · size · state ('지금 엶' for the one shown); the shown one cannot
 // be removed (said why); [열기] on another changes the frame's data set the explorer's own way (its root line).
 import { expect, test } from '@playwright/test';
+import { settled } from './util';
 
 test('the list, the shown one marked and kept, [열기] changes the data set', async ({ page }) => {
   const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];
   test.skip(list.length < 2, 'the fixture has one data set');
   await page.goto('/?shell=v07');
+  await settled(page);
   const start = page.getByTestId('start');
   if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.file"]').click();

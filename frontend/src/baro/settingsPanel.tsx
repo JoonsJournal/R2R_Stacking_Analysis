@@ -10,7 +10,7 @@ import { t } from '../core/terms';
 import { DisplayPanel } from '../views/DisplayPanel';
 import { SizesPanel } from '../views/SizesPanel';
 import { About } from './panels';
-import { myCountry, myTz } from './whereChips';
+import { myCountry, myTz, WHERE_EVENT } from './whereChips';
 
 const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site'];
 const SECTIONS = ['region', 'criteria', 'shared', 'pc'] as const;
@@ -23,7 +23,7 @@ export function SettingsPanel({ root }: { root: string | null }) {
   useEffect(() => { void api.settings().then(setS).catch(() => setS(null)); }, []);
   const [dss, setDss] = useState<DatasetInfo[] | null>(null);
   useEffect(() => { void api.datasets().then(setDss).catch(() => setDss(null)); }, []);
-  const putWhere = (v: string) => { setWhere(v); try { if (v) localStorage.setItem('anda.baro.where', v); else localStorage.removeItem('anda.baro.where'); } catch { /* the browser's own */ } };
+  const putWhere = (v: string) => { setWhere(v); try { if (v) localStorage.setItem('anda.baro.where', v); else localStorage.removeItem('anda.baro.where'); } catch { /* the browser's own */ } window.dispatchEvent(new Event(WHERE_EVENT)); };
   const crit: [string, string | number][] = s ? [['roll_gap_minutes_db', s.roll_gap_minutes_db], ['roll_in_progress_minutes', s.roll_in_progress_minutes], ['datum_n', s.datum_n], ['t_min', s.t_min], ['t_weak', s.t_weak],
     ...Object.entries(s.labels ?? {}).slice(0, 12).map(([k, v]) => [`labels.${k}`, v] as [string, number])] : [];
   return (

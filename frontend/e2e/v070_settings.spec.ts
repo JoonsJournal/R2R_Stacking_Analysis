@@ -1,9 +1,11 @@
 // 8단계 §2-4 (시안 6): the 2판 frame's 설정 — a modal from the ribbon: 내 위치 (this browser's) changes the title chip at once and
 // [처음 값으로] puts it back · 분석 기준 read only (no input) · 표시 · 설비 규격 (the shared ones — asked before a save) · 이 PC.
 import { expect, test } from '@playwright/test';
+import { settled } from './util';
 
 test('내 위치 · the criteria read only · the shared panels · this PC', async ({ page }) => {
   await page.goto('/?shell=v07');
+  await settled(page);
   const start = page.getByTestId('start');
   if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.tool"]').click();

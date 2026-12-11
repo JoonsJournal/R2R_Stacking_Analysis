@@ -37,7 +37,7 @@ export function DisplayPanel() {
     else next[top][key] = v;
     setOv(next); setErr(null);
   };
-  const done = (p: Promise<unknown>) => p.then(() => { setOv(null); setErr(null); setNonce((n) => n + 1); })
+  const done = (p: Promise<unknown>) => p.then((r) => { if (r === null) return; /* ([그만둠]) */ setOv(null); setErr(null); setNonce((n) => n + 1); })
     .catch((e: unknown) => { if (e instanceof ApiError && e.status === 422) setErr(e.detail); else notify(e instanceof Error ? e.message : String(e)); });
   const num = (v: string) => (v.trim() === '' ? null : Number(v));
   const metrics = Object.entries(info.base.metrics as Record<string, { caution?: number; warning?: number; label?: string }>)
@@ -79,8 +79,8 @@ export function DisplayPanel() {
       </div>
       {err && <div className="warn-txt" data-testid="disp-error">{err.split('\n').map((x) => <div key={x}>{x}</div>)}</div>}
       <div className="row" style={{ gap: 6, marginTop: 6 }}>
-        <button type="button" className="btn sm primary" data-testid="disp-save" disabled={!ov} onClick={() => ov && void shared.display(ov, '지금 값', Object.entries(ov).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(' · ').slice(0, 160)).then((r) => { if (r) done(Promise.resolve(r)); })}>저장</button>
-        <button type="button" className="btn sm" data-testid="disp-reset" disabled={!Object.keys(info.overrides).length} onClick={() => void shared.displayRevert('고친 값').then((r) => { if (r) done(Promise.resolve(r)); })}>기본값으로</button>
+        <button type="button" className="btn sm primary" data-testid="disp-save" disabled={!ov} onClick={() => ov && void done(shared.display(ov, '지금 값', Object.entries(ov).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(' · ').slice(0, 160)))}>저장</button>
+        <button type="button" className="btn sm" data-testid="disp-reset" disabled={!Object.keys(info.overrides).length} onClick={() => void done(shared.displayRevert('고친 값'))}>기본값으로</button>
         {ov && <button type="button" className="btn sm" onClick={() => { setOv(null); setErr(null); }}>고친 것 버리기</button>}
       </div>
       {info.history.length > 0 && (
@@ -89,7 +89,7 @@ export function DisplayPanel() {
             <div key={`${i}-${h.at}`} className="row" style={{ gap: 6 }} data-testid="disp-history-row">
               <span className="muted">{h.at.replace('T', ' ')}</span>
               <span>{h.changes.map((c) => `${c.path} ${c.old ?? '—'} → ${c.new ?? '—'}`).join(' · ')}{h.note ? ` (${h.note})` : ''}</span>
-              <button type="button" className="btn sm" onClick={() => void shared.displayRevert('지금 값', h.at).then((r) => { if (r) done(Promise.resolve(r)); })}>되돌리기</button>
+              <button type="button" className="btn sm" onClick={() => void done(shared.displayRevert('지금 값', h.at))}>되돌리기</button>
             </div>))}
         </div>)}
     </details>

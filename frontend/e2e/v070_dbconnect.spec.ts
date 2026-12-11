@@ -3,6 +3,7 @@
 // site's clock and mine · [연결] only while ● · Esc closes; [연결] → the range · preview · load of that site in the same modal
 // (no site picker there) → the load ends with the new data set on the server. Needs the test SQL Server (make db-up && make db-seed).
 import { expect, test, type Page } from '@playwright/test';
+import { settled } from './util';
 
 async function dbOn(page: Page) {
   const r = await page.request.get('/api/sites').catch(() => null);
@@ -14,6 +15,7 @@ const HIDDEN = /127\.0\.0\.1|localhost|R2R_TEST|BarsData|SQL Server \d|pymssql|m
 
 async function openModal(page: Page) {
   await page.goto('/?shell=v07');
+  await settled(page);
   const start = page.getByTestId('start');
   if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.home"]').click();
@@ -32,7 +34,7 @@ test('step 1: the site picked only · the state band · nothing of the server\'s
   await expect(m.getByTestId('dbc-steps')).toHaveAttribute('data-step', 'server');
   await page.getByTestId('dbc-site-test').click();
   await expect(m.getByTestId('dbc-band')).toHaveAttribute('data-ok', '1', { timeout: 20_000 });
-  await expect(m.getByTestId('dbc-band')).toContainText(/연결됨 · 왕복 \d+ ms/);
+  await expect(m.getByTestId('dbc-band')).toContainText(/연결됨 · 왕복 \d+(\.\d+)? ms/);
   await expect(m.getByTestId('dbc-clock')).toContainText(/사이트 현지 \d\d:\d\d\(Asia\/Seoul\) · 내 시각 \d\d:\d\d/);
   await expect(m.getByTestId('dbc-auth')).toBeDisabled();
   await expect(m.getByTestId('dbc-go')).toBeEnabled();
