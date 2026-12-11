@@ -24,7 +24,7 @@ test('the list, the shown one marked and kept, [열기] changes the data set', a
   await expect(m.getByTestId('dsp-open')).toBeDisabled();
   await expect(m.getByTestId('dsp-disk')).toContainText(/디스크 여유 .+ · DB 캐시/); // (§9-2 · C32)
   await m.getByTestId('dsp-history').locator('summary').click(); // (§9-2 · F60 ~ F68 — the old 최근 로드 in the 2판 frame, no router there)
-  await expect(m.getByTestId('dsp-history')).toContainText('최근 로드');
+  await expect(m.getByTestId('dsp-history')).toContainText('최근 받기'); // (S7-180 §4-2: the 2판's word)
   const other = m.locator('[data-testid=dsp-row][data-open="0"]').first();
   const id = await other.getAttribute('data-id');
   const name = list.find((d) => d.id === id)!.name;

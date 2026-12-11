@@ -61,6 +61,8 @@ test('O4 진단 묶음: the button on ① shows it is working, downloads the zip
   expect(dl.suggestedFilename()).toMatch(/^r2r_diagnostic_.*\.zip$/);
   await expect(page.getByTestId('diag-saved')).toContainText('다운로드 폴더');
   await expect(page.getByTestId('diag-saved')).toContainText(dl.suggestedFilename());
+  expect(dl.suggestedFilename()).toMatch(/^[\w.-]+\.zip$/); // (S7-180 §2-3: the browser's own name — no folder, no address · port)
+  expect(dl.suggestedFilename()).not.toMatch(/127\.0\.0\.1|localhost|:\d{2,5}|[\\/]/);
   const r = await page.request.get('/api/ops/diagnostic.zip');
   expect(r.status()).toBe(200);
   expect(r.headers()['content-type']).toBe('application/zip');

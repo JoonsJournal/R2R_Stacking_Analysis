@@ -376,6 +376,7 @@ registerTerms({
   'baro.dbs.targetChip': "'{name}' · {period} · bar {n} 에 더함", 'baro.dbs.nextCut': '(지금 −{m}분에서 자름)', 'baro.dbs.nextNone': '다음 1시간이 아직 DB 에 없습니다(반영 지연 {m}분)',
   'baro.dbs.cutTip': 'DB 에 늦게 들어오는 행을 기다리는 구간', 'baro.dbs.splitDone': '첫 1/{n} 기간으로 줄였습니다 — 나머지 기간은 새 데이터 세트로 따로 받으세요(같은 데이터 세트에 더하면 그 데이터 세트 전부를 메모리에 둡니다)',
   'baro.dsp.unusedBy': '(롤 파일 {r} · 만약 보기 결과 {w} — 최근 {keep} 개는 남김)',
+  'baro.rl.title': '최근 받기', 'baro.rl.sub': '이 서버의 최근 받기 20건(모든 사람) — 받는 창을 닫은 뒤에도 요약을 다시 볼 수 있습니다. 줄을 누르면 경고 · 마진율 재현까지 펼칩니다.', 'baro.rl.none': '아직 받은 기록이 없습니다', 'baro.rl.already': '이미 받음',
   'baro.dbc.more': '옵션', 'baro.dbc.title': '서버에 연결', 'baro.dbc.help': '도움말', 'baro.dbc.hidden': '주소 · DB 이름 · 계정 · 비밀번호는 서버가 가지고 있습니다. 이 화면에는 나오지 않고, 입력하지도 않습니다.', 'baro.dbc.recheck': '다시 확인', 'baro.dbc.go': '연결', 'baro.dbc.cancel': '취소', 'baro.dbc.back': '← 서버',
   'baro.dbc.optionsNote': '서버 캐시 · 시각으로 자르기 / 00:00 경계 · 롤 완결(시험)은 다음 걸음(범위)의 고급에 있음 — 주소 · 계정은 여기에도 없음',
   'baro.c.data.file': '파일 불러오기',

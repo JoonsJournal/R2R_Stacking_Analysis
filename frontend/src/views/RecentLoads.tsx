@@ -10,23 +10,26 @@ import { useUI } from '../store';
 const sec = (s: number | null | undefined) => (s == null ? '–' : s >= 60 ? `${Math.floor(s / 60)}분 ${Math.round(s % 60)}초` : `${s.toFixed(1)}초`);
 const at = (s: string | null | undefined) => (s ? s.slice(5, 16).replace('T', ' ') : '–');
 
-export default function RecentLoads({ plain }: { plain?: boolean } = {}) { // (plain: the 2판 frame — its failure without the old frame's ways · log path)
+/** The 2판 frame's words for the same part (GLOSSARY: 받기 — S7-180 §4-2); the old frame keeps its own. */
+export type RecentWords = { title: string; sub: string; none: string; already: string };
+const OLD: RecentWords = { title: '최근 로드', sub: '이 서버의 최근 로드 20건 (모든 사용자) — 로드 창을 닫은 뒤에도 요약을 다시 볼 수 있습니다. 행을 누르면 경고·마진율 재현까지 펼칩니다.', none: '아직 로드 기록이 없습니다', already: '이미 로드됨' };
+export default function RecentLoads({ plain, words = OLD }: { plain?: boolean; words?: RecentWords } = {}) { // (plain: the 2판 frame — its failure without the old frame's ways · log path)
   const version = useUI((s) => s.dsVersion); // a load just finished → refetch
   const [list, err, , retry] = useAsync(() => api.recentLoads(20), [version]);
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="panel" data-testid="recent-loads">
-      <span className="panel-title">최근 로드</span>
-      <span className="panel-sub">이 서버의 최근 로드 20건 (모든 사용자) — 로드 창을 닫은 뒤에도 요약을 다시 볼 수 있습니다. 행을 누르면 경고·마진율 재현까지 펼칩니다.</span>
+      <span className="panel-title">{words.title}</span>
+      <span className="panel-sub">{words.sub}</span>
       {err && (plain
         ? <div className="small row" data-testid="recent-err" style={{ gap: 8, alignItems: 'center' }}><span className="warn-txt">{err}</span><button type="button" className="btn sm" onClick={retry}>다시 시도</button></div>
         : <LoadState err={err} onRetry={retry} compact />)}
-      {list && !list.length && <div className="small muted">아직 로드 기록이 없습니다</div>}
+      {list && !list.length && <div className="small muted">{words.none}</div>}
       {list && list.length > 0 && (
         <table className="tbl">
           <thead><tr><th>끝난 시각</th><th>데이터셋</th><th>출처</th><th>신규 / 갱신 / 중복</th><th>유효 bar · NG</th><th>소요 (다운로드 / 분석)</th><th>경고</th></tr></thead>
           <tbody>
-            {list.map((r) => <Row key={r.job_id} r={r} open={open === r.job_id} onToggle={() => setOpen(open === r.job_id ? null : r.job_id)} />)}
+            {list.map((r) => <Row key={r.job_id} r={r} open={open === r.job_id} onToggle={() => setOpen(open === r.job_id ? null : r.job_id)} already={words.already} />)}
           </tbody>
         </table>
       )}
@@ -34,7 +37,7 @@ export default function RecentLoads({ plain }: { plain?: boolean } = {}) { // (p
   );
 }
 
-function Row({ r, open, onToggle }: { r: LoadRecord; open: boolean; onToggle: () => void }) {
+function Row({ r, open, onToggle, already }: { r: LoadRecord; open: boolean; onToggle: () => void; already: string }) {
   const m = r.merge;
   return (
     <>
@@ -50,7 +53,7 @@ function Row({ r, open, onToggle }: { r: LoadRecord; open: boolean; onToggle: ()
       {open && (
         <tr data-testid="recent-detail">
           <td colSpan={7} className="small">
-            <div>올린 시각 {r.uploaded_at.replace('T', ' ')} · 설비 {r.n_equipments}대 · 층수 불일치 {r.n_layer_mismatch ?? 0} · 중복 {r.n_duplicates ?? 0} · 이미 로드됨 {r.n_already_loaded ?? 0}
+            <div>올린 시각 {r.uploaded_at.replace('T', ' ')} · 설비 {r.n_equipments}대 · 층수 불일치 {r.n_layer_mismatch ?? 0} · 중복 {r.n_duplicates ?? 0} · {already} {r.n_already_loaded ?? 0}
               {r.filter ? ` · 경계 ${r.filter.boundary === 'time' ? '시각으로 자르기' : '롤 완결'}${r.filter.equips.length ? ` · 설비 ${r.filter.equips.join(', ')}` : ''}${r.filter.models.length ? ` · 제품 모델 ${r.filter.models.join(', ')}` : ''}` : ''}</div>
             {waitText(r.waits) && <div data-testid="recent-waits">DB 대기: {waitText(r.waits)}</div>}
             {r.cache && <div>서버 캐시: 캐시 {r.cache.cache_rows.toLocaleString()}행 + DB {r.cache.db_rows.toLocaleString()}행 ({r.cache.pct}%)</div>}

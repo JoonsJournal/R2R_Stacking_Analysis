@@ -177,6 +177,7 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
   useEffect(() => { if (snap?.status === 'done') rootsChanged(); }, [snap?.status]); // (the new set in the explorer by its name at once — S7-178 ②)
   // (대조표 §9-2 F10 · F31 ~ F33: the old load window's stop — sent · the server took it · would not (saving) · no answer in 5 s → [다시 보내기]; a cut stream said)
   const [cut, setCut] = useState<number | null>(null);
+  const [logs, setLogs] = useState<JobSnapshot['logs']>([]);
   const [asked, setAsked] = useState<number | null>(null), [ack, setAck] = useState<'sending' | 'acked' | 'failed' | null>(null), [refused, setRefused] = useState(false);
   const [, tick] = useState(0);
   useEffect(() => { if (asked == null && cut == null) return; const h = window.setInterval(() => tick((x) => x + 1), 500); return () => window.clearInterval(h); }, [asked, cut]);
@@ -185,7 +186,8 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
   useEffect(() => {
     if (!job) return;
     let live = true, timer = 0;
-    const ask = async () => { try { const s = await api.loadSnap(job.id); if (live) { setSnap(s); setCut(null); } if (live && !['done', 'failed', 'cancelled'].includes(s.status)) timer = window.setTimeout(ask, 1000); } catch { if (live) { setCut((c) => c ?? Date.now()); timer = window.setTimeout(ask, 2000); } } };
+    let seen = 0; setLogs([]); // (재대조 F29: the lines since the last answer only — the old window's way; not the whole log every second)
+    const ask = async () => { try { const s = await api.loadSnap(job.id, seen); if (live && s.log_count >= seen) { const fresh = s.log_count - seen; seen = s.log_count; setSnap(s); setCut(null); if (fresh > 0 && s.logs.length) { const add = s.logs.slice(-fresh); setLogs((l) => [...l, ...add].slice(-2000)); } } if (live && !['done', 'failed', 'cancelled'].includes(s.status)) timer = window.setTimeout(ask, 1000); } catch { if (live) { setCut((c) => c ?? Date.now()); timer = window.setTimeout(ask, 2000); } } };
     void ask();
     return () => { live = false; window.clearTimeout(timer); };
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -221,7 +223,7 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
         <div data-testid="dbs-inner" style={{ color: C.sub, margin: '4px 0' }}>{snap.stages.map((x) => `${x.state === 'done' ? '✓' : x.state === 'running' ? '▸' : '·'} ${x.title}`).join(' · ')}</div>
         {snap.wait && <WaitPanel w={snap.wait} />}
         {snap.source === 'db' && snap.status === 'running' && <WaitChoices snap={snap} jobId={job.id} />}
-        {snap.logs.length > 500 && <div style={{ color: C.sub }} data-testid="log-cut">{t('baro.dbs.logCut', { n: (snap.logs.length - 500).toLocaleString() })}</div>}<div data-testid="dbs-log" style={{ maxHeight: 160, overflow: 'auto', fontFamily: 'monospace', marginTop: 6 }}>{snap.logs.slice(-500).map((l, k) => <div key={k}>{l.t.toFixed(1)}s {l.level} {l.msg}</div>)}</div>
+        {snap.log_count > 500 && <div style={{ color: C.sub }} data-testid="log-cut">{t('baro.dbs.logCut', { n: (snap.log_count - 500).toLocaleString() })}</div>}<div data-testid="dbs-log" style={{ maxHeight: 160, overflow: 'auto', fontFamily: 'monospace', marginTop: 6 }}>{logs.slice(-500).map((l, k) => <div key={k}>{l.t.toFixed(1)}s {l.level} {l.msg}</div>)}</div>
       </details>
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, padding: '14px 20px', justifyContent: 'space-between' }}>
         <button type="button" className="core-btn t-body" data-testid="dbs-bg" onClick={close}>{t('baro.dbs.bg')}</button>
