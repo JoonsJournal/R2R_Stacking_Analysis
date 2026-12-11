@@ -2,6 +2,8 @@
 // other key stays Korean (a key not here falls back to Korean). First drafts by the implementer: the field corrects them in
 // config/terms.json (검토 S7-94d — the app lays that file over these). Slots as in Korean; no particle rule here.
 import { registerTerms } from '../core/terms';
+import EN_ALL from './lang/en.json';
+import ZH_ALL from './lang/zh-CN.json';
 
 /** The keys of the cards (what [낱말 표 내보내기] gives — the field's table to correct). */
 export const CARD_KEYS = [
@@ -124,3 +126,13 @@ export const ZH: Record<(typeof CARD_KEYS)[number], string> = {
 
 registerTerms(EN, 'baro', 'en');
 registerTerms(ZH, 'baro', 'zh-CN');
+
+// U-199 (검토 S7-152e · 153a): every word in English (the Philippines) and simplified Chinese — the reviewer's tables as given
+// (docs/v070_review/terms_work · rc6 17570e5e's 2,465 keys · never edited here: what to change goes to NOW, the reviewer changes it).
+// Laid after the drafts above (the reviewer's word wins); the field's config/terms.json lays over both. Keys made since rc6 are
+// the missing-key list (lang/missing.json — the reviewer fills them).
+for (const [l, all] of [['en', EN_ALL], ['zh-CN', ZH_ALL]] as const) {
+  const by: Record<string, Record<string, string>> = {};
+  for (const [k, v] of Object.entries(all as Record<string, string>)) (by[k.split('.')[0]] ??= {})[k] = v;
+  for (const [owner, words] of Object.entries(by)) registerTerms(words, owner, l);
+}
