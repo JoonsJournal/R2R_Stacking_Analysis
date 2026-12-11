@@ -1,7 +1,7 @@
 // The explorer's view around the registered tree (review S4-14 — FrameApp split; UI_07): head buttons · panel · chips ·
 // foot with the run button · width grip · tree · no data. Its memory and source are explorerState.ts.
 import type { useExplorer } from './explorerState';
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Chips, Explorer, ExplorerFoot, ExplorerTools, FilterPanel, TreePane, WidthGrip, type Chip } from '../frame';
 import type { TargetRef } from '../targets';
 import { keyOf } from '../targets/types';
@@ -22,6 +22,8 @@ export function ExplorerArea(p: {
   const { def, S, roots } = p;
   const { state: X, view: v } = p.E;
   const filtered = Object.values(v.filters).some(Boolean);
+  const [, treeTick] = useState(0); // (the foot's counts read the tree — drawn again when its answers come, not only on the frame's next render)
+  useEffect(() => { let f = 0; const off = def.tree.subscribe(() => { if (!f) f = requestAnimationFrame(() => { f = 0; treeTick((n) => n + 1); }); }); return () => { off(); if (f) cancelAnimationFrame(f); }; }, [def.tree]);
   const unfilter = () => { v.setFilter(''); v.put({ filters: {}, sort: v.sorts[0]?.id }); };
   const chips: Chip[] = [
     ...(def.filters ?? []).filter((f) => v.filters[f.id]).map((f) => ({ id: f.id, text: `${t(f.term)} ${t(f.options.find((o) => o.id === v.filters[f.id])?.term ?? '')}`,
