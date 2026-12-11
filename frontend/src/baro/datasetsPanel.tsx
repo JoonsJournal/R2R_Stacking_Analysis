@@ -57,12 +57,12 @@ export function DatasetsPanel({ root }: { root: string | null }) {
     <div className="baro-old baro-modal" data-testid="dsp" style={{ width: 'min(1200px, 88cqw)', color: 'var(--text-1)' }}>
       <div className="row" style={{ padding: '4px 0 12px', gap: 10, alignItems: 'center', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 2, background: 'var(--surface-1)' }}> {/* (the head and its buttons stay when [옵션 ≫] grows the body — S7-177 §3-3) */}
         <span className="small" style={{ color: C.sub }} data-testid="dsp-count">{t('baro.dsp.count', { n: list.length, size: mb(total) })}</span>
-        {disk && <span className="small" data-testid="dsp-disk" style={{ color: disk.warn ? 'var(--status-warn)' : C.sub }} title={disk.warning ?? undefined}>{t('baro.dsp.disk', { free: mb(disk.free_bytes), total: mb(disk.total_bytes), ds: mb(disk.datasets_bytes), cache: mb(disk.cache_bytes) })}{disk.warning ? ` — ${disk.warning}` : ''}</span>}
         <span style={{ flex: 1 }} />
         <button type="button" className="core-btn t-body on" data-testid="dsp-db" onClick={() => openPanel('db')}>{t('baro.c.data.db')}…</button>
         <button type="button" className="core-btn t-body" data-testid="dsp-file" onClick={() => openPanel('file')}>{t('baro.dsp.fileOpen')}…</button>
         <button type="button" className="core-btn t-body" data-testid="dsp-recompute-all" disabled={busy} onClick={() => void run(() => api.recomputeAll(), t('baro.dsp.allStarted'))}>{t('baro.dsp.recomputeAll')}</button>
       </div>
+      {disk && <div className="small" data-testid="dsp-disk" style={{ padding: '6px 0', color: disk.warn ? 'var(--status-warn)' : C.sub }} title={disk.warning ?? undefined}>{t('baro.dsp.disk', { free: mb(disk.free_bytes), total: mb(disk.total_bytes), ds: mb(disk.datasets_bytes), cache: mb(disk.cache_bytes) })}{disk.warning ? ` — ${disk.warning}` : ''}</div>} {/* (its own line — with the warning it pushed the head's buttons to two rows) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px' }}>
         <div style={{ padding: '12px 16px 12px 0', borderRight: `1px solid ${C.line}`, display: 'flex', flexDirection: 'column' }}>
           <table className="small" data-testid="dsp-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
