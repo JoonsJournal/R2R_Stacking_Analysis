@@ -476,7 +476,7 @@ export default function DbLoad({ fixedSite }: { fixedSite?: string } = {}) {
       {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }} data-testid="db-error">{pvErr}</div>}
       {cst && (
         <div className="small muted row" style={{ gap: 6 }} data-testid="cache-status">
-          {!cst.enabled ? '서버 캐시 꺼짐 (sites.yaml cache)'
+          {!cst.enabled ? '서버 캐시 꺼짐' /* (U-198 ②: no settings file named) */
             : cst.slices ? `서버 캐시: 10분 조각 ${cst.slices.toLocaleString()}개 · ${cst.rows.toLocaleString()}행 · ${mb(cst.disk_bytes)} · ${fmtSlice(cst.first)} ~ ${fmtSlice(cst.last)} · ${cst.days}일 보관`
               : `서버 캐시: 비어 있음 (${cst.days}일 보관)`}
           {cst.ignored && <span className="warn-txt">{cst.ignored}</span>}
