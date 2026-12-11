@@ -3661,10 +3661,17 @@ def put_view_settings(ds_id: str, body: m.ViewSettings):
 def delete_dataset(ds_id: str):
     reg = store.registry
     with store.lock:
-        try:
-            reg.delete(ds_id)
-        except KeyError:
-            raise HTTPException(404, f"unknown dataset {ds_id}") from None
+        if not (reg.path(ds_id) / "dataset.json").exists():
+            raise HTTPException(404, f"unknown dataset {ds_id}")
+        for i in range(5):  # (gate u204f: a screen's cache file written while the folder goes → rmtree's OSError · a 500 and a half-deleted
+            try:            #  folder; the writers no longer make the folder again, so the next try finds it still or empty)
+                reg.path(ds_id).mkdir(exist_ok=True)  # (a try that removed the folder but failed after: the registry still to be written)
+                reg.delete(ds_id)
+                break
+            except OSError:
+                if i == 4:
+                    raise
+                time.sleep(0.2)
         store.drop(ds_id)
     return {"deleted": ds_id, "default": store.default()}
 

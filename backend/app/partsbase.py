@@ -51,7 +51,10 @@ def write(p: Path | None, eq: str, model: str, stamp: str, base: dict, used: int
         return False
     with _lock:
         d = p / DIR
-        d.mkdir(parents=True, exist_ok=True)
+        try:  # (the data set's folder itself is never made here — it may have been deleted meanwhile)
+            d.mkdir(exist_ok=True)
+        except FileNotFoundError:
+            return False
         f = d / _name(eq, model)
         tmp = d / (f.name + ".tmp")
         tmp.write_text(json.dumps({"eq": eq, "model": model, "stamp": stamp, "used": used, "total": total, "base": base}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

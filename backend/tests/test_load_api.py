@@ -164,6 +164,37 @@ def test_switch_and_delete(client):
     assert client.patch(f"/datasets/{first['id']}?name=실측1").json()["name"] == "실측1"
 
 
+def test_delete_while_a_screen_writes_its_cache(client, monkeypatch):
+    """Gate u204f: a screen's cache file written into the folder while it is removed made rmtree fail (500 · a half-deleted
+    folder with only rolltrend/ · the registry unchanged). The delete tries again; the cache writers never make the folder again."""
+    import shutil as sh
+
+    from barshape import dataset as bds
+
+    from app.rolltrend import heavy
+    s = _wait(client, _post(client, [_csv(1)], new_dataset="true", new_dataset_name="지울것"))
+    ds_id = s["summary"]["dataset_id"]
+    path = store.registry.path(ds_id)
+    real, calls = sh.rmtree, {"n": 0}
+
+    def racing(p, *a, **k):  # the first try: a file appears in the folder after it was listed — as a screen's write
+        calls["n"] += 1
+        if calls["n"] == 1:
+            (path / "rolltrend").mkdir(exist_ok=True)
+            (path / "rolltrend" / "x.json").write_text("{}")
+            raise OSError(66, "Directory not empty")
+        return real(p, *a, **k)
+    monkeypatch.setattr(bds.shutil, "rmtree", racing)
+    assert client.delete(f"/datasets/{ds_id}").status_code == 200
+    assert calls["n"] == 2 and not path.exists()
+    assert ds_id not in {d["id"] for d in client.get("/datasets").json()}
+    # a writer that still holds the deleted data set does not bring its folder back
+    from types import SimpleNamespace
+    monkeypatch.setattr(heavy, "store", SimpleNamespace(data=SimpleNamespace(info={"id": ds_id}), registry=store.registry))
+    assert heavy._dir() is None and not path.exists()
+    assert client.delete(f"/datasets/{ds_id}").status_code == 404
+
+
 def test_cancel_keeps_previous_dataset(client):
     active = next(d for d in client.get("/datasets").json() if d["default"])
     files = [_csv(100 + i, start=T0 + timedelta(hours=5, minutes=10 * i), runs=(300,)) for i in range(40)]
