@@ -77,3 +77,20 @@ def test_a_rebuild_clears_the_old_loads_dummy_mark():
     assert dummy_reload({"uploads": [old]})
     assert not dummy_reload({"uploads": [old, {"source": "db", "rebuild": True, "dummy_split": 1, "filter": {"to": DUMMY_FROM}}]})
     assert dummy_reload({"uploads": [old, {"source": "db", "rebuild": True, "dummy_split": 1}, old]})
+
+
+def test_a_stopped_check_writes_nothing(tmp_path):
+    """S7-182a §2: the check stops between equipments (the job's [그만두기] raises from the progress) — no health file half made."""
+    from app.compjobs import Cancelled
+    p = _set(tmp_path, rows())
+    seen = []
+
+    def stop(i, n):
+        seen.append((i, n))
+        raise Cancelled()
+    try:
+        align.check(p, key="k", progress=stop)
+        raise AssertionError("not stopped")
+    except Cancelled:
+        pass
+    assert seen == [(1, seen[0][1])] and not (p / "health.json").exists()
