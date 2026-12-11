@@ -26,6 +26,9 @@ export const shared = {
   async sizes(text: string, before: string, after: string) {
     return (await confirmShared('설비 규격', before, after, 'µm 옆의 ppm · µrad 참고값이 바뀜 — 판정 · 등급은 그대로')) ? api.setEquipmentSizes(text, false) : null;
   },
+  async accumulate(cfg: Parameters<typeof api.setAccumulate>[0], before: string, after: string) {
+    return (await confirmShared('자동 누적', before, after, '서버가 정한 때에 그 사이트의 자료를 받아 더함 — 모두의 데이터 세트에 걸림')) ? api.setAccumulate(cfg) : null;
+  },
   /** (a check only — nothing written, not asked) */
   sizesCheck: (text: string) => api.setEquipmentSizes(text, true),
 };

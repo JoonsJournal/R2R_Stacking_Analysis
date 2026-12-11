@@ -7,6 +7,8 @@ import { api, type DatasetInfo } from '../api';
 import { t } from '../core/terms';
 import { openPanel } from './ribbon';
 import { myTz } from './whereChips';
+import { DiagButton } from '../views/DatasetOps';
+import { confirmShared } from '../lib/sharedSettings';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
@@ -36,7 +38,9 @@ export function DatasetsPanel({ root }: { root: string | null }) {
   };
   if (err) return <div className="small" data-testid="dsp-err">{err}</div>;
   if (!list) return <div className="small" data-testid="dsp-wait">{t('baro.dsp.wait')}</div>;
-  const state = (d: DatasetInfo) => (d.engine_current === false || d.needs_reload ? t('baro.dsp.st.calc') : d.id === root ? `${t('baro.dsp.st.ready')} · ${t('baro.dsp.st.open')}` : t('baro.dsp.st.ready'));
+  // (대조표 C13 · C15 · C16: '기본' · '이전 형식으로 열림' · '다시 로드 필요' — each its own word, not lumped as '계산 필요')
+  const state = (d: DatasetInfo) => [d.needs_reload || d.dummy_reload ? t('baro.dsp.st.reload') : d.engine_current === false ? t('baro.dsp.st.calc') : t('baro.dsp.st.ready'),
+    d.id === root ? t('baro.dsp.st.open') : null, d.default ? t('baro.dsp.st.default') : null, d.notice ? t('baro.dsp.st.old') : null].filter(Boolean).join(' · ');
   const total = list.reduce((a, d) => a + (d.size_bytes ?? 0), 0);
   const d = list.find((x) => x.id === sel) ?? null;
   const td = { padding: '10px 10px', borderBottom: `1px solid ${C.line}` } as const;
@@ -67,6 +71,10 @@ export function DatasetsPanel({ root }: { root: string | null }) {
           </table>
           <span style={{ flex: 1 }} />
           <div className="small" style={{ color: C.sub, marginTop: 16 }}>{t('baro.dsp.foot')}</div>
+          <details data-testid="dsp-more" className="small" style={{ marginTop: 8 }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dbc.more')} ≫</summary>{/* (대조표 규칙 2: the old ① screen's own, in its form) */}
+            <div style={{ color: C.sub, margin: '6px 0' }}>{t('baro.dsp.oldNote')}</div>
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}><CacheClear /><DiagButton /></div>
+          </details>
           {said && <div className="small" data-testid="dsp-said" style={{ color: C.sub, marginTop: 6 }}>{said}</div>}
         </div>
         {d && <div data-testid="dsp-side" style={{ padding: '12px 0 12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -75,7 +83,8 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             : <div className="row" style={{ gap: 6 }}><input className="core-input t-body" data-testid="dsp-rename-input" value={rename} onChange={(e) => setRename(e.target.value)} style={{ flex: 1 }} />
               <button type="button" className="core-btn t-body" data-testid="dsp-rename-ok" disabled={!rename.trim() || busy} onClick={() => { const v = rename.trim(); setRename(null); void run(() => api.renameDataset(d.id, v), t('baro.dsp.renamed', { name: v })); }}>{t('baro.dsp.ok')}</button></div>}
           {([['site', d.source === 'db' ? `${d.country ?? '—'} · ${d.site ?? '—'}` : t('baro.dsp.file')], ['tz', d.tz ? `${d.tz}${diff ? t('baro.dsp.diff', { h: `${diff > 0 ? '+' : ''}${diff}` }) : ''}` : '—'],
-            ['came', `${d.source === 'db' ? 'DB' : t('baro.dsp.file')}${d.uploads.length ? ` · ${d.uploads[d.uploads.length - 1].at.replace('T', ' ').slice(5, 16)}` : ''}`], ['bars', d.n_bars.toLocaleString()], ['size', mb(d.size_bytes)], ['time', d.period ? `${d.period[0]} ~ ${d.period[1]}` : '—']] as const).map(([k, v]) => (
+            ['came', `${d.source === 'db' ? 'DB' : t('baro.dsp.file')}${d.uploads.length ? ` · ${d.uploads[d.uploads.length - 1].at.replace('T', ' ').slice(5, 16)}` : ''}`], ['bars', d.n_bars.toLocaleString()], ['size', mb(d.size_bytes)], ['time', d.period ? `${d.period[0]} ~ ${d.period[1]}` : '—'],
+            ['format', d.format || '—'], ['files', d.n_files.toLocaleString()], ['rows', d.n_rows != null ? d.n_rows.toLocaleString() : '—']] as const).map(([k, v]) => (
             <div key={k} className="row small" style={{ justifyContent: 'space-between', gap: 12 }}><span style={{ color: C.sub }}>{t(`baro.dsp.side.${k}`)}</span><span style={{ textAlign: 'right' }}>{v}</span></div>))}
           <button type="button" className="core-btn t-body on" data-testid="dsp-open" style={{ height: 40, marginTop: 8 }} disabled={d.id === root || !go} title={d.id === root ? t('baro.dsp.st.open') : undefined} onClick={() => { go?.(d.id); closeDialog(); }}>{t('baro.dsp.open')}</button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -84,6 +93,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             <button type="button" className="core-btn t-body" data-testid="dsp-rename" onClick={() => setRename(d.name)}>{t('baro.dsp.rename')}</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-tune" onClick={() => openPanel('tune', d.id)}>{t('baro.c.tool.tune')}</button>
           </div>
+          {d.id === root && <Unused ds={d.id} />}
           <span style={{ flex: 1 }} />
           {ask ? <div data-testid="dsp-ask" className="small" style={{ padding: 8, border: '1px solid var(--status-warn, #c90)', borderRadius: 6 }}>
             {t('baro.dsp.askDelete', { name: d.name })}{' '}
@@ -94,4 +104,27 @@ export function DatasetsPanel({ root }: { root: string | null }) {
         </div>}
       </div>
     </div>);
+}
+
+/** 대조표 D33 ~ D35: the calculation files no key of today uses (the data set shown) — [계산 파일 정리]. */
+function Unused({ ds }: { ds: string }) {
+  const [u, setU] = useState<{ n: number; bytes: number } | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [k, setK] = useState(0);
+  useEffect(() => { let live = true; api.unusedFiles(ds).then((x) => { if (live) setU(x); }).catch(() => { if (live) setU(null); }); return () => { live = false; }; }, [ds, k]);
+  if (!u) return null;
+  return (
+    <div className="row small" data-testid="dsp-unused" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
+      <span style={{ color: C.sub }}>{t('baro.dsp.unused', { n: u.n.toLocaleString(), size: mb(u.bytes) })}</span>
+      <button type="button" className="core-btn t-body" data-testid="tidy-go" disabled={!u.n} onClick={() => void api.unusedClean(ds).then((r) => { setSaid(t('baro.dsp.unusedDone', { n: r.n, size: mb(r.bytes) })); setK((x) => x + 1); })}>계산 파일 정리</button>
+      {said && <span>{said}</span>}
+    </div>);
+}
+
+/** 대조표 C33 · C34: the server's file cache of every site — cleared after a question (for everyone; no folder named). */
+function CacheClear() {
+  const [said, setSaid] = useState<string | null>(null);
+  return <>
+    <button type="button" className="core-btn t-body" data-testid="dsp-cache-clear" onClick={() => void confirmShared(t('baro.dsp.cache'), t('baro.dsp.cacheNow'), t('baro.dsp.cacheEmpty'), t('baro.dsp.cacheEffect')).then((ok) => { if (ok) void api.clearCache().then((r) => setSaid(t('baro.dsp.cacheDone', { size: mb(r.cleared_bytes) }))); })}>{t('baro.dsp.cache')}</button>
+    {said && <span data-testid="dsp-cache-said">{said}</span>}</>;
 }

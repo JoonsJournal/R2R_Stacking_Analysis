@@ -23,7 +23,7 @@ export function TunePanel({ root }: { root: string | null }) {
           <div className="small" style={{ color: 'var(--text-2)', marginBottom: 6 }}>{t('baro.tune.when', { at: rec.finished_at?.replace('T', ' ') ?? '—', src: rec.source === 'db' ? `DB · ${rec.site ?? ''}` : t('baro.dsp.file') })}</div>
           <table className="small"><tbody>
             {row('bars', rec.n_valid_bars)}{row('dup', rec.n_duplicates)}{row('layers', rec.n_layer_mismatch)}{row('ng', rec.n_ng_segments)}{row('already', rec.n_already_loaded)}
-            {row('margin', rec.margin_check ? JSON.stringify(rec.margin_check).length > 2 ? t('baro.tune.marginSeen') : '—' : null)}{row('warn', rec.n_warnings)}
+            {row('margin', rec.margin_check ? t('baro.tune.marginLine', { med: rec.margin_check.median_pp.toFixed(2), p95: rec.margin_check.p95_pp.toFixed(2), g: rec.margin_check.grade_match == null ? '—' : `${Math.round(rec.margin_check.grade_match * 100)} %`, auto: rec.margin_check.auto_bars }) : null)}{row('warn', rec.n_warnings)}
           </tbody></table>
           {rec.warnings.length > 0 && <ul className="small" data-testid="tune-warnings" style={{ color: 'var(--text-2)' }}>{rec.warnings.slice(0, 20).map((w, i) => <li key={i}>{w}</li>)}</ul>}
         </div>)) : <div data-testid="tune-tune"><RolltrendSummary /></div>}

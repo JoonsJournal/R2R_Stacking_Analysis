@@ -45,6 +45,7 @@ test('O6 자동 누적: off by default; turning it on needs a site and a dataset
   await expect(p.getByTestId('accumulate-state')).toContainText('아직 회차 없음');
   await p.getByTestId('accumulate-on').check();
   await p.getByTestId('accumulate-save').click();
+  await page.getByTestId('shared-yes').click(); // (8단계 §3-3: a setting for everyone — asked first)
   await expect(page.getByText('켜려면 사이트와 데이터셋을 고르세요')).toBeVisible(); // the server checks it (422)
   await expect(p).toHaveAttribute('data-enabled', '0');
   await page.route('**/api/accumulate', (r) => r.fulfill({ json: { config: { enabled: true, site: 'test', at: '07:30', dataset: 'd', equips: [], boundary: 'time', max_days: 3 },

@@ -2,7 +2,9 @@
 // This PC's own (내 위치 · '다음에도 이 사이트로') are this browser's (anda.baro.*) — at once · [처음 값으로]. The analysis criteria are
 // read only here (they reach the grade — changed in the server's settings file, then a recomputation): no way to write them on screen.
 import { useEffect, useState } from 'react';
-import { api, setApiDataset } from '../api';
+import { api, setApiDataset, type DatasetInfo } from '../api';
+import { AccumulatePanel } from '../views/AccumulatePanel';
+import { isSoftwareRenderer, rendererName } from '../lib/gpu';
 import type { AppSettings } from '../lib/appSettings';
 import { t } from '../core/terms';
 import { DisplayPanel } from '../views/DisplayPanel';
@@ -19,6 +21,8 @@ export function SettingsPanel({ root }: { root: string | null }) {
   const [where, setWhere] = useState(() => { try { return localStorage.getItem('anda.baro.where') ?? ''; } catch { return ''; } });
   const [s, setS] = useState<AppSettings | null>(null);
   useEffect(() => { void api.settings().then(setS).catch(() => setS(null)); }, []);
+  const [dss, setDss] = useState<DatasetInfo[] | null>(null);
+  useEffect(() => { void api.datasets().then(setDss).catch(() => setDss(null)); }, []);
   const putWhere = (v: string) => { setWhere(v); try { if (v) localStorage.setItem('anda.baro.where', v); else localStorage.removeItem('anda.baro.where'); } catch { /* the browser's own */ } };
   const crit: [string, string | number][] = s ? [['roll_gap_minutes_db', s.roll_gap_minutes_db], ['roll_in_progress_minutes', s.roll_in_progress_minutes], ['datum_n', s.datum_n], ['t_min', s.t_min], ['t_weak', s.t_weak],
     ...Object.entries(s.labels ?? {}).slice(0, 12).map(([k, v]) => [`labels.${k}`, v] as [string, number])] : [];
@@ -41,9 +45,9 @@ export function SettingsPanel({ root }: { root: string | null }) {
           <div style={{ color: 'var(--text-2)', marginBottom: 6 }}>{t('baro.setp.critNote')}</div>
           <table><tbody>{crit.map(([k, v]) => <tr key={k} data-key={k}><td style={{ padding: '2px 16px 2px 0', color: 'var(--text-2)' }}>{k}</td><td style={{ textAlign: 'right' }}>{String(v)}</td></tr>)}</tbody></table>
         </div>}
-        {sec === 'shared' && <div data-testid="setp-shared-body"><div className="small" style={{ color: 'var(--text-2)', marginBottom: 6 }}>{t('baro.setp.sharedNote')}</div><DisplayPanel /><SizesPanel /></div>}
+        {sec === 'shared' && <div data-testid="setp-shared-body"><div className="small" style={{ color: 'var(--text-2)', marginBottom: 6 }}>{t('baro.setp.sharedNote')}</div><DisplayPanel /><SizesPanel /><AccumulatePanel datasets={dss} /></div>}
         {sec === 'pc' && <div data-testid="setp-pc-body"><About root={root} />
-          <div className="small" style={{ color: 'var(--text-2)', marginTop: 6 }}>{t('baro.setp.screen', { w: window.screen.width, h: window.screen.height, r: (window.devicePixelRatio || 1).toFixed(1) })}</div></div>}
+          <div className="small" style={{ color: 'var(--text-2)', marginTop: 6 }}>{t('baro.setp.screen', { w: window.screen.width, h: window.screen.height, r: (window.devicePixelRatio || 1).toFixed(1) })} · <span data-testid="gl-renderer" style={{ color: isSoftwareRenderer(rendererName()) ? 'var(--status-warn)' : undefined }}>{t('baro.setp.gl', { name: rendererName() ?? '—' })}{isSoftwareRenderer(rendererName()) ? t('baro.setp.glSoft') : ''}</span></div></div>}
       </div>
     </div>);
 }

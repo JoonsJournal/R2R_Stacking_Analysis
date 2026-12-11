@@ -169,7 +169,7 @@ export function RolltrendSummary() {
   return (
     <details ref={box} className="panel" data-testid="rolltrend-summary">
       <summary className="panel-title" style={{ cursor: 'pointer' }}>롤 경향 조정 요약</summary>
-      <div className="small muted">손으로 옮겨 적을 수 있는 숫자 열두 줄 — 설비·제품 모델·롤 이름과 측정값은 넣지 않습니다. 이 숫자로 config\rolltrend_overrides.json 의 기준값을 고칩니다(권고는 저절로 바꾸지 않음).</div>
+      <div className="small muted">손으로 옮겨 적을 수 있는 숫자 열두 줄 — 설비·제품 모델·롤 이름과 측정값은 넣지 않습니다. 이 숫자로 서버의 설정 파일에서 기준값을 고칩니다(권고는 저절로 바꾸지 않음).</div>
       {err && <div className="small warn-txt">{err}</div>}
       {d && <>
         <table className="tbl small" data-testid="rolltrend-summary-table"><tbody>

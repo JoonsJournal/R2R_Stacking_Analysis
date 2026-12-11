@@ -1,6 +1,7 @@
 // ① 자동 누적 (PLAN O6): every day at a set time the set equipments' rows since the last success are added to one
 // dataset (the same load as [추가], in the load queue). Off by default; the state — last success, last result, the
 // error, the next run — and [지금 실행]. The setting lives in the server's config folder (accumulate.json).
+import { shared } from '../lib/sharedSettings';
 import { useState } from 'react';
 import { api, type AccumulateInfo, type DatasetInfo } from '../api';
 import { useAsync } from '../hooks';
@@ -15,7 +16,7 @@ export function AccumulatePanel({ datasets }: { datasets: DatasetInfo[] | null }
   if (!info) return null;
   const c = edit ?? info.config, st = info.state;
   const dbs = (datasets ?? []).filter((d) => d.source === 'db');
-  const save = (next: AccumulateInfo['config']) => api.setAccumulate(next).then(() => { setEdit(null); setNonce((n) => n + 1); })
+  const save = (next: AccumulateInfo['config']) => shared.accumulate(next, JSON.stringify(info?.config ?? {}).slice(0, 120), JSON.stringify(next).slice(0, 120)).then((r) => { if (!r) return; setEdit(null); setNonce((n) => n + 1); })
     .catch((e) => notify(e instanceof Error ? e.message : String(e)));
   return (
     <details className="panel small acc-panel" data-testid="accumulate" data-enabled={info.config.enabled ? 1 : 0}>

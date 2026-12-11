@@ -7,7 +7,7 @@ const files = import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/*.d.ts', '!/src/
 describe('shared settings — one way to write them', () => {
   it('no caller of the writes outside api.ts and lib/sharedSettings', () => {
     const bad = Object.entries(files).filter(([p]) => !/\/api\.ts$/.test(p) && !/sharedSettings\.tsx$/.test(p))
-      .filter(([, src]) => /\b(setDisplaySettings|revertDisplaySettings|setEquipmentSizes)\(/.test(src)).map(([p]) => p);
+      .filter(([, src]) => /\b(setDisplaySettings|revertDisplaySettings|setEquipmentSizes|setAccumulate)\(/.test(src)).map(([p]) => p);
     expect(Object.keys(files).length).toBeGreaterThan(100);
     expect(bad).toEqual([]);
   });

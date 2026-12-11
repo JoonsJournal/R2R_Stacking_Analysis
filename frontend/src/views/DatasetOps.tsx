@@ -58,7 +58,7 @@ export function DatasetOps({ stale }: { stale: number }) {
 
 /** RC6 1-9 (#12): [진단 묶음 내보내기] — while the server makes the file "만드는 중… n 초", then where it went: the
  *  browser's download folder under its name (the browser decides the folder; Ctrl+J / ⌘+⇧+J shows it). */
-function DiagButton() {
+export function DiagButton() {
   const [state, setState] = useState<{ t: 'idle' } | { t: 'busy'; s: number } | { t: 'done'; name: string; size: number } | { t: 'fail'; msg: string }>({ t: 'idle' });
   useEffect(() => {
     if (state.t !== 'busy') return;
