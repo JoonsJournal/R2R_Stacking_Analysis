@@ -327,3 +327,19 @@ def load_site(site_id: str, body: DbLoad):
                              dataset_id=body.dataset, force_new=body.new_dataset, new_dataset_name=body.new_dataset_name)
     jobmod.jobs.start(job)
     return {"job_id": job.id}
+
+
+@router.post("/datasets/{ds_id}/rebuild")
+def rebuild_from_rows(ds_id: str):
+    """U-204 차례 4 (걸음 0-b §2): the data set made again from the DB rows it keeps — today's rules (repeats · dummies · cameras)
+    without asking the DB · the same id · name · history (a load job: the same progress · stop · status line). 404: unknown ·
+    409: no rows kept (a file data set, or loaded before the rows were kept) — said, with what to do."""
+    from .store import store
+    p = store.registry.path(ds_id)
+    if not (p / "dataset.json").exists():
+        raise HTTPException(404, f"데이터 세트 {ds_id} 이 없습니다")
+    if not (p / "db_rows.parquet").exists():
+        raise HTTPException(409, "받은 행이 없는 데이터 세트 — 지수만 다시 계산하거나, 같은 범위를 다시 받으세요")
+    job = jobmod.jobs.create([], source="db", rebuild_of=ds_id, db={})
+    jobmod.jobs.start(job)
+    return {"job_id": job.id}

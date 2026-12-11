@@ -101,7 +101,7 @@ def run_remote(job, abandoned=lambda: False) -> str:
     tok.requested_at, tok.event = job.token.requested_at, job.token.event  # a cancel already asked stays asked
     job.token = tok
     job.waits = WaitsMirror()
-    spec = {"id": job.id, "dataset_id": job.dataset_id, "new_dataset_name": job.new_dataset_name, "force_new": job.force_new,
+    spec = {"id": job.id, "dataset_id": job.dataset_id, "new_dataset_name": job.new_dataset_name, "force_new": job.force_new, "rebuild_of": job.rebuild_of,
             "overrides": job.overrides, "db": {k: v for k, v in job.db.items() if k != "db_rows"}, "uploaded_at": job.uploaded_at,
             "started": job.started, "settings": dict(store.settings.__dict__), "plan": plans.get(job.db.get("plan"))}
     # not a daemon: a daemonic process may not start the analysis worker pool; it leaves with the server instead
@@ -200,7 +200,7 @@ def _child(spec: dict, ctl: dict, q, ppid: int) -> None:
         plans.plans[spec["plan"].id] = spec["plan"]
     child_job = type("ChildJob", (_ChildJobMixin, Job), {})
     job = child_job(id=spec["id"], uploads=[], dataset_id=spec["dataset_id"], new_dataset_name=spec["new_dataset_name"],
-                    force_new=spec["force_new"], overrides=spec["overrides"], source="db", db=spec["db"],
+                    force_new=spec["force_new"], rebuild_of=spec.get("rebuild_of"), overrides=spec["overrides"], source="db", db=spec["db"],
                     uploaded_at=spec["uploaded_at"], started=spec["started"])
     job.q = q
     job.status = "running"

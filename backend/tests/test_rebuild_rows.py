@@ -1,0 +1,95 @@
+"""U-204 차례 4 (걸음 0-b §2 · §2-4): a DB data set made again from the rows it keeps — through the load's own steps, without the
+DB: the same id · name · history (+ one entry marked rebuild · rule 2) · the kept rows file as it was · the user's own files kept;
+rows put in again with other columns (kind 나 — the DB moved twice) break bars into NG pieces on the old rule and do not on
+today's: the made-again data set has the clean load's bars. No rows kept → 409."""
+
+from __future__ import annotations
+
+import json
+import time
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db as dbapi
+from app.main import app
+from app.store import Settings, store
+from conftest import DatasetClient
+from dbtest import needs_db, seeded, site_yaml
+from test_db_conn import _password
+
+pytestmark = needs_db
+DAY2 = {"from": "2026-11-03T00:00:00", "to": "2026-11-03T23:59:59"}
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    seeded()
+    cfg = tmp_path_factory.mktemp("cfg")
+    site_yaml(cfg)
+    mp = pytest.MonkeyPatch()
+    mp.setenv("R2R_CONFIG_DIR", str(cfg))
+    mp.setenv("R2R_DB_PW_TEST", _password())
+    store.settings = Settings(raw_dir=tmp_path_factory.mktemp("raw0"), meta_dir=store.settings.meta_dir,
+                              datasets_dir=tmp_path_factory.mktemp("ds"), incoming_dir=tmp_path_factory.mktemp("inc"), n_workers=1)
+    store.data = None
+    dbapi._status.clear()
+    with TestClient(app) as c:
+        yield DatasetClient(c)
+    mp.undo()
+
+
+def _wait(c, job, timeout=180):
+    t = time.time()
+    while time.time() - t < timeout:
+        s = c.get(f"/load/{job}").json()
+        if s["status"] in ("done", "failed", "cancelled"):
+            return s
+        time.sleep(0.1)
+    raise TimeoutError
+
+
+def _bars(p):
+    bf = pd.read_parquet(p / "bar_features.parquet", columns=["status"])
+    return dict(bf["status"].value_counts())
+
+
+def test_made_again_from_the_kept_rows(client):
+    c = client
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True}).json()["job_id"])
+    assert s["status"] == "done", s["error"]
+    ds = s["summary"]["datasets"][0]["id"]
+    p = store.registry.path(ds)
+    clean, info0 = _bars(p), json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    rows = pd.read_parquet(p / "db_rows.parquet")
+    extra = rows[rows["bar_no"] == rows["bar_no"].iloc[0]].copy()
+    extra["index"] = extra["index"] + 10_000_000  # (put in again by the move — new numbers, another EquipmentId: kind 나)
+    extra["equip_id"] = extra["equip_id"] + 1000
+    pd.concat([rows, extra], ignore_index=True).to_parquet(p / "db_rows.parquet", index=False)
+    n_rows = len(rows) + len(extra)
+    (p / "cause_cases.json").write_text(json.dumps([{"id": "c1", "memo": "확정"}], ensure_ascii=False), encoding="utf-8")
+    r = c.post(f"/datasets/{ds}/rebuild")
+    assert r.status_code == 200, r.text
+    s2 = _wait(c, r.json()["job_id"])
+    assert s2["status"] == "done", s2["error"]
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    assert info["id"] == ds and info["name"] == info0["name"] and len(info["uploads"]) == len(info0["uploads"]) + 1
+    assert info["uploads"][-1].get("rebuild") is True and info["uploads"][-1].get("rule") == 2
+    assert _bars(p) == clean  # (the 나 rows dropped by today's rule — no NG pieces)
+    assert len(pd.read_parquet(p / "db_rows.parquet", columns=["index"])) == n_rows  # (the kept rows as they were — never cut)
+    assert json.loads((p / "cause_cases.json").read_text(encoding="utf-8")) == [{"id": "c1", "memo": "확정"}]
+    assert any("측정값이 같고 다른 열만 다름" in x["msg"] for x in s2["logs"])
+
+
+def test_unknown_is_404_and_no_rows_kept_is_409(client):
+    c = client
+    assert c.post("/datasets/nosuchset/rebuild").status_code == 404
+    ds = next(d["id"] for d in c.get("/datasets").json())
+    f = store.registry.path(ds) / "db_rows.parquet"
+    f.rename(f.with_suffix(".aside"))
+    try:
+        r = c.post(f"/datasets/{ds}/rebuild")
+        assert r.status_code == 409 and "받은 행이 없는" in r.json()["detail"]
+    finally:
+        f.with_suffix(".aside").rename(f)

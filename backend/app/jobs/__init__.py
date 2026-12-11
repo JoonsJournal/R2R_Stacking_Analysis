@@ -64,6 +64,7 @@ class Job:
     dataset_id: str | None = None  # explicit target dataset
     new_dataset_name: str | None = None
     force_new: bool = False
+    rebuild_of: str | None = None  # (U-204 차례 4: made again from this data set's kept rows — same id · name · history)
     overrides: dict = field(default_factory=dict)
     source: str = "file"  # file | db
     db: dict = field(default_factory=dict)  # DB load: {site, filter (json-able), …}
@@ -475,7 +476,7 @@ def run(job: Job, activate: bool = True) -> None:
         meta = store.load_meta()
         reg = store.registry
         try:
-            raws = db_source(job) if job.source == "db" else file_source(job)
+            raws = rows_source(job) if job.rebuild_of else db_source(job) if job.source == "db" else file_source(job)
             fmts = sorted({r.fmt for r in raws})
             common(job, raws, fmts, meta, reg, activate)
             del raws
@@ -504,7 +505,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
                      equips=tuple(flt.get("equips") or ()), models=tuple(flt.get("models") or ()),
                      boundary=flt.get("boundary", "time"))
     job.enter("connect", 1)
-    job.step(0, current=f"{site.name} {site.target.host}:{site.target.port}")
+    job.step(0, current=site.name)  # (U-198: the snapshot's `current` reaches the screen — no address · port)
     from barshape.dbsource import errors, pool
     sp = pool.for_site(site.id, site.target)
     from .waitmon import WaitMonitor
@@ -657,6 +658,48 @@ def db_source(job: Job) -> list[formats.RawFile]:
     return raws
 
 
+def rows_source(job: Job) -> list[formats.RawFile]:
+    """U-204 차례 4 (걸음 0-b §2 · §9-1 ②): a DB data set made again from the rows it keeps (`db_rows.parquet` — every row the
+    loads read, repeats and all) through the load's own steps — the repeats (`app.dbrows` — today's rule) → `normalize`
+    (dummies · cameras · restarts) — without asking the DB. The period: every load's range together (no record: all the rows).
+    The kept rows file is carried as it was (`db_rows` — never cut)."""
+    from barshape.dbsource import normalize, query
+    p = store.registry.path(job.rebuild_of)
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    ups = [u for u in info.get("uploads") or [] if u.get("source") == "db" and u.get("filter")]
+    job.db.update(site=info.get("site"), tz=info.get("tz"), country=info.get("country"))
+    job.enter("normalize", 1)
+    job.step(0, current="받은 행 읽는 중")
+    rows = pd.read_parquet(p / "db_rows.parquet")
+    if job.cancel:
+        raise InterruptedError
+    if ups:
+        t_from = min(datetime.fromisoformat(u["filter"]["from"]) for u in ups)
+        t_to = max(datetime.fromisoformat(u["filter"]["to"]) for u in ups)
+        boundary = ups[-1]["filter"].get("boundary", "time")
+    else:
+        t = pd.to_datetime(rows["time"])
+        t_from, t_to, boundary = t.min().to_pydatetime(), t.max().to_pydatetime(), "time"
+    job.db["filter"] = {"from": t_from.isoformat(sep=" "), "to": t_to.isoformat(sep=" "), "equips": [], "models": [], "boundary": boundary}
+    f = query.Filter(t_from=t_from, t_to=t_to, equips=(), models=(), boundary=boundary)
+    job.db["db_rows"] = rows  # (carried as it was — spilled, then moved into the new folder at the save)
+    from ..dbrows import drop_repeated
+    work, dup = drop_repeated(rows)
+    job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), len(rows)
+    raws, rep = normalize.normalize(list(rows.columns), work, str(info.get("site") or "?"), f, tz=info.get("tz"))
+    rep.update(dup)
+    del work
+    gc.collect()
+    _spill_db_rows(job)
+    job.db["report"] = rep
+    job.db["before"] = {"bars": info.get("n_bars"), "dup": dup}
+    if rep.get("duplicate_rows"):
+        job.log("warn", f"두 번 들어간 행 {rep['duplicate_rows']}개를 뺌(모두 같음 {rep.get('dup_a', 0)} · 측정값이 같고 다른 열만 다름 {rep.get('dup_b', 0)})")
+    job.log("info", f"받은 행 {len(rows):,} 에서 다시: 롤 {rep['rolls']} · bar {rep['bars']}")
+    job.step(1)
+    return raws
+
+
 def _spill_db_rows(job: Job) -> None:
     """The DB rows of the load (stitched into the dataset as db_rows.parquet) written to a staging file next to the
     datasets and dropped from memory (a site-scale day: ≈ 0.5 GB the computation does not need)."""
@@ -802,6 +845,13 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
                 _, why = merge_problems(job.dataset_id, job.db.get("site"))
                 if why:
                     raise MergeRefused(f"'{base.info['name']}' 에 추가할 수 없습니다 — {'; '.join(why)}")
+        if base is None and job.rebuild_of:  # (U-204: the same data set made again — its id · name · history; the folder replaced by save_keeping)
+            old = json.loads((reg.path(job.rebuild_of) / "dataset.json").read_text(encoding="utf-8"))
+            base = dataset.empty(old["name"], fmt, ds_id=job.rebuild_of)
+            base.info["uploads"] = list(old.get("uploads") or [])
+            for k in ("created",):
+                if old.get(k):
+                    base.info[k] = old[k]
         if base is None:
             if job.source == "db":
                 flt = job.db["filter"]
@@ -926,7 +976,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
     for i, (base, res, new, changed) in enumerate(results, 1):
         if changed:
             entry = {"at": job.uploaded_at, "n_files": len(job.uploads) if job.source == "file" else len(res.accepted),
-                     "n_new": len(res.accepted), "source": job.source}
+                     "n_new": len(res.accepted), "source": job.source, **({"rebuild": True, "rule": job.db.get("report", {}).get("rule")} if job.rebuild_of else {})}
             if job.source == "db":
                 new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"), country=job.db.get("country"))
                 dataset.mark_reload(new)
@@ -964,7 +1014,8 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
         site_stats.record_process(job.db["site"], job.db.get("process_rows", 0), time.perf_counter() - job.db.pop("process_t0"))
     if main_ds is not None and main_ds.info.get("files"):
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
-            reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
+            if not job.rebuild_of:  # (a data set made again does not become the first-visit default)
+                reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
         # no pre-aggregation of every equipment (PLAN P0: 76 s of a site-scale day, competing with the
         # first screens for the GIL): the screens read the summary tables, made now in a worker process (화면 준비)
         job.enter("prepare", 1)
