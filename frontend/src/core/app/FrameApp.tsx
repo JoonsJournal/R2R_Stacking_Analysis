@@ -189,7 +189,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const fwin = W.focused ? W.w.windows[W.focused] : undefined;
   const fkind = fwin ? def.kinds.get(fwin.kind) : undefined;
   const SNow = useRef(S); SNow.current = S; // (the selection of this render — a command that finishes later reads and writes the latest)
-  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, cur: S.set?.cur ?? null, root: S.root, fence: S.fence, setFence: (f) => SNow.current.setFence(f), say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }),
+  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, cur: S.set?.cur ?? null, root: S.root, fence: S.fence, setFence: (f) => SNow.current.setFence(f), say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }), keys: () => cmds.all.filter((x) => x.place?.key).map((x) => ({ id: x.id, term: x.term, key: x.place!.key!, scope: x.scope })),
     kind: fkind?.id, opt: (key) => (fkind && W.focused ? optionsOf(W.w, fkind, W.focused)[key] : undefined),
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
     view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab),

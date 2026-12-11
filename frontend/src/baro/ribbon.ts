@@ -8,6 +8,7 @@ import { DatasetsPanel } from './datasetsPanel';
 import { FileModal } from './fileModal';
 import { TunePanel } from './tunePanel';
 import { SettingsPanel } from './settingsPanel';
+import { KeysPanel, type KeyRow } from './keysPanel';
 import type { Command } from '../core/commands';
 import { pickedLevel } from './pickedLevel';
 import { sameRef } from '../core/targets/types';
@@ -25,7 +26,7 @@ type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
   // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
   // (차례 8 걸음 1: `win` — a window with that handler takes the line first; else the old frame's)
-  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' | 'db' | 'datasets' | 'file' | 'tune' | 'settings' }
+  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' | 'db' | 'datasets' | 'file' | 'tune' | 'settings' | 'keys' }
     // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
     | { go: 'bars' | 'roll' | 'cause' | 'eq'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
@@ -87,8 +88,8 @@ export const ROWS: Row[] = [
   { id: 'tool.tune', term: 'baro.c.tool.tune', one: 'baro.c1.tool.tune', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'tune' }, // (8단계 §2-5: the 2판 modal)
   { id: 'tool.settings', term: 'baro.c.tool.settings', one: 'baro.c1.tool.settings', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'settings' }, // (8단계 §2-4)
   { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
-  { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], later: 'baro.off.u46' },
-  { id: 'help.keys', term: 'baro.c.help.keys', one: 'baro.c1.help.keys', icon: 'kbd', places: [hp('baro.g.help')], later: 'baro.off.u46' },
+  { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], later: 'baro.off.docsRc8' }, // (S7-174a: rc8)
+  { id: 'help.keys', term: 'baro.c.help.keys', one: 'baro.c1.help.keys', icon: 'kbd', places: [hp('baro.g.help')], panel: 'keys' }, // (S7-174a)
   { id: 'help.changes', term: 'baro.c.help.changes', one: 'baro.c1.help.changes', icon: 'book', places: [hp('baro.g.build')], panel: 'changes' },
   { id: 'help.about', term: 'baro.c.help.about', one: 'baro.c1.help.about', icon: 'info', places: [f('baro.g.info'), hp('baro.g.build')], panel: 'about' },
   { id: 'mon', term: 'baro.tab.mon', one: 'baro.tab.monSoon', icon: 'a-monitor', places: [], later: 'baro.off.monitor' },
@@ -111,23 +112,24 @@ export const TABS = [
 const PASS_AT = ['empty', 'cell', 'row', 'col', 'region', 'band', 'point', 'span', 'layer', 'factor'];
 // (8단계 S8_5: a modal opens another — [DB 연결…] · [파일 불러오기…] · [조정 요약] from the data set window — through the show the
 //  ribbon was given last, with the data set shown then)
-let lastShow: { show?: (title: string, body: ReturnType<typeof createElement>) => void; root: string | null } = { root: null };
-const PANEL_TERM: Record<string, string> = { db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
-const PANEL_CMD: Record<string, string> = { db: 'baro.data.db', file: 'baro.data.file', datasets: 'baro.go.data', tune: 'baro.tool.tune', settings: 'baro.tool.settings' };
+let lastShow: { show?: (title: string, body: ReturnType<typeof createElement>) => void; root: string | null; keys?: () => KeyRow[] } = { root: null };
+const PANEL_TERM: Record<string, string> = { keys: 'baro.c.help.keys', db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
+const PANEL_CMD: Record<string, string> = { keys: 'baro.help.keys', db: 'baro.data.db', file: 'baro.data.file', datasets: 'baro.go.data', tune: 'baro.tool.tune', settings: 'baro.tool.settings' };
 function showPanel(panel: string, term: string, at?: string | null) {
   const { show } = lastShow, root = at === undefined ? lastShow.root : at;
   if (!show) { document.querySelector<HTMLButtonElement>(`.core-ribbon [data-cmd="${PANEL_CMD[panel]}"], .core-ribbon-tabs ~ * [data-cmd="${PANEL_CMD[panel]}"]`)?.click(); return; } // (no modal opened yet this session — the ribbon's own button)
   show?.(t(term), panel === 'changes' ? createElement(Changes) : panel === 'db' ? createElement(DbConnect, { root }) : panel === 'datasets' ? createElement(DatasetsPanel, { root })
-    : panel === 'file' ? createElement(FileModal, { root }) : panel === 'tune' ? createElement(TunePanel, { root }) : panel === 'settings' ? createElement(SettingsPanel, { root }) : createElement(About, { root }));
+    : panel === 'file' ? createElement(FileModal, { root }) : panel === 'tune' ? createElement(TunePanel, { root }) : panel === 'settings' ? createElement(SettingsPanel, { root }) : panel === 'keys' ? createElement(KeysPanel, { keys: lastShow.keys?.() ?? [] }) : createElement(About, { root }));
 }
 /** Open one of the app's modals in place of the one shown. */
-export const openPanel = (panel: 'db' | 'file' | 'datasets' | 'tune' | 'settings', root?: string | null) => showPanel(panel, PANEL_TERM[panel], root);
+export const openPanel = (panel: 'db' | 'file' | 'datasets' | 'tune' | 'settings' | 'keys', root?: string | null) => showPanel(panel, PANEL_TERM[panel], root);
 
 export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string | undefined = () => undefined): Command[] {
   return ROWS.map((x): Command => ({
     id: `baro.${x.id}`, term: x.term, one: x.one, icon: x.icon, scope: 'app',
     // (걸음 2-3: a 넘기기 line is in the quick menus' 넘기기 ▸ too — the frame leaves the off ones out)
-    place: { ribbon: x.places, search: true, ...('level' in x && x.level?.pass ? { menu: 'pass' as const, at: PASS_AT } : {}) },
+    place: { ribbon: x.places, search: true, ...(x.id === 'help.keys' ? { key: '?' } : {}), // (S7-174a: '?' opens the key help — the frame's one key map)
+      ...('level' in x && x.level?.pass ? { menu: 'pass' as const, at: PASS_AT } : {}) },
     ...('later' in x ? { later: x.later, run: () => {} } : 'view' in x ? {
       when: (cx) => (cx.can?.(x.view) ? null : x.off), run: (cx) => { cx.view?.(x.view); },
     } : 'go' in x ? {
@@ -137,7 +139,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
       run: (cx) => { const u = qualityReportUrl(cx.root, cx.members, cx.fence); if (!u) { cx.say?.(t('baro.report.outside')); return; }
         void runXlsx(u, 'quality_report.xlsx', (s) => cx.say?.(s)).catch((e) => cx.say?.(String(e instanceof Error ? e.message : e))); },
     } : 'panel' in x ? {
-      run: (cx) => { lastShow = { show: cx.show, root: cx.root ?? null }; showPanel(x.panel, x.term); },
+      run: (cx) => { lastShow = { show: cx.show, root: cx.root ?? null, keys: cx.keys }; showPanel(x.panel, x.term); },
     } : {
       badge: 'baro.badge.old',
       // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)

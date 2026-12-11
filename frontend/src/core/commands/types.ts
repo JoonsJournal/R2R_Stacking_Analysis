@@ -54,6 +54,8 @@ export type CmdCtx = {
   say?(text: string): void;
   /** Show a dialog over the board (바뀐 것 · 정보 — UI_08 R-17 · R-27). */
   show?(title: string, body: ReactNode): void;
+  /** Every command with a key (S7-174a — the key help reads the frame's own list, never a copy): id · term · key · scope. */
+  keys?(): { id: string; term: string; key: string; scope: string }[];
   /** The kind of the window in use · its options (read · set where its scope keeps them) · its body's handlers (step 9). */
   kind?: string;
   opt?(key: string): unknown;

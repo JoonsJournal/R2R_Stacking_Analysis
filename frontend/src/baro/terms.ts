@@ -285,6 +285,13 @@ registerTerms({
   'baro.c1.go.data': '받아 둔 데이터 세트 — 고르기 · 삭제 · 받기',
   'baro.c.data.db': 'DB 연결',
   'baro.c1.data.db': 'DB 에서 받기 — 사이트 · 범위 · 미리보기 · 받기',
+  // (S7-174a — 단축키 · 조작 도움말)
+  'baro.keys.find': '찾기 — 글쇠나 하는 일', 'baro.keys.g.app': '어디서나', 'baro.keys.g.window': '쓰는 창에서', 'baro.keys.g.chart': '차트(2D)', 'baro.keys.zoomKey': 'Ctrl(⌘)',
+  'baro.keys.foot': '? 글쇠(입력 칸 밖)로도 엶 · 표는 앱의 명령과 차트 조작에서 바로 읽음 · 설명서는 다음 판(rc8)', 'baro.off.docsRc8': '설명서는 다음 판(rc8)',
+  'baro.keys.c.zoom': '포인터 둘레로 확대 · 축소(값 축 위에서는 값)', 'baro.keys.c.pan': '가로로 옮김', 'baro.keys.c.drag': '고른 도구(이동 · 확대 · 구간 선택 · Bar 보기)',
+  'baro.keys.c.click': '그 점을 고름(Shift = 구간)', 'baro.keys.c.double': '엶(롤 → Bar · Bar → 층)', 'baro.keys.c.enter': '고른 점의 상세', 'baro.keys.c.step': '고른 점을 한 층(확대 글쇠와 bar)',
+  'baro.keys.c.layer': '고른 층 ± 1', 'baro.keys.c.span': '구간을 한 칸 넓힘 · 좁힘', 'baro.keys.c.home': '두 축을 처음으로', 'baro.keys.c.esc': '고름을 놓음 · 도구를 [선택]으로',
+  'baro.keys.c.context': '그 자리의 빠른 메뉴', 'baro.keys.c.menu': '고른 것의 빠른 메뉴', 'baro.keys.c.copy': '고른 것의 값 복사(탭으로)',
   // (8단계 §2-4 — 설정)
   'baro.c.tool.settings': '설정', 'baro.c1.tool.settings': '언어와 지역 · 분석 기준(읽기) · 표시 · 설비 규격 · 이 PC',
   'baro.setp.region': '언어와 지역', 'baro.setp.criteria': '분석 기준', 'baro.setp.shared': '표시 · 설비 규격', 'baro.setp.pc': '이 PC', 'baro.setp.defaults': '처음 값으로(이 PC)',
