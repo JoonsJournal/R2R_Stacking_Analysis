@@ -1,3 +1,9 @@
+**12/11 12:22 — S7-175 받음 · 게이트 backend 1 의 이름: `test_q_jobs_loads::test_a_running_load_is_listed_and_a_finished_one_not` → 고침 `ccf38786` · U-199 표(1211) 넣음 · 게이트 s8b1211e(`dae75bb3`) 도는 중**
+- **이름 · 까닭 · 고침**(S7-175 §2): 같은 커밋을 게이트 트리에서 혼자 온 벌 돌림 → 줄(로그 그대로) `FAILED tests/test_q_jobs_loads.py::test_a_running_load_is_listed_and_a_finished_one_not` · `1 failed, 1290 passed … in 892.29s`. **제가 오늘 짠 시험** — 받기 목록 전체가 제 가짜 줄 하나뿐이라고 봄 · 온 벌에서는 앞 시험의 받기가 아직 목록에 있어 짐. 시험 쪽 고침: 제 두 줄(load:L1 · L2)만 봄. 제품 코드는 그대로.
+- **U-199** `dae75bb3`: 검토자의 표 `missing_en_zh_1211.json`(481)을 내장 사전에 — 한국어가 표와 같은 열쇠만 · **빠진 목록 488 → 27**(표 뒤에 생긴 열쇠 · 한국어가 바뀐 것). 한국어보다 먼저 돌면 아무것도 안 맞아서(모듈의 import 가 몸보다 먼저) `applyTable1211()` 을 `baro/terms` 끝에서 부름.
+- 사진(S7-175 §4): `e2e/shots_s8.spec.ts`(SHOTS 일 때만 · 시험 DB 가 있는 게이트 트리에서) — 게이트 뒤에 찍음.
+- 기준 수(S7-175 §1): barshape 7 / 332 / 24 · core +1388 −610.
+
 **12/11 12:06 — 게이트 s8b1211c · d 짐(backend 1 — 둘 다 같은 커밋) · 어느 시험인지 찾는 중 · 영향 보기 ⑤ · 만약 보기 P4 bar 사이 몫**
 - s8b1211c · s8b1211d 줄(로그 그대로): `1 failed, 1290 passed, 9 skipped, 2 xfailed, 2 warnings in 876.37s` · `… in 882.67s` · `STOP (backend)` 둘. 혼자 `--lf` 로는 통과 — 게이트가 마지막 줄만 남겨 이름을 잃음 → **gate.sh 가 pytest 의 온 출력을 `logs/pytest_<이름>.log` 로 · FAILED 줄을 게이트 줄에**(`gate.sh.bak_1211`). 같은 커밋을 게이트 트리에서 혼자 온 벌 돌리는 중 → 이름을 보고 고침.
 - **영향 보기 ⑤** `0714bb60`(U-190 · rc7 첫머리의 남은 몫): `assume/flow` — 원인 분석이 고른 롤 위치의 모양(Sx · Sy 둘 다)과 자리 잡기의 맞춤을 롤마다(contrib 과 같은 바탕) · `spread`(롤 가운데에서의 벗어남 → 1.4826 × MAD · 5 ~ 95 % 폭) · 모델의 몫(롤 사이 · 롤 안) · 이음률 c. `/eqview/impact` 답에 `size` · 창에 ⑤ 줄(σ 실제 → 롤 위치 뺌 → 둘 뺌 · 막대 · '뺀 것은 가정'). 시험 6. 띠 · 분포 겹침 그림은 다음 몫.
