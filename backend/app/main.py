@@ -3496,15 +3496,23 @@ def _align_key(ds_id: str) -> str | None:
         return None
 
 
+REBUILD_GB_PER_M_ROWS = 4.27 / 9.744597  # (measured 12/12: the seed copy rebuilt by equipment batches)
+
+
 def _plan_row(ds_id: str, h: dict) -> dict:
     """One line of the plan (§9-4 ②): what to do · its size · the time it would take (app.eta — '어림' when unrecorded) · room."""
-    from . import eta
+    from . import eta, ops
     d = json.loads((store.registry.path(ds_id) / "dataset.json").read_text(encoding="utf-8"))
     rows = (h.get("dup") or {}).get("rows") or 0
     bars = int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0))
     fix = eta.eta("rebuild", rows) if h["todo"] == "rebuild" else eta.eta("recompute", bars) if h["todo"] == "recompute" else {"s": 0.0, "basis": "기록", "n": 0}
     prep = eta.eta("prep", bars)
-    return {"id": ds_id, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
+    # (S7-182b §3: the rebuild's peak memory ∝ rows — 4.27 GB for 9.74 M rows here, ≈ 0.44 GB a million + 30 %; above half of
+    #  the free memory (else 60 % of the total) the line cannot start — said with the GB it would need)
+    need = round(rows / 1e6 * REBUILD_GB_PER_M_ROWS * 1.3, 1) if h["todo"] == "rebuild" else 0.0
+    mem = ops.memory()
+    lim = (mem["avail_bytes"] * ops.LOAD_SHARE if mem.get("avail_bytes") else (mem.get("total_bytes") or 0) * 0.6) / 1e9
+    return {"id": ds_id, "mem_need_gb": need, "mem_ok": not need or not lim or need <= lim, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
             "dup": h.get("dup"), "eta_s": round(fix["s"] + prep["s"], 1), "basis": "어림" if "어림" in (fix["basis"], prep["basis"]) else "기록",
             "room": bool(h.get("room", True)), "ready": h["todo"] == "none" and h.get("prepared", False)}
 

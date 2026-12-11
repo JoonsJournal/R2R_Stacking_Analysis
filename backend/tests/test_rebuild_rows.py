@@ -190,7 +190,7 @@ def _cjob(c, jid, timeout=300):
     raise TimeoutError(s)
 
 
-def test_the_plan_then_align_one_data_set(client):
+def test_the_plan_then_align_one_data_set(client, monkeypatch):
     """U-204 [모두 이 판에 맞추기] (S7-182a §2): the plan's check as a job · its lines (what to do · size · time · basis) · the run:
     each line's step · done · the list's health 'none' and prepared afterwards (written again after the save)."""
     from app import compjobs
@@ -200,6 +200,14 @@ def test_the_plan_then_align_one_data_set(client):
     assert s["status"] == "done", s
     row = compjobs.get(s["id"]).result["rows"][0]
     assert row["id"] == ds["id"] and row["todo"] in ("rebuild", "recompute", "none") and row["basis"] in ("기록", "어림") and row["eta_s"] is not None
+    # (S7-182b §3: the rebuild's memory ∝ rows — 10 M rows ≈ 5.7 GB; with 4 GB free the line cannot start and says so)
+    from app import main as M
+    from app import ops
+    monkeypatch.setattr(ops, "memory", lambda: {"total_bytes": 16e9, "avail_bytes": 4e9})
+    big = M._plan_row(ds["id"], {"todo": "rebuild", "dup": {"rows": 10_000_000}, "bars": {"valid": 1, "ng": 0}})
+    small = M._plan_row(ds["id"], {"todo": "rebuild", "dup": {"rows": 1_000_000}, "bars": {"valid": 1, "ng": 0}})
+    assert big["mem_ok"] is False and 5.5 < big["mem_need_gb"] < 6.0 and small["mem_ok"] is True
+    monkeypatch.undo()
     s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
     assert s["status"] == "done", s
     line = compjobs.get(s["id"]).result["rows"][0]
