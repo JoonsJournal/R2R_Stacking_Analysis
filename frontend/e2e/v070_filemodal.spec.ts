@@ -25,11 +25,13 @@ test('a file picked in the modal is loaded into a new data set', async ({ page }
   const m = page.getByTestId('filem');
   await expect(m).toBeVisible();
   await m.locator('input[type=file]').first().setInputFiles({ name: 'StackerLayerData_E2F_P9_2026-10-26 09_00_00_Bar1_FPValue.csv', mimeType: 'text/csv', buffer: Buffer.from(csv()) });
-  await expect(m.locator('.filelist tr')).toHaveCount(1);
+  await expect(m.locator('.filelist tbody tr')).toHaveCount(1);
+  await expect(m.getByTestId('filem-count')).toContainText('1 개 · 알아본 것 1 · 못 알아본 것 0');
   const name = `e2e-filem-${Date.now()}`;
-  await m.getByText('새 데이터셋으로').click();
+  await m.getByTestId('filem-target').selectOption('new');
   await m.getByLabel('새 데이터셋 이름').fill(name);
-  await m.getByRole('button', { name: '로드 시작' }).click();
+  await m.getByTestId('filem-go').click();
+  await expect(m).toHaveAttribute('data-step', 'load', { timeout: 15_000 }); // (the same progress as the DB modal's step 3)
   await expect.poll(async () => ((await (await page.request.get('/api/datasets')).json()) as { name: string }[]).some((d) => d.name === name),
     { timeout: 90_000 }).toBe(true);
   const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];

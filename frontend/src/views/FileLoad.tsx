@@ -5,8 +5,8 @@ import { useUI } from '../store';
 
 export interface Picked { file: File; path: string }
 
-const kindOf = (p: string) => (/\.zip$/i.test(p) ? 'zip' : /\.csv$/i.test(p) ? 'csv' : '기타');
-const mb = (n: number) => `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB`;
+export const kindOf = (p: string) => (/\.zip$/i.test(p) ? 'zip' : /\.csv$/i.test(p) ? 'csv' : '기타');
+export const mb = (n: number) => `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB`;
 
 /** Recursively collect files from a dropped directory entry (keeps the relative path). */
 async function walkEntry(entry: FileSystemEntry, prefix: string, out: Picked[]): Promise<void> {
@@ -23,7 +23,8 @@ async function walkEntry(entry: FileSystemEntry, prefix: string, out: Picked[]):
   }
 }
 
-export function FileLoad() {
+/** The file load's state and doings — one behaviour, two looks (the old ① fold · the 2판 modal in 시안 S8_4). */
+export function useFileLoad() {
   const [files, setFiles] = useState<Picked[]>([]);
   const [over, setOver] = useState(false);
   const [newDs, setNewDs] = useState(false);
@@ -56,6 +57,20 @@ export function FileLoad() {
   const counts = files.reduce<Record<string, number>>((a, f) => { const k = kindOf(f.path); a[k] = (a[k] ?? 0) + 1; return a; }, {});
   const running = job != null;
 
+  const start = async () => {
+    setErr(null);
+    setStarting(true);
+    try {
+      const r = await api.startLoad(files, { newDataset: newDs || !current, name: name.trim() || undefined, dataset: current });
+      set({ loadJob: { id: r.job_id, minimized: false } });
+      setFiles([]);
+    } catch (e) { setErr(String(e)); } finally { setStarting(false); }
+  };
+  return { files, setFiles, over, setOver, newDs, setNewDs, name, setName, err, starting, current, fileInput, dirInput, add, onDrop, total, counts, running, start };
+}
+
+export function FileLoad() {
+  const { files, setFiles, over, setOver, newDs, setNewDs, name, setName, err, starting, current, fileInput, dirInput, add, onDrop, total, counts, running, start } = useFileLoad();
   return (
     <>
         <span className="panel-title">파일 선택</span>
@@ -103,15 +118,7 @@ export function FileLoad() {
         <input className="select sm" style={{ width: 260 }} placeholder="데이터셋 이름 (기본: {포맷}_{날짜})" value={name}
           onChange={(e) => setName(e.target.value)} aria-label="새 데이터셋 이름" />
         <button className="btn primary" style={{ marginLeft: 'auto' }} disabled={!files.length || running || starting}
-          onClick={async () => {
-            setErr(null);
-            setStarting(true);
-            try {
-              const r = await api.startLoad(files, { newDataset: newDs || !current, name: name.trim() || undefined, dataset: current });
-              set({ loadJob: { id: r.job_id, minimized: false } });
-              setFiles([]);
-            } catch (e) { setErr(String(e)); } finally { setStarting(false); }
-          }}>{starting ? '업로드 중…' : '로드 시작'}</button>
+          onClick={() => void start()}>{starting ? '업로드 중…' : '로드 시작'}</button>
       </div>
       {err && <div className="small" style={{ color: 'var(--st-warning)' }}>{err}</div>}
     </>

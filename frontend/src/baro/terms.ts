@@ -313,6 +313,11 @@ registerTerms({
   'baro.dbs.done': '받기 끝 — {d}', 'baro.dbs.cancelled': '그만둠 — 앞의 데이터 세트 그대로', 'baro.dbs.failed': '받기 실패', 'baro.dbs.into': "데이터 세트 '{name}' 에 넣음",
   'baro.dbs.newBars': '새 bar', 'baro.dbs.dsBars': '데이터 세트의 bar', 'baro.dbs.already': '이미 있던 bar(건너뜀)', 'baro.dbs.dup': '두 번 들어간 행(뺌)', 'baro.dbs.mismatch': '쓸 수 없는 bar — 층 수 어긋남',
   'baro.dbs.doneNote': '롤 경향 · 현상 지도는 설비 분석에서 [계산] 을 누를 때 셈합니다.', 'baro.dbs.again': '더 받기', 'baro.dbs.openDs': '데이터 세트 열기', 'baro.dbs.closeDone': '닫기',
+  // (8단계 §2-2 — 파일 불러오기 · 시안 S8_4)
+  'baro.fm.kinds': 'csv · zip · 폴더째', 'baro.fm.drop': '파일이나 폴더를 여기에 끌어 놓기', 'baro.fm.dropSub': '같은 설비의 파일 여럿을 한 번에 넣을 수 있습니다', 'baro.fm.pick': '파일 고르기', 'baro.fm.pickDir': '폴더 고르기',
+  'baro.fm.read': '읽은 파일', 'baro.fm.readN': '{n} 개 · 알아본 것 {a} · 못 알아본 것 {b}', 'baro.fm.clear': '목록 비우기', 'baro.fm.col.file': '파일', 'baro.fm.col.eq': '설비', 'baro.fm.col.size': '크기', 'baro.fm.col.state': '상태',
+  'baro.fm.known': '{k} — 받을 때 읽음', 'baro.fm.unknown': '못 알아봄 — 건너뜀', 'baro.fm.here': '지금 데이터 세트에 더하기(꼴이 다르면 새로)', 'baro.fm.nameHint': '새 데이터 세트 이름(비우면 꼴 · 날짜)',
+  'baro.fm.note': '모두 {size} · 행 · 자료의 때 · 더미 층은 받을 때 셉니다. 받는 동안 이 창을 닫아도 이어집니다.', 'baro.fm.go': '불러오기', 'baro.fm.uploading': '올리는 중…',
   // (8단계 §2-3 — 데이터 세트 창)
   'baro.dsp.count': '{n} 개 · 이 PC 에 {size}', 'baro.dsp.fileOpen': '파일 불러오기', 'baro.dsp.oneDay': '{d} 하루', 'baro.dsp.picked': '고른 데이터 세트', 'baro.dsp.ok': '바꿈', 'baro.dsp.renamed': '이름을 {name} 으로',
   'baro.dsp.diff': '(내 시각 {h} 시간)', 'baro.dsp.side.site': '사이트', 'baro.dsp.side.tz': '시각대', 'baro.dsp.side.came': '받은 길', 'baro.dsp.side.bars': 'bar', 'baro.dsp.side.size': '크기', 'baro.dsp.side.time': '자료의 때',
