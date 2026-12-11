@@ -1,3 +1,17 @@
+**12/11 09:36 — M1 화면(⑦ 요인 폭포 · 회전 카드 '고치면') · 8단계 걸음 2 숨김의 금 `wip/rc7-s8hide` · 게이트 m1ui1211 e2e 도는 중**
+- **제 잘못(규칙)**: 게이트 m1ui1211 의 backend 몫(09:20 ~ 09:34) 동안 `tests/test_assume_shape.py` 를 한 번 돌림(약 3 초) — '게이트 backend 동안 pytest 0' 을 어김. 게이트 줄(로그 그대로): `1287 passed, 9 skipped, 2 xfailed, 2 warnings in 887.07s (0:14:47)` — 흔들림 없음. 그 뒤로는 backend ok 를 기다려 돌림.
+- **M1**(`wip/rc7-m1ui2` — 게이트 m1ui1211 은 `28c344d9` 까지 · 그 뒤 둘은 다음 게이트):
+  - `6815caca` ⑦ 요인 폭포: 지금 / 바로잡은 뒤의 결정 층 · 카메라 · 축 · 주 요인 · 요인 다섯 — `barshape.cause.analyze`(원인 창과 같은 셈) · 뒤는 judge 의 d · 율과 돌린 층 값. 시험 7.
+  - `61b9e69c` 회전 카드 '고치면' 줄(180°: 등급 그대로 · 형상 · 요인이 달라짐 / 90° · 270°: 등급이 바뀔 수 있음) + [만약 보기 ▸] — 구간의 롤을 고르고 M1 넘김 · **수는 카드에서 셈하지 않음**(저절로 시작 안 함 — [계산] 은 창에서; 걸음 0 의 '카드에 수' 는 창의 머리로 갈음 — 검토자께). `m1_card_check`(장면 사본) 는 게이트 뒤.
+  - 3D [지금 | 가정] 은 **아직** — 8단계 2 · 3 · 4 · 6 뒤로(검토자께: rc7 에 못 닿으면 rc8).
+- **8단계 걸음 2 숨김의 금** `3f596e23`(`wip/rc7-s8hide` · rc7 위 · 혼자 게이트):
+  - `Site.public()` → id · name · country · tz · **usable** · warn_rows · query_timeout · cache · auto_collect 만 · `/sites` 의 config_dir 뺌 · status 의 driver · server_version · server_name · encrypted 뺌.
+  - 쓸 수 없는 사이트: 화면 '이 사이트는 아직 쓸 수 없음 — 서버 담당자에게' · 까닭은 서버 기록(r2r.db)에만.
+  - 옛 ① 화면: 상태 칩의 'SQL Server 판' · 드라이버 · 암호화 글 · 사이트 없음 글의 서버 폴더 · 파일 이름 뺌.
+  - **막는 시험** `test_site_hidden`: 시험 사이트의 host · port · DB · 표 · user · 설정 폴더를 아는 시험이 /sites · status · ping · catalog · 미리보기와 그 일 · 일부러 낸 오류 다섯의 답 본문 전체에서 찾음 → 0. camwt 에는 시험 DB 비밀번호가 없어 건넘 — 게이트 트리에서 돎.
+  - **barshape: `dbsource/sites.py` +3 −4**(받는 쪽 · 셈 0 — U-93). 옛 e2e 가운데 뺀 글을 기대하는 줄: 없음(훑음 — 'SQL Server' · '비밀번호 없음' · config_dir · server_version 은 모의 답의 남는 칸뿐).
+- 다음: m1ui1211 초록 → rc7 · `wip/rc7-m1ui2` 나머지 + `wip/rc7-s8hide` 게이트 → 8단계 걸음 1(rc8 대조표) · 3(DB 연결 모달 세 걸음).
+
 **12/11 09:20 — 게이트 shots1211b 초록 → rc7 = `d51f6c39` · S7-172a · S7-173 받음 · 카메라 자리 훑기 · M1 화면 ⑦ → 게이트 m1ui1211(혼자)**
 - shots1211b 줄(로그 그대로): `1279 passed, 9 skipped, 2 xfailed, 2 warnings in 951.60s (0:15:51)` · `8 skipped` · `884 passed (33.8m)` — flaky 0 · rollchain:74 다시 안 짐 · 앞당기기 앞 검토 다시 봄(172a · 173 — 막는 것 없음) → `feat/v0.7-rc7` b3082ff6 → **d51f6c39**(사진이 찾은 셋 · 진행 줄 · 카드 말 · 3D 알림 하나).
 - **S7-172a**: 마감은 **12/13(일) 18:00** · 12/13(일) 12:00 마지막 잼 · 20:00 쯤 사용자가 다시 켬 → 22:00 rc7 커밋 → 밤.
