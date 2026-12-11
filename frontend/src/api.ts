@@ -110,7 +110,7 @@ export interface DatasetInfo {
   id: string; name: string; format: string; n_bars: number; period: string[] | null;
   created: string | null; updated: string | null; n_files: number;
   default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
-  source: 'file' | 'db'; site: string | null; tz: string | null; schema_version: number;
+  source: 'file' | 'db'; site: string | null; tz: string | null; country?: string | null; schema_version: number; // (country: 8단계 §4 — a DB data set's)
   needs_reload?: boolean; // DB dataset loaded before rc5: load it again
   dummy_reload?: boolean; // U-133: a DB load reaching 2026-11-25 made before the dummy split — load those bars again
   storage?: number | null; // 3 = layer tables per equipment (rc4 P2)

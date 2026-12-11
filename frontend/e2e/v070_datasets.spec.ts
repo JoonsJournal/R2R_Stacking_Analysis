@@ -1,0 +1,28 @@
+// 8단계 §2-3 (시안 5): the 2판 frame's 데이터 세트 — a modal from the ribbon (not the old ① screen): every data set a row with its
+// country · site (a file data set: '파일') · the data's time · bars · size · state ('지금 엶' for the one shown); the shown one cannot
+// be removed (said why); [열기] on another changes the frame's data set the explorer's own way (its root line).
+import { expect, test } from '@playwright/test';
+
+test('the list, the shown one marked and kept, [열기] changes the data set', async ({ page }) => {
+  const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];
+  test.skip(list.length < 2, 'the fixture has one data set');
+  await page.goto('/?shell=v07');
+  const start = page.getByTestId('start');
+  if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
+  await page.locator('.core-ribbon-tabs [data-tab="tab.file"]').click();
+  await page.locator('.core-ribbon [data-cmd="baro.go.data"]').first().click();
+  const m = page.getByTestId('dsp');
+  await expect(m).toBeVisible();
+  await expect(m.getByTestId('dsp-row')).toHaveCount(list.length);
+  const open = m.locator('[data-testid=dsp-row][data-open="1"]');
+  await expect(open).toHaveCount(1);
+  await expect(open.getByTestId('dsp-state')).toHaveText('지금 엶');
+  await expect(open.getByTestId('dsp-delete')).toBeDisabled();
+  await expect(open.getByTestId('dsp-open')).toBeDisabled();
+  const other = m.locator('[data-testid=dsp-row][data-open="0"]').first();
+  const id = await other.getAttribute('data-id');
+  const name = list.find((d) => d.id === id)!.name;
+  await other.getByTestId('dsp-open').click();
+  await expect(page.getByTestId('dsp')).toHaveCount(0);
+  await expect(page.locator('.core-explorer')).toContainText(name, { timeout: 20_000 });
+});
