@@ -64,6 +64,23 @@ def _deciding(j: dict, points: list[str]) -> str | None:
     return points[int(np.nanargmin(last))] if np.isfinite(last).any() else None
 
 
+def _cause(x: dict, r: dict, params: dict) -> dict | None:
+    """The factor waterfall at the deciding layer (barshape.cause.analyze — the cause windows' own) on these displacements and rates:
+    the deciding layer · camera · axis and the factors by their part (µm toward the limit), largest first."""
+    from barshape import cause
+    try:
+        a = cause.analyze(x["z"], x["odd"], np.asarray(r["d"], float), np.asarray(r["lp"], float), np.asarray(r["wp"], float), x["L"], x["W"], x["A"], x["B"], x["C"],
+                          x["variant"], params, x["xi"], db_grade=None, points=x["points"])
+    except Exception:  # noqa: BLE001 — the waterfall is a support: the rest of ⑦ stands without it
+        return None
+    if a.get("status") != "ok":
+        return {"status": a.get("status")}
+    fs = sorted(({"key": f["key"], "group": f.get("group"), "um": _num(f.get("contrib_um"))} for f in a.get("factors", [])), key=lambda f: -(f["um"] or 0.0))
+    dec = a["decisive"]
+    return {"status": "ok", "layer": a.get("layer"), "camera": dec.get("point"), "axis": dec.get("axis"), "lw": dec.get("lw"),
+            "main": a.get("main_factor"), "factors": fs[:5]}
+
+
 def bar_m1(uid: str, cam: int, turn: int, key: str) -> dict | None:
     """{uid, cam, turn, now, after, changed} · {left: why} (a camera off · no Datum) · None: no such bar's rows."""
     from barshape import pipeline
@@ -91,11 +108,13 @@ def bar_m1(uid: str, cam: int, turn: int, key: str) -> dict | None:
             if turned:
                 j = g["chans"].index(name)
                 d[:, j] = turn_back(d[:, j], turned)
-            feats = pipeline.datum_view(np.asarray(S.store.layers[uid]["layer_idx"]), d, base["odd"], g["nom"], g["P"], g["corner_cols"], pipeline.DATUM_N)[3]
+            _, _, params, feats = pipeline.datum_view(np.asarray(S.store.layers[uid]["layer_idx"]), d, base["odd"], g["nom"], g["P"], g["corner_cols"], pipeline.DATUM_N)
             shape = {k: _num(feats.get(k)) for k in SHOW}
+        else:
+            params = x["params"]
         cams = S.bar_cams(uid, None, key, False)
         r = jd["_now"] if side == "now" else jd["_after"]
-        sides[side] = {"shape": shape, "modes": _modes(cams, name, turned) if cams else None,
+        sides[side] = {"shape": shape, "modes": _modes(cams, name, turned) if cams else None, "cause": _cause(x, r, params),
                        "grade": jd["grade0" if side == "now" else "grade1"], "margin": _num(jd["margin0" if side == "now" else "margin1"]),
                        "drop": jd["drop0" if side == "now" else "drop1"], "deciding": _deciding(r, x["points"])}
     ch = [k for k in SHOW if (sides["now"]["shape"] or {}).get(k) is not None and (sides["after"]["shape"] or {}).get(k) is not None

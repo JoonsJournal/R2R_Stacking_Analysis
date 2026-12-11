@@ -43,7 +43,12 @@ def _inputs(uid, key):
     on = [i for i, off in enumerate(c["off"]) if not off]
     a = np.asarray(c["actual"], float)[:, on]
     n = a.shape[0]
-    return {"z": np.asarray(c["layer_idx"]), "odd": np.asarray(c["odd"], bool), "actual": a, "lp": np.ones((n, len(on))), "wp": np.ones((n, len(on))),
+    from barshape import decompose
+    g = S.bar_geometry(uid)
+    P = np.asarray(g["P"], float)
+    ax, by = decompose.half_extent(P)
+    xi = np.array([(P[g["chans"].index(c["channels"][i])] / [ax, by]) if c["channels"][i] in g["chans"] else [np.nan, np.nan] for i in on])
+    return {"xi": xi, "params": S.bar_layers(uid, "datum", None, key)["params"],"z": np.asarray(c["layer_idx"]), "odd": np.asarray(c["odd"], bool), "actual": a, "lp": np.ones((n, len(on))), "wp": np.ones((n, len(on))),
             "L": np.full(n, 30.0), "W": np.full(n, 45.0), "A": np.full(n, 80.0), "B": np.full(n, 60.0), "C": np.full(n, 40.0), "variant": "Y", "points": [c["channels"][i] for i in on]}
 
 
@@ -73,7 +78,7 @@ def test_180_keeps_the_grade_and_margin_and_moves_the_shape(wired):
 
 def test_the_answer_and_its_errors(client, wired):
     ok = client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).json()
-    assert ok["turn"] == 90 and set(ok["now"]) == {"shape", "modes", "grade", "margin", "drop", "deciding"}
+    assert ok["turn"] == 90 and set(ok["now"]) == {"shape", "modes", "cause", "grade", "margin", "drop", "deciding"}
     assert client.get("/assume/bar-m1", params={"uid": "no-such-bar", "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).status_code == 404
     assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 45, "dataset": store.data.info["id"]}).status_code == 422
     assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 9, "turn": 90, "dataset": store.data.info["id"]}).status_code == 422
@@ -115,3 +120,12 @@ def test_a_camera_turned_in_the_field_is_put_back_by_its_name(wired, cam, name):
     assert np.allclose(put, true, atol=1e-9, equal_nan=True)
     from app.assume.judge import judge
     assert judge(xf, put)["margin1"] == pytest.approx(judge(x)["margin0"], abs=1e-6)
+
+
+def test_the_waterfall_now_and_after(wired):
+    """The factor waterfall at the deciding layer for both sides — barshape.cause.analyze on each side's displacements and rates."""
+    r = shape.bar_m1(wired, 2, 180, store.key)
+    for side in ("now", "after"):
+        c = r[side]["cause"]
+        assert c is not None and c["status"] == "ok" and c["factors"] and c["camera"], c
+    assert [f["key"] for f in r["now"]["cause"]["factors"]] != [] and r["after"]["cause"]["layer"] is not None
