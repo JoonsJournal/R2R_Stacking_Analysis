@@ -284,6 +284,13 @@ registerTerms({
   'baro.c1.go.data': '받아 둔 데이터 세트 — 고르기 · 삭제 · 받기',
   'baro.c.data.db': 'DB 연결',
   'baro.c1.data.db': 'DB 에서 받기 — 사이트 · 범위 · 미리보기 · 받기',
+  // (8단계 §2-1 — DB 연결 모달)
+  'baro.dbc.wait': '사이트를 읽는 중…', 'baro.dbc.none': 'DB 사이트가 아직 정해지지 않았습니다 — 서버 담당자에게 알려 주세요', 'baro.dbc.step.server': '서버', 'baro.dbc.step.range': '범위', 'baro.dbc.step.load': '받기',
+  'baro.dbc.kind': '연결 종류', 'baro.dbc.kindRead': '생산 DB — 읽기 전용', 'baro.dbc.country': '나라', 'baro.dbc.site': '사이트', 'baro.dbc.auth': '인증', 'baro.dbc.authRead': '서버에 저장된 읽기 계정',
+  'baro.dbc.again': '다음에도 이 사이트로', 'baro.dbc.checking': '● 확인 중…', 'baro.dbc.unusable': '● 이 사이트는 아직 쓸 수 없음 — 서버 담당자에게', 'baro.dbc.ok': '연결됨 · 왕복 {ms} ms',
+  'baro.dbc.last': '마지막 성공 {at}', 'baro.dbc.fail': '연결 안 됨 — {why}', 'baro.dbc.clock': '사이트 현지 {site}({tz}) · 내 시각 {mine} · 차이 {d}', 'baro.dbc.same': '같음',
+  'baro.dbc.more': '옵션', 'baro.dbc.recheck': '다시 확인', 'baro.dbc.go': '연결', 'baro.dbc.cancel': '취소', 'baro.dbc.back': '← 서버',
+  'baro.dbc.optionsNote': '서버 캐시 · 시각으로 자르기 / 00:00 경계 · 롤 완결(시험)은 다음 걸음(범위)의 고급에 있음 — 주소 · 계정은 여기에도 없음',
   'baro.c.data.file': '파일 열기',
   'baro.c1.data.file': 'CSV 파일 · 폴더에서 읽기',
   'baro.c.ws.save': '작업 공간 저장',

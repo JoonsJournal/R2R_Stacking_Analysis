@@ -1,0 +1,71 @@
+// 8단계 §2-1 (U-198 ① ② ③): the 2판 frame's DB 연결 — a modal (core Dialog) from the ribbon, not the old ① screen: step 1 the
+// site picked only (no address · port · database · table · server make on the screen or in /api/sites) · the state band with the
+// site's clock and mine · [연결] only while ● · Esc closes; [연결] → the range · preview · load of that site in the same modal
+// (no site picker there) → the load ends with the new data set on the server. Needs the test SQL Server (make db-up && make db-seed).
+import { expect, test, type Page } from '@playwright/test';
+
+async function dbOn(page: Page) {
+  const r = await page.request.get('/api/sites').catch(() => null);
+  if (!r?.ok()) return false;
+  const s = await r.json() as { sites: { id: string }[] };
+  return s.sites.some((x) => x.id === 'test');
+}
+const HIDDEN = /127\.0\.0\.1|localhost|R2R_TEST|BarsData|SQL Server \d|pymssql|mssql/;
+
+async function openModal(page: Page) {
+  await page.goto('/?shell=v07');
+  const start = page.getByTestId('start');
+  if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
+  await page.locator('.core-ribbon-tabs [data-tab="tab.home"]').click();
+  await page.locator('.core-ribbon [data-cmd="baro.data.db"]').first().click();
+  const m = page.getByTestId('dbc');
+  await expect(m).toBeVisible();
+  return m;
+}
+
+test('step 1: the site picked only · the state band · nothing of the server\'s place · Esc closes', async ({ page }) => {
+  test.skip(!(await dbOn(page)), 'test SQL Server not running');
+  const sites = await (await page.request.get('/api/sites')).text();
+  expect(sites).not.toMatch(HIDDEN);
+  expect(sites).not.toContain('config_dir');
+  const m = await openModal(page);
+  await expect(m.getByTestId('dbc-steps')).toHaveAttribute('data-step', 'server');
+  await page.getByTestId('dbc-site-test').click();
+  await expect(m.getByTestId('dbc-band')).toHaveAttribute('data-ok', '1', { timeout: 20_000 });
+  await expect(m.getByTestId('dbc-band')).toContainText(/연결됨 · 왕복 \d+ ms/);
+  await expect(m.getByTestId('dbc-clock')).toContainText(/사이트 현지 \d\d:\d\d\(Asia\/Seoul\) · 내 시각 \d\d:\d\d/);
+  await expect(m.getByTestId('dbc-auth')).toBeDisabled();
+  await expect(m.getByTestId('dbc-go')).toBeEnabled();
+  expect(await page.locator('.core-dialog').innerText()).not.toMatch(HIDDEN);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('dbc')).toHaveCount(0);
+});
+
+test('[연결] → the range of that site in the modal → a load ends with the new data set', async ({ page }) => {
+  test.skip(!(await dbOn(page)), 'test SQL Server not running');
+  test.setTimeout(180_000);
+  const m = await openModal(page);
+  await page.getByTestId('dbc-site-test').click();
+  await expect(m.getByTestId('dbc-band')).toHaveAttribute('data-ok', '1', { timeout: 20_000 });
+  await m.getByTestId('dbc-go').click();
+  await expect(m.getByTestId('dbc-steps')).toHaveAttribute('data-step', 'range');
+  await expect(m.getByTestId('db-load')).toBeVisible();
+  await expect(m.locator('#db-site')).toHaveCount(0); // (the site was picked in step 1)
+  await expect(m.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
+  await m.getByLabel('조회 시작').fill('2026-11-03T00:00');
+  await m.getByLabel('조회 끝').fill('2026-11-03T23:59');
+  await m.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check({ timeout: 30_000 }).catch(async () => {
+    await m.getByRole('button', { name: '최근 1일로 넓히기' }).click();
+    await m.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check({ timeout: 60_000 });
+  });
+  await m.getByRole('button', { name: '조회 미리보기' }).click();
+  await expect(m.getByTestId('db-preview')).toBeVisible({ timeout: 30_000 });
+  const name = `e2e-dbc-${Date.now()}`;
+  await m.getByLabel('DB 데이터셋 이름').fill(name);
+  await m.getByTestId('db-load-go').click();
+  await expect.poll(async () => ((await (await page.request.get('/api/datasets')).json()) as { name: string }[]).some((d) => d.name === name),
+    { timeout: 150_000 }).toBe(true);
+  expect(await page.locator('.core-dialog').innerText()).not.toMatch(HIDDEN);
+  const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];
+  for (const d of list.filter((x) => x.name === name)) expect((await page.request.delete(`/api/datasets/${d.id}`)).ok()).toBeTruthy(); // (the shared fixture as it was)
+});
