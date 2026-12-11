@@ -285,6 +285,13 @@ registerTerms({
   'baro.c1.go.data': '받아 둔 데이터 세트 — 고르기 · 삭제 · 받기',
   'baro.c.data.db': 'DB 연결',
   'baro.c1.data.db': 'DB 에서 받기 — 사이트 · 범위 · 미리보기 · 받기',
+  // (8단계 §2-4 — 설정)
+  'baro.c.tool.settings': '설정', 'baro.c1.tool.settings': '언어와 지역 · 분석 기준(읽기) · 표시 · 설비 규격 · 이 PC',
+  'baro.setp.region': '언어와 지역', 'baro.setp.criteria': '분석 기준', 'baro.setp.shared': '표시 · 설비 규격', 'baro.setp.pc': '이 PC', 'baro.setp.defaults': '처음 값으로(이 PC)',
+  'baro.setp.where': '내 위치', 'baro.setp.whereAuto': '자동 — {c}({tz})', 'baro.setp.lang': '언어', 'baro.setp.langWhere': '리본 도구 › 언어(한국어 · English · 中文)',
+  'baro.setp.time': '시각', 'baro.setp.timeSite': '자료의 시각은 사이트 현지 — 제목 줄의 칩이 내 시각과의 차를 말함',
+  'baro.setp.critNote': '읽기만 — 판정에 닿는 값은 서버의 설정 파일에서 바꿉니다 · 바꾸면 다시 계산이 필요(조정 요약의 수를 보고 정함)',
+  'baro.setp.sharedNote': '이 서버를 쓰는 모두에게 걸림 — 저장 앞에 한 번 더 물음', 'baro.setp.screen': '화면 {w} × {h} · 배율 {r}',
   // (8단계 §2-5 — 조정 요약)
   'baro.tune.tab.load': '받을 때 한 일', 'baro.tune.tab.tune': '기준 조정용 수', 'baro.tune.none': '이 데이터 세트를 받은 기록이 없음(옛 판에서 받았거나 기록이 지워짐)', 'baro.tune.when': '마지막 받기 {at} · {src}',
   'baro.tune.bars': '쓴 bar', 'baro.tune.dup': '두 번 들어간 행', 'baro.tune.layers': '층 수가 맞지 않은 bar', 'baro.tune.ng': 'NG 로 나눈 구간', 'baro.tune.already': '이미 받은 bar', 'baro.tune.margin': '마진 대조', 'baro.tune.marginSeen': '있음(받기 기록)', 'baro.tune.warn': '경고',
