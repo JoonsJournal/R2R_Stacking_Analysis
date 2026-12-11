@@ -1,6 +1,7 @@
 // What a process registers to have the frame (review S4-4 · C-17 — another process writes only this): its id and
 // storage shape, its window kinds, its tree (for the resolve and the explorer), its roots, and its own commands.
 // Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
+import type { ReactNode } from 'react';
 import type { Up } from '../ws/load';
 import type { LeadFill } from './lead';
 import type { ComponentType } from 'react';
@@ -49,6 +50,8 @@ export type AppDef = {
     extra?(): Job[] };
   /** The explorer's rows for the root in use (the other roots below — `go` switches). */
   explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; filters: Record<string, string>; sort: string; go: (root: string) => void; fence: Fence }): TreeSource;
+  /** The app's chips on the title line's right, before the theme (8단계 §4 — e.g. where the viewer is · where the data is from). */
+  titleChips?(o: { root: string | null }): ReactNode;
   /** Term key of the explorer tree's name for assistive tech (UI_07 E-86). */
   explorerLabel?: string;
   /** 걸음 3-2 (U-152): the app's filter slice — the frame places it (under the explorer's head) and keeps the fence; the app says what it means. */

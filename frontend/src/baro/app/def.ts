@@ -1,5 +1,6 @@
 // The process's registration (review S4-4): the only thing this app gives the frame (core/app).
 import { setRootGo } from '../datasetsPanel';
+import { WhereChips } from '../whereChips';
 import { createElement } from 'react';
 import { FilterSlice, PinLine } from '../FilterSlice';
 import { filterCommands } from '../filterCommands';
@@ -143,6 +144,7 @@ export function baroApp(): AppDef {
     },
     // (rc6 걸음 3: the data set in use — its representative answer asked now, so it is kept before a pick: the ribbon's
     //  on/off is read when the frame draws and does not wait for it · 물음 ④)
+    titleChips: (o) => createElement(WhereChips, { root: o.root }), // (8단계 §4: where I am · where the data is from)
     // (8단계 §2-3: setRootGo — the data set window's [열기] goes the explorer's own way)
     explorer: (o) => (setRootGo(o.go), REP.on && o.root && askRep(o.root), baroSource({ tree, root: o.root, rootName: o.rootName, others: o.roots.map((r) => ({ id: r.id, name: r.name, n: r.n ?? 0 })),
       filter: o.filter, filters: o.filters, sort: o.sort, go: o.go, fence: o.fence })),

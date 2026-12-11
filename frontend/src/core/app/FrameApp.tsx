@@ -274,10 +274,10 @@ export function FrameApp({ def }: { def: AppDef }) {
       style={E.state.width ? ({ '--explorer-w': `${E.state.width}px` } as CSSProperties) : undefined}>
       <Ribbon tabs={ribbonOf(cmds, tabsOf(def, fkind?.id), ctx(), (id) => run(id))} folded={folded} onFold={(v) => W.putSide('ribbon', { folded: v })} head={{ app: t(def.title),
         center: <SearchBox find={find} inputRef={findRef} hint={t('core.search.hint')} onTab={(x) => { if (!E.state.shown) E.state.toggleShown(); E.view.setFilter(x); }} place={t(def.searchPlace ?? 'core.search.place')} />,
-        right: (
+        right: (<>{def.titleChips?.({ root: S.root })}
         <button type="button" onClick={() => W.toTheme(W.th === 'dark' ? 'light' : 'dark')} data-cmd="theme">
           <Icon name={W.th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
-        </button>) }} />
+        </button></>) }} />
       {E.state.shown && (
         <ExplorerArea def={def} S={S} roots={R.roots} E={E} unlead={() => { if (W.w.hosts[W.host]?.lead) W.act([putLead(W.host, null)]); }} lead={leadOf(W.w, W.host)?.ref ?? null}
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}

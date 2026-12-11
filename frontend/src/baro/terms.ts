@@ -285,6 +285,8 @@ registerTerms({
   'baro.c1.go.data': '받아 둔 데이터 세트 — 고르기 · 삭제 · 받기',
   'baro.c.data.db': 'DB 연결',
   'baro.c1.data.db': 'DB 에서 받기 — 사이트 · 범위 · 미리보기 · 받기',
+  // (8단계 §4 — 나라 · 위치)
+  'baro.where.me': '내 위치', 'baro.where.there': '자료', 'baro.where.meTip': '이 브라우저의 시각대 {tz} 로 정함 — 설정에서 고침', 'baro.where.thereTip': '이 데이터 세트의 사이트 시각대 {tz} — 자료의 시각은 이 시각', 'baro.where.none': '파일 · 옛 데이터 세트 — 나라를 모름',
   // (8단계 §2-3 — 데이터 세트 창)
   'baro.dsp.wait': '데이터 세트를 읽는 중…', 'baro.dsp.scan': '다시 읽기', 'baro.dsp.scanned': '데이터 세트 목록을 다시 읽음', 'baro.dsp.recomputeAll': '모두 다시 계산', 'baro.dsp.allStarted': '모두 다시 계산을 시작함 — 상태 줄의 일 목록',
   'baro.dsp.col.name': '이름', 'baro.dsp.col.where': '나라 · 사이트', 'baro.dsp.col.time': '자료의 때(사이트 현지)', 'baro.dsp.col.bars': 'bar', 'baro.dsp.col.size': '크기', 'baro.dsp.col.state': '상태',
