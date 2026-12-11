@@ -51,3 +51,13 @@ def test_no_rows_kept_cannot_rebuild(tmp_path):
     (p / "dataset.json").write_text(json.dumps(d), encoding="utf-8")
     h = align.check(p, key="k")
     assert h["rows_kept"] is False and h["todo"] == "recompute" and "pre_rc5" in h["why"]
+
+
+def test_a_rebuild_clears_the_old_loads_dummy_mark():
+    """After [받은 행부터 다시 만들기] every earlier load's rows went through today's dummy split — the mark (U-133) goes; a load
+    after the rebuild without the split would mark it again."""
+    from app.jobs import DUMMY_FROM, dummy_reload
+    old = {"source": "db", "filter": {"to": DUMMY_FROM}}
+    assert dummy_reload({"uploads": [old]})
+    assert not dummy_reload({"uploads": [old, {"source": "db", "rebuild": True, "dummy_split": 1, "filter": {"to": DUMMY_FROM}}]})
+    assert dummy_reload({"uploads": [old, {"source": "db", "rebuild": True, "dummy_split": 1}, old]})

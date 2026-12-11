@@ -1240,7 +1240,9 @@ def dummy_reload(d: dict) -> bool:
     """U-133 (review S5-11 조건 2): a data set loaded from the DB, one of its loads reaching 2026-11-25 or later, made before the
     receiving code split the dummy layers off — those bars carry their dummies (the receiving code is outside the engine key:
     opening it again does not recompute them). Load those bars again."""
-    for u in d.get("uploads", []) or []:
+    ups = list(d.get("uploads", []) or [])
+    last = max((i for i, u in enumerate(ups) if u.get("rebuild")), default=-1)  # (U-204: a rebuild made every earlier load's rows again with today's split)
+    for u in ups[last + 1:]:
         if u.get("source") == "db" and not u.get("dummy_split") and str((u.get("filter") or {}).get("to") or "") >= DUMMY_FROM:
             return True
     return False
