@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, setApiDataset, type Site, type SiteStatus } from '../api';
 import { DbProgress, DbRange } from './dbSteps';
+import { askSettings, useOldSettings } from './oldSettings';
+import { SettingsSay } from './SettingsSay';
 import { useUI } from '../store';
 import { t } from '../core/terms';
 
@@ -28,6 +30,7 @@ export function DbConnect({ root }: { root: string | null }) {
   const [st, setSt] = useState<SiteStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'server' | 'range' | 'load'>('server');
+  const settings = useOldSettings(); // (steps 2 · 3 read the analysis settings — the roll split · the lag; the 2판 frame reads them here · gate s8b1211e: they threw and closed the modal)
   const job = useUI((x) => x.loadJob);
   const jobAt = useRef<string | null>(job?.id ?? null);
   useEffect(() => { if (job && job.id !== jobAt.current) { jobAt.current = job.id; setStep('load'); } }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- (a load started in step 2 → step 3)
@@ -71,7 +74,8 @@ export function DbConnect({ root }: { root: string | null }) {
       </div>);
     return (
       <div data-testid="dbc" data-site={site}>
-        {step === 'range' ? <DbRange site={site} back={() => setStep('server')} close={closeDialog} head={top(t('baro.dbs.rangeTitle'), '')} />
+        {settings.k !== 'ready' ? <SettingsSay st={settings} retry={() => askSettings()} />
+          : step === 'range' ? <DbRange site={site} back={() => setStep('server')} close={closeDialog} head={top(t('baro.dbs.rangeTitle'), '')} />
           : <DbProgress close={closeDialog} again={() => setStep('range')} head={(title, sub) => top(title, sub || `${cur.name}`, false)} />}
       </div>);
   }
