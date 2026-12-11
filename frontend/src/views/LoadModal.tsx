@@ -278,7 +278,7 @@ function Done({ jobId, s, elapsed, auto, onRoll, onTimeline }: {
   );
 }
 
-function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void; toRoll: boolean }) {
+export function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void; toRoll: boolean }) {
   const first = s.equip_products[0];
   return (
     <div className="summary">

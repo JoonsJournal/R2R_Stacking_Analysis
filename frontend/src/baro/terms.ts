@@ -339,6 +339,7 @@ registerTerms({
   'baro.dbs.mergeNo': "'{name}' 에 더할 수 없음 — {why}. 새 데이터 세트로 받거나 다른 데이터 세트를 고르세요.", 'baro.dbs.noRows': '이 범위에 행이 없음 — 기간이나 설비를 바꾸세요',
   'baro.dbs.nextTip': '이 끝 + 1 초부터 한 시간 — 아직 쓰이는 중인 몇 분은 자름', 'baro.dbs.cutNow': '끝 = 지금 − {m} 분 · 그 뒤는 반영 지연 구간', 'baro.dbs.cacheOff': '서버 캐시 꺼짐',
   'baro.dbs.cacheStat': '서버 캐시: 10 분 칸 {n} 개 · {rows} 행 · {size} · {days} 일 보관', 'baro.dbs.cacheEmpty': '서버 캐시: 비어 있음({days} 일 보관)', 'baro.dbs.cacheEffect': '이 사이트의 다음 받기가 DB 를 다시 읽음 — 모두에게 걸림',
+  'baro.dbs.detail': '자세히', 'baro.dbs.jobId': '작업 {id}', 'baro.dbs.abandon': '버리고 닫기', 'baro.dbs.stopping': '그만두는 중…',
   'baro.dsp.wait': '데이터 세트를 읽는 중…', 'baro.dsp.scan': '다시 읽기', 'baro.dsp.scanned': '데이터 세트 목록을 다시 읽음', 'baro.dsp.recomputeAll': '모두 다시 계산', 'baro.dsp.allStarted': '모두 다시 계산을 시작함 — 상태 줄의 일 목록',
   'baro.dsp.col.name': '이름', 'baro.dsp.col.where': '나라 · 사이트', 'baro.dsp.col.time': '자료의 때(사이트 현지)', 'baro.dsp.col.bars': 'bar', 'baro.dsp.col.size': '크기', 'baro.dsp.col.state': '상태',
   'baro.dsp.file': '파일', 'baro.dsp.st.open': '지금 엶', 'baro.dsp.st.calc': '계산 필요', 'baro.dsp.st.ready': '준비됨', 'baro.dsp.open': '열기', 'baro.dsp.recompute': '다시 계산', 'baro.dsp.recomputed': '{name} — 다시 계산함',

@@ -9,6 +9,9 @@ import { confirmShared } from '../lib/sharedSettings';
 import { useUI } from '../store';
 import { t } from '../core/terms';
 import { goRoot, hasGo } from './datasetsPanel';
+import { Summary } from '../views/LoadModal';
+import { WaitPanel } from '../components/WaitPanel';
+import { WaitChoices } from '../components/WaitChoices';
 
 const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', box: 'var(--surface-1)', accent: 'var(--accent, #22d3ee)' };
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
@@ -164,9 +167,17 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
           <span>{s.title}{s.state === 'running' && s.total ? ` — ${(s.n ?? 0).toLocaleString()} / ${s.total.toLocaleString()}` : ''}</span></div>)}
         <div className="small" style={{ border: `1px solid ${C.line}`, borderRadius: 6, padding: '8px 12px', color: C.sub }}>{t('baro.dbs.closeNote')}</div>
       </div>
+      <details data-testid="dbs-detail" className="small" style={{ padding: '0 20px 10px' }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dbs.detail')}</summary>{/* (대조표 규칙 2: the old load window's own, in its form) */}
+        <div style={{ color: C.sub, margin: '4px 0' }}>{t('baro.dbs.jobId', { id: job.id })}</div>
+        {snap.wait && <WaitPanel w={snap.wait} />}
+        {snap.source === 'db' && snap.status === 'running' && <WaitChoices snap={snap} jobId={job.id} />}
+        <div data-testid="dbs-log" style={{ maxHeight: 160, overflow: 'auto', fontFamily: 'monospace', marginTop: 6 }}>{snap.logs.slice(-200).map((l, k) => <div key={k}>{l.t.toFixed(1)}s {l.level} {l.msg}</div>)}</div>
+      </details>
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, padding: '14px 20px', justifyContent: 'space-between' }}>
         <button type="button" className="core-btn t-body" data-testid="dbs-bg" onClick={close}>{t('baro.dbs.bg')}</button>
-        <button type="button" className="core-btn t-body" data-testid="dbs-stop" disabled={snap.status === 'cancelling'} onClick={() => void api.cancelLoad(job.id)}>{t('baro.dbs.stop')}</button>
+        {snap.status === 'cancelling' && (snap.cancel?.elapsed_s ?? 0) > 30
+          ? <button type="button" className="core-btn t-body" data-testid="dbs-abandon" onClick={() => void api.abandonLoad(job.id).then(close)}>{t('baro.dbs.abandon')}</button>
+          : <button type="button" className="core-btn t-body" data-testid="dbs-stop" disabled={snap.status === 'cancelling'} onClick={() => void api.cancelLoad(job.id)}>{snap.status === 'cancelling' ? t('baro.dbs.stopping') : t('baro.dbs.stop')}</button>}
       </div>
     </div>);
   const ds = sm?.datasets?.[0];
@@ -181,6 +192,8 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
         <Row k={t('baro.dbs.mismatch')} v={sm.n_layer_mismatch.toLocaleString()} />
         <div className="small" style={{ border: `1px solid ${C.line}`, borderRadius: 6, padding: '8px 12px', color: C.sub }}>{t('baro.dbs.doneNote')}</div>
       </div>}
+      {sm && <details data-testid="dbs-detail" className="small" style={{ padding: '0 20px 10px' }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dbs.detail')}</summary>
+        <Summary jobId={job.id} s={sm} onRoll={() => close()} onTimeline={() => close()} toRoll={false} /></details>}
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, padding: '14px 20px', justifyContent: 'space-between' }}>
         <button type="button" className="core-btn t-body" data-testid="dbs-again" onClick={again}>{t('baro.dbs.again')}</button>
         {done && ds && hasGo() ? <button type="button" className="core-btn t-body on" data-testid="dbs-open" onClick={() => { goRoot(ds.id); close(); }}>{t('baro.dbs.openDs')}</button>
