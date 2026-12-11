@@ -215,3 +215,20 @@ def test_the_plan_then_align_one_data_set(client, monkeypatch):
     h = json.loads((store.registry.path(ds["id"]) / "health.json").read_text(encoding="utf-8"))
     assert h["todo"] == "none" and h.get("prepared") is True
     assert c.post("/align/run?ids=").status_code == 422
+
+
+def test_the_align_and_its_inner_jobs_do_not_wait_on_each_other(client, monkeypatch):
+    """S7-182a §2-2: the align job waits on its inner jobs (the load · the labels) — with the 2판 limit at one they still run (the
+    align job is steady · its inner jobs have no place, so neither queues), and a window's job started meanwhile runs after."""
+    from app import compjobs
+    c = client
+    monkeypatch.setattr(compjobs, "LIMIT", 1)
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    run = c.post(f"/align/run?ids={ds['id']}").json()["job_id"]
+    win = compjobs.start("t_window", f"t_window|{time.time()}", [("a", "a")], lambda jb: time.sleep(0.05), place="w-test")
+    s = _cjob(c, run, timeout=300)
+    assert s["status"] == "done", s
+    t = time.time()
+    while win.status in ("running", "queued") and time.time() - t < 60:
+        time.sleep(0.2)
+    assert win.status == "done", win.status

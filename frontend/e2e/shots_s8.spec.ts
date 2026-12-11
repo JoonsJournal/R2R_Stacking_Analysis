@@ -93,3 +93,21 @@ test('S8_6 — 설정', async ({ page }) => {
   await page.getByTestId('setp-criteria').click();
   await shot(page, 'S8_6_settings_criteria');
 });
+
+test('S8_9 — 모두 이 판에 맞추기(계획표 · 도는 중 · 끝의 보고)', async ({ page }) => {
+  test.setTimeout(360_000); // (S7-182b §2: three pictures — 1920 and 1366)
+  await frame(page);
+  await ribbon(page, 'tab.file', 'baro.go.data');
+  await expect(page.getByTestId('dsp-align-band')).toBeVisible();
+  await shot(page, 'S8_9_band');
+  await page.getByTestId('dsp-align').click();
+  const plan = page.getByTestId('align-plan');
+  await expect(plan.getByTestId('align-plan-line').first()).toBeVisible({ timeout: 120_000 });
+  await shot(page, 'S8_9_plan');
+  await plan.getByTestId('align-start').click();
+  const run = page.getByTestId('align-run');
+  await expect(run.locator('[data-testid="align-line"][data-state="running"]').first()).toBeVisible({ timeout: 60_000 });
+  await shot(page, 'S8_9_running');
+  await expect(run).toHaveAttribute('data-status', 'done', { timeout: 300_000 });
+  await shot(page, 'S8_9_report');
+});
