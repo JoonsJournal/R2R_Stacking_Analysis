@@ -54,7 +54,7 @@ def test_a_bar_put_in_again_gives_the_same_bars():
     want = bars_of(clean)
     assert bars_of(twice) != want  # (without the drop — the bar breaks into pieces, as on site)
     kept, rep = drop_repeated(twice)
-    assert rep == {"duplicate_rows": 60, "duplicate_bars": 1, "same_place_other_values": 0}
+    assert {k: rep[k] for k in ("duplicate_rows", "duplicate_bars", "same_place_other_values", "dup_a", "dup_b")} == {"duplicate_rows": 60, "duplicate_bars": 1, "same_place_other_values": 0, "dup_a": 60, "dup_b": 0}
     assert bars_of(kept) == want
     assert sorted(kept["index"]) == sorted(clean["index"])  # (the first ones — the smallest numbers — kept)
 
@@ -96,3 +96,62 @@ def test_speed_on_many_rows():
     assert rep["duplicate_rows"] == 6000
     print(f"drop: {per_row * 1e6:.2f} µs a row → 10,000,000 rows ≈ {per_row * 1e7:.0f} s")
     assert per_row * 1e7 < 120  # (ten million rows in two minutes at most)
+
+
+# ---- 걸음 0-b §9-3 (rule 2 · the user's choice 12/11): 가 · 나 dropped · 다 · 라 counted — six
+
+
+def _one_layer(df, bar=1, layer=10):
+    return (df["bar_no"] == bar) & (df["layer_no"] == layer)
+
+
+def test_the_four_kinds_planted_one_by_one_are_told_apart():
+    clean = rows()
+    a = again(clean, _one_layer(clean, 1, 10))                                   # 가 — all the same
+    b = again(clean, _one_layer(clean, 1, 11)); b.loc[b["index"] >= 100_000, ["equip_id", "grade"]] = [9, "C"]  # 나 — other columns
+    c = again(clean, _one_layer(clean, 1, 12)); c.loc[c["index"] >= 100_000, "time"] += timedelta(seconds=1)   # 다 — the time only
+    d = again(clean, _one_layer(clean, 1, 13)); d.loc[d["index"] >= 100_000, "fp1_dx"] += 1.0               # 라 — a measured value
+    for df, want in ((a, (1, 1, 0, 0, 0)), (b, (1, 0, 1, 0, 0)), (c, (0, 0, 0, 2, 0)), (d, (0, 0, 0, 0, 2))):
+        kept, rep = drop_repeated(df)
+        assert (rep["duplicate_rows"], rep["dup_a"], rep["dup_b"], rep["dup_c"], rep["same_place_other_values"]) == want
+        assert rep["rule"] == 2
+
+
+def test_a_kind_na_load_gives_the_same_bars_and_keeps_the_first_rows_columns():
+    clean = rows()
+    b = again(clean, clean["bar_no"] == 2); b.loc[b["index"] >= 100_000, ["equip_id", "grade"]] = [9, "C"]
+    kept, rep = drop_repeated(b)
+    assert rep["dup_b"] == 60 and bars_of(kept) == bars_of(clean)
+    assert set(kept["grade"]) == {"A"} and sorted(kept["index"]) == sorted(clean["index"])  # (the smallest number · its own columns)
+
+
+def test_one_measured_value_or_only_enable_different_is_kept():
+    clean = rows()
+    for col, add in (("fp3_dy", 0.5), ("fp2_enable", -1)):
+        df = again(clean, _one_layer(clean, 2, 20)); df.loc[df["index"] >= 100_000, col] += add
+        kept, rep = drop_repeated(df)
+        assert rep["duplicate_rows"] == 0 and rep["same_place_other_values"] == 2 and len(kept) == len(df)
+
+
+def test_three_times_in_leaves_one():
+    clean = rows()
+    three = again(clean, clean["bar_no"] == 3)  # (a second time)
+    extra = clean[clean["bar_no"] == 3].copy(); extra["index"] += 200_000; extra["equip_id"] = 7  # (a third time · another column)
+    three = pd.concat([three, extra], ignore_index=True)
+    kept, rep = drop_repeated(three)
+    assert rep["duplicate_rows"] == 120 and bars_of(kept) == bars_of(clean)
+
+
+def test_the_end_digit_rounded_is_the_same_and_counted_apart():
+    clean = rows()
+    df = again(clean, _one_layer(clean, 1, 30)); df.loc[df["index"] >= 100_000, "fp4_dx"] += 3e-7
+    kept, rep = drop_repeated(df)
+    assert rep["dup_b"] == 1 and rep["dup_b_rounded"] == 1 and len(kept) == len(clean)
+
+
+def test_the_load_and_the_rebuild_use_the_one_function():
+    import inspect
+
+    from app import jobs
+    src = inspect.getsource(jobs)
+    assert "drop_repeated" in src and src.count("def drop_repeated") == 0  # (the load calls app.dbrows — no copy)

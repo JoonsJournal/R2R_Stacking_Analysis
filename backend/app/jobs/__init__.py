@@ -636,7 +636,10 @@ def db_source(job: Job) -> list[formats.RawFile]:
     if rep.get("dummy_unknown"):  # (review S5-13 §3: NULL is "not written then", never "no dummy")
         job.log("info", dummy_unknown_line(rep["dummy_unknown"]))
     if rep.get("duplicate_rows"):  # (U-177 · S7-87c: said)
-        job.log("warn", f"DB 에 두 번 들어간 행 {rep['duplicate_rows']}개를 뺌(BarsDataIndex 만 다름) — bar {rep.get('duplicate_bars', 0)}개")
+        job.log("warn", f"DB 에 두 번 들어간 행 {rep['duplicate_rows']}개를 뺌(모두 같음 {rep.get('dup_a', 0)} · 측정값이 같고 다른 열만 다름 {rep.get('dup_b', 0)}"
+                        f"{f' — 그 가운데 끝자리만 다름 {rep["dup_b_rounded"]}' if rep.get('dup_b_rounded') else ''}) — bar {rep.get('duplicate_bars', 0)}개")
+    if rep.get("dup_c"):  # (걸음 0-b §9-3 다: counted only — the site's numbers decide later)
+        job.log("warn", f"측정값은 같고 시각만 다른 행 {rep['dup_c']}개 — 빼지 않음(셈만)")
     if rep.get("same_place_other_values"):
         job.log("warn", f"같은 때 · 같은 층에 값이 다른 행 {rep['same_place_other_values']}개 — 다시 시작으로 셈함")
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
