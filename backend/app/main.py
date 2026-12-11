@@ -1571,8 +1571,11 @@ def assume_run(body: AssumeIn, waiter: str | None = None):
     getx = lambda u: store_cause_inputs(u, store.key)  # noqa: E731
     if any(stp["kind"] == "P1" for stp in defn["steps"]):  # (P1: the roll's wave — made once per roll, in the job's thread)
         getx = _p1_getter(bars, getx)
+    p4 = next((stp for stp in defn["steps"] if stp["kind"] == "P4"), None)
+    sc_ = body.scope or {}
+    extra = (lambda: {"between": _p4_between(str(sc_.get("eq")), str(sc_.get("product")), [str(r) for r in sc_.get("rolls") or []], float(p4["keep"]))}) if p4 else None
     job = aj.start(k, bars, defn, getx, _assume_ours, lambda rows, sums: ast.write(p, k, st, defn, rows, sums),
-                   _job_ctx(), root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+                   _job_ctx(), root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None, extra=extra)
     return {"job": job.id, "key": k, "status": job.status, "label": assume.LABEL}
 
 
@@ -1786,6 +1789,42 @@ def eqview_impact_xlsx(eq: str, product: str, rolls: str):
                     headers={"Content-Disposition": f'attachment; filename="impact_{eq}_{product}.xlsx"'})
 
 
+def _made_cause(eq: str, rl: list[str]) -> dict | None:
+    """The cause answer already made for these rolls (never started here — U-166 ④): its own key, or a made answer over more rolls
+    that holds them (검토 S7-152a §1-4 — its fits per roll, the others left out). None: not made."""
+    v = store.view
+    res = v.agg.get(_cause_key(eq, rl, frozenset())) if v is not None else None
+    if not isinstance(res, dict) and v is not None:
+        want = {str(r) for r in rl}
+        for k, a in reversed([(k, a) for k, a in v.agg.items() if isinstance(k, tuple) and len(k) > 3 and k[0] == "cause" and k[1] == eq and isinstance(a, dict)]):
+            if want <= {str(x) for x in k[2]} and not k[3] and k[4] == store.key:
+                return a
+    return res if isinstance(res, dict) else None
+
+
+def _p4_between(eq: str, product: str, rl: list[str], keep: float) -> dict:
+    """만약 보기 P4 (걸음 0 M1 · P3 · P4 §3-3): the between-bar result — the bar size's spread X · Y now and with the roll position's
+    flow kept at `keep` (flow.spread — 영향 보기 ⑤'s own) · the linking rate c per mode. Needs the made cause answer (else said)."""
+    from .assume import flow
+    from .rolltrend import heavy
+    from .rolltrend.settings import settings
+    res = _made_cause(eq, rl)
+    if res is None:
+        return {"state": "missing", "why": "원인 분석 전"}
+    order = [str(x.get("roll") if isinstance(x, dict) else x) for x in (res.get("rolls") or [])] or sorted(rl)
+    frs = [{"i": i, "roll": r, "feat": heavy.features(eq, product, r)} for i, r in enumerate(order) if r in {str(x) for x in rl} and heavy.stored(eq, product, r)]
+    per = flow.flows(frs, res.get("families") or [], _cause_cfg(eq, rl)[0])
+    if not any(p["F"].get("radius") for p in per):
+        return {"state": "none", "why": "이 롤들에서 롤 위치의 흐름이 나오지 않음"}
+    me = settings()["min_effect_um"]
+    out = {"state": "ready", "keep": keep}
+    for m, ax in (("Sx", "x"), ("Sy", "y")):
+        a, b = flow.spread(per, m), flow.spread(per, m, {"radius": keep})
+        out[f"{ax}0"], out[f"{ax}1"] = (a or {}).get("sigma"), (b or {}).get("sigma")
+        out[f"c_{ax}"] = flow.linking(per, "radius", m, me)
+    return out
+
+
 def _impact(eq: str, product: str, rolls: str) -> dict:
     """영향 보기 걸음 1 (S7_rc6_걸음0_영향보기 §1 ~ §3 · §5): per phenomenon × result, inside each roll the bars that went through
     much against little. Needs the cause answer of these rolls already made (its fits) — else missing + [원인 분석 ▸]
@@ -1801,14 +1840,7 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
     if not rl:
         raise HTTPException(422, "rolls= is required")
     v = store.view
-    key = _cause_key(eq, rl, frozenset())
-    res = v.agg.get(key) if v is not None else None
-    if not isinstance(res, dict) and v is not None:  # (검토 S7-152a §1-4: a made answer over more rolls that holds these — its fits per roll, the others left out)
-        want = {str(r) for r in rl}
-        for k, a in reversed([(k, a) for k, a in v.agg.items() if isinstance(k, tuple) and len(k) > 3 and k[0] == "cause" and k[1] == eq and isinstance(a, dict)]):
-            if want <= {str(x) for x in k[2]} and not k[3] and k[4] == store.key:
-                res = a
-                break
+    res = _made_cause(eq, rl)
     if not isinstance(res, dict):
         return {"state": "missing", "act": "cause", "why": "원인 분석 전", "n_rolls": len(rl)}
     s = settings()

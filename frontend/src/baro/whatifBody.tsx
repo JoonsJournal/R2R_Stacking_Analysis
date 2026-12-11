@@ -14,9 +14,10 @@ import { OptCarryLine, useOptCarry } from './optCarry';
 import { WhatifM1Bar } from './whatifM1Bar';
 
 const GR = ['A', 'B', 'C', 'D'] as const;
-type Step = { kind: 'M1'; cam: number; turn: 90 | 180 | 270; rolls?: string[] } | { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P2'; factors: string[]; keep: number };
+type Step = { kind: 'M1'; cam: number; turn: 90 | 180 | 270; rolls?: string[] } | { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P4'; keep: number } | { kind: 'P2'; factors: string[]; keep: number };
 type Answer = { key: string; label: string; n: number; defn?: { steps: (Step & { eq_sigma?: number; sigma_c?: number | null })[] }; flow: Record<string, Record<string, number>>; le_b: [number | null, number | null]; le_c: [number | null, number | null];
-  up: number; down: number; same: number; left: Record<string, number>; outside?: number; bars?: { uid: string; roll: string; grade0: string; grade1: string }[] };
+  up: number; down: number; same: number; left: Record<string, number>; outside?: number;
+  between?: { state: string; why?: string; keep?: number; x0?: number | null; x1?: number | null; y0?: number | null; y1?: number | null; c_x?: number | null; c_y?: number | null }; bars?: { uid: string; roll: string; grade0: string; grade1: string }[] };
 const FACTORS = ['f_tilt', 'f_bow', 'f_zigzag', 'f_scale_drift', 'f_scale_profile', 'f_twist', 'f_envelope', 'f_scale_jitter', 'f_rotation_jitter', 'f_residual'];
 
 const qs = (o: Record<string, unknown>) => new URLSearchParams(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, JSON.stringify(v)]))).toString();
@@ -28,7 +29,7 @@ export const ASSUME_RUN: Analysis = {
 
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).toFixed(1)} %`);
 const stepWord = (s: Step) => (s.kind === 'M1' ? t('baro.wi.m1', { cam: `FP${s.cam + 1}`, deg: s.turn }) : s.kind === 'M2' ? t('baro.wi.m2', { cam: `FP${s.cam + 1}`, ax: s.axis ? 'Y' : 'X', v: s.target })
-  : s.kind === 'M4' ? t('baro.wi.m4') : s.kind === 'P1' ? t('baro.wi.p1', { v: s.target }) : t('baro.wi.p2', { n: s.factors.length, k: Math.round(s.keep * 100) }));
+  : s.kind === 'M4' ? t('baro.wi.m4') : s.kind === 'P1' ? t('baro.wi.p1', { v: s.target }) : s.kind === 'P4' ? t('baro.wi.p4', { k: Math.round(s.keep * 100) }) : t('baro.wi.p2', { n: s.factors.length, k: Math.round(s.keep * 100) }));
 
 export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, report }: BodyProps) {
   useEffect(() => { report?.({ line: t('baro.whatif.trial') }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- (검토 S7-150 ③: '시험' in the head — as 성분 비교 in rc4)
@@ -75,6 +76,8 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
         <label><input type="checkbox" data-testid="wi-m4" checked={has('M4')} onChange={(e) => (e.target.checked ? put({ kind: 'M4' }) : drop('M4'))} /> {t('baro.wi.m4h')}</label><span />
         <label><input type="checkbox" data-testid="wi-p1" checked={has('P1')} onChange={(e) => (e.target.checked ? put({ kind: 'P1', target: 0 }) : drop('P1'))} /> {t('baro.wi.p1h')}</label>
         <span>{p1 && <>{t('baro.wi.target')} ± <input className="core-input t-body" type="number" step="0.5" min="0" data-testid="wi-p1-target" value={p1.target} style={{ width: 70 }} onChange={(e) => put({ ...p1, target: Number(e.target.value) })} /> µm</>}</span>
+        <label><input type="checkbox" data-testid="wi-p4" checked={has('P4')} onChange={(e) => (e.target.checked ? put({ kind: 'P4', keep: 0.5 }) : drop('P4'))} /> {t('baro.wi.p4h')}</label>
+        <span>{(() => { const p4 = steps.find((x) => x.kind === 'P4') as Extract<Step, { kind: 'P4' }> | undefined; return p4 && <>{t('baro.wi.keep')} <input className="core-input t-body" type="number" min="0" max="100" step="10" data-testid="wi-p4-keep" value={Math.round(p4.keep * 100)} style={{ width: 60 }} onChange={(e) => put({ kind: 'P4', keep: Math.min(1, Math.max(0, Number(e.target.value) / 100)) })} /> %</>; })()}</span>
         <label><input type="checkbox" data-testid="wi-p2" checked={has('P2')} onChange={(e) => (e.target.checked ? put({ kind: 'P2', factors: ['f_tilt'], keep: 0 }) : drop('P2'))} /> {t('baro.wi.p2h')}</label>
         <span>{p2 && <>
           <select className="core-input t-body" multiple data-testid="wi-p2-factors" value={p2.factors} size={3} onChange={(e) => put({ ...p2, factors: [...e.target.selectedOptions].map((o) => o.value) })}>{FACTORS.map((f) => <option key={f} value={f}>{f.slice(2)}</option>)}</select>
@@ -123,6 +126,7 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
       {d.outside ? <>{' · '}<span data-testid="whatif-outside" data-n={d.outside}>{t('baro.wi.outside', { n: d.outside })}</span></> : null}
       {' · '}<span data-testid="whatif-left" title={leftTip} style={{ textDecoration: left ? 'underline dotted' : undefined, cursor: left ? 'help' : undefined }}>{t('baro.wi.left', { n: left })}</span>
     </div>
+    {d.between && <Between b={d.between} />}
     {!only180 && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
       <Flow flow={d.flow} onPick={onPick} />
       <table className="core-table t-body" data-testid="whatif-table" style={{ borderCollapse: 'collapse' }}>
@@ -194,5 +198,20 @@ function Curve({ scope, cam, axis, root, target }: { scope: Record<string, unkno
         {!below && target <= hi && target >= lo && <line data-testid="whatif-curve-target" x1={x(target)} x2={x(target)} y1={T} y2={H - B} stroke="currentColor" strokeDasharray="3 3" />}
       </svg>}
       {c && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveAxis')}{flat && first && last ? ` · ${t('baro.wi.flat', { a: pct(first.le_b), b: pct(last.le_b) })}` : ''}</div>}
+    </div>);
+}
+
+/** P4 (걸음 0 §3-3 · §3-4): the between-bar result — the second line of the head (the bar size's spread X · Y now → assumed — the
+ *  cutting step's candidate) and the linking rate's line (c — whether the flow goes on inside the bars: the grade barely moves when
+ *  it does not). Same numbers as 영향 보기 ⑤ (flow.spread). */
+function Between({ b }: { b: NonNullable<Answer['between']> }) {
+  const f = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(1));
+  if (b.state !== 'ready') return <div className="small" data-testid="whatif-between" data-state={b.state} style={{ color: 'var(--text-2)' }}>{t('baro.wi.p4none', { why: b.why ?? '' })}</div>;
+  const c = [b.c_x, b.c_y].filter((x): x is number => x != null), cm = c.length ? Math.max(c[0], c[c.length - 1]) : null;
+  return (
+    <div data-testid="whatif-between" data-state="ready" data-x0={b.x0 ?? ''} data-x1={b.x1 ?? ''} style={{ margin: '-4px 0 8px' }}>
+      <div style={{ fontWeight: 600 }}>{t('baro.wi.p4line', { x0: f(b.x0), x1: f(b.x1), y0: f(b.y0), y1: f(b.y1) })}</div>
+      <div className="small" data-testid="whatif-link" data-c={cm ?? ''} title={t('baro.wi.linkTip')} style={{ color: 'var(--text-2)' }}>
+        {cm == null ? t('baro.wi.linkNone') : cm < 0.3 ? t('baro.wi.linkLow', { c: cm.toFixed(2) }) : t('baro.wi.linkHigh', { c: cm.toFixed(2) })}</div>
     </div>);
 }

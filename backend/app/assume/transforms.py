@@ -25,8 +25,8 @@ from barshape import cause as _cause, decompose, margin, whatif
 
 from ..rolltrend.features import _jitter
 
-KINDS = ("none", "M1", "M2", "M4", "P1", "P2")
-ORDER = {"M1": 0, "M2": 1, "M4": 2, "P1": 3, "P2": 4}  # (§2-5: measurement first, then process · rc7 M1 first of all)
+KINDS = ("none", "M1", "M2", "M4", "P1", "P4", "P2")
+ORDER = {"M1": 0, "M2": 1, "M4": 2, "P1": 3, "P4": 4, "P2": 5}  # (P4 · rc7: between the bars only — its inside share waits for the linking rate (§5-3); the bars as they are)  # (§2-5: measurement first, then process · rc7 M1 first of all)
 # (rc7 M1: the value a turned camera shows once turned back — axis ← sign × (its own | its partner's) — the screen's turnedSource)
 TURN_BACK = {90: {"x": ("partner", -1), "y": ("partner", 1)}, 180: {"x": ("own", -1), "y": ("own", -1)}, 270: {"x": ("partner", 1), "y": ("partner", -1)}}
 SLOW_W = 9
@@ -220,6 +220,8 @@ def apply(x: dict, scenario: dict, cache: dict | None = None, roll: str | None =
             actual = m4_apply(x, actual)
         elif k == "P1":
             actual = p1_apply(x, actual, float(a["target"]))
+        elif k == "P4":
+            continue  # (the between-bar share — the job's summary (flow.spread); the bars as they are until the inside share is decided)
         elif k == "P2":
             actual = p2_apply(x, actual, list(a.get("factors") or []), float(a.get("keep", 1.0)), cache)
         else:

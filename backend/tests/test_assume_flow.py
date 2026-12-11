@@ -47,3 +47,13 @@ def test_the_models_split_adds_up():
         p["D"]["Sx"] = p["D"]["Sx"] + 20 * off  # (the rolls far apart)
     sp = flow.split(per, "Sx")
     assert sp["between_roll"] + sp["within_roll"] == pytest.approx(100.0, abs=0.2) and sp["between_roll"] > 80
+
+
+def test_p4_is_a_step_that_leaves_the_bars_and_checks_its_share():
+    from app.assume import scenario as sc
+    from app.assume import transforms as tf
+    assert sc.canonical({"steps": [{"kind": "P4", "keep": 0.5}]})["steps"][0]["kind"] == "P4"
+    with pytest.raises(ValueError):
+        sc.canonical({"steps": [{"kind": "P4", "keep": 1.5}]})
+    x = {"actual": np.arange(24.0).reshape(3, 4, 2), "odd": np.array([True, False, True]), "z": np.array([1, 2, 3])}
+    assert np.array_equal(tf.apply(x, {"steps": [{"kind": "P4", "keep": 0.0}]}), x["actual"])  # (between the bars only — the bars as they are)

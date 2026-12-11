@@ -9,12 +9,12 @@ from . import scenario as sc
 
 
 def start(k: str, bars: list[dict], defn: dict, inputs: Callable, ours: Callable, write: Callable[[list[dict], dict], None],
-          ctx: Callable[[], object] | None = None, root: str | None = None, place: str | None = None) -> compjobs.CJob:
+          ctx: Callable[[], object] | None = None, root: str | None = None, place: str | None = None, extra: Callable[[], dict] | None = None) -> compjobs.CJob:
     def work(job: compjobs.CJob) -> None:
         job.enter("judge", len(bars))
         rows, left = sc.run(bars, defn, inputs, ours, progress=lambda i, n: job.step(i), stop=lambda: job.cancel_ev.is_set())
         job.check()  # (cancelled between bars → Cancelled: nothing written)
-        write(rows, sc.summary(rows, left))
+        write(rows, {**sc.summary(rows, left), **(extra() if extra else {})})  # (P4: the between-bar result — made in the job's thread)
         job.result = {"key": k, "n": len(rows), "left": sum(left.values())}
 
     return compjobs.start("assume", f"assume|{k}", [("judge", "bar 다시 판정")], work, ctx, [1.0], root=root, place=place)

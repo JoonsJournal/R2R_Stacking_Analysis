@@ -27,6 +27,8 @@ def canonical(defn: dict | None) -> dict:
             if int(s.get("cam", -1)) not in range(4) or int(s.get("turn", 0)) not in transforms.TURN_BACK:
                 raise ValueError("M1 은 카메라 0 ~ 3 · 각도 90 · 180 · 270")
             s["rolls"] = sorted(str(r) for r in s.get("rolls") or [])
+        if s["kind"] == "P4" and not 0.0 <= float(s.get("keep", -1)) <= 1.0:
+            raise ValueError("P4 의 남길 몫은 0 ~ 1")
     if any(s["kind"] == "M4" and s.get("base") == "trend" for s in steps) and len(steps) > 1:
         raise ValueError("M4 추세 절편은 혼자만(층마다의 줄이 없음 — rc7)")
     return {"steps": steps}
