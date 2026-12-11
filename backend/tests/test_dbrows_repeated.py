@@ -17,17 +17,19 @@ from barshape.dbsource import normalize, stitch
 COLS = ["index", "equip_id", "equip_name", "model", "time", "roll", "bar_no", "layer_no", "layer_name", "total_layer", "ab_stack_x", "ab_stack_y", "grade"] + \
     [f"fp{i}_{k}" for i in range(1, 5) for k in ("dx", "dy", "enable")]
 T0 = datetime(2026, 11, 20, 8, 0, 0)
-RNG = np.random.default_rng(1)
 
 
 def rows(n_bars: int = 3, n_layers: int = 60) -> pd.DataFrame:
+    # (gate u204h: one generator per call and values to 3 places — the module's shared generator made the values depend on the
+    #  tests run before (test_align_check imports this), and a value near a 6th-place edge let +3e-7 round apart)
+    rng = np.random.default_rng(1)
     out, idx = [], 1000
     for b in range(1, n_bars + 1):
         for k in range(1, n_layers + 1):
             t = T0 + timedelta(minutes=(b - 1) * (n_layers + 5) + k)
             r = [idx, 1, "EQA", "M1", t, "R7", b, k, "true" if k % 2 else "false", n_layers, 0, 0, "A"]
             for _i in range(4):
-                r += [float(RNG.normal(0, 3)), float(RNG.normal(0, 3)), 1]
+                r += [round(float(rng.normal(0, 3)), 3), round(float(rng.normal(0, 3)), 3), 1]
             out.append(r)
             idx += 1
     return pd.DataFrame(out, columns=COLS)
