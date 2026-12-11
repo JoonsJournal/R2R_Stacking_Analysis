@@ -1,3 +1,27 @@
+**12/11 09:20 — 게이트 shots1211b 초록 → rc7 = `d51f6c39` · S7-172a · S7-173 받음 · 카메라 자리 훑기 · M1 화면 ⑦ → 게이트 m1ui1211(혼자)**
+- shots1211b 줄(로그 그대로): `1279 passed, 9 skipped, 2 xfailed, 2 warnings in 951.60s (0:15:51)` · `8 skipped` · `884 passed (33.8m)` — flaky 0 · rollchain:74 다시 안 짐 · 앞당기기 앞 검토 다시 봄(172a · 173 — 막는 것 없음) → `feat/v0.7-rc7` b3082ff6 → **d51f6c39**(사진이 찾은 셋 · 진행 줄 · 카드 말 · 3D 알림 하나).
+- **S7-172a**: 마감은 **12/13(일) 18:00** · 12/13(일) 12:00 마지막 잼 · 20:00 쯤 사용자가 다시 켬 → 22:00 rc7 커밋 → 밤.
+- **S7-173 §1 카메라 자리 — 훑기**(앱 전체 · `FP${c + 1}` · `f"FP{i + 1}"` · `points[i]` · `channels[i]` · `cams[c]`):
+
+| 자리 | 무엇의 차례 | 판정 |
+|---|---|---|
+| `assume/transforms.py` apply(M1 · M2) · `scenario.eq_sigma` · `curve` | bar 의 카메라(모서리 차례 FP1 · FP3 · FP4 · FP2) | **고침** `537bb8df`(이름으로 `col`) |
+| `assume/shape.py:77` · `transforms.py:47` | 화면의 번호 → 이름 | 맞음(고침의 몫) |
+| `whatifBody.tsx` 30 · 119 · 120 · 186(말 'FP{c+1}') · `optCarry.m1Carry`(FPn − 1) | 화면의 번호 | 맞음 — 서버가 이름으로 받음 |
+| `rolltrend/modes.py:76` corners | `heavy.make` 의 TL · BL · TR · BR = FP1 · FP2 · FP3 · FP4 | 맞음 |
+| `CauseView.tsx:325` | 화살표의 이름(a.camera) · 없을 때만 c + 1 | 맞음(뒤 길 · 이름이 늘 옴) |
+| `cause/place.ts:9` | `d.camera.channels[j]`(이름) · 없을 때만 j + 1 | 맞음 |
+| `barshape/dbcheck.py:422` | DB 진단 글의 enable 칸(fp_columns 차례 = FP1 ~) | 맞음(글만) |
+| `camCards.tsx:188` · `camTurn.tsx:42` · `AnimWindow` · `animDraw` | 이름 · 서버의 배열 그대로 | 맞음 |
+
+  - 시험 `c82c7dca`: 현장에서 **FP2 · FP3 · FP4 하나만 90° 돌아간 bar** → M1(그 카메라 · 90°)이 참값 · 참 마진(1e-6) — 옛 자리 규칙이면 셋 모두 짐(되돌려 봄 3 failed).
+  - **CHECK_rc7 '알고 있는 것'**: 'rc6 의 만약 보기에서 카메라 하나(FP2 · FP3 · FP4)를 고른 결과는 다른 카메라를 셈한 것 — 이 판에서 다시 셈됨(옛 결과는 저절로 버림).'
+  - 상태 줄 '계산 0개'(S7-173 작은 것): 상태 줄은 /q/jobs(그 일 포함)를 셈 — 오늘 아침 첫 사진은 '계산 1개' · 다시 찍은 것은 상태 줄이 다음에 묻기 앞에 찍힘. 셈은 맞음.
+- **M1 화면 걸음 2**(`wip/rc7-m1ui2` · core 0 · barshape 0): ⑦ 형상 앞 / 뒤 `1e760794` + 색 고침 `28c344d9` — bar 하나(구간 첫 롤의 가운데 · [bar 고르기]) · 지금 / 바로잡은 뒤의 형상 지수(바뀐 것 굵게) · 자람 모드 여덟 · 등급 · 마진 · 첫 떨어짐 · 결정 카메라. **whatif_m1_check 6 / 6**(큰 사본): ① FP4 90° ▲ 2 ▼ 2 ② 180° 바뀐 bar 0 ⑦ 180° '등급 · 마진 그대로 — 형상 지수 7 개가 바뀜' ③ 애니메이션 · ④ FP 연속 차트의 돌려 보기 머리 → M1 넘어옴 · 카메라 둘 → 꺼짐 + 까닭. 사진 `M1_whatif_90` · `M1_whatif_180`.
+  - 카메라 이름 고침 뒤 **FP3 90° 는 이 모델에서 등급을 안 바꿈** — bar 하나를 `/assume/bar-m1` 로: FP1 · FP2 · FP3 90° 마진 90.55 그대로 · FP4 90° 90.55 → 91.21(이 모델은 FP4 가 마진을 정함). 12/10 의 '▲ 2 ▼ 2' 는 FP4 를 셈한 수.
+- 새 낱말(한국어만): `baro.wi.m1bar.*`(head · now · after · grade · modes · gradeMoved · gradeSame · left).
+- 다음: 게이트 m1ui1211 동안 회전 카드 '고치면' 줄 → 3D [지금 | 가정] → 요인 폭포 · 그 뒤 **8단계 DB 연결 창**.
+
 **12/11 08:43 — 결함(rc7 안 · 만약 보기 M1 · M2): 화면의 'FP3' 이 bar 의 셋째 자리(FP4)를 셈 → 이름으로 `537bb8df` · 만약 보기 걸음 2 시작 `wip/rc7-m1ui2`**
 - **찾은 것**: ⑦ 의 시험을 짜다가 — bar 의 카메라는 모서리 차례(TL · TR · BR · BL = **FP1 · FP3 · FP4 · FP2**)로 서는데 화면(카메라 고름 'FP{c+1}') · 넘김(`m1Carry`)은 FP 번호 − 1 을 보냄 → **M1 · M2 가 FP3 대신 FP4, FP2 대신 FP3 을 셈**(rc7 M1 걸음 1 `cde24de5` · M2 부터). 180° 는 등급이 안 바뀌어 드러나지 않았고, 12/10 의 whatif_m1_check '90° ▲ 2 ▼ 2' 는 FP4 를 돌린 수.
 - **고침** `537bb8df`: `transforms.col(x, cam)` — 'FP{cam+1}' 의 자리를 이름으로(이름 없는 입력 = 자리 그대로 · 없는 카메라 = 빠짐 cam_off) · apply 의 M1 · M2 · `scenario.eq_sigma` · `curve` · **ASSUME_V 2 → 3**(옛 결과 파일은 열쇠가 달라 다시 셈). 시험 '이름으로 찾음'(FP3 만 움직임) · assume · whatif **37 passed**.
