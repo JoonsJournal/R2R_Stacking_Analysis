@@ -124,3 +124,8 @@
 .baro-concl-body.baro-old .concl-frag, .baro-concl-body.baro-old .small, .baro-concl-body.baro-old li { font-size: 14px; }
 /* 검토 S7-58 §2-2: 형상 지수의 카드가 창 너비를 씀(카드 240 ~ 360 px) */
 .baro-index-cards .side-cards .cards-2 { grid-template-columns: repeat(auto-fill, minmax(240px, 360px)); }
+
+/* 8단계 모달(검토 S7-177 §3 — 글자가 시안보다 작음): rc8's parts in the step-8 modals read the theme's colours as above (no white
+   ground in the dark theme — the drop area · rc8's buttons) and their small words at the 시안's label size, 13 px. */
+.baro-old.baro-modal .small, .baro-old.baro-modal .muted, .baro-old.baro-modal .btn.sm, .baro-old.baro-modal .chip { font-size: 13px; }
+.baro-old.baro-modal .btn { background: var(--surface-2); color: var(--text-1); border: 1px solid var(--stroke-2); border-radius: 4px; }

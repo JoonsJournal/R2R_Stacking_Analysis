@@ -3,7 +3,7 @@
 // the data's: the data set's country · site · time zone (a file data set or an older one: '—'). ISO two letters in a frame (no flags).
 // A chip pressed: the panel (내 위치 · 지금 연 자료 · [다른 사이트에 연결…] [언어와 지역…]). A data set of another country opened
 // for the first time: said once (with the hours between) — `anda.baro.where.told.<country>`.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type DatasetInfo } from '../api';
 import { t } from '../core/terms';
 import { openPanel } from './ribbon';
@@ -38,11 +38,18 @@ export function WhereChips({ root }: { root: string | null }) {
     window.addEventListener(WHERE_EVENT, now);
     return () => { window.clearInterval(h); window.removeEventListener(WHERE_EVENT, now); };
   }, []);
+  const box0 = useRef<HTMLSpanElement>(null);
+  useEffect(() => { // (S7-177 §3-5: the panel goes with a click outside — and, on the chips themselves, Esc or any other key ('?' among them: the frame's one key map still gets it))
+    if (!open) return;
+    const out = (e: PointerEvent) => { if (!box0.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', out, true);
+    return () => { document.removeEventListener('pointerdown', out, true); };
+  }, [open]);
   const me = myCountry(), there = ds?.country ?? null, tz = ds?.tz ?? null;
   const d = tz ? offsetH(tz) - offsetH(myTz()) : 0;
   const notice = !!there && there !== me && !told(there);
   return (
-    <span className="row t-label" data-testid="where" data-me={me} data-there={there ?? ''} style={{ gap: 8, alignItems: 'center', marginRight: 12, position: 'relative', flexWrap: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
+    <span ref={box0} onKeyDown={(e) => { if (open && !['Tab', 'Shift', 'Enter', ' '].includes(e.key)) setOpen(false); }} onBlur={(e) => { if (!box0.current?.contains(e.relatedTarget as Node | null)) setOpen(false); }} className="row t-label" data-testid="where" data-me={me} data-there={there ?? ''} style={{ gap: 8, alignItems: 'center', marginRight: 12, position: 'relative', flexWrap: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
       <button type="button" style={box} data-testid="where-me-chip" title={`${t('baro.where.me')} ${countryName(me)} · ${t('baro.where.meTip', { tz: myTz() })}`} onClick={() => setOpen((x) => !x)}>
         <span data-testid="where-me">{me}</span> · {clock(myTz())}</button>
       <button type="button" style={{ ...box, borderColor: there ? 'var(--accent, #22d3ee)' : undefined }} data-testid="where-there-chip" title={tz ? `${countryName(there)}${ds?.site ? ` · ${ds.site}` : ''} · ${t('baro.where.local')} ${clock(tz)} — ${t('baro.where.thereTip', { tz })}` : t('baro.where.none')} onClick={() => setOpen((x) => !x)}>

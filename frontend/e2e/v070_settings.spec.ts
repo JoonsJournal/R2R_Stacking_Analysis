@@ -12,6 +12,9 @@ test('내 위치 · the criteria read only · the shared panels · this PC', asy
   await page.locator('.core-ribbon [data-cmd="baro.tool.settings"]').first().click();
   const m = page.getByTestId('setp');
   await expect(m).toBeVisible();
+  await expect(m.getByRole('group', { name: '언어' }).getByRole('button')).toHaveCount(3);
+  await expect(m.getByTestId('setp-lang-ko')).toHaveAttribute('aria-pressed', 'true');
+  await expect(m.getByTestId('setp-foot')).toContainText('이 PC');
   await m.getByTestId('setp-where').selectOption('PH');
   await expect(page.getByTestId('where-me')).toHaveText('PH');
   await m.getByTestId('setp-defaults').click();
@@ -20,6 +23,7 @@ test('내 위치 · the criteria read only · the shared panels · this PC', asy
   await expect(m.getByTestId('setp-criteria-body').locator('tr').first()).toBeVisible();
   await expect(m.getByTestId('setp-criteria-body').locator('input, select, textarea')).toHaveCount(0);
   await m.getByTestId('setp-shared').click();
+  await expect(m.getByTestId('setp-foot')).toContainText('모두에게');
   await expect(m.getByTestId('display-panel')).toBeVisible();
   await expect(m.getByTestId('sizes-panel')).toBeVisible();
   await m.getByTestId('setp-pc').click();

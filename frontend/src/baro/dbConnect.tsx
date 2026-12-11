@@ -10,6 +10,9 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { useUI } from '../store';
 import { t } from '../core/terms';
+import './oldParts.css';
+import { Icon } from '../core/frame';
+import { openPanel } from './ribbon';
 
 const KEEP = 'anda.baro.db.site'; // ('다음에도 이 사이트로' — this browser's)
 const kept = (): string | null => { try { return localStorage.getItem(KEEP); } catch { return null; } };
@@ -73,7 +76,7 @@ export function DbConnect({ root }: { root: string | null }) {
         {steps && <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.dbc.step.server')} ✓ · <b style={{ color: step === 'range' ? 'var(--accent)' : undefined }}>{t('baro.dbc.step.range')}</b> · <b style={{ color: step === 'load' ? 'var(--accent)' : undefined }}>{t('baro.dbc.step.load')}</b></span>}
       </div>);
     return (
-      <div data-testid="dbc" data-site={site}>
+      <div className="baro-old baro-modal" data-testid="dbc" data-site={site}>
         {settings.k !== 'ready' ? <SettingsSay st={settings} retry={() => askSettings()} />
           : step === 'range' ? <DbRange site={site} back={() => setStep('server')} close={closeDialog} head={top(t('baro.dbs.rangeTitle'), '')} />
           : <DbProgress close={closeDialog} again={() => setStep('range')} head={(title, sub) => top(title, sub || `${cur.name}`, false)} />}
@@ -81,9 +84,13 @@ export function DbConnect({ root }: { root: string | null }) {
   }
   const d = cur ? ahead(cur.tz) : 0;
   return (
-    <div data-testid="dbc" data-site={site ?? ''} style={{ minWidth: 560, maxWidth: 720 }}>
-      {head}
-      <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: '8px 12px', alignItems: 'center' }}>
+    <div className="baro-old baro-modal" data-testid="dbc" data-site={site ?? ''} style={{ minWidth: 560, maxWidth: 720 }}>
+      <div className="row" data-testid="dbc-title" style={{ gap: 14, alignItems: 'center', paddingBottom: 12, marginBottom: 12, borderBottom: '1px solid var(--stroke-1)' }}>
+        <span style={{ color: 'var(--accent)' }}><Icon name="a-dbin" size={32} /></span>
+        <span><span className="small" style={{ color: 'var(--text-2)', display: 'block' }}>{t('baro.app')}</span><b style={{ fontSize: 20 }}>{t('baro.dbc.title')}</b></span>
+        <span style={{ flex: 1 }} />{head}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: '10px 12px', alignItems: 'center' }}>
         <span className="t-label">{t('baro.dbc.kind')}</span><span data-testid="dbc-kind">{t('baro.dbc.kindRead')}</span>
         {countries.length > 1 && <><span className="t-label">{t('baro.dbc.country')}</span>
           <span className="row" style={{ gap: 6 }}>{countries.map((c) => <button key={c} type="button" className={`core-btn t-body${c === country ? ' on' : ''}`} aria-pressed={c === country} data-testid={`dbc-country-${c}`}
@@ -92,6 +99,7 @@ export function DbConnect({ root }: { root: string | null }) {
         <span className="row" style={{ gap: 6, flexWrap: 'wrap' }} role="radiogroup">{shown.map((s) => <button key={s.id} type="button" role="radio" aria-checked={s.id === site}
           className={`core-btn t-body${s.id === site ? ' on' : ''}`} data-testid={`dbc-site-${s.id}`} onClick={() => setSite(s.id)}>{s.name}</button>)}</span>
         <span className="t-label">{t('baro.dbc.auth')}</span><input className="core-input t-body" data-testid="dbc-auth" disabled value={t('baro.dbc.authRead')} readOnly />
+        <span /><span className="small" data-testid="dbc-hidden" style={{ color: 'var(--text-2)' }}>{t('baro.dbc.hidden')}</span>
         <span />
         <label className="row small" style={{ gap: 6 }}><input type="checkbox" data-testid="dbc-again" checked={again} onChange={(e) => setAgain(e.target.checked)} />{t('baro.dbc.again')}</label>
       </div>
@@ -101,13 +109,16 @@ export function DbConnect({ root }: { root: string | null }) {
           : <span data-testid="dbc-fail">{'● '}{t('baro.dbc.fail', { why: st.error_info?.category ?? st.error ?? '—' })}</span>}
         {cur && <div data-testid="dbc-clock" style={{ color: 'var(--text-2)' }}>{t('baro.dbc.clock', { site: clock(cur.tz), tz: cur.tz, mine: clock(myTz()), d: d === 0 ? t('baro.dbc.same') : `${d > 0 ? '+' : ''}${d} h` })}</div>}
       </div>
-      <div className="row" style={{ gap: 8, marginTop: 12, justifyContent: 'flex-end', alignItems: 'center' }}>
-        <button type="button" className="core-btn t-body" data-testid="dbc-more" aria-expanded={more} onClick={() => setMore((x) => !x)} style={{ marginRight: 'auto' }}>{t('baro.dbc.more')} {more ? '≪' : '≫'}</button>
-        <button type="button" className="core-btn t-body" data-testid="dbc-recheck" disabled={busy || !site} onClick={() => site && void ask(site, true)}>{t('baro.dbc.recheck')}</button>
-        <button type="button" className="core-btn t-body on" data-testid="dbc-go" disabled={!st?.ok || busy || !cur?.usable}
+      <div className="row" style={{ gap: 8, marginTop: 12, alignItems: 'center' }}>
+        <button type="button" className="core-btn t-body on" data-testid="dbc-go" disabled={!st?.ok || busy || !cur?.usable} style={{ height: 40, padding: '0 28px' }}
           onClick={() => { keep(again ? site : null); setStep('range'); }}>{t('baro.dbc.go')}</button>
-        <button type="button" className="core-btn t-body" data-testid="dbc-cancel" onClick={closeDialog}>{t('baro.dbc.cancel')}</button>
+        <button type="button" className="core-btn t-body" data-testid="dbc-cancel" style={{ height: 40, padding: '0 20px' }} onClick={closeDialog}>{t('baro.dbc.cancel')}</button>
+        <button type="button" className="core-btn t-body" data-testid="dbc-help" style={{ height: 40, padding: '0 20px' }} onClick={() => openPanel('keys')}>{t('baro.dbc.help')}</button>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="core-btn t-body" data-testid="dbc-more" aria-expanded={more} style={{ height: 40 }} onClick={() => setMore((x) => !x)}>{t('baro.dbc.more')} {more ? '≪' : '≫'}</button>
       </div>
-      {more && <div className="small" data-testid="dbc-options" style={{ marginTop: 8, color: 'var(--text-2)' }}>{t('baro.dbc.optionsNote')}</div>}
+      {more && <div className="row small" data-testid="dbc-options" style={{ marginTop: 8, gap: 10, alignItems: 'center', color: 'var(--text-2)' }}>
+        <button type="button" className="core-btn t-body" data-testid="dbc-recheck" disabled={busy || !site} onClick={() => site && void ask(site, true)}>{t('baro.dbc.recheck')}</button>
+        <span>{t('baro.dbc.optionsNote')}</span></div>}
     </div>);
 }

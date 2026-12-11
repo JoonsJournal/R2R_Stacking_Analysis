@@ -258,9 +258,9 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-search-hint { padding: 6px 12px 2px; border-top: 1px solid var(--stroke-1); }
 /* what covers the board: the start panel · a dialog (UI_08 4장 · R-17 · R-27) */
 .core-cover { position: absolute; inset: 0; z-index: 40; container-type: inline-size; display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh; background: rgb(0 0 0 / .15); }
-.core-dialog { width: fit-content; min-width: min(760px, 92cqw); max-width: 92cqw; /* (the body sets its own width — cqw: the board's, not the window's) */ max-height: 80%; overflow: auto; background: var(--surface-1); border: 1px solid var(--stroke-2); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
-.core-dialog-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--stroke-1); }
-.core-dialog-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.core-dialog { width: fit-content; min-width: min(760px, 92cqw); max-width: 92cqw; /* (the body sets its own width — cqw: the board's, not the window's) */ max-height: 80%; overflow: hidden; display: flex; flex-direction: column; /* (the head stays — the body scrolls) */ background: var(--surface-1); border: 1px solid var(--stroke-2); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+.core-dialog-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--stroke-1); }
+.core-dialog-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; }
 .core-start-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .core-start-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; text-align: left; cursor: pointer;
   background: var(--surface-2); border: 1px solid var(--stroke-1); border-radius: 6px; color: var(--text-1); }

@@ -9,6 +9,7 @@ import { openPanel } from './ribbon';
 import { myTz } from './whereChips';
 import { DiagButton } from '../views/DatasetOps';
 import { confirmShared } from '../lib/sharedSettings';
+import './oldParts.css';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
@@ -46,8 +47,8 @@ export function DatasetsPanel({ root }: { root: string | null }) {
   const td = { padding: '10px 10px', borderBottom: `1px solid ${C.line}` } as const;
   const diff = d?.tz ? offH(d.tz) - offH(myTz()) : 0;
   return (
-    <div data-testid="dsp" style={{ width: 'min(1200px, 88cqw)', color: 'var(--text-1)' }}>
-      <div className="row" style={{ padding: '4px 0 12px', gap: 10, alignItems: 'center', borderBottom: `1px solid ${C.line}` }}>
+    <div className="baro-old baro-modal" data-testid="dsp" style={{ width: 'min(1200px, 88cqw)', color: 'var(--text-1)' }}>
+      <div className="row" style={{ padding: '4px 0 12px', gap: 10, alignItems: 'center', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 2, background: 'var(--surface-1)' }}> {/* (the head and its buttons stay when [옵션 ≫] grows the body — S7-177 §3-3) */}
         <span className="small" style={{ color: C.sub }} data-testid="dsp-count">{t('baro.dsp.count', { n: list.length, size: mb(total) })}</span>
         <span style={{ flex: 1 }} />
         <button type="button" className="core-btn t-body on" data-testid="dsp-db" onClick={() => openPanel('db')}>{t('baro.c.data.db')}…</button>
@@ -83,9 +84,9 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             : <div className="row" style={{ gap: 6 }}><input className="core-input t-body" data-testid="dsp-rename-input" value={rename} onChange={(e) => setRename(e.target.value)} style={{ flex: 1 }} />
               <button type="button" className="core-btn t-body" data-testid="dsp-rename-ok" disabled={!rename.trim() || busy} onClick={() => { const v = rename.trim(); setRename(null); void run(() => api.renameDataset(d.id, v), t('baro.dsp.renamed', { name: v })); }}>{t('baro.dsp.ok')}</button></div>}
           {([['site', d.source === 'db' ? `${d.country ?? '—'} · ${d.site ?? '—'}` : t('baro.dsp.file')], ['tz', d.tz ? `${d.tz}${diff ? t('baro.dsp.diff', { h: `${diff > 0 ? '+' : ''}${diff}` }) : ''}` : '—'],
-            ['came', `${d.source === 'db' ? 'DB' : t('baro.dsp.file')}${d.uploads.length ? ` · ${d.uploads[d.uploads.length - 1].at.replace('T', ' ').slice(5, 16)}` : ''}`], ['bars', d.n_bars.toLocaleString()], ['size', mb(d.size_bytes)], ['time', d.period ? `${d.period[0]} ~ ${d.period[1]}` : '—'],
+            ['came', `${d.source === 'db' ? 'DB' : t('baro.dsp.file')}${d.uploads.length ? ` · ${d.uploads[d.uploads.length - 1].at.replace('T', ' ').slice(5, 16)}` : ''}`], ['bars', d.n_bars.toLocaleString()], ['size', mb(d.size_bytes)], ['time', d.period ? `${d.period[0].replace('T', ' ').slice(5, 16)} ~ ${d.period[1].replace('T', ' ').slice(5, 16)}` : '—'], // (as the list — site-local 'MM-DD HH:mm' · the whole in the tip)
             ['format', d.format || '—'], ['files', d.n_files.toLocaleString()], ['rows', d.n_rows != null ? d.n_rows.toLocaleString() : '—']] as const).map(([k, v]) => (
-            <div key={k} className="row small" style={{ justifyContent: 'space-between', gap: 12 }}><span style={{ color: C.sub }}>{t(`baro.dsp.side.${k}`)}</span><span style={{ textAlign: 'right' }}>{v}</span></div>))}
+            <div key={k} className="row small" style={{ justifyContent: 'space-between', gap: 12 }}><span style={{ color: C.sub }}>{t(`baro.dsp.side.${k}`)}</span><span style={{ textAlign: 'right' }} title={k === 'time' && d.period ? `${d.period[0].replace('T', ' ')} ~ ${d.period[1].replace('T', ' ')} (${d.tz ? `${t('baro.where.local')} ${d.tz}` : t('baro.dsp.file')})` : undefined}>{v}</span></div>))}
           <button type="button" className="core-btn t-body on" data-testid="dsp-open" style={{ height: 40, marginTop: 8 }} disabled={d.id === root || !go} title={d.id === root ? t('baro.dsp.st.open') : undefined} onClick={() => { go?.(d.id); closeDialog(); }}>{t('baro.dsp.open')}</button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <button type="button" className="core-btn t-body" data-testid="dsp-more" onClick={() => openPanel(d.source === 'db' ? 'db' : 'file', d.id)}>{t('baro.dsp.more')}…</button>
@@ -99,7 +100,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             {t('baro.dsp.askDelete', { name: d.name })}{' '}
             <button type="button" className="core-btn t-body" data-testid="dsp-delete-yes" onClick={() => { setAsk(false); void run(() => api.deleteDataset(d.id), t('baro.dsp.deleted', { name: d.name })); }}>{t('baro.dsp.deleteYes')}</button>{' '}
             <button type="button" className="core-btn t-body" data-testid="dsp-delete-no" onClick={() => setAsk(false)}>{t('baro.dbc.cancel')}</button></div>
-            : <button type="button" className="core-btn t-body" data-testid="dsp-delete" style={{ height: 40, color: 'var(--status-warn)', borderColor: 'var(--status-warn)' }} disabled={d.id === root || busy}
+            : <button type="button" className="core-btn t-body" data-testid="dsp-delete" style={{ height: 40, color: 'var(--status-crit)', borderColor: 'var(--status-crit)' }} disabled={d.id === root || busy}
               title={d.id === root ? t('baro.dsp.notOpen') : undefined} onClick={() => setAsk(true)}>{t('baro.dsp.delete')}</button>}
         </div>}
       </div>

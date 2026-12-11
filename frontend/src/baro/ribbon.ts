@@ -113,7 +113,7 @@ const PASS_AT = ['empty', 'cell', 'row', 'col', 'region', 'band', 'point', 'span
 // (8단계 S8_5: a modal opens another — [DB 연결…] · [파일 불러오기…] · [조정 요약] from the data set window — through the show the
 //  ribbon was given last, with the data set shown then)
 let lastShow: { show?: (title: string, body: ReturnType<typeof createElement>) => void; root: string | null; keys?: () => KeyRow[] } = { root: null };
-const PANEL_TERM: Record<string, string> = { keys: 'baro.c.help.keys', db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
+const PANEL_TERM: Record<string, string> = { keys: 'baro.keys.title', db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
 const PANEL_CMD: Record<string, string> = { keys: 'baro.help.keys', db: 'baro.data.db', file: 'baro.data.file', datasets: 'baro.go.data', tune: 'baro.tool.tune', settings: 'baro.tool.settings' };
 function showPanel(panel: string, term: string, at?: string | null) {
   const { show } = lastShow, root = at === undefined ? lastShow.root : at;
@@ -139,7 +139,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
       run: (cx) => { const u = qualityReportUrl(cx.root, cx.members, cx.fence); if (!u) { cx.say?.(t('baro.report.outside')); return; }
         void runXlsx(u, 'quality_report.xlsx', (s) => cx.say?.(s)).catch((e) => cx.say?.(String(e instanceof Error ? e.message : e))); },
     } : 'panel' in x ? {
-      run: (cx) => { lastShow = { show: cx.show, root: cx.root ?? null, keys: cx.keys }; showPanel(x.panel, x.term); },
+      run: (cx) => { lastShow = { show: cx.show, root: cx.root ?? null, keys: cx.keys }; showPanel(x.panel, PANEL_TERM[x.panel] ?? x.term); },
     } : {
       badge: 'baro.badge.old',
       // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)

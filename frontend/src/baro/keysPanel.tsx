@@ -4,20 +4,25 @@
 import { useState } from 'react';
 import { t } from '../core/terms';
 import { CHART_KEYS } from '../lib/chartKeys';
+import './oldParts.css';
+import { keyLabel } from '../core/commands/registry';
 
+// (S7-177 §3-7: the keys as the frame's own words write them — arrows · Esc — not the browser's names)
+const SHOWN: [RegExp, string][] = [[/ArrowLeft/g, '←'], [/ArrowRight/g, '→'], [/ArrowUp/g, '↑'], [/ArrowDown/g, '↓'], [/Escape/g, 'Esc'], [/\bMeta\b/g, 'Cmd'], [/\bControl\b/g, 'Ctrl']];
+export const shownKey = (k: string) => SHOWN.reduce((a, [re, w]) => a.replace(re, w), keyLabel(k));
 export type KeyRow = { id: string; term: string; key: string; scope: string };
 const GROUPS = ['app', 'window', 'chart'] as const;
 
 export function KeysPanel({ keys }: { keys: KeyRow[] }) {
   const [q, setQ] = useState('');
   const rows: Record<(typeof GROUPS)[number], { k: string; w: string; id: string }[]> = {
-    app: keys.filter((x) => x.scope !== 'window').map((x) => ({ k: x.key, w: t(x.term), id: x.id })),
-    window: keys.filter((x) => x.scope === 'window').map((x) => ({ k: x.key, w: t(x.term), id: x.id })),
+    app: keys.filter((x) => x.scope !== 'window').map((x) => ({ k: shownKey(x.key), w: t(x.term), id: x.id })),
+    window: keys.filter((x) => x.scope === 'window').map((x) => ({ k: shownKey(x.key), w: t(x.term), id: x.id })),
     chart: CHART_KEYS.map((x) => ({ k: x.keys.replace('zoom', t('baro.keys.zoomKey')), w: t(x.term), id: x.term })),
   };
   const hit = (r: { k: string; w: string }) => !q || `${r.k} ${r.w}`.toLowerCase().includes(q.toLowerCase());
   return (
-    <div data-testid="keys" style={{ width: 'min(760px, 88cqw)', color: 'var(--text-1)' }}>
+    <div className="baro-old baro-modal" data-testid="keys" style={{ width: 'min(760px, 88cqw)', color: 'var(--text-1)' }}>
       <input className="core-input t-body" data-testid="keys-find" placeholder={t('baro.keys.find')} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginBottom: 10 }} autoFocus />
       {GROUPS.map((g) => { const rs = rows[g].filter(hit); return rs.length ? (
         <section key={g} data-testid={`keys-${g}`} style={{ marginBottom: 12 }}>
