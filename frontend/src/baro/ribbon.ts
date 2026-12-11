@@ -7,6 +7,7 @@ import { DbConnect } from './dbConnect';
 import { DatasetsPanel } from './datasetsPanel';
 import { FileModal } from './fileModal';
 import { TunePanel } from './tunePanel';
+import { SettingsPanel } from './settingsPanel';
 import type { Command } from '../core/commands';
 import { pickedLevel } from './pickedLevel';
 import { sameRef } from '../core/targets/types';
@@ -24,7 +25,7 @@ type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
   // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
   // (차례 8 걸음 1: `win` — a window with that handler takes the line first; else the old frame's)
-  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' | 'db' | 'datasets' | 'file' | 'tune' }
+  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' | 'db' | 'datasets' | 'file' | 'tune' | 'settings' }
     // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
     | { go: 'bars' | 'roll' | 'cause' | 'eq'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
@@ -84,6 +85,7 @@ export const ROWS: Row[] = [
   { id: 'cause.copy', term: 'baro.c.cause.copy', one: 'baro.c1.cause.copy', icon: 'copy', places: [c('baro.g.report', false)], old: 'cause', level: { of: 'cause' }, win: 'cause.copy' }, // (차례 8 걸음 1: a 원인 분석 window with its report takes it — else the old frame's as before)
   // 도구 · 보기 · 도움말
   { id: 'tool.tune', term: 'baro.c.tool.tune', one: 'baro.c1.tool.tune', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'tune' }, // (8단계 §2-5: the 2판 modal)
+  { id: 'tool.settings', term: 'baro.c.tool.settings', one: 'baro.c1.tool.settings', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'settings' }, // (8단계 §2-4)
   { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
   { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], later: 'baro.off.u46' },
   { id: 'help.keys', term: 'baro.c.help.keys', one: 'baro.c1.help.keys', icon: 'kbd', places: [hp('baro.g.help')], later: 'baro.off.u46' },
@@ -121,7 +123,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
       run: (cx) => { const u = qualityReportUrl(cx.root, cx.members, cx.fence); if (!u) { cx.say?.(t('baro.report.outside')); return; }
         void runXlsx(u, 'quality_report.xlsx', (s) => cx.say?.(s)).catch((e) => cx.say?.(String(e instanceof Error ? e.message : e))); },
     } : 'panel' in x ? {
-      run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : x.panel === 'db' ? createElement(DbConnect, { root: cx.root ?? null }) : x.panel === 'datasets' ? createElement(DatasetsPanel, { root: cx.root ?? null }) : x.panel === 'file' ? createElement(FileModal, { root: cx.root ?? null }) : x.panel === 'tune' ? createElement(TunePanel, { root: cx.root ?? null }) : createElement(About, { root: cx.root ?? null })),
+      run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : x.panel === 'db' ? createElement(DbConnect, { root: cx.root ?? null }) : x.panel === 'datasets' ? createElement(DatasetsPanel, { root: cx.root ?? null }) : x.panel === 'file' ? createElement(FileModal, { root: cx.root ?? null }) : x.panel === 'tune' ? createElement(TunePanel, { root: cx.root ?? null }) : x.panel === 'settings' ? createElement(SettingsPanel, { root: cx.root ?? null }) : createElement(About, { root: cx.root ?? null })),
     } : {
       badge: 'baro.badge.old',
       // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)
