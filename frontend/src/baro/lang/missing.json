@@ -8,6 +8,7 @@
 "baro.al.guess",
 "baro.al.left",
 "baro.al.leftAll",
+"baro.al.noMem",
 "baro.al.noRoom",
 "baro.al.passed",
 "baro.al.planSub",
