@@ -50,7 +50,7 @@ DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase")
 # every save as the derived ones are (the engine's save replaced the folder and they were lost — since 0.6). A file the app writes
 # into a data set's folder is on one of these lists (test_user_files_kept reads the code).
 USER_FILES = ("cause_cases.json", "equip_records.json", "roll_history.json", "view_settings.json")
-REMADE = ("cause_ledger.json", "engine_refused.json", "bar_summary.parquet", "roll_summary.parquet", "equip_summary.parquet", "summary.json")  # (made again from the data — may go with a save; the summary tables: the load's 화면 준비)
+REMADE = ("cause_ledger.json", "engine_refused.json", "bar_summary.parquet", "roll_summary.parquet", "equip_summary.parquet", "summary.json", "health.json")  # (made again from the data — may go with a save; the summary tables: the load's 화면 준비)
 
 
 REFUSED = "engine_refused.json"

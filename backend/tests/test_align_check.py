@@ -1,0 +1,53 @@
+"""U-204 (걸음 0-b §9-2): the check of one data set — read only · the kinds of duplicates counted by the loads' own rule · what to do
+· kept in health.json and not read again while the rows · rule · key are the same."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta
+
+import pandas as pd
+
+from app import align
+from barshape import dataset
+
+from test_dbrows_repeated import again, rows  # (the same made rows as the rule's own tests)
+
+
+def _set(tmp_path, df: pd.DataFrame | None):
+    from app import store as S
+    S.save_keeping(dataset.empty("t", "stacker_fpvalue_v1", ds_id="abc"), tmp_path)
+    p = tmp_path / "abc"
+    if df is not None:
+        df.to_parquet(p / "db_rows.parquet", index=False)
+    return p
+
+
+def test_the_kinds_are_counted_and_rebuild_is_chosen(tmp_path):
+    clean = rows()
+    b = again(clean, clean["bar_no"] == 2); b.loc[b["index"] >= 100_000, ["equip_id", "grade"]] = [9, "C"]
+    p = _set(tmp_path, b)
+    before = sorted(x.name for x in p.iterdir())
+    h = align.check(p, key="k")
+    assert h["dup"]["dup_b"] == 60 and h["dup"]["dup_a"] == 0 and h["rows_kept"] and h["todo"] == "rebuild" and "dup" in h["why"]
+    assert sorted(x.name for x in p.iterdir()) == sorted([*before, "health.json"])  # (read only — the health file the one written)
+
+
+def test_kept_until_the_rows_change(tmp_path, monkeypatch):
+    p = _set(tmp_path, rows())
+    h1 = align.check(p, key="k")
+    assert h1["todo"] in ("none", "recompute") and h1["dup"]["dup_a"] == 0
+    calls = []
+    monkeypatch.setattr(align, "duplicates", lambda *a, **k: calls.append(1) or h1["dup"])
+    align.check(p, key="k")
+    assert not calls  # (the same stamp — not read again)
+    again(rows(), rows()["bar_no"] == 1).to_parquet(p / "db_rows.parquet", index=False)
+    align.check(p, key="k")
+    assert calls  # (the rows file changed)
+
+
+def test_no_rows_kept_cannot_rebuild(tmp_path):
+    p = _set(tmp_path, None)
+    d = json.loads((p / "dataset.json").read_text(encoding="utf-8")); d["needs_reload"] = True
+    (p / "dataset.json").write_text(json.dumps(d), encoding="utf-8")
+    h = align.check(p, key="k")
+    assert h["rows_kept"] is False and h["todo"] == "recompute" and "pre_rc5" in h["why"]
