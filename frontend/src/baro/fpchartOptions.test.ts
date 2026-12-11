@@ -32,7 +32,7 @@ describe('step 15 — what is not moved yet (ARCH_07 6.2 · C-18)', () => {
     expect(list).not.toContain(KINDS.get('fpchart')!.term);
     expect(list).not.toContain(KINDS.get('fprun')!.term);
     expect([KINDS.get('fpchart')!.done, KINDS.get('fpchart')!.toOld]).toEqual([true, undefined]);
-    expect(list.length).toBeGreaterThan(10); // (the ribbon's analyses that go to the old frame, too)
+    expect(list.length).toBeGreaterThan(5); // (the ribbon's analyses that go to the old frame, too — 8단계 took four off: DB 연결 · 파일 열기 · 데이터 세트 · 조정 요약)
   });
 });
 
