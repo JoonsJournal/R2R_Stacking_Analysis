@@ -1,6 +1,7 @@
 // ① 설비 규격 (PLAN I7): the optional design side per equipment (220 · 330 · 440 mm …) — pasted from a sheet or loaded
 // from a text / csv file, checked by the server (line numbers of the bad ones), then saved to the config folder
 // (config/equipment_sizes.yaml). Only display references depend on it (ppm · µrad next to µm); no value is invented.
+import { shared } from '../lib/sharedSettings';
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import { useAsync } from '../hooks';
@@ -13,7 +14,8 @@ export function SizesPanel() {
   const [text, setText] = useState<string | null>(null);
   const [check, setCheck] = useState<{ ok: boolean; lines: string[] } | null>(null);
   const t = text ?? cur?.text ?? '';
-  const run = (dry: boolean) => api.setEquipmentSizes(t, dry).then((r) => {
+  const run = (dry: boolean) => (dry ? shared.sizesCheck(t) : shared.sizes(t, cur ? `설비 ${Object.keys(cur.config.equipments ?? {}).length}개 · 규칙 ${(cur.config.rules ?? []).length}개` : '—', '붙여 넣은 표')).then((r) => {
+    if (!r) return; // ([그만둠])
     const n = Object.keys(r.config.equipments).length, m = r.config.rules.length;
     setCheck({ ok: true, lines: [`설비 ${n}개 · 규칙 ${m}개${dry ? ' — 확인만 (저장 안 함)' : ' — 저장함'}`] });
     if (!dry) { setText(null); setNonce((x) => x + 1); }

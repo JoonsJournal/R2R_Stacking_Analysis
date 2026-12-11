@@ -1,3 +1,4 @@
+import { SharedConfirmHost } from './lib/sharedSettings';
 import { MainLink } from './components/MainLink';
 import { ContextMenuHost } from './components/ContextMenu';
 import { type ReactNode, lazy, Suspense, useEffect, useRef } from 'react';
@@ -127,6 +128,7 @@ export default function App() {
         </Suspense>
       </DatasetGate>
       <LoadModal />
+      <SharedConfirmHost />
       </SettingsGate>
       <Toasts />
     </BrowserRouter>

@@ -74,11 +74,18 @@ test('I7 설비 규격: a bad line named with its number, a good text saved and 
   await expect(p.getByTestId('sizes-result')).toContainText('1줄');
   await expect(p.getByTestId('sizes-result')).toContainText('2줄');
   await p.getByTestId('sizes-text').fill('ZZ01\t330\nZZ9*\t220');
+  // (8단계 §3-3: a setting for everyone is asked first — [그만둠] writes nothing, [바꿈] writes)
   await p.getByTestId('sizes-save').click();
+  await expect(page.getByTestId('shared-confirm')).toContainText('이 서버를 쓰는 모두에게');
+  await page.getByTestId('shared-no').click();
+  await expect(p.locator('summary')).toContainText('설비 0개 · 규칙 0개');
+  await p.getByTestId('sizes-save').click();
+  await page.getByTestId('shared-yes').click();
   await expect(p.getByTestId('sizes-result')).toContainText('설비 1개 · 규칙 1개 — 저장함');
   await expect(p.locator('summary')).toContainText('설비 1개 · 규칙 1개');
   await p.getByTestId('sizes-text').fill('');  // leave the e2e server as it was (no sizes)
   await p.getByTestId('sizes-save').click();
+  await page.getByTestId('shared-yes').click();
   await expect(p.locator('summary')).toContainText('설비 0개 · 규칙 0개');
 });
 
@@ -89,12 +96,15 @@ test('O8 표시 한계: a weight saved, in the history, undone; the floors read-
   await expect(p.getByTestId('floors-tool').getByTestId('floor-row').first()).toBeVisible();
   await p.getByTestId('disp-w-B').fill('70');
   await p.getByTestId('disp-save').click();
+  await page.getByTestId('shared-yes').click();
   await expect(p.getByTestId('disp-history-row').first()).toContainText('quality_weights.B 75 → 70');
   await p.getByTestId('disp-lv-show_min_bars').fill('999');
   await p.getByTestId('disp-save').click();
+  await page.getByTestId('shared-yes').click();
   await expect(p.getByTestId('disp-error')).toContainText('표본 적음 기준 ≤ 판정 기준');
   await p.getByRole('button', { name: '고친 것 버리기' }).click();
   await p.getByTestId('disp-reset').click();  // leave the e2e server as it was
+  await page.getByTestId('shared-yes').click();
   await expect(p.locator('summary')).toContainText('화면에서 바꾼 값 없음');
 });
 
