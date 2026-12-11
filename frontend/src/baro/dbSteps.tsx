@@ -16,7 +16,7 @@ import { rootsChanged } from '../core/app/roots';
 import { waitText } from '../lib/waitText';
 import { LoadSay } from './LoadSay';
 
-const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', box: 'var(--surface-1)', accent: 'var(--accent, #22d3ee)' };
+export const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', box: 'var(--surface-1)', accent: 'var(--accent, #22d3ee)' };
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
 const dur = (s: number | null | undefined) => { if (s == null || !isFinite(s)) return '—'; const m = Math.floor(s / 60), r = Math.round(s % 60); return m ? (r ? t('baro.dbs.minSec', { m, s: r }) : t('baro.dbs.min', { m })) : t('baro.dbs.sec', { s: r }); };
 const hm = (iso: string | null | undefined) => (iso ? iso.replace('T', ' ').slice(5, 16) : '—');

@@ -64,6 +64,11 @@ export function DatasetsPanel({ root }: { root: string | null }) {
         <button type="button" className="core-btn t-body" data-testid="dsp-file" onClick={() => openPanel('file')}>{t('baro.dsp.fileOpen')}…</button>
         <button type="button" className="core-btn t-body" data-testid="dsp-recompute-all" disabled={busy} onClick={() => void run(() => api.recomputeAll(), t('baro.dsp.allStarted'))}>{t('baro.dsp.recomputeAll')}</button>
       </div>
+      {(() => { const need = list.filter((x) => !x.health || x.health.todo !== 'none' || !x.health.prepared); return need.length ? (  // (U-204 · §9-4 ①: never starts by itself)
+        <div className="row small" data-testid="dsp-align-band" style={{ gap: 10, alignItems: 'center', padding: '8px 12px', margin: '8px 0', border: '1px solid var(--accent)', borderRadius: 6 }}>
+          <span style={{ flex: 1 }}>{t('baro.al.band', { n: need.length })}</span>
+          <button type="button" className="core-btn t-body on" data-testid="dsp-align" onClick={() => openPanel('align')}>{t('baro.al.title')}…</button>
+        </div>) : null; })()}
       {disk && <div className="small" data-testid="dsp-disk" style={{ padding: '6px 0', color: disk.warn ? 'var(--status-warn)' : C.sub }} >{t('baro.dsp.disk', { free: mb(disk.free_bytes), total: mb(disk.total_bytes), pct: disk.total_bytes ? Math.round(disk.free_bytes / disk.total_bytes * 100) : 0, ds: mb(disk.datasets_bytes), cache: mb(disk.cache_bytes) })}{disk.warn ? ` — ${t('baro.dsp.diskWarn')}` : ''}{/* (S7-182 §2: the free space said once — the server sends numbers and a mark, the words are the screen's) */}</div>} {/* (its own line — with the warning it pushed the head's buttons to two rows) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px' }}>
         <div style={{ padding: '12px 16px 12px 0', borderRight: `1px solid ${C.line}`, display: 'flex', flexDirection: 'column' }}>

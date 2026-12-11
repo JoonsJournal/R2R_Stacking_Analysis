@@ -3133,7 +3133,16 @@ def _ds_info(d: dict, default: str | None, size: int | None = None) -> m.Dataset
                          schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")), dummy_reload=jobmod.dummy_reload(d),
                          storage=d.get("storage"), notice=getattr(store.views.get(d["id"]), "notice", None),
                          size_bytes=size if size is not None else _size(d["id"]), n_rows=sum(int(f.get("n_rows") or 0) for f in d.get("files", [])) or None,
-                         engine_current=_engine_current(d))
+                         engine_current=_engine_current(d), health=_health(d["id"]))
+
+
+def _health(ds_id: str) -> dict | None:
+    """U-204 · S7-182a §2-1: the list reads only health.json (never the rows — 46 s on 9.7 M rows)."""
+    try:
+        h = json.loads((store.registry.path(ds_id) / "health.json").read_text(encoding="utf-8"))
+        return {"todo": h.get("todo"), "why": h.get("why", []), "prepared": bool(h.get("prepared"))}
+    except (OSError, ValueError):
+        return None
 
 
 def _size(ds_id: str) -> int | None:
@@ -3472,6 +3481,161 @@ def recompute_job(ds_id: str):
     guess = _eta.eta("recompute", int(info.get("n_bars") or 0))
     job = compjobs.start("recompute", f"recompute|{ds_id}", RECOMPUTE_STAGES, fn, weights=RECOMPUTE_WEIGHTS, reuse_done=False, root=ds_id, steady=True)
     return {"job_id": job.id, "eta": guess}
+
+
+ALIGN_STAGES = [("check", "점검"), ("fix", "고침"), ("prep", "미리 셈"), ("done", "끝")]
+PLAN_STAGES = [("check", "점검")]
+
+
+def _align_key(ds_id: str) -> str | None:
+    from barshape import dataset
+    try:
+        d = json.loads((store.registry.path(ds_id) / "dataset.json").read_text(encoding="utf-8"))
+        return dataset.engine_key(store.meta or store.load_meta(), d["format"])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _plan_row(ds_id: str, h: dict) -> dict:
+    """One line of the plan (§9-4 ②): what to do · its size · the time it would take (app.eta — '어림' when unrecorded) · room."""
+    from . import eta
+    d = json.loads((store.registry.path(ds_id) / "dataset.json").read_text(encoding="utf-8"))
+    rows = (h.get("dup") or {}).get("rows") or 0
+    bars = int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0))
+    fix = eta.eta("rebuild", rows) if h["todo"] == "rebuild" else eta.eta("recompute", bars) if h["todo"] == "recompute" else {"s": 0.0, "basis": "기록", "n": 0}
+    prep = eta.eta("prep", bars)
+    return {"id": ds_id, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
+            "dup": h.get("dup"), "eta_s": round(fix["s"] + prep["s"], 1), "basis": "어림" if "어림" in (fix["basis"], prep["basis"]) else "기록",
+            "room": bool(h.get("room", True)), "ready": h["todo"] == "none" and h.get("prepared", False)}
+
+
+@app.post("/align/plan")
+def align_plan(ids: str = ""):
+    """U-204 [모두 이 판에 맞추기] ① · ② (걸음 0-b §9-4 · S7-182a §2): the check of every data set (or of `ids`) as a job — its
+    progress · stoppable · then the plan's lines in its result. Starts nothing else."""
+    from . import align, compjobs
+    want = [x for x in ids.split(",") if x] or [d["id"] for d, _ in _dataset_files()]
+
+    def fn(job) -> None:
+        job.enter("check", len(want))
+        rows = []
+        for i, ds in enumerate(want):
+            job.step(i, note=ds)
+            h = align.check(store.registry.path(ds), key=_align_key(ds))
+            rows.append(_plan_row(ds, h))
+        job.step(len(want))
+        job.result = {"rows": rows}
+    job = compjobs.start("align_plan", f"align_plan|{','.join(want)}", PLAN_STAGES, fn, reuse_done=False, steady=True)
+    return {"job_id": job.id}
+
+
+def _align_one(job, row: dict, ds: str) -> None:
+    """One data set's four steps (§9-1) — its line in the job's result kept up to date: the step · n / N · passed · left."""
+    from . import align, compjobs
+    from . import jobs as jobmod
+    t0 = time.time()
+
+    def say(step: str, n: int = 0, total: int = 0, note: str = "") -> None:
+        row.update(state="running", step=step, n=n, total=total, note=note, elapsed_s=round(time.time() - t0, 1))
+        job.check()
+
+    say("check")
+    h = align.check(store.registry.path(ds), key=_align_key(ds))
+    row["before"] = {"bars": h.get("bars"), "dup": h.get("dup")}
+    if h["todo"] == "rebuild":
+        lj = jobmod.jobs.create([], source="db", rebuild_of=ds, db={})
+        jobmod.jobs.start(lj)
+        while lj.status not in ("done", "failed", "cancelled"):
+            if job.cancel_ev.is_set():
+                jobmod.jobs.cancel(lj)
+            say("fix", lj.stage_n, lj.stage_total, dict(lj.stages).get(lj.stage, lj.stage))
+            time.sleep(0.5)
+        if lj.status != "done":
+            raise RuntimeError(lj.error or "다시 만들기를 그만둠")
+    elif h["todo"] == "recompute":
+        from barshape import dataset
+        say("fix")
+        v = _view(ds)
+        with v.lock:
+            new = dataset.ingest(_full(v), [], store.meta or store.load_meta(), recompute_all=True, n_workers=store.settings.n_workers,
+                                 progress=lambda i, n, label="": say("fix", i, n, str(label)[:40]), cancelled=job.cancel_ev.is_set)
+            job.check()
+            save_keeping(new, store.registry.root)
+            store.drop(ds)
+    tp = time.time()
+    say("prep", note="요약 표")
+    v = store.get(ds)  # (the summary tables — the open's own preparation)
+    store.select(v)
+    from .eqview import job as l1
+    l1._start(_l1_labels, _l1_eq_pass, (lambda vv=v: store.select(vv)), None, None, False, True)  # (the labels and the older version's roll files)
+    lab = l1._job()
+    while lab is not None and lab.status in ("running", "queued"):
+        if job.cancel_ev.is_set():
+            compjobs.cancel(lab.id, "stopped")
+        say("prep", lab.n, lab.total, dict(lab.stages).get(lab.stage, lab.stage))
+        time.sleep(0.5)
+    from . import eta
+    eta.record("prep", int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0)), time.time() - tp)
+    after = align.check(store.registry.path(ds), key=_align_key(ds), again=True)
+    after["prepared"] = True
+    try:
+        (store.registry.path(ds) / align.FILE).write_text(json.dumps(after, ensure_ascii=False), encoding="utf-8")  # (written again — the list says 'ready' after the save)
+    except OSError:
+        pass
+    row.update(state="done", step="done", elapsed_s=round(time.time() - t0, 1), after={"bars": after.get("bars"), "dup": after.get("dup")})
+
+
+@app.get("/align/job/{job_id}")
+def align_job(job_id: str):
+    """The plan's or the run's job with its lines (the public shape + result.rows)."""
+    from . import compjobs
+    j = compjobs.get(job_id)
+    if j is None or j.kind not in ("align", "align_plan"):
+        raise HTTPException(404, "그 작업이 없습니다")
+    return {**j.public(), "rows": (j.result or {}).get("rows", [])}
+
+
+@app.post("/align/run")
+def align_run(ids: str):
+    """U-204 [모두 이 판에 맞추기] ③ (§9-4 · S7-182a §2): the chosen data sets one at a time — each its four steps · its own line
+    (step · n / N · passed · left) and the whole · one that fails is said and the next goes on · [그만두기] reaches the step's own
+    job · the time left corrected by the first one's actual speed. Nothing starts by itself (this is asked)."""
+    from . import compjobs, eta
+    want = [x for x in ids.split(",") if x]
+    if not want:
+        raise HTTPException(422, "ids= 가 비었습니다")
+    plan = {}
+    for ds in want:
+        try:
+            h = json.loads((store.registry.path(ds) / "health.json").read_text(encoding="utf-8"))
+            plan[ds] = _plan_row(ds, h)
+        except (OSError, ValueError, KeyError):
+            plan[ds] = {"id": ds, "eta_s": None}
+
+    def fn(job) -> None:
+        rows = [{"id": ds, "name": plan[ds].get("name"), "state": "waiting", "step": None, "n": 0, "total": 0, "elapsed_s": 0.0,
+                 "eta_s": plan[ds].get("eta_s")} for ds in want]
+        job.result = {"rows": rows}
+        job.enter("check", len(want))
+        first_done = False
+        for i, (row, ds) in enumerate(zip(rows, want, strict=True)):
+            job.step(i, note=row.get("name") or ds)
+            try:
+                _align_one(job, row, ds)
+            except compjobs.Cancelled:
+                row.update(state="stopped")
+                raise
+            except Exception as e:  # noqa: BLE001 — that one fails, said; the next goes on (S7-181e §2 ③)
+                row.update(state="failed", error=str(e)[:200])
+                continue
+            if not first_done and row.get("eta_s"):
+                first_done = True
+                rest = [r for r in rows[i + 1:] if r.get("eta_s")]
+                for r, e2 in zip(rest, eta.corrected([r["eta_s"] for r in rest], row["eta_s"], row["elapsed_s"]), strict=True):
+                    r.update(eta_s=e2, corrected=True)
+        job.step(len(want))
+    job = compjobs.start("align", f"align|{','.join(want)}", ALIGN_STAGES, fn, reuse_done=False, steady=True)
+    return {"job_id": job.id}
 
 
 @app.get("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)

@@ -16,9 +16,9 @@ from . import paths
 
 # (measured here, 12/11: the check 49 s for 9,744,597 rows · the recompute ≈ 9 min for the seed's 27,749 bars (S4-19) ·
 #  the rebuild = the load's processing after the download, site_stats' starting 0.07 ms a row)
-FALLBACK = {"check": 49.0 / 9_744_597, "rebuild": 0.07 / 1000, "recompute": 540.0 / 27_749}
+FALLBACK = {"check": 49.0 / 9_744_597, "rebuild": 0.07 / 1000, "recompute": 540.0 / 27_749, "prep": 0.01}  # (prep: a guess per bar until measured)
 KEEP = 20
-MIN_SIZE = {"check": 100_000, "rebuild": 100_000, "recompute": 500}  # (a small job says little of the speed — not recorded)
+MIN_SIZE = {"check": 100_000, "rebuild": 100_000, "recompute": 500, "prep": 500}  # (a small job says little of the speed — not recorded)
 _LOCK = threading.Lock()
 
 
