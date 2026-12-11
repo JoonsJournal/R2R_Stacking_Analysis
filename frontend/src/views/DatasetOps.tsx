@@ -49,7 +49,7 @@ export function DatasetOps({ stale }: { stale: number }) {
           </span>)}
       </div>
       {ask && disk && (
-        <ConfirmDialog title="DB 캐시 정리" body={`DB 에서 받아 둔 행 캐시 ${bytes(disk.cache_bytes)} 를 지웁니다 (${disk.cache_dir}). 데이터셋은 그대로이고, 캐시는 다음 로드 때 DB 에서 다시 받습니다.`}
+        <ConfirmDialog title="DB 캐시 정리" body={`DB 에서 받아 둔 행 캐시 ${bytes(disk.cache_bytes)} 를 지웁니다. 데이터셋은 그대로이고, 캐시는 다음 로드 때 DB 에서 다시 받습니다.`}
           confirm="정리" onConfirm={() => { setAsk(false); api.clearCache().then((r) => { notify(`캐시 ${bytes(r.cleared_bytes)} 정리됨`); setNonce((n) => n + 1); }); }}
           onCancel={() => setAsk(false)} />)}
     </div>

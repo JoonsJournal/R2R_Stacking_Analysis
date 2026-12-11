@@ -192,7 +192,7 @@ export interface ServerInfo { version: string; root: string; datasets_dir: strin
 /** PLAN O2 · O3 */
 export interface RecomputeAll { status: 'idle' | 'running' | 'done' | 'cancelled'; total?: number; done?: number; current?: string | null; skipped?: number;
   results?: { id: string; name: string; ok: boolean; recomputed?: boolean; converted?: boolean; error?: string; seconds: number }[]; cancel?: boolean }
-export interface DiskInfo { free_bytes: number; total_bytes: number; datasets_bytes: number; cache_bytes: number; cache_dir: string; warn: boolean; warning: string | null }
+export interface DiskInfo { free_bytes: number; total_bytes: number; datasets_bytes: number; cache_bytes: number; warn: boolean; warning: string | null }
 
 // ---- ③ roll matrix
 export type ColMode = 'bar' | 'norm' | 'cum' | 'time'; // (time: 경과 시간 — S5-21b · 5단계 차례 7 걸음 3)

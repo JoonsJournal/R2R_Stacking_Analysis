@@ -361,7 +361,7 @@ registerTerms({
   'baro.dbc.last': '마지막 성공 {at}', 'baro.dbc.fail': '연결 안 됨 — {why}', 'baro.dbc.clock': '사이트 현지 {site}({tz}) · 내 시각 {mine} · 차이 {d}', 'baro.dbc.same': '같음',
   'baro.dbs.step.connect': '연결', 'baro.dbs.step.count': '행 수 세기', 'baro.dbs.step.fetch': '자료 받기', 'baro.dbs.step.file': '파일 읽기', 'baro.dbs.step.filter': '거르기(두 번 들어간 행 · 더미 층)', 'baro.dbs.step.bars': 'bar 계산', 'baro.dbs.step.put': '데이터 세트에 넣기',
   'baro.dbs.pause': '일시정지', 'baro.dbs.resume': '재개', 'baro.dbs.pauseTip': '받던 구간을 끝까지 받고 멈춤 — 받은 것은 그대로, 재개하면 다음 구간부터',
-  'baro.dsp.history': '받은 기록(이 서버의 최근 받기)', 'baro.dsp.disk': '디스크 여유 {free} / {total} · 데이터 세트 {ds} · DB 캐시 {cache}',
+  'baro.dsp.history': '받은 기록(이 서버의 최근 받기)', 'baro.dsp.disk': '디스크 여유 {free} / {total}({pct} %) · 데이터 세트 {ds} · DB 캐시 {cache}', 'baro.dsp.diskWarn': '오래된 데이터 세트나 캐시를 정리하세요',
   'baro.load.retry': '다시 시도', 'baro.load.cancelled': '취소했습니다', 'baro.load.secs': '{n}초', 'baro.load.long': '오래 걸립니다', 'baro.load.keep': '계속 기다리기', 'baro.load.toDatasets': '데이터 세트 창', 'baro.load.toExplorer': '설비 고르기(탐색기)',
   'baro.dbs.pvCancelling': '그만두는 중…(경과 {s}초) — {what}', 'baro.dbs.pvStopping': '서버가 멈추는 중', 'baro.dbs.pvAsking': '그만두기 보내는 중…', 'baro.dbs.pvCut': '서버와 연결이 끊겼습니다 — 다시 묻는 중',
   'baro.dbs.pvCancelled': '미리보기 그만둠', 'baro.dbs.pvCancelS': '그만두기에 {s}초', 'baro.dbs.pvForced': 'DB 쪽 조회가 잠시 더 돌 수 있음(결과는 쓰지 않음)',

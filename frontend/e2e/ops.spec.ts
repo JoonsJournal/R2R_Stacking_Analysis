@@ -23,7 +23,7 @@ test('a running job shows its progress and can be cancelled; the cache is cleare
   });
   let cache = 50 * 1024 ** 2;
   await page.route('**/datasets/disk', (r) => r.fulfill({ json: { free_bytes: 2 * 1024 ** 3, total_bytes: 100 * 1024 ** 3, datasets_bytes: 1024 ** 3,
-    cache_bytes: cache, cache_dir: '/x/cache', warn: true, warning: '디스크 여유 2.0 GB (2 %) — 오래된 데이터셋이나 캐시를 정리하세요' } }));
+    cache_bytes: cache, warn: true, warning: '디스크 여유 2.0 GB (2 %) — 오래된 데이터 세트나 캐시를 정리하세요' } })); // (no cache_dir — S7-182 §2-3)
   await page.route('**/datasets/cache/clear', (r) => { const c = cache; cache = 0; return r.fulfill({ json: { cleared_bytes: c } }); });
   await page.goto('/data');
   await expect(page.getByTestId('recompute-progress')).toContainText('1/3 — day-11-05');

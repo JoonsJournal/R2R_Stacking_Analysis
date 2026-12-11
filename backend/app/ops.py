@@ -48,8 +48,8 @@ def disk() -> dict:
     ds = sum(size_of(root / d["id"]) for d in store.registry.list())
     warn = u.free < FREE_WARN_BYTES or u.free / u.total < FREE_WARN_RATIO
     return {"free_bytes": u.free, "total_bytes": u.total, "datasets_bytes": ds, "cache_bytes": size_of(cache) if cache.exists() else 0,
-            "cache_dir": str(cache), "warn": bool(warn),
-            "warning": f"디스크 여유 {u.free / 1024**3:.1f} GB ({u.free / u.total * 100:.0f} %) — 오래된 데이터셋이나 캐시를 정리하세요" if warn else None}
+            "warn": bool(warn),  # (S7-182 §2-3: no server folder in the answer — U-198)
+            "warning": f"디스크 여유 {u.free / 1024**3:.1f} GB ({u.free / u.total * 100:.0f} %) — 오래된 데이터 세트나 캐시를 정리하세요" if warn else None}
 
 
 def clear_cache() -> dict:

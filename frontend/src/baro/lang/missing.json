@@ -41,6 +41,7 @@
 "baro.dsp.cacheEffect",
 "baro.dsp.cacheNow",
 "baro.dsp.disk",
+"baro.dsp.diskWarn",
 "baro.dsp.history",
 "baro.dsp.tip.default",
 "baro.dsp.tip.reload",
