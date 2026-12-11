@@ -1,3 +1,8 @@
+**12/11 11:34 — 게이트 s8b1211b 짐(backend 3 — 엔진 지문) → 고침 `adaba6df` → 게이트 s8b1211c(혼자)**
+- s8b1211b 줄(로그 그대로): `3 failed, 1288 passed, 9 skipped, 2 xfailed, 2 warnings in 901.42s (0:15:01)` · `STOP 11:32 (backend)`. **까닭(제 잘못)**: 앞의 고침에서 `barshape/dbcheck.py` 한 줄을 바꿈 → barshape 의 맨 위 파일은 엔진 지문(`ENGINE_FINGERPRINT` · 꼴마다의 cache_key)에 듦 → **내보냈으면 현장 데이터 세트가 모두 다시 셈될 뻔함**(시험 `test_engine_fingerprint` 이 막음).
+- 고침: dbcheck.py · test_encrypt 를 rc7 그대로 되돌림 · `Site.public()` 은 서버 콘솔 꼴 그대로 · 브라우저로 가는 답은 새 `Site.screen()`(dbsource — 지문 밖) · `/sites` 가 screen() 을 씀. **barshape 는 rc7 대비 `dbsource/sites.py` +8 −1 뿐**(S7-174 의 기준 수에서 dbcheck 변경 0). 지문 · 사이트 · 암호화 · dbcheck 시험 36 passed.
+- 다짐(메모리): barshape 의 맨 위 파일 · formats/ 를 건드리기 전에 지문을 봄 — 지문을 바꾸는 것은 제안으로만.
+
 **12/11 11:22 — 게이트 s8b1211 짐(backend 12 — 숨김의 뒤끝) → 고침 · 게이트 s8b1211b(`e139eeba`) 도는 중 · 대조표 규칙대로 넣음 · [단축키]**
 - s8b1211 줄(로그 그대로): `12 failed, 1279 passed, 9 skipped, 2 xfailed, 2 warnings in 914.97s (0:15:14)` · `STOP 11:14 (backend)`. 까닭: 서버의 DB 점검 도구(`barshape/dbcheck.py`)와 시험 둘이 `Site.public()` 의 host · encrypt 를 읽음 → dbcheck 는 사이트의 제 값으로(서버 콘솔 줄 — 브라우저로 가지 않음 · **barshape +1 −2**) `c8e2…` · 시험 둘 고침. 게이트 트리에서 DB 시험 43 + 4 passed(숨김 시험 `test_site_hidden` 처음 돎 — 통과).
 - **대조표**(하위 실행): 68 줄 + 뺌 6 + 파일 이름 둘 → 규칙 1 · 44 / 규칙 2 · 27 / 규칙 3 · 5 · 자리 없음 0(`S8_rc8_대조표.md` §9). 넣어야 할 것을 넣음:
