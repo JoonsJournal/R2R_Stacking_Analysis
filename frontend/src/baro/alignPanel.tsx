@@ -35,7 +35,8 @@ export function AlignPanel({ close }: { close: () => void }) {
   const pj = usePoll(planId, (x) => setPlan(x.rows));
   const rj = usePoll(runId, () => {});
   const todo = (plan ?? []).filter((r) => !(r.todo === 'none' && r.ready));
-  const go = todo.filter((r) => !skip.has(r.id) && r.room !== false);
+  const can = (r: AlignRow) => r.room !== false && r.mem_ok !== false;
+  const go = todo.filter((r) => !skip.has(r.id) && can(r));
   const total = go.reduce((a, r) => a + (r.eta_s ?? 0), 0);
   const head = (title: string, sub = '') => <div className="row" style={{ padding: '4px 0 12px', gap: 12, alignItems: 'baseline', borderBottom: `1px solid ${C.line}` }}><b style={{ fontSize: 18 }}>{title}</b><span className="small" style={{ color: C.sub }}>{sub}</span></div>;
   if (err) return <div className="small" style={{ color: 'var(--status-warn)' }}>{err}</div>;
@@ -71,10 +72,10 @@ export function AlignPanel({ close }: { close: () => void }) {
           const need = !(r.todo === 'none' && r.ready);
           return (
             <tr key={r.id} data-testid="align-plan-line" data-todo={r.todo} style={{ borderTop: `1px solid ${C.line}`, color: need ? undefined : C.sub }}>
-              <td style={{ padding: '6px 8px 6px 0' }}>{need && r.room !== false && <input type="checkbox" checked={!skip.has(r.id)} onChange={() => setSkip((x) => { const y = new Set(x); if (y.has(r.id)) y.delete(r.id); else y.add(r.id); return y; })} />} {r.name ?? r.id}</td>
+              <td style={{ padding: '6px 8px 6px 0' }}>{need && can(r) && <input type="checkbox" checked={!skip.has(r.id)} onChange={() => setSkip((x) => { const y = new Set(x); if (y.has(r.id)) y.delete(r.id); else y.add(r.id); return y; })} />} {r.name ?? r.id}</td>
               <td>{need ? t(`baro.al.todo.${r.todo}`) : t('baro.al.ready')}{r.why?.length ? <span style={{ color: C.sub }}> · {r.why.map((w) => t(`baro.al.why.${w}`)).join(' · ')}</span> : null}</td>
               <td style={{ textAlign: 'right', color: C.sub }}>{(r.rows ?? 0) > 0 ? `${(r.rows ?? 0).toLocaleString()}행 · ` : ''}bar {(r.bars ?? 0).toLocaleString()}</td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{need ? (r.room === false ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.al.noRoom')}</span> : `${sec(r.eta_s)}${r.basis === '어림' ? ` (${t('baro.al.guess')})` : ''}`) : '—'}</td>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{need ? (r.room === false ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.al.noRoom')}</span> : r.mem_ok === false ? <span style={{ color: 'var(--status-warn)' }} data-testid="align-no-mem">{t('baro.al.noMem', { n: r.mem_need_gb ?? 0 })}</span> : `${sec(r.eta_s)}${r.basis === '어림' ? ` (${t('baro.al.guess')})` : ''}`) : '—'}</td>
             </tr>);
         })}
       </tbody></table>}

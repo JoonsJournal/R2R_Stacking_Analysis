@@ -383,7 +383,7 @@ registerTerms({
   'baro.al.checking': '데이터 세트를 점검하는 중', 'baro.al.checkLine': '점검 {n} / {of} · {d} 지남', 'baro.al.planSub': '맞출 것 {n} / {of} — 빼려면 고름을 지움 · 저절로 시작하지 않음',
   'baro.al.todo.rebuild': '받은 행부터 다시 만들기', 'baro.al.todo.recompute': '지수만 다시 계산', 'baro.al.todo.none': '미리 셈만', 'baro.al.ready': '준비됨 — 이 판',
   'baro.al.why.dup': '두 번 들어간 행', 'baro.al.why.dummy': '더미 섞임', 'baro.al.why.pre_rc5': 'rc5 앞 규칙', 'baro.al.why.disp': '층 변위 빔', 'baro.al.why.engine': '판이 다름',
-  'baro.al.noRoom': '못 함 — 디스크 모자람', 'baro.al.guess': '어림', 'baro.al.total': '{n} 개 · 모두 약 {d}', 'baro.al.start': '시작',
+  'baro.al.noRoom': '못 함 — 디스크 모자람', 'baro.al.noMem': '못 함 — 메모리(약 {n} GB 필요)', 'baro.al.guess': '어림', 'baro.al.total': '{n} 개 · 모두 약 {d}', 'baro.al.start': '시작',
   'baro.al.running': '맞추는 중 — {n} / {of}', 'baro.al.ended': '맞추기 끝', 'baro.al.leftAll': '모두 약 {d} 남음', 'baro.al.waiting': '기다림',
   'baro.al.passed': '{d} 지남', 'baro.al.left': '약 {d} 남음', 'baro.al.corrected': '첫 것의 속도로 고침', 'baro.al.again': '못 한 것 다시',
   'baro.al.step.check': '점검', 'baro.al.step.fix': '고침', 'baro.al.step.prep': '미리 셈', 'baro.al.step.done': '끝',
