@@ -3,7 +3,7 @@
 // the way it came · its numbers · [열기] (the explorer's own go — sync '라') · [더 받기…] · [다시 계산] · [이름 바꾸기] · [조정 요약] ·
 // [지우기…] (asked once more · not the one shown — said why). '한 데이터 세트는 한 사이트의 자료' at the foot.
 import { useEffect, useState } from 'react';
-import { api, type DatasetInfo, type DiskInfo } from '../api';
+import { api, type DatasetInfo, type DiskInfo, type QJob } from '../api';
 import { t } from '../core/terms';
 import { openPanel } from './ribbon';
 import { myTz } from './whereChips';
@@ -32,6 +32,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
   const [list, setList] = useState<DatasetInfo[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  const [rj, setRj] = useState<{ id: string; ds: string } | null>(null); // (U-204 차례 3: a [다시 계산] running as a job)
   const [sel, setSel] = useState<string | null>(root);
   const [ask, setAsk] = useState(false);
   const [rename, setRename] = useState<string | null>(null);
@@ -100,9 +101,10 @@ export function DatasetsPanel({ root }: { root: string | null }) {
           <button type="button" className="core-btn t-body on" data-testid="dsp-open" style={{ height: 40, marginTop: 8 }} disabled={d.id === root || !go} title={d.id === root ? t('baro.dsp.st.open') : undefined} onClick={() => { go?.(d.id); closeDialog(); }}>{t('baro.dsp.open')}</button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <button type="button" className="core-btn t-body" data-testid="dsp-more-load" onClick={() => openPanel(d.source === 'db' ? 'db' : 'file', d.id)}>{t('baro.dsp.more')}…</button>
-            <button type="button" className="core-btn t-body" data-testid="dsp-recompute" disabled={busy} onClick={() => void run(() => api.recompute(d.id), t('baro.dsp.recomputed', { name: d.name }))}>{t('baro.dsp.recompute')}</button>
+            <button type="button" className="core-btn t-body" data-testid="dsp-recompute" disabled={busy} onClick={() => void api.recomputeJob(d.id).then((r) => setRj({ id: r.job_id, ds: d.id })).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e)))}>{t('baro.dsp.recompute')}</button>
             {d.source === 'db' && <button type="button" className="core-btn t-body" data-testid="dsp-rebuild" disabled={busy} title={t('baro.dsp.rebuildTip')}
               onClick={() => void api.rebuild(d.id).then((r) => { useUI.getState().set({ loadJob: { id: r.job_id, minimized: false } }); openPanel('progress', d.id); }).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e)))}>{t('baro.dsp.rebuild')}</button>}
+            {rj && rj.ds === d.id && <RecomputeProgress id={rj.id} done={() => { setN((x) => x + 1); }} />}
             <button type="button" className="core-btn t-body" data-testid="dsp-rename" onClick={() => setRename(d.name)}>{t('baro.dsp.rename')}</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-tune" onClick={() => openPanel('tune', d.id)}>{t('baro.c.tool.tune')}</button>
           </div>
@@ -141,4 +143,27 @@ function CacheClear() {
   return <>
     <button type="button" className="core-btn t-body" data-testid="dsp-cache-clear" onClick={() => void confirmShared(t('baro.dsp.cache'), t('baro.dsp.cacheNow'), t('baro.dsp.cacheEmpty'), t('baro.dsp.cacheEffect')).then((ok) => { if (ok) void api.clearCache().then((r) => setSaid(t('baro.dsp.cacheDone', { size: mb(r.cleared_bytes) }))).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e))); })}>{t('baro.dsp.cache')}</button>
     {said && <span data-testid="dsp-cache-said">{said}</span>}</>;
+}
+
+
+/** U-204 차례 3 · S7-181e §2 ④: a recompute job's stages · bar · the time passed and left, always beside the bar. */
+function RecomputeProgress({ id, done }: { id: string; done: () => void }) {
+  const [j, setJ] = useState<QJob | null>(null);
+  useEffect(() => {
+    let live = true, h = 0;
+    const ask = () => void api.qJob(id, 'dsp').then((x) => { if (!live) return; setJ(x); if (['running', 'queued'].includes(x.status)) h = window.setTimeout(ask, 1000); else if (x.status === 'done') done(); })
+      .catch(() => { if (live) h = window.setTimeout(ask, 2000); });
+    ask();
+    return () => { live = false; window.clearTimeout(h); };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!j) return null;
+  const sec = (x: number | null | undefined) => (x == null ? '—' : x >= 60 ? `${Math.floor(x / 60)}분 ${Math.round(x % 60)}초` : `${Math.max(0, Math.round(x))}초`);
+  return (
+    <div className="small" data-testid="dsp-recompute-progress" data-status={j.status} style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+      <div style={{ height: 8, border: `1px solid ${C.line}`, borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${Math.round((j.status === 'done' ? 1 : j.fraction) * 100)}%`, height: '100%', background: j.status === 'failed' ? 'var(--status-warn)' : C.accent }} /></div>
+      <div className="row" style={{ justifyContent: 'space-between', color: C.sub }}><span>{t('baro.dbs.passed', { d: sec(j.elapsedS) })}</span><span>{j.status === 'running' && j.etaS != null ? t('baro.dbs.left', { d: sec(j.etaS) }) : ''}</span></div>
+      <div style={{ color: C.sub }}>{j.stages.map((x) => `${x.state === 'done' ? '✓' : x.state === 'running' ? '▸' : '·'} ${x.label}${x.state === 'running' && x.total ? ` ${x.n ?? 0} / ${x.total}` : ''}`).join('  ')}</div>
+      {j.status === 'done' && <span data-testid="dsp-recompute-done">{t('baro.dsp.recomputedJob')}</span>}
+      {j.status === 'failed' && <span style={{ color: 'var(--status-warn)' }}>{j.error}</span>}
+    </div>);
 }

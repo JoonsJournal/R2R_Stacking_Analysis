@@ -192,6 +192,8 @@ export interface ServerInfo { version: string; root: string; datasets_dir: strin
 /** PLAN O2 · O3 */
 export interface RecomputeAll { status: 'idle' | 'running' | 'done' | 'cancelled'; total?: number; done?: number; current?: string | null; skipped?: number;
   results?: { id: string; name: string; ok: boolean; recomputed?: boolean; converted?: boolean; error?: string; seconds: number }[]; cancel?: boolean }
+/** A computation job's public shape (app/compjobs `public`). */
+export interface QJob { id: string; kind: string; status: string; stage: string | null; n: number; total: number; etaS: number | null; elapsedS: number; fraction: number; error: string | null; stages: { label: string; state: string; n: number | null; total: number | null }[] }
 export interface DiskInfo { free_bytes: number; total_bytes: number; datasets_bytes: number; cache_bytes: number; warn: boolean; warning: string | null }
 
 // ---- ③ roll matrix
@@ -1001,6 +1003,8 @@ export const api = {
   recomputeAllCancel: () => send<RecomputeAll>('DELETE', '/datasets/recompute-all'),
   disk: () => send<DiskInfo>('GET', '/datasets/disk'),
   clearCache: () => send<{ cleared_bytes: number }>('POST', '/datasets/cache/clear'),
+  recomputeJob: (ds: string) => send<{ job_id: string }>('POST', `/datasets/${encodeURIComponent(ds)}/recompute/job`), // (U-204 차례 3: a job — stages · n / N · time left)
+  qJob: (id: string, waiter: string) => request('GET', `/q/jobs/${encodeURIComponent(id)}?waiter=${encodeURIComponent(waiter)}`).then((r) => r.json() as Promise<QJob>),
   rebuild: (ds: string) => send<{ job_id: string }>('POST', `/datasets/${encodeURIComponent(ds)}/rebuild`), // (U-204 차례 4: 받은 행부터 다시 만들기 — a load job)
   recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },
   /** PLAN P3: detail 'roll' = every equipment's rolls without the per-bar marks; eqs = only those equipments */

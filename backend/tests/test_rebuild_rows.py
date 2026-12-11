@@ -93,3 +93,23 @@ def test_unknown_is_404_and_no_rows_kept_is_409(client):
         assert r.status_code == 409 and "받은 행이 없는" in r.json()["detail"]
     finally:
         f.with_suffix(".aside").rename(f)
+
+
+def test_recompute_is_a_job_with_stages(client):
+    """U-204 차례 3: [다시 계산] as a job — stages · n / N while it runs · done with the bar count · the same set."""
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    r = c.post(f"/datasets/{ds['id']}/recompute/job")
+    assert r.status_code == 200, r.text
+    jid = r.json()["job_id"]
+    seen, t = set(), time.time()
+    while time.time() - t < 180:
+        s = c.get(f"/q/jobs/{jid}?waiter=t").json()
+        seen.add(s.get("stage"))
+        if s["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.05)
+    assert s["status"] == "done", s
+    assert [x["label"] for x in s["stages"]] == ["읽기", "지수 계산", "묶음", "저장", "열기"] and s["elapsedS"] > 0
+    assert next(d for d in c.get("/datasets").json() if d["id"] == ds["id"])["n_bars"] == ds["n_bars"]
+    assert c.post("/datasets/nosuchset/recompute/job").status_code == 404

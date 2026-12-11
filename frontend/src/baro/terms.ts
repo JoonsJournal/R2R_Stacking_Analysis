@@ -378,6 +378,7 @@ registerTerms({
   'baro.dsp.unusedBy': '(롤 파일 {r} · 만약 보기 결과 {w} — 최근 {keep} 개는 남김)',
   'baro.rl.title': '최근 받기', 'baro.rl.sub': '이 서버의 최근 받기 20건(모든 사람) — 받는 창을 닫은 뒤에도 요약을 다시 볼 수 있습니다. 줄을 누르면 경고 · 마진율 재현까지 펼칩니다.', 'baro.rl.none': '아직 받은 기록이 없습니다', 'baro.rl.already': '이미 받음',
   'baro.dsp.rebuild': '받은 행부터 다시 만들기', 'baro.dsp.rebuildTip': '받아 둔 DB 행을 지금의 규칙(두 번 들어간 행 · 더미 · 켠 카메라)으로 다시 갈라 bar 를 새로 만듦 — DB 에 묻지 않음 · 같은 데이터 세트 · 사용자의 기록은 그대로',
+  'baro.dsp.recomputedJob': '다시 계산 끝 — 열린 창은 다시 읽음',
   'baro.dbc.more': '옵션', 'baro.dbc.title': '서버에 연결', 'baro.dbc.help': '도움말', 'baro.dbc.hidden': '주소 · DB 이름 · 계정 · 비밀번호는 서버가 가지고 있습니다. 이 화면에는 나오지 않고, 입력하지도 않습니다.', 'baro.dbc.recheck': '다시 확인', 'baro.dbc.go': '연결', 'baro.dbc.cancel': '취소', 'baro.dbc.back': '← 서버',
   'baro.dbc.optionsNote': '서버 캐시 · 시각으로 자르기 / 00:00 경계 · 롤 완결(시험)은 다음 걸음(범위)의 고급에 있음 — 주소 · 계정은 여기에도 없음',
   'baro.c.data.file': '파일 불러오기',

@@ -31,6 +31,10 @@ test('the list, the shown one marked and kept, [열기] changes the data set', a
   await other.click();
   await expect(m.getByTestId('dsp-side')).toContainText(name);
   await expect(m.getByTestId('dsp-delete')).toBeEnabled();
+  await m.getByTestId('dsp-recompute').click(); // (U-204 차례 3: a job — the bar · the time passed beside it · done)
+  await expect(m.getByTestId('dsp-recompute-progress')).toBeVisible();
+  await expect(m.getByTestId('dsp-recompute-progress')).toContainText('지남');
+  await expect(m.getByTestId('dsp-recompute-done')).toBeVisible({ timeout: 60_000 });
   await m.getByTestId('dsp-open').click();
   await expect(page.getByTestId('dsp')).toHaveCount(0);
   await expect(page.locator('.core-explorer')).toContainText(name, { timeout: 20_000 });

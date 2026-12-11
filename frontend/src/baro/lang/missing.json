@@ -45,6 +45,7 @@
 "baro.dsp.history",
 "baro.dsp.rebuild",
 "baro.dsp.rebuildTip",
+"baro.dsp.recomputedJob",
 "baro.dsp.tip.default",
 "baro.dsp.tip.reload",
 "baro.dsp.unusedBy",

@@ -3433,6 +3433,42 @@ def recompute(ds_id: str):
     return _ds_info(new.info, store.default())
 
 
+RECOMPUTE_STAGES = [("read", "읽기"), ("calc", "지수 계산"), ("group", "묶음"), ("save", "저장"), ("open", "열기")]
+RECOMPUTE_WEIGHTS = [0.05, 0.75, 0.08, 0.1, 0.02]
+
+
+@app.post("/datasets/{ds_id}/recompute/job")
+def recompute_job(ds_id: str):
+    """U-204 차례 3 (걸음 0-b §1-3): [다시 계산] as a job — the stages · n / N · the time left (the open's rebuild's form) instead of
+    one request waiting minutes in silence. It goes on with nobody watching; stopped before the save only (the data set as it
+    was); the same lock per data set as the request. The old frame's POST …/recompute stays as it is."""
+    from barshape import dataset
+
+    from . import compjobs
+    if not (store.registry.path(ds_id) / "dataset.json").exists():
+        raise HTTPException(404, f"데이터 세트 {ds_id} 이 없습니다")
+
+    def fn(job) -> None:
+        job.enter("read")
+        v = _view(ds_id)
+        with v.lock:
+            data = _full(v)
+            job.enter("calc")
+
+            def prog(i, n, label=""):
+                job.total, job.n, job.note = n, i, str(label or "")[:60]
+            new = dataset.ingest(data, [], store.meta or store.load_meta(), recompute_all=True, n_workers=store.settings.n_workers,
+                                 progress=prog, stage=lambda name: job.enter("group"), cancelled=job.cancel_ev.is_set)
+            job.check()  # (the last place it stops — the save is not stopped)
+            job.enter("save")
+            save_keeping(new, store.registry.root)
+            store.drop(ds_id)
+        job.enter("open")
+        job.result = {"dataset": ds_id, "bars": int(new.info.get("n_bars") or 0)}
+    job = compjobs.start("recompute", f"recompute|{ds_id}", RECOMPUTE_STAGES, fn, weights=RECOMPUTE_WEIGHTS, reuse_done=False, root=ds_id, steady=True)
+    return {"job_id": job.id}
+
+
 @app.get("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)
 def get_view_settings(ds_id: str):
     """Dataset default of the view settings (used by a viewer with no own choice in the URL or browser)."""
