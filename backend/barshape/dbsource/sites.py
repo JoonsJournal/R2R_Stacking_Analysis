@@ -59,10 +59,9 @@ class Site:
                 for i in range(1, int(self.fp["count"]) + 1)]
 
     def public(self) -> dict:
-        """What the screen may see: no user name, no password."""
-        return {"id": self.id, "name": self.name, "country": self.country, "tz": self.tz, "host": self.target.host,
-                "port": self.target.port, "database": self.target.database, "table": self.table,
-                "driver": self.target.driver, "encrypt": self.target.encrypt, "has_password": self.has_password, "warn_rows": self.warn_rows,
+        """What the screen may see (U-198 ② · 8단계 §3-1): the site's name · country · time zone and whether it can be used — no
+        address · port · database · table · driver · user · password (the server keeps them; the screen picks a site only)."""
+        return {"id": self.id, "name": self.name, "country": self.country, "tz": self.tz, "usable": self.has_password, "warn_rows": self.warn_rows,
                 "query_timeout_s": self.target.query_timeout, "cache": self.cache, "cache_days": self.cache_days,
                 "auto_collect": {k: self.collect[k] for k in ("enabled", "every_minutes", "quiet_hours")}}
 

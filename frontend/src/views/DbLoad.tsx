@@ -22,8 +22,8 @@ const dsLabel = (d: DatasetInfo) => `${d.name}${d.source === 'db' ? ` · 사이�
 function StatusChip({ st, busy, site }: { st: SiteStatus | null; busy: boolean; site: string }) {
   if (busy || !st) return <span className="chip" data-testid="db-status">● 확인 중…</span>;
   return st.ok ? (
-    <span className="chip ok" data-testid="db-status" title={`${st.driver} · ${st.encrypted == null ? '암호화 확인 불가(권한 없음)' : st.encrypted ? '암호화' : '암호화 안 함'}${st.encrypt ? ` (encrypt: ${st.encrypt})` : ''} · 확인 ${st.checked_at.replace('T', ' ')}`}>
-      <span style={{ color: 'var(--st-ok)' }}>●</span> 연결됨 · {st.latency_ms} ms · SQL Server {st.server_version?.split(' ')[0]}
+    <span className="chip ok" data-testid="db-status" title={`확인 ${st.checked_at.replace('T', ' ')}${st.last_ok ? ` · 마지막 성공 ${st.last_ok.replace('T', ' ')}` : ''}`}>{/* (U-198 ②: no server make · version · driver words) */}
+      <span style={{ color: 'var(--st-ok)' }}>●</span> 연결됨 · {st.latency_ms} ms
     </span>
   ) : (
     <span className="chip warn" data-testid="db-status" title={`연결 실패 — ${site} · ${st.error_info?.category ?? '까닭 모름'}${st.error_info?.code != null ? ` · 오류 번호 ${st.error_info.code}` : ''}${st.last_ok ? ` · 마지막 성공 ${st.last_ok.replace('T', ' ')}` : ''} — 자세한 것은 서버의 기록`}>
@@ -50,7 +50,7 @@ export default function DbLoad() {
     setStBusy(true);
     let r: SiteStatus;
     try { r = await api.siteStatus(mine, refresh); } catch (e) {
-      r = { ok: false, error: e instanceof Error ? e.message : String(e), checked_at: '', cached: false, driver: null, latency_ms: null, server_version: null, encrypted: null };
+      r = { ok: false, error: e instanceof Error ? e.message : String(e), checked_at: '', cached: false, latency_ms: null };
     }
     if (siteNow.current !== mine) return;
     setSt(r); setStBusy(false);
@@ -277,8 +277,7 @@ export default function DbLoad() {
   if (!sitesRes.sites.length) {
     return (
       <div className="small" data-testid="db-no-sites">
-        DB 사이트가 설정되지 않았습니다. <code>{sitesRes.config_dir}/sites.example.yaml</code> 을 <code>sites.yaml</code> 로 복사해 호스트·DB 를 적고,
-        비밀번호는 <code>secrets.yaml</code>(또는 환경변수 <code>R2R_DB_PW_&lt;사이트&gt;</code>)에 넣은 뒤 서버를 다시 시작하세요. 파일 로드는 아래에서 할 수 있습니다.
+        DB 사이트가 아직 정해지지 않았습니다 — 서버 담당자에게 알려 주세요(설치 안내서의 'DB 사이트'). 파일 로드는 아래에서 할 수 있습니다.{/* (U-198 ②: no server folder · file name on the screen) */}
       </div>
     );
   }
@@ -292,7 +291,7 @@ export default function DbLoad() {
         </select>
         <StatusChip st={st} busy={stBusy} site={site?.name ?? siteId ?? ''} />
         <button type="button" className="btn sm" onClick={() => check(true)} disabled={stBusy}>연결 테스트</button>
-        {site && !site.has_password && <span className="small muted">비밀번호 없음</span>}{/* (v0.7.0 H4 · review S5-12 §2: site names only — no address · database · table, in either frame) */}
+        {site && !site.usable && <span className="small muted" data-testid="db-not-usable">이 사이트는 아직 쓸 수 없음 — 서버 담당자에게</span>}{/* (v0.7.0 H4 · review S5-12 §2: site names only — no address · database · table, in either frame) */}
       </div>
 
       <div className="db-grid">

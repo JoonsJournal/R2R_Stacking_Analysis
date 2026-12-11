@@ -119,8 +119,9 @@ export interface DatasetInfo {
   uploads: { at: string; n_files: number; n_new: number }[];
 }
 // ---- DB source (sites)
-export interface Site { id: string; name: string; country: string; tz: string; host: string; port: number; database: string; table: string; driver: string; has_password: boolean; warn_rows: number; query_timeout_s: number }
-export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; server_name?: string | null; encrypt?: 'require' | 'prefer' | 'off'; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean;
+/** U-198 ② · 8단계 §3-1: a site as the screen may know it — no address · port · database · table · driver (the server keeps them). */
+export interface Site { id: string; name: string; country: string; tz: string; usable: boolean; warn_rows: number; query_timeout_s: number }
+export interface SiteStatus { ok: boolean; latency_ms: number | null; connect_ms?: number; error: string | null; checked_at: string; last_ok?: string; cached: boolean;
   /** the error's class (the server's safe text — dbsource/errors: 연결 끊김 · 권한 · 조회 시간 초과 …) */ error_info?: { category?: string; kind?: string; code?: number | null } }
 export interface Catalog {
   since: string | null; until: string | null; n_cached: number; models: string[];
@@ -947,7 +948,7 @@ export const api = {
     get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to, only: p.only })}`),
   rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'datum', n: number | null = null, dataset: string | null = null) =>
     get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode, ref, n, dataset })}`),
-  sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[]; config_dir: string }>),
+  sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[] }>),
   siteStatus: (id: string, refresh = false) => request('GET', `/sites/${encodeURIComponent(id)}/status${refresh ? '?refresh=true' : ''}`, {}, null)
     .then((r) => r.json() as Promise<SiteStatus>),
   cacheStatus: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/cache`).then((r) => r.json() as Promise<CacheStatus>),
