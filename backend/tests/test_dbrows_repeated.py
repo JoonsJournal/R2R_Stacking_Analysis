@@ -155,3 +155,15 @@ def test_the_load_and_the_rebuild_use_the_one_function():
     from app import jobs
     src = inspect.getsource(jobs)
     assert "drop_repeated" in src and src.count("def drop_repeated") == 0  # (the load calls app.dbrows — no copy)
+
+
+def test_a_na_row_whose_dummy_record_differs_is_counted_apart():
+    """S7-182a §2-7: dropped as 나, but its ADDITIONAL_DATUM · TOTAL_LAYER · model differ from the kept row — counted (the rule
+    the same)."""
+    clean = rows()
+    clean["additional_datum"] = None
+    b = again(clean, _one_layer(clean, 1, 15) | _one_layer(clean, 1, 16)); new = b["index"] >= 100_000
+    b.loc[new, "grade"] = "C"  # (나)
+    b.loc[new & (b["layer_no"] == 16), "additional_datum"] = "2"  # (one of them carries a dummy record the first did not)
+    kept, rep = drop_repeated(b)
+    assert rep["dup_b"] == 2 and rep["dup_b_dummy_diff"] == 1 and len(kept) == len(clean)
