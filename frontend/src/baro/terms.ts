@@ -297,6 +297,22 @@ registerTerms({
   'baro.tune.bars': '쓴 bar', 'baro.tune.dup': '두 번 들어간 행', 'baro.tune.layers': '층 수가 맞지 않은 bar', 'baro.tune.ng': 'NG 로 나눈 구간', 'baro.tune.already': '이미 받은 bar', 'baro.tune.margin': '마진 대조', 'baro.tune.marginSeen': '있음(받기 기록)', 'baro.tune.warn': '경고',
   // (8단계 §4 — 나라 · 위치)
   'baro.where.me': '내 위치', 'baro.where.there': '자료', 'baro.where.meTip': '이 브라우저의 시각대 {tz} 로 정함 — 설정에서 고침', 'baro.where.thereTip': '이 데이터 세트의 사이트 시각대 {tz} — 자료의 시각은 이 시각', 'baro.where.none': '파일 · 옛 데이터 세트 — 나라를 모름',
+  // (8단계 §2-1 걸음 2 · 3 — 시안 S8_2 · S8_3)
+  'baro.dbs.rangeTitle': '받을 범위', 'baro.dbs.clocks': '현지 {site} · 내 시각 {mine}', 'baro.dbs.period': '기간', 'baro.dbs.siteClock': '사이트 현지 시각',
+  'baro.dbs.p.hour': '최근 1시간', 'baro.dbs.p.today': '오늘', 'baro.dbs.p.1d': '어제', 'baro.dbs.p.3d': '3일', 'baro.dbs.p.1w': '7일',
+  'baro.dbs.equips': '설비', 'baro.dbs.equipsN': '{n} / {of} 고름 · 비우면 전체', 'baro.dbs.find': '찾기', 'baro.dbs.dim': '흐린 설비 = 최근에 자료 없음', 'baro.dbs.widening': '넓히는 중 {s} 초',
+  'baro.dbs.models': '제품 모델', 'baro.dbs.modelsHint': '비우면 전체 · 쉼표로 여럿', 'baro.dbs.target': '받을 곳', 'baro.dbs.targetNew': '새 데이터 세트', 'baro.dbs.targetAdd': '{name} 에 더하기', 'baro.dbs.nameHint': '새 데이터 세트 이름(비우면 사이트 · 날짜)',
+  'baro.dbs.preview': '미리보기', 'baro.dbs.previewing': '세는 중 — {what}', 'baro.dbs.previewAt': '{s} 초에 셈', 'baro.dbs.previewWait': '세는 중…', 'baro.dbs.previewAsk': '기간과 설비를 고르고 [조회 미리보기]', 'baro.dbs.previewStop': '미리보기 그만두기', 'baro.dbs.previewAgain': '미리보기 다시',
+  'baro.dbs.rows': '행', 'baro.dbs.rolls': '롤', 'baro.dbs.equipsBox': '설비', 'baro.dbs.eta': '예상 시간', 'baro.dbs.about': '약 {d}', 'baro.dbs.when': '자료의 때', 'baro.dbs.cache': '서버 캐시', 'baro.dbs.cacheLine': '이미 있는 10 분 칸 {kept}',
+  'baro.dbs.mem': '이 PC 의 메모리', 'baro.dbs.memLine': '필요 {need} · 여유 {free}', 'baro.dbs.memWarn': '메모리가 모자랄 수 있음 — 기간을 줄이거나 새 데이터 세트로',
+  'baro.dbs.note': '두 번 들어간 행 · 더미 층은 받을 때 걸러집니다. 받는 동안 이 창을 닫아도 이어지고, 상태 줄에서 진행을 봅니다.', 'baro.dbs.load': '받기',
+  'baro.dbs.cutTime': '시각으로 자르기(기본)', 'baro.dbs.cutRoll': '롤 완결(시험)', 'baro.dbs.typed': '목록에 없는 설비(쉼표로)', 'baro.dbs.cacheHere': '이 사이트의 서버 캐시',
+  'baro.dbs.min': '{m} 분', 'baro.dbs.sec': '{s} 초', 'baro.dbs.minSec': '{m} 분 {s} 초',
+  'baro.dbs.starting': '받기를 시작하는 중…', 'baro.dbs.running': '받는 중 — {i} / {n}', 'baro.dbs.passed': '{d} 지남', 'baro.dbs.left': '약 {d} 남음',
+  'baro.dbs.closeNote': '창을 닫아도 이어집니다. 그만두면 앞의 데이터 세트는 그대로 남습니다.', 'baro.dbs.bg': '뒤에서 계속', 'baro.dbs.stop': '그만두기',
+  'baro.dbs.done': '받기 끝 — {d}', 'baro.dbs.cancelled': '그만둠 — 앞의 데이터 세트 그대로', 'baro.dbs.failed': '받기 실패', 'baro.dbs.into': "데이터 세트 '{name}' 에 넣음",
+  'baro.dbs.newBars': '새 bar', 'baro.dbs.dsBars': '데이터 세트의 bar', 'baro.dbs.already': '이미 있던 bar(건너뜀)', 'baro.dbs.dup': '두 번 들어간 행(뺌)', 'baro.dbs.mismatch': '쓸 수 없는 bar — 층 수 어긋남',
+  'baro.dbs.doneNote': '롤 경향 · 현상 지도는 설비 분석에서 [계산] 을 누를 때 셈합니다.', 'baro.dbs.again': '더 받기', 'baro.dbs.openDs': '데이터 세트 열기', 'baro.dbs.closeDone': '닫기',
   // (8단계 §2-3 — 데이터 세트 창)
   'baro.dsp.wait': '데이터 세트를 읽는 중…', 'baro.dsp.scan': '다시 읽기', 'baro.dsp.scanned': '데이터 세트 목록을 다시 읽음', 'baro.dsp.recomputeAll': '모두 다시 계산', 'baro.dsp.allStarted': '모두 다시 계산을 시작함 — 상태 줄의 일 목록',
   'baro.dsp.col.name': '이름', 'baro.dsp.col.where': '나라 · 사이트', 'baro.dsp.col.time': '자료의 때(사이트 현지)', 'baro.dsp.col.bars': 'bar', 'baro.dsp.col.size': '크기', 'baro.dsp.col.state': '상태',

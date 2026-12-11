@@ -49,9 +49,8 @@ test('[연결] → the range of that site in the modal → a load ends with the 
   await expect(m.getByTestId('dbc-band')).toHaveAttribute('data-ok', '1', { timeout: 20_000 });
   await m.getByTestId('dbc-go').click();
   await expect(m.getByTestId('dbc-steps')).toHaveAttribute('data-step', 'range');
-  await expect(m.getByTestId('db-load')).toBeVisible();
-  await expect(m.locator('#db-site')).toHaveCount(0); // (the site was picked in step 1)
-  await expect(m.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
+  await expect(m.getByTestId('dbs-range')).toBeVisible(); // (the 시안 S8_2 — the site was picked in step 1)
+  await expect(m.locator('#db-site')).toHaveCount(0);
   await m.getByLabel('조회 시작').fill('2026-11-03T00:00');
   await m.getByLabel('조회 끝').fill('2026-11-03T23:59');
   await m.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check({ timeout: 30_000 }).catch(async () => {
@@ -63,8 +62,11 @@ test('[연결] → the range of that site in the modal → a load ends with the 
   const name = `e2e-dbc-${Date.now()}`;
   await m.getByLabel('DB 데이터셋 이름').fill(name);
   await m.getByTestId('db-load-go').click();
+  await expect(m.getByTestId('dbc-steps')).toHaveAttribute('data-step', 'load', { timeout: 15_000 }); // (the 시안 S8_3)
+  await expect(m.locator('[data-testid=dbs-progress], [data-testid=dbs-done]')).toBeVisible();
   await expect.poll(async () => ((await (await page.request.get('/api/datasets')).json()) as { name: string }[]).some((d) => d.name === name),
     { timeout: 150_000 }).toBe(true);
+  await expect(m.getByTestId('dbs-done')).toHaveAttribute('data-status', 'done', { timeout: 60_000 });
   expect(await page.locator('.core-dialog').innerText()).not.toMatch(HIDDEN);
   const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];
   for (const d of list.filter((x) => x.name === name)) expect((await page.request.delete(`/api/datasets/${d.id}`)).ok()).toBeTruthy(); // (the shared fixture as it was)

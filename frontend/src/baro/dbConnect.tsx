@@ -3,11 +3,10 @@
 // band (● · round trip · last success · the site's clock · mine · the difference) · [연결] only while ● · [옵션 ≫] folded.
 // 2 · 3 범위 · 받기: the range · preview · load of that site (the old ① screen's parts in this modal — the site given; the frame's
 // shape for them is the next pass) · the load goes on when the modal closes (the status line's list).
-import { useEffect, useMemo, useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, setApiDataset, type Site, type SiteStatus } from '../api';
-import DbLoad from '../views/DbLoad';
-import { LoadModal } from '../views/LoadModal';
+import { DbProgress, DbRange } from './dbSteps';
+import { useUI } from '../store';
 import { t } from '../core/terms';
 
 const KEEP = 'anda.baro.db.site'; // ('다음에도 이 사이트로' — this browser's)
@@ -28,7 +27,10 @@ export function DbConnect({ root }: { root: string | null }) {
   const [again, setAgain] = useState(() => kept() != null);
   const [st, setSt] = useState<SiteStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<'server' | 'range'>('server');
+  const [step, setStep] = useState<'server' | 'range' | 'load'>('server');
+  const job = useUI((x) => x.loadJob);
+  const jobAt = useRef<string | null>(job?.id ?? null);
+  useEffect(() => { if (job && job.id !== jobAt.current) { jobAt.current = job.id; setStep('load'); } }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- (a load started in step 2 → step 3)
   const [more, setMore] = useState(false);
   useEffect(() => {
     let live = true;
@@ -56,19 +58,21 @@ export function DbConnect({ root }: { root: string | null }) {
     <div className="row small" data-testid="dbc-steps" data-step={step} style={{ gap: 12, marginBottom: 8, color: 'var(--text-2)' }}>
       {(['server', 'range', 'load'] as const).map((k, i) => <span key={k} style={{ fontWeight: (step === 'server' ? k === 'server' : k !== 'server') ? 700 : 400, color: (step === 'server' ? k === 'server' : k !== 'server') ? 'var(--text-1)' : undefined }}>{i + 1} {t(`baro.dbc.step.${k}`)}</span>)}
     </div>);
-  if (step === 'range' && site) {
-    setApiDataset(root); // (the old parts read the data set the frame shows — the merge target 'this data set')
+  if (step !== 'server' && site && cur) {
+    setApiDataset(root); // (the merge target 'this data set' — the frame's)
+    const top = (title: string, sub: string, steps = true) => (
+      <div className="row" data-testid="dbc-steps" data-step={step} style={{ padding: '14px 20px', gap: 12, alignItems: 'center' }}>
+        <b style={{ fontSize: 18 }}>{title}</b>
+        {sub ? <span className="small" style={{ color: 'var(--text-2)' }}>{sub}</span> : <>
+          <span className="small" data-testid="dbc-site-name" style={{ border: '1px solid var(--stroke-2)', borderRadius: 4, padding: '4px 10px' }}>{cur.name}</span>
+          <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.dbs.clocks', { site: clock(cur.tz), mine: clock(myTz()) })}</span></>}
+        <span style={{ flex: 1 }} />
+        {steps && <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.dbc.step.server')} ✓ · <b style={{ color: step === 'range' ? 'var(--accent)' : undefined }}>{t('baro.dbc.step.range')}</b> · <b style={{ color: step === 'load' ? 'var(--accent)' : undefined }}>{t('baro.dbc.step.load')}</b></span>}
+      </div>);
     return (
-      <div data-testid="dbc" data-site={site} style={{ minWidth: 820, maxWidth: 1100 }}>
-        {head}
-        <div className="row small" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
-          <b data-testid="dbc-site-name">{cur?.name}</b><span className="muted">{cur?.country} · {cur?.tz}</span>
-          <button type="button" className="core-btn t-body" data-testid="dbc-back" onClick={() => setStep('server')}>{t('baro.dbc.back')}</button>
-        </div>
-        <MemoryRouter initialEntries={[`/data${root ? `?dataset=${encodeURIComponent(root)}` : ''}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <DbLoad fixedSite={site} />
-          <LoadModal />
-        </MemoryRouter>
+      <div data-testid="dbc" data-site={site}>
+        {step === 'range' ? <DbRange site={site} back={() => setStep('server')} close={closeDialog} head={top(t('baro.dbs.rangeTitle'), '')} />
+          : <DbProgress close={closeDialog} again={() => setStep('range')} head={(title, sub) => top(title, sub || `${cur.name}`, false)} />}
       </div>);
   }
   const d = cur ? ahead(cur.tz) : 0;

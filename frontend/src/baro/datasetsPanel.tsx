@@ -9,6 +9,8 @@ import { t } from '../core/terms';
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
 export const setRootGo = (f: (root: string) => void) => { go = f; };
+export const hasGo = () => !!go;
+export const goRoot = (root: string) => { go?.(root); };
 
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`);
 const closeDialog = () => { document.querySelector<HTMLButtonElement>('.core-dialog [data-cmd="dialog.close"]')?.click(); };

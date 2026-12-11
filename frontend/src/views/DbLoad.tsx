@@ -34,7 +34,9 @@ function StatusChip({ st, busy, site }: { st: SiteStatus | null; busy: boolean; 
 
 /** `fixedSite` (8단계 §2-1 걸음 2 · 3): the 2판 DB connection modal chose the site in its first step — this screen takes it as
  *  given (no site picker here) and is the range · preview · load of that site. */
-export default function DbLoad({ fixedSite }: { fixedSite?: string } = {}) {
+/** The DB load's state and doings (8단계 §2-1 · S7-173a: one behaviour, two looks — the old ① screen below and the 2판 modal's
+ *  steps 2 · 3 in the 시안's shape) — `fixedSite`: the site picked in the modal's first step. */
+export function useDbLoad(fixedSite?: string) {
   const current = useDatasetId();
   const set = useUI((s) => s.set);
   const version = useUI((s) => s.dsVersion);
@@ -274,6 +276,11 @@ export default function DbLoad({ fixedSite }: { fixedSite?: string } = {}) {
     if (q.length) setAsk(q); else start();
   };
 
+  return { current, set, version, sitesRes, sitesErr, sitesRetry, siteId, setSiteId, site, st, setSt, stBusy, setStBusy, siteNow, check, catHour, catErr, catRetry, catWide, setCatWide, wide, setWide, cat, widen, typedEquips, setTypedEquips, equips, setEquips, modelText, setModelText, models, tz, from, setFrom, to, setTo, fromIso, toIso, periodErr, boundary, setBoundary, cutTo, setCutTo, allEquips, filter, pv, setPv, pvErr, setPvErr, fieldErr, setFieldErr, seq, busy, setBusy, pj, setPj, equipsKey, datasets, target, setTarget, restored, targetFromForm, fromMemo, setFromMemo, targetAuto, tgt, mc, setMc, ask, setAsk, cst, setCst, askClear, setAskClear, clearCache, name, setName, formFill, mergeCheck, showErr, doPreview, pvCut, setPvCut, cancelPreview, next, nextHourGo, applyPreset, start, doLoad };
+}
+
+export default function DbLoad({ fixedSite }: { fixedSite?: string } = {}) {
+  const { current, sitesRes, sitesErr, sitesRetry, siteId, setSiteId, site, st, stBusy, check, catErr, catRetry, catWide, wide, cat, widen, typedEquips, setTypedEquips, equips, setEquips, modelText, setModelText, models, from, setFrom, to, setTo, fromIso, toIso, periodErr, boundary, setBoundary, cutTo, pv, pvErr, fieldErr, setFieldErr, busy, pj, datasets, target, setTarget, fromMemo, targetAuto, tgt, mc, ask, setAsk, cst, askClear, setAskClear, clearCache, name, setName, doPreview, pvCut, cancelPreview, next, nextHourGo, applyPreset, start, doLoad } = useDbLoad(fixedSite);
   if (sitesErr) return <LoadState err={sitesErr} onRetry={sitesRetry} compact />;
   if (!sitesRes) return <LoadState err={null} compact />;
   if (!sitesRes.sites.length) {
