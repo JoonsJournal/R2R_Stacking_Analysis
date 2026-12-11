@@ -1,3 +1,5 @@
+**12/12 02:59 — rc7 → `e08b41c3`(게이트 u204e 초록)** — backend `1320 passed` · e2e `1 flaky` · `14 skipped` · `897 passed (35.6m)` · flaky `datum.spec.ts:8`(seoul — 이 가지 밖). 새 리뷰 없음 확인 뒤 앞당김. 검토의 답(묶음 · 짜임 둘 · 0.6 꼴)을 기다림.
+
 **12/12 02:02 — rc7 → `4ecd761c`(게이트 u204d 초록 · flaky 0) · 차례에 기대던 시험 고침 · 0.6 꼴 데이터 세트를 만들어 봄(30 분 안) · 남은 일은 검토의 답 뒤**
 - **u204d**(로그 그대로): backend `1320 passed` · e2e `14 skipped` · `898 passed (35.5m)` · flaky 0 → rc7 `c109e567..4ecd761c`(남은 때 함수 · 저장 길 시험 · 더미 표시).
 - **차례에 기대던 시험**(어제 이름 적음) `e08b41c3`: `test_precompute_after_load::test_the_hook_starts_the_labels_and_the_setting_stops_it` 은 앞 시험이 받은 자료(`store.data`)에 기댐 — 고른 벌에서 그 앞 시험 없이 돌면 짐. 시험 쪽: 자료가 없으면 제 것을 받음. 혼자 · 다른 파일 뒤 · 그 파일 온 벌 모두 지남.
