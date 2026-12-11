@@ -20,7 +20,7 @@ class _Fake:
 def test_a_running_load_is_listed_and_a_finished_one_not(monkeypatch):
     monkeypatch.setitem(loads.jobs, "L1", _Fake())
     monkeypatch.setitem(loads.jobs, "L2", type("D", (_Fake,), {})("done"))
-    rows = [j for j in TestClient(app).get("/q/jobs").json()["jobs"] if j.get("kind") == "load"]
+    rows = [j for j in TestClient(app).get("/q/jobs").json()["jobs"] if j.get("id") in ("load:L1", "load:L2")]  # (only this test's — an earlier test's load may still be listed)
     assert [r["id"] for r in rows] == ["load:L1"]
     r = rows[0]
     assert r["status"] == "running" and r["stage"] == "DB 읽기" and r["fraction"] == 0.4 and [s["label"] for s in r["stages"]] == ["조회 계획", "DB 읽기"]
