@@ -1,3 +1,9 @@
+**12/12 08:46 — 게이트 u204g · u204h 짐(둘 다 제 시험 쪽) · 고침 · 게이트 u204i(`3c734f2b`) 도는 중**
+- **u204g**(`fa2116f9`): `STOP 08:25 (unit)` · `1 failed | 875 passed` — U-199 시험: 새 낱말 `baro.al.noMem` 이 빠진 목록에 없음. 게이트 앞에 `npm test` 를 안 돌린 제 잘못 → 목록에 넣음 `65f22548`(낱말 빠짐 140).
+- **u204h**: unit · build ok · backend `1 failed, 1325 passed` · `STOP 08:44 (backend)` — `test_dbrows_repeated::test_the_end_digit_rounded_is_the_same_and_counted_apart`. 혼자 다섯 번 지남 · **차례에 기댐**: `rows()` 가 모듈 하나의 난수기를 나눠 써, 이번에 `test_align_check` 에 넣은 시험 둘(rows 를 가져다 씀 · 앞에 돎)이 값을 밀어 한 값이 6 째 자리 경계 → +3e-7 이 갈림. 고침: 부를 때마다 같은 씨앗 · 값은 셋째 자리(시험 쪽만) · 두 차례 모두 지남.
+- 그 사이 지은 것: **점검 그만두기**(계획표 · 맞추기의 점검이 설비마다 [그만두기] 를 봄 · 맞추기 줄에 설비 n / N · 그만둔 점검은 health.json 을 쓰지 않음 · 시험) · **§2-2 서로 기다리지 않음** 시험(2판 한도 1 에서도 맞추기 끝남 · 그 사이 창의 일은 뒤에 돎) · 사진 S8_9 스크립트(띠 · 계획표 · 도는 중 · 보고 — e2e 뒤에 찍음).
+- 게이트 나무 시험 DB: `test_rebuild_rows · test_dbrows_repeated · test_align_check · test_load_api` `38 passed`.
+
 **12/12 08:26 — S7-182b 받음 · 제 잘못: 04:22 에 게이트를 기다린다 적고 차례를 끝냄(4 시간 멈춤 · 표시 어림 12:00) · 게이트 u204f 빨강 — 뿌리를 찾아 고침 · 맞추기 시험 지남 · 게이트 u204g(`fa2116f9`) 도는 중**
 - **u204f**(`4e25e37e` · 로그 그대로): unit `876 passed | 7 skipped` · backend `1322 passed, 9 skipped, 2 xfailed` · e2e **`22 failed` · `14 skipped` · `876 passed (45.3m)` · `STOP 05:19 (e2e)`** → rc7 앞당기지 않음.
   - 22 가운데 21 은 utc 의 3D 화면(axes 2 · bar_layout 13 · bar_scale 4 · bar_view_tools 2 — `bar-3d` 가 그려지지 않음 · 시점 단추 없음). seoul 의 같은 시험은 지남. 첫 실패는 **`audit.spec.ts:93`(utc · 두 번째 — 01:06 에 '지켜봄' 이라 적은 것)**.
