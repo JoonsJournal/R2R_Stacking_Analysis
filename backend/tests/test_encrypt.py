@@ -17,7 +17,7 @@ def _yaml(tmp_path, extra: str) -> None:
 def test_default_prefer_and_bad_values(tmp_path):
     _yaml(tmp_path, "")
     (s,), _ = sites.load(tmp_path)
-    assert s.target.encrypt == "prefer" and "encrypt" not in s.public()  # (U-198 ②: the screen does not get it)
+    assert s.target.encrypt == "prefer" and s.public()["encrypt"] == "prefer"
     _yaml(tmp_path, "    encrypt: REQUIRE\n")
     assert sites.load(tmp_path)[0][0].target.encrypt == "require"
     _yaml(tmp_path, "    encrypt: yes-please\n")

@@ -59,7 +59,7 @@ HIDDEN_STATUS = ("driver", "server_version", "server_name", "encrypted", "databa
 @router.get("/sites")
 def list_sites():
     ss, default = all_sites()
-    return {"default": default, "sites": [s.public() for s in ss]}  # (U-198 ②: no folder of the server's)
+    return {"default": default, "sites": [s.screen() for s in ss]}  # (U-198 ②: no folder of the server's)
 
 
 @router.get("/sites/{site_id}/status")
