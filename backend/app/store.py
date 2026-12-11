@@ -46,6 +46,11 @@ STAGING_AGE_S = 12 * 3600  # a load's staging files (its DB rows, its spilled pi
 # the engine's dataset.save writes a new folder and carries only its KEEP_FILES (loads.json), so every append dropped them all:
 # every roll file · every label row was made again after each DB pull. save_keeping carries these into the new folder.
 DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase")
+# 검토 S7-181a §1-1: what the user put into a data set's folder by hand — 확정 사례 · 설비 기록 · 롤 이력 · 보기 기본값. Kept across
+# every save as the derived ones are (the engine's save replaced the folder and they were lost — since 0.6). A file the app writes
+# into a data set's folder is on one of these lists (test_user_files_kept reads the code).
+USER_FILES = ("cause_cases.json", "equip_records.json", "roll_history.json", "view_settings.json")
+REMADE = ("cause_ledger.json", "engine_refused.json", "bar_summary.parquet", "roll_summary.parquet", "equip_summary.parquet", "summary.json")  # (made again from the data — may go with a save; the summary tables: the load's 화면 준비)
 
 
 REFUSED = "engine_refused.json"
@@ -153,7 +158,7 @@ def disp_guard(data, target: Path) -> None:
 
 
 def save_keeping(data, root: Path, **kw) -> Path:
-    """dataset.save — the DERIVED entries of the folder it replaces set aside (".<id>.keep-*") and put back into the new one
+    """dataset.save — the DERIVED entries and the user's own files (USER_FILES) of the folder it replaces set aside (".<id>.keep-*") and put back into the new one
     (what the new folder already has is left as it is). A save that fails: they go back into the folder as it was.
     검토 S7-165c 다: refused first when it would drop an equipment's displacement table (disp_guard)."""
     import uuid
@@ -162,7 +167,7 @@ def save_keeping(data, root: Path, **kw) -> Path:
     disp_guard(data, target)
     aside = None
     if target.is_dir():
-        have = [n for n in DERIVED if (target / n).exists()]
+        have = [n for n in (*DERIVED, *USER_FILES) if (target / n).exists()]
         if have:
             aside = root / f".{data.info['id']}.keep-{uuid.uuid4().hex[:6]}"
             aside.mkdir()
