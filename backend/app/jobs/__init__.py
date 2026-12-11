@@ -1030,7 +1030,8 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
     for i, (base, res, new, changed) in enumerate(results, 1):
         if changed:
             entry = {"at": job.uploaded_at, "n_files": len(job.uploads) if job.source == "file" else len(res.accepted),
-                     "n_new": len(res.accepted), "source": job.source, **({"rebuild": True, "rule": job.db.get("report", {}).get("rule")} if job.rebuild_of else {})}
+                     "n_new": len(res.accepted), "source": job.source, **({"rebuild": True} if job.rebuild_of else {}),
+                     **({"rule": (job.db.get("report") or {}).get("rule")} if job.source == "db" else {})}  # (the duplicate rule its rows went through — the check reads it)
             if job.source == "db":
                 new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"), country=job.db.get("country"))
                 dataset.mark_reload(new)

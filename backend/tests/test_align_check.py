@@ -32,6 +32,22 @@ def test_the_kinds_are_counted_and_rebuild_is_chosen(tmp_path):
     assert sorted(x.name for x in p.iterdir()) == sorted([*before, "health.json"])  # (read only — the health file the one written)
 
 
+def test_duplicates_already_dropped_by_todays_rule_are_not_to_fix(tmp_path):
+    """The kept rows file holds the rows as received; when every DB load since the last rebuild went through today's rule the
+    bars have no duplicates — counted (the report), not a reason (S7-182b · the align test: after a rebuild still 'rebuild')."""
+    from app import dbrows
+    clean = rows()
+    b = again(clean, clean["bar_no"] == 2); b.loc[b["index"] >= 100_000, ["equip_id", "grade"]] = [9, "C"]
+    p = _set(tmp_path, b)
+    d = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    for ups, todo in (([{"source": "db", "rule": 1}], "rebuild"),
+                      ([{"source": "db"}, {"source": "db", "rebuild": True, "rule": dbrows.RULE}], "none"),
+                      ([{"source": "db", "rebuild": True, "rule": dbrows.RULE}, {"source": "db", "rule": dbrows.RULE - 1}], "rebuild")):
+        (p / "dataset.json").write_text(json.dumps({**d, "uploads": ups}), encoding="utf-8")
+        h = align.check(p, key=d.get("cache_key"), again=True)
+        assert h["todo"] == todo and ("dup" in h["why"]) == (todo == "rebuild") and h["dup"]["dup_b"] == 60, (ups, h["todo"], h["why"])
+
+
 def test_kept_until_the_rows_change(tmp_path, monkeypatch):
     p = _set(tmp_path, rows())
     h1 = align.check(p, key="k")
