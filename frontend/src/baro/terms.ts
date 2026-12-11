@@ -314,6 +314,9 @@ registerTerms({
   'baro.dbs.newBars': '새 bar', 'baro.dbs.dsBars': '데이터 세트의 bar', 'baro.dbs.already': '이미 있던 bar(건너뜀)', 'baro.dbs.dup': '두 번 들어간 행(뺌)', 'baro.dbs.mismatch': '쓸 수 없는 bar — 층 수 어긋남',
   'baro.dbs.doneNote': '롤 경향 · 현상 지도는 설비 분석에서 [계산] 을 누를 때 셈합니다.', 'baro.dbs.again': '더 받기', 'baro.dbs.openDs': '데이터 세트 열기', 'baro.dbs.closeDone': '닫기',
   // (8단계 §2-3 — 데이터 세트 창)
+  'baro.dsp.count': '{n} 개 · 이 PC 에 {size}', 'baro.dsp.fileOpen': '파일 불러오기', 'baro.dsp.oneDay': '{d} 하루', 'baro.dsp.picked': '고른 데이터 세트', 'baro.dsp.ok': '바꿈', 'baro.dsp.renamed': '이름을 {name} 으로',
+  'baro.dsp.diff': '(내 시각 {h} 시간)', 'baro.dsp.side.site': '사이트', 'baro.dsp.side.tz': '시각대', 'baro.dsp.side.came': '받은 길', 'baro.dsp.side.bars': 'bar', 'baro.dsp.side.size': '크기', 'baro.dsp.side.time': '자료의 때',
+  'baro.dsp.more': '더 받기', 'baro.dsp.rename': '이름 바꾸기', 'baro.dsp.foot': '한 데이터 세트는 한 사이트의 자료입니다. 나라가 다른 자료는 섞지 않고 데이터 세트를 나눕니다.',
   'baro.dsp.wait': '데이터 세트를 읽는 중…', 'baro.dsp.scan': '다시 읽기', 'baro.dsp.scanned': '데이터 세트 목록을 다시 읽음', 'baro.dsp.recomputeAll': '모두 다시 계산', 'baro.dsp.allStarted': '모두 다시 계산을 시작함 — 상태 줄의 일 목록',
   'baro.dsp.col.name': '이름', 'baro.dsp.col.where': '나라 · 사이트', 'baro.dsp.col.time': '자료의 때(사이트 현지)', 'baro.dsp.col.bars': 'bar', 'baro.dsp.col.size': '크기', 'baro.dsp.col.state': '상태',
   'baro.dsp.file': '파일', 'baro.dsp.st.open': '지금 엶', 'baro.dsp.st.calc': '계산 필요', 'baro.dsp.st.ready': '준비됨', 'baro.dsp.open': '열기', 'baro.dsp.recompute': '다시 계산', 'baro.dsp.recomputed': '{name} — 다시 계산함',

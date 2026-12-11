@@ -1,10 +1,12 @@
-// 8단계 §2-3 (시안 5): 데이터 세트 — the list (name · country · site · the data's time (the site's clock) · bars · size · state) and
-// its doings: [열기] the frame's one way of changing the data set (the explorer's go — sync '라') · [다시 계산] · [지우기…] (asked
-// once more · the one shown cannot be removed — said why) · [다시 읽기] (scan) · [모두 다시 계산] · the disk line. The roll grouping's
-// editing stays in the old ① screen until 걸음 9 (rc8 if not reached).
+// 8단계 §2-3 (시안 S8_5): 데이터 세트 — head: the count · the size on this PC · [DB 연결…] [파일 불러오기…] [모두 다시 계산]; the list (이름 ·
+// 국가 · 사이트 · 자료의 때(현지) · bar · 크기 · 상태) and on the right the one picked: its site · time zone (mine and the difference) ·
+// the way it came · its numbers · [열기] (the explorer's own go — sync '라') · [더 받기…] · [다시 계산] · [이름 바꾸기] · [조정 요약] ·
+// [지우기…] (asked once more · not the one shown — said why). '한 데이터 세트는 한 사이트의 자료' at the foot.
 import { useEffect, useState } from 'react';
 import { api, type DatasetInfo } from '../api';
 import { t } from '../core/terms';
+import { openPanel } from './ribbon';
+import { myTz } from './whereChips';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
@@ -12,57 +14,84 @@ export const setRootGo = (f: (root: string) => void) => { go = f; };
 export const hasGo = () => !!go;
 export const goRoot = (root: string) => { go?.(root); };
 
+const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', accent: 'var(--accent, #22d3ee)' };
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`);
 const closeDialog = () => { document.querySelector<HTMLButtonElement>('.core-dialog [data-cmd="dialog.close"]')?.click(); };
+const offH = (tz: string) => { try { const n = new Date(); return Math.round((new Date(n.toLocaleString('en-US', { timeZone: tz })).getTime() - new Date(n.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()) / 36e5); } catch { return 0; } };
+const when = (p: string[] | null) => (!p ? '—' : p[0].slice(5, 10) === p[1].slice(5, 10) ? t('baro.dsp.oneDay', { d: p[0].slice(5, 10) }) : `${p[0].slice(5, 10)} ~ ${p[1].slice(5, 10)}`);
 
 export function DatasetsPanel({ root }: { root: string | null }) {
   const [list, setList] = useState<DatasetInfo[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const [ask, setAsk] = useState<string | null>(null); // (the data set asked about before [지우기])
-  const [busy, setBusy] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(root);
+  const [ask, setAsk] = useState(false);
+  const [rename, setRename] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [n, setN] = useState(0);
-  useEffect(() => { let live = true; api.datasets().then((l) => { if (live) setList(l); }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); }); return () => { live = false; }; }, [n]);
-  const run = async (key: string, f: () => Promise<unknown>, done: string) => {
-    setBusy(key); setSaid(null);
-    try { await f(); setSaid(done); setN((k) => k + 1); } catch (e) { setSaid(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+  useEffect(() => { let live = true; api.datasets().then((l) => { if (live) { setList(l); setSel((s) => (s && l.some((d) => d.id === s) ? s : l[0]?.id ?? null)); } }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); }); return () => { live = false; }; }, [n]);
+  const run = async (f: () => Promise<unknown>, done: string) => {
+    setBusy(true); setSaid(null);
+    try { await f(); setSaid(done); setN((k) => k + 1); } catch (e) { setSaid(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   if (err) return <div className="small" data-testid="dsp-err">{err}</div>;
   if (!list) return <div className="small" data-testid="dsp-wait">{t('baro.dsp.wait')}</div>;
-  const state = (d: DatasetInfo) => (d.id === root ? t('baro.dsp.st.open') : d.engine_current === false || d.needs_reload ? t('baro.dsp.st.calc') : t('baro.dsp.st.ready'));
+  const state = (d: DatasetInfo) => (d.engine_current === false || d.needs_reload ? t('baro.dsp.st.calc') : d.id === root ? `${t('baro.dsp.st.ready')} · ${t('baro.dsp.st.open')}` : t('baro.dsp.st.ready'));
+  const total = list.reduce((a, d) => a + (d.size_bytes ?? 0), 0);
+  const d = list.find((x) => x.id === sel) ?? null;
+  const td = { padding: '10px 10px', borderBottom: `1px solid ${C.line}` } as const;
+  const diff = d?.tz ? offH(d.tz) - offH(myTz()) : 0;
   return (
-    <div data-testid="dsp" style={{ minWidth: 880, maxWidth: 1200, color: 'var(--text-1)' }}>
-      <div className="row small" style={{ gap: 8, marginBottom: 8, alignItems: 'center' }}>
-        <button type="button" className="core-btn t-body" data-testid="dsp-scan" disabled={!!busy} onClick={() => void run('scan', () => api.scan(), t('baro.dsp.scanned'))}>{t('baro.dsp.scan')}</button>
-        <button type="button" className="core-btn t-body" data-testid="dsp-recompute-all" disabled={!!busy} onClick={() => void run('all', () => api.recomputeAll(), t('baro.dsp.allStarted'))}>{t('baro.dsp.recomputeAll')}</button>
-        {said && <span data-testid="dsp-said" style={{ color: 'var(--text-2)' }}>{said}</span>}
+    <div data-testid="dsp" style={{ width: 'min(1200px, 94vw)', color: 'var(--text-1)' }}>
+      <div className="row" style={{ padding: '4px 0 12px', gap: 10, alignItems: 'center', borderBottom: `1px solid ${C.line}` }}>
+        <span className="small" style={{ color: C.sub }} data-testid="dsp-count">{t('baro.dsp.count', { n: list.length, size: mb(total) })}</span>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="core-btn t-body on" data-testid="dsp-db" onClick={() => openPanel('db')}>{t('baro.c.data.db')}…</button>
+        <button type="button" className="core-btn t-body" data-testid="dsp-file" onClick={() => openPanel('file')}>{t('baro.dsp.fileOpen')}…</button>
+        <button type="button" className="core-btn t-body" data-testid="dsp-recompute-all" disabled={busy} onClick={() => void run(() => api.recomputeAll(), t('baro.dsp.allStarted'))}>{t('baro.dsp.recomputeAll')}</button>
       </div>
-      <table className="small" data-testid="dsp-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr style={{ color: 'var(--text-2)', textAlign: 'left' }}>
-          {['name', 'where', 'time', 'bars', 'size', 'state', ''].map((k) => <th key={k} style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-2)', fontWeight: 400 }}>{k ? t(`baro.dsp.col.${k}`) : ''}</th>)}
-        </tr></thead>
-        <tbody>{list.map((d) => (
-          <tr key={d.id} data-testid="dsp-row" data-id={d.id} data-open={d.id === root ? 1 : 0} style={{ fontWeight: d.id === root ? 700 : 400 }}>
-            <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-1)' }}>{d.name}</td>
-            <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-1)' }} data-testid="dsp-where">
-              {d.country ? <span style={{ border: '1px solid var(--stroke-3)', borderRadius: 3, padding: '0 4px', marginRight: 6 }}>{d.country}</span> : null}
-              {d.source === 'db' ? `${d.site ?? '—'}${d.tz ? ` · ${d.tz}` : ''}` : t('baro.dsp.file')}</td>
-            <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-1)' }}>{d.period ? `${d.period[0]} ~ ${d.period[1]}` : '—'}</td>
-            <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-1)', textAlign: 'right' }}>{d.n_bars.toLocaleString()}</td>
-            <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-1)', textAlign: 'right' }}>{mb(d.size_bytes)}</td>
-            <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-1)' }} data-testid="dsp-state">{state(d)}</td>
-            <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--stroke-1)', whiteSpace: 'nowrap' }}>
-              <button type="button" className="core-btn t-body" data-testid="dsp-open" disabled={d.id === root || !go} onClick={() => { go?.(d.id); closeDialog(); }}>{t('baro.dsp.open')}</button>{' '}
-              <button type="button" className="core-btn t-body" data-testid="dsp-recompute" disabled={!!busy} onClick={() => void run(d.id, () => api.recompute(d.id), t('baro.dsp.recomputed', { name: d.name }))}>{t('baro.dsp.recompute')}</button>{' '}
-              <button type="button" className="core-btn t-body" data-testid="dsp-delete" disabled={d.id === root || !!busy} title={d.id === root ? t('baro.dsp.notOpen') : undefined} onClick={() => setAsk(d.id)}>{t('baro.dsp.delete')}</button>
-            </td>
-          </tr>))}</tbody>
-      </table>
-      {ask && (() => { const d = list.find((x) => x.id === ask); return d ? (
-        <div data-testid="dsp-ask" className="small" style={{ marginTop: 8, padding: 8, border: '1px solid var(--status-warn, #c90)', borderRadius: 6 }}>
-          {t('baro.dsp.askDelete', { name: d.name })}{' '}
-          <button type="button" className="core-btn t-body" data-testid="dsp-delete-yes" onClick={() => { setAsk(null); void run(d.id, () => api.deleteDataset(d.id), t('baro.dsp.deleted', { name: d.name })); }}>{t('baro.dsp.deleteYes')}</button>{' '}
-          <button type="button" className="core-btn t-body" data-testid="dsp-delete-no" onClick={() => setAsk(null)}>{t('baro.dbc.cancel')}</button>
-        </div>) : null; })()}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px' }}>
+        <div style={{ padding: '12px 16px 12px 0', borderRight: `1px solid ${C.line}`, display: 'flex', flexDirection: 'column' }}>
+          <table className="small" data-testid="dsp-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <thead><tr style={{ color: C.sub, textAlign: 'left' }}>{['name', 'where', 'time', 'bars', 'size', 'state'].map((k) => <th key={k} style={{ ...td, fontWeight: 400 }}>{t(`baro.dsp.col.${k}`)}</th>)}</tr></thead>
+            <tbody>{list.map((x) => (
+              <tr key={x.id} data-testid="dsp-row" data-id={x.id} data-open={x.id === root ? 1 : 0} aria-selected={x.id === sel} onClick={() => { setSel(x.id); setAsk(false); setRename(null); }}
+                style={{ cursor: 'pointer', background: x.id === sel ? 'color-mix(in srgb, var(--accent, #22d3ee) 22%, transparent)' : undefined }}>
+                <td style={{ ...td, fontWeight: 700 }}>{x.name}</td>
+                <td style={td} data-testid="dsp-where">{x.country ? <span style={{ border: '1px solid var(--stroke-3)', borderRadius: 3, padding: '0 4px', marginRight: 6 }}>{x.country}</span> : null}{x.source === 'db' ? x.site ?? '—' : t('baro.dsp.file')}</td>
+                <td style={td}>{when(x.period)}</td>
+                <td style={{ ...td, textAlign: 'right' }}>{x.n_bars.toLocaleString()}</td>
+                <td style={{ ...td, textAlign: 'right' }}>{mb(x.size_bytes)}</td>
+                <td style={td} data-testid="dsp-state">{state(x)}</td>
+              </tr>))}</tbody>
+          </table>
+          <span style={{ flex: 1 }} />
+          <div className="small" style={{ color: C.sub, marginTop: 16 }}>{t('baro.dsp.foot')}</div>
+          {said && <div className="small" data-testid="dsp-said" style={{ color: C.sub, marginTop: 6 }}>{said}</div>}
+        </div>
+        {d && <div data-testid="dsp-side" style={{ padding: '12px 0 12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="small" style={{ color: C.sub }}>{t('baro.dsp.picked')}</span>
+          {rename == null ? <b style={{ fontSize: 18 }}>{d.name}</b>
+            : <div className="row" style={{ gap: 6 }}><input className="core-input t-body" data-testid="dsp-rename-input" value={rename} onChange={(e) => setRename(e.target.value)} style={{ flex: 1 }} />
+              <button type="button" className="core-btn t-body" data-testid="dsp-rename-ok" disabled={!rename.trim() || busy} onClick={() => { const v = rename.trim(); setRename(null); void run(() => api.renameDataset(d.id, v), t('baro.dsp.renamed', { name: v })); }}>{t('baro.dsp.ok')}</button></div>}
+          {([['site', d.source === 'db' ? `${d.country ?? '—'} · ${d.site ?? '—'}` : t('baro.dsp.file')], ['tz', d.tz ? `${d.tz}${diff ? t('baro.dsp.diff', { h: `${diff > 0 ? '+' : ''}${diff}` }) : ''}` : '—'],
+            ['came', `${d.source === 'db' ? 'DB' : t('baro.dsp.file')}${d.uploads.length ? ` · ${d.uploads[d.uploads.length - 1].at.replace('T', ' ').slice(5, 16)}` : ''}`], ['bars', d.n_bars.toLocaleString()], ['size', mb(d.size_bytes)], ['time', d.period ? `${d.period[0]} ~ ${d.period[1]}` : '—']] as const).map(([k, v]) => (
+            <div key={k} className="row small" style={{ justifyContent: 'space-between', gap: 12 }}><span style={{ color: C.sub }}>{t(`baro.dsp.side.${k}`)}</span><span style={{ textAlign: 'right' }}>{v}</span></div>))}
+          <button type="button" className="core-btn t-body on" data-testid="dsp-open" style={{ height: 40, marginTop: 8 }} disabled={d.id === root || !go} title={d.id === root ? t('baro.dsp.st.open') : undefined} onClick={() => { go?.(d.id); closeDialog(); }}>{t('baro.dsp.open')}</button>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <button type="button" className="core-btn t-body" data-testid="dsp-more" onClick={() => openPanel(d.source === 'db' ? 'db' : 'file', d.id)}>{t('baro.dsp.more')}…</button>
+            <button type="button" className="core-btn t-body" data-testid="dsp-recompute" disabled={busy} onClick={() => void run(() => api.recompute(d.id), t('baro.dsp.recomputed', { name: d.name }))}>{t('baro.dsp.recompute')}</button>
+            <button type="button" className="core-btn t-body" data-testid="dsp-rename" onClick={() => setRename(d.name)}>{t('baro.dsp.rename')}</button>
+            <button type="button" className="core-btn t-body" data-testid="dsp-tune" onClick={() => openPanel('tune', d.id)}>{t('baro.c.tool.tune')}</button>
+          </div>
+          <span style={{ flex: 1 }} />
+          {ask ? <div data-testid="dsp-ask" className="small" style={{ padding: 8, border: '1px solid var(--status-warn, #c90)', borderRadius: 6 }}>
+            {t('baro.dsp.askDelete', { name: d.name })}{' '}
+            <button type="button" className="core-btn t-body" data-testid="dsp-delete-yes" onClick={() => { setAsk(false); void run(() => api.deleteDataset(d.id), t('baro.dsp.deleted', { name: d.name })); }}>{t('baro.dsp.deleteYes')}</button>{' '}
+            <button type="button" className="core-btn t-body" data-testid="dsp-delete-no" onClick={() => setAsk(false)}>{t('baro.dbc.cancel')}</button></div>
+            : <button type="button" className="core-btn t-body" data-testid="dsp-delete" style={{ height: 40, color: 'var(--status-warn)', borderColor: 'var(--status-warn)' }} disabled={d.id === root || busy}
+              title={d.id === root ? t('baro.dsp.notOpen') : undefined} onClick={() => setAsk(true)}>{t('baro.dsp.delete')}</button>}
+        </div>}
+      </div>
     </div>);
 }

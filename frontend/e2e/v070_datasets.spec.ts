@@ -16,13 +16,17 @@ test('the list, the shown one marked and kept, [열기] changes the data set', a
   await expect(m.getByTestId('dsp-row')).toHaveCount(list.length);
   const open = m.locator('[data-testid=dsp-row][data-open="1"]');
   await expect(open).toHaveCount(1);
-  await expect(open.getByTestId('dsp-state')).toHaveText('지금 엶');
-  await expect(open.getByTestId('dsp-delete')).toBeDisabled();
-  await expect(open.getByTestId('dsp-open')).toBeDisabled();
+  await expect(open.getByTestId('dsp-state')).toContainText('지금 엶');
+  await expect(open).toHaveAttribute('aria-selected', 'true'); // (the one shown is picked first — 시안 S8_5's right side)
+  await expect(m.getByTestId('dsp-delete')).toBeDisabled();
+  await expect(m.getByTestId('dsp-open')).toBeDisabled();
   const other = m.locator('[data-testid=dsp-row][data-open="0"]').first();
   const id = await other.getAttribute('data-id');
   const name = list.find((d) => d.id === id)!.name;
-  await other.getByTestId('dsp-open').click();
+  await other.click();
+  await expect(m.getByTestId('dsp-side')).toContainText(name);
+  await expect(m.getByTestId('dsp-delete')).toBeEnabled();
+  await m.getByTestId('dsp-open').click();
   await expect(page.getByTestId('dsp')).toHaveCount(0);
   await expect(page.locator('.core-explorer')).toContainText(name, { timeout: 20_000 });
 });

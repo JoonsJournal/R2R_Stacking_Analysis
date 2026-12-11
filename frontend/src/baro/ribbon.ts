@@ -109,6 +109,18 @@ export const TABS = [
 /** The rows as commands: to the old screen through the bridge (with the side mark), or kept off (U-46). */
 /** The places of a window's quick menu a 넘기기 line shows at (every one a body names — the frame's and the Bar windows'). */
 const PASS_AT = ['empty', 'cell', 'row', 'col', 'region', 'band', 'point', 'span', 'layer', 'factor'];
+// (8단계 S8_5: a modal opens another — [DB 연결…] · [파일 불러오기…] · [조정 요약] from the data set window — through the show the
+//  ribbon was given last, with the data set shown then)
+let lastShow: { show?: (title: string, body: ReturnType<typeof createElement>) => void; root: string | null } = { root: null };
+const PANEL_TERM: Record<string, string> = { db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
+function showPanel(panel: string, term: string, at?: string | null) {
+  const { show } = lastShow, root = at === undefined ? lastShow.root : at;
+  show?.(t(term), panel === 'changes' ? createElement(Changes) : panel === 'db' ? createElement(DbConnect, { root }) : panel === 'datasets' ? createElement(DatasetsPanel, { root })
+    : panel === 'file' ? createElement(FileModal, { root }) : panel === 'tune' ? createElement(TunePanel, { root }) : panel === 'settings' ? createElement(SettingsPanel, { root }) : createElement(About, { root }));
+}
+/** Open one of the app's modals in place of the one shown. */
+export const openPanel = (panel: 'db' | 'file' | 'datasets' | 'tune' | 'settings', root?: string | null) => showPanel(panel, PANEL_TERM[panel], root);
+
 export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string | undefined = () => undefined): Command[] {
   return ROWS.map((x): Command => ({
     id: `baro.${x.id}`, term: x.term, one: x.one, icon: x.icon, scope: 'app',
@@ -123,7 +135,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
       run: (cx) => { const u = qualityReportUrl(cx.root, cx.members, cx.fence); if (!u) { cx.say?.(t('baro.report.outside')); return; }
         void runXlsx(u, 'quality_report.xlsx', (s) => cx.say?.(s)).catch((e) => cx.say?.(String(e instanceof Error ? e.message : e))); },
     } : 'panel' in x ? {
-      run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : x.panel === 'db' ? createElement(DbConnect, { root: cx.root ?? null }) : x.panel === 'datasets' ? createElement(DatasetsPanel, { root: cx.root ?? null }) : x.panel === 'file' ? createElement(FileModal, { root: cx.root ?? null }) : x.panel === 'tune' ? createElement(TunePanel, { root: cx.root ?? null }) : x.panel === 'settings' ? createElement(SettingsPanel, { root: cx.root ?? null }) : createElement(About, { root: cx.root ?? null })),
+      run: (cx) => { lastShow = { show: cx.show, root: cx.root ?? null }; showPanel(x.panel, x.term); },
     } : {
       badge: 'baro.badge.old',
       // (the level table: what is picked — a row pressed outside the set is that row alone, as the frame's open lines)
