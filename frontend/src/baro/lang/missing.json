@@ -53,6 +53,7 @@
 "baro.load.retry",
 "baro.load.secs",
 "baro.load.toDatasets",
+"baro.load.toExplorer",
 "baro.rl.already",
 "baro.rl.none",
 "baro.rl.sub",
