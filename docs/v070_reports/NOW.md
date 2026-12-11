@@ -1,3 +1,6 @@
+**12/12 00:02 — 제 잘못(규칙): 게이트 u204c 의 backend 가 도는 동안(00:00 ~) 일 나무에서 작은 pytest 를 세 번 돌림** — `test_eta` · `test_align_check` · `test_user_files_kept` · `test_dbrows_repeated`(각 1 ~ 2 초 · 다른 나무 · 시험 DB 안 씀). 규칙 '게이트의 backend 단계에 pytest 없음' 을 또 어김 — 게이트 backend 가 지면 이것부터 의심. 앞으로: pytest 앞에 게이트 줄의 'backend ok' 를 먼저 봄.
+- 그 사이 지은 것: **차례 6 남은 때** `04a2ace1` — `app/eta`(종류마다 마지막 일들의 단위당 초의 가운데 값 · 기록 없으면 '어림' · 예상과 실제를 함께 남김 · 작은 일은 남기지 않음 · 첫 것의 속도로 고침). 시험 중 한 번 `config/eta_records.json`(일 나무 · 시험의 작은 값 셋)이 생겨 지움 — 그 뒤 크기 문턱으로 시험이 쓰지 않음.
+
 **12/12 00:01 — rc7 → `de5c76eb`(게이트 u204b 초록) · U-204 차례 3 · 4 와 중복 규칙 2 · 점검이 섬 → 게이트 u204c(`c109e567`) 도는 중**
 - **u204b**(로그 그대로): backend `1303 passed` · e2e `1 flaky` · `14 skipped` · `897 passed (35.4m)` · flaky `fp.spec.ts:191`(utc — 앞에도 · 이 가지 밖). 새 리뷰 없음 → rc7 `4ad528f2..de5c76eb`(디스크 줄 한 셈).
 - **중복 규칙 2**(§9-3 · 사용자 정함) `736811b3`: `app/dbrows.drop_repeated` 한 곳 — 가 · 나(같은 자리 · 시각 · 측정값 FP1~6 DX · DY · ENABLE · 1e-6 안) 뺌 · 가장 작은 BarsDataIndex 와 그 열 그대로 · 끝자리만 같은 나 는 따로 셈 · 다 · 라 셈만 · `RULE = 2` · 받기 로그에 넷. 시험 여섯 더함(넷 심음 · 나 의 bar 가 깨끗한 것과 같음 · 측정값 하나 · ENABLE 만 · 세 번 · 끝자리) + 받기 · 다시 만들기가 한 함수.
