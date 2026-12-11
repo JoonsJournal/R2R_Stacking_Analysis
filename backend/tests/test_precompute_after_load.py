@@ -58,7 +58,12 @@ def test_the_hook_starts_the_labels_and_the_setting_stops_it(client, monkeypatch
     starts = []
     monkeypatch.setattr(l1, "_start", lambda *a, **k: starts.append(k.get("remake")) or {"state": "running"})
     monkeypatch.setattr(l1, "_job", lambda: None)
-    ds = store.data.info["id"]
+    have = client.get("/datasets").json()  # (its own data when run alone — it leaned on the test above: a selection without it failed, 12/11)
+    if not have:
+        monkeypatch.setattr(jobmod, "ON_LOADED", lambda _ds: None)
+        assert _load(client, [_csv(1)])["status"] == "done"
+        have = client.get("/datasets").json()
+    ds = have[0]["id"]
     M._after_load(ds)
     assert starts == [True]  # (remake: the older version's roll files too — ③-4)
     monkeypatch.setattr(display_settings, "display", lambda: {"calc": {"precompute_phenom": False}})
