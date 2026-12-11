@@ -268,8 +268,7 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         ids = ", ".join(x.id for x in all_sites) or "없음"
         return r.fail(CONFIG, "설정 읽기", f"sites.yaml 에 '{site_id}' 가 없습니다 (있는 사이트: {ids})",
                       [f"{sy} 의 sites: 아래에 {site_id}: 항목 추가 (예시: {config_dir / 'sites.example.yaml'})"])
-    p = s.public()
-    r.line(f"    {p['name']} · {p['host']}:{p['port']} · DB {p['database']} · 테이블 {p['table']} · 시간대 {p['tz']}")
+    r.line(f"    {s.name} · {s.target.host}:{s.target.port} · DB {s.target.database} · 테이블 {s.table} · 시간대 {s.tz}")  # (the server's own console — the browser never gets these: Site.public)
 
     # 1 TCP
     t0 = time.perf_counter()
