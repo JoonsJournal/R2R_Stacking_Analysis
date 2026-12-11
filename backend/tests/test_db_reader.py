@@ -82,7 +82,7 @@ def test_preview_load_and_merge_with_the_reader(reader_cfg, tmp_path_factory, mo
         with TestClient(app) as tc:
             c = DatasetClient(tc)
             st = c.get("/sites/test/status?refresh=true").json()
-            assert st["ok"] and st["encrypted"] is None
+            assert st["ok"] and "encrypted" not in st  # (U-198 ②: the status says the state only)
             day = {"from": "2026-11-03T00:00:00", "to": "2026-11-03T23:59:59"}
             assert c.post("/sites/test/preview", json=day).json()["rows"] > 0
 
