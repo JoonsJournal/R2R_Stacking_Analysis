@@ -1,0 +1,66 @@
+// 검토 S7-175 §4: the step-8 modals made again on the 시안 — pictures to set beside docs/v070/ui/S8_시안 (dark · 1440 × 900 · scale 2 ·
+// seed data). Runs only when SHOTS=<folder> is given (not part of the gate's run). [옵션 ≫] closed and open where there is one.
+import { expect, test, type Page } from '@playwright/test';
+
+const OUT = process.env.SHOTS;
+test.skip(!OUT, 'pictures only when SHOTS is given');
+test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+
+async function frame(page: Page) {
+  await page.goto('/?shell=v07');
+  const start = page.getByTestId('start');
+  if (await start.count()) await start.locator('[data-cmd="dialog.close"]').click();
+}
+async function ribbon(page: Page, tab: string, cmd: string) {
+  await page.locator(`.core-ribbon-tabs [data-tab="${tab}"]`).click();
+  await page.locator(`.core-ribbon [data-cmd="${cmd}"]`).first().click();
+}
+const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+
+test('S8_1 · S8_2 · S8_3 — DB 연결', async ({ page }) => {
+  test.setTimeout(240_000);
+  await frame(page);
+  await ribbon(page, 'tab.home', 'baro.data.db');
+  const m = page.getByTestId('dbc');
+  await page.getByTestId('dbc-site-test').click();
+  await expect(m.getByTestId('dbc-band')).toHaveAttribute('data-ok', '1', { timeout: 20_000 });
+  await shot(page, 'S8_1_server');
+  await m.getByTestId('dbc-go').click();
+  await m.getByLabel('조회 시작').fill('2026-11-03 00:00:00');
+  await m.getByLabel('조회 끝').fill('2026-11-03 23:59:59');
+  await m.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check({ timeout: 60_000 }).catch(() => {});
+  await m.getByTestId('dbs-preview-go').click();
+  await expect(m.getByTestId('db-preview')).toBeVisible({ timeout: 60_000 });
+  await shot(page, 'S8_2_range');
+  await m.getByTestId('dbs-more-btn').click();
+  await shot(page, 'S8_2_range_options');
+  await m.getByLabel('DB 데이터셋 이름').fill('shots-s8');
+  await m.getByTestId('db-load-go').click();
+  await expect(m.getByTestId('dbs-progress')).toBeVisible({ timeout: 30_000 });
+  await shot(page, 'S8_3_progress');
+  await expect(m.getByTestId('dbs-done')).toBeVisible({ timeout: 150_000 });
+  await shot(page, 'S8_3_done');
+  const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];
+  for (const d of list.filter((x) => x.name === 'shots-s8')) await page.request.delete(`/api/datasets/${d.id}`);
+});
+
+test('S8_4 · S8_5 · S8_8 · 단축키', async ({ page }) => {
+  await frame(page);
+  await ribbon(page, 'tab.home', 'baro.data.file');
+  await page.getByTestId('filem').locator('input[type=file]').first().setInputFiles({ name: 'StackerLayerData_E2S_P9_2026-10-26 09_00_00_Bar1_FPValue.csv', mimeType: 'text/csv', buffer: Buffer.from('LayerNum\r\n') });
+  await shot(page, 'S8_4_file');
+  await page.keyboard.press('Escape');
+  await ribbon(page, 'tab.file', 'baro.go.data');
+  await expect(page.getByTestId('dsp-side')).toBeVisible();
+  await shot(page, 'S8_5_datasets');
+  await page.getByTestId('dsp-more').locator('summary').click();
+  await shot(page, 'S8_5_datasets_options');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('where-there-chip').click();
+  await shot(page, 'S8_8_chips');
+  await page.keyboard.press('Escape');
+  await page.locator('body').click({ position: { x: 5, y: 400 } });
+  await page.keyboard.press('?');
+  await expect(page.getByTestId('keys')).toBeVisible();
+  await shot(page, 'U203_keys');
+});
