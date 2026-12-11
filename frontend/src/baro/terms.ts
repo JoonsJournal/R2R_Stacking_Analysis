@@ -362,6 +362,7 @@ registerTerms({
   'baro.dbs.step.connect': '연결', 'baro.dbs.step.count': '행 수 세기', 'baro.dbs.step.fetch': '자료 받기', 'baro.dbs.step.file': '파일 읽기', 'baro.dbs.step.filter': '거르기(두 번 들어간 행 · 더미 층)', 'baro.dbs.step.bars': 'bar 계산', 'baro.dbs.step.put': '데이터 세트에 넣기',
   'baro.dbs.pause': '일시정지', 'baro.dbs.resume': '재개', 'baro.dbs.pauseTip': '받던 구간을 끝까지 받고 멈춤 — 받은 것은 그대로, 재개하면 다음 구간부터',
   'baro.dsp.history': '받은 기록(이 서버의 최근 받기)', 'baro.dsp.disk': '디스크 여유 {free} · DB 캐시 {cache}',
+  'baro.load.retry': '다시 시도',
   'baro.dbc.more': '옵션', 'baro.dbc.title': '서버에 연결', 'baro.dbc.help': '도움말', 'baro.dbc.hidden': '주소 · DB 이름 · 계정 · 비밀번호는 서버가 가지고 있습니다. 이 화면에는 나오지 않고, 입력하지도 않습니다.', 'baro.dbc.recheck': '다시 확인', 'baro.dbc.go': '연결', 'baro.dbc.cancel': '취소', 'baro.dbc.back': '← 서버',
   'baro.dbc.optionsNote': '서버 캐시 · 시각으로 자르기 / 00:00 경계 · 롤 완결(시험)은 다음 걸음(범위)의 고급에 있음 — 주소 · 계정은 여기에도 없음',
   'baro.c.data.file': '파일 불러오기',

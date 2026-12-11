@@ -12,6 +12,7 @@ import { confirmShared } from '../lib/sharedSettings';
 import './oldParts.css';
 import { rootsChanged } from '../core/app/roots';
 import RecentLoads from '../views/RecentLoads';
+import { MemoryRouter } from 'react-router-dom';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
@@ -82,7 +83,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             <div className="row" style={{ gap: 8, alignItems: 'center' }}><CacheClear /><DiagButton /></div>
           </details>
           <details data-testid="dsp-history" className="small" style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dsp.history')}</summary>{/* (§9-2 · F60 ~ F68: the old ①'s 최근 로드 as it is) */}
-            <RecentLoads /></details>
+            <MemoryRouter><RecentLoads /></MemoryRouter></details>{/* (RecentLoads' failure form asks a router — the 2판 frame has none) */}
           {said && <div className="small" data-testid="dsp-said" style={{ color: C.sub, marginTop: 6 }}>{said}</div>}
         </div>
         {d && <div data-testid="dsp-side" style={{ padding: '12px 0 12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -6,7 +6,7 @@ import { api, setApiDataset, type LoadRecord } from '../api';
 import { RolltrendSummary } from '../views/RolltrendSummary';
 import { t } from '../core/terms';
 import './oldParts.css';
-import { LoadState } from '../components/LoadState';
+import { LoadSay } from './LoadSay';
 
 export function TunePanel({ root }: { root: string | null }) {
   const [tab, setTab] = useState<'load' | 'tune'>('load');
@@ -21,7 +21,7 @@ export function TunePanel({ root }: { root: string | null }) {
       <div className="row" role="tablist" style={{ gap: 6, marginBottom: 8 }}>
         {(['load', 'tune'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`tune-tab-${k}`} className={`core-btn t-body${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t(`baro.tune.tab.${k}`)}</button>)}
       </div>
-      {tab === 'load' ? (err ? <div data-testid="tune-err"><LoadState err={err} onRetry={() => { setErr(null); setRec(undefined); setTries((x) => x + 1); }} compact /></div> : rec === undefined ? <div className="small"><LoadState err={null} label={t('baro.dsp.wait')} compact /></div> : rec === null ? <div className="small" data-testid="tune-none">{t('baro.tune.none')}</div> : (
+      {tab === 'load' ? (err ? <div data-testid="tune-err"><LoadSay err={err} label='' retry={() => { setErr(null); setRec(undefined); setTries((x) => x + 1); }} /></div> : rec === undefined ? <div className="small"><LoadSay err={null} label={t('baro.dsp.wait')} /></div> : rec === null ? <div className="small" data-testid="tune-none">{t('baro.tune.none')}</div> : (
         <div data-testid="tune-load">
           <div className="row" style={{ gap: 10, alignItems: 'center', marginBottom: 12 }}>
             <span className="small" data-testid="tune-chip" style={{ border: '1px solid var(--stroke-2)', borderRadius: 4, padding: '3px 10px' }}>{t('baro.tune.when', { at: rec.finished_at?.replace('T', ' ').slice(0, 16) ?? '—', src: rec.source === 'db' ? `DB · ${rec.site ?? ''}` : t('baro.dsp.file') })}</span>

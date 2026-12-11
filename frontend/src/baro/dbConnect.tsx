@@ -14,7 +14,7 @@ import './oldParts.css';
 import { Icon } from '../core/frame';
 import { openPanel } from './ribbon';
 import { countryName } from './whereChips';
-import { LoadState } from '../components/LoadState';
+import { LoadSay } from './LoadSay';
 
 const KEEP = 'anda.baro.db.site'; // ('다음에도 이 사이트로' — this browser's)
 const kept = (): string | null => { try { return localStorage.getItem(KEEP); } catch { return null; } };
@@ -60,8 +60,8 @@ export function DbConnect({ root }: { root: string | null }) {
   const countries = useMemo(() => [...new Set((sites ?? []).map((s) => s.country))], [sites]);
   const shown = (sites ?? []).filter((s) => !country || s.country === country);
   const cur = (sites ?? []).find((s) => s.id === site) ?? null;
-  if (err) return <div className="small" data-testid="dbc-err"><LoadState err={err} onRetry={() => { setErr(null); setTries((x) => x + 1); }} compact /></div>;
-  if (!sites) return <div className="small" data-testid="dbc-wait"><LoadState err={null} label={t('baro.dbc.wait')} compact /></div>;
+  if (err) return <div className="small" data-testid="dbc-err"><LoadSay err={err} label='' retry={() => { setErr(null); setTries((x) => x + 1); }} /></div>;
+  if (!sites) return <div className="small" data-testid="dbc-wait"><LoadSay err={null} label={t('baro.dbc.wait')} /></div>;
   if (!sites.length) return <div className="small" data-testid="dbc-none">{t('baro.dbc.none')}</div>;
   const head = (
     <div className="row small" data-testid="dbc-steps" data-step={step} style={{ gap: 12, marginBottom: 8, color: 'var(--text-2)' }}>

@@ -15,6 +15,7 @@
 "baro.dsp.disk",
 "baro.dsp.history",
 "baro.keys.title",
+"baro.load.retry",
 "baro.setp.all",
 "baro.setp.close",
 "baro.setp.footAll",
