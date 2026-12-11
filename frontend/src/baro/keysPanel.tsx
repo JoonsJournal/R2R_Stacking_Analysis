@@ -17,7 +17,7 @@ export function KeysPanel({ keys }: { keys: KeyRow[] }) {
   };
   const hit = (r: { k: string; w: string }) => !q || `${r.k} ${r.w}`.toLowerCase().includes(q.toLowerCase());
   return (
-    <div data-testid="keys" style={{ width: 'min(760px, 92vw)', color: 'var(--text-1)' }}>
+    <div data-testid="keys" style={{ width: 'min(760px, 88cqw)', color: 'var(--text-1)' }}>
       <input className="core-input t-body" data-testid="keys-find" placeholder={t('baro.keys.find')} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginBottom: 10 }} autoFocus />
       {GROUPS.map((g) => { const rs = rows[g].filter(hit); return rs.length ? (
         <section key={g} data-testid={`keys-${g}`} style={{ marginBottom: 12 }}>

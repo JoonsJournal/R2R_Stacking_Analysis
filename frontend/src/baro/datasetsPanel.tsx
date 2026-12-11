@@ -46,7 +46,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
   const td = { padding: '10px 10px', borderBottom: `1px solid ${C.line}` } as const;
   const diff = d?.tz ? offH(d.tz) - offH(myTz()) : 0;
   return (
-    <div data-testid="dsp" style={{ width: 'min(1200px, 94vw)', color: 'var(--text-1)' }}>
+    <div data-testid="dsp" style={{ width: 'min(1200px, 88cqw)', color: 'var(--text-1)' }}>
       <div className="row" style={{ padding: '4px 0 12px', gap: 10, alignItems: 'center', borderBottom: `1px solid ${C.line}` }}>
         <span className="small" style={{ color: C.sub }} data-testid="dsp-count">{t('baro.dsp.count', { n: list.length, size: mb(total) })}</span>
         <span style={{ flex: 1 }} />

@@ -21,10 +21,10 @@ export function myCountry(): string {
   const h = offsetH(tz);
   return `UTC${h >= 0 ? '+' : ''}${h}`;
 }
-export const countryName = (c: string | null | undefined) => (c ? (t(`baro.where.c.${c}`).startsWith('baro.') ? c : t(`baro.where.c.${c}`)) : '—');
+export const countryName = (c: string | null | undefined) => { if (!c) return '—'; const k = `baro.where.c.${c}`, w = t(k); return w.includes(k) ? c : w; }; // (a missing word comes back as the key — '‹key›' — then the code itself)
 const told = (c: string) => { try { return localStorage.getItem(`anda.baro.where.told.${c}`) === '1'; } catch { return true; } };
 const tell = (c: string) => { try { localStorage.setItem(`anda.baro.where.told.${c}`, '1'); } catch { /* */ } };
-const box = { border: '1px solid var(--stroke-2)', borderRadius: 4, padding: '3px 10px', background: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer' } as const;
+const box = { border: '1px solid var(--stroke-2)', borderRadius: 4, padding: '3px 10px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220, minWidth: 0, flex: '0 1 auto', background: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer' } as const;
 const two = { border: '1px solid var(--stroke-3)', borderRadius: 3, padding: '0 4px', fontWeight: 600 } as const;
 
 export function WhereChips({ root }: { root: string | null }) {
@@ -42,11 +42,11 @@ export function WhereChips({ root }: { root: string | null }) {
   const d = tz ? offsetH(tz) - offsetH(myTz()) : 0;
   const notice = !!there && there !== me && !told(there);
   return (
-    <span className="row t-label" data-testid="where" data-me={me} data-there={there ?? ''} style={{ gap: 8, alignItems: 'center', marginRight: 12, position: 'relative' }}>
-      <button type="button" style={box} data-testid="where-me-chip" title={t('baro.where.meTip', { tz: myTz() })} onClick={() => setOpen((x) => !x)}>
-        {t('baro.where.me')} <span data-testid="where-me">{me}</span> {countryName(me) !== me ? countryName(me) : ''} · {clock(myTz())}</button>
-      <button type="button" style={{ ...box, borderColor: there ? 'var(--accent, #22d3ee)' : undefined }} data-testid="where-there-chip" title={tz ? t('baro.where.thereTip', { tz }) : t('baro.where.none')} onClick={() => setOpen((x) => !x)}>
-        <span style={two} data-testid="where-there">{there ?? '—'}</span> {t('baro.where.there')}{there ? ` ${countryName(there)}${ds?.site ? ` · ${ds.site}` : ''}${tz ? ` · ${t('baro.where.local')} ${clock(tz)}` : ''}` : ''}
+    <span className="row t-label" data-testid="where" data-me={me} data-there={there ?? ''} style={{ gap: 8, alignItems: 'center', marginRight: 12, position: 'relative', flexWrap: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
+      <button type="button" style={box} data-testid="where-me-chip" title={`${t('baro.where.me')} ${countryName(me)} · ${t('baro.where.meTip', { tz: myTz() })}`} onClick={() => setOpen((x) => !x)}>
+        <span data-testid="where-me">{me}</span> · {clock(myTz())}</button>
+      <button type="button" style={{ ...box, borderColor: there ? 'var(--accent, #22d3ee)' : undefined }} data-testid="where-there-chip" title={tz ? `${countryName(there)}${ds?.site ? ` · ${ds.site}` : ''} · ${t('baro.where.local')} ${clock(tz)} — ${t('baro.where.thereTip', { tz })}` : t('baro.where.none')} onClick={() => setOpen((x) => !x)}>
+        <span style={two} data-testid="where-there">{there ?? '—'}</span> {t('baro.where.there')}
         {tz && there !== me && d !== 0 ? <span data-testid="where-diff"> ({d > 0 ? '+' : ''}{d} h)</span> : null}</button>
       {(open || notice) && <div data-testid={open ? 'where-panel' : 'where-notice'} style={{ position: 'absolute', top: '100%', right: 0, zIndex: 50, marginTop: 6, width: 340, padding: 12, borderRadius: 8, background: 'var(--surface-2)', border: `1px solid ${notice && !open ? 'var(--accent, #22d3ee)' : 'var(--stroke-2)'}`, color: 'var(--text-1)', boxShadow: '0 12px 30px rgba(0,0,0,.35)' }}>
         {!open ? <div className="row" style={{ gap: 10, alignItems: 'center' }}>

@@ -27,7 +27,7 @@ export function SettingsPanel({ root }: { root: string | null }) {
   const crit: [string, string | number][] = s ? [['roll_gap_minutes_db', s.roll_gap_minutes_db], ['roll_in_progress_minutes', s.roll_in_progress_minutes], ['datum_n', s.datum_n], ['t_min', s.t_min], ['t_weak', s.t_weak],
     ...Object.entries(s.labels ?? {}).slice(0, 12).map(([k, v]) => [`labels.${k}`, v] as [string, number])] : [];
   return (
-    <div data-testid="setp" style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 16, minWidth: 900, maxWidth: 1200, color: 'var(--text-1)' }}>
+    <div data-testid="setp" style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 16, width: 'min(1100px, 88cqw)', color: 'var(--text-1)' }}>
       <nav className="row" role="tablist" aria-orientation="vertical" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
         {SECTIONS.map((k) => <button key={k} type="button" role="tab" aria-selected={sec === k} data-testid={`setp-${k}`} className={`core-btn t-body${sec === k ? ' on' : ''}`} onClick={() => setSec(k)}>{t(`baro.setp.${k}`)}</button>)}
         <button type="button" className="core-btn t-body" data-testid="setp-defaults" style={{ marginTop: 12 }} onClick={() => { for (const k of PC_KEYS) { try { localStorage.removeItem(k); } catch { /* */ } } setWhere(''); }}>{t('baro.setp.defaults')}</button>

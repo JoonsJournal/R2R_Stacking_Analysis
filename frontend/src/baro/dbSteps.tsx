@@ -47,7 +47,7 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
   const mergeNo = L.mc && !L.mc.ok ? t('baro.dbs.mergeNo', { name: L.mc.target?.name ?? L.target, why: L.mc.reasons.join(' · ') }) : null;
   const canLoad = !!pv && pv.rows > 0 && !L.periodErr && !L.busy && !mergeNo; // (대조표 §9-2: no rows · a target that cannot take it — said, not silently stopped)
   return (
-    <div data-testid="dbs-range" style={{ width: 'min(900px, 92vw)' }}>
+    <div data-testid="dbs-range" style={{ width: 'min(900px, 88cqw)' }}>
       {head}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', borderTop: `1px solid ${C.line}` }}>
         <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderRight: `1px solid ${C.line}` }}>
@@ -58,9 +58,9 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
                 <button key={k} type="button" className="core-btn t-body" data-testid={`dbs-p-${k}`} onClick={() => pick(k)}>{t(w)}</button>))}
             </div>
             <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-              <input className="core-input t-body" aria-label="조회 시작" data-testid="dbs-from" value={L.from} onChange={(e) => L.setFrom(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+              <input className="core-input t-body" aria-label="조회 시작" data-testid="dbs-from" disabled={L.restored.current !== L.siteId} value={L.from} onChange={(e) => L.setFrom(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
               <span style={{ color: C.sub }}>~</span>
-              <input className="core-input t-body" aria-label="조회 끝" data-testid="dbs-to" value={L.to} onChange={(e) => L.setTo(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+              <input className="core-input t-body" aria-label="조회 끝" data-testid="dbs-to" disabled={L.restored.current !== L.siteId} value={L.to} onChange={(e) => L.setTo(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
             </div>
             {L.periodErr && <div className="small" style={{ color: 'var(--status-warn)' }} data-testid="dbs-period-err">{L.periodErr}</div>}
           </div>
@@ -152,12 +152,12 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
     void ask();
     return () => { live = false; window.clearTimeout(timer); };
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!job || !snap) return <div data-testid="dbs-progress" style={{ width: 'min(460px, 92vw)', padding: 20 }}>{t('baro.dbs.starting')}</div>;
+  if (!job || !snap) return <div data-testid="dbs-progress" style={{ width: 'min(460px, 88cqw)', padding: 20 }}>{t('baro.dbs.starting')}</div>;
   const done = snap.status === 'done', end = ['done', 'failed', 'cancelled'].includes(snap.status);
   const i = snap.stages.findIndex((s) => s.state === 'running');
   const sm = snap.summary;
   if (!end) return (
-    <div data-testid="dbs-progress" data-status={snap.status} style={{ width: 'min(460px, 92vw)' }}>
+    <div data-testid="dbs-progress" data-status={snap.status} style={{ width: 'min(460px, 88cqw)' }}>
       {head(t('baro.dbs.running', { i: Math.max(1, i + 1), n: snap.stages.length }), '')}
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10, borderTop: `1px solid ${C.line}` }}>
         <div style={{ height: 10, border: `1px solid ${C.line}`, borderRadius: 5, overflow: 'hidden' }}><div style={{ width: `${Math.round(snap.progress * 100)}%`, height: '100%', background: C.accent }} /></div>
@@ -182,7 +182,7 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
     </div>);
   const ds = sm?.datasets?.[0];
   return (
-    <div data-testid="dbs-done" data-status={snap.status} style={{ width: 'min(460px, 92vw)' }}>
+    <div data-testid="dbs-done" data-status={snap.status} style={{ width: 'min(460px, 88cqw)' }}>
       {head(done ? t('baro.dbs.done', { d: dur(snap.elapsed_s) }) : snap.status === 'cancelled' ? t('baro.dbs.cancelled') : t('baro.dbs.failed'), done && ds ? t('baro.dbs.into', { name: ds.name }) : snap.error ?? '')}
       {done && sm && <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: `1px solid ${C.line}` }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>

@@ -14,7 +14,7 @@ export function TunePanel({ root }: { root: string | null }) {
   const row = (k: string, v: number | string | null | undefined) => (
     <tr key={k} data-key={k}><td style={{ padding: '3px 12px 3px 0', color: 'var(--text-2)' }}>{t(`baro.tune.${k}`)}</td><td style={{ textAlign: 'right' }}>{v == null ? '—' : typeof v === 'number' ? v.toLocaleString() : v}</td></tr>);
   return (
-    <div data-testid="tune" style={{ minWidth: 720, maxWidth: 1100, color: 'var(--text-1)' }}>
+    <div data-testid="tune" style={{ width: 'min(1000px, 88cqw)', color: 'var(--text-1)' }}>
       <div className="row" role="tablist" style={{ gap: 6, marginBottom: 8 }}>
         {(['load', 'tune'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`tune-tab-${k}`} className={`core-btn t-body${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t(`baro.tune.tab.${k}`)}</button>)}
       </div>

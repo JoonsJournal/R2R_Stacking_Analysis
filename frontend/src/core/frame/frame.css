@@ -118,7 +118,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-frame.merged { grid-template-rows: auto 1fr 28px; grid-template-areas: 'ribbon ribbon ribbon' 'explorer board detail' 'status status status'; }
 .core-ribbon-tabs.merged { height: 36px; background: var(--surface-0); padding: 0 12px 0 12px; gap: 2px; align-items: stretch; }
 .core-merged-app { display: flex; align-items: center; margin-right: 16px; white-space: nowrap; flex: none; }
-.core-merged-right { display: flex; align-items: center; gap: 4px; }
+.core-merged-right { display: flex; align-items: center; gap: 4px; flex: none; }
 .core-merged-right button { background: none; border: 0; color: var(--text-2); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
 .core-merged-right button:hover { background: var(--fill-hover); }
 
@@ -241,7 +241,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-frame.present .core-ribbon-tabs, .core-frame.present .core-status, .core-frame.present .core-board-tabs { zoom: 1.15; }
 
 /* the search box (UI_08 3장) */
-.core-search { position: relative; display: flex; align-items: center; gap: 6px; width: clamp(180px, 24vw, 420px); flex: none; height: 28px; padding: 0 8px; margin: 0 12px;
+.core-search { position: relative; display: flex; align-items: center; gap: 6px; width: clamp(180px, 24vw, 420px); flex: 0 1 auto; min-width: 140px; /* (gives way to the title row's right side — never pushes it off) */ height: 28px; padding: 0 8px; margin: 0 12px;
   border: 1px solid var(--stroke-1); border-radius: 6px; background: var(--surface-1); color: var(--text-2); }
 .core-search:focus-within { border-color: var(--accent); }
 .core-search-input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text-1); }
@@ -257,8 +257,8 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-search-none { padding: 8px 12px; }
 .core-search-hint { padding: 6px 12px 2px; border-top: 1px solid var(--stroke-1); }
 /* what covers the board: the start panel · a dialog (UI_08 4장 · R-17 · R-27) */
-.core-cover { position: absolute; inset: 0; z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh; background: rgb(0 0 0 / .15); }
-.core-dialog { width: min(760px, 92%); max-height: 80%; overflow: auto; background: var(--surface-1); border: 1px solid var(--stroke-2); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+.core-cover { position: absolute; inset: 0; z-index: 40; container-type: inline-size; display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh; background: rgb(0 0 0 / .15); }
+.core-dialog { width: fit-content; min-width: min(760px, 92cqw); max-width: 92cqw; /* (the body sets its own width — cqw: the board's, not the window's) */ max-height: 80%; overflow: auto; background: var(--surface-1); border: 1px solid var(--stroke-2); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
 .core-dialog-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--stroke-1); }
 .core-dialog-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .core-start-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }

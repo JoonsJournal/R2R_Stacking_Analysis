@@ -53,6 +53,7 @@ test('[연결] → the range of that site in the modal → a load ends with the 
   await expect(m.getByTestId('dbc-steps')).toHaveAttribute('data-step', 'range');
   await expect(m.getByTestId('dbs-range')).toBeVisible(); // (the 시안 S8_2 — the site was picked in step 1)
   await expect(m.locator('#db-site')).toHaveCount(0);
+  await expect(m.getByLabel('조회 시작')).toHaveValue(/^\d{4}-/); // (the form's own values land first — the site's kept form or today; typed before that is overwritten)
   await m.getByLabel('조회 시작').fill('2026-11-03T00:00');
   await m.getByLabel('조회 끝').fill('2026-11-03T23:59');
   await m.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check({ timeout: 30_000 }).catch(async () => {

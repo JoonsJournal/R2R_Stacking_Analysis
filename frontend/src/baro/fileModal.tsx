@@ -24,7 +24,7 @@ export function FileModal({ root }: { root: string | null }) {
     <div className="row" style={{ padding: '14px 20px', gap: 12, alignItems: 'center' }}><b style={{ fontSize: 18 }}>{title}</b><span className="small" style={{ color: C.sub }}>{sub}</span></div>)} /></div>;
   const known = F.files.filter((f) => kindOf(f.path) !== '기타').length;
   return (
-    <div data-testid="filem" data-step="pick" style={{ width: 'min(780px, 92vw)', color: 'var(--text-1)' }}>
+    <div data-testid="filem" data-step="pick" style={{ width: 'min(780px, 88cqw)', color: 'var(--text-1)' }}>
       <div className="row small" style={{ justifyContent: 'flex-end', color: C.sub, marginTop: -4 }}>{t('baro.fm.kinds')}</div>
       <div className={`drop${F.over ? ' over' : ''}`} data-testid="filem-drop" onDragOver={(e) => { e.preventDefault(); F.setOver(true); }} onDragLeave={() => F.setOver(false)} onDrop={(e) => void F.onDrop(e)}
         style={{ border: `1px dashed ${C.line}`, borderRadius: 8, padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 14, marginTop: 8, background: F.over ? 'var(--surface-1)' : undefined }}>
