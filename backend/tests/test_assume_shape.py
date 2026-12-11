@@ -95,3 +95,23 @@ def test_the_camera_is_found_by_its_name(wired):
     a1 = shape.m1_apply(x, np.asarray(x["actual"], float), col(x, 2), 90)
     moved = [x["points"][j] for j in range(len(x["points"])) if not np.allclose(a1[:, j], np.asarray(x["actual"], float)[:, j], equal_nan=True)]
     assert r["cam"] == "FP3" and moved == ["FP3"]
+
+
+@pytest.mark.parametrize("cam,name", [(1, "FP2"), (2, "FP3"), (3, "FP4")])
+def test_a_camera_turned_in_the_field_is_put_back_by_its_name(wired, cam, name):
+    """검토 S7-173 §1: only that camera turned 90° (about its Datum) — M1 (that camera · 90°) gives the true values back and the
+    true margin; FP2 stands last in the bar's order (FP1 · FP3 · FP4 · FP2), so the old place rule turned another camera."""
+    from app.assume.transforms import _datum, apply, turn_back
+    x = _inputs(wired, store.key)
+    true = np.asarray(x["actual"], float)
+    j = x["points"].index(name)
+    dat, _ = _datum(x, true)
+    odd = np.asarray(x["odd"], bool)
+    c = np.where(odd[:, None], dat[0, j][None], dat[1, j][None])
+    field = true.copy()
+    field[:, j, :] = c + turn_back(true[:, j, :] - c, 270)  # (turned 90° in the field — 270° is 90°'s way back)
+    xf = {**x, "actual": field}
+    put = apply(xf, {"steps": [{"kind": "M1", "cam": cam, "turn": 90}]})
+    assert np.allclose(put, true, atol=1e-9, equal_nan=True)
+    from app.assume.judge import judge
+    assert judge(xf, put)["margin1"] == pytest.approx(judge(x)["margin0"], abs=1e-6)
