@@ -72,6 +72,9 @@ test('S8_4 · S8_5 · S8_8 · 단축키', async ({ page }) => {
   await shot(page, 'S8_5_datasets');
   await page.getByTestId('dsp-more').locator('summary').click();
   await shot(page, 'S8_5_datasets_options');
+  await page.getByTestId('dsp-history').locator('summary').click(); // (§9-2 F60 ~ F68 · the disk line in the head — C32)
+  await page.waitForTimeout(800);
+  await shot(page, 'S8_5_datasets_history');
   await page.keyboard.press('Escape');
   await page.getByTestId('where-there-chip').click();
   await shot(page, 'S8_8_chips');

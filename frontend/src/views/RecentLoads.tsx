@@ -10,7 +10,7 @@ import { useUI } from '../store';
 const sec = (s: number | null | undefined) => (s == null ? '–' : s >= 60 ? `${Math.floor(s / 60)}분 ${Math.round(s % 60)}초` : `${s.toFixed(1)}초`);
 const at = (s: string | null | undefined) => (s ? s.slice(5, 16).replace('T', ' ') : '–');
 
-export default function RecentLoads() {
+export default function RecentLoads({ plain }: { plain?: boolean } = {}) { // (plain: the 2판 frame — its failure without the old frame's ways · log path)
   const version = useUI((s) => s.dsVersion); // a load just finished → refetch
   const [list, err, , retry] = useAsync(() => api.recentLoads(20), [version]);
   const [open, setOpen] = useState<string | null>(null);
@@ -18,7 +18,9 @@ export default function RecentLoads() {
     <section className="panel" data-testid="recent-loads">
       <span className="panel-title">최근 로드</span>
       <span className="panel-sub">이 서버의 최근 로드 20건 (모든 사용자) — 로드 창을 닫은 뒤에도 요약을 다시 볼 수 있습니다. 행을 누르면 경고·마진율 재현까지 펼칩니다.</span>
-      {err && <LoadState err={err} onRetry={retry} compact />}
+      {err && (plain
+        ? <div className="small row" data-testid="recent-err" style={{ gap: 8, alignItems: 'center' }}><span className="warn-txt">{err}</span><button type="button" className="btn sm" onClick={retry}>다시 시도</button></div>
+        : <LoadState err={err} onRetry={retry} compact />)}
       {list && !list.length && <div className="small muted">아직 로드 기록이 없습니다</div>}
       {list && list.length > 0 && (
         <table className="tbl">

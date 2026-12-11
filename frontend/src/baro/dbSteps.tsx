@@ -13,6 +13,7 @@ import { Summary } from '../views/LoadModal';
 import { WaitPanel } from '../components/WaitPanel';
 import { WaitChoices } from '../components/WaitChoices';
 import { rootsChanged } from '../core/app/roots';
+import { waitText } from '../lib/waitText';
 
 const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', box: 'var(--surface-1)', accent: 'var(--accent, #22d3ee)' };
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
@@ -88,6 +89,7 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
               <option value="new">{t('baro.dbs.targetNew')}</option>
               {sameSite.map((d) => <option key={d.id} value={d.id}>{t('baro.dbs.targetAdd', { name: d.name })}</option>)}
             </select>
+            {L.tgt && <><span /><span className="small" data-testid="target-chip" style={{ color: C.sub }}>{t('baro.dbs.targetChip', { name: L.tgt.name, period: L.tgt.period ? `${L.tgt.period[0].slice(0, 10)} ~ ${L.tgt.period[1].slice(0, 10)}` : '—', n: L.tgt.n_bars.toLocaleString() })}</span></>}{/* (§9-2 A43) */}
             {L.target === 'new' && <><span /><input className="core-input t-body" aria-label="DB 데이터셋 이름" placeholder={t('baro.dbs.nameHint')} value={L.name} onChange={(e) => L.setName(e.target.value)} /></>}
           </div>
         </div>
@@ -101,7 +103,7 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
             </div>
             <Row k={t('baro.dbs.eta')} v={pv.estimate ? <><b>{t('baro.dbs.about', { d: dur(pv.estimate.expected_s) })}</b></> : '—'} />
             <Row k={t('baro.dbs.when')} v={`${hm(pv.t_min)} ~ ${hm(pv.t_max).slice(6)}`} />
-            <Row k={t('baro.dbs.cache')} v={pv.cache ? t('baro.dbs.cacheLine', { kept: (pv.cache as unknown as { slices_cached?: number }).slices_cached ?? '—' }) : '—'} />
+            <Row k={t('baro.dbs.cache')} v={pv.cache ? t('baro.dbs.cacheLine', { kept: `${pv.cache.cached_slices} / ${pv.cache.slices}` }) : '—'} />
             {mem && <><Row k={t('baro.dbs.mem')} v={t('baro.dbs.memLine', { need: mb(mem.est_bytes), free: mb(mem.avail_bytes) })} testid="dbs-mem" />
               <div style={{ height: 10, border: `1px solid ${C.line}`, borderRadius: 5, overflow: 'hidden' }}><div style={{ width: `${Math.round((memFrac ?? 0) * 100)}%`, height: '100%', background: mem.warn ? 'var(--status-warn)' : C.accent }} /></div>
               {mem.warn && !mem.add_warn && <div className="small row" data-testid="mem-warn" style={{ color: 'var(--status-warn)', gap: 8, alignItems: 'center' }}>{t('baro.dbs.memWarn')}
@@ -111,6 +113,16 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
                   L.setTo(`${end.getFullYear()}-${p2(end.getMonth() + 1)}-${p2(end.getDate())} ${p2(end.getHours())}:${p2(end.getMinutes())}`); }}>{t('baro.dbs.split', { n: mem.parts })}</button></div>}</>}
             {L.boundary === 'roll_complete' && pv.rows_time != null && <div className="small" style={{ color: C.sub }}>{t('baro.dbs.rollRows', { a: pv.rows_time.toLocaleString(), b: pv.rows.toLocaleString(), x: pv.rows_time ? (pv.rows / pv.rows_time).toFixed(1) : '-' })}</div>}
           </div> : <div className="small" style={{ color: C.sub }} data-testid="dbs-no-preview">{L.busy === 'preview' ? t('baro.dbs.previewWait') : t('baro.dbs.previewAsk')}</div>}
+          {/* (대조표 §9-2: the old ① part's lines, in its words — A34 ~ A36 the preview's stop · cut · stopped · A39 reuse · A59 cache unused · A51 rows · A52 / A53 memory · A61 new models) */}
+          {L.pj?.status === 'cancelling' && <div className="small" data-testid="preview-cancelling" style={{ color: 'var(--status-warn)' }}>{L.pj.cancel ? t('baro.dbs.pvCancelling', { s: Math.floor(L.pj.cancel.elapsed_s ?? 0), what: L.pj.cancel.waiting_for ?? t('baro.dbs.pvStopping') }) : t('baro.dbs.pvAsking')}</div>}
+          {L.busy === 'preview' && L.pvCut && <div className="small" data-testid="preview-cut" style={{ color: 'var(--status-warn)' }}>{t('baro.dbs.pvCut')}</div>}
+          {L.pj?.status === 'cancelled' && <div className="small" data-testid="preview-cancelled" style={{ color: C.sub }}>{t('baro.dbs.pvCancelled')}{L.pj.cancel?.cancel_s != null ? ` · ${t('baro.dbs.pvCancelS', { s: L.pj.cancel.cancel_s })}` : ''}{L.pj.cancel?.forced ? ` · ${t('baro.dbs.pvForced')}` : ''}</div>}
+          {pv?.reuse && (pv.reuse.held_rows > 0 || pv.reuse.cache_rows > 0) && <div className="small" data-testid="reuse-chip" style={{ color: C.sub }}>{t('baro.dbs.reuse', { held: pv.reuse.held_rows.toLocaleString(), cache: pv.reuse.cache_rows.toLocaleString(), db: pv.reuse.db_rows.toLocaleString(), s: Math.max(1, Math.round(pv.reuse.expected_s)), all: Math.max(1, Math.round(pv.reuse.expected_full_s)) })}</div>}
+          {(pv?.cache?.ignored || L.cst?.ignored) && <div className="small" data-testid="cache-ignored" style={{ color: 'var(--status-warn)' }}>{pv?.cache?.ignored ?? L.cst?.ignored}</div>}
+          {pv && L.site && pv.rows > L.site.warn_rows && <div className="small" data-testid="rows-warn" style={{ color: 'var(--status-warn)' }}>{t('baro.dbs.rowsWarn', { n: pv.rows.toLocaleString(), max: L.site.warn_rows.toLocaleString() })}</div>}
+          {mem?.add_warn && L.tgt && <div className="small row" data-testid="mem-add-warn" style={{ color: 'var(--status-warn)', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{t('baro.dbs.memAdd', { add: (mem.add_rows ?? 0).toLocaleString(), add2: (mem.new_rows ?? 0).toLocaleString(), need: mb(mem.est_bytes) })}
+            <button type="button" className="core-btn t-body" data-testid="mem-to-new" onClick={() => L.setTarget('new')}>{t('baro.dbs.toNew')}</button></div>}
+          {L.mc?.ok && L.mc.new_models.length > 0 && <div className="small" data-testid="merge-models" style={{ color: 'var(--status-warn)' }}>{t('baro.dbs.newModels', { name: L.mc.target?.name ?? '', n: L.mc.new_models.length, list: `${L.mc.new_models.slice(0, 6).join(', ')}${L.mc.new_models.length > 6 ? ' …' : ''}` })}</div>}
           {pv && pv.rows === 0 && <div className="small" data-testid="dbs-no-rows" style={{ color: 'var(--status-warn)' }}>{t('baro.dbs.noRows')}</div>}
           {mergeNo && <div className="small" data-testid="dbs-merge-no" style={{ color: 'var(--status-warn)' }}>{mergeNo}</div>}
           <div className="small" style={{ border: `1px solid ${C.line}`, borderRadius: 6, padding: '8px 12px', color: C.sub }}>{t('baro.dbs.note')}</div>
@@ -124,10 +136,10 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
         <label className="row" style={{ gap: 6 }}><input type="radio" checked={L.boundary === 'time'} onChange={() => L.setBoundary('time')} />{t('baro.dbs.cutTime')}</label>
         <label className="row" style={{ gap: 6 }}><input type="radio" checked={L.boundary === 'roll_complete'} onChange={() => L.setBoundary('roll_complete')} />{t('baro.dbs.cutRoll')}</label>
         <div className="row" style={{ gap: 8 }}><span style={{ color: C.sub }}>{t('baro.dbs.typed')}</span><input className="core-input t-body" value={L.typedEquips} onChange={(e) => L.setTypedEquips(e.target.value)} style={{ width: 260 }} /></div>
-        <div className="row" style={{ gap: 8, alignItems: 'center' }}><button type="button" className="core-btn t-body" disabled={!L.next} title={t('baro.dbs.nextTip')} onClick={() => L.nextHourGo()}>다음 1시간 →</button>
+        <div className="row" style={{ gap: 8, alignItems: 'center' }}><button type="button" className="core-btn t-body" disabled={!L.next} title={L.next ? `${L.next.from} ~ ${L.next.to}${L.next.cut ? ` ${t('baro.dbs.nextCut', { m: lagMinutes() })}` : ''}` : t('baro.dbs.nextNone', { m: lagMinutes() })} onClick={() => L.nextHourGo()}>다음 1시간 →</button>
           {L.cutTo && L.cutTo === L.to && <span data-testid="dbs-cut" style={{ color: C.sub }}>{t('baro.dbs.cutNow', { m: lagMinutes() })}</span>}</div>
         {L.cst && <div className="row" data-testid="dbs-cache" style={{ gap: 8, alignItems: 'center' }}><span style={{ color: C.sub }}>{!L.cst.enabled ? t('baro.dbs.cacheOff')
-          : L.cst.slices ? t('baro.dbs.cacheStat', { n: L.cst.slices.toLocaleString(), rows: L.cst.rows.toLocaleString(), size: mb(L.cst.disk_bytes), days: L.cst.days }) : t('baro.dbs.cacheEmpty', { days: L.cst.days })}</span>
+          : L.cst.slices ? `${t('baro.dbs.cacheStat', { n: L.cst.slices.toLocaleString(), rows: L.cst.rows.toLocaleString(), size: mb(L.cst.disk_bytes), days: L.cst.days })}${L.cst.first ? ` · ${String(L.cst.first).replace('T', ' ').slice(5, 16)} ~ ${String(L.cst.last ?? '').replace('T', ' ').slice(5, 16)}` : ''}` : t('baro.dbs.cacheEmpty', { days: L.cst.days })}</span>
           {L.cst.enabled && L.cst.slices > 0 && <button type="button" className="core-btn t-body" data-testid="dbs-cache-clear" onClick={() => void confirmShared(t('baro.dbs.cacheHere'), t('baro.dbs.cacheStat', { n: L.cst!.slices.toLocaleString(), rows: L.cst!.rows.toLocaleString(), size: mb(L.cst!.disk_bytes), days: L.cst!.days }), t('baro.dsp.cacheEmpty'), t('baro.dbs.cacheEffect')).then((ok) => { if (ok) void L.clearCache(); })}>캐시 비우기</button>}</div>}
       </div>}
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, padding: '14px 20px', gap: 8, alignItems: 'center' }}>
@@ -162,20 +174,31 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
   const job = useUI((s) => s.loadJob);
   const [snap, setSnap] = useState<JobSnapshot | null>(null);
   useEffect(() => { if (snap?.status === 'done') rootsChanged(); }, [snap?.status]); // (the new set in the explorer by its name at once — S7-178 ②)
+  // (대조표 §9-2 F10 · F31 ~ F33: the old load window's stop — sent · the server took it · would not (saving) · no answer in 5 s → [다시 보내기]; a cut stream said)
+  const [cut, setCut] = useState<number | null>(null);
+  const [asked, setAsked] = useState<number | null>(null), [ack, setAck] = useState<'sending' | 'acked' | 'failed' | null>(null), [refused, setRefused] = useState(false);
+  const [, tick] = useState(0);
+  useEffect(() => { if (asked == null && cut == null) return; const h = window.setInterval(() => tick((x) => x + 1), 500); return () => window.clearInterval(h); }, [asked, cut]);
+  const sendStop = (id: string) => { setAsked((a) => a ?? Date.now()); setAck('sending');
+    api.cancelLoad(id).then((r) => { if ((r as { not_cancellable?: unknown }).not_cancellable) { setRefused(true); setAsked(null); setAck(null); return; } setAck('acked'); }).catch(() => setAck('failed')); };
   useEffect(() => {
     if (!job) return;
     let live = true, timer = 0;
-    const ask = async () => { try { const s = await api.loadSnap(job.id); if (live) setSnap(s); if (live && !['done', 'failed', 'cancelled'].includes(s.status)) timer = window.setTimeout(ask, 1000); } catch { if (live) timer = window.setTimeout(ask, 2000); } };
+    const ask = async () => { try { const s = await api.loadSnap(job.id); if (live) { setSnap(s); setCut(null); } if (live && !['done', 'failed', 'cancelled'].includes(s.status)) timer = window.setTimeout(ask, 1000); } catch { if (live) { setCut((c) => c ?? Date.now()); timer = window.setTimeout(ask, 2000); } } };
     void ask();
     return () => { live = false; window.clearTimeout(timer); };
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!job || !snap) return <div data-testid="dbs-progress" style={{ width: 'min(460px, 88cqw)', padding: 20 }}>{t('baro.dbs.starting')}</div>;
+  if (!job || !snap) return <div data-testid="dbs-progress" style={{ minWidth: 'min(460px, 88cqw)', padding: 20 }}>{t('baro.dbs.starting')}</div>;
   const done = snap.status === 'done', end = ['done', 'failed', 'cancelled'].includes(snap.status);
+  const noStop = !end && (refused || (snap as { not_cancellable?: unknown }).not_cancellable === 'saving');
+  const stopping = !end && !noStop && (asked != null || snap.status === 'cancelling');
+  const stopAge = snap.cancel?.elapsed_s ?? (asked != null ? (Date.now() - asked) / 1000 : 0);
+  const unanswered = stopping && !snap.cancel && (ack === 'failed' || stopAge >= 5);
   const steps = grouped(snap.stages);
   const i = steps.findIndex((s) => s.state === 'running');
   const sm = snap.summary;
   if (!end) return (
-    <div data-testid="dbs-progress" data-status={snap.status} style={{ width: 'min(460px, 88cqw)' }}>
+    <div data-testid="dbs-progress" data-status={snap.status} style={{ minWidth: 'min(460px, 88cqw)' }}>
       {head(t('baro.dbs.running', { i: Math.max(1, i + 1), n: steps.length }), '')}
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10, borderTop: `1px solid ${C.line}` }}>
         <div style={{ height: 10, border: `1px solid ${C.line}`, borderRadius: 5, overflow: 'hidden' }}><div style={{ width: `${Math.round(snap.progress * 100)}%`, height: '100%', background: C.accent }} /></div>
@@ -183,6 +206,13 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
         {steps.map((s) => <div key={s.k} className="row small" data-testid="dbs-step" data-step={s.k} data-state={s.state} style={{ gap: 10, color: s.state === 'pending' ? C.sub : undefined, fontWeight: s.state === 'running' ? 700 : 400 }}>
           <span style={{ width: 14, color: s.state === 'done' ? 'var(--status-ok, #4ade80)' : C.accent }}>{s.state === 'done' ? '✓' : s.state === 'running' ? '▸' : '·'}</span>
           <span>{t(`baro.dbs.step.${s.k}`)}{s.state === 'running' && s.total ? ` — ${(s.n ?? 0).toLocaleString()} / ${s.total.toLocaleString()}` : ''}</span></div>)}
+        {snap.status === 'queued' && <div className="small" data-testid="queue" style={{ color: 'var(--status-warn)' }}>{t('baro.dbs.queue', { n: snap.queue_position ?? '?' })}</div>}
+        {cut != null && <div className="small" data-testid="load-cut" style={{ color: 'var(--status-warn)' }}>{t('baro.dbs.cut', { s: Math.floor((Date.now() - cut) / 1000) })}</div>}
+        {noStop && <div className="small" data-testid="not-cancellable" style={{ color: 'var(--status-warn)' }}>{t('baro.dbs.noStopLine')}</div>}
+        {stopping && <div className="small row" data-testid="cancelling" style={{ color: 'var(--status-warn)', gap: 8, alignItems: 'center' }}>
+          {snap.cancel ? t('baro.dbs.stoppingLine', { s: Math.floor(stopAge), what: snap.cancel.waiting_for ?? t('baro.dbs.pvStopping') })
+            : unanswered ? <>{t('baro.dbs.noAnswer', { s: Math.floor(stopAge) })}<button type="button" className="core-btn t-body" data-testid="cancel-resend" onClick={() => sendStop(job.id)}>{t('baro.dbs.resend')}</button></>
+            : t('baro.dbs.stopSending', { s: Math.floor(stopAge) })}</div>}
         <div className="small" style={{ border: `1px solid ${C.line}`, borderRadius: 6, padding: '8px 12px', color: C.sub }}>{t('baro.dbs.closeNote')}</div>
       </div>
       <details data-testid="dbs-detail" className="small" style={{ padding: '0 20px 10px' }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dbs.detail')}</summary>{/* (대조표 규칙 2: the old load window's own, in its form) */}
@@ -190,7 +220,7 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
         <div data-testid="dbs-inner" style={{ color: C.sub, margin: '4px 0' }}>{snap.stages.map((x) => `${x.state === 'done' ? '✓' : x.state === 'running' ? '▸' : '·'} ${x.title}`).join(' · ')}</div>
         {snap.wait && <WaitPanel w={snap.wait} />}
         {snap.source === 'db' && snap.status === 'running' && <WaitChoices snap={snap} jobId={job.id} />}
-        <div data-testid="dbs-log" style={{ maxHeight: 160, overflow: 'auto', fontFamily: 'monospace', marginTop: 6 }}>{snap.logs.slice(-200).map((l, k) => <div key={k}>{l.t.toFixed(1)}s {l.level} {l.msg}</div>)}</div>
+        {snap.logs.length > 500 && <div style={{ color: C.sub }} data-testid="log-cut">{t('baro.dbs.logCut', { n: (snap.logs.length - 500).toLocaleString() })}</div>}<div data-testid="dbs-log" style={{ maxHeight: 160, overflow: 'auto', fontFamily: 'monospace', marginTop: 6 }}>{snap.logs.slice(-500).map((l, k) => <div key={k}>{l.t.toFixed(1)}s {l.level} {l.msg}</div>)}</div>
       </details>
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, padding: '14px 20px', justifyContent: 'space-between' }}>
         <button type="button" className="core-btn t-body" data-testid="dbs-bg" onClick={close}>{t('baro.dbs.bg')}</button>
@@ -199,23 +229,24 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
           : <button type="button" className="core-btn t-body" data-testid="dbs-pause" title={t('baro.dbs.pauseTip')} onClick={() => void api.loadPause(job.id).catch(() => {})}>{t('baro.dbs.pause')}</button>}</span>}
         {snap.status === 'cancelling' && (snap.cancel?.elapsed_s ?? 0) > 30
           ? <button type="button" className="core-btn t-body" data-testid="dbs-abandon" onClick={() => void api.abandonLoad(job.id).then(close)}>{t('baro.dbs.abandon')}</button>
-          : <button type="button" className="core-btn t-body" data-testid="dbs-stop" disabled={snap.status === 'cancelling'} onClick={() => void api.cancelLoad(job.id)}>{snap.status === 'cancelling' ? t('baro.dbs.stopping') : t('baro.dbs.stop')}</button>}
+          : <button type="button" className="core-btn t-body" data-testid="dbs-stop" disabled={stopping || noStop} title={noStop ? t('baro.dbs.noStop') : undefined} onClick={() => sendStop(job.id)}>{stopping ? t('baro.dbs.stopping') : t('baro.dbs.stop')}</button>}
       </div>
     </div>);
   const ds = sm?.datasets?.[0];
   return (
-    <div data-testid="dbs-done" data-status={snap.status} style={{ width: 'min(460px, 88cqw)' }}>
+    <div data-testid="dbs-done" data-status={snap.status} style={{ minWidth: 'min(460px, 88cqw)' }}>
       {head(done ? t('baro.dbs.done', { d: dur(snap.elapsed_s) }) : snap.status === 'cancelled' ? t('baro.dbs.cancelled') : t('baro.dbs.failed'), done && ds ? t('baro.dbs.into', { name: ds.name }) : snap.error ?? '')}
       {done && sm && <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: `1px solid ${C.line}` }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-          <Box k={t('baro.dbs.newBars')} v={(sm.merge?.new ?? sm.n_valid_bars).toLocaleString()} /><Box k={t('baro.dbs.dsBars')} v={ds ? ds.n_bars.toLocaleString() : '—'} /><Box k={t('baro.dbs.equipsBox')} v={String(new Set((sm.equip_products ?? []).map((x) => (x as unknown as { equip: string }).equip)).size)} />
+          <Box k={t('baro.dbs.newBars')} v={(sm.merge?.new ?? sm.n_valid_bars).toLocaleString()} /><Box k={t('baro.dbs.dsBars')} v={ds ? ds.n_bars.toLocaleString() : '—'} /><Box k={t('baro.dbs.equipsBox')} v={String(new Set((sm.equip_products ?? []).map((x) => x.equip_id)).size)} />
         </div>
         <Row k={t('baro.dbs.already')} v={sm.n_already_loaded.toLocaleString()} /><Row k={t('baro.dbs.dup')} v={sm.n_duplicates.toLocaleString()} />
         <Row k={t('baro.dbs.mismatch')} v={sm.n_layer_mismatch.toLocaleString()} />
         <div className="small" style={{ border: `1px solid ${C.line}`, borderRadius: 6, padding: '8px 12px', color: C.sub }}>{t('baro.dbs.doneNote')}</div>
       </div>}
       {sm && <details data-testid="dbs-detail" className="small" style={{ padding: '0 20px 10px' }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dbs.detail')}</summary>
-        <Summary jobId={job.id} s={sm} onRoll={() => close()} onTimeline={() => close()} toRoll={false} /></details>}
+        <div style={{ color: C.sub, margin: '4px 0' }}>{t('baro.dbs.jobId', { id: job.id })}{waitText(sm.waits) ? ` · ${waitText(sm.waits)}` : ''}</div>{/* (§9-2 F5 · F27) */}
+        <Summary jobId={job.id} s={sm} onRoll={() => close()} onTimeline={() => close()} toRoll={false} noGo /></details>}
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, padding: '14px 20px', justifyContent: 'space-between' }}>
         <button type="button" className="core-btn t-body" data-testid="dbs-again" onClick={again}>{t('baro.dbs.again')}</button>
         {done && ds && hasGo() ? <button type="button" className="core-btn t-body on" data-testid="dbs-open" onClick={() => { goRoot(ds.id); close(); }}>{t('baro.dbs.openDs')}</button>

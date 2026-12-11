@@ -13,6 +13,7 @@ import './oldParts.css';
 import { rootsChanged } from '../core/app/roots';
 import RecentLoads from '../views/RecentLoads';
 import { MemoryRouter } from 'react-router-dom';
+import { LoadSay } from './LoadSay';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
@@ -42,11 +43,12 @@ export function DatasetsPanel({ root }: { root: string | null }) {
     setBusy(true); setSaid(null);
     try { await f(); setSaid(done); setN((k) => k + 1); } catch (e) { setSaid(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
-  if (err) return <div className="small" data-testid="dsp-err">{err}</div>;
-  if (!list) return <div className="small" data-testid="dsp-wait">{t('baro.dsp.wait')}</div>;
+  if (err) return <div className="small" data-testid="dsp-err"><LoadSay err={err} label="" retry={() => { setErr(null); setN((x) => x + 1); }} /></div>;
+  if (!list) return <div className="small" data-testid="dsp-wait"><LoadSay err={null} label={t('baro.dsp.wait')} /></div>;
   // (대조표 C13 · C15 · C16: '기본' · '이전 형식으로 열림' · '다시 로드 필요' — each its own word, not lumped as '계산 필요')
   const state = (d: DatasetInfo) => [d.needs_reload || d.dummy_reload ? t('baro.dsp.st.reload') : d.engine_current === false ? t('baro.dsp.st.calc') : t('baro.dsp.st.ready'),
     d.id === root ? t('baro.dsp.st.open') : null, d.default ? t('baro.dsp.st.default') : null, d.notice ? t('baro.dsp.st.old') : null].filter(Boolean).join(' · ');
+  const tip = (d: DatasetInfo) => [d.default ? t('baro.dsp.tip.default') : null, d.notice ? String(d.notice) : null, d.needs_reload || d.dummy_reload ? t('baro.dsp.tip.reload') : null].filter(Boolean).join('\n') || undefined; // (C13 · C15 · C16 — the old chips' tips)
   const total = list.reduce((a, d) => a + (d.size_bytes ?? 0), 0);
   const d = list.find((x) => x.id === sel) ?? null;
   const td = { padding: '10px 10px', borderBottom: `1px solid ${C.line}` } as const;
@@ -73,7 +75,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
                 <td style={td}>{when(x.period)}</td>
                 <td style={{ ...td, textAlign: 'right' }}>{x.n_bars.toLocaleString()}</td>
                 <td style={{ ...td, textAlign: 'right' }}>{mb(x.size_bytes)}</td>
-                <td style={td} data-testid="dsp-state">{state(x)}</td>
+                <td style={td} data-testid="dsp-state" title={tip(x)}>{state(x)}</td>
               </tr>))}</tbody>
           </table>
           <span style={{ flex: 1 }} />
@@ -83,7 +85,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             <div className="row" style={{ gap: 8, alignItems: 'center' }}><CacheClear /><DiagButton /></div>
           </details>
           <details data-testid="dsp-history" className="small" style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dsp.history')}</summary>{/* (§9-2 · F60 ~ F68: the old ①'s 최근 로드 as it is) */}
-            <MemoryRouter><RecentLoads /></MemoryRouter></details>{/* (RecentLoads' failure form asks a router — the 2판 frame has none) */}
+            <MemoryRouter><RecentLoads plain /></MemoryRouter></details>{/* (RecentLoads' failure form asks a router — the 2판 frame has none) */}
           {said && <div className="small" data-testid="dsp-said" style={{ color: C.sub, marginTop: 6 }}>{said}</div>}
         </div>
         {d && <div data-testid="dsp-side" style={{ padding: '12px 0 12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -125,7 +127,7 @@ function Unused({ ds }: { ds: string }) {
   return (
     <div className="row small" data-testid="dsp-unused" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
       <span style={{ color: C.sub }}>{t('baro.dsp.unused', { n: u.n.toLocaleString(), size: mb(u.bytes) })}</span>
-      <button type="button" className="core-btn t-body" data-testid="tidy-go" disabled={!u.n} onClick={() => void api.unusedClean(ds).then((r) => { setSaid(t('baro.dsp.unusedDone', { n: r.n, size: mb(r.bytes) })); setK((x) => x + 1); })}>계산 파일 정리</button>
+      <button type="button" className="core-btn t-body" data-testid="tidy-go" disabled={!u.n} onClick={() => void api.unusedClean(ds).then((r) => { setSaid(`${t('baro.dsp.unusedDone', { n: r.n, size: mb(r.bytes) })}${r.failed ? ` · ${t('baro.dsp.unusedFailed', { n: r.failed })}` : ''}`); setK((x) => x + 1); }).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e)))}>계산 파일 정리</button>
       {said && <span>{said}</span>}
     </div>);
 }

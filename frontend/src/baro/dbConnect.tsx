@@ -41,6 +41,8 @@ export function DbConnect({ root }: { root: string | null }) {
   const jobAt = useRef<string | null>(job?.id ?? null);
   useEffect(() => { if (job && job.id !== jobAt.current) { jobAt.current = job.id; setStep('load'); } }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- (a load started in step 2 → step 3)
   const [more, setMore] = useState(false);
+  const fill = useUI((s) => s.formFill); // (§9-2 F25: [범위 나누기] while a load waits fills the range form — the modal goes back to step 2 for it)
+  useEffect(() => { if (fill && site) setStep('range'); }, [fill]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true;
     api.sites().then((r) => {
@@ -60,7 +62,7 @@ export function DbConnect({ root }: { root: string | null }) {
   const countries = useMemo(() => [...new Set((sites ?? []).map((s) => s.country))], [sites]);
   const shown = (sites ?? []).filter((s) => !country || s.country === country);
   const cur = (sites ?? []).find((s) => s.id === site) ?? null;
-  if (err) return <div className="small" data-testid="dbc-err"><LoadSay err={err} label='' retry={() => { setErr(null); setTries((x) => x + 1); }} /></div>;
+  if (err) return <div className="small" data-testid="dbc-err"><LoadSay err={err} label='' retry={() => { setErr(null); setTries((x) => x + 1); }} ways={<button type="button" className="core-btn t-body" data-testid="load-say-way" onClick={() => openPanel('datasets')}>{t('baro.load.toDatasets')}</button>} /></div>;
   if (!sites) return <div className="small" data-testid="dbc-wait"><LoadSay err={null} label={t('baro.dbc.wait')} /></div>;
   if (!sites.length) return <div className="small" data-testid="dbc-none">{t('baro.dbc.none')}</div>;
   const head = (

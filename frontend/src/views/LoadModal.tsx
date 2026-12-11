@@ -278,7 +278,7 @@ function Done({ jobId, s, elapsed, auto, onRoll, onTimeline }: {
   );
 }
 
-export function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void; toRoll: boolean }) {
+export function Summary({ jobId, s, onRoll, onTimeline, toRoll, noGo }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void; toRoll: boolean; noGo?: boolean }) {
   const first = s.equip_products[0];
   return (
     <div className="summary">
@@ -335,8 +335,9 @@ export function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: strin
       <div className="row">
         <button type="button" className="btn sm" data-href={api.reportUrl(jobId, 'json')} onClick={() => { void downloadUrl(api.reportUrl(jobId, 'json'), 'report.json'); }}>리포트 JSON</button>
         <button type="button" className="btn sm" data-href={api.reportUrl(jobId, 'csv')} onClick={() => { void downloadUrl(api.reportUrl(jobId, 'csv'), 'report.csv'); }}>리포트 CSV</button>
-        {first && <button className={`btn${toRoll ? ' primary' : ''}`} style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로</button>}
-        <button className={`btn${toRoll ? '' : ' primary'}`} onClick={onTimeline}>② 적층 설비 보기로 이동 →</button>
+        {/* (noGo: the 2판 modal — these go to the old frame's ③ · ②; its own [데이터 세트 열기] stands instead, 대조표 F58 · F59) */}
+        {!noGo && first && <button className={`btn${toRoll ? ' primary' : ''}`} style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로</button>}
+        {!noGo && <button className={`btn${toRoll ? '' : ' primary'}`} onClick={onTimeline}>② 적층 설비 보기로 이동 →</button>}
       </div>
     </div>
   );
