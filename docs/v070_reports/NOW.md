@@ -1,3 +1,8 @@
+**12/12 08:48 — S7-183 받음 · §2 새 가지 `wip/rc7-s8c` · §2-5 게이트에 커밋 글 검사 · §3 낱말 표 넣음(빠진 140 → 18)**
+- **§2**: `e08b41c3` 에서 `wip/rc7-s8c` 를 내어 커밋 아홉을 차례로 옮김(`5ec1d5e5` → `146b5b00` 은 글의 그 두 줄만 뺌) → `6b51530d`. **`git diff 3c734f2b 6b51530d` 빔** · 범위의 그 줄 0. 게이트 u204i 는 `3c734f2b`(같은 나무)에서 도는 중 → 초록이면 rc7 은 `wip/rc7-s8c` 에서. 옛 가지 `wip/rc7-s8b` 는 그대로 둠(지우지 않음 — 사용자께: 이력에 도구 이름 줄이 든 커밋 하나가 그 가지에만 있음). 옮기다 한 번 `cherry-pick -q`(없는 선택)로 첫 둘이 빠진 채 하나가 올라 — 올리기 전에 보고 가지를 처음으로 되돌려 다시 함(밀지 않은 가지).
+- **§2-5**: `tools/gate.sh` 첫 걸음에 `traces` — `origin/feat/v0.7-rc7..HEAD` 의 커밋 글에 `Co-Authored-By:` · `Claude-Session:` · `claude.ai/code` 가 있으면 멈춤(새 가지 0 · 옛 가지 2 로 확인). 도는 게이트를 건드리지 않게 새 파일로 바꿔 끼움(`gate.sh.bak_1212`). 커밋 글 설정 파일(`commit.template`)은 비어 있음 — 그 줄은 제가 쓴 것.
+- **§3**: 표 113 그대로 + **`baro.tlmetric.*` 9 는 한국어가 있음**(`terms.ts:1273` 이 `TL_GROUPS` 의 이름으로 만듦 — 글자 훑기로는 안 보임) → en · zh-CN 을 여기서 씀 `a2a4c43b`. 빠진 목록 **140 → 18(test.* 만)** · `npm test` `876 passed` 를 커밋 앞에.
+
 **12/12 08:46 — 게이트 u204g · u204h 짐(둘 다 제 시험 쪽) · 고침 · 게이트 u204i(`3c734f2b`) 도는 중**
 - **u204g**(`fa2116f9`): `STOP 08:25 (unit)` · `1 failed | 875 passed` — U-199 시험: 새 낱말 `baro.al.noMem` 이 빠진 목록에 없음. 게이트 앞에 `npm test` 를 안 돌린 제 잘못 → 목록에 넣음 `65f22548`(낱말 빠짐 140).
 - **u204h**: unit · build ok · backend `1 failed, 1325 passed` · `STOP 08:44 (backend)` — `test_dbrows_repeated::test_the_end_digit_rounded_is_the_same_and_counted_apart`. 혼자 다섯 번 지남 · **차례에 기댐**: `rows()` 가 모듈 하나의 난수기를 나눠 써, 이번에 `test_align_check` 에 넣은 시험 둘(rows 를 가져다 씀 · 앞에 돎)이 값을 밀어 한 값이 6 째 자리 경계 → +3e-7 이 갈림. 고침: 부를 때마다 같은 씨앗 · 값은 셋째 자리(시험 쪽만) · 두 차례 모두 지남.
