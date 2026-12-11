@@ -1001,6 +1001,7 @@ export const api = {
   recomputeAllCancel: () => send<RecomputeAll>('DELETE', '/datasets/recompute-all'),
   disk: () => send<DiskInfo>('GET', '/datasets/disk'),
   clearCache: () => send<{ cleared_bytes: number }>('POST', '/datasets/cache/clear'),
+  rebuild: (ds: string) => send<{ job_id: string }>('POST', `/datasets/${encodeURIComponent(ds)}/rebuild`), // (U-204 차례 4: 받은 행부터 다시 만들기 — a load job)
   recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },
   /** PLAN P3: detail 'roll' = every equipment's rolls without the per-bar marks; eqs = only those equipments */
   timeline: (metric = 'Tilt', detail: 'bar' | 'roll' = 'bar', eqs?: string[]) =>

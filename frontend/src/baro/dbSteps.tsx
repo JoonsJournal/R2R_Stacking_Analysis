@@ -257,3 +257,15 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
       </div>
     </div>);
 }
+
+
+/** U-204 차례 4: the progress of a load-shaped job started elsewhere (받은 행부터 다시 만들기 — from the 데이터 세트 창) — the same
+ *  steps · bar · stop as a load; [다시] goes back to the data sets. */
+export function LoadProgressPanel({ again }: { again: () => void }) {
+  const close = () => { document.querySelector<HTMLButtonElement>('.core-dialog [data-cmd="dialog.close"]')?.click(); };
+  return (
+    <div className="baro-old baro-modal" data-own-head="" data-testid="loadp">
+      <DbProgress close={close} again={again} head={(title, sub) => (
+        <div className="row" style={{ padding: '14px 20px', gap: 12, alignItems: 'center' }}><b style={{ fontSize: 18 }}>{title}</b><span className="small" style={{ color: C.sub }}>{sub}</span></div>)} />
+    </div>);
+}

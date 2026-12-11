@@ -43,6 +43,8 @@
 "baro.dsp.disk",
 "baro.dsp.diskWarn",
 "baro.dsp.history",
+"baro.dsp.rebuild",
+"baro.dsp.rebuildTip",
 "baro.dsp.tip.default",
 "baro.dsp.tip.reload",
 "baro.dsp.unusedBy",

@@ -71,6 +71,17 @@ test('[연결] → the range of that site in the modal → a load ends with the 
     { timeout: 150_000 }).toBe(true);
   await expect(m.getByTestId('dbs-done')).toHaveAttribute('data-status', 'done', { timeout: 60_000 });
   expect(await page.locator('.core-dialog').innerText()).not.toMatch(HIDDEN);
+  // U-204 차례 4: the loaded set made again from its kept rows — from the 데이터 세트 창, the same progress as a load, the same set
+  await page.keyboard.press('Escape');
+  await page.locator('.core-ribbon-tabs [data-tab="tab.file"]').click();
+  await page.locator('.core-ribbon [data-cmd="baro.go.data"]').first().click();
+  const made = (await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[]).find((d) => d.name === name)!;
+  await page.locator(`[data-testid=dsp-row][data-id="${made.id}"]`).click();
+  await page.getByTestId('dsp-rebuild').click();
+  await expect(page.getByTestId('loadp')).toBeVisible();
+  await expect(page.getByTestId('loadp').getByTestId('dbs-done')).toHaveAttribute('data-status', 'done', { timeout: 120_000 });
+  const after = (await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[]).filter((d) => d.name === name);
+  expect(after.map((d) => d.id)).toEqual([made.id]); // (the same data set — not a new one)
   const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];
   for (const d of list.filter((x) => x.name === name)) expect((await page.request.delete(`/api/datasets/${d.id}`)).ok()).toBeTruthy(); // (the shared fixture as it was)
 });

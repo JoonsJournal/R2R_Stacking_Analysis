@@ -14,6 +14,7 @@ import { rootsChanged } from '../core/app/roots';
 import RecentLoads from '../views/RecentLoads';
 import { MemoryRouter } from 'react-router-dom';
 import { LoadSay } from './LoadSay';
+import { useUI } from '../store';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
@@ -100,6 +101,8 @@ export function DatasetsPanel({ root }: { root: string | null }) {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <button type="button" className="core-btn t-body" data-testid="dsp-more-load" onClick={() => openPanel(d.source === 'db' ? 'db' : 'file', d.id)}>{t('baro.dsp.more')}…</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-recompute" disabled={busy} onClick={() => void run(() => api.recompute(d.id), t('baro.dsp.recomputed', { name: d.name }))}>{t('baro.dsp.recompute')}</button>
+            {d.source === 'db' && <button type="button" className="core-btn t-body" data-testid="dsp-rebuild" disabled={busy} title={t('baro.dsp.rebuildTip')}
+              onClick={() => void api.rebuild(d.id).then((r) => { useUI.getState().set({ loadJob: { id: r.job_id, minimized: false } }); openPanel('progress', d.id); }).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e)))}>{t('baro.dsp.rebuild')}</button>}
             <button type="button" className="core-btn t-body" data-testid="dsp-rename" onClick={() => setRename(d.name)}>{t('baro.dsp.rename')}</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-tune" onClick={() => openPanel('tune', d.id)}>{t('baro.c.tool.tune')}</button>
           </div>
