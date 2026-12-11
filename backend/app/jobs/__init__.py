@@ -661,46 +661,96 @@ def db_source(job: Job) -> list[formats.RawFile]:
     return raws
 
 
+REBUILD_BATCH_ROWS = 2_000_000  # (U-204 · S7-182a §1: the kept rows read in equipment groups of about this many rows — measured, then set)
+
+
+def _merge_rep(acc: dict, rep: dict) -> None:
+    for k, v in rep.items():
+        if isinstance(v, bool) or v is None:
+            acc[k] = acc.get(k) or v
+        elif isinstance(v, (int, float)):
+            acc[k] = (acc.get(k) or 0) + v if k != "rule" else v
+        elif isinstance(v, list):
+            acc[k] = [*(acc.get(k) or []), *v]
+        else:
+            acc[k] = v
+
+
 def rows_source(job: Job) -> list[formats.RawFile]:
-    """U-204 차례 4 (걸음 0-b §2 · §9-1 ②): a DB data set made again from the rows it keeps (`db_rows.parquet` — every row the
-    loads read, repeats and all) through the load's own steps — the repeats (`app.dbrows` — today's rule) → `normalize`
-    (dummies · cameras · restarts) — without asking the DB. The period: every load's range together (no record: all the rows).
-    The kept rows file is carried as it was (`db_rows` — never cut)."""
+    """U-204 차례 4 (걸음 0-b §2 · S7-182a §1): a DB data set made again from the rows it keeps (`db_rows.parquet` — every row the
+    loads read, repeats and all) through the load's own steps — the repeats (`app.dbrows` — today's rule) → `normalize` — without
+    asking the DB, **in equipment groups** (≈ REBUILD_BATCH_ROWS rows · an equipment never split · one larger alone): only the
+    group's rows are in memory, the made bars go on to the load's piece computation (`ingest_stream`) and the save is one, at
+    the end — the old data set is the same until then (stopped · died: as it was). The kept rows file is carried as it was
+    (copied to the staging place the load uses — never cut, never held in memory). The period: every load's range together."""
+    import shutil
+    import uuid
+
+    import pyarrow.parquet as pq
     from barshape.dbsource import normalize, query
+
+    from ..dbrows import drop_repeated
     p = store.registry.path(job.rebuild_of)
+    src = p / "db_rows.parquet"
     info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
     ups = [u for u in info.get("uploads") or [] if u.get("source") == "db" and u.get("filter")]
     job.db.update(site=info.get("site"), tz=info.get("tz"), country=info.get("country"))
-    job.enter("normalize", 1)
-    job.step(0, current="받은 행 읽는 중")
-    rows = pd.read_parquet(p / "db_rows.parquet")
-    if job.cancel:
-        raise InterruptedError
+    names = list(pq.ParquetFile(src).schema_arrow.names)
+    n_rows = pq.ParquetFile(src).metadata.num_rows
+    counts = pq.read_table(src, columns=["equip_name"]).column("equip_name").to_pandas().value_counts(dropna=False)
+    lost = int(counts[counts.index.isna()].sum()) if counts.index.isna().any() else 0
+    counts = counts[~counts.index.isna()]
+    groups, cur, n_cur = [], [], 0
+    for eq, n in counts.sort_index().items():
+        if cur and n_cur + int(n) > REBUILD_BATCH_ROWS:
+            groups.append(cur)
+            cur, n_cur = [], 0
+        cur.append(eq)
+        n_cur += int(n)
+    if cur:
+        groups.append(cur)
     if ups:
         t_from = min(datetime.fromisoformat(u["filter"]["from"]) for u in ups)
         t_to = max(datetime.fromisoformat(u["filter"]["to"]) for u in ups)
         boundary = ups[-1]["filter"].get("boundary", "time")
     else:
-        t = pd.to_datetime(rows["time"])
-        t_from, t_to, boundary = t.min().to_pydatetime(), t.max().to_pydatetime(), "time"
+        t = pq.read_table(src, columns=["time"]).column("time").to_pandas()
+        t_from, t_to, boundary = pd.Timestamp(t.min()).to_pydatetime(), pd.Timestamp(t.max()).to_pydatetime(), "time"
     job.db["filter"] = {"from": t_from.isoformat(sep=" "), "to": t_to.isoformat(sep=" "), "equips": [], "models": [], "boundary": boundary}
     f = query.Filter(t_from=t_from, t_to=t_to, equips=(), models=(), boundary=boundary)
-    job.db["db_rows"] = rows  # (carried as it was — spilled, then moved into the new folder at the save)
-    from ..dbrows import drop_repeated
-    work, dup = drop_repeated(rows)
-    job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), len(rows)
-    job.db["rebuild_t0"], job.db["rebuild_rows"] = time.time(), len(rows)  # (U-204 차례 6: the actual time recorded at the end)
-    raws, rep = normalize.normalize(list(rows.columns), work, str(info.get("site") or "?"), f, tz=info.get("tz"))
+    job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), n_rows
+    job.db["rebuild_t0"], job.db["rebuild_rows"] = time.time(), n_rows  # (U-204 차례 6: the actual time recorded at the end)
+    job.enter("normalize", len(groups))
+    raws: list = []
+    rep: dict = {}
+    dup: dict = {}
+    for gi, eqs in enumerate(groups):
+        if job.cancel:
+            raise InterruptedError
+        job.step(gi, current=f"설비 묶음 {gi + 1} / {len(groups)}")
+        rows = pq.read_table(src, filters=[("equip_name", "in", list(eqs))]).to_pandas()
+        work, d = drop_repeated(rows)
+        r, rp = normalize.normalize(names, work, str(info.get("site") or "?"), f, tz=info.get("tz"))
+        raws.extend(r)
+        _merge_rep(rep, rp)
+        _merge_rep(dup, d)
+        del rows, work, r
+        gc.collect()
     rep.update(dup)
-    del work
-    gc.collect()
-    _spill_db_rows(job)
+    job.db["batches"] = {"groups": len(groups), "rows": n_rows, "largest": int(max((counts[list(g)].sum() for g in groups), default=0)), "no_equipment_rows": lost}
+    stage = Path(store.settings.datasets_dir) / ".staging"
+    stage.mkdir(parents=True, exist_ok=True)
+    staged = stage / f"db_rows-{job.id}-{uuid.uuid4().hex[:6]}.parquet"
+    shutil.copy2(src, staged)  # (the kept rows as they were — moved into the new folder at the one save)
+    job.db["db_rows_file"] = str(staged)
     job.db["report"] = rep
     job.db["before"] = {"bars": info.get("n_bars"), "dup": dup}
+    if lost:
+        job.log("warn", f"설비 이름이 빈 행 {lost:,}개는 다시 만들 때 쓰지 않음")
     if rep.get("duplicate_rows"):
         job.log("warn", f"두 번 들어간 행 {rep['duplicate_rows']}개를 뺌(모두 같음 {rep.get('dup_a', 0)} · 측정값이 같고 다른 열만 다름 {rep.get('dup_b', 0)})")
-    job.log("info", f"받은 행 {len(rows):,} 에서 다시: 롤 {rep['rolls']} · bar {rep['bars']}")
-    job.step(1)
+    job.log("info", f"받은 행 {n_rows:,} 에서 다시(설비 묶음 {len(groups)} · 가장 큰 묶음 {job.db['batches']['largest']:,}행): 롤 {rep.get('rolls')} · bar {rep.get('bars')}")
+    job.step(len(groups))
     return raws
 
 

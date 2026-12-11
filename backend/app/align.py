@@ -34,11 +34,11 @@ def duplicates(path: Path, progress: Callable[[int, int], None] | None = None) -
     if not f.exists():
         return None
     eqs = sorted({str(x) for x in pq.read_table(f, columns=["equip_name"]).column("equip_name").to_pylist() if x is not None})
-    out = {"rows": pq.ParquetFile(f).metadata.num_rows, "dup_a": 0, "dup_b": 0, "dup_b_rounded": 0, "dup_c": 0, "other_values": 0, "bars": 0}
+    out = {"rows": pq.ParquetFile(f).metadata.num_rows, "dup_a": 0, "dup_b": 0, "dup_b_rounded": 0, "dup_b_dummy_diff": 0, "dup_c": 0, "other_values": 0, "bars": 0}
     for i, eq in enumerate(eqs):
         df = pq.read_table(f, filters=[("equip_name", "=", eq)]).to_pandas()
         _, rep = dbrows.drop_repeated(df)
-        for k, r in (("dup_a", "dup_a"), ("dup_b", "dup_b"), ("dup_b_rounded", "dup_b_rounded"), ("dup_c", "dup_c"),
+        for k, r in (("dup_a", "dup_a"), ("dup_b", "dup_b"), ("dup_b_rounded", "dup_b_rounded"), ("dup_b_dummy_diff", "dup_b_dummy_diff"), ("dup_c", "dup_c"),
                      ("other_values", "same_place_other_values"), ("bars", "duplicate_bars")):
             out[k] += int(rep.get(r) or 0)
         if progress:

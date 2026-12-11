@@ -161,3 +161,20 @@ def test_every_name_in_a_real_folder_is_classified(client):
                    "partsbase.parquet", "bar_trend.parquet", "summary_progress.json"}  # (the engine's own folder and tables)
     known = ENGINE | engine_more | set(S.USER_FILES) | set(S.DERIVED) | set(S.REMADE)
     assert names <= known, sorted(names - known)
+
+
+def test_in_equipment_groups_the_same_as_at_once(client, monkeypatch):
+    """S7-182a §1 ④: made again in equipment groups = made at once — the bar table (uid · status · roll) the same."""
+    from app import jobs as J
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    p = store.registry.path(ds["id"])
+    monkeypatch.setenv("R2R_LOAD_INPROC", "1")  # (the module's batch size seen — the job in this process)
+
+    def made(batch):
+        monkeypatch.setattr(J, "REBUILD_BATCH_ROWS", batch)
+        s = _wait(c, c.post(f"/datasets/{ds['id']}/rebuild").json()["job_id"])
+        assert s["status"] == "done", s["error"]
+        return pd.read_parquet(p / "bar_features.parquet", columns=["uid", "status", "roll_id"]).sort_values("uid").reset_index(drop=True)
+    once, grouped = made(10**9), made(50)
+    assert len(once) and once.equals(grouped)
