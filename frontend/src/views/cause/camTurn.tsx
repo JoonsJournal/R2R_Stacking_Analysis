@@ -32,8 +32,9 @@ export function TurnGlyph({ state, size = 56 }: { state: string; size?: number }
     </svg>);
 }
 
-export function CamTurnCard({ eq, f, onFp, onAnim }: { eq: string; f: CauseFamily; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y', turn?: number) => void;
-  /** U-200: that roll · camera · turn → the animation, turned back (shown only). */ onAnim?: (rolls: string[], cam: string, turn: number) => void }) {
+export function CamTurnCard({ eq, f, onFp, onAnim, onWhatif }: { eq: string; f: CauseFamily; onFp?: (rolls: string[], cam: string, axis: 'x' | 'y', turn?: number) => void;
+  /** U-200: that roll · camera · turn → the animation, turned back (shown only). */ onAnim?: (rolls: string[], cam: string, turn: number) => void;
+  /** rc7 M1 §2-3: '고치면' — 만약 보기 with M1 on that camera · turn · the span. */ onWhatif?: (rolls: string[], cam: string, turn: number) => void }) {
   const w = useWinWords();
   const turns = (f.tests.turn as TurnSeg[] | undefined) ?? [];
   const states = (f.tests.states as TurnStates | undefined) ?? [];
@@ -68,6 +69,10 @@ export function CamTurnCard({ eq, f, onFp, onAnim }: { eq: string; f: CauseFamil
           {onAnim && t.turn ? <button type="button" className="btn sm" data-testid="cause-card-turn-anim" data-rolls={t.rolls.join(',')} onClick={() => onAnim(t.rolls, cam, t.turn!)}>
             {w('baro.card.turn.anim', {}, '▶ 애니메이션 ▸')}</button> : null}
         </div>)}
+      {onWhatif && t.turn ? <div className="row small" data-testid="cause-card-turn-whatif-line" data-turn={t.turn} style={{ gap: 6, alignItems: 'center', marginTop: 4 }}>
+        <span>{t.turn === 180 ? w('baro.card.turn.fix180', {}, '고치면 — 등급 그대로(마진율은 이동의 크기만 봄) · 형상 · 요인이 달라짐') : w('baro.card.turn.fix90', {}, '고치면 — 등급이 바뀔 수 있음(L 과 W 의 금이 다름)')}</span>
+        <button type="button" className="btn sm" data-testid="cause-card-turn-whatif" onClick={() => onWhatif(t.rolls, cam, t.turn!)}>{w('baro.card.turn.whatif', {}, '만약 보기 ▸')}</button>
+      </div> : null}
       <div className="small muted" data-testid="cause-card-turn-score">{w('baro.card.turn.score', { s: t.score ?? '—', turn: t.turn ?? 0, s2: t.score2 ?? '—', h2: stateWord(t.second ?? ''), axes: t.both ? '두 축 읽힘' : '한 축만 읽힌 롤 있음', n: t.rolls.length, of: t.of ?? t.rolls.length },
         `점수 ${t.score ?? '—'}(${t.turn}°) · 둘째 ${t.score2 ?? '—'}(${stateWord(t.second ?? '')}) · ${t.both ? '두 축 읽힘' : '한 축만 읽힌 롤 있음'} · 롤 ${t.rolls.length} / ${t.of ?? t.rolls.length}`)}</div>
       <div className="small muted" data-testid="cause-card-turn-flow">{t.flow ? w('baro.card.turn.flow', { m: t.score ?? '—', f: t.flow.score ?? '—', ok: t.flow.ok ?? '—' }, `움직임 ${t.score ?? '—'} · 흐름 ${t.flow.score ?? '—'}(바름 ${t.flow.ok ?? '—'})`) : w('baro.card.turn.flowNone', {}, '흐름으로는 읽을 수 없음')}</div>{/* (검토 S7-140 §2: the slow flow says the same) */}

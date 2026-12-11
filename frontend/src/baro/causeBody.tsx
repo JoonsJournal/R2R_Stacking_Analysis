@@ -3,7 +3,7 @@
 // '롤이 없습니다' with its 'recent 10'). Nothing computed here: rc8's /cause answer. In a window the view never writes the
 // app's pick (the explorer's), its own roll picker and its ③ buttons are not drawn; the window's head says the target.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { setOptCarry } from './optCarry';
+import { setOptCarry, m1Carry } from './optCarry';
 import { useWindowHandlers } from '../core/app/handlers';
 import { copyText } from '../core/platform';
 import { localDay, saveMarkdown } from '../lib/diagMarkdown';
@@ -88,6 +88,10 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, pickMany, ope
       setOptCarry({ kinds: ['rollanim'], opts: { turn: `r${turn}`, turnCam: cam }, from: t('baro.kind.causean'), what: t('baro.anim.turn.what', { cam, deg: turn }) });
       pickRolls(g, rolls);
       g.open?.('rollanim'); },
+    toWhatif: (rolls, cam, turn) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (rc7 M1 §2-3: the span's rolls → the pick → 만약 보기 with M1)
+      m1Carry(cam, turn, rolls, t('baro.kind.causean'));
+      pickRolls(g, rolls);
+      g.open?.('whatif'); },
     toLead: (r) => { const g = goR.current; if (g.ref && r) g.lead?.(rollUnder(g.ref, r)); }, // (걸음 0 S7 자리 잡기 §4 나: the card's roll → '지금 묶음')
     unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);
   // (U-181 §2-1: a map cell's meaning carried here — taken once (then empty) when this window is on its equipment · let go when the
