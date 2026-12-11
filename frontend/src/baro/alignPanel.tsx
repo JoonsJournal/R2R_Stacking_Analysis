@@ -1,0 +1,95 @@
+// U-204 [모두 이 판에 맞추기] (걸음 0-b §9-4 · S7-182a §2): ① the check of every data set (a job — its bar) → ② the plan: per data
+// set what to do (다시 만들기 · 지수만 · 없음) · its size · the time it would take (어림 until this server has done one) · room —
+// lines taken out or put first, nothing starts by itself → ③ the run: one at a time · each line its own bar (step · n / N ·
+// passed · left) and the whole · one that fails says why and the next goes on · [그만두기] reaches the step's own job → the report.
+import { useEffect, useState } from 'react';
+import { api, type AlignRow, type QJob } from '../api';
+import { t } from '../core/terms';
+import { C } from './dbSteps';
+
+const sec = (x: number | null | undefined) => (x == null ? '—' : x >= 3600 ? `${Math.floor(x / 3600)}시간 ${Math.round((x % 3600) / 60)}분` : x >= 60 ? `${Math.floor(x / 60)}분 ${Math.round(x % 60)}초` : `${Math.max(0, Math.round(x))}초`);
+const STEP: Record<string, string> = { check: 'baro.al.step.check', fix: 'baro.al.step.fix', prep: 'baro.al.step.prep', done: 'baro.al.step.done' };
+type Job = QJob & { rows: AlignRow[] };
+
+function usePoll(id: string | null, done: (j: Job) => void) {
+  const [j, setJ] = useState<Job | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let live = true, h = 0;
+    const ask = () => void api.alignJob(id).then((x) => { if (!live) return; setJ(x); if (['running', 'queued'].includes(x.status)) h = window.setTimeout(ask, 1000); else done(x); })
+      .catch(() => { if (live) h = window.setTimeout(ask, 2000); });
+    ask();
+    return () => { live = false; window.clearTimeout(h); };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return j;
+}
+
+function Bar({ f, warn }: { f: number; warn?: boolean }) {
+  return <div style={{ height: 8, border: `1px solid ${C.line}`, borderRadius: 4, overflow: 'hidden', minWidth: 80 }}><div style={{ width: `${Math.round(Math.max(0, Math.min(1, f)) * 100)}%`, height: '100%', background: warn ? 'var(--status-warn)' : C.accent }} /></div>;
+}
+
+export function AlignPanel({ close }: { close: () => void }) {
+  const [planId, setPlanId] = useState<string | null>(null), [runId, setRunId] = useState<string | null>(null);
+  const [plan, setPlan] = useState<AlignRow[] | null>(null), [skip, setSkip] = useState<Set<string>>(new Set()), [err, setErr] = useState<string | null>(null);
+  useEffect(() => { void api.alignPlan().then((r) => setPlanId(r.job_id)).catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e))); }, []);
+  const pj = usePoll(planId, (x) => setPlan(x.rows));
+  const rj = usePoll(runId, () => {});
+  const todo = (plan ?? []).filter((r) => !(r.todo === 'none' && r.ready));
+  const go = todo.filter((r) => !skip.has(r.id) && r.room !== false);
+  const total = go.reduce((a, r) => a + (r.eta_s ?? 0), 0);
+  const head = (title: string, sub = '') => <div className="row" style={{ padding: '4px 0 12px', gap: 12, alignItems: 'baseline', borderBottom: `1px solid ${C.line}` }}><b style={{ fontSize: 18 }}>{title}</b><span className="small" style={{ color: C.sub }}>{sub}</span></div>;
+  if (err) return <div className="small" style={{ color: 'var(--status-warn)' }}>{err}</div>;
+  if (runId) {
+    const rows = rj?.rows ?? [];
+    const done = rows.filter((r) => r.state === 'done').length, left = rows.filter((r) => r.state === 'waiting' || r.state === 'running').reduce((a, r) => a + Math.max(0, (r.eta_s ?? 0) - (r.state === 'running' ? (r.elapsed_s ?? 0) : 0)), 0);
+    return (
+      <div className="baro-old baro-modal" data-testid="align-run" data-status={rj?.status ?? 'running'} style={{ width: 'min(1000px, 88cqw)' }}>
+        {head(rj && rj.status !== 'running' ? t('baro.al.ended') : t('baro.al.running', { n: done, of: rows.length }), rj?.status === 'running' ? t('baro.al.leftAll', { d: sec(left) }) : '')}
+        <div style={{ margin: '10px 0' }}><Bar f={rows.length ? (done + (rows.find((r) => r.state === 'running')?.total ? (rows.find((r) => r.state === 'running')!.n ?? 0) / rows.find((r) => r.state === 'running')!.total! : 0)) / rows.length : 0} /></div>
+        <table className="small" style={{ width: '100%', borderCollapse: 'collapse' }}><tbody>
+          {rows.map((r) => (
+            <tr key={r.id} data-testid="align-line" data-state={r.state} style={{ borderTop: `1px solid ${C.line}` }}>
+              <td style={{ padding: '6px 8px 6px 0' }}>{r.state === 'done' ? '✓' : r.state === 'failed' ? '✕' : r.state === 'running' ? '▸' : '·'} {r.name ?? r.id}</td>
+              <td style={{ width: 220 }}>{r.state === 'running' ? <Bar f={r.total ? (r.n ?? 0) / r.total : 0} /> : null}</td>
+              <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : t('baro.al.waiting')}</td>
+              <td style={{ textAlign: 'right', color: C.sub, whiteSpace: 'nowrap' }}>{r.state === 'running' || r.state === 'done' ? t('baro.al.passed', { d: sec(r.elapsed_s) }) : ''}{r.state !== 'done' && r.eta_s != null ? ` · ${t('baro.al.left', { d: sec(Math.max(0, r.eta_s - (r.state === 'running' ? r.elapsed_s ?? 0 : 0))) })}${r.corrected ? ` (${t('baro.al.corrected')})` : ''}` : ''}</td>
+            </tr>))}
+        </tbody></table>
+        <div className="row" style={{ borderTop: `1px solid ${C.line}`, marginTop: 12, paddingTop: 12, gap: 8, justifyContent: 'flex-end' }}>
+          {rj?.status === 'running' && <button type="button" className="core-btn t-body" data-testid="align-stop" onClick={() => void fetch(`/api/q/jobs/${encodeURIComponent(runId)}/stop`, { method: 'POST' })}>{t('baro.dbs.stop')}</button>}
+          {rj && rj.status !== 'running' && rows.some((r) => r.state === 'failed') && <button type="button" className="core-btn t-body" data-testid="align-again" onClick={() => void api.alignRun(rows.filter((r) => r.state === 'failed').map((r) => r.id)).then((x) => setRunId(x.job_id))}>{t('baro.al.again')}</button>}
+          <button type="button" className="core-btn t-body" onClick={close}>{rj?.status === 'running' ? t('baro.dbs.bg') : t('baro.setp.close')}</button>
+        </div>
+      </div>);
+  }
+  return (
+    <div className="baro-old baro-modal" data-testid="align-plan" style={{ width: 'min(1000px, 88cqw)' }}>
+      {head(t('baro.al.title'), plan ? t('baro.al.planSub', { n: todo.length, of: plan.length }) : t('baro.al.checking'))}
+      {!plan && <div style={{ margin: '12px 0' }} data-testid="align-checking"><Bar f={pj?.fraction ?? 0} /><div className="small" style={{ color: C.sub, marginTop: 4 }}>{t('baro.al.checkLine', { n: pj?.n ?? 0, of: pj?.total ?? 0, d: sec(pj?.elapsedS) })}</div></div>}
+      {plan && <table className="small" style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}><tbody>
+        {plan.map((r) => {
+          const need = !(r.todo === 'none' && r.ready);
+          return (
+            <tr key={r.id} data-testid="align-plan-line" data-todo={r.todo} style={{ borderTop: `1px solid ${C.line}`, color: need ? undefined : C.sub }}>
+              <td style={{ padding: '6px 8px 6px 0' }}>{need && r.room !== false && <input type="checkbox" checked={!skip.has(r.id)} onChange={() => setSkip((x) => { const y = new Set(x); if (y.has(r.id)) y.delete(r.id); else y.add(r.id); return y; })} />} {r.name ?? r.id}</td>
+              <td>{need ? t(`baro.al.todo.${r.todo}`) : t('baro.al.ready')}{r.why?.length ? <span style={{ color: C.sub }}> · {r.why.map((w) => t(`baro.al.why.${w}`)).join(' · ')}</span> : null}</td>
+              <td style={{ textAlign: 'right', color: C.sub }}>{(r.rows ?? 0) > 0 ? `${(r.rows ?? 0).toLocaleString()}행 · ` : ''}bar {(r.bars ?? 0).toLocaleString()}</td>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{need ? (r.room === false ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.al.noRoom')}</span> : `${sec(r.eta_s)}${r.basis === '어림' ? ` (${t('baro.al.guess')})` : ''}`) : '—'}</td>
+            </tr>);
+        })}
+      </tbody></table>}
+      <div className="row" style={{ borderTop: `1px solid ${C.line}`, marginTop: 12, paddingTop: 12, gap: 8, alignItems: 'center' }}>
+        {plan && <span className="small" style={{ color: C.sub, flex: 1 }}>{t('baro.al.total', { n: go.length, d: sec(total) })}</span>}
+        <button type="button" className="core-btn t-body" onClick={close}>{t('baro.dbc.cancel')}</button>
+        <button type="button" className="core-btn t-body on" data-testid="align-start" disabled={!plan || !go.length} onClick={() => void api.alignRun(go.map((r) => r.id)).then((x) => setRunId(x.job_id)).catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))}>{t('baro.al.start')}</button>
+      </div>
+    </div>);
+}
+
+function report(r: AlignRow): string {
+  const b0 = r.before?.bars, b1 = r.after?.bars, d = r.before?.dup;
+  const parts = [] as string[];
+  if (d && (d.dup_a || d.dup_b)) parts.push(t('baro.al.rep.dup', { n: (d.dup_a ?? 0) + (d.dup_b ?? 0), a: d.dup_a ?? 0, b: d.dup_b ?? 0 }));
+  if (b0 && b1) parts.push(t('baro.al.rep.bars', { a: b0.valid.toLocaleString(), b: b1.valid.toLocaleString(), x: b0.ng.toLocaleString(), y: b1.ng.toLocaleString() }));
+  return parts.join(' · ') || t('baro.al.rep.none');
+}

@@ -258,6 +258,7 @@ class DatasetInfo(BaseModel):
     n_rows: int | None = None  # PLAN O3: layer rows of its files
     engine_current: bool | None = None  # PLAN O2: computed with this version's engine (else recomputed when opened)
     notice: str | None = None  # why it was opened the old way (conversion skipped for disk space / failed)
+    health: dict | None = None  # (U-204: the last check of [이 판에 맞추기] — health.json's todo · why · prepared · or none yet)
 
 
 class RollsUpdate(BaseModel):

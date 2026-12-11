@@ -178,3 +178,32 @@ def test_in_equipment_groups_the_same_as_at_once(client, monkeypatch):
         return pd.read_parquet(p / "bar_features.parquet", columns=["uid", "status", "roll_id"]).sort_values("uid").reset_index(drop=True)
     once, grouped = made(10**9), made(50)
     assert len(once) and once.equals(grouped)
+
+
+def _cjob(c, jid, timeout=300):
+    t, s = time.time(), None
+    while time.time() - t < timeout:
+        s = c.get(f"/q/jobs/{jid}?waiter=t").json()
+        if s["status"] in ("done", "failed", "cancelled"):
+            return s
+        time.sleep(0.2)
+    raise TimeoutError(s)
+
+
+def test_the_plan_then_align_one_data_set(client):
+    """U-204 [모두 이 판에 맞추기] (S7-182a §2): the plan's check as a job · its lines (what to do · size · time · basis) · the run:
+    each line's step · done · the list's health 'none' and prepared afterwards (written again after the save)."""
+    from app import compjobs
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    s = _cjob(c, c.post(f"/align/plan?ids={ds['id']}").json()["job_id"])
+    assert s["status"] == "done", s
+    row = compjobs.get(s["id"]).result["rows"][0]
+    assert row["id"] == ds["id"] and row["todo"] in ("rebuild", "recompute", "none") and row["basis"] in ("기록", "어림") and row["eta_s"] is not None
+    s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
+    assert s["status"] == "done", s
+    line = compjobs.get(s["id"]).result["rows"][0]
+    assert line["state"] == "done" and line["elapsed_s"] > 0, line
+    h = json.loads((store.registry.path(ds["id"]) / "health.json").read_text(encoding="utf-8"))
+    assert h["todo"] == "none" and h.get("prepared") is True
+    assert c.post("/align/run?ids=").status_code == 422

@@ -22,6 +22,7 @@ import { goBars, goRoll, goWindow } from './pass';
 import { runXlsx } from './exportJob';
 import { qualityReportUrl } from './qualityReport';
 import { LoadProgressPanel } from './dbSteps';
+import { AlignPanel } from './alignPanel';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
@@ -114,16 +115,16 @@ const PASS_AT = ['empty', 'cell', 'row', 'col', 'region', 'band', 'point', 'span
 // (8단계 S8_5: a modal opens another — [DB 연결…] · [파일 불러오기…] · [조정 요약] from the data set window — through the show the
 //  ribbon was given last, with the data set shown then)
 let lastShow: { show?: (title: string, body: ReturnType<typeof createElement>) => void; root: string | null; keys?: () => KeyRow[] } = { root: null };
-const PANEL_TERM: Record<string, string> = { progress: 'baro.dsp.rebuild', keys: 'baro.keys.title', db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
+const PANEL_TERM: Record<string, string> = { align: 'baro.al.title', progress: 'baro.dsp.rebuild', keys: 'baro.keys.title', db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
 const PANEL_CMD: Record<string, string> = { keys: 'baro.help.keys', db: 'baro.data.db', file: 'baro.data.file', datasets: 'baro.go.data', tune: 'baro.tool.tune', settings: 'baro.tool.settings' };
 function showPanel(panel: string, term: string, at?: string | null) {
   const { show } = lastShow, root = at === undefined ? lastShow.root : at;
   if (!show) { document.querySelector<HTMLButtonElement>(`.core-ribbon [data-cmd="${PANEL_CMD[panel]}"], .core-ribbon-tabs ~ * [data-cmd="${PANEL_CMD[panel]}"]`)?.click(); return; } // (no modal opened yet this session — the ribbon's own button)
   show?.(t(term), panel === 'changes' ? createElement(Changes) : panel === 'db' ? createElement(DbConnect, { root }) : panel === 'datasets' ? createElement(DatasetsPanel, { root })
-    : panel === 'file' ? createElement(FileModal, { root }) : panel === 'tune' ? createElement(TunePanel, { root }) : panel === 'settings' ? createElement(SettingsPanel, { root }) : panel === 'progress' ? createElement(LoadProgressPanel, { again: () => openPanel('datasets') }): panel === 'keys' ? createElement(KeysPanel, { keys: lastShow.keys?.() ?? [] }) : createElement(About, { root }));
+    : panel === 'file' ? createElement(FileModal, { root }) : panel === 'tune' ? createElement(TunePanel, { root }) : panel === 'settings' ? createElement(SettingsPanel, { root }) : panel === 'align' ? createElement(AlignPanel, { close: () => document.querySelector<HTMLButtonElement>('.core-dialog [data-cmd="dialog.close"]')?.click() }): panel === 'progress' ? createElement(LoadProgressPanel, { again: () => openPanel('datasets') }): panel === 'keys' ? createElement(KeysPanel, { keys: lastShow.keys?.() ?? [] }) : createElement(About, { root }));
 }
 /** Open one of the app's modals in place of the one shown. */
-export const openPanel = (panel: 'db' | 'file' | 'datasets' | 'tune' | 'settings' | 'keys' | 'progress', root?: string | null) => showPanel(panel, PANEL_TERM[panel], root);
+export const openPanel = (panel: 'db' | 'file' | 'datasets' | 'tune' | 'settings' | 'keys' | 'progress' | 'align', root?: string | null) => showPanel(panel, PANEL_TERM[panel], root);
 
 export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string | undefined = () => undefined): Command[] {
   return ROWS.map((x): Command => ({
