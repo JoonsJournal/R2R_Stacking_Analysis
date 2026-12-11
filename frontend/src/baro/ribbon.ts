@@ -113,8 +113,10 @@ const PASS_AT = ['empty', 'cell', 'row', 'col', 'region', 'band', 'point', 'span
 //  ribbon was given last, with the data set shown then)
 let lastShow: { show?: (title: string, body: ReturnType<typeof createElement>) => void; root: string | null } = { root: null };
 const PANEL_TERM: Record<string, string> = { db: 'baro.c.data.db', file: 'baro.c.data.file', datasets: 'baro.c.go.data', tune: 'baro.c.tool.tune', settings: 'baro.c.tool.settings' };
+const PANEL_CMD: Record<string, string> = { db: 'baro.data.db', file: 'baro.data.file', datasets: 'baro.go.data', tune: 'baro.tool.tune', settings: 'baro.tool.settings' };
 function showPanel(panel: string, term: string, at?: string | null) {
   const { show } = lastShow, root = at === undefined ? lastShow.root : at;
+  if (!show) { document.querySelector<HTMLButtonElement>(`.core-ribbon [data-cmd="${PANEL_CMD[panel]}"], .core-ribbon-tabs ~ * [data-cmd="${PANEL_CMD[panel]}"]`)?.click(); return; } // (no modal opened yet this session — the ribbon's own button)
   show?.(t(term), panel === 'changes' ? createElement(Changes) : panel === 'db' ? createElement(DbConnect, { root }) : panel === 'datasets' ? createElement(DatasetsPanel, { root })
     : panel === 'file' ? createElement(FileModal, { root }) : panel === 'tune' ? createElement(TunePanel, { root }) : panel === 'settings' ? createElement(SettingsPanel, { root }) : createElement(About, { root }));
 }

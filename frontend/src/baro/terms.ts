@@ -318,6 +318,8 @@ registerTerms({
   'baro.fm.read': '읽은 파일', 'baro.fm.readN': '{n} 개 · 알아본 것 {a} · 못 알아본 것 {b}', 'baro.fm.clear': '목록 비우기', 'baro.fm.col.file': '파일', 'baro.fm.col.eq': '설비', 'baro.fm.col.size': '크기', 'baro.fm.col.state': '상태',
   'baro.fm.known': '{k} — 받을 때 읽음', 'baro.fm.unknown': '못 알아봄 — 건너뜀', 'baro.fm.here': '지금 데이터 세트에 더하기(꼴이 다르면 새로)', 'baro.fm.nameHint': '새 데이터 세트 이름(비우면 꼴 · 날짜)',
   'baro.fm.note': '모두 {size} · 행 · 자료의 때 · 더미 층은 받을 때 셉니다. 받는 동안 이 창을 닫아도 이어집니다.', 'baro.fm.go': '불러오기', 'baro.fm.uploading': '올리는 중…',
+  'baro.where.c.KR': '한국', 'baro.where.c.CN': '중국', 'baro.where.c.PH': '필리핀', 'baro.where.local': '현지', 'baro.where.row.me': '내 위치', 'baro.where.row.there': '지금 연 자료', 'baro.where.goDb': '다른 사이트에 연결',
+  'baro.where.noticeText': '이 자료는 {c} · {site} 의 것입니다. 시각은 현지 기준(내 시각과 {h} 시간)으로 보입니다.', 'baro.where.ok': '알겠음',
   // (8단계 §2-3 — 데이터 세트 창)
   'baro.dsp.count': '{n} 개 · 이 PC 에 {size}', 'baro.dsp.fileOpen': '파일 불러오기', 'baro.dsp.oneDay': '{d} 하루', 'baro.dsp.picked': '고른 데이터 세트', 'baro.dsp.ok': '바꿈', 'baro.dsp.renamed': '이름을 {name} 으로',
   'baro.dsp.diff': '(내 시각 {h} 시간)', 'baro.dsp.side.site': '사이트', 'baro.dsp.side.tz': '시각대', 'baro.dsp.side.came': '받은 길', 'baro.dsp.side.bars': 'bar', 'baro.dsp.side.size': '크기', 'baro.dsp.side.time': '자료의 때',
