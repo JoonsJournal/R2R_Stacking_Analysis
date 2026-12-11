@@ -249,6 +249,7 @@ class DatasetInfo(BaseModel):
     source: str = "file"  # file | db
     site: str | None = None  # DB source: site id
     tz: str | None = None  # DB source: the site's time zone (times are shown in it)
+    country: str | None = None  # DB source: the site's country (8단계 §4 — KR · CN · PH; an older data set: none → '—')
     schema_version: int = 1  # 3 = rc5 tables; 2 = v0.5; 1 = made before (open → recomputed when the engine changed)
     needs_reload: bool = False  # DB dataset loaded before rc5: load it again (the cache spares the DB)
     dummy_reload: bool = False  # U-133: a DB load reaching 2026-11-25 made before the dummy split — load those bars again

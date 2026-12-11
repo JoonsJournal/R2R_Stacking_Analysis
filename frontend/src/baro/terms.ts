@@ -284,6 +284,11 @@ registerTerms({
   'baro.c1.go.data': '받아 둔 데이터 세트 — 고르기 · 삭제 · 받기',
   'baro.c.data.db': 'DB 연결',
   'baro.c1.data.db': 'DB 에서 받기 — 사이트 · 범위 · 미리보기 · 받기',
+  // (8단계 §2-3 — 데이터 세트 창)
+  'baro.dsp.wait': '데이터 세트를 읽는 중…', 'baro.dsp.scan': '다시 읽기', 'baro.dsp.scanned': '데이터 세트 목록을 다시 읽음', 'baro.dsp.recomputeAll': '모두 다시 계산', 'baro.dsp.allStarted': '모두 다시 계산을 시작함 — 상태 줄의 일 목록',
+  'baro.dsp.col.name': '이름', 'baro.dsp.col.where': '나라 · 사이트', 'baro.dsp.col.time': '자료의 때(사이트 현지)', 'baro.dsp.col.bars': 'bar', 'baro.dsp.col.size': '크기', 'baro.dsp.col.state': '상태',
+  'baro.dsp.file': '파일', 'baro.dsp.st.open': '지금 엶', 'baro.dsp.st.calc': '계산 필요', 'baro.dsp.st.ready': '준비됨', 'baro.dsp.open': '열기', 'baro.dsp.recompute': '다시 계산', 'baro.dsp.recomputed': '{name} — 다시 계산함',
+  'baro.dsp.delete': '지우기…', 'baro.dsp.notOpen': '지금 연 데이터 세트는 지울 수 없음 — 다른 것을 연 뒤에', 'baro.dsp.askDelete': '{name} 을(를) 지움 — 되돌릴 수 없음', 'baro.dsp.deleteYes': '지움', 'baro.dsp.deleted': '{name} — 지움',
   // (8단계 §2-1 — DB 연결 모달)
   'baro.dbc.wait': '사이트를 읽는 중…', 'baro.dbc.none': 'DB 사이트가 아직 정해지지 않았습니다 — 서버 담당자에게 알려 주세요', 'baro.dbc.step.server': '서버', 'baro.dbc.step.range': '범위', 'baro.dbc.step.load': '받기',
   'baro.dbc.kind': '연결 종류', 'baro.dbc.kindRead': '생산 DB — 읽기 전용', 'baro.dbc.country': '나라', 'baro.dbc.site': '사이트', 'baro.dbc.auth': '인증', 'baro.dbc.authRead': '서버에 저장된 읽기 계정',

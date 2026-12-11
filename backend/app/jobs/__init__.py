@@ -496,6 +496,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     site_columns.ensure(site)  # (U-133 · review S5-5 B1: the optional columns known before the first read)
     flt = job.db["filter"]
     job.db["tz"] = site.tz
+    job.db["country"] = site.country  # (8단계 §4: the data set says where its data came from — its country · time zone)
     f = query.Filter(t_from=datetime.fromisoformat(flt["from"]), t_to=datetime.fromisoformat(flt["to"]),
                      equips=tuple(flt.get("equips") or ()), models=tuple(flt.get("models") or ()),
                      boundary=flt.get("boundary", "time"))
@@ -921,7 +922,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             entry = {"at": job.uploaded_at, "n_files": len(job.uploads) if job.source == "file" else len(res.accepted),
                      "n_new": len(res.accepted), "source": job.source}
             if job.source == "db":
-                new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"))
+                new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"), country=job.db.get("country"))
                 dataset.mark_reload(new)
                 if job.db.get("db_rows_file"):
                     new.db_rows, new.db_rows_file = new.db_rows.iloc[0:0], job.db.pop("db_rows_file")

@@ -3093,7 +3093,7 @@ def _ds_info(d: dict, default: str | None, size: int | None = None) -> m.Dataset
     return m.DatasetInfo(id=d["id"], name=d["name"], format=d["format"], n_bars=d.get("n_bars", 0),
                          period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
                          default=d["id"] == default, n_files=len(d.get("files", [])),
-                         uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"),
+                         uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"), country=d.get("country"),
                          schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")), dummy_reload=jobmod.dummy_reload(d),
                          storage=d.get("storage"), notice=getattr(store.views.get(d["id"]), "notice", None),
                          size_bytes=size if size is not None else _size(d["id"]), n_rows=sum(int(f.get("n_rows") or 0) for f in d.get("files", [])) or None,
