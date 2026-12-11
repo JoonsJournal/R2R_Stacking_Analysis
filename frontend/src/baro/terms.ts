@@ -285,6 +285,9 @@ registerTerms({
   'baro.c1.go.data': '받아 둔 데이터 세트 — 고르기 · 삭제 · 받기',
   'baro.c.data.db': 'DB 연결',
   'baro.c1.data.db': 'DB 에서 받기 — 사이트 · 범위 · 미리보기 · 받기',
+  // (8단계 §2-5 — 조정 요약)
+  'baro.tune.tab.load': '받을 때 한 일', 'baro.tune.tab.tune': '기준 조정용 수', 'baro.tune.none': '이 데이터 세트를 받은 기록이 없음(옛 판에서 받았거나 기록이 지워짐)', 'baro.tune.when': '마지막 받기 {at} · {src}',
+  'baro.tune.bars': '쓴 bar', 'baro.tune.dup': '두 번 들어간 행', 'baro.tune.layers': '층 수가 맞지 않은 bar', 'baro.tune.ng': 'NG 로 나눈 구간', 'baro.tune.already': '이미 받은 bar', 'baro.tune.margin': '마진 대조', 'baro.tune.marginSeen': '있음(받기 기록)', 'baro.tune.warn': '경고',
   // (8단계 §4 — 나라 · 위치)
   'baro.where.me': '내 위치', 'baro.where.there': '자료', 'baro.where.meTip': '이 브라우저의 시각대 {tz} 로 정함 — 설정에서 고침', 'baro.where.thereTip': '이 데이터 세트의 사이트 시각대 {tz} — 자료의 시각은 이 시각', 'baro.where.none': '파일 · 옛 데이터 세트 — 나라를 모름',
   // (8단계 §2-3 — 데이터 세트 창)
