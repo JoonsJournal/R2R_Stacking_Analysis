@@ -78,9 +78,16 @@ def check(path: Path, key: str | None = None, progress: Callable[[int, int], Non
          "bars": {"valid": int(st.get("valid", 0)), "ng": int(sum(v for k, v in st.items() if k != "valid"))},
          "dup": dup, "disp_missing": dm, "rows_kept": dup is not None,
          "disk_free": shutil.disk_usage(path).free, "size": sum(p.stat().st_size for p in path.rglob("*") if p.is_file())}
-    broken = bool(dup and (dup["dup_a"] or dup["dup_b"])) or h["dummy_reload"] or h["needs_reload"] or dm["n"] > 0
+    # the kept rows file is the rows as received (duplicates and all); the bars are what counts — duplicates are to fix only
+    # when a load since the last rebuild went through an older rule (or said none)
+    ups = d.get("uploads") or []
+    last = max((i for i, u in enumerate(ups) if u.get("rebuild")), default=0)
+    since = [u for u in ups[last:] if u.get("source") == "db"]
+    h["rule_applied"] = bool(since) and all((u.get("rule") or 0) >= dbrows.RULE for u in since)
+    dup_bad = bool(dup and (dup["dup_a"] or dup["dup_b"])) and not h["rule_applied"]
+    broken = dup_bad or h["dummy_reload"] or h["needs_reload"] or dm["n"] > 0
     h["todo"] = "rebuild" if broken and h["rows_kept"] else "recompute" if (broken or h["engine_current"] is False) else "none"
-    h["why"] = [w for w, on in (("dup", bool(dup and (dup["dup_a"] or dup["dup_b"]))), ("dummy", h["dummy_reload"]), ("pre_rc5", h["needs_reload"]),
+    h["why"] = [w for w, on in (("dup", dup_bad), ("dummy", h["dummy_reload"]), ("pre_rc5", h["needs_reload"]),
                                 ("disp", dm["n"] > 0), ("engine", h["engine_current"] is False)) if on]
     h["room"] = h["disk_free"] >= 2 * h["size"]
     try:
