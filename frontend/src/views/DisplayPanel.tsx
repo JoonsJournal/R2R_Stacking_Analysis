@@ -2,6 +2,7 @@
 // weights, the comparison's sample levels — saved as overrides in the server's config folder, every change in the
 // history with [되돌리기]; [기본값으로]. The engine floors are shown read-only with the D3 tool next to them: the
 // current dataset's p50 · p90 · p95 and the share of bars over each floor (no floor is changed here).
+import { shared } from '../lib/sharedSettings';
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import { useAsync } from '../hooks';
@@ -78,8 +79,8 @@ export function DisplayPanel() {
       </div>
       {err && <div className="warn-txt" data-testid="disp-error">{err.split('\n').map((x) => <div key={x}>{x}</div>)}</div>}
       <div className="row" style={{ gap: 6, marginTop: 6 }}>
-        <button type="button" className="btn sm primary" data-testid="disp-save" disabled={!ov} onClick={() => ov && done(api.setDisplaySettings(ov))}>저장</button>
-        <button type="button" className="btn sm" data-testid="disp-reset" disabled={!Object.keys(info.overrides).length} onClick={() => done(api.revertDisplaySettings(null))}>기본값으로</button>
+        <button type="button" className="btn sm primary" data-testid="disp-save" disabled={!ov} onClick={() => ov && void shared.display(ov, '지금 값', Object.entries(ov).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(' · ').slice(0, 160)).then((r) => { if (r) done(Promise.resolve(r)); })}>저장</button>
+        <button type="button" className="btn sm" data-testid="disp-reset" disabled={!Object.keys(info.overrides).length} onClick={() => void shared.displayRevert('고친 값').then((r) => { if (r) done(Promise.resolve(r)); })}>기본값으로</button>
         {ov && <button type="button" className="btn sm" onClick={() => { setOv(null); setErr(null); }}>고친 것 버리기</button>}
       </div>
       {info.history.length > 0 && (
@@ -88,7 +89,7 @@ export function DisplayPanel() {
             <div key={`${i}-${h.at}`} className="row" style={{ gap: 6 }} data-testid="disp-history-row">
               <span className="muted">{h.at.replace('T', ' ')}</span>
               <span>{h.changes.map((c) => `${c.path} ${c.old ?? '—'} → ${c.new ?? '—'}`).join(' · ')}{h.note ? ` (${h.note})` : ''}</span>
-              <button type="button" className="btn sm" onClick={() => done(api.revertDisplaySettings(h.at))}>되돌리기</button>
+              <button type="button" className="btn sm" onClick={() => void shared.displayRevert('지금 값', h.at).then((r) => { if (r) done(Promise.resolve(r)); })}>되돌리기</button>
             </div>))}
         </div>)}
     </details>
