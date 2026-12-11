@@ -20,8 +20,10 @@ type Dose = { rho: number; lo: number | null; hi: number | null; per_um: number 
 type Bin = { lo: number; hi: number; sum: BoxSum };
 type Cell = { ph: string; y: string; effect: number | null; lo: number | null; hi: number | null; q: number | null; state: 'big' | 'small' | 'yes' | 'none' | 'cannot'; n_rolls: number; dose: Dose; bins?: Bin[] | null; axis?: [number, number] | null };
 type Pair = { roll: string; few: number; many: number; n_few: number; n_many: number };
+type SizeAxis = { sigma: (number | null)[]; p5_95: (number | null)[]; chance: number | null; n_bars: number; n_rolls: number };
+type Size = { Sx?: SizeAxis; Sy?: SizeAxis; model?: { between_eq: number | null; between_roll: number; within_roll: number } };
 type Answer = { state: 'ready'; n_rolls: number; n_bars: number; order: string[]; ys: string[]; marks: Record<string, number | null>; cells: Cell[];
-  pairs: Record<string, Record<string, Pair[]>>; missing: { roll: string; why: string }[] } | { state: 'missing'; act: 'cause'; why: string; n_rolls: number };
+  pairs: Record<string, Record<string, Pair[]>>; missing: { roll: string; why: string }[]; size?: Size } | { state: 'missing'; act: 'cause'; why: string; n_rolls: number };
 
 /** A result where larger is worse (마진 · its share above: larger is better). */
 const WORSE_UP: Record<string, boolean> = { margin: false, bad: true, Tilt: true, Bow: true, Twist: true, Sx: true, Sy: true };
@@ -85,6 +87,7 @@ export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProp
           </tr>))}</tbody>
       </table>
       <div className="small muted">{t('baro.impact.legend')}</div>
+      {d.size && (d.size.Sx || d.size.Sy) && <SizeSpread s={d.size} />}
       {pk && <div className="row" style={{ gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} onRoll={(roll) => { if (root) lead?.({ root, kind: 'roll', id: `${eq}|${product}|${roll}` }); }} />
         <Dose c={cellOf(pk.ph, pk.y)!} />
@@ -122,5 +125,25 @@ function Dose({ c }: { c: Cell }) {
       <div className="small"><b>{t('baro.impact.dose')}</b>{c.dose ? ` — ρ ${c.dose.rho} (${c.dose.lo ?? '—'} ~ ${c.dose.hi ?? '—'}) · ${t('baro.impact.perUm', { v: c.dose.per_um })}` : ''}</div>
       <BoxRows rows={c.bins.map((b, i) => ({ key: String(i), label: `${f(b.lo)} ~ ${f(b.hi)}`, sum: b.sum }))} width={380} rowH={22} labelW={96} testid="impact-dose-box" domain={c.axis ?? undefined} />
       <div className="small muted">{t('baro.impact.doseWords')} · {READ_WORDS}</div>
+    </div>);
+}
+
+/** ⑤ (영향보기 §4 · 만약 보기 P4 와 같은 셈): the bar size's spread — σ actual → the roll position taken out → both taken out ·
+ *  the 5 ~ 95 % width · the share a fit removes by chance · the model's split. 'Taken out' is an assumption (the bars as they are). */
+function SizeSpread({ s }: { s: Size }) {
+  const f = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(1));
+  const max = (['Sx', 'Sy'] as const).flatMap((m) => (s[m]?.sigma ?? []).map((v) => v ?? 0)).reduce((a, b) => Math.max(a, b), 1e-9); // (K-1: no spread call)
+  return (
+    <div data-testid="impact-size" className="small" style={{ marginTop: 10 }}>
+      <b>⑤ {t('baro.impact.size')}</b> <span className="muted">{t('baro.impact.sizeAssume')}</span>
+      {(['Sx', 'Sy'] as const).map((m) => { const a = s[m]; if (!a) return null; return (
+        <div key={m} data-testid="impact-size-row" data-mode={m} data-sigma={a.sigma.map((v) => v ?? '').join(',')} style={{ marginTop: 6 }}>
+          <div>{t('baro.impact.sizeLine', { m, a: f(a.sigma[0]), b: f(a.sigma[1]), c: f(a.sigma[2]), w: f(a.p5_95[0]), w2: f(a.p5_95[1]), ch: a.chance == null ? '—' : `${Math.round(a.chance * 100)} %` })}</div>
+          {(['now', 'radius', 'both'] as const).map((k, i) => <div key={k} className="row" style={{ gap: 6, alignItems: 'center' }}>
+            <span className="muted" style={{ width: 110 }}>{t(`baro.impact.size.${k}`)}</span>
+            <span style={{ display: 'inline-block', height: 8, width: `${Math.round(((a.sigma[i] ?? 0) / max) * 240)}px`, background: i ? 'var(--accent, #1F5FBF)' : 'var(--text-2)', borderRadius: 2 }} />
+            <span>{f(a.sigma[i])} µm</span></div>)}
+        </div>); })}
+      {s.model && <div data-testid="impact-size-model" className="muted" style={{ marginTop: 6 }}>{t('baro.impact.sizeModel', { r: s.model.between_roll, w: s.model.within_roll })}</div>}
     </div>);
 }

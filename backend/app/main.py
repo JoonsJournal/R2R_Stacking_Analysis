@@ -1793,6 +1793,7 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
     from .causeanalysis.analyze import _bars
     from .impact import compare as cp
     from .impact import exposure as ex
+    from .assume import flow
     from .rolltrend import heavy
     from .rolltrend.light import bar_modes
     from .rolltrend.settings import digest, settings
@@ -1819,7 +1820,7 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
     fin = fin["final"] if len(fin) else pd.Series(dtype=float)
     bf = store.bf.set_index("uid") if store.bf is not None and "uid" in store.bf.columns else None
     IDX = {"Tilt": ("tilt_um_per_layer", 100.0), "Bow": ("bow_um", 1.0), "Twist": ("twist_um_per_100", 1.0)}
-    per, missing = [], []
+    per, missing, frs = [], [], []
     for i, r in enumerate(order):
         if r not in {str(x) for x in rl}:  # (an answer over more rolls: only the ones asked)
             continue
@@ -1845,6 +1846,7 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
         E["sway"] = ([ex.wave(b["f"].get("trace")) for b in bars], None)
         E["restart"] = ([None if k is None else float(5 - k) for k in ex.restart([b.get("gap_before_min") for b in bars], _cause_cfg(eq, rl)[0]["stop"]["min_minutes"])], None)
         per.append({"roll": r, "E": E, "Y": Y})
+        frs.append({"i": i, "roll": r, "feat": f})  # (영향 보기 ⑤: the flow of this roll — its place in the answer's order)
     order_ph = ["settle", "radius", "sway", "restart"]
     ys = ["margin", "bad", "Tilt", "Bow", "Twist", "Sx", "Sy"]
     marks = {"margin": 2.0, "bad": 5.0, "Tilt": None, "Bow": None, "Twist": None, "Sx": s["min_effect_um"], "Sy": s["min_effect_um"]}
@@ -1859,7 +1861,9 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
             pairs.setdefault(ph, {})[y] = r.pop("pairs")
             rows.append({"ph": ph, "y": y, **r})
     return {"state": "ready", "level": "EP", "n_rolls": len(per), "n_bars": sum(len(p["Y"]["margin"]) for p in per), "order": order_ph, "ys": ys, "marks": marks,
-            "cells": cp.cells(rows, marks), "pairs": pairs, "missing": missing, "stamp": stamp}
+            "cells": cp.cells(rows, marks), "pairs": pairs, "missing": missing, "stamp": stamp,
+            # (⑤ the bar size's spread — the same function as 만약 보기 P4 at k = 0: actual · the roll position taken out · both)
+            "size": flow.size_answer(flow.flows(frs, res.get("families") or [], _cause_cfg(eq, rl)[0]))}
 
 
 @data.get("/eqview/ctx")
