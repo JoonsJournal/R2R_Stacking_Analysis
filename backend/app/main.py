@@ -3529,7 +3529,7 @@ def align_plan(ids: str = ""):
         rows = []
         for i, ds in enumerate(want):
             job.step(i, note=ds)
-            h = align.check(store.registry.path(ds), key=_align_key(ds))
+            h = align.check(store.registry.path(ds), key=_align_key(ds), progress=lambda _i, _n: job.check())  # ([그만두기] within one data set — per equipment)
             rows.append(_plan_row(ds, h))
         job.step(len(want))
         job.result = {"rows": rows}
@@ -3548,7 +3548,7 @@ def _align_one(job, row: dict, ds: str) -> None:
         job.check()
 
     say("check")
-    h = align.check(store.registry.path(ds), key=_align_key(ds))
+    h = align.check(store.registry.path(ds), key=_align_key(ds), progress=lambda i, n: say("check", i, n))  # (n / N = equipments · stoppable between them)
     row["before"] = {"bars": h.get("bars"), "dup": h.get("dup")}
     if h["todo"] == "rebuild":
         lj = jobmod.jobs.create([], source="db", rebuild_of=ds, db={})
