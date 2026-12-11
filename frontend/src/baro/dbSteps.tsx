@@ -12,6 +12,7 @@ import { goRoot, hasGo } from './datasetsPanel';
 import { Summary } from '../views/LoadModal';
 import { WaitPanel } from '../components/WaitPanel';
 import { WaitChoices } from '../components/WaitChoices';
+import { rootsChanged } from '../core/app/roots';
 
 const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', box: 'var(--surface-1)', accent: 'var(--accent, #22d3ee)' };
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
@@ -58,9 +59,9 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
                 <button key={k} type="button" className="core-btn t-body" data-testid={`dbs-p-${k}`} onClick={() => pick(k)}>{t(w)}</button>))}
             </div>
             <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-              <input className="core-input t-body" aria-label="조회 시작" data-testid="dbs-from" disabled={L.restored.current !== L.siteId} value={L.from} onChange={(e) => L.setFrom(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+              <input className="core-input t-body" aria-label="조회 시작" data-testid="dbs-from" disabled={L.restored.current !== L.siteId} value={L.from} onChange={(e) => L.setFrom(e.target.value)} onBlur={(e) => L.setFrom(e.target.value.replace('T', ' '))} style={{ flex: 1, minWidth: 0 }} />
               <span style={{ color: C.sub }}>~</span>
-              <input className="core-input t-body" aria-label="조회 끝" data-testid="dbs-to" disabled={L.restored.current !== L.siteId} value={L.to} onChange={(e) => L.setTo(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+              <input className="core-input t-body" aria-label="조회 끝" data-testid="dbs-to" disabled={L.restored.current !== L.siteId} value={L.to} onChange={(e) => L.setTo(e.target.value)} onBlur={(e) => L.setTo(e.target.value.replace('T', ' '))} style={{ flex: 1, minWidth: 0 }} />
             </div>
             {L.periodErr && <div className="small" style={{ color: 'var(--status-warn)' }} data-testid="dbs-period-err">{L.periodErr}</div>}
           </div>
@@ -142,9 +143,25 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
 }
 
 /** 걸음 3 — 받는 중 · 받기 끝 (S8_3). The load goes on when the modal closes (the status line's list). */
+// S7-178 ③ · 시안 S8_3: the load's stages as the 시안's steps (the inner ones under 자세히) — DB six · file four.
+const GROUPS: [string, string[]][] = [['connect', ['connect']], ['count', ['preview']], ['fetch', ['fetch']], ['file', ['upload', 'extract', 'parse']],
+  ['filter', ['normalize', 'segments', 'dedup']], ['bars', ['compute', 'group']], ['put', ['save', 'prepare', 'done']]];
+type Stage = JobSnapshot['stages'][number];
+function grouped(stages: Stage[]) {
+  return GROUPS.map(([k, keys]) => ({ k, in: stages.filter((x) => keys.includes(x.key)) })).filter((g) => g.in.length).map((g) => {
+    const run = g.in.find((x) => x.state === 'running');
+    const state = g.in.every((x) => x.state === 'done') ? 'done' : run ? 'running' : g.in.some((x) => x.state === 'warn') ? 'warn' : g.in.some((x) => x.state === 'done') ? 'running' : 'pending';
+    return { k: g.k, state, n: run?.n ?? null, total: run?.total ?? null };
+  }).map((g, i, all) => { // (a stage the load skips — zip 해제 for plain files — stays pending: a group before the last begun one is done)
+    const last = all.reduce((m, x, j) => (x.state !== 'pending' ? j : m), -1);
+    return i < last && g.state !== 'warn' ? { ...g, state: 'done' } : g;
+  });
+}
+
 export function DbProgress({ close, again, head }: { close: () => void; again: () => void; head: (title: string, sub: string) => React.ReactNode }) {
   const job = useUI((s) => s.loadJob);
   const [snap, setSnap] = useState<JobSnapshot | null>(null);
+  useEffect(() => { if (snap?.status === 'done') rootsChanged(); }, [snap?.status]); // (the new set in the explorer by its name at once — S7-178 ②)
   useEffect(() => {
     if (!job) return;
     let live = true, timer = 0;
@@ -154,21 +171,23 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!job || !snap) return <div data-testid="dbs-progress" style={{ width: 'min(460px, 88cqw)', padding: 20 }}>{t('baro.dbs.starting')}</div>;
   const done = snap.status === 'done', end = ['done', 'failed', 'cancelled'].includes(snap.status);
-  const i = snap.stages.findIndex((s) => s.state === 'running');
+  const steps = grouped(snap.stages);
+  const i = steps.findIndex((s) => s.state === 'running');
   const sm = snap.summary;
   if (!end) return (
     <div data-testid="dbs-progress" data-status={snap.status} style={{ width: 'min(460px, 88cqw)' }}>
-      {head(t('baro.dbs.running', { i: Math.max(1, i + 1), n: snap.stages.length }), '')}
+      {head(t('baro.dbs.running', { i: Math.max(1, i + 1), n: steps.length }), '')}
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10, borderTop: `1px solid ${C.line}` }}>
         <div style={{ height: 10, border: `1px solid ${C.line}`, borderRadius: 5, overflow: 'hidden' }}><div style={{ width: `${Math.round(snap.progress * 100)}%`, height: '100%', background: C.accent }} /></div>
         <div className="row small" style={{ justifyContent: 'space-between', color: C.sub }}><span>{t('baro.dbs.passed', { d: dur(snap.elapsed_s) })}</span><span>{snap.eta_s != null ? t('baro.dbs.left', { d: dur(snap.eta_s) }) : ''}</span></div>
-        {snap.stages.map((s) => <div key={s.key} className="row small" data-state={s.state} style={{ gap: 10, color: s.state === 'pending' ? C.sub : undefined, fontWeight: s.state === 'running' ? 700 : 400 }}>
+        {steps.map((s) => <div key={s.k} className="row small" data-testid="dbs-step" data-step={s.k} data-state={s.state} style={{ gap: 10, color: s.state === 'pending' ? C.sub : undefined, fontWeight: s.state === 'running' ? 700 : 400 }}>
           <span style={{ width: 14, color: s.state === 'done' ? 'var(--status-ok, #4ade80)' : C.accent }}>{s.state === 'done' ? '✓' : s.state === 'running' ? '▸' : '·'}</span>
-          <span>{s.title}{s.state === 'running' && s.total ? ` — ${(s.n ?? 0).toLocaleString()} / ${s.total.toLocaleString()}` : ''}</span></div>)}
+          <span>{t(`baro.dbs.step.${s.k}`)}{s.state === 'running' && s.total ? ` — ${(s.n ?? 0).toLocaleString()} / ${s.total.toLocaleString()}` : ''}</span></div>)}
         <div className="small" style={{ border: `1px solid ${C.line}`, borderRadius: 6, padding: '8px 12px', color: C.sub }}>{t('baro.dbs.closeNote')}</div>
       </div>
       <details data-testid="dbs-detail" className="small" style={{ padding: '0 20px 10px' }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dbs.detail')}</summary>{/* (대조표 규칙 2: the old load window's own, in its form) */}
         <div style={{ color: C.sub, margin: '4px 0' }}>{t('baro.dbs.jobId', { id: job.id })}</div>
+        <div data-testid="dbs-inner" style={{ color: C.sub, margin: '4px 0' }}>{snap.stages.map((x) => `${x.state === 'done' ? '✓' : x.state === 'running' ? '▸' : '·'} ${x.title}`).join(' · ')}</div>
         {snap.wait && <WaitPanel w={snap.wait} />}
         {snap.source === 'db' && snap.status === 'running' && <WaitChoices snap={snap} jobId={job.id} />}
         <div data-testid="dbs-log" style={{ maxHeight: 160, overflow: 'auto', fontFamily: 'monospace', marginTop: 6 }}>{snap.logs.slice(-200).map((l, k) => <div key={k}>{l.t.toFixed(1)}s {l.level} {l.msg}</div>)}</div>

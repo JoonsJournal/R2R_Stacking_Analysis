@@ -12,6 +12,7 @@ import csv
 import gc
 import io as _io
 import json
+import logging
 import shutil
 import threading
 import time
@@ -28,6 +29,8 @@ from barshape.dbsource.cancel import CancelToken
 
 from .. import aggregate, layer_name
 from ..store import save_keeping, store
+
+_log = logging.getLogger(__name__)  # (the server's own log: folders · file names · whole errors — the screen's lines carry none, S7-178 ①)
 
 STAGES = [
     ("upload", "업로드 수신"),
@@ -639,7 +642,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
     for k, msg in (("head_cut", "앞 잘림 롤"), ("in_progress", "진행 중 롤")):
         if rep[k]:
-            job.log("warn", f"{msg} {len(rep[k])}개: {', '.join(rep[k][:5])}")
+            job.log("warn", f"{msg} {len(rep[k])}개: {', '.join(str(r).split('@')[0] for r in rep[k][:5])}")  # (the roll as the screen names it — no '@start')
     if rep["cam_off_bars"] or rep["cam_off_layers"]:
         job.log("warn", f"카메라 꺼짐: bar {rep['cam_off_bars']}개 전체, {rep['cam_off_layers']}개 층 계산 제외")
     if rep["parity_name_disagrees"]:
@@ -978,7 +981,8 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             try:
                 ON_LOADED(main_ds.info["id"])
             except Exception as e:  # noqa: BLE001 — the load is done whatever this does
-                job.log("warning", f"현상 표지 미리 셈을 시작하지 못함 — {type(e).__name__}: {e}"[:200])
+                _log.warning("phenomena labels not started: %r", e)
+                job.log("warning", f"현상 표지 미리 셈을 시작하지 못함 — {type(e).__name__}")
 
     # 9) summary
     job.enter("done", 1)
@@ -1105,7 +1109,8 @@ def summarize(job: Job, results, n_ng: int) -> dict:
                         f"{', '.join(fp_varies_text(t) for t in varies[:6])}{' …' if len(varies) > 6 else ''}")
     defaults = sorted({t["product"] for t in tables if t["nominal_default"]})
     if defaults:  # one line for all of them (91 models at 부산)
-        job.log("warn", f"기본 설계값 사용 제품 모델 {len(defaults)}종 — 제품 모델 설계값 파일 없음 (pattern_nominal/default.json): "
+        _log.info("pattern_nominal/default.json used for %d models: %s", len(defaults), ", ".join(defaults))
+        job.log("warn", f"기본 설계값 사용 제품 모델 {len(defaults)}종 — 그 제품 모델의 설계값이 서버에 없음: "
                         f"{', '.join(defaults[:8])}{' …' if len(defaults) > 8 else ''}")
     main = datasets_[-1]["id"] if datasets_ else None
     return {

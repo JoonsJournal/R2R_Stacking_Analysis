@@ -359,6 +359,7 @@ registerTerms({
   'baro.dbc.kind': '연결 종류', 'baro.dbc.kindRead': '생산 DB — 읽기 전용', 'baro.dbc.country': '나라', 'baro.dbc.site': '사이트', 'baro.dbc.auth': '인증', 'baro.dbc.authRead': '서버에 저장된 읽기 계정',
   'baro.dbc.again': '다음에도 이 사이트로', 'baro.dbc.checking': '● 확인 중…', 'baro.dbc.unusable': '● 이 사이트는 아직 쓸 수 없음 — 서버 담당자에게', 'baro.dbc.ok': '연결됨 · 왕복 {ms} ms',
   'baro.dbc.last': '마지막 성공 {at}', 'baro.dbc.fail': '연결 안 됨 — {why}', 'baro.dbc.clock': '사이트 현지 {site}({tz}) · 내 시각 {mine} · 차이 {d}', 'baro.dbc.same': '같음',
+  'baro.dbs.step.connect': '연결', 'baro.dbs.step.count': '행 수 세기', 'baro.dbs.step.fetch': '자료 받기', 'baro.dbs.step.file': '파일 읽기', 'baro.dbs.step.filter': '거르기(두 번 들어간 행 · 더미 층)', 'baro.dbs.step.bars': 'bar 계산', 'baro.dbs.step.put': '데이터 세트에 넣기',
   'baro.dbc.more': '옵션', 'baro.dbc.title': '서버에 연결', 'baro.dbc.help': '도움말', 'baro.dbc.hidden': '주소 · DB 이름 · 계정 · 비밀번호는 서버가 가지고 있습니다. 이 화면에는 나오지 않고, 입력하지도 않습니다.', 'baro.dbc.recheck': '다시 확인', 'baro.dbc.go': '연결', 'baro.dbc.cancel': '취소', 'baro.dbc.back': '← 서버',
   'baro.dbc.optionsNote': '서버 캐시 · 시각으로 자르기 / 00:00 경계 · 롤 완결(시험)은 다음 걸음(범위)의 고급에 있음 — 주소 · 계정은 여기에도 없음',
   'baro.c.data.file': '파일 불러오기',

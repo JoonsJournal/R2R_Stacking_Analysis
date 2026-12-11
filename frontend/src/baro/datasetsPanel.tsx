@@ -10,12 +10,13 @@ import { myTz } from './whereChips';
 import { DiagButton } from '../views/DatasetOps';
 import { confirmShared } from '../lib/sharedSettings';
 import './oldParts.css';
+import { rootsChanged } from '../core/app/roots';
 
 let go: ((root: string) => void) | null = null;
 /** The explorer's own way to another data set (set where the app builds the explorer — never a second way). */
 export const setRootGo = (f: (root: string) => void) => { go = f; };
 export const hasGo = () => !!go;
-export const goRoot = (root: string) => { go?.(root); };
+export const goRoot = (root: string) => { rootsChanged(); go?.(root); }; // (a set just made: the explorer reads the list again — its name, not its id · S7-178 ②)
 
 const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', accent: 'var(--accent, #22d3ee)' };
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`);

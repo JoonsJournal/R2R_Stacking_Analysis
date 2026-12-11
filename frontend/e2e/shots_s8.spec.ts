@@ -31,10 +31,10 @@ test('S8_1 · S8_2 · S8_3 — DB 연결', async ({ page }) => {
   await m.getByTestId('dbc-go').click();
   await expect(m.getByLabel('조회 시작')).toHaveValue(/^\d{4}-/); // (the form's own values land first)
   await expect(async () => { // (the test DB's day — as the dbconnect spec; the start was seen put back to today once: NOW 12/11 15:20)
-    await m.getByLabel('조회 시작').fill('2026-11-03T00:00');
-    await m.getByLabel('조회 끝').fill('2026-11-03T23:59');
+    await m.getByLabel('조회 시작').fill('2026-11-03 00:00');
+    await m.getByLabel('조회 끝').fill('2026-11-03 23:59');
     await page.waitForTimeout(700);
-    await expect(m.getByLabel('조회 시작')).toHaveValue('2026-11-03T00:00', { timeout: 100 });
+    await expect(m.getByLabel('조회 시작')).toHaveValue('2026-11-03 00:00', { timeout: 100 });
   }).toPass({ timeout: 20_000 });
   await m.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check({ timeout: 60_000 });
   await m.getByRole('button', { name: '조회 미리보기' }).click();
@@ -46,6 +46,7 @@ test('S8_1 · S8_2 · S8_3 — DB 연결', async ({ page }) => {
   await m.getByLabel('DB 데이터셋 이름').fill('shots-s8');
   await m.getByTestId('db-load-go').click();
   await expect(m.getByTestId('dbs-progress')).toBeVisible({ timeout: 30_000 });
+  await m.locator('[data-testid=dbs-step][data-state=done]').first().waitFor({ timeout: 15_000 }).catch(() => {}); // (some steps passed — not at 0 s)
   await shot(page, 'S8_3_progress');
   await expect(m.getByTestId('dbs-done')).toBeVisible({ timeout: 150_000 });
   await shot(page, 'S8_3_done');

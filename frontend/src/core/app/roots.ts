@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppDef, Root } from './def';
 
+const AGAIN = 'core-roots-again';
+/** The app's word that the roots changed (a data set made · renamed) — the list is read again at once, not at the next minute. */
+export function rootsChanged(): void { window.dispatchEvent(new Event(AGAIN)); }
+
 export type RootsState = { list: Root[] } | { err: string } | null;
 
 export function useRoots(def: AppDef): { roots: RootsState; list: Root[]; onChange: { current: (() => void) | null } } {
@@ -22,7 +26,8 @@ export function useRoots(def: AppDef): { roots: RootsState; list: Root[]; onChan
     const again = setInterval(read, 60000);
     const vis = () => { if (!document.hidden) read(); };
     document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(again); document.removeEventListener('visibilitychange', vis); };
+    window.addEventListener(AGAIN, read);
+    return () => { clearInterval(again); document.removeEventListener('visibilitychange', vis); window.removeEventListener(AGAIN, read); };
   }, [def]);
   return { roots, list: roots && 'list' in roots ? roots.list : [], onChange };
 }
