@@ -1,4 +1,4 @@
-**12/11 15:30 — rc7 → `ec69ff43`(게이트 s8b1211f 초록) · S7-176 받음 · 사진 열(S7-175 §4) · 사진에서 찾은 결함 넷 → `b4869f80` · 게이트 s8b1211g 도는 중**
+**12/11 15:27 — rc7 → `ec69ff43`(게이트 s8b1211f 초록) · S7-176 받음 · 사진 열(S7-175 §4) · 사진에서 찾은 결함 넷 → `b4869f80` · 게이트 s8b1211g 도는 중**
 - **s8b1211f**(로그 그대로): unit `876 passed | 7 skipped` · backend `1298 passed, 9 skipped, 2 xfailed` · e2e `2 flaky` · `12 skipped` · `894 passed (36.9m)` · `e2e ok 14:34`. flaky 둘(이름): `db_merge.spec.ts:113`(utc) · `fp.spec.ts:191`(utc) — 둘 다 이 가지가 건드리지 않은 곳 · 다시 돌아 지남. 리뷰 확인(S7-176 — 앞당김을 막는 줄 없음) 뒤 **rc7 `61b9e69c..ec69ff43`**.
 - S7-176 §2 의 조건(bisect 의 끝 커밋): 13:53 줄에 적음 — `c2ec1b43`(데이터 세트 창) · 그 커밋은 S-8 의 길을 건드리지 않음 → 그림 횟수 · 때에 기댄 경쟁이 드러난 것으로 봄(트리 답의 차례는 그대로 — 고치기 전과 뒤의 물음 차례 같음). 고친 뒤 게이트 트리 6 × 2 = 12 / 12 지남.
 - **사진 열** `docs/v070_reports/shots_1211/`(어둡게 1440 × 900 · 배율 2 · 시험 DB · 데이터 세트 e2e · e2e-b · shots-s8 뿐): `S8_1_server` · `S8_2_range` · `S8_2_range_options` · `S8_3_progress` · `S8_3_done` · `S8_4_file` · `S8_5_datasets` · `S8_5_datasets_options` · `S8_8_chips` · `U203_keys`.
