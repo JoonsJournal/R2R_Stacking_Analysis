@@ -63,7 +63,7 @@ export function DbConnect({ root }: { root: string | null }) {
   const shown = (sites ?? []).filter((s) => !country || s.country === country);
   const cur = (sites ?? []).find((s) => s.id === site) ?? null;
   if (err) return <div className="small" data-testid="dbc-err"><LoadSay err={err} label='' retry={() => { setErr(null); setTries((x) => x + 1); }} ways={<button type="button" className="core-btn t-body" data-testid="load-say-way" onClick={() => openPanel('datasets')}>{t('baro.load.toDatasets')}</button>} /></div>;
-  if (!sites) return <div className="small" data-testid="dbc-wait"><LoadSay err={null} label={t('baro.dbc.wait')} /></div>;
+  if (!sites) return <div className="small" data-testid="dbc-wait"><LoadSay err={null} label={t('baro.dbc.wait')} retry={() => setTries((x) => x + 1)} /></div>;
   if (!sites.length) return <div className="small" data-testid="dbc-none">{t('baro.dbc.none')}</div>;
   const head = (
     <div className="row small" data-testid="dbc-steps" data-step={step} style={{ gap: 12, marginBottom: 8, color: 'var(--text-2)' }}>

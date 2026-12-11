@@ -14,6 +14,7 @@ import { WaitPanel } from '../components/WaitPanel';
 import { WaitChoices } from '../components/WaitChoices';
 import { rootsChanged } from '../core/app/roots';
 import { waitText } from '../lib/waitText';
+import { LoadSay } from './LoadSay';
 
 const C = { line: 'var(--stroke-2)', sub: 'var(--text-2)', box: 'var(--surface-1)', accent: 'var(--accent, #22d3ee)' };
 const mb = (b: number | null | undefined) => (b == null ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
@@ -72,7 +73,7 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
               <input className="core-input t-body" placeholder={t('baro.dbs.find')} value={find} onChange={(e) => setFind(e.target.value)} style={{ marginLeft: 'auto', width: 140 }} />
             </div>
             <div role="group" aria-label="설비" data-testid="dbs-equips" style={{ border: `1px solid ${C.line}`, borderRadius: 6, padding: '8px 12px', background: C.box, maxHeight: 170, overflow: 'auto' }}>
-              {!L.cat && <div className="small" data-testid="dbs-cat-wait" style={{ color: L.catErr ? 'var(--status-warn)' : C.sub }}>{L.catErr ? <>{String(L.catErr)} <button type="button" className="core-btn t-body" onClick={() => L.catRetry()}>{t('baro.dbs.retry')}</button></> : t('baro.dbs.catWait')}</div>}
+              {!L.cat && <div data-testid="dbs-cat-wait"><LoadSay err={L.catErr ? String(L.catErr) : null} label={t('baro.dbs.catWait')} retry={() => L.catRetry()} /></div>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '4px 12px' }}>
                 {equips.map((e) => (
                   <label key={e.equip} className="row small" style={{ gap: 6, opacity: e.recent ? 1 : 0.5 }}>
@@ -110,7 +111,7 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
                 <button type="button" className="core-btn t-body" data-testid="mem-split" onClick={() => { // (대조표 A56: the period cut to its first 1/parts — the old part's rule)
                   const a = new Date(L.from.replace(' ', 'T')), b = new Date(L.to.replace(' ', 'T')); if (!(b > a)) return;
                   const end = new Date(a.getTime() + (b.getTime() - a.getTime()) / mem.parts), p2 = (n: number) => String(n).padStart(2, '0');
-                  L.setTo(`${end.getFullYear()}-${p2(end.getMonth() + 1)}-${p2(end.getDate())} ${p2(end.getHours())}:${p2(end.getMinutes())}`); }}>{t('baro.dbs.split', { n: mem.parts })}</button></div>}</>}
+                  L.setTo(`${end.getFullYear()}-${p2(end.getMonth() + 1)}-${p2(end.getDate())} ${p2(end.getHours())}:${p2(end.getMinutes())}`); useUI.getState().notify(t('baro.dbs.splitDone', { n: mem.parts })); }}>{t('baro.dbs.split', { n: mem.parts })}</button></div>}</>}
             {L.boundary === 'roll_complete' && pv.rows_time != null && <div className="small" style={{ color: C.sub }}>{t('baro.dbs.rollRows', { a: pv.rows_time.toLocaleString(), b: pv.rows.toLocaleString(), x: pv.rows_time ? (pv.rows / pv.rows_time).toFixed(1) : '-' })}</div>}
           </div> : <div className="small" style={{ color: C.sub }} data-testid="dbs-no-preview">{L.busy === 'preview' ? t('baro.dbs.previewWait') : t('baro.dbs.previewAsk')}</div>}
           {/* (대조표 §9-2: the old ① part's lines, in its words — A34 ~ A36 the preview's stop · cut · stopped · A39 reuse · A59 cache unused · A51 rows · A52 / A53 memory · A61 new models) */}
@@ -137,7 +138,7 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
         <label className="row" style={{ gap: 6 }}><input type="radio" checked={L.boundary === 'roll_complete'} onChange={() => L.setBoundary('roll_complete')} />{t('baro.dbs.cutRoll')}</label>
         <div className="row" style={{ gap: 8 }}><span style={{ color: C.sub }}>{t('baro.dbs.typed')}</span><input className="core-input t-body" value={L.typedEquips} onChange={(e) => L.setTypedEquips(e.target.value)} style={{ width: 260 }} /></div>
         <div className="row" style={{ gap: 8, alignItems: 'center' }}><button type="button" className="core-btn t-body" disabled={!L.next} title={L.next ? `${L.next.from} ~ ${L.next.to}${L.next.cut ? ` ${t('baro.dbs.nextCut', { m: lagMinutes() })}` : ''}` : t('baro.dbs.nextNone', { m: lagMinutes() })} onClick={() => L.nextHourGo()}>다음 1시간 →</button>
-          {L.cutTo && L.cutTo === L.to && <span data-testid="dbs-cut" style={{ color: C.sub }}>{t('baro.dbs.cutNow', { m: lagMinutes() })}</span>}</div>
+          {L.cutTo && L.cutTo === L.to && <span data-testid="dbs-cut" style={{ color: C.sub }} title={t('baro.dbs.cutTip')}>{t('baro.dbs.cutNow', { m: lagMinutes() })}</span>}</div>
         {L.cst && <div className="row" data-testid="dbs-cache" style={{ gap: 8, alignItems: 'center' }}><span style={{ color: C.sub }}>{!L.cst.enabled ? t('baro.dbs.cacheOff')
           : L.cst.slices ? `${t('baro.dbs.cacheStat', { n: L.cst.slices.toLocaleString(), rows: L.cst.rows.toLocaleString(), size: mb(L.cst.disk_bytes), days: L.cst.days })}${L.cst.first ? ` · ${String(L.cst.first).replace('T', ' ').slice(5, 16)} ~ ${String(L.cst.last ?? '').replace('T', ' ').slice(5, 16)}` : ''}` : t('baro.dbs.cacheEmpty', { days: L.cst.days })}</span>
           {L.cst.enabled && L.cst.slices > 0 && <button type="button" className="core-btn t-body" data-testid="dbs-cache-clear" onClick={() => void confirmShared(t('baro.dbs.cacheHere'), t('baro.dbs.cacheStat', { n: L.cst!.slices.toLocaleString(), rows: L.cst!.rows.toLocaleString(), size: mb(L.cst!.disk_bytes), days: L.cst!.days }), t('baro.dsp.cacheEmpty'), t('baro.dbs.cacheEffect')).then((ok) => { if (ok) void L.clearCache(); })}>캐시 비우기</button>}</div>}
@@ -227,8 +228,8 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
         {snap.source === 'db' && snap.status === 'running' && <span style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>{snap.pause /* (F21 — the old load window's, at any time: the page being read ends, then it waits) */
           ? <button type="button" className="core-btn t-body on" data-testid="dbs-resume" onClick={() => void api.loadResume(job.id).catch(() => {})}>{t('baro.dbs.resume')}</button>
           : <button type="button" className="core-btn t-body" data-testid="dbs-pause" title={t('baro.dbs.pauseTip')} onClick={() => void api.loadPause(job.id).catch(() => {})}>{t('baro.dbs.pause')}</button>}</span>}
-        {snap.status === 'cancelling' && (snap.cancel?.elapsed_s ?? 0) > 30
-          ? <button type="button" className="core-btn t-body" data-testid="dbs-abandon" onClick={() => void api.abandonLoad(job.id).then(close)}>{t('baro.dbs.abandon')}</button>
+        {(snap.status === 'cancelling' && (snap.cancel?.elapsed_s ?? 0) > 30) || (unanswered && stopAge >= 30) /* (재대조 F34: also when the server never answered) */
+          ? <button type="button" className="core-btn t-body" data-testid="dbs-abandon" onClick={() => void api.abandonLoad(job.id).catch(() => {}).finally(close)}>{t('baro.dbs.abandon')}</button>
           : <button type="button" className="core-btn t-body" data-testid="dbs-stop" disabled={stopping || noStop} title={noStop ? t('baro.dbs.noStop') : undefined} onClick={() => sendStop(job.id)}>{stopping ? t('baro.dbs.stopping') : t('baro.dbs.stop')}</button>}
       </div>
     </div>);

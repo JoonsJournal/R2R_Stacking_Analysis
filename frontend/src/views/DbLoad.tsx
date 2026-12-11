@@ -178,12 +178,12 @@ export function useDbLoad(fixedSite?: string) {
   const [name, setName] = useState('');
   // E5b 범위 나누기 from the load window: the conditions come into this form (the user starts the load)
   const formFill = useUI((s) => s.formFill);
-  useEffect(() => {
-    if (!formFill) return;
+  useEffect(() => { // (applied after the site's own form came back — else that restore overwrote it: 재대조 F25 · the 2판 step 2 mounts fresh)
+    if (!formFill || !site || restored.current !== site.id) return;
     setFrom(formFill.from.replace('T', ' ')); setTo(formFill.to.replace('T', ' '));
     setEquips(formFill.equips); setTypedEquips(''); setModelText(formFill.models.join(', ')); setBoundary(formFill.boundary);
     set({ formFill: null });
-  }, [formFill]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formFill, site?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mergeCheck = async (): Promise<MergeCheck | null> => {
     if (!siteId || !tgt) return null;

@@ -44,7 +44,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
     try { await f(); setSaid(done); setN((k) => k + 1); } catch (e) { setSaid(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   if (err) return <div className="small" data-testid="dsp-err"><LoadSay err={err} label="" retry={() => { setErr(null); setN((x) => x + 1); }} /></div>;
-  if (!list) return <div className="small" data-testid="dsp-wait"><LoadSay err={null} label={t('baro.dsp.wait')} /></div>;
+  if (!list) return <div className="small" data-testid="dsp-wait"><LoadSay err={null} label={t('baro.dsp.wait')} retry={() => setN((x) => x + 1)} /></div>;
   // (대조표 C13 · C15 · C16: '기본' · '이전 형식으로 열림' · '다시 로드 필요' — each its own word, not lumped as '계산 필요')
   const state = (d: DatasetInfo) => [d.needs_reload || d.dummy_reload ? t('baro.dsp.st.reload') : d.engine_current === false ? t('baro.dsp.st.calc') : t('baro.dsp.st.ready'),
     d.id === root ? t('baro.dsp.st.open') : null, d.default ? t('baro.dsp.st.default') : null, d.notice ? t('baro.dsp.st.old') : null].filter(Boolean).join(' · ');
@@ -57,7 +57,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
     <div className="baro-old baro-modal" data-testid="dsp" style={{ width: 'min(1200px, 88cqw)', color: 'var(--text-1)' }}>
       <div className="row" style={{ padding: '4px 0 12px', gap: 10, alignItems: 'center', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 2, background: 'var(--surface-1)' }}> {/* (the head and its buttons stay when [옵션 ≫] grows the body — S7-177 §3-3) */}
         <span className="small" style={{ color: C.sub }} data-testid="dsp-count">{t('baro.dsp.count', { n: list.length, size: mb(total) })}</span>
-        {disk && <span className="small" data-testid="dsp-disk" style={{ color: disk.warn ? 'var(--status-warn)' : C.sub }} title={disk.warning ?? undefined}>{t('baro.dsp.disk', { free: mb(disk.free_bytes), cache: mb(disk.cache_bytes) })}</span>}
+        {disk && <span className="small" data-testid="dsp-disk" style={{ color: disk.warn ? 'var(--status-warn)' : C.sub }} title={disk.warning ?? undefined}>{disk.warning ?? t('baro.dsp.disk', { free: mb(disk.free_bytes), total: mb(disk.total_bytes), ds: mb(disk.datasets_bytes), cache: mb(disk.cache_bytes) })}</span>}
         <span style={{ flex: 1 }} />
         <button type="button" className="core-btn t-body on" data-testid="dsp-db" onClick={() => openPanel('db')}>{t('baro.c.data.db')}…</button>
         <button type="button" className="core-btn t-body" data-testid="dsp-file" onClick={() => openPanel('file')}>{t('baro.dsp.fileOpen')}…</button>
@@ -99,7 +99,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             <div key={k} className="row small" style={{ justifyContent: 'space-between', gap: 12 }}><span style={{ color: C.sub }}>{t(`baro.dsp.side.${k}`)}</span><span style={{ textAlign: 'right' }} title={k === 'time' && d.period ? `${d.period[0].replace('T', ' ')} ~ ${d.period[1].replace('T', ' ')} (${d.tz ? `${t('baro.where.local')} ${d.tz}` : t('baro.dsp.file')})` : undefined}>{v}</span></div>))}
           <button type="button" className="core-btn t-body on" data-testid="dsp-open" style={{ height: 40, marginTop: 8 }} disabled={d.id === root || !go} title={d.id === root ? t('baro.dsp.st.open') : undefined} onClick={() => { go?.(d.id); closeDialog(); }}>{t('baro.dsp.open')}</button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <button type="button" className="core-btn t-body" data-testid="dsp-more" onClick={() => openPanel(d.source === 'db' ? 'db' : 'file', d.id)}>{t('baro.dsp.more')}…</button>
+            <button type="button" className="core-btn t-body" data-testid="dsp-more-load" onClick={() => openPanel(d.source === 'db' ? 'db' : 'file', d.id)}>{t('baro.dsp.more')}…</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-recompute" disabled={busy} onClick={() => void run(() => api.recompute(d.id), t('baro.dsp.recomputed', { name: d.name }))}>{t('baro.dsp.recompute')}</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-rename" onClick={() => setRename(d.name)}>{t('baro.dsp.rename')}</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-tune" onClick={() => openPanel('tune', d.id)}>{t('baro.c.tool.tune')}</button>
@@ -136,6 +136,6 @@ function Unused({ ds }: { ds: string }) {
 function CacheClear() {
   const [said, setSaid] = useState<string | null>(null);
   return <>
-    <button type="button" className="core-btn t-body" data-testid="dsp-cache-clear" onClick={() => void confirmShared(t('baro.dsp.cache'), t('baro.dsp.cacheNow'), t('baro.dsp.cacheEmpty'), t('baro.dsp.cacheEffect')).then((ok) => { if (ok) void api.clearCache().then((r) => setSaid(t('baro.dsp.cacheDone', { size: mb(r.cleared_bytes) }))); })}>{t('baro.dsp.cache')}</button>
+    <button type="button" className="core-btn t-body" data-testid="dsp-cache-clear" onClick={() => void confirmShared(t('baro.dsp.cache'), t('baro.dsp.cacheNow'), t('baro.dsp.cacheEmpty'), t('baro.dsp.cacheEffect')).then((ok) => { if (ok) void api.clearCache().then((r) => setSaid(t('baro.dsp.cacheDone', { size: mb(r.cleared_bytes) }))).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e))); })}>{t('baro.dsp.cache')}</button>
     {said && <span data-testid="dsp-cache-said">{said}</span>}</>;
 }

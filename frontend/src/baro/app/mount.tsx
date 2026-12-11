@@ -11,6 +11,8 @@ import colors from '../style/colors.json';
 import { baroApp } from './def';
 import { loadFieldTerms } from '../fieldTerms';
 import { GlyphSheet } from '../glyphs/GlyphSheet';
+import { Toasts } from '../../components/Notice';
+import '../oldParts.css';
 
 export function mountV07(el: HTMLElement): void {
   registerIcons(icons as Record<string, { viewBox: string; body: string }>);
@@ -44,5 +46,6 @@ export function mountV07(el: HTMLElement): void {
       createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.SwayCard eq={d.equip_id} f={d.family as never} rolls={d.rolls as never} /></div></StrictMode>); });
     return;
   }
-  void loadFieldTerms().finally(() => { const def = baroApp(); createRoot(el).render(<StrictMode><FrameApp def={def} /><SharedConfirmHost /></StrictMode>); }); // (8단계 §3-3: the shared settings' question)
+  // (the old parts' notices — useUI.notify: a save's or a run's failure — the 2판 frame drew none; 재대조 S8 §9-1)
+  void loadFieldTerms().finally(() => { const def = baroApp(); createRoot(el).render(<StrictMode><FrameApp def={def} /><SharedConfirmHost /><div className="baro-old"><Toasts /></div></StrictMode>); }); // (8단계 §3-3: the shared settings' question)
 }
