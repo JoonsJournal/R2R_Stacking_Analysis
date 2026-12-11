@@ -52,6 +52,7 @@ registerTerms({
   'baro.fprun.animLater': '애니메이션은 아직 새 틀에 없습니다 — 옛 틀의 롤 화면에서 봅니다',
   'baro.fprun.settingsLoading': '분석 설정을 읽는 중',
   'baro.fprun.settingsFailed': '분석 설정을 읽지 못함 — {why}',
+  'baro.job.load': '받기 — DB · 파일 (데이터 세트를 만드는 중)', // (8단계 §3-2: a load in the status line's one list)
   'baro.job.rebuild': '데이터 세트 다시 만들기 — {name}',
   'baro.job.prepare': '진단 준비 — {name}',
   'baro.job.rows': '표 만들기 — {name}',
