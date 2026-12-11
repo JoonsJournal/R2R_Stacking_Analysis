@@ -1,3 +1,8 @@
+**12/11 12:06 — 게이트 s8b1211c · d 짐(backend 1 — 둘 다 같은 커밋) · 어느 시험인지 찾는 중 · 영향 보기 ⑤ · 만약 보기 P4 bar 사이 몫**
+- s8b1211c · s8b1211d 줄(로그 그대로): `1 failed, 1290 passed, 9 skipped, 2 xfailed, 2 warnings in 876.37s` · `… in 882.67s` · `STOP (backend)` 둘. 혼자 `--lf` 로는 통과 — 게이트가 마지막 줄만 남겨 이름을 잃음 → **gate.sh 가 pytest 의 온 출력을 `logs/pytest_<이름>.log` 로 · FAILED 줄을 게이트 줄에**(`gate.sh.bak_1211`). 같은 커밋을 게이트 트리에서 혼자 온 벌 돌리는 중 → 이름을 보고 고침.
+- **영향 보기 ⑤** `0714bb60`(U-190 · rc7 첫머리의 남은 몫): `assume/flow` — 원인 분석이 고른 롤 위치의 모양(Sx · Sy 둘 다)과 자리 잡기의 맞춤을 롤마다(contrib 과 같은 바탕) · `spread`(롤 가운데에서의 벗어남 → 1.4826 × MAD · 5 ~ 95 % 폭) · 모델의 몫(롤 사이 · 롤 안) · 이음률 c. `/eqview/impact` 답에 `size` · 창에 ⑤ 줄(σ 실제 → 롤 위치 뺌 → 둘 뺌 · 막대 · '뺀 것은 가정'). 시험 6. 띠 · 분포 겹침 그림은 다음 몫.
+- **만약 보기 P4 bar 사이 몫** `bfb86db0`(§5 ② 반드시): 가정 P4(롤 위치의 흐름 k 남김) — 결과 머리 둘째 줄 'bar 크기 산포 X a → b · Y …(절단 편차의 후보)' · 이음률 줄(낮음 · 높음 · 잴 수 없음) · ⑤ 와 같은 함수. **bar 안의 몫은 입히지 않음**(§5-3 — 이음률을 보고 검토자가 12/12 에 정함) · 바뀐 bar 0. ⑧ 아령 · ④ 아래 줄 · 카드의 '고치면' 은 다음.
+
 **12/11 11:34 — 게이트 s8b1211b 짐(backend 3 — 엔진 지문) → 고침 `adaba6df` → 게이트 s8b1211c(혼자)**
 - s8b1211b 줄(로그 그대로): `3 failed, 1288 passed, 9 skipped, 2 xfailed, 2 warnings in 901.42s (0:15:01)` · `STOP 11:32 (backend)`. **까닭(제 잘못)**: 앞의 고침에서 `barshape/dbcheck.py` 한 줄을 바꿈 → barshape 의 맨 위 파일은 엔진 지문(`ENGINE_FINGERPRINT` · 꼴마다의 cache_key)에 듦 → **내보냈으면 현장 데이터 세트가 모두 다시 셈될 뻔함**(시험 `test_engine_fingerprint` 이 막음).
 - 고침: dbcheck.py · test_encrypt 를 rc7 그대로 되돌림 · `Site.public()` 은 서버 콘솔 꼴 그대로 · 브라우저로 가는 답은 새 `Site.screen()`(dbsource — 지문 밖) · `/sites` 가 screen() 을 씀. **barshape 는 rc7 대비 `dbsource/sites.py` +8 −1 뿐**(S7-174 의 기준 수에서 dbcheck 변경 0). 지문 · 사이트 · 암호화 · dbcheck 시험 36 passed.
