@@ -113,3 +113,51 @@ def test_recompute_is_a_job_with_stages(client):
     assert [x["label"] for x in s["stages"]] == ["읽기", "지수 계산", "묶음", "저장", "열기"] and s["elapsedS"] > 0
     assert next(d for d in c.get("/datasets").json() if d["id"] == ds["id"])["n_bars"] == ds["n_bars"]
     assert c.post("/datasets/nosuchset/recompute/job").status_code == 404
+
+
+USER4 = {"cause_cases.json": [{"id": "c1"}], "equip_records.json": [{"id": "r1"}], "roll_history.json": {"E|R": {"memo": "m"}},
+         "view_settings.json": {"metric": "Bow"}}
+
+
+def _plant(p):
+    for n, v in USER4.items():
+        (p / n).write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
+
+
+def _kept(p):
+    return {n: json.loads((p / n).read_text(encoding="utf-8")) for n in USER4 if (p / n).exists()} == USER4
+
+
+def test_the_users_files_survive_every_save_path(client):
+    """S7-182 §3 ①: the four through the real paths — a load into the same set (더 받기) · the recompute job · the rebuild
+    (above) — each by its name."""
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    p = store.registry.path(ds["id"])
+    _plant(p)
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "dataset": ds["id"]}).json()["job_id"])
+    assert s["status"] == "done", s["error"]
+    assert _kept(p), "더 받기"
+    s = None
+    jid = c.post(f"/datasets/{ds['id']}/recompute/job").json()["job_id"]
+    t = time.time()
+    while time.time() - t < 180:
+        s = c.get(f"/q/jobs/{jid}?waiter=t").json()
+        if s["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.1)
+    assert s and s["status"] == "done" and _kept(p), "다시 계산"
+
+
+def test_every_name_in_a_real_folder_is_classified(client):
+    """S7-182 §3 ②: what the regex of test_user_files_kept may miss — the names really in a data set's folder after a load and
+    a recompute are each in one place (the engine's own · the app's lists)."""
+    from app import store as S
+    from test_user_files_kept import ENGINE
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    names = {x.name for x in store.registry.path(ds["id"]).iterdir()}
+    engine_more = {"parts", "segments", "barnorm.parquet", "epoch_table.parquet", "rolls_override.json", "layer_trend.parquet",
+                   "partsbase.parquet", "bar_trend.parquet", "summary_progress.json"}  # (the engine's own folder and tables)
+    known = ENGINE | engine_more | set(S.USER_FILES) | set(S.DERIVED) | set(S.REMADE)
+    assert names <= known, sorted(names - known)
