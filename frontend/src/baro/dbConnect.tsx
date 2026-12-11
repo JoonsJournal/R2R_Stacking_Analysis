@@ -13,6 +13,7 @@ import { t } from '../core/terms';
 import './oldParts.css';
 import { Icon } from '../core/frame';
 import { openPanel } from './ribbon';
+import { countryName } from './whereChips';
 
 const KEEP = 'anda.baro.db.site'; // ('다음에도 이 사이트로' — this browser's)
 const kept = (): string | null => { try { return localStorage.getItem(KEEP); } catch { return null; } };
@@ -94,7 +95,7 @@ export function DbConnect({ root }: { root: string | null }) {
         <span className="t-label">{t('baro.dbc.kind')}</span><span data-testid="dbc-kind">{t('baro.dbc.kindRead')}</span>
         {countries.length > 1 && <><span className="t-label">{t('baro.dbc.country')}</span>
           <span className="row" style={{ gap: 6 }}>{countries.map((c) => <button key={c} type="button" className={`core-btn t-body${c === country ? ' on' : ''}`} aria-pressed={c === country} data-testid={`dbc-country-${c}`}
-            onClick={() => { setCountry(c); const f = sites.find((s) => s.country === c); setSite(f?.id ?? null); }}>{c}</button>)}</span></>}
+            onClick={() => { setCountry(c); const f = sites.find((s) => s.country === c); setSite(f?.id ?? null); }}>{countryName(c)}</button>)}</span></>}
         <span className="t-label">{t('baro.dbc.site')}</span>
         <span className="row" style={{ gap: 6, flexWrap: 'wrap' }} role="radiogroup">{shown.map((s) => <button key={s.id} type="button" role="radio" aria-checked={s.id === site}
           className={`core-btn t-body${s.id === site ? ' on' : ''}`} data-testid={`dbc-site-${s.id}`} onClick={() => setSite(s.id)}>{s.name}</button>)}</span>

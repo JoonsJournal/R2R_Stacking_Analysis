@@ -5,7 +5,8 @@ import { settled } from './util';
 
 const OUT = process.env.SHOTS;
 test.skip(!OUT, 'pictures only when SHOTS is given');
-test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+const W = Number(process.env.SHOTS_W ?? 1440); // (S7-177: 1440 and 1366 — the 1366 names end in _1366)
+test.use({ viewport: { width: W, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
 
 async function frame(page: Page) {
   await page.goto('/?shell=v07');
@@ -17,7 +18,7 @@ async function ribbon(page: Page, tab: string, cmd: string) {
   await page.locator(`.core-ribbon-tabs [data-tab="${tab}"]`).click();
   await page.locator(`.core-ribbon [data-cmd="${cmd}"]`).first().click();
 }
-const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}${W === 1440 ? '' : `_${W}`}.png` });
 
 test('S8_1 · S8_2 · S8_3 — DB 연결', async ({ page }) => {
   test.setTimeout(240_000);
@@ -48,6 +49,13 @@ test('S8_1 · S8_2 · S8_3 — DB 연결', async ({ page }) => {
   await shot(page, 'S8_3_progress');
   await expect(m.getByTestId('dbs-done')).toBeVisible({ timeout: 150_000 });
   await shot(page, 'S8_3_done');
+  await m.getByTestId('dbs-open').click(); // (the loaded set has a load record — 조정 요약's cards, S8_7)
+  await expect(page.getByTestId('dbc')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await ribbon(page, 'tab.tool', 'baro.tool.tune');
+  await expect(page.getByTestId('tune-load')).toBeVisible({ timeout: 20_000 });
+  await shot(page, 'S8_7_tune');
+  await page.keyboard.press('Escape');
   const list = await (await page.request.get('/api/datasets')).json() as { id: string; name: string }[];
   for (const d of list.filter((x) => x.name === 'shots-s8')) await page.request.delete(`/api/datasets/${d.id}`);
 });
@@ -71,4 +79,13 @@ test('S8_4 · S8_5 · S8_8 · 단축키', async ({ page }) => {
   await page.keyboard.press('?');
   await expect(page.getByTestId('keys')).toBeVisible();
   await shot(page, 'U203_keys');
+});
+
+test('S8_6 — 설정', async ({ page }) => {
+  await frame(page);
+  await ribbon(page, 'tab.tool', 'baro.tool.settings');
+  await expect(page.getByTestId('setp-region-body')).toBeVisible();
+  await shot(page, 'S8_6_settings');
+  await page.getByTestId('setp-criteria').click();
+  await shot(page, 'S8_6_settings_criteria');
 });

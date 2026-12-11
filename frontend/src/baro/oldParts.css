@@ -129,3 +129,5 @@
    ground in the dark theme — the drop area · rc8's buttons) and their small words at the 시안's label size, 13 px. */
 .baro-old.baro-modal .small, .baro-old.baro-modal .muted, .baro-old.baro-modal .btn.sm, .baro-old.baro-modal .chip { font-size: 13px; }
 .baro-old.baro-modal .btn { background: var(--surface-2); color: var(--text-1); border: 1px solid var(--stroke-2); border-radius: 4px; }
+/* (the modals' picked and first buttons: the frame's selected fill — `.core-btn.on` drew nothing: the section · the language · [연결]) */
+.baro-modal .core-btn.on, .baro-modal .core-btn[aria-pressed="true"], .baro-modal .core-btn[aria-selected="true"], .baro-modal .core-btn[aria-checked="true"] { background: var(--fill-selected); border-color: var(--accent); color: var(--text-1); }
