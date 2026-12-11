@@ -1625,5 +1625,7 @@ registerTerms({
   'baro.barmenu.own': '이 창의 표시',
 }, 'baro');
 
-import './termsLang'; // (U-184: the cards' words in English · Chinese)
+import { applyTable1211 } from './termsLang'; // (U-184: the cards' words in English · Chinese)
 import './glyphs/glyphTerms'; // (U-186 ①: the picture letters' words in three languages)
+
+applyTable1211(); // (U-199 · S7-175 §5: after the Korean words — the table's keys only where the Korean is still the table's)

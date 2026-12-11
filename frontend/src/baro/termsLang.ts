@@ -1,9 +1,10 @@
 // U-184 (검토 S7-94c): the field cards' words in English and Chinese (simplified) — the first words in three languages; every
 // other key stays Korean (a key not here falls back to Korean). First drafts by the implementer: the field corrects them in
 // config/terms.json (검토 S7-94d — the app lays that file over these). Slots as in Korean; no particle rule here.
-import { registerTerms } from '../core/terms';
+import { registerTerms, termIn } from '../core/terms';
 import EN_ALL from './lang/en.json';
 import ZH_ALL from './lang/zh-CN.json';
+import T1211 from './lang/table_1211.json';
 
 /** The keys of the cards (what [낱말 표 내보내기] gives — the field's table to correct). */
 export const CARD_KEYS = [
@@ -135,4 +136,14 @@ for (const [l, all] of [['en', EN_ALL], ['zh-CN', ZH_ALL]] as const) {
   const by: Record<string, Record<string, string>> = {};
   for (const [k, v] of Object.entries(all as Record<string, string>)) (by[k.split('.')[0]] ??= {})[k] = v;
   for (const [owner, words] of Object.entries(by)) registerTerms(words, owner, l);
+}
+
+// (U-199 · 검토 S7-175 §5: the reviewer's table of the keys made after rc6 — as given · a key whose Korean has changed since the
+//  table was made is left out (on the missing list, for the next table))
+export function applyTable1211(): void { // (called once the Korean words are in — baro/terms' end: a module's imports run before its body)
+  for (const [k, row] of Object.entries((T1211 as { keys: Record<string, { ko: string; en: string; 'zh-CN': string }> }).keys)) {
+  if (termIn(k, 'ko') !== row.ko) continue;
+  registerTerms({ [k]: row.en }, k.split('.')[0], 'en');
+  registerTerms({ [k]: row['zh-CN'] }, k.split('.')[0], 'zh-CN');
+  }
 }

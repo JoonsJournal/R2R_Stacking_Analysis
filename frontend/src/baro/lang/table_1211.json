@@ -1,0 +1,2410 @@
+{
+ "note": "U-199 missing keys 481 (test.* excluded) — ko/en/zh-CN. Merge into built-in dictionary; shrink missing.json.",
+ "keys": {
+  "baro.an.nextSym": {
+   "ko": "❙▶",
+   "en": "❙▶",
+   "zh-CN": "❙▶"
+  },
+  "baro.an.prevSym": {
+   "ko": "◀❙",
+   "en": "◀❙",
+   "zh-CN": "◀❙"
+  },
+  "baro.anim.turn.head": {
+   "ko": "돌려 보기 — {cam} {deg}° · 보이기만(판정 · 등급 그대로)",
+   "en": "Turn view — {cam} {deg}° · display only (verdict · grade unchanged)",
+   "zh-CN": "旋转查看 — {cam} {deg}° · 仅显示(判定 · 等级不变)"
+  },
+  "baro.anim.turn.off": {
+   "ko": "돌려 보기 끄기",
+   "en": "Turn view off",
+   "zh-CN": "关闭旋转查看"
+  },
+  "baro.anim.turn.what": {
+   "ko": "돌려 보기 {cam} {deg}°",
+   "en": "Turn view {cam} {deg}°",
+   "zh-CN": "旋转查看 {cam} {deg}°"
+  },
+  "baro.anim.turn.whatif": {
+   "ko": "만약 보기에서 등급 ▸",
+   "en": "Grade in What-if ▸",
+   "zh-CN": "在假设分析中查看等级 ▸"
+  },
+  "baro.app": {
+   "ko": "Sherlock BARo ANDA",
+   "en": "Sherlock BARo ANDA",
+   "zh-CN": "Sherlock BARo ANDA"
+  },
+  "baro.b3.camsOff": {
+   "ko": "{c} OFF",
+   "en": "{c} OFF",
+   "zh-CN": "{c} OFF"
+  },
+  "baro.bi.bar": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.bi.why.ng": {
+   "ko": "NG bar",
+   "en": "NG bar",
+   "zh-CN": "NG bar"
+  },
+  "baro.c.lang.en": {
+   "ko": "English",
+   "en": "English",
+   "zh-CN": "English"
+  },
+  "baro.c.lang.zh": {
+   "ko": "中文",
+   "en": "中文",
+   "zh-CN": "中文"
+  },
+  "baro.c.tool.settings": {
+   "ko": "설정",
+   "en": "Settings",
+   "zh-CN": "设置"
+  },
+  "baro.c1.tool.settings": {
+   "ko": "언어와 지역 · 분석 기준(읽기) · 표시 · 설비 규격 · 이 PC",
+   "en": "Language and region · analysis criteria (read only) · display · equipment specs · this PC",
+   "zh-CN": "语言和地区 · 分析标准(只读) · 显示 · 设备规格 · 本机"
+  },
+  "baro.calc.done": {
+   "ko": "다 됨 · 방금",
+   "en": "Done · just now",
+   "zh-CN": "已完成 · 刚刚"
+  },
+  "baro.calc.failed": {
+   "ko": "읽지 못한 롤 {n}",
+   "en": "Rolls not read {n}",
+   "zh-CN": "未能读取的卷 {n}"
+  },
+  "baro.calc.go": {
+   "ko": "이어 하기",
+   "en": "Resume",
+   "zh-CN": "继续"
+  },
+  "baro.calc.held": {
+   "ko": "멈춤",
+   "en": "Paused",
+   "zh-CN": "已暂停"
+  },
+  "baro.calc.later": {
+   "ko": "나중에",
+   "en": "Later",
+   "zh-CN": "稍后"
+  },
+  "baro.calc.left": {
+   "ko": " · 남은 약 {m}",
+   "en": " · about {m} left",
+   "zh-CN": " · 约剩 {m}"
+  },
+  "baro.calc.line": {
+   "ko": "현상 표지 셈 — 고른 대상의 롤 {a} / {b} · 전체 {A} / {B} 롤",
+   "en": "Phenomenon marks — selected rolls {a} / {b} · all {A} / {B} rolls",
+   "zh-CN": "现象标记计算 — 所选对象的卷 {a} / {b} · 全部 {A} / {B} 卷"
+  },
+  "baro.calc.mins": {
+   "ko": "{n} 분",
+   "en": "{n} min",
+   "zh-CN": "{n} 分钟"
+  },
+  "baro.calc.now": {
+   "ko": "지금: {what}",
+   "en": "Now: {what}",
+   "zh-CN": "当前: {what}"
+  },
+  "baro.calc.nowGo": {
+   "ko": "지금",
+   "en": "Now",
+   "zh-CN": "立即"
+  },
+  "baro.calc.queued": {
+   "ko": "다른 일에 자리를 내줌(기다림)",
+   "en": "Yielding to other work (waiting)",
+   "zh-CN": "让位于其他任务(等待中)"
+  },
+  "baro.calc.remake": {
+   "ko": " — 롤 파일을 만드는 중(층을 읽음 · 처음 한 번)",
+   "en": " — making roll files (reading layers · first time only)",
+   "zh-CN": " — 正在生成卷文件(读取层 · 仅首次)"
+  },
+  "baro.calc.running": {
+   "ko": "도는 중",
+   "en": "Running",
+   "zh-CN": "运行中"
+  },
+  "baro.calc.secs": {
+   "ko": "{n} 초",
+   "en": "{n} s",
+   "zh-CN": "{n} 秒"
+  },
+  "baro.calc.stale": {
+   "ko": "분석 설정(또는 새 판) 때문에 롤 {n} 개를 다시 셈 — 약 {m} · 지도는 지금 옛 값",
+   "en": "{n} rolls to recalculate because of analysis settings (or a new version) — about {m} · the map shows old values for now",
+   "zh-CN": "因分析设置(或新版本)需重新计算 {n} 个卷 — 约 {m} · 地图目前显示旧值"
+  },
+  "baro.calc.stop": {
+   "ko": "멈춤",
+   "en": "Pause",
+   "zh-CN": "暂停"
+  },
+  "baro.calc.waiting": {
+   "ko": "시작을 기다림",
+   "en": "Waiting to start",
+   "zh-CN": "等待开始"
+  },
+  "baro.card.turn.anim": {
+   "ko": "▶ 애니메이션 ▸",
+   "en": "▶ Animation ▸",
+   "zh-CN": "▶ 动画 ▸"
+  },
+  "baro.card.turn.fix180": {
+   "ko": "고치면 — 등급 그대로(마진율은 이동의 크기만 봄) · 형상 · 요인이 달라짐",
+   "en": "If fixed — grade unchanged (margin rate looks only at the size of the shift) · shape · factors change",
+   "zh-CN": "若修正 — 等级不变(余量率只看位移大小) · 形状 · 因子会变化"
+  },
+  "baro.card.turn.fix90": {
+   "ko": "고치면 — 등급이 바뀔 수 있음(L 과 W 의 금이 다름)",
+   "en": "If fixed — the grade may change (L and W limits differ)",
+   "zh-CN": "若修正 — 等级可能变化(L 与 W 的界限不同)"
+  },
+  "baro.card.turn.fpSay": {
+   "ko": "롤 {n}개를 고르고 FP 연속 차트를 엶 · 네 카메라 여덟 줄 · {cam} {deg}° 로 돌려 보기 켬",
+   "en": "Select {n} rolls and open the FP continuous chart · eight rows of four cameras · turn view on at {cam} {deg}°",
+   "zh-CN": "选择 {n} 个卷并打开 FP 连续图 · 四台相机八行 · 以 {cam} {deg}° 开启旋转查看"
+  },
+  "baro.card.turn.whatif": {
+   "ko": "만약 보기 ▸",
+   "en": "What-if ▸",
+   "zh-CN": "假设分析 ▸"
+  },
+  "baro.chain.metric": {
+   "ko": "{m}",
+   "en": "{m}",
+   "zh-CN": "{m}"
+  },
+  "baro.cmd.bar3d.rotl": {
+   "ko": "⟲ 90°",
+   "en": "⟲ 90°",
+   "zh-CN": "⟲ 90°"
+  },
+  "baro.cmd.bar3d.rotr": {
+   "ko": "⟳ 90°",
+   "en": "⟳ 90°",
+   "zh-CN": "⟳ 90°"
+  },
+  "baro.ctx.bar": {
+   "ko": "bar · {w}",
+   "en": "bar · {w}",
+   "zh-CN": "bar · {w}"
+  },
+  "baro.ctx.eqTip": {
+   "ko": "{v}{other} · {at}",
+   "en": "{v}{other} · {at}",
+   "zh-CN": "{v}{other} · {at}"
+  },
+  "baro.ctx.rollTip": {
+   "ko": "{list}",
+   "en": "{list}",
+   "zh-CN": "{list}"
+  },
+  "baro.d.uid": {
+   "ko": "uid",
+   "en": "uid",
+   "zh-CN": "uid"
+  },
+  "baro.dbc.again": {
+   "ko": "다음에도 이 사이트로",
+   "en": "Open this site next time too",
+   "zh-CN": "下次也打开此现场"
+  },
+  "baro.dbc.auth": {
+   "ko": "인증",
+   "en": "Authentication",
+   "zh-CN": "认证"
+  },
+  "baro.dbc.authRead": {
+   "ko": "서버에 저장된 읽기 계정",
+   "en": "Read account stored on the server",
+   "zh-CN": "服务器上保存的只读账户"
+  },
+  "baro.dbc.back": {
+   "ko": "← 서버",
+   "en": "← Server",
+   "zh-CN": "← 服务器"
+  },
+  "baro.dbc.cancel": {
+   "ko": "취소",
+   "en": "Cancel",
+   "zh-CN": "取消"
+  },
+  "baro.dbc.checking": {
+   "ko": "● 확인 중…",
+   "en": "● Checking…",
+   "zh-CN": "● 正在确认…"
+  },
+  "baro.dbc.clock": {
+   "ko": "사이트 현지 {site}({tz}) · 내 시각 {mine} · 차이 {d}",
+   "en": "Site local {site} ({tz}) · my time {mine} · difference {d}",
+   "zh-CN": "现场当地 {site}({tz}) · 我的时间 {mine} · 时差 {d}"
+  },
+  "baro.dbc.country": {
+   "ko": "나라",
+   "en": "Country",
+   "zh-CN": "国家"
+  },
+  "baro.dbc.fail": {
+   "ko": "연결 안 됨 — {why}",
+   "en": "Not connected — {why}",
+   "zh-CN": "未连接 — {why}"
+  },
+  "baro.dbc.go": {
+   "ko": "연결",
+   "en": "Connect",
+   "zh-CN": "连接"
+  },
+  "baro.dbc.kind": {
+   "ko": "연결 종류",
+   "en": "Connection type",
+   "zh-CN": "连接类型"
+  },
+  "baro.dbc.kindRead": {
+   "ko": "생산 DB — 읽기 전용",
+   "en": "Production DB — read only",
+   "zh-CN": "生产 DB — 只读"
+  },
+  "baro.dbc.last": {
+   "ko": "마지막 성공 {at}",
+   "en": "Last success {at}",
+   "zh-CN": "上次成功 {at}"
+  },
+  "baro.dbc.more": {
+   "ko": "옵션",
+   "en": "Options",
+   "zh-CN": "选项"
+  },
+  "baro.dbc.none": {
+   "ko": "DB 사이트가 아직 정해지지 않았습니다 — 서버 담당자에게 알려 주세요",
+   "en": "No DB site is set up yet — please tell the server administrator",
+   "zh-CN": "尚未设置 DB 现场 — 请告知服务器管理员"
+  },
+  "baro.dbc.ok": {
+   "ko": "연결됨 · 왕복 {ms} ms",
+   "en": "Connected · round trip {ms} ms",
+   "zh-CN": "已连接 · 往返 {ms} ms"
+  },
+  "baro.dbc.optionsNote": {
+   "ko": "서버 캐시 · 시각으로 자르기 / 00:00 경계 · 롤 완결(시험)은 다음 걸음(범위)의 고급에 있음 — 주소 · 계정은 여기에도 없음",
+   "en": "Server cache · cut by time / 00:00 boundary · complete rolls (test) are in the next step (range) under advanced — no address or account here either",
+   "zh-CN": "服务器缓存 · 按时间截取 / 00:00 边界 · 卷完整(测试)在下一步(范围)的高级选项中 — 此处同样不显示地址和账户"
+  },
+  "baro.dbc.recheck": {
+   "ko": "다시 확인",
+   "en": "Check again",
+   "zh-CN": "重新确认"
+  },
+  "baro.dbc.same": {
+   "ko": "같음",
+   "en": "same",
+   "zh-CN": "相同"
+  },
+  "baro.dbc.site": {
+   "ko": "사이트",
+   "en": "Site",
+   "zh-CN": "现场"
+  },
+  "baro.dbc.step.load": {
+   "ko": "받기",
+   "en": "Load",
+   "zh-CN": "加载"
+  },
+  "baro.dbc.step.range": {
+   "ko": "범위",
+   "en": "Range",
+   "zh-CN": "范围"
+  },
+  "baro.dbc.step.server": {
+   "ko": "서버",
+   "en": "Server",
+   "zh-CN": "服务器"
+  },
+  "baro.dbc.unusable": {
+   "ko": "● 이 사이트는 아직 쓸 수 없음 — 서버 담당자에게",
+   "en": "● This site cannot be used yet — ask the server administrator",
+   "zh-CN": "● 此现场暂不可用 — 请联系服务器管理员"
+  },
+  "baro.dbc.wait": {
+   "ko": "사이트를 읽는 중…",
+   "en": "Reading sites…",
+   "zh-CN": "正在读取现场…"
+  },
+  "baro.dbs.abandon": {
+   "ko": "버리고 닫기",
+   "en": "Discard and close",
+   "zh-CN": "放弃并关闭"
+  },
+  "baro.dbs.about": {
+   "ko": "약 {d}",
+   "en": "about {d}",
+   "zh-CN": "约 {d}"
+  },
+  "baro.dbs.again": {
+   "ko": "더 받기",
+   "en": "Load more",
+   "zh-CN": "继续加载"
+  },
+  "baro.dbs.already": {
+   "ko": "이미 있던 bar(건너뜀)",
+   "en": "Bars already there (skipped)",
+   "zh-CN": "已有的 bar(跳过)"
+  },
+  "baro.dbs.bg": {
+   "ko": "뒤에서 계속",
+   "en": "Continue in background",
+   "zh-CN": "后台继续"
+  },
+  "baro.dbs.cache": {
+   "ko": "서버 캐시",
+   "en": "Server cache",
+   "zh-CN": "服务器缓存"
+  },
+  "baro.dbs.cacheEffect": {
+   "ko": "이 사이트의 다음 받기가 DB 를 다시 읽음 — 모두에게 걸림",
+   "en": "This site's next load reads the DB again — applies to everyone",
+   "zh-CN": "此现场的下次加载将重新读取 DB — 对所有人生效"
+  },
+  "baro.dbs.cacheEmpty": {
+   "ko": "서버 캐시: 비어 있음({days} 일 보관)",
+   "en": "Server cache: empty (kept {days} days)",
+   "zh-CN": "服务器缓存: 空(保留 {days} 天)"
+  },
+  "baro.dbs.cacheHere": {
+   "ko": "이 사이트의 서버 캐시",
+   "en": "This site's server cache",
+   "zh-CN": "此现场的服务器缓存"
+  },
+  "baro.dbs.cacheLine": {
+   "ko": "이미 있는 10 분 칸 {kept}",
+   "en": "10-minute slots already there {kept}",
+   "zh-CN": "已有的 10 分钟区段 {kept}"
+  },
+  "baro.dbs.cacheOff": {
+   "ko": "서버 캐시 꺼짐",
+   "en": "Server cache off",
+   "zh-CN": "服务器缓存已关闭"
+  },
+  "baro.dbs.cacheStat": {
+   "ko": "서버 캐시: 10 분 칸 {n} 개 · {rows} 행 · {size} · {days} 일 보관",
+   "en": "Server cache: {n} 10-minute slots · {rows} rows · {size} · kept {days} days",
+   "zh-CN": "服务器缓存: 10 分钟区段 {n} 个 · {rows} 行 · {size} · 保留 {days} 天"
+  },
+  "baro.dbs.cancelled": {
+   "ko": "그만둠 — 앞의 데이터 세트 그대로",
+   "en": "Stopped — the previous dataset is unchanged",
+   "zh-CN": "已停止 — 之前的数据集保持不变"
+  },
+  "baro.dbs.catWait": {
+   "ko": "설비 목록을 읽는 중…",
+   "en": "Reading the equipment list…",
+   "zh-CN": "正在读取设备列表…"
+  },
+  "baro.dbs.clocks": {
+   "ko": "현지 {site} · 내 시각 {mine}",
+   "en": "Local {site} · my time {mine}",
+   "zh-CN": "当地 {site} · 我的时间 {mine}"
+  },
+  "baro.dbs.closeDone": {
+   "ko": "닫기",
+   "en": "Close",
+   "zh-CN": "关闭"
+  },
+  "baro.dbs.closeNote": {
+   "ko": "창을 닫아도 이어집니다. 그만두면 앞의 데이터 세트는 그대로 남습니다.",
+   "en": "It continues if you close this window. If you stop, the previous dataset stays as it is.",
+   "zh-CN": "关闭此窗口也会继续。停止后,之前的数据集保持不变。"
+  },
+  "baro.dbs.cutNow": {
+   "ko": "끝 = 지금 − {m} 분 · 그 뒤는 반영 지연 구간",
+   "en": "End = now − {m} min · after that is the delay window",
+   "zh-CN": "结束 = 现在 − {m} 分钟 · 之后为延迟区间"
+  },
+  "baro.dbs.cutRoll": {
+   "ko": "롤 완결(시험)",
+   "en": "Complete rolls (test)",
+   "zh-CN": "卷完整(测试)"
+  },
+  "baro.dbs.cutTime": {
+   "ko": "시각으로 자르기(기본)",
+   "en": "Cut by time (default)",
+   "zh-CN": "按时间截取(默认)"
+  },
+  "baro.dbs.detail": {
+   "ko": "자세히",
+   "en": "Details",
+   "zh-CN": "详细"
+  },
+  "baro.dbs.dim": {
+   "ko": "흐린 설비 = 최근에 자료 없음",
+   "en": "Dimmed equipment = no recent data",
+   "zh-CN": "变暗的设备 = 最近无数据"
+  },
+  "baro.dbs.done": {
+   "ko": "받기 끝 — {d}",
+   "en": "Load finished — {d}",
+   "zh-CN": "加载完成 — {d}"
+  },
+  "baro.dbs.doneNote": {
+   "ko": "롤 경향 · 현상 지도는 설비 분석에서 [계산] 을 누를 때 셈합니다.",
+   "en": "Roll trend · phenomenon map are calculated when you press [Calculate] in Equipment analysis.",
+   "zh-CN": "卷趋势 · 现象地图在设备分析中按 [计算] 时计算。"
+  },
+  "baro.dbs.dsBars": {
+   "ko": "데이터 세트의 bar",
+   "en": "Bars in the dataset",
+   "zh-CN": "数据集中的 bar"
+  },
+  "baro.dbs.dup": {
+   "ko": "두 번 들어간 행(뺌)",
+   "en": "Rows entered twice (removed)",
+   "zh-CN": "重复录入的行(已去除)"
+  },
+  "baro.dbs.equips": {
+   "ko": "설비",
+   "en": "Equipment",
+   "zh-CN": "设备"
+  },
+  "baro.dbs.equipsBox": {
+   "ko": "설비",
+   "en": "Equipment",
+   "zh-CN": "设备"
+  },
+  "baro.dbs.equipsN": {
+   "ko": "{n} / {of} 고름 · 비우면 전체",
+   "en": "{n} / {of} selected · empty = all",
+   "zh-CN": "已选 {n} / {of} · 留空 = 全部"
+  },
+  "baro.dbs.eta": {
+   "ko": "예상 시간",
+   "en": "Estimated time",
+   "zh-CN": "预计时间"
+  },
+  "baro.dbs.failed": {
+   "ko": "받기 실패",
+   "en": "Load failed",
+   "zh-CN": "加载失败"
+  },
+  "baro.dbs.find": {
+   "ko": "찾기",
+   "en": "Find",
+   "zh-CN": "查找"
+  },
+  "baro.dbs.into": {
+   "ko": "데이터 세트 '{name}' 에 넣음",
+   "en": "Added to dataset '{name}'",
+   "zh-CN": "已加入数据集 '{name}'"
+  },
+  "baro.dbs.jobId": {
+   "ko": "작업 {id}",
+   "en": "Job {id}",
+   "zh-CN": "任务 {id}"
+  },
+  "baro.dbs.left": {
+   "ko": "약 {d} 남음",
+   "en": "about {d} left",
+   "zh-CN": "约剩 {d}"
+  },
+  "baro.dbs.load": {
+   "ko": "받기",
+   "en": "Load",
+   "zh-CN": "加载"
+  },
+  "baro.dbs.mem": {
+   "ko": "이 PC 의 메모리",
+   "en": "Memory of this PC",
+   "zh-CN": "本机内存"
+  },
+  "baro.dbs.memLine": {
+   "ko": "필요 {need} · 여유 {free}",
+   "en": "Need {need} · free {free}",
+   "zh-CN": "需要 {need} · 可用 {free}"
+  },
+  "baro.dbs.memWarn": {
+   "ko": "메모리가 모자랄 수 있음 — 기간을 줄이거나 새 데이터 세트로",
+   "en": "Memory may run short — shorten the period or use a new dataset",
+   "zh-CN": "内存可能不足 — 请缩短期间或使用新数据集"
+  },
+  "baro.dbs.mergeNo": {
+   "ko": "'{name}' 에 더할 수 없음 — {why}. 새 데이터 세트로 받거나 다른 데이터 세트를 고르세요.",
+   "en": "Cannot add to '{name}' — {why}. Load into a new dataset or choose another dataset.",
+   "zh-CN": "无法加入 '{name}' — {why}。请加载到新数据集或选择其他数据集。"
+  },
+  "baro.dbs.min": {
+   "ko": "{m} 분",
+   "en": "{m} min",
+   "zh-CN": "{m} 分钟"
+  },
+  "baro.dbs.minSec": {
+   "ko": "{m} 분 {s} 초",
+   "en": "{m} min {s} s",
+   "zh-CN": "{m} 分 {s} 秒"
+  },
+  "baro.dbs.mismatch": {
+   "ko": "쓸 수 없는 bar — 층 수 어긋남",
+   "en": "Unusable bars — layer count mismatch",
+   "zh-CN": "不可用的 bar — 层数不一致"
+  },
+  "baro.dbs.models": {
+   "ko": "제품 모델",
+   "en": "Model",
+   "zh-CN": "型号"
+  },
+  "baro.dbs.modelsHint": {
+   "ko": "비우면 전체 · 쉼표로 여럿",
+   "en": "Empty = all · several with commas",
+   "zh-CN": "留空 = 全部 · 多个用逗号分隔"
+  },
+  "baro.dbs.nameHint": {
+   "ko": "새 데이터 세트 이름(비우면 사이트 · 날짜)",
+   "en": "New dataset name (empty = site · date)",
+   "zh-CN": "新数据集名称(留空 = 现场 · 日期)"
+  },
+  "baro.dbs.newBars": {
+   "ko": "새 bar",
+   "en": "New bars",
+   "zh-CN": "新 bar"
+  },
+  "baro.dbs.nextTip": {
+   "ko": "이 끝 + 1 초부터 한 시간 — 아직 쓰이는 중인 몇 분은 자름",
+   "en": "One hour from this end + 1 s — the last few minutes still being written are cut",
+   "zh-CN": "从此结束时间 + 1 秒起一小时 — 仍在写入的最后几分钟将被截去"
+  },
+  "baro.dbs.noRows": {
+   "ko": "이 범위에 행이 없음 — 기간이나 설비를 바꾸세요",
+   "en": "No rows in this range — change the period or equipment",
+   "zh-CN": "此范围内没有行 — 请更改期间或设备"
+  },
+  "baro.dbs.note": {
+   "ko": "두 번 들어간 행 · 더미 층은 받을 때 걸러집니다. 받는 동안 이 창을 닫아도 이어지고, 상태 줄에서 진행을 봅니다.",
+   "en": "Rows entered twice · dummy layers are filtered on load. Loading continues if you close this window; see progress in the status bar.",
+   "zh-CN": "重复录入的行 · 虚拟层在加载时过滤。加载期间关闭此窗口也会继续,可在状态栏查看进度。"
+  },
+  "baro.dbs.openDs": {
+   "ko": "데이터 세트 열기",
+   "en": "Open dataset",
+   "zh-CN": "打开数据集"
+  },
+  "baro.dbs.p.1d": {
+   "ko": "어제",
+   "en": "Yesterday",
+   "zh-CN": "昨天"
+  },
+  "baro.dbs.p.1w": {
+   "ko": "7일",
+   "en": "7 days",
+   "zh-CN": "7 天"
+  },
+  "baro.dbs.p.3d": {
+   "ko": "3일",
+   "en": "3 days",
+   "zh-CN": "3 天"
+  },
+  "baro.dbs.p.hour": {
+   "ko": "최근 1시간",
+   "en": "Last hour",
+   "zh-CN": "最近 1 小时"
+  },
+  "baro.dbs.p.today": {
+   "ko": "오늘",
+   "en": "Today",
+   "zh-CN": "今天"
+  },
+  "baro.dbs.passed": {
+   "ko": "{d} 지남",
+   "en": "{d} elapsed",
+   "zh-CN": "已过 {d}"
+  },
+  "baro.dbs.period": {
+   "ko": "기간",
+   "en": "Period",
+   "zh-CN": "期间"
+  },
+  "baro.dbs.preview": {
+   "ko": "미리보기",
+   "en": "Preview",
+   "zh-CN": "预览"
+  },
+  "baro.dbs.previewAgain": {
+   "ko": "미리보기 다시",
+   "en": "Preview again",
+   "zh-CN": "重新预览"
+  },
+  "baro.dbs.previewAsk": {
+   "ko": "기간과 설비를 고르고 [조회 미리보기]",
+   "en": "Choose the period and equipment, then [Query preview]",
+   "zh-CN": "选择期间和设备后按 [查询预览]"
+  },
+  "baro.dbs.previewAt": {
+   "ko": "{s} 초에 셈",
+   "en": "Counted in {s} s",
+   "zh-CN": "{s} 秒计算完成"
+  },
+  "baro.dbs.previewStop": {
+   "ko": "미리보기 그만두기",
+   "en": "Stop preview",
+   "zh-CN": "停止预览"
+  },
+  "baro.dbs.previewWait": {
+   "ko": "세는 중…",
+   "en": "Counting…",
+   "zh-CN": "正在统计…"
+  },
+  "baro.dbs.previewing": {
+   "ko": "세는 중 — {what}",
+   "en": "Counting — {what}",
+   "zh-CN": "正在统计 — {what}"
+  },
+  "baro.dbs.rangeTitle": {
+   "ko": "받을 범위",
+   "en": "Range to load",
+   "zh-CN": "加载范围"
+  },
+  "baro.dbs.retry": {
+   "ko": "다시 시도",
+   "en": "Try again",
+   "zh-CN": "重试"
+  },
+  "baro.dbs.rollRows": {
+   "ko": "시각으로 자르기 {a} 행 → 롤 완결 시 약 {b} 행({x} 배)",
+   "en": "Cut by time {a} rows → about {b} rows with complete rolls ({x}×)",
+   "zh-CN": "按时间截取 {a} 行 → 卷完整时约 {b} 行({x} 倍)"
+  },
+  "baro.dbs.rolls": {
+   "ko": "롤",
+   "en": "Rolls",
+   "zh-CN": "卷"
+  },
+  "baro.dbs.rows": {
+   "ko": "행",
+   "en": "Rows",
+   "zh-CN": "行"
+  },
+  "baro.dbs.running": {
+   "ko": "받는 중 — {i} / {n}",
+   "en": "Loading — {i} / {n}",
+   "zh-CN": "加载中 — {i} / {n}"
+  },
+  "baro.dbs.sec": {
+   "ko": "{s} 초",
+   "en": "{s} s",
+   "zh-CN": "{s} 秒"
+  },
+  "baro.dbs.siteClock": {
+   "ko": "사이트 현지 시각",
+   "en": "Site local time",
+   "zh-CN": "现场当地时间"
+  },
+  "baro.dbs.split": {
+   "ko": "{n} 개로 나눠 받기(첫 부분)",
+   "en": "Load in {n} parts (first part)",
+   "zh-CN": "分 {n} 次加载(第一部分)"
+  },
+  "baro.dbs.starting": {
+   "ko": "받기를 시작하는 중…",
+   "en": "Starting the load…",
+   "zh-CN": "正在开始加载…"
+  },
+  "baro.dbs.stop": {
+   "ko": "그만두기",
+   "en": "Stop",
+   "zh-CN": "停止"
+  },
+  "baro.dbs.stopping": {
+   "ko": "그만두는 중…",
+   "en": "Stopping…",
+   "zh-CN": "正在停止…"
+  },
+  "baro.dbs.target": {
+   "ko": "받을 곳",
+   "en": "Load into",
+   "zh-CN": "加载到"
+  },
+  "baro.dbs.targetAdd": {
+   "ko": "{name} 에 더하기",
+   "en": "Add to {name}",
+   "zh-CN": "加入 {name}"
+  },
+  "baro.dbs.targetNew": {
+   "ko": "새 데이터 세트",
+   "en": "New dataset",
+   "zh-CN": "新数据集"
+  },
+  "baro.dbs.typed": {
+   "ko": "목록에 없는 설비(쉼표로)",
+   "en": "Equipment not in the list (comma separated)",
+   "zh-CN": "列表中没有的设备(用逗号分隔)"
+  },
+  "baro.dbs.when": {
+   "ko": "자료의 때",
+   "en": "Data time",
+   "zh-CN": "数据时间"
+  },
+  "baro.dbs.widening": {
+   "ko": "넓히는 중 {s} 초",
+   "en": "Widening {s} s",
+   "zh-CN": "正在扩展 {s} 秒"
+  },
+  "baro.disp.missing": {
+   "ko": "셈한 층 값이 없는 설비 {n} / {of} — 이 설비들의 현상 지도 · 롤 경향 · 대표 · 3D · FP 가 비어 보임(측정값은 있음 · 데이터 세트를 다시 셈하면 돌아옴)",
+   "en": "Equipment without calculated layer values {n} / {of} — their phenomenon map · roll trend · representative · 3D · FP show empty (measurements exist · recalculating the dataset brings them back)",
+   "zh-CN": "没有已计算层值的设备 {n} / {of} — 这些设备的现象地图 · 卷趋势 · 代表 · 3D · FP 显示为空(测量值仍在 · 重新计算数据集即可恢复)"
+  },
+  "baro.dsp.allStarted": {
+   "ko": "모두 다시 계산을 시작함 — 상태 줄의 일 목록",
+   "en": "Recalculate all started — see the job list in the status bar",
+   "zh-CN": "已开始全部重新计算 — 请看状态栏的任务列表"
+  },
+  "baro.dsp.askDelete": {
+   "ko": "{name} 을(를) 지움 — 되돌릴 수 없음",
+   "en": "Delete {name} — this cannot be undone",
+   "zh-CN": "删除 {name} — 无法撤销"
+  },
+  "baro.dsp.cache": {
+   "ko": "캐시 정리",
+   "en": "Clear cache",
+   "zh-CN": "清理缓存"
+  },
+  "baro.dsp.cacheDone": {
+   "ko": "캐시 {size} 비움",
+   "en": "Cleared cache {size}",
+   "zh-CN": "已清理缓存 {size}"
+  },
+  "baro.dsp.cacheEffect": {
+   "ko": "다음에 여는 화면이 처음 한 번 조금 느려짐 — 데이터 세트 · 계산은 그대로",
+   "en": "The next screen you open is a little slower the first time — datasets · calculations stay as they are",
+   "zh-CN": "下次打开的画面首次会稍慢 — 数据集 · 计算保持不变"
+  },
+  "baro.dsp.cacheEmpty": {
+   "ko": "비움",
+   "en": "Empty",
+   "zh-CN": "清空"
+  },
+  "baro.dsp.cacheNow": {
+   "ko": "서버의 파일 캐시",
+   "en": "Server's file cache",
+   "zh-CN": "服务器的文件缓存"
+  },
+  "baro.dsp.col.bars": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.dsp.col.name": {
+   "ko": "이름",
+   "en": "Name",
+   "zh-CN": "名称"
+  },
+  "baro.dsp.col.size": {
+   "ko": "크기",
+   "en": "Size",
+   "zh-CN": "大小"
+  },
+  "baro.dsp.col.state": {
+   "ko": "상태",
+   "en": "Status",
+   "zh-CN": "状态"
+  },
+  "baro.dsp.col.time": {
+   "ko": "자료의 때(사이트 현지)",
+   "en": "Data time (site local)",
+   "zh-CN": "数据时间(现场当地)"
+  },
+  "baro.dsp.col.where": {
+   "ko": "나라 · 사이트",
+   "en": "Country · site",
+   "zh-CN": "国家 · 现场"
+  },
+  "baro.dsp.count": {
+   "ko": "{n} 개 · 이 PC 에 {size}",
+   "en": "{n} · {size} on this PC",
+   "zh-CN": "{n} 个 · 本机 {size}"
+  },
+  "baro.dsp.delete": {
+   "ko": "지우기…",
+   "en": "Delete…",
+   "zh-CN": "删除…"
+  },
+  "baro.dsp.deleteYes": {
+   "ko": "지움",
+   "en": "Delete",
+   "zh-CN": "删除"
+  },
+  "baro.dsp.deleted": {
+   "ko": "{name} — 지움",
+   "en": "{name} — deleted",
+   "zh-CN": "{name} — 已删除"
+  },
+  "baro.dsp.diff": {
+   "ko": "(내 시각 {h} 시간)",
+   "en": "(my time {h} h)",
+   "zh-CN": "(我的时间 {h} 小时)"
+  },
+  "baro.dsp.file": {
+   "ko": "파일",
+   "en": "File",
+   "zh-CN": "文件"
+  },
+  "baro.dsp.fileOpen": {
+   "ko": "파일 불러오기",
+   "en": "Load files",
+   "zh-CN": "加载文件"
+  },
+  "baro.dsp.foot": {
+   "ko": "한 데이터 세트는 한 사이트의 자료입니다. 나라가 다른 자료는 섞지 않고 데이터 세트를 나눕니다.",
+   "en": "One dataset holds one site's data. Data from different countries is not mixed; it goes into separate datasets.",
+   "zh-CN": "一个数据集只包含一个现场的数据。不同国家的数据不混合,分为不同数据集。"
+  },
+  "baro.dsp.more": {
+   "ko": "더 받기",
+   "en": "Load more",
+   "zh-CN": "继续加载"
+  },
+  "baro.dsp.notOpen": {
+   "ko": "지금 연 데이터 세트는 지울 수 없음 — 다른 것을 연 뒤에",
+   "en": "The dataset open now cannot be deleted — open another one first",
+   "zh-CN": "当前打开的数据集无法删除 — 请先打开其他数据集"
+  },
+  "baro.dsp.ok": {
+   "ko": "바꿈",
+   "en": "Change",
+   "zh-CN": "更改"
+  },
+  "baro.dsp.oldNote": {
+   "ko": "데이터 세트는 서버에 보관되고 접속한 모든 사람이 함께 봅니다. 어떤 데이터 세트를 볼지는 브라우저마다 따로 고릅니다. 한 데이터 세트에는 한 포맷만 들어갑니다.",
+   "en": "Datasets are kept on the server and shared by everyone who connects. Each browser chooses which dataset to view. A dataset holds only one format.",
+   "zh-CN": "数据集保存在服务器上,所有连接的人共用。每个浏览器各自选择要查看的数据集。一个数据集只包含一种格式。"
+  },
+  "baro.dsp.oneDay": {
+   "ko": "{d} 하루",
+   "en": "{d} one day",
+   "zh-CN": "{d} 一天"
+  },
+  "baro.dsp.open": {
+   "ko": "열기",
+   "en": "Open",
+   "zh-CN": "打开"
+  },
+  "baro.dsp.picked": {
+   "ko": "고른 데이터 세트",
+   "en": "Selected dataset",
+   "zh-CN": "所选数据集"
+  },
+  "baro.dsp.recompute": {
+   "ko": "다시 계산",
+   "en": "Recalculate",
+   "zh-CN": "重新计算"
+  },
+  "baro.dsp.recomputeAll": {
+   "ko": "모두 다시 계산",
+   "en": "Recalculate all",
+   "zh-CN": "全部重新计算"
+  },
+  "baro.dsp.recomputed": {
+   "ko": "{name} — 다시 계산함",
+   "en": "{name} — recalculated",
+   "zh-CN": "{name} — 已重新计算"
+  },
+  "baro.dsp.rename": {
+   "ko": "이름 바꾸기",
+   "en": "Rename",
+   "zh-CN": "重命名"
+  },
+  "baro.dsp.renamed": {
+   "ko": "이름을 {name} 으로",
+   "en": "Renamed to {name}",
+   "zh-CN": "已重命名为 {name}"
+  },
+  "baro.dsp.scan": {
+   "ko": "다시 읽기",
+   "en": "Reload list",
+   "zh-CN": "重新读取"
+  },
+  "baro.dsp.scanned": {
+   "ko": "데이터 세트 목록을 다시 읽음",
+   "en": "Dataset list reloaded",
+   "zh-CN": "已重新读取数据集列表"
+  },
+  "baro.dsp.side.bars": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.dsp.side.came": {
+   "ko": "받은 길",
+   "en": "Loaded from",
+   "zh-CN": "加载方式"
+  },
+  "baro.dsp.side.files": {
+   "ko": "파일",
+   "en": "Files",
+   "zh-CN": "文件"
+  },
+  "baro.dsp.side.format": {
+   "ko": "포맷",
+   "en": "Format",
+   "zh-CN": "格式"
+  },
+  "baro.dsp.side.rows": {
+   "ko": "층 행",
+   "en": "Layer rows",
+   "zh-CN": "层行数"
+  },
+  "baro.dsp.side.site": {
+   "ko": "사이트",
+   "en": "Site",
+   "zh-CN": "现场"
+  },
+  "baro.dsp.side.size": {
+   "ko": "크기",
+   "en": "Size",
+   "zh-CN": "大小"
+  },
+  "baro.dsp.side.time": {
+   "ko": "자료의 때",
+   "en": "Data time",
+   "zh-CN": "数据时间"
+  },
+  "baro.dsp.side.tz": {
+   "ko": "시각대",
+   "en": "Time zone",
+   "zh-CN": "时区"
+  },
+  "baro.dsp.st.calc": {
+   "ko": "계산 필요",
+   "en": "Needs calculation",
+   "zh-CN": "需要计算"
+  },
+  "baro.dsp.st.default": {
+   "ko": "기본",
+   "en": "Default",
+   "zh-CN": "默认"
+  },
+  "baro.dsp.st.old": {
+   "ko": "이전 형식으로 열림",
+   "en": "Opened in the previous format",
+   "zh-CN": "以旧格式打开"
+  },
+  "baro.dsp.st.open": {
+   "ko": "지금 엶",
+   "en": "Open now",
+   "zh-CN": "当前打开"
+  },
+  "baro.dsp.st.ready": {
+   "ko": "준비됨",
+   "en": "Ready",
+   "zh-CN": "就绪"
+  },
+  "baro.dsp.st.reload": {
+   "ko": "다시 로드 필요",
+   "en": "Needs reload",
+   "zh-CN": "需要重新加载"
+  },
+  "baro.dsp.unused": {
+   "ko": "안 쓰는 계산 파일 {n} 개 · {size}",
+   "en": "Unused calculation files {n} · {size}",
+   "zh-CN": "未使用的计算文件 {n} 个 · {size}"
+  },
+  "baro.dsp.unusedDone": {
+   "ko": "{n} 개 · {size} 지움",
+   "en": "Deleted {n} · {size}",
+   "zh-CN": "已删除 {n} 个 · {size}"
+  },
+  "baro.dsp.wait": {
+   "ko": "데이터 세트를 읽는 중…",
+   "en": "Reading datasets…",
+   "zh-CN": "正在读取数据集…"
+  },
+  "baro.ed.bars": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.ed.col.bars": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.ef.level": {
+   "ko": "{level} ({range} %p)",
+   "en": "{level} ({range} %p)",
+   "zh-CN": "{level}({range} %p)"
+  },
+  "baro.eqgrid.tip.qshare": {
+   "ko": "{hit} / {n} bar = {v}",
+   "en": "{hit} / {n} bar = {v}",
+   "zh-CN": "{hit} / {n} bar = {v}"
+  },
+  "baro.eqmap.r.st.zero": {
+   "ko": "0 %",
+   "en": "0 %",
+   "zh-CN": "0 %"
+  },
+  "baro.eqrank.p.atv": {
+   "ko": "{a} / {b}",
+   "en": "{a} / {b}",
+   "zh-CN": "{a} / {b}"
+  },
+  "baro.fl.chip.bar": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.fm.clear": {
+   "ko": "목록 비우기",
+   "en": "Clear list",
+   "zh-CN": "清空列表"
+  },
+  "baro.fm.col.eq": {
+   "ko": "설비",
+   "en": "Equipment",
+   "zh-CN": "设备"
+  },
+  "baro.fm.col.file": {
+   "ko": "파일",
+   "en": "File",
+   "zh-CN": "文件"
+  },
+  "baro.fm.col.size": {
+   "ko": "크기",
+   "en": "Size",
+   "zh-CN": "大小"
+  },
+  "baro.fm.col.state": {
+   "ko": "상태",
+   "en": "Status",
+   "zh-CN": "状态"
+  },
+  "baro.fm.drop": {
+   "ko": "파일이나 폴더를 여기에 끌어 놓기",
+   "en": "Drag files or folders here",
+   "zh-CN": "将文件或文件夹拖到此处"
+  },
+  "baro.fm.dropSub": {
+   "ko": "같은 설비의 파일 여럿을 한 번에 넣을 수 있습니다",
+   "en": "You can add several files of the same equipment at once",
+   "zh-CN": "可以一次加入同一设备的多个文件"
+  },
+  "baro.fm.go": {
+   "ko": "불러오기",
+   "en": "Load",
+   "zh-CN": "加载"
+  },
+  "baro.fm.here": {
+   "ko": "지금 데이터 세트에 더하기(꼴이 다르면 새로)",
+   "en": "Add to the current dataset (new one if the format differs)",
+   "zh-CN": "加入当前数据集(格式不同则新建)"
+  },
+  "baro.fm.kinds": {
+   "ko": "csv · zip · 폴더째",
+   "en": "csv · zip · whole folder",
+   "zh-CN": "csv · zip · 整个文件夹"
+  },
+  "baro.fm.known": {
+   "ko": "{k} — 받을 때 읽음",
+   "en": "{k} — read on load",
+   "zh-CN": "{k} — 加载时读取"
+  },
+  "baro.fm.nameHint": {
+   "ko": "새 데이터 세트 이름(비우면 꼴 · 날짜)",
+   "en": "New dataset name (empty = format · date)",
+   "zh-CN": "新数据集名称(留空 = 格式 · 日期)"
+  },
+  "baro.fm.note": {
+   "ko": "모두 {size} · 행 · 자료의 때 · 더미 층은 받을 때 셉니다. 받는 동안 이 창을 닫아도 이어집니다.",
+   "en": "Total {size} · rows · data time · dummy layers are counted on load. Loading continues if you close this window.",
+   "zh-CN": "共 {size} · 行数 · 数据时间 · 虚拟层在加载时统计。加载期间关闭此窗口也会继续。"
+  },
+  "baro.fm.pick": {
+   "ko": "파일 고르기",
+   "en": "Choose files",
+   "zh-CN": "选择文件"
+  },
+  "baro.fm.pickDir": {
+   "ko": "폴더 고르기",
+   "en": "Choose folder",
+   "zh-CN": "选择文件夹"
+  },
+  "baro.fm.read": {
+   "ko": "읽은 파일",
+   "en": "Files read",
+   "zh-CN": "已读取的文件"
+  },
+  "baro.fm.readN": {
+   "ko": "{n} 개 · 알아본 것 {a} · 못 알아본 것 {b}",
+   "en": "{n} · recognized {a} · not recognized {b}",
+   "zh-CN": "{n} 个 · 已识别 {a} · 未识别 {b}"
+  },
+  "baro.fm.unknown": {
+   "ko": "못 알아봄 — 건너뜀",
+   "en": "Not recognized — skipped",
+   "zh-CN": "未识别 — 已跳过"
+  },
+  "baro.fm.uploading": {
+   "ko": "올리는 중…",
+   "en": "Uploading…",
+   "zh-CN": "正在上传…"
+  },
+  "baro.fprun.stitch.pct": {
+   "ko": "{a}~{b} %",
+   "en": "{a}~{b} %",
+   "zh-CN": "{a}~{b} %"
+  },
+  "baro.fprun.sum.datum": {
+   "ko": "Datum",
+   "en": "Datum",
+   "zh-CN": "基准(Datum)"
+  },
+  "baro.gl.lost": {
+   "ko": "3D 그리기(WebGL)를 잃고 돌려받지 못함",
+   "en": "3D drawing (WebGL) was lost and not given back",
+   "zh-CN": "3D 绘图(WebGL)已丢失且未恢复"
+  },
+  "baro.gl.none": {
+   "ko": "이 브라우저가 3D 그리기(WebGL)를 내주지 않음",
+   "en": "This browser does not provide 3D drawing (WebGL)",
+   "zh-CN": "此浏览器无法提供 3D 绘图(WebGL)"
+  },
+  "baro.gl.retry": {
+   "ko": "다시 시도",
+   "en": "Try again",
+   "zh-CN": "重试"
+  },
+  "baro.gl.why": {
+   "ko": "그래픽 장치가 여러 번 다시 시작되면 브라우저가 3D 를 막음 — 브라우저 창을 모두 닫고 다시 열면 대개 돌아옴 · chrome://gpu 의 WebGL 줄이 Hardware accelerated 인지 보세요",
+   "en": "When the graphics device restarts several times the browser blocks 3D — closing all browser windows and reopening usually brings it back · check that the WebGL line in chrome://gpu says Hardware accelerated",
+   "zh-CN": "图形设备多次重启后浏览器会屏蔽 3D — 关闭所有浏览器窗口后重新打开通常可恢复 · 请确认 chrome://gpu 中 WebGL 一行为 Hardware accelerated"
+  },
+  "baro.impact.size": {
+   "ko": "bar 크기의 산포",
+   "en": "Spread of bar size",
+   "zh-CN": "bar 尺寸的离散"
+  },
+  "baro.impact.size.both": {
+   "ko": "자리 잡기도 뺌",
+   "en": "Settling removed too",
+   "zh-CN": "也去除初期定位"
+  },
+  "baro.impact.size.now": {
+   "ko": "실제",
+   "en": "Actual",
+   "zh-CN": "实际"
+  },
+  "baro.impact.size.radius": {
+   "ko": "롤 위치 흐름 뺌",
+   "en": "Roll-position flow removed",
+   "zh-CN": "去除卷位置流"
+  },
+  "baro.impact.sizeAssume": {
+   "ko": "— 뺀 것은 가정(실제 bar 는 그대로)",
+   "en": "— what is removed is an assumption (actual bars unchanged)",
+   "zh-CN": "— 去除部分为假设(实际 bar 不变)"
+  },
+  "baro.impact.sizeLine": {
+   "ko": "{m} σ {a} → {b} → {c} µm · 5 ~ 95 % 폭 {w} → {w2} µm · 우연히 줄어드는 몫 {ch}",
+   "en": "{m} σ {a} → {b} → {c} µm · 5–95 % width {w} → {w2} µm · share that shrinks by chance {ch}",
+   "zh-CN": "{m} σ {a} → {b} → {c} µm · 5 ~ 95 % 宽度 {w} → {w2} µm · 偶然减小的部分 {ch}"
+  },
+  "baro.impact.sizeModel": {
+   "ko": "시작값의 몫(Sx) — 롤 사이 {r} % · 롤 안 {w} %",
+   "en": "Share of start value (Sx) — between rolls {r} % · within roll {w} %",
+   "zh-CN": "起始值的占比(Sx) — 卷间 {r} % · 卷内 {w} %"
+  },
+  "baro.impact.y.Bow": {
+   "ko": "Bow",
+   "en": "Bow",
+   "zh-CN": "Bow"
+  },
+  "baro.impact.y.Tilt": {
+   "ko": "Tilt",
+   "en": "Tilt",
+   "zh-CN": "Tilt"
+  },
+  "baro.impact.y.Twist": {
+   "ko": "Twist",
+   "en": "Twist",
+   "zh-CN": "Twist"
+  },
+  "baro.job.load": {
+   "ko": "받기 — DB · 파일 (데이터 세트를 만드는 중)",
+   "en": "Load — DB · files (making the dataset)",
+   "zh-CN": "加载 — DB · 文件(正在生成数据集)"
+  },
+  "baro.k.bar": {
+   "ko": "Bar",
+   "en": "Bar",
+   "zh-CN": "Bar"
+  },
+  "baro.keys.c.click": {
+   "ko": "그 점을 고름(Shift = 구간)",
+   "en": "Select that point (Shift = range)",
+   "zh-CN": "选择该点(Shift = 区间)"
+  },
+  "baro.keys.c.context": {
+   "ko": "그 자리의 빠른 메뉴",
+   "en": "Context menu at that spot",
+   "zh-CN": "该位置的右键菜单"
+  },
+  "baro.keys.c.copy": {
+   "ko": "고른 것의 값 복사(탭으로)",
+   "en": "Copy values of the selection (tab separated)",
+   "zh-CN": "复制所选内容的值(制表符分隔)"
+  },
+  "baro.keys.c.double": {
+   "ko": "엶(롤 → Bar · Bar → 층)",
+   "en": "Open (roll → Bar · Bar → layer)",
+   "zh-CN": "打开(卷 → Bar · Bar → 层)"
+  },
+  "baro.keys.c.drag": {
+   "ko": "고른 도구(이동 · 확대 · 구간 선택 · Bar 보기)",
+   "en": "Selected tool (pan · zoom · range select · Bar view)",
+   "zh-CN": "所选工具(平移 · 缩放 · 区间选择 · Bar 查看)"
+  },
+  "baro.keys.c.enter": {
+   "ko": "고른 점의 상세",
+   "en": "Details of the selected point",
+   "zh-CN": "所选点的详情"
+  },
+  "baro.keys.c.esc": {
+   "ko": "고름을 놓음 · 도구를 [선택]으로",
+   "en": "Release the selection · tool back to [Select]",
+   "zh-CN": "取消选择 · 工具恢复为 [选择]"
+  },
+  "baro.keys.c.home": {
+   "ko": "두 축을 처음으로",
+   "en": "Reset both axes",
+   "zh-CN": "两轴恢复初始"
+  },
+  "baro.keys.c.layer": {
+   "ko": "고른 층 ± 1",
+   "en": "Selected layer ± 1",
+   "zh-CN": "所选层 ± 1"
+  },
+  "baro.keys.c.menu": {
+   "ko": "고른 것의 빠른 메뉴",
+   "en": "Context menu of the selection",
+   "zh-CN": "所选内容的右键菜单"
+  },
+  "baro.keys.c.pan": {
+   "ko": "가로로 옮김",
+   "en": "Move horizontally",
+   "zh-CN": "水平移动"
+  },
+  "baro.keys.c.span": {
+   "ko": "구간을 한 칸 넓힘 · 좁힘",
+   "en": "Widen · narrow the range by one step",
+   "zh-CN": "区间扩大 · 缩小一格"
+  },
+  "baro.keys.c.step": {
+   "ko": "고른 점을 한 층(확대 글쇠와 bar)",
+   "en": "Selected point by one layer (with the zoom key: by bar)",
+   "zh-CN": "所选点移动一层(配合缩放键按 bar)"
+  },
+  "baro.keys.c.zoom": {
+   "ko": "포인터 둘레로 확대 · 축소(값 축 위에서는 값)",
+   "en": "Zoom in · out around the pointer (on the value axis: values)",
+   "zh-CN": "以指针为中心放大 · 缩小(在数值轴上缩放数值)"
+  },
+  "baro.keys.find": {
+   "ko": "찾기 — 글쇠나 하는 일",
+   "en": "Find — key or action",
+   "zh-CN": "查找 — 按键或操作"
+  },
+  "baro.keys.foot": {
+   "ko": "? 글쇠(입력 칸 밖)로도 엶 · 표는 앱의 명령과 차트 조작에서 바로 읽음 · 설명서는 다음 판(rc8)",
+   "en": "Also opens with the ? key (outside input fields) · the table is read directly from the app commands and chart controls · the manual comes in the next version (rc8)",
+   "zh-CN": "也可按 ? 键打开(输入框外) · 此表直接读取应用的命令和图表操作 · 说明书在下一版本(rc8)"
+  },
+  "baro.keys.g.app": {
+   "ko": "어디서나",
+   "en": "Anywhere",
+   "zh-CN": "任何位置"
+  },
+  "baro.keys.g.chart": {
+   "ko": "차트(2D)",
+   "en": "Chart (2D)",
+   "zh-CN": "图表(2D)"
+  },
+  "baro.keys.g.window": {
+   "ko": "쓰는 창에서",
+   "en": "In the active window",
+   "zh-CN": "在当前窗口"
+  },
+  "baro.keys.zoomKey": {
+   "ko": "Ctrl(⌘)",
+   "en": "Ctrl (⌘)",
+   "zh-CN": "Ctrl(⌘)"
+  },
+  "baro.matrix.ph.band": {
+   "ko": "{k} / {n}",
+   "en": "{k} / {n}",
+   "zh-CN": "{k} / {n}"
+  },
+  "baro.metric.BSI": {
+   "ko": "BSI",
+   "en": "BSI",
+   "zh-CN": "BSI"
+  },
+  "baro.metric.Bow": {
+   "ko": "Bow",
+   "en": "Bow",
+   "zh-CN": "Bow"
+  },
+  "baro.metric.Envelope": {
+   "ko": "Envelope",
+   "en": "Envelope",
+   "zh-CN": "Envelope"
+  },
+  "baro.metric.Overlap": {
+   "ko": "Overlap",
+   "en": "Overlap",
+   "zh-CN": "Overlap"
+  },
+  "baro.metric.Periodicity": {
+   "ko": "Periodicity",
+   "en": "Periodicity",
+   "zh-CN": "Periodicity"
+  },
+  "baro.metric.Placement": {
+   "ko": "배치 B (R1 기준)",
+   "en": "Placement B (R1 basis)",
+   "zh-CN": "布置 B(R1 基准)"
+  },
+  "baro.metric.Scale": {
+   "ko": "Scale-profile (호리병−/배럴+)",
+   "en": "Scale-profile (waist− / barrel+)",
+   "zh-CN": "Scale-profile(腰形− / 桶形+)"
+  },
+  "baro.metric.Shape": {
+   "ko": "형상 유형 (범주)",
+   "en": "Shape type (category)",
+   "zh-CN": "形状类型(类别)"
+  },
+  "baro.metric.Tilt": {
+   "ko": "Tilt 크기 |g| (µm/100층)",
+   "en": "Tilt size |g| (µm/100 layers)",
+   "zh-CN": "Tilt 大小 |g|(µm/100 层)"
+  },
+  "baro.metric.Tilt_CD": {
+   "ko": "경사 CD 성분 (Tilt CD) ±",
+   "en": "Tilt CD component (Tilt CD) ±",
+   "zh-CN": "倾斜 CD 成分(Tilt CD) ±"
+  },
+  "baro.metric.Tilt_MD": {
+   "ko": "경사 MD 성분 (Tilt MD) ±",
+   "en": "Tilt MD component (Tilt MD) ±",
+   "zh-CN": "倾斜 MD 成分(Tilt MD) ±"
+  },
+  "baro.metric.Twist": {
+   "ko": "Twist 크기",
+   "en": "Twist size",
+   "zh-CN": "Twist 大小"
+  },
+  "baro.metric.Zigzag": {
+   "ko": "Zigzag 드리프트",
+   "en": "Zigzag drift",
+   "zh-CN": "Zigzag 漂移"
+  },
+  "baro.metric.final_grade": {
+   "ko": "최종 등급",
+   "en": "Final grade",
+   "zh-CN": "最终等级"
+  },
+  "baro.metric.final_margin": {
+   "ko": "최종 MARGIN",
+   "en": "Final MARGIN",
+   "zh-CN": "最终 MARGIN"
+  },
+  "baro.metric.first_drop": {
+   "ko": "첫 등급 하락 층",
+   "en": "First grade-drop layer",
+   "zh-CN": "首次等级下降层"
+  },
+  "baro.metric.main_factor": {
+   "ko": "주 요인 (Main factor) — 갈래 범주색",
+   "en": "Main factor — category colour",
+   "zh-CN": "主要因子(Main factor) — 类别颜色"
+  },
+  "baro.metric.quality_score": {
+   "ko": "품질 점수",
+   "en": "Quality score",
+   "zh-CN": "质量分数"
+  },
+  "baro.metric.r_A": {
+   "ko": "A 층 비율",
+   "en": "Share of A layers",
+   "zh-CN": "A 层比例"
+  },
+  "baro.metric.r_D": {
+   "ko": "D 층 비율",
+   "en": "Share of D layers",
+   "zh-CN": "D 层比例"
+  },
+  "baro.metric.r_le_b": {
+   "ko": "B 이하 층 비율",
+   "en": "Share of layers B or lower",
+   "zh-CN": "B 及以下层比例"
+  },
+  "baro.metric.r_le_c": {
+   "ko": "C 이하 층 비율",
+   "en": "Share of layers C or lower",
+   "zh-CN": "C 及以下层比例"
+  },
+  "baro.mx.leftShort": {
+   "ko": "← bar 1",
+   "en": "← bar 1",
+   "zh-CN": "← bar 1"
+  },
+  "baro.off.docsRc8": {
+   "ko": "설명서는 다음 판(rc8)",
+   "en": "The manual comes in the next version (rc8)",
+   "zh-CN": "说明书在下一版本(rc8)"
+  },
+  "baro.opt.anim.turnGhost": {
+   "ko": "돌리기 전 자리 보임",
+   "en": "Show position before turning",
+   "zh-CN": "显示旋转前的位置"
+  },
+  "baro.opt.barlayer.offMode.zero": {
+   "ko": "0,0",
+   "en": "0,0",
+   "zh-CN": "0,0"
+  },
+  "baro.opt.causean.tab.sankey": {
+   "ko": "Sankey",
+   "en": "Sankey",
+   "zh-CN": "Sankey"
+  },
+  "baro.opt.chain.metric.BSI": {
+   "ko": "BSI",
+   "en": "BSI",
+   "zh-CN": "BSI"
+  },
+  "baro.opt.chain.metric.Bow": {
+   "ko": "Bow",
+   "en": "Bow",
+   "zh-CN": "Bow"
+  },
+  "baro.opt.chain.metric.Envelope": {
+   "ko": "Envelope",
+   "en": "Envelope",
+   "zh-CN": "Envelope"
+  },
+  "baro.opt.chain.metric.Overlap": {
+   "ko": "Overlap",
+   "en": "Overlap",
+   "zh-CN": "Overlap"
+  },
+  "baro.opt.chain.metric.Scale": {
+   "ko": "Scale-profile",
+   "en": "Scale-profile",
+   "zh-CN": "Scale-profile"
+  },
+  "baro.opt.chain.metric.Tilt": {
+   "ko": "Tilt",
+   "en": "Tilt",
+   "zh-CN": "Tilt"
+  },
+  "baro.opt.chain.metric.Twist": {
+   "ko": "Twist",
+   "en": "Twist",
+   "zh-CN": "Twist"
+  },
+  "baro.opt.chain.metric.Zigzag": {
+   "ko": "Zigzag",
+   "en": "Zigzag",
+   "zh-CN": "Zigzag"
+  },
+  "baro.opt.datum.sy.scale_profile_um": {
+   "ko": "Scale-profile",
+   "en": "Scale-profile",
+   "zh-CN": "Scale-profile"
+  },
+  "baro.opt.datum.sy.tilt_um_per_layer": {
+   "ko": "Tilt",
+   "en": "Tilt",
+   "zh-CN": "Tilt"
+  },
+  "baro.opt.eqcontrol.ewma": {
+   "ko": "EWMA",
+   "en": "EWMA",
+   "zh-CN": "EWMA"
+  },
+  "baro.opt.fpchart.cam.FP1": {
+   "ko": "FP1",
+   "en": "FP1",
+   "zh-CN": "FP1"
+  },
+  "baro.opt.fpchart.cam.FP2": {
+   "ko": "FP2",
+   "en": "FP2",
+   "zh-CN": "FP2"
+  },
+  "baro.opt.fpchart.cam.FP3": {
+   "ko": "FP3",
+   "en": "FP3",
+   "zh-CN": "FP3"
+  },
+  "baro.opt.fpchart.cam.FP4": {
+   "ko": "FP4",
+   "en": "FP4",
+   "zh-CN": "FP4"
+  },
+  "baro.opt.fpchart.cam.FP5": {
+   "ko": "FP5",
+   "en": "FP5",
+   "zh-CN": "FP5"
+  },
+  "baro.opt.fpchart.cam.FP6": {
+   "ko": "FP6",
+   "en": "FP6",
+   "zh-CN": "FP6"
+  },
+  "baro.opt.fprun.shown.FP1x": {
+   "ko": "FP1 X · MD",
+   "en": "FP1 X · MD",
+   "zh-CN": "FP1 X · MD"
+  },
+  "baro.opt.fprun.shown.FP1y": {
+   "ko": "FP1 Y · CD",
+   "en": "FP1 Y · CD",
+   "zh-CN": "FP1 Y · CD"
+  },
+  "baro.opt.fprun.shown.FP2x": {
+   "ko": "FP2 X · MD",
+   "en": "FP2 X · MD",
+   "zh-CN": "FP2 X · MD"
+  },
+  "baro.opt.fprun.shown.FP2y": {
+   "ko": "FP2 Y · CD",
+   "en": "FP2 Y · CD",
+   "zh-CN": "FP2 Y · CD"
+  },
+  "baro.opt.fprun.shown.FP3x": {
+   "ko": "FP3 X · MD",
+   "en": "FP3 X · MD",
+   "zh-CN": "FP3 X · MD"
+  },
+  "baro.opt.fprun.shown.FP3y": {
+   "ko": "FP3 Y · CD",
+   "en": "FP3 Y · CD",
+   "zh-CN": "FP3 Y · CD"
+  },
+  "baro.opt.fprun.shown.FP4x": {
+   "ko": "FP4 X · MD",
+   "en": "FP4 X · MD",
+   "zh-CN": "FP4 X · MD"
+  },
+  "baro.opt.fprun.shown.FP4y": {
+   "ko": "FP4 Y · CD",
+   "en": "FP4 Y · CD",
+   "zh-CN": "FP4 Y · CD"
+  },
+  "baro.opt.heat.param.tx": {
+   "ko": "t_x (MD)",
+   "en": "t_x (MD)",
+   "zh-CN": "t_x (MD)"
+  },
+  "baro.opt.heat.param.ty": {
+   "ko": "t_y (CD)",
+   "en": "t_y (CD)",
+   "zh-CN": "t_y (CD)"
+  },
+  "baro.opt.heat.speed.0.5": {
+   "ko": "0.5×",
+   "en": "0.5×",
+   "zh-CN": "0.5×"
+  },
+  "baro.opt.heat.speed.1": {
+   "ko": "1×",
+   "en": "1×",
+   "zh-CN": "1×"
+  },
+  "baro.opt.heat.speed.2": {
+   "ko": "2×",
+   "en": "2×",
+   "zh-CN": "2×"
+  },
+  "baro.opt.heat.speed.4": {
+   "ko": "4×",
+   "en": "4×",
+   "zh-CN": "4×"
+  },
+  "baro.opt.heat.sub.Kx": {
+   "ko": "Kx",
+   "en": "Kx",
+   "zh-CN": "Kx"
+  },
+  "baro.opt.heat.sub.Ky": {
+   "ko": "Ky",
+   "en": "Ky",
+   "zh-CN": "Ky"
+  },
+  "baro.opt.heat.sub.Sx": {
+   "ko": "Sx",
+   "en": "Sx",
+   "zh-CN": "Sx"
+  },
+  "baro.opt.heat.sub.Sy": {
+   "ko": "Sy",
+   "en": "Sy",
+   "zh-CN": "Sy"
+  },
+  "baro.opt.heat.sub.Tx": {
+   "ko": "Tx",
+   "en": "Tx",
+   "zh-CN": "Tx"
+  },
+  "baro.opt.heat.sub.Ty": {
+   "ko": "Ty",
+   "en": "Ty",
+   "zh-CN": "Ty"
+  },
+  "baro.opt.heat.sub.rot": {
+   "ko": "rot",
+   "en": "rot",
+   "zh-CN": "rot"
+  },
+  "baro.opt.heat.sub.shear": {
+   "ko": "shear",
+   "en": "shear",
+   "zh-CN": "shear"
+  },
+  "baro.opt.margin.metric.BSI": {
+   "ko": "BSI",
+   "en": "BSI",
+   "zh-CN": "BSI"
+  },
+  "baro.opt.margin.metric.Bow": {
+   "ko": "Bow",
+   "en": "Bow",
+   "zh-CN": "Bow"
+  },
+  "baro.opt.margin.metric.Envelope": {
+   "ko": "Envelope",
+   "en": "Envelope",
+   "zh-CN": "Envelope"
+  },
+  "baro.opt.margin.metric.Overlap": {
+   "ko": "Overlap",
+   "en": "Overlap",
+   "zh-CN": "Overlap"
+  },
+  "baro.opt.margin.metric.Scale": {
+   "ko": "Scale-profile",
+   "en": "Scale-profile",
+   "zh-CN": "Scale-profile"
+  },
+  "baro.opt.margin.metric.Tilt": {
+   "ko": "Tilt",
+   "en": "Tilt",
+   "zh-CN": "Tilt"
+  },
+  "baro.opt.margin.metric.Tilt_CD": {
+   "ko": "Tilt CD",
+   "en": "Tilt CD",
+   "zh-CN": "Tilt CD"
+  },
+  "baro.opt.margin.metric.Tilt_MD": {
+   "ko": "Tilt MD",
+   "en": "Tilt MD",
+   "zh-CN": "Tilt MD"
+  },
+  "baro.opt.margin.metric.Twist": {
+   "ko": "Twist",
+   "en": "Twist",
+   "zh-CN": "Twist"
+  },
+  "baro.opt.margin.metric.Zigzag": {
+   "ko": "Zigzag",
+   "en": "Zigzag",
+   "zh-CN": "Zigzag"
+  },
+  "baro.opt.partcmp.fline.5": {
+   "ko": "5",
+   "en": "5",
+   "zh-CN": "5"
+  },
+  "baro.opt.partcmp.fline.9": {
+   "ko": "9",
+   "en": "9",
+   "zh-CN": "9"
+  },
+  "baro.opt.partcmp.ma.11": {
+   "ko": "11",
+   "en": "11",
+   "zh-CN": "11"
+  },
+  "baro.opt.partcmp.ma.31": {
+   "ko": "31",
+   "en": "31",
+   "zh-CN": "31"
+  },
+  "baro.opt.partcmp.ma.61": {
+   "ko": "61",
+   "en": "61",
+   "zh-CN": "61"
+  },
+  "baro.opt.pooled.k": {
+   "ko": "k",
+   "en": "k",
+   "zh-CN": "k"
+  },
+  "baro.opt.pooled.k.10": {
+   "ko": "10",
+   "en": "10",
+   "zh-CN": "10"
+  },
+  "baro.opt.pooled.k.15": {
+   "ko": "15",
+   "en": "15",
+   "zh-CN": "15"
+  },
+  "baro.opt.pooled.k.20": {
+   "ko": "20",
+   "en": "20",
+   "zh-CN": "20"
+  },
+  "baro.opt.pooled.k.5": {
+   "ko": "5",
+   "en": "5",
+   "zh-CN": "5"
+  },
+  "baro.opt.pooled.metric.twist": {
+   "ko": "Twist",
+   "en": "Twist",
+   "zh-CN": "Twist"
+  },
+  "baro.optCarry.line": {
+   "ko": "넘어옴 — {from} · {what}",
+   "en": "Carried over — {from} · {what}",
+   "zh-CN": "已转入 — {from} · {what}"
+  },
+  "baro.partcmp.cellV": {
+   "ko": "{r} · {dd} · {e} │ {a}",
+   "en": "{r} · {dd} · {e} │ {a}",
+   "zh-CN": "{r} · {dd} · {e} │ {a}"
+  },
+  "baro.partcmp.col.bars": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.rolloverlay.bars": {
+   "ko": "bar {n}",
+   "en": "bar {n}",
+   "zh-CN": "bar {n}"
+  },
+  "baro.rolloverlay.p.bar": {
+   "ko": "bar",
+   "en": "bar",
+   "zh-CN": "bar"
+  },
+  "baro.rt.caseTip": {
+   "ko": "{name}{more}",
+   "en": "{name}{more}",
+   "zh-CN": "{name}{more}"
+  },
+  "baro.setp.critNote": {
+   "ko": "읽기만 — 판정에 닿는 값은 서버의 설정 파일에서 바꿉니다 · 바꾸면 다시 계산이 필요(조정 요약의 수를 보고 정함)",
+   "en": "Read only — values that affect the judgment are changed in the server settings file · changing them needs a recalculation (decide by the counts in the calibration summary)",
+   "zh-CN": "只读 — 影响判定的值在服务器设置文件中修改 · 修改后需要重新计算(参考校准摘要中的数量决定)"
+  },
+  "baro.setp.criteria": {
+   "ko": "분석 기준",
+   "en": "Analysis criteria",
+   "zh-CN": "分析标准"
+  },
+  "baro.setp.defaults": {
+   "ko": "처음 값으로(이 PC)",
+   "en": "Back to defaults (this PC)",
+   "zh-CN": "恢复默认值(本 PC)"
+  },
+  "baro.setp.gl": {
+   "ko": "3D 렌더러 {name}",
+   "en": "3D renderer {name}",
+   "zh-CN": "3D 渲染器 {name}"
+  },
+  "baro.setp.glSoft": {
+   "ko": " (그래픽 가속 꺼짐 — 3D 경량 모드)",
+   "en": " (graphics acceleration off — 3D light mode)",
+   "zh-CN": " (图形加速已关闭 — 3D 轻量模式)"
+  },
+  "baro.setp.lang": {
+   "ko": "언어",
+   "en": "Language",
+   "zh-CN": "语言"
+  },
+  "baro.setp.langWhere": {
+   "ko": "리본 도구 › 언어(한국어 · English · 中文)",
+   "en": "Ribbon Tools › Language (한국어 · English · 中文)",
+   "zh-CN": "功能区 工具 › 语言(한국어 · English · 中文)"
+  },
+  "baro.setp.pc": {
+   "ko": "이 PC",
+   "en": "This PC",
+   "zh-CN": "本 PC"
+  },
+  "baro.setp.region": {
+   "ko": "언어와 지역",
+   "en": "Language and region",
+   "zh-CN": "语言和地区"
+  },
+  "baro.setp.screen": {
+   "ko": "화면 {w} × {h} · 배율 {r}",
+   "en": "Screen {w} × {h} · scale {r}",
+   "zh-CN": "屏幕 {w} × {h} · 缩放 {r}"
+  },
+  "baro.setp.shared": {
+   "ko": "표시 · 설비 규격",
+   "en": "Display · equipment specs",
+   "zh-CN": "显示 · 设备规格"
+  },
+  "baro.setp.sharedNote": {
+   "ko": "이 서버를 쓰는 모두에게 걸림 — 저장 앞에 한 번 더 물음",
+   "en": "Applies to everyone using this server — asks once more before saving",
+   "zh-CN": "适用于使用此服务器的所有人 — 保存前会再确认一次"
+  },
+  "baro.setp.time": {
+   "ko": "시각",
+   "en": "Time",
+   "zh-CN": "时间"
+  },
+  "baro.setp.timeSite": {
+   "ko": "자료의 시각은 사이트 현지 — 제목 줄의 칩이 내 시각과의 차를 말함",
+   "en": "Data times are site local — the chip in the title bar shows the difference from my time",
+   "zh-CN": "数据时间为现场当地时间 — 标题栏的标签显示与我的时间之差"
+  },
+  "baro.setp.where": {
+   "ko": "내 위치",
+   "en": "My location",
+   "zh-CN": "我的位置"
+  },
+  "baro.setp.whereAuto": {
+   "ko": "자동 — {c}({tz})",
+   "en": "Auto — {c} ({tz})",
+   "zh-CN": "自动 — {c}({tz})"
+  },
+  "baro.shape.barrel": {
+   "ko": "배럴",
+   "en": "Barrel",
+   "zh-CN": "桶形"
+  },
+  "baro.shape.bow": {
+   "ko": "휨",
+   "en": "Bow",
+   "zh-CN": "弯曲"
+  },
+  "baro.shape.kink": {
+   "ko": "꺾임",
+   "en": "Kink",
+   "zh-CN": "折弯"
+  },
+  "baro.shape.mixed": {
+   "ko": "복합",
+   "en": "Mixed",
+   "zh-CN": "复合"
+  },
+  "baro.shape.normal": {
+   "ko": "정상",
+   "en": "Normal",
+   "zh-CN": "正常"
+  },
+  "baro.shape.periodic": {
+   "ko": "주기",
+   "en": "Periodic",
+   "zh-CN": "周期"
+  },
+  "baro.shape.s_shape": {
+   "ko": "S자",
+   "en": "S-shape",
+   "zh-CN": "S 形"
+  },
+  "baro.shape.step": {
+   "ko": "계단",
+   "en": "Step",
+   "zh-CN": "台阶"
+  },
+  "baro.shape.tilt": {
+   "ko": "경사",
+   "en": "Tilt",
+   "zh-CN": "倾斜"
+  },
+  "baro.shape.twist": {
+   "ko": "비틀림",
+   "en": "Twist",
+   "zh-CN": "扭转"
+  },
+  "baro.shape.waist": {
+   "ko": "호리병",
+   "en": "Waist",
+   "zh-CN": "腰形"
+  },
+  "baro.shape.zigzag": {
+   "ko": "엇갈림 드리프트",
+   "en": "Zigzag drift",
+   "zh-CN": "交错漂移"
+  },
+  "baro.slice.n": {
+   "ko": "{what} {n}",
+   "en": "{what} {n}",
+   "zh-CN": "{what} {n}"
+  },
+  "baro.split.col.any_eq.short": {
+   "ko": "●",
+   "en": "●",
+   "zh-CN": "●"
+  },
+  "baro.split.col.cannot.short": {
+   "ko": "",
+   "en": "",
+   "zh-CN": ""
+  },
+  "baro.split.col.unclear.short": {
+   "ko": "·",
+   "en": "·",
+   "zh-CN": "·"
+  },
+  "baro.split.row.cannot.short": {
+   "ko": "—",
+   "en": "—",
+   "zh-CN": "—"
+  },
+  "baro.tlmetric.BSI": {
+   "ko": "BSI",
+   "en": "BSI",
+   "zh-CN": "BSI"
+  },
+  "baro.tlmetric.Bow": {
+   "ko": "Bow",
+   "en": "Bow",
+   "zh-CN": "Bow"
+  },
+  "baro.tlmetric.Tilt": {
+   "ko": "Tilt 크기 |g| (µm/100층)",
+   "en": "Tilt size |g| (µm/100 layers)",
+   "zh-CN": "Tilt 大小 |g|(µm/100 层)"
+  },
+  "baro.tlmetric.Tilt_CD": {
+   "ko": "경사 CD 성분 (Tilt CD) ±",
+   "en": "Tilt CD component (Tilt CD) ±",
+   "zh-CN": "倾斜 CD 成分(Tilt CD) ±"
+  },
+  "baro.tlmetric.Tilt_MD": {
+   "ko": "경사 MD 성분 (Tilt MD) ±",
+   "en": "Tilt MD component (Tilt MD) ±",
+   "zh-CN": "倾斜 MD 成分(Tilt MD) ±"
+  },
+  "baro.tlmetric.Zigzag": {
+   "ko": "Zigzag 드리프트",
+   "en": "Zigzag drift",
+   "zh-CN": "Zigzag 漂移"
+  },
+  "baro.tlmetric.a_bars": {
+   "ko": "A bar 비율",
+   "en": "Share of A bars",
+   "zh-CN": "A bar 比例"
+  },
+  "baro.tlmetric.d_bars": {
+   "ko": "D bar 비율",
+   "en": "Share of D bars",
+   "zh-CN": "D bar 比例"
+  },
+  "baro.tlmetric.final_grade": {
+   "ko": "최종 등급",
+   "en": "Final grade",
+   "zh-CN": "最终等级"
+  },
+  "baro.tlmetric.final_margin": {
+   "ko": "최종 MARGIN",
+   "en": "Final MARGIN",
+   "zh-CN": "最终 MARGIN"
+  },
+  "baro.tlmetric.first_drop": {
+   "ko": "첫 등급 하락 층",
+   "en": "First grade-drop layer",
+   "zh-CN": "首次等级下降层"
+  },
+  "baro.tlmetric.le_c": {
+   "ko": "○ 이하 bar 비율 (B | C 선택)",
+   "en": "Share of bars ○ or lower (choose B | C)",
+   "zh-CN": "○ 及以下 bar 比例(选择 B | C)"
+  },
+  "baro.tlmetric.main_factor": {
+   "ko": "주 요인 (Main factor) — 롤의 B 이하 bar 에서 가장 많은 갈래",
+   "en": "Main factor — the most common branch among the roll's bars B or lower",
+   "zh-CN": "主要因子(Main factor) — 该卷 B 及以下 bar 中最多的分支"
+  },
+  "baro.tlmetric.score": {
+   "ko": "평균 품질 점수",
+   "en": "Mean quality score",
+   "zh-CN": "平均质量分数"
+  },
+  "baro.tune.already": {
+   "ko": "이미 받은 bar",
+   "en": "Bars already loaded",
+   "zh-CN": "已加载的 bar"
+  },
+  "baro.tune.bars": {
+   "ko": "쓴 bar",
+   "en": "Bars used",
+   "zh-CN": "使用的 bar"
+  },
+  "baro.tune.dup": {
+   "ko": "두 번 들어간 행",
+   "en": "Rows entered twice",
+   "zh-CN": "重复的行"
+  },
+  "baro.tune.layers": {
+   "ko": "층 수가 맞지 않은 bar",
+   "en": "Bars with mismatched layer count",
+   "zh-CN": "层数不一致的 bar"
+  },
+  "baro.tune.margin": {
+   "ko": "마진 대조",
+   "en": "Margin check",
+   "zh-CN": "裕量核对"
+  },
+  "baro.tune.marginLine": {
+   "ko": "오차 중앙값 {med} %p · p95 {p95} %p · GRADE 일치 {g} · 자동 판정 bar {auto}",
+   "en": "Median error {med} %p · p95 {p95} %p · GRADE match {g} · auto-judged bars {auto}",
+   "zh-CN": "误差中位数 {med} %p · p95 {p95} %p · GRADE 一致 {g} · 自动判定 bar {auto}"
+  },
+  "baro.tune.marginSeen": {
+   "ko": "있음(받기 기록)",
+   "en": "Present (load record)",
+   "zh-CN": "有(加载记录)"
+  },
+  "baro.tune.ng": {
+   "ko": "NG 로 나눈 구간",
+   "en": "Segments split by NG",
+   "zh-CN": "按 NG 划分的区间"
+  },
+  "baro.tune.none": {
+   "ko": "이 데이터 세트를 받은 기록이 없음(옛 판에서 받았거나 기록이 지워짐)",
+   "en": "No load record for this dataset (loaded in an old version or the record was cleared)",
+   "zh-CN": "此数据集没有加载记录(在旧版本中加载或记录已被清除)"
+  },
+  "baro.tune.tab.load": {
+   "ko": "받을 때 한 일",
+   "en": "What was done on load",
+   "zh-CN": "加载时所做的处理"
+  },
+  "baro.tune.tab.tune": {
+   "ko": "기준 조정용 수",
+   "en": "Counts for criteria tuning",
+   "zh-CN": "用于标准调整的数量"
+  },
+  "baro.tune.warn": {
+   "ko": "경고",
+   "en": "Warnings",
+   "zh-CN": "警告"
+  },
+  "baro.tune.when": {
+   "ko": "마지막 받기 {at} · {src}",
+   "en": "Last load {at} · {src}",
+   "zh-CN": "最近加载 {at} · {src}"
+  },
+  "baro.turn.cams": {
+   "ko": "돌릴 카메라",
+   "en": "Cameras to turn",
+   "zh-CN": "要旋转的相机"
+  },
+  "baro.turn.deg": {
+   "ko": "돌려 보기",
+   "en": "Turn view",
+   "zh-CN": "旋转查看"
+  },
+  "baro.turn.head": {
+   "ko": "돌려 보기 — {cams} {deg}° · 보이기만(판정 · 등급 그대로)",
+   "en": "Turn view — {cams} {deg}° · display only (judgment · grade unchanged)",
+   "zh-CN": "旋转查看 — {cams} {deg}° · 仅显示(判定 · 等级不变)"
+  },
+  "baro.turn.hidden": {
+   "ko": "돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정",
+   "en": "Hidden on that row while turning — trend band · analysis marks · limit judgment",
+   "zh-CN": "旋转查看期间该行隐藏 — 趋势带 · 分析标记 · 界限判定"
+  },
+  "baro.turn.mirrorOn": {
+   "ko": "뒤집어 보기가 켜져 있음 — 끄면 돌려 볼 수 있음",
+   "en": "Flip view is on — turn it off to use turn view",
+   "zh-CN": "翻转查看已开启 — 关闭后才能旋转查看"
+  },
+  "baro.turn.noCam": {
+   "ko": "돌릴 카메라를 먼저 고르세요",
+   "en": "Choose the cameras to turn first",
+   "zh-CN": "请先选择要旋转的相机"
+  },
+  "baro.turn.off": {
+   "ko": "끔",
+   "en": "Off",
+   "zh-CN": "关"
+  },
+  "baro.turn.stop": {
+   "ko": "끄기",
+   "en": "Turn off",
+   "zh-CN": "关闭"
+  },
+  "baro.turn.whatifOne": {
+   "ko": "만약 보기는 카메라 하나씩 — 카메라 하나만 고르세요",
+   "en": "What-if works one camera at a time — choose only one camera",
+   "zh-CN": "假设分析每次一个相机 — 请只选择一个相机"
+  },
+  "baro.unit.bar": {
+   "ko": "bar {n}",
+   "en": "bar {n}",
+   "zh-CN": "bar {n}"
+  },
+  "baro.where.c.CN": {
+   "ko": "중국",
+   "en": "China",
+   "zh-CN": "中国"
+  },
+  "baro.where.c.KR": {
+   "ko": "한국",
+   "en": "Korea",
+   "zh-CN": "韩国"
+  },
+  "baro.where.c.PH": {
+   "ko": "필리핀",
+   "en": "Philippines",
+   "zh-CN": "菲律宾"
+  },
+  "baro.where.goDb": {
+   "ko": "다른 사이트에 연결",
+   "en": "Connect to another site",
+   "zh-CN": "连接其他现场"
+  },
+  "baro.where.local": {
+   "ko": "현지",
+   "en": "Local",
+   "zh-CN": "当地"
+  },
+  "baro.where.me": {
+   "ko": "내 위치",
+   "en": "My location",
+   "zh-CN": "我的位置"
+  },
+  "baro.where.meTip": {
+   "ko": "이 브라우저의 시각대 {tz} 로 정함 — 설정에서 고침",
+   "en": "Set from this browser's time zone {tz} — change it in Settings",
+   "zh-CN": "按本浏览器的时区 {tz} 设定 — 在设置中修改"
+  },
+  "baro.where.none": {
+   "ko": "파일 · 옛 데이터 세트 — 나라를 모름",
+   "en": "File · old dataset — country unknown",
+   "zh-CN": "文件 · 旧数据集 — 国家未知"
+  },
+  "baro.where.noticeText": {
+   "ko": "이 자료는 {c} · {site} 의 것입니다. 시각은 현지 기준(내 시각과 {h} 시간)으로 보입니다.",
+   "en": "This data is from {c} · {site}. Times are shown in local time ({h} h from my time).",
+   "zh-CN": "此数据来自 {c} · {site}。时间按当地时间显示(与我的时间相差 {h} 小时)。"
+  },
+  "baro.where.ok": {
+   "ko": "알겠음",
+   "en": "OK",
+   "zh-CN": "知道了"
+  },
+  "baro.where.row.me": {
+   "ko": "내 위치",
+   "en": "My location",
+   "zh-CN": "我的位置"
+  },
+  "baro.where.row.there": {
+   "ko": "지금 연 자료",
+   "en": "Data now open",
+   "zh-CN": "当前打开的数据"
+  },
+  "baro.where.there": {
+   "ko": "자료",
+   "en": "Data",
+   "zh-CN": "数据"
+  },
+  "baro.where.thereTip": {
+   "ko": "이 데이터 세트의 사이트 시각대 {tz} — 자료의 시각은 이 시각",
+   "en": "Site time zone of this dataset {tz} — data times are in this zone",
+   "zh-CN": "此数据集的现场时区 {tz} — 数据时间以此为准"
+  },
+  "baro.wi.linkHigh": {
+   "ko": "이음률 {c} — bar 안에서도 이어짐(bar 안의 몫은 다음 판에서 등급에 입힘)",
+   "en": "Link rate {c} — carries on inside the bar too (the in-bar share is applied to grades in the next version)",
+   "zh-CN": "连接率 {c} — 在 bar 内也延续(bar 内部分将在下一版本作用于等级)"
+  },
+  "baro.wi.linkLow": {
+   "ko": "이음률 {c} — 이 흐름은 주로 bar 사이에서 일어남: 등급은 거의 그대로 · 달라지는 것은 bar 사이의 차이",
+   "en": "Link rate {c} — this flow happens mainly between bars: grades stay almost the same · what changes is the difference between bars",
+   "zh-CN": "连接率 {c} — 此流动主要发生在 bar 之间:等级几乎不变 · 变化的是 bar 之间的差异"
+  },
+  "baro.wi.linkNone": {
+   "ko": "이음률을 잴 수 없음 — 롤 · bar 가 모자람(등급은 그대로 둠)",
+   "en": "Link rate cannot be measured — not enough rolls · bars (grades left as is)",
+   "zh-CN": "无法测量连接率 — 卷 · bar 不足(等级保持不变)"
+  },
+  "baro.wi.linkTip": {
+   "ko": "이음률 = bar 안의 자람이 흐름의 bar 사이 걸음을 얼마나 잇는가(0 = bar 사이에서만 · 1 = bar 안에서 그대로)",
+   "en": "Link rate = how much growth inside a bar carries the flow's step between bars (0 = only between bars · 1 = carried as is inside the bar)",
+   "zh-CN": "连接率 = bar 内的增长在多大程度上延续流动在 bar 之间的步长(0 = 仅在 bar 之间 · 1 = 在 bar 内完全延续)"
+  },
+  "baro.wi.m1": {
+   "ko": "{cam} {deg}° 돌아감 → 바로잡음",
+   "en": "{cam} turned {deg}° → corrected",
+   "zh-CN": "{cam} 旋转 {deg}° → 校正"
+  },
+  "baro.wi.m1.180": {
+   "ko": "등급이 바뀐 bar 0 — 마진율은 이동의 크기만 봄 · 달라지는 것은 형상 · 요인(bar {n} 개)",
+   "en": "Bars with changed grade 0 — margin rate looks only at the size of the shift · what changes is shape · factors ({n} bars)",
+   "zh-CN": "等级变化的 bar 0 — 裕量率只看偏移大小 · 变化的是形状 · 因子({n} 个 bar)"
+  },
+  "baro.wi.m1.span": {
+   "ko": "회전 카드의 구간 · 롤 {n} 개",
+   "en": "Range of the rotation card · {n} rolls",
+   "zh-CN": "旋转卡片的区间 · {n} 个卷"
+  },
+  "baro.wi.m1.what": {
+   "ko": "{cam} {deg}° 바로잡음",
+   "en": "{cam} {deg}° corrected",
+   "zh-CN": "{cam} {deg}° 校正"
+  },
+  "baro.wi.m1bar.after": {
+   "ko": "{cam} {deg}° 바로잡은 뒤(가정)",
+   "en": "After correcting {cam} {deg}° (assumed)",
+   "zh-CN": "{cam} {deg}° 校正后(假设)"
+  },
+  "baro.wi.m1bar.cause": {
+   "ko": "결정 {layer} 층 · {cam} {ax} · 주 요인 {main} — 요인(금 쪽 µm)",
+   "en": "Decided at layer {layer} · {cam} {ax} · main factor {main} — factors (µm toward the line)",
+   "zh-CN": "决定于第 {layer} 层 · {cam} {ax} · 主要因子 {main} — 因子(朝界线方向 µm)"
+  },
+  "baro.wi.m1bar.grade": {
+   "ko": "등급 {g} · 마진 {m} % · 첫 떨어짐 {drop} 층 · 결정 카메라 {cam}",
+   "en": "Grade {g} · margin {m} % · first drop layer {drop} · deciding camera {cam}",
+   "zh-CN": "等级 {g} · 裕量 {m} % · 首次下降层 {drop} · 决定相机 {cam}"
+  },
+  "baro.wi.m1bar.gradeMoved": {
+   "ko": "이 bar 의 등급 · 마진이 바뀜",
+   "en": "This bar's grade · margin changed",
+   "zh-CN": "此 bar 的等级 · 裕量已变化"
+  },
+  "baro.wi.m1bar.gradeSame": {
+   "ko": "등급 · 마진 그대로 — 형상 지수 {n} 개가 바뀜(굵게)",
+   "en": "Grade · margin unchanged — {n} shape indices changed (bold)",
+   "zh-CN": "等级 · 裕量不变 — {n} 个形状指标变化(粗体)"
+  },
+  "baro.wi.m1bar.head": {
+   "ko": "⑦ 형상 앞 / 뒤 — bar",
+   "en": "⑦ Shape before / after — bar",
+   "zh-CN": "⑦ 形状 前 / 后 — bar"
+  },
+  "baro.wi.m1bar.left": {
+   "ko": "이 bar 는 셈하지 않음 — {why}",
+   "en": "This bar is not computed — {why}",
+   "zh-CN": "此 bar 未计算 — {why}"
+  },
+  "baro.wi.m1bar.modes": {
+   "ko": "자람 모드(g · µm/100층)",
+   "en": "Growth modes (g · µm/100 layers)",
+   "zh-CN": "增长模式(g · µm/100 层)"
+  },
+  "baro.wi.m1bar.now": {
+   "ko": "지금",
+   "en": "Now",
+   "zh-CN": "当前"
+  },
+  "baro.wi.m1h": {
+   "ko": "M1 카메라 돌아감 →",
+   "en": "M1 camera turned →",
+   "zh-CN": "M1 相机旋转 →"
+  },
+  "baro.wi.outside": {
+   "ko": "구간 밖 {n}",
+   "en": "Outside range {n}",
+   "zh-CN": "区间外 {n}"
+  },
+  "baro.wi.p4": {
+   "ko": "롤 위치의 흐름 {k} % 남김",
+   "en": "Keep {k} % of the roll-position flow",
+   "zh-CN": "保留卷位置流的 {k} %"
+  },
+  "baro.wi.p4h": {
+   "ko": "P4 롤 위치(bar 사이) →",
+   "en": "P4 roll position (between bars) →",
+   "zh-CN": "P4 卷位置(bar 之间) →"
+  },
+  "baro.wi.p4line": {
+   "ko": "bar 크기 산포 X {x0} → {x1} · Y {y0} → {y1} µm(절단 편차의 후보)",
+   "en": "Bar size spread X {x0} → {x1} · Y {y0} → {y1} µm (candidate for cutting deviation)",
+   "zh-CN": "bar 尺寸离散 X {x0} → {x1} · Y {y0} → {y1} µm(切割偏差的候选)"
+  },
+  "baro.wi.p4none": {
+   "ko": "롤 위치의 bar 사이 몫을 셀 수 없음 — {why}",
+   "en": "Cannot compute the between-bar share of roll position — {why}",
+   "zh-CN": "无法计算卷位置在 bar 之间的部分 — {why}"
+  },
+  "core.key.enter": {
+   "ko": "Enter",
+   "en": "Enter",
+   "zh-CN": "Enter"
+  },
+  "core.layout.four": {
+   "ko": "2 × 2",
+   "en": "2 × 2",
+   "zh-CN": "2 × 2"
+  },
+  "core.map.k.arrows": {
+   "ko": "← →",
+   "en": "← →",
+   "zh-CN": "← →"
+  },
+  "core.map.k.ctrlArrows": {
+   "ko": "Ctrl + ← →",
+   "en": "Ctrl + ← →",
+   "zh-CN": "Ctrl + ← →"
+  },
+  "core.map.k.grid.updown": {
+   "ko": "↑ ↓",
+   "en": "↑ ↓",
+   "zh-CN": "↑ ↓"
+  },
+  "core.map.k.grid.zoom": {
+   "ko": "+ · −",
+   "en": "+ · −",
+   "zh-CN": "+ · −"
+  },
+  "core.map.k.pages": {
+   "ko": "PageUp · PageDown",
+   "en": "PageUp · PageDown",
+   "zh-CN": "PageUp · PageDown"
+  },
+  "core.map.k.shiftArrows": {
+   "ko": "Shift + ← →",
+   "en": "Shift + ← →",
+   "zh-CN": "Shift + ← →"
+  },
+  "core.say.toTile": {
+   "ko": "바둑판으로",
+   "en": "To tiles",
+   "zh-CN": "平铺"
+  },
+  "core.say.toTileTip": {
+   "ko": "탐색기 · 상세 창을 접으면 더 들어갑니다",
+   "en": "Collapse the explorer · detail windows to fit more",
+   "zh-CN": "折叠资源管理器 · 详情窗口可容纳更多"
+  },
+  "core.win.page": {
+   "ko": "{i} / {n}",
+   "en": "{i} / {n}",
+   "zh-CN": "{i} / {n}"
+  }
+ }
+}
