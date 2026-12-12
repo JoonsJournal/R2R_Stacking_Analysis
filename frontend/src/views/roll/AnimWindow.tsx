@@ -12,7 +12,7 @@ import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
 import { canvasScale } from '../../lib/canvasSize';
-import { turnFrameMany, type Turn } from '../../lib/turnView';
+import { turnDeg, turnFrameMany, type Turn } from '../../lib/turnView';
 import { turnOfDeg } from '../../lib/turnRun';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
 import { downloadUrl } from '../../lib/download';
@@ -98,6 +98,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const turnG = H?.turn && H.turn.deg && H.turn.cams.length ? H.turn : null;
   const turn: Turn = turnG ? turnOfDeg(turnG.deg) : 'off', turnCams = turnG ? turnG.cams.join(',') : '';
   const [turnGhost] = useWinOpt<boolean>('roll', 'anim.turnGhost', false);
+  const [turnSide] = useWinOpt<boolean>('roll', 'anim.turnSide', false); // (S7-190b ④: before · after side by side)
   const [smooth, setSmooth] = useWinOpt('roll', 'anim.smooth', true);
   const [square, setSquare] = useWinOpt('roll', 'anim.square', false);
   const [autoF, setAutoF] = useWinOpt('roll', 'anim.autoF', true);
@@ -117,7 +118,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const maxUm = useMemo(() => (d && ref && seq ? maxMove(d, kind, ref, seq) : 0), [d, kind, ref, seq]);
   const speed = unit === 'bar' ? Math.min(30, Math.max(1, speedB)) : Math.min(smax, Math.max(1, speedL || ((seq?.n ?? 0) <= 2000 ? 60 : 240)));
   const factor = autoF && maxUm > 0 ? Math.max(1, Math.round((0.25 * Math.max(1, ...(d?.cams ?? []).map((c) => Math.abs(c.xy[0])))) / maxUm)) : factorM;
-  const cv = useRef<HTMLCanvasElement | null>(null), handle = useRef<HTMLDivElement | null>(null), info = useRef<HTMLSpanElement | null>(null), timeEl = useRef<HTMLSpanElement | null>(null);
+  const cv2 = useRef<HTMLCanvasElement | null>(null), cv = useRef<HTMLCanvasElement | null>(null), handle = useRef<HTMLDivElement | null>(null), info = useRef<HTMLSpanElement | null>(null), timeEl = useRef<HTMLSpanElement | null>(null);
   // the clock (7.1 rule 1 · 6): pos = pos0 + the integral of the speed since t0; a new speed is reached over 0.2 s
   const mineN = useRef(0); // (RC7 2-1: this window's own last choice)
   const clk = useRef({ pos: 0, pos0: 0, t0: 0, v0: 0, v1: 0, playing: false, lastBar: -1, barT: 0, flashT: 0, sentKey: '', sentAt: 0, selKey: '', view: { factor: 200, zoom: 1, tx: 0, ty: 0 } as View, prevState: 'stopped' as State });
@@ -172,6 +173,14 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     const drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: T(barStart(d, kind, ref, bi, odd)), now: T(now0), ghost,
       startsAgo: startsAgo.map(T), sameAgo: sameAgo.map(T), trail: trail.map(T), trailLine: line.map(T), join, arrows, maxUm, agePhase, ...(paintOn ? { ink: paintC, small: 12 } : {}), flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
     ctx.restore();
+    // (S7-190b ④: the same frame unturned on the left — one play position, one view; the turned one is the main canvas)
+    const c2 = cv2.current, ctx2 = c2 && tcs.length && turnSide ? c2.getContext('2d') : null;
+    if (c2 && ctx2) { const W2 = c2.clientWidth, H2 = c2.clientHeight, r2 = canvasScale(W2, H2);
+      if (c2.width !== Math.round(W2 * r2) || c2.height !== Math.round(H2 * r2)) { c2.width = Math.round(W2 * r2); c2.height = Math.round(H2 * r2); }
+      ctx2.save(); ctx2.scale(r2, r2);
+      draw(ctx2, W2, H2, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: now0, startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, ...(paintOn ? { ink: paintC, small: 12 } : {}), flash: null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
+      ctx2.restore(); if (!c.playing) c2.dataset.pos = String(Math.round(p * 1000) / 1000); }
+    if (!c.playing) canvas.dataset.pos = String(Math.round(p * 1000) / 1000);
     if (!LS.announce && !c.playing) { canvas.dataset.pts = JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])])); canvas.dataset.ghost = JSON.stringify(drawn.ghost.map((q) => [Math.round(q[0]), Math.round(q[1])])); canvas.dataset.turn = tcs.length ? `${turnCams}:${turn}` : ''; } // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none)
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
@@ -201,7 +210,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         if (same) LS.keep();
         LS.choose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = LS.get().n;
       } }
-  }, [cvEpoch, d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, paintOn, paintC, turn, turnCams, turnGhost]);  
+  }, [cvEpoch, d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, paintOn, paintC, turn, turnCams, turnGhost, turnSide]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
@@ -489,6 +498,9 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
       <div className="row small" style={{ gap: 8, minHeight: 24 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
         <span ref={diagEl} className="chip" data-testid="anim-diag" />
         <span className="muted">{wd('baro.an.infoLine', { f: factor, m: fmt(maxUm, 1) }, `· 편차 ×${factor} · 화살표 최대 = ${fmt(maxUm, 1)} µm`)}{kind === 'rel' ? wd('baro.an.relNote', {}, " · Datum 상대값: bar 의 시작 = 기준(겹침)") : ''}</span></div>
+      {turn !== 'off' && turnSide && <div className="row small" style={{ gap: 8 }} data-testid="anim-side-head"><b style={{ flex: 1 }}>{wd('baro.an.sideBefore', {}, '돌리기 전 — 있는 그대로')}</b><b style={{ flex: 1 }}>{wd('baro.an.sideAfter', { c: turnCams, d: turnDeg(turn) }, `돌린 뒤 — ${turnCams} ${turnDeg(turn)}°`)}</b></div>}
+      <div style={{ display: turn !== 'off' && turnSide ? 'grid' : 'block', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      {turn !== 'off' && turnSide && <canvas ref={cv2} data-testid="anim-canvas-before" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)' }} />}
       <div style={{ position: 'relative' }}>
         <canvas ref={cv} data-testid="anim-canvas" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
           onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => (HL ? HL.tip(null, 0, 0) : setTip(null))} />
@@ -498,6 +510,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
           <div><span style={{ borderTop: `3px solid ${LAYER.now}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> {wd('baro.an.lgNow', {}, "지금 층")}</div>
         </div>
         {tip && <div className="chip" style={{ position: 'fixed', left: tip.x + 12, top: tip.y + 12, pointerEvents: 'none', zIndex: 40 }} data-testid="anim-tip">{tip.text}</div>}
+      </div>
       </div>
       {!V.hosted && <>{/* (G5 조건 ①: a 2판 window — how it draws (편차 배율 · 잔상 · 자취 · 잇는 선) is the window's options (⋯ · 상세); the body keeps the playback) */}
       <div className="row small" style={{ gap: 10, flexWrap: 'wrap', marginTop: 6 }}>

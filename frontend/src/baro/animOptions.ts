@@ -34,6 +34,8 @@ export const ANIM_OPTIONS: OptionDef[] = [
   // U-202 (검토 S7-163f §1-3): '돌려 보기' is the group's value (roll.turn — the FP chart's too · its buttons in the body); the
   // place before the turn (the shadow) is this window's option — off at first (seen by going off ↔ an angle)
   { key: 'turnGhost', term: T('turnGhost'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  // (S7-190b ④ · U-200 '되면': before and after the turn side by side — one play position · off at first)
+  { key: 'turnSide', term: T('turnSide'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   num('factor', 1, 5000, 1, 200),
   // the group's — the FP run chart's very one
   ...FPRUN_OPTIONS.filter((o) => o.key === 'parity'),
@@ -43,4 +45,4 @@ export const ANIM_OPTIONS: OptionDef[] = [
 export const ANIM_KEYS: Record<string, string> = { 'anim.kind': 'value', 'anim.unit': 'unit', 'anim.ng': 'ng', 'anim.speed': 'speedLayer',
   'anim.speedBar': 'speedBar', 'anim.loop': 'loop', 'anim.nStart': 'nStart', 'anim.nSame': 'nSame', 'anim.trailSec': 'trailSec',
   'anim.join': 'join', 'anim.arrows': 'arrows', 'anim.smooth': 'smooth', 'anim.square': 'square', 'anim.modes': 'modes',
-  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turnGhost': 'turnGhost' };
+  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turnGhost': 'turnGhost', 'anim.turnSide': 'turnSide' };

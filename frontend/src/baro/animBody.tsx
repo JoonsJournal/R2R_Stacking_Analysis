@@ -81,7 +81,8 @@ export function AnimBody({ resolved, opt, setOpt, win, view, fence, pick, menu, 
       data-parity={parity} data-turn={turnOn ? `${turnHere!.cams.join(',')}:r${turnHere!.deg}` : ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       <OptCarryLine oc={carriedStill ? oc : null} testid="anim-carried" />
       <TurnBar turn={turnHere ?? { cams: [], deg: 0 }} set={setTurn} w={(k, sl) => t(k, sl)}
-        more={<label className="row" style={{ gap: 4, marginLeft: 8 }}><input type="checkbox" data-testid="anim-turn-ghost" checked={!!opt.turnGhost} onChange={(e) => setOpt('turnGhost', e.target.checked)} />{t('baro.opt.anim.turnGhost')}</label>} />
+        more={<><label className="row" style={{ gap: 4, marginLeft: 8 }}><input type="checkbox" data-testid="anim-turn-ghost" checked={!!opt.turnGhost} onChange={(e) => setOpt('turnGhost', e.target.checked)} />{t('baro.opt.anim.turnGhost')}</label>
+          <label className="row" style={{ gap: 4, marginLeft: 8 }}><input type="checkbox" data-testid="anim-turn-side" checked={!!opt.turnSide} onChange={(e) => setOpt('turnSide', e.target.checked)} />{t('baro.opt.anim.turnSide')}</label></>} />
       {turnOn && <div data-testid="anim-turn-head"><TurnHead turn={turnHere!} off={() => setTurn(turnHere!.cams, 0)} w={(k, sl) => t(k, sl)}
         whatif={open ? (cam, deg) => { m1Carry(cam, deg, rolls, t('baro.kind.rollanim')); open('whatif'); } : null} /></div>}
       {at && (
