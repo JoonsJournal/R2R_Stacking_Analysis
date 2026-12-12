@@ -5,7 +5,7 @@
 // against the core (µm · one axis) over the stacked layers · ③ the shape's path (Sx · Sy, square) from the outside (○) to the core (▶) ·
 // the value bars (outside · middle · core third NG). Vertical 0 = the core (검토 S7-108 · D's 0 is the cameras' centres). Numbers =
 // the answer's (sx · sy · dxy · k · way · cum · ng_third). Old-frame file: words by useWinWords.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWinWords } from '../../lib/winStore';
 import { useChartNav } from '../../lib/useChartNav';
 import type { Tool } from '../../lib/interaction';
@@ -15,6 +15,9 @@ import { saveCardPdf } from '../../lib/cardPdf';
 import { TracePlate } from '../../lib/trace';
 import type { CauseFamily, CauseRoll } from '../../api';
 import { BAND_HATCH, RollBand } from './rollBand';
+import { plateOn, PLATE_BL, PLATE_OR } from '../../lib/cardPlate';
+import { useTheme } from '../../lib/theme';
+import { PlatePanel } from './platePanel';
 
 export const RADIUS_CARD = { on: true };
 
@@ -80,8 +83,39 @@ function Scissors({ found, rolls, onRoll, aria, axis }: { found: NonNullable<Ret
   );
 }
 
+/** 판 3 '움직임 보기': the representative roll's plate as it unwinds (0 → 100 %) — the shape now filled as the film's · the two before
+ *  faint · the ring = how much is unwound · the bars = X and Y now (a light part — no new numbers). */
+function RadiusMotion({ at, k, fills, words }: { at: (p: number) => { x: number; y: number }; k: number; fills?: { out: string; left: string };
+  words: { x: (v: string) => string; y: (v: string) => string; un: (p: number) => string; play: string; stop: string } }) {
+  const [p, setP] = useState(40), [run, setRun] = useState(false);
+  useEffect(() => { if (!run) return; const h = window.setInterval(() => setP((x) => (x >= 100 ? 0 : x + 5)), 260); return () => window.clearInterval(h); }, [run]);
+  const v = (q: number) => { const r = at(Math.max(0, Math.min(100, q))); return { x: Number.isFinite(r.x) ? r.x : 0, y: Number.isFinite(r.y) ? r.y : 0 }; };
+  const now = v(p), B = 110, x0 = 120, y0 = 40, sg = (u: number) => `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.abs(u).toFixed(1)}`;
+  const ghost = (q: number, a: number) => { const g = v(q); return <rect x={x0 - (g.x * k) / 2} y={y0 - (g.y * k) / 2} width={B + g.x * k} height={B + g.y * k} fill="none" stroke="currentColor" strokeOpacity={a} strokeDasharray="4 3" />; };
+  const R = 30, cx = 50, cy = y0 + B / 2, ang = (p / 100) * 2 * Math.PI;
+  return (
+    <div data-testid="radius-plate-motion">
+      <svg viewBox="0 0 360 220" width="100%" height={220} role="img" aria-label={words.un(p)}>
+        <circle cx={cx} cy={cy} r={R} fill="none" stroke="currentColor" strokeOpacity={0.25} strokeWidth={6} />
+        <path d={`M${cx},${cy - R} A${R},${R} 0 ${ang > Math.PI ? 1 : 0} 1 ${cx + R * Math.sin(ang)},${cy - R * Math.cos(ang)}`} fill="none" stroke={PLATE_OR} strokeWidth={6} />
+        <text x={cx} y={cy + R + 18} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.8}>{words.un(p)}</text>
+        {p >= 10 && ghost(p - 10, 0.25)}{p >= 5 && ghost(p - 5, 0.35)}
+        <TracePlate x0={x0} y0={y0} B={B} gw={now.x * k} gh={now.y * k} arrow={false} fills={fills} testid="radius-plate-motion-now" />
+        <line x1={x0} x2={x0 + Math.max(2, Math.abs(now.x) * k * 3)} y1={y0 + B + 22} y2={y0 + B + 22} stroke={PLATE_OR} strokeWidth={5} data-testid="radius-plate-motion-x" />
+        <text x={x0 + Math.max(2, Math.abs(now.x) * k * 3) + 6} y={y0 + B + 26} fontSize={11} fill={PLATE_OR}>{words.x(sg(now.x))}</text>
+        <line x1={x0 + B + 34} x2={x0 + B + 34} y1={cy} y2={cy - Math.max(2, Math.abs(now.y) * k * 3)} stroke={PLATE_BL} strokeWidth={5} data-testid="radius-plate-motion-y" />
+        <text x={x0 + B + 42} y={cy - Math.max(2, Math.abs(now.y) * k * 3) + 4} fontSize={11} fill={PLATE_BL}>{words.y(sg(now.y))}</text>
+      </svg>
+      <div className="row" style={{ gap: 8, alignItems: 'center' }} data-png-skip>
+        <button type="button" className="btn sm" data-testid="radius-plate-play" onClick={() => setRun((r) => !r)}>{run ? words.stop : words.play}</button>
+        <input type="range" min={0} max={100} step={5} value={p} onChange={(e) => { setRun(false); setP(Number(e.target.value)); }} style={{ flex: 1 }} aria-label={words.un(p)} />
+      </div>
+    </div>);
+}
+
 export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily; rolls: CauseRoll[]; onRoll?: (roll: string) => void }) {
   const w = useWinWords();
+  const dark = useTheme() === 'dark';
   const g = f as Radius;
   const s = RADIUS_CARD.on && g.sx ? radiusRolls(g) : null;
   if (!s) return null;
@@ -133,8 +167,7 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   const S3 = H2, M3 = 16, lim3 = Math.max(1e-9, quant(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), 0.95));
   const P3 = (x: number, y: number) => [M3 + ((Math.max(-lim3, Math.min(lim3, x)) + lim3) / (2 * lim3)) * (S3 - 2 * M3), M3 + (1 - (Math.max(-lim3, Math.min(lim3, y)) + lim3) / (2 * lim3)) * (S3 - 2 * M3)];
   const down = (v: number[]) => Array.from({ length: Math.ceil(v.length / 5) }, (_, b) => median(v.slice(b * 5, b * 5 + 5)));
-  const pathway = (
-    <div data-testid="radius-path"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.radius.path', {}, '③ 모양의 길 — 가로 X · 세로 Y(심에 대한 µm) · ○ 바깥 → ▶ 심')}</div>
+  const pathSvg = (
       <svg width={S3} height={S3} role="img" aria-label={w('baro.card.radius.pathAria', {}, '롤마다 모양이 심으로 가는 길')}>
         <line x1={M3} x2={S3 - M3} y1={P3(0, 0)[1]} y2={P3(0, 0)[1]} stroke="currentColor" strokeOpacity={0.3} /><line x1={P3(0, 0)[0]} x2={P3(0, 0)[0]} y1={M3} y2={S3 - M3} stroke="currentColor" strokeOpacity={0.3} />
         {s.found.map((r) => { const xs = down(r.x), ys = down(r.y), pts = xs.map((x, j) => P3(x, ys[j])), bad = g.way?.[r.i] === 'reverse'; // (검토 S7-116 §2-1: reverse = bold orange · usual grey — whatever the most)
@@ -142,7 +175,9 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
           return <g key={r.i} data-testid="radius-path-roll"><path d={d} fill="none" stroke={bad ? OR(0.95) : 'rgba(154,160,166,0.7)'} strokeWidth={bad ? 2 : 1.2} /><circle cx={a0} cy={b0} r={3} fill="none" stroke="currentColor" /><path d={`M${a1 - 4},${b1 - 4} L${a1 + 4},${b1} L${a1 - 4},${b1 + 4} Z`} fill="currentColor" /></g>; })}
         {ticksOf(-lim3, lim3).filter((v) => v !== 0).map((v) => <g key={`t${v}`}><text x={P3(v, 0)[0]} y={S3 - 6} fontSize={9} textAnchor="middle" fill="currentColor">{v}</text><text x={M3 - 4} y={P3(0, v)[1] + 3} fontSize={9} textAnchor="end" fill="currentColor">{v}</text></g>)}
         <text x={S3 - M3} y={P3(0, 0)[1] - 4} fontSize={9} textAnchor="end" fill="currentColor">X µm</text><text x={P3(0, 0)[0] + 4} y={M3 - 6} fontSize={9} fill="currentColor">Y µm</text>
-      </svg></div>
+      </svg>);
+  const pathway = (
+    <div data-testid="radius-path"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.radius.path', {}, '③ 모양의 길 — 가로 X · 세로 Y(심에 대한 µm) · ○ 바깥 → ▶ 심')}</div>{pathSvg}</div>
   );
   const nt = g.ng_third, bar = (label: string, x: Third) => (
     <div className="row" style={{ gap: 8, alignItems: 'center' }}><span className="small" style={{ width: 90 }}>{label}</span>
@@ -155,6 +190,46 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
       <div className="small muted">{w('baro.card.radius.note', { x: Math.abs(s.dx).toFixed(1), y: Math.abs(s.dy).toFixed(1) }, `bar 크기 차이 X ${Math.abs(s.dx).toFixed(1)} · Y ${Math.abs(s.dy).toFixed(1)} µm — 절단 공정의 편차가 될 수 있음 · 같은 롤 안 견줌 · 크기 산포는 영향 보기(rc6)`)}</div>
     </div>
   ) : <div data-testid="radius-value" className="small muted" style={{ marginTop: 6 }}>{w('baro.card.radius.noGrade', {}, '⅓ 셋의 NG — 등급 자료 없음')}</div>; // (검토 S7-116 §2-4: its place kept)
+  if (plateOn('radius')) { // (S7-191a ③ · 판 3: the same numbers laid out as the plate)
+    const fills = dark ? { out: 'rgba(251,146,60,0.85)', left: 'rgba(96,165,250,0.75)' } : undefined, BP = 110, kP = (BP / 4) / big;
+    const layerOf = (p: number) => Math.round((p / 100) * tot);
+    const sceneWord = (p: number) => (p === 0 ? w('baro.card.radius.p.out', { n: layerOf(p) }, `바깥 · ${layerOf(p)} 층`) : p === 100 ? w('baro.card.radius.p.core', { n: layerOf(p) }, `심 · ${layerOf(p)} 층`) : w('baro.card.radius.p.at', { n: layerOf(p) }, `${layerOf(p)} 층`));
+    const headP = (
+      <div className="row" style={{ gap: 22, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }} data-testid="radius-plate-head">
+        <span style={{ display: 'inline-flex', width: 40, height: 40, flex: '0 0 40px' }}><GlyphPlain set="ph" k="radius" size={40} /></span>
+        <b style={{ fontSize: 24 }} data-testid="radius-card-title">{w('baro.card.radius.title', { eq }, `${eq} · 롤이 풀리며 변하는 모양`)}</b>
+        <span className="chip warn" data-testid="radius-plate-chip">{wa ? w('baro.card.radius.p.chip', { k: wa.n, n: wa.of }, `롤 ${wa.n} / ${wa.of} 이 같은 방향`) : w('baro.card.settle.band', { k: s.found.length, n: rolls.length }, `롤 ${s.found.length} / ${rolls.length}`)}</span>
+        <div><b style={{ fontSize: 24, color: PLATE_OR }} data-testid="radius-card-dx">{w('baro.card.radius.p.x', { v: sgn(s.dx) }, `가로 ${sgn(s.dx)} µm`)}</b><div className="small muted">{w('baro.card.radius.p.xSub', {}, 'Scale X — 바깥에서 심까지 바뀐 만큼')}</div></div>
+        <div><b style={{ fontSize: 24, color: PLATE_BL }} data-testid="radius-card-dy">{w('baro.card.radius.p.y', { v: sgn(s.dy) }, `세로 ${sgn(s.dy)} µm`)}</b><div className="small muted">{w('baro.card.radius.p.ySub', {}, 'Scale Y — 바깥에서 심까지 바뀐 만큼')}</div></div>
+        <div><b style={{ fontSize: 24 }} data-testid="radius-card-way">{usual ? '↖ ' : rev ? '↘ ' : ''}{usual ? w('baro.card.radius.usual', {}, '보통') : rev ? w('baro.card.radius.reverse', {}, '반대') : '–'}</b>
+          <div className="small muted">{usual ? w('baro.card.radius.usualTip', {}, '풀릴수록 X 줄고 Y 늚') : rev ? w('baro.card.radius.reverseTip', {}, '풀릴수록 X 늘고 Y 줆') : ''}</div></div>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>
+          <button type="button" className="btn sm" data-testid="radius-card-png" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=radius-card]'); if (el) void saveCardPng(el, `변하는모양_${eq}`, 1.5); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
+          <button type="button" className="btn sm" data-testid="radius-card-pdf" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=radius-card]'); if (el) void saveCardPdf(el, `변하는모양_${eq}`, 1.5); }}>{w('baro.card.pdf', {}, 'PDF 로')}</button>
+        </span>
+      </div>);
+    const filmP = (
+      <PlatePanel testid="radius-plate-film" title={w('baro.card.radius.p.film', { roll: (rolls[R.i]?.roll ?? '').split('@')[0] }, `필름 띠 — 바깥(처음)에서 심(끝)까지 · 위에서 본 판 · 점선 = 심의 모양 · 주황 = 늘어난 몫 · 파랑 = 줄어든 몫 (과장 · ${(rolls[R.i]?.roll ?? '').split('@')[0]})`)}>
+        <svg viewBox={`0 0 ${6 * 200} ${BP + 120}`} width="100%" height={BP + 120} role="img" aria-label={w('baro.card.radius.filmAria', {}, '롤을 따라 여섯 자리의 판')}>
+          {scenes.map((q, j) => <TracePlate key={j} x0={45 + j * 200} y0={20 + BP / 4} B={BP} gw={(Number.isFinite(q.x) ? q.x : 0) * kP} gh={(Number.isFinite(q.y) ? q.y : 0) * kP} arrow={false} fills={fills} under={BP / 4 + 24}
+            label={s.byCum ? sceneWord(q.p) : `${q.p} %`} sub={`X ${sgn(q.x)} · Y ${sgn(q.y)} µm`} testid="radius-film-plate" />)}
+        </svg></PlatePanel>);
+    const motionP = <PlatePanel testid="radius-plate-motion-panel" title={w('baro.card.sway.p.motion', {}, '움직임 보기 — 자취를 보이게')} foot={w('baro.card.radius.p.motionFoot', {}, '고리 = 롤이 풀린 만큼 · 옅은 테 = 앞의 모양(두세 장만) · 막대 = 지금의 가로와 세로')}>
+      <RadiusMotion at={(p) => (p >= 100 ? { x: 0, y: 0 } : sceneAt(p))} k={kP} fills={fills} words={{ x: (v) => w('baro.card.radius.p.x', { v }, `가로 ${v} µm`), y: (v) => w('baro.card.radius.p.y', { v }, `세로 ${v} µm`), un: (p) => w('baro.card.radius.p.unwound', { p }, `롤 ${p} % 풀림`), play: w('baro.card.sway.p.play', {}, '▶ 재생'), stop: w('baro.card.sway.p.stop', {}, '■ 멈춤') }} /></PlatePanel>;
+    return (
+      <div className="panel" data-testid="radius-card" data-plate="1" style={{ marginBottom: 10, padding: 16 }}>
+        {headP}{filmP}
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr)', gap: 12, marginTop: 12 }}>
+          <PlatePanel testid="radius-plate-sc" title={w('baro.card.radius.p.sc', {}, '가로와 세로를 한 축에 — 가위 모양')} foot={w('baro.card.radius.p.scFoot', {}, '주황 = 가로(Scale X) · 파랑 = 세로(Scale Y) · 심 = 0 · 닫히는 가위 = 심으로 모임')}>
+            <Scissors found={s.found} rolls={rolls} onRoll={onRoll} aria={w('baro.card.radius.scAria', {}, 'X · Y 가 롤을 따라 심으로 모임')} axis={s.byCum ? w('baro.card.radius.layers', {}, '층 · 심 →') : w('baro.card.radius.bars', {}, 'bar · 심 →')} /></PlatePanel>
+          <PlatePanel testid="radius-plate-path" title={w('baro.card.radius.p.path', {}, '모양의 길 — 가로 × 세로 평면')} foot={w('baro.card.radius.p.pathFoot', {}, '한 롤 = 선 하나(○ 바깥 → ▶ 심) · 반대로 가는 롤 = 주황 굵게')}><div data-testid="radius-path">{pathSvg}</div></PlatePanel>
+          {motionP}
+        </div>
+        <div style={{ marginTop: 12 }}><PlatePanel testid="radius-plate-cmp" title={w('baro.card.radius.p.cmp', {}, '설비 · 모델끼리 견줌 — 바깥의 모양 → 심의 모양 (같은 과장 · 같은 눈금)')}>
+          <div className="small muted" data-testid="radius-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 수가 아직 없음(설비 · 모델 사이의 셈은 걸음 0 뒤)')}</div></PlatePanel></div>
+        <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.radius.p.foot', {}, '가로축은 누적 적층수(롤 길이를 몰라도 됨) · 심 = 0(심 쪽 세 bar 의 가운데) · 재료: 이미 셈하는 Scale X · Y 와 롤마다의 방향 — 새 셈 없음')}</div>
+      </div>);
+  }
   return (
     <div className="panel" data-testid="radius-card" style={{ marginBottom: 10, padding: 10 }}>
       {head}{band}{nums}{film}<div className="row" style={{ gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>{scissors}{pathway}</div>{value}

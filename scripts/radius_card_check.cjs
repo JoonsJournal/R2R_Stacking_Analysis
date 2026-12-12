@@ -33,7 +33,20 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     } catch (e) { errors.push(`the script stopped (${th}): ${String(e).split('\n')[0]}`); }
     await p.close();
   }
+  // S7-191a ③ · 판 3 (switch '현장 카드를 판 대로' › 변하는 모양, off at first): the same sheet with it on — the head · six film plates ·
+  // the three panels · the comparison 'none' · the motion's slider moves the shape · the 3 : 2 export · page errors 0.
+  { const ctx = await b.newContext({ viewport: { width: 1366, height: 1000 }, colorScheme: 'dark', acceptDownloads: true }), p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+    await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.radius', '1'); } catch { /* */ } });
+    await p.goto(`${BASE}/?shell=v07&cardsheet=radius&theme=dark`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+    const c = p.getByTestId('radius-card').first();
+    const plate = await c.getAttribute('data-plate'), film = await c.getByTestId('radius-film-plate').count(), panels = await Promise.all(['radius-plate-sc', 'radius-plate-path', 'radius-plate-motion-panel', 'radius-plate-cmp'].map((t) => c.getByTestId(t).count()));
+    const x0 = await c.getByTestId('radius-plate-motion-x').getAttribute('x2'); await c.locator('input[type=range]').fill('0'); await p.waitForTimeout(200);
+    const x1 = await c.getByTestId('radius-plate-motion-x').getAttribute('x2'), none = await c.getByTestId('radius-plate-cmp-none').count();
+    const [d] = await Promise.all([p.waitForEvent('download'), c.getByTestId('radius-card-png').click()]); const buf = require('fs').readFileSync(await d.path()), ratio = buf.readUInt32BE(16) / buf.readUInt32BE(20);
+    check(`판 3: plate ${plate} · film ${film} · panels ${panels.join('')} · 견줌 없음 ${none} · X bar ${x0} → ${x1} · 그림으로 ${ratio.toFixed(3)}`, plate === '1' && film === 6 && panels.every((n) => n === 1) && none === 1 && x0 !== x1 && Math.abs(ratio - 1.5) < 0.002, { plate, film, panels, none, x0, x1, ratio });
+    await ctx.close(); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
