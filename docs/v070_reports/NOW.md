@@ -1,3 +1,10 @@
+**12/12 23:47 — rc7 → `dfd3b240`(u204v · u204w 초록) · 만약 보기 dev 경고 고침 `ac3578ea` · 게이트 u204x 도는 중 · M1 사진 다시**
+- **u204v**(`cfd8652b`): unit `881 passed` · backend `1351 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.1m)` · flaky 0 → rc7 `a7ac1e60..cfd8652b`.
+- **u204w**(`dfd3b240` — 당김 ③ ④ · CHECK 초안): 같은 수 · e2e `900 passed (36.1m)` · flaky 0 → 검토 확인 → rc7 `cfd8652b..dfd3b240`.
+- **M1 사진 다시**(`M1_3d_{90,180}_d1920` · 큰 사본 · 제 포트 8075 · shot_guard): 그림 문자 둘 — 비틀림 '중간' 이 칸 셋 · 윗면이 돌고 화살표. 
+- **찾은 결함(앞부터 있던 것)**: dev 서버에서 `m1_3d_check` 가 page error 1 — `WhatifBody` 의 setSteps 가 상태 updater 안에서 틀의 setOpt 를 부름('Cannot update FrameApp while rendering WhatifBody'). 밤은 build 판이라 경고가 안 나와 지나왔음. 고침 `ac3578ea` → 2 / 2.
+- 서버 정리: 8075 · 5197 멈춤(큰 사본). 남은 제 것: 8058(`scratch_al`) · 8091(`scratch_fx`) · vite 5198 · 5199.
+
 **12/12 22:19 — 당김 ④ 나란히 재생 `dfd3b240`(애니메이션 옵션 '돌리기 전 · 뒤 나란히' · 처음 꺼짐) · u204v e2e 도는 중**
 - 돌려 보기가 켜진 애니메이션에서 옵션을 켜면 왼쪽 = 같은 프레임을 돌리지 않고 · 오른쪽 = 돌린 뒤 — 한 시계로 그려 재생 위치가 늘 하나(멈춘 뒤 `data-pos` 366 = 366). 사진 `S7b_anim_side_{180,90}_d1920`(장면 사본 SCX16 · 제 vite 5199 → 8091). `anim_side_check` 5 / 5 · page errors 0.
 - 동기화 넷: 처음 꺼짐 · 켬(머리 둘 · 두 장) · 한 재생 위치 · 무리의 90° 가 오른쪽 머리로 · [끄기] → 한 장.
