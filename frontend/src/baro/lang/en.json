@@ -2662,12 +2662,13 @@
  "baro.card.sway.p.stop": "■ Stop",
  "baro.card.sway.p.motionFoot": "faint frames = the places before (two or three) · orange dots = the middle's path · bar = the CD move now",
  "baro.card.sway.p.path": "The path from above — along the stacked layers",
- "baro.card.sway.p.pathFoot": "bold = the representative roll · band = the sway's width · dots below = the period",
+ "baro.card.sway.p.pathFoot": "bold = the representative roll · band = the sway's width · the first ten periods shown · Home = all",
  "baro.card.sway.p.fold": "Folded on the period",
  "baro.card.sway.p.foldFoot": "bold = the middle · the more they overlap, the truer the repeat",
  "baro.card.sway.p.cmp": "Equipment · models compared — wave length = period · height = width (one scale)",
  "baro.card.sway.p.cmpNone": "None — no numbers yet (the count across equipment · models comes after step 0)",
  "baro.card.sway.p.foot": "period always the same = the guide · roller side / shorter as it unwinds = the winding side · from the CD move and the period per span already counted — nothing new",
  "baro.setp.cardPlate": "Field cards as the plates (trial)",
- "baro.setp.cardPlateNote": "The sway card in plate 2's layout — this PC only · off at first"
+ "baro.setp.cardPlateNote": "The sway card in plate 2's layout — this PC only · off at first",
+ "baro.card.sway.p.unwind": "shorter as it unwinds"
 }

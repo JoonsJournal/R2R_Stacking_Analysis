@@ -2662,12 +2662,13 @@
  "baro.card.sway.p.stop": "■ 停止",
  "baro.card.sway.p.motionFoot": "淡框 = 之前的位置（两三张）· 橙点 = 中心走过的路 · 竖条 = 当前横向移动",
  "baro.card.sway.p.path": "俯视路径 — 沿累计叠层数",
- "baro.card.sway.p.pathFoot": "粗线 = 代表卷 · 带 = 摆动幅度 · 下方点 = 周期",
+ "baro.card.sway.p.pathFoot": "粗线 = 代表卷 · 带 = 摆动幅度 · 显示前十个周期 · Home = 全部",
  "baro.card.sway.p.fold": "按周期折叠重叠",
  "baro.card.sway.p.foldFoot": "粗线 = 中心 · 越重叠越是真正的重复",
  "baro.card.sway.p.cmp": "设备 · 型号之间比较 — 波长 = 周期 · 高度 = 幅度（同一刻度）",
  "baro.card.sway.p.cmpNone": "无 — 尚无数值（设备 · 型号之间的计算在第 0 步之后）",
  "baro.card.sway.p.foot": "周期始终相同 = 导辊一侧 / 越放卷越短 = 卷绕一侧 · 来源：已计算的 CD 移动和各区段周期 — 无新计算",
  "baro.setp.cardPlate": "现场卡片按图版（试用）",
- "baro.setp.cardPlateNote": "摆动卡片按图版 2 的布局 — 仅本电脑 · 默认关闭"
+ "baro.setp.cardPlateNote": "摆动卡片按图版 2 的布局 — 仅本电脑 · 默认关闭",
+ "baro.card.sway.p.unwind": "越放卷越短"
 }
