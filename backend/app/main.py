@@ -3592,6 +3592,7 @@ def _align_one(job, row: dict, ds: str) -> None:
         time.sleep(0.5)
     if lab is not None:
         row["prep_rolls"] = int(lab.total or 0)  # (the rolls the precomputation went through — the report)
+    _release_engine_workers()  # (S7-186a: the engine's pool from opening the big set stayed — 2 idle workers 1.3 · 1.6 GB after the end)
     from . import eta
     eta.record("prep", int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0)), time.time() - tp)
     after = align.check(store.registry.path(ds), key=_align_key(ds), again=True)
@@ -3601,6 +3602,17 @@ def _align_one(job, row: dict, ds: str) -> None:
     except OSError:
         pass
     row.update(state="done", step="done", elapsed_s=round(time.time() - t0, 1), after={"bars": after.get("bars"), "dup": after.get("dup")})
+
+
+def _release_engine_workers() -> None:
+    """The engine keeps a worker pool per size once started (barshape.dataset._POOLS — not changed here: the engine's
+    fingerprint); after a data set's preparation in the align job its workers held the big set's memory while idle → let go
+    (the next use starts them again, ≈ 1 s)."""
+    from barshape import dataset as _ds
+    with _ds._POOLS_LOCK:
+        for ex in list(_ds._POOLS.values()):
+            ex.shutdown(wait=False, cancel_futures=True)
+        _ds._POOLS.clear()
 
 
 ALIGN_HOLD: set[str] = set()

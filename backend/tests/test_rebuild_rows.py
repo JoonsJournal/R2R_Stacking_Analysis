@@ -418,3 +418,5 @@ def test_one_precompute_per_align_and_no_workers_during_the_rebuild(client, monk
     assert s["status"] == "done" and line["state"] == "done", (s["status"], line)
     assert hooks == [] and starts == [1] and at_rebuild == [True], (hooks, starts, at_rebuild)
     assert P._pool is None  # (the precompute's workers left with its job)
+    from barshape import dataset as bds
+    assert not bds._POOLS  # (nor the engine's — they held the big set's memory while idle)
