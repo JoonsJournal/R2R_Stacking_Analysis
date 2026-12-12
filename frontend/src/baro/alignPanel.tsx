@@ -38,6 +38,7 @@ export function AlignPanel({ close }: { close: () => void }) {
   const rj = usePoll(runId, () => {});
   const todo = (plan ?? []).filter((r) => !(r.todo === 'none' && r.ready));
   const can = (r: AlignRow) => r.room !== false && r.mem_ok !== false && r.todo !== 'reload';
+  const short = (plan ?? []).filter((r) => r.room === false || r.mem_ok === false); // (disk · memory only — a 'reload' line says its own why)
   const go = todo.filter((r) => !skip.has(r.id) && can(r));
   const total = go.reduce((a, r) => a + (r.eta_s ?? 0), 0);
   const head = (title: string, sub = '') => <div className="row" style={{ padding: '4px 0 12px', gap: 12, alignItems: 'baseline', borderBottom: `1px solid ${C.line}` }}><b style={{ fontSize: 18 }}>{title}</b><span className="small" style={{ color: C.sub }}>{sub}</span></div>;
@@ -85,7 +86,7 @@ export function AlignPanel({ close }: { close: () => void }) {
         })}
       </tbody></table>}
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, marginTop: 12, paddingTop: 12, gap: 8, alignItems: 'center' }}>
-        {plan && <span className="small" style={{ color: C.sub, flex: 1 }}>{t('baro.al.total', { n: go.length, d: sec(total) })} · <span data-testid="align-room" style={{ color: todo.some((r) => !can(r)) ? 'var(--status-warn)' : undefined }}>{todo.some((r) => !can(r)) ? t('baro.al.roomShort', { n: todo.filter((r) => !can(r)).length }) : t('baro.al.roomOk')}</span></span>}
+        {plan && <span className="small" style={{ color: C.sub, flex: 1 }}>{t('baro.al.total', { n: go.length, d: sec(total) })} · <span data-testid="align-room" style={{ color: short.length ? 'var(--status-warn)' : undefined }}>{short.length ? t('baro.al.roomShort', { n: short.length }) : t('baro.al.roomOk')}</span></span>}
         <button type="button" className="core-btn t-body" onClick={close}>{t('baro.dbc.cancel')}</button>
         <button type="button" className="core-btn t-body on" data-testid="align-start" disabled={!plan || !go.length} onClick={() => void api.alignRun(go.map((r) => r.id)).then((x) => setRunId(x.job_id)).catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))}>{t('baro.al.start')}</button>
       </div>
