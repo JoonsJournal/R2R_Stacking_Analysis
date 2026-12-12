@@ -2634,5 +2634,6 @@
  "baro.al.todo.reload": "Cannot be rebuilt — no rows kept · load the same range anew",
  "baro.al.reload": "Load the same range again…",
  "baro.al.reloadTip": "Opens the DB connection — loaded anew with this set's period and equipment it is made by today's rules (the old set stays until deleted)",
- "baro.al.bandReload": "{n} data sets can only be aligned by loading them anew (no rows kept)"
+ "baro.al.bandReload": "{n} data sets can only be aligned by loading them anew (no rows kept)",
+ "baro.al.noEquip": "{n} rows with no equipment name not used"
 }

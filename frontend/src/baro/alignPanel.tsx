@@ -129,7 +129,7 @@ function ReportTable({ rows, close }: { rows: AlignRow[]; close: () => void }) {
     <table className="small" data-testid="align-report" style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 8 }}>
       <thead><tr style={{ color: C.sub }}>{['name', 'dup', 'valid', 'ng', 'ngRolls', 'prep', 'time', ''].map((k, i) => <th key={k || i} style={{ fontWeight: 400, padding: '4px 10px', textAlign: i ? 'right' : 'left', paddingLeft: i ? 10 : 0, whiteSpace: 'nowrap' }}>{k ? t(`baro.al.rcol.${k}`) : ''}</th>)}</tr></thead>
       <tbody>
-        {done.map((r) => line(r.id, r.name ?? r.id, of(r), r.id))}
+        {done.map((r) => line(r.id, `${r.name ?? r.id}${r.no_equipment_rows ? ` · ${t('baro.al.noEquip', { n: r.no_equipment_rows.toLocaleString() })}` : ''}`, of(r), r.id))}
         {done.length > 1 ? line('sum', t('baro.al.rcol.sum', { n: done.length }), sum) : null}
       </tbody>
     </table>);

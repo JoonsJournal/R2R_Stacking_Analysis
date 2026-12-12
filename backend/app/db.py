@@ -319,6 +319,9 @@ async def merge_check(site_id: str, body: MergeCheck):
 def load_site(site_id: str, body: DbLoad):
     connectable(site_id)  # unknown site / no password → 404 / 422 before queueing
     body.query()
+    from .store import ALIGNING
+    if body.dataset and not body.new_dataset and body.dataset in ALIGNING:
+        raise HTTPException(409, "이 데이터 세트를 맞추는 중 — 끝난 뒤 더 받음")
     if body.dataset and not body.new_dataset:
         _, why = jobmod.merge_problems(body.dataset, site_id)
         if why:

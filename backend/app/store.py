@@ -188,7 +188,8 @@ def save_keeping(data, root: Path, **kw) -> Path:
     return out
 
 
-DELETED: set[str] = set()  # (data sets deleted while this server runs — a screen still working on one never makes its folder again)
+DELETED: set[str] = set()
+ALIGNING: set[str] = set()  # (S7-188 §3-7: data sets the align job is working on — a load into · a delete of · a roll save to them waits)  # (data sets deleted while this server runs — a screen still working on one never makes its folder again)
 
 
 RENAME_TRIES, RENAME_WAIT_S = 3, 0.5

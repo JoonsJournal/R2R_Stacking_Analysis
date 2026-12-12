@@ -489,3 +489,97 @@ def test_the_server_refuses_a_line_only_a_new_load_fixes(client):
     s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
     line = compjobs.get(s["id"]).result["rows"][0]
     assert line["state"] == "failed" and "새로 받음" in line["error"], line
+
+
+def test_a_set_loaded_by_this_version_is_prepared_after_its_labels(client, monkeypatch):
+    """S7-188 §3-10: a DB load by this version — its after-load labels end → health.json 'none' · prepared (no band in the list)."""
+    c = client
+    monkeypatch.delenv("R2R_LOAD_INPROC", raising=False)
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True, "new_dataset_name": "새 판"}).json()["job_id"])
+    assert s["status"] == "done", s.get("error")
+    ds = s["summary"]["datasets"][0]["id"]
+    t = time.time()
+    while time.time() - t < 120:
+        h = next(d for d in c.get("/datasets").json() if d["id"] == ds).get("health")
+        if h and h.get("prepared"):
+            break
+        time.sleep(0.5)
+    assert h and h["todo"] == "none" and h["prepared"] is True, h
+
+
+def test_one_align_at_a_time_and_its_set_is_left_alone(client, monkeypatch):
+    """S7-188 §3-7: while an align runs, a second [시작] is shown the running job; the set being aligned refuses a delete · a roll
+    save · a load into it (409 — said), and takes them again after."""
+    import threading
+
+    from app import main as M
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")["id"]
+    go, seen = threading.Event(), []
+    real = M._align_steps
+
+    def slow(job, row, d):
+        seen.append(d)
+        go.wait(20)
+        return real(job, row, d)
+    monkeypatch.setattr(M, "_align_steps", slow)
+    first = c.post(f"/align/run?ids={ds}").json()
+    t = time.time()
+    while not seen and time.time() - t < 10:
+        time.sleep(0.05)
+    second = c.post(f"/align/run?ids={ds}").json()
+    assert second == {"job_id": first["job_id"], "attached": True}
+    assert c.delete(f"/datasets/{ds}").status_code == 409
+    assert c.post(f"/datasets/{ds}/rolls", json={"gap_minutes": 30}).status_code == 409
+    assert c.post("/sites/test/load", json={**DAY2, "dataset": ds}).status_code == 409
+    go.set()
+    assert _cjob(c, first["job_id"])["status"] == "done"
+    assert c.post(f"/datasets/{ds}/rolls", json={"reset": True}).status_code == 200
+
+
+def test_a_set_made_of_two_loads_is_rebuilt_the_same(client, monkeypatch):
+    """S7-188 §3-11: the sameness on a set loaded twice (11-03, then 11-02 added) — the rebuild reads the union of the loads'
+    ranges and their kept rows: the same bars (uid · status · roll) as the two loads made."""
+    c = client
+    monkeypatch.setenv("R2R_LOAD_INPROC", "1")
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True, "new_dataset_name": "둘로 받은"}).json()["job_id"])
+    assert s["status"] == "done", s.get("error")
+    ds = s["summary"]["datasets"][0]["id"]
+    s = _wait(c, c.post("/sites/test/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-02T23:59:59", "dataset": ds}).json()["job_id"])
+    assert s["status"] == "done", s.get("error")
+    p = store.registry.path(ds)
+    cols = ["uid", "status", "roll_id"]
+    before = pd.read_parquet(p / "bar_features.parquet", columns=cols).sort_values("uid").reset_index(drop=True)
+    s = _wait(c, c.post(f"/datasets/{ds}/rebuild").json()["job_id"])
+    assert s["status"] == "done", s.get("error")
+    after = pd.read_parquet(p / "bar_features.parquet", columns=cols).sort_values("uid").reset_index(drop=True)
+    assert len(before) and before.equals(after), (len(before), len(after))
+
+
+def test_after_a_rebuild_the_labels_are_the_new_bars(client):
+    """S7-188 §3-9: the files carried over a rebuild (labels · roll files · what-if) are kept by their content — after aligning a
+    set whose bars changed (rows put in again, made again), no roll's labels are of the old bars: the plan of labels to do is
+    empty (each roll's row fingerprint in the labels file = its bars now)."""
+    from app import compjobs
+    from app.eqview import job as l1
+    from app.eqview import phenom
+    from app.store import _current
+    c = client
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True, "new_dataset_name": "표지 새것"}).json()["job_id"])
+    ds = s["summary"]["datasets"][0]["id"]
+    p = store.registry.path(ds)
+    rows = pd.read_parquet(p / "db_rows.parquet")
+    extra = rows[rows["bar_no"] == rows["bar_no"].iloc[0]].copy()
+    extra["index"] = extra["index"] + 10_000_000
+    pd.concat([rows, extra], ignore_index=True).to_parquet(p / "db_rows.parquet", index=False)
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    info["uploads"][-1]["rule"] = 1  # (as an older version's load — the check asks for the rebuild)
+    (p / "dataset.json").write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+    run = _cjob(c, c.post(f"/align/run?ids={ds}").json()["job_id"], timeout=600)
+    assert run["status"] == "done" and compjobs.get(run["id"]).result["rows"][0]["state"] in ("done", "partial"), run
+    tok = _current.set(store.get(ds))
+    try:
+        plan = phenom.todo(l1.rolls(), l1._have(p, l1.stamp()), None, None, True)
+    finally:
+        _current.reset(tok)
+    assert plan == [], plan[:3]

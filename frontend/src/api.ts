@@ -195,7 +195,7 @@ export interface RecomputeAll { status: 'idle' | 'running' | 'done' | 'cancelled
   results?: { id: string; name: string; ok: boolean; recomputed?: boolean; converted?: boolean; error?: string; seconds: number }[]; cancel?: boolean }
 /** A line of the plan / the run (U-204). */
 export interface AlignRow { id: string; name?: string; todo?: string; why?: string[]; rows?: number; bars?: number; eta_s?: number | null; basis?: string; room?: boolean; ready?: boolean; mem_need_gb?: number; mem_ok?: boolean; valid?: number; ng?: number; roll_fixes?: number;
-  state?: 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'held' | 'partial'; step?: string | null; eta0?: number | null; prep_rolls?: number; n?: number; total?: number; note?: string; elapsed_s?: number; corrected?: boolean; error?: string;
+  state?: 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'held' | 'partial'; step?: string | null; eta0?: number | null; prep_rolls?: number; no_equipment_rows?: number; n?: number; total?: number; note?: string; elapsed_s?: number; corrected?: boolean; error?: string;
   before?: { bars?: { valid: number; ng: number; ng_rolls?: number }; dup?: Record<string, number> | null }; after?: { bars?: { valid: number; ng: number; ng_rolls?: number }; dup?: Record<string, number> | null }; dup?: Record<string, number> | null }
 /** A computation job's public shape (app/compjobs `public`). */
 export interface QJob { id: string; kind: string; status: string; stage: string | null; n: number; total: number; etaS: number | null; elapsedS: number; fraction: number; error: string | null; stages: { label: string; state: string; n: number | null; total: number | null }[] }

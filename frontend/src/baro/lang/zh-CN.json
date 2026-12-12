@@ -2634,5 +2634,6 @@
  "baro.al.todo.reload": "无法重建 — 没有保存的行 · 重新加载同一范围",
  "baro.al.reload": "重新加载同一范围…",
  "baro.al.reloadTip": "打开数据库连接 — 用此数据集的期间和设备重新加载后按今天的规则生成（旧数据集在删除前保持不变）",
- "baro.al.bandReload": "{n} 个数据集只能重新加载后对齐（没有保存的行）"
+ "baro.al.bandReload": "{n} 个数据集只能重新加载后对齐（没有保存的行）",
+ "baro.al.noEquip": "{n} 行设备名为空 — 未使用"
 }

@@ -2160,6 +2160,27 @@ def _after_load(ds: str) -> None:
         return
     from .eqview import job as l1  # noqa: PLC0415
     l1.after_load(_l1_labels, _l1_eq_pass, _job_ctx())
+    lab = l1._job()
+    if lab is not None and getattr(lab, "root", ds) == ds:  # (S7-188 §3-10: a set loaded by this version — 'prepared' once its labels are made)
+        import threading  # noqa: PLC0415
+        threading.Thread(target=_prepared_when_done, args=(ds, lab), daemon=True, name=f"prepared-{ds}").start()
+
+
+def _prepared_when_done(ds: str, lab) -> None:
+    """After a load's labels: the check (rows read once · kept by its stamp) and 'prepared' when they ended — the list then has no
+    band for a set this version made; a failed or stopped precompute leaves it to the align."""
+    from . import align  # noqa: PLC0415
+    while lab.status in ("running", "queued"):
+        time.sleep(1)
+    if lab.status != "done":
+        return
+    try:
+        p = store.registry.path(ds)
+        h = align.check(p, key=_align_key(ds))
+        h["prepared"] = True
+        (p / align.FILE).write_text(json.dumps(h, ensure_ascii=False), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001 — the list then shows the band; the align does it
+        logging.getLogger("r2r.align").warning("prepared not written for %s: %s", ds, f"{type(e).__name__}: {e}"[:200])
 
 
 def _l1_bars(eq: str, roll: str):
@@ -3095,6 +3116,10 @@ def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
     viewer). Concurrent changes: the later one wins; `overwrote` tells the client whose change it replaced.
     Only the grouping is recomputed (roll ids → layer-count reference → pooling flags → aggregates)."""
     from barshape import dataset
+
+    from .store import ALIGNING
+    if ds_id in ALIGNING:
+        raise HTTPException(409, "이 데이터 세트를 맞추는 중 — 끝난 뒤 롤 나눔을 저장")
     v = _view(ds_id)
     t0 = time.perf_counter()
     timings = {}
@@ -3564,6 +3589,16 @@ def align_plan(ids: str = ""):
 
 
 def _align_one(job, row: dict, ds: str) -> None:
+    """One data set at a time in ALIGNING (S7-188 §3-7) — its loads · delete · roll saves wait."""
+    from .store import ALIGNING
+    ALIGNING.add(ds)
+    try:
+        _align_steps(job, row, ds)
+    finally:
+        ALIGNING.discard(ds)
+
+
+def _align_steps(job, row: dict, ds: str) -> None:
     """One data set's four steps (§9-1) — its line in the job's result kept up to date: the step · n / N · passed · left."""
     from . import align, compjobs
     from . import jobs as jobmod
@@ -3587,7 +3622,10 @@ def _align_one(job, row: dict, ds: str) -> None:
             say("fix", lj.stage_n, lj.stage_total, "받은 행 읽기" if lj.stage in jobmod.DOWNLOAD_STAGES else dict(lj.stages).get(lj.stage, lj.stage))
             time.sleep(0.5)
         if lj.status != "done":
+            if job.cancel_ev.is_set():
+                raise compjobs.Cancelled()  # (S7-188 §3-5: [모두 그만두기] during the rebuild — 'stopped', not 'failed')
             raise RuntimeError(lj.error or "다시 만들기를 그만둠")
+        row["no_equipment_rows"] = int((lj.db.get("batches") or {}).get("no_equipment_rows") or 0)
     elif h["todo"] == "recompute":
         from barshape import dataset
         say("fix")
@@ -3700,6 +3738,9 @@ def align_run(ids: str):
     want = [x for x in ids.split(",") if x]
     if not want:
         raise HTTPException(422, "ids= 가 비었습니다")
+    running = next((j for j in list(compjobs._jobs.values()) if j.kind == "align" and j.status in ("running", "queued")), None)
+    if running is not None:  # (S7-188 §3-7: one at a time — a second [시작] (another browser) is shown the running one)
+        return {"job_id": running.id, "attached": True}
     plan = {}
     for ds in want:
         try:
@@ -3764,6 +3805,9 @@ def put_view_settings(ds_id: str, body: m.ViewSettings):
 @app.delete("/datasets/{ds_id}")
 def delete_dataset(ds_id: str):
     reg = store.registry
+    from .store import ALIGNING
+    if ds_id in ALIGNING:
+        raise HTTPException(409, "이 데이터 세트를 맞추는 중 — 끝난 뒤 지움")
     with store.lock:
         if not (reg.path(ds_id) / "dataset.json").exists():
             raise HTTPException(404, f"unknown dataset {ds_id}")

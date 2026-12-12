@@ -1055,6 +1055,8 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             entry = {"at": job.uploaded_at, "n_files": len(job.uploads) if job.source == "file" else len(res.accepted),
                      "n_new": len(res.accepted), "source": job.source, **({"rebuild": True} if job.rebuild_of else {}),
                      **({"rule": (job.db.get("report") or {}).get("rule")} if job.source == "db" else {})}  # (the duplicate rule its rows went through — the check reads it)
+            if job.rebuild_of and (job.db.get("batches") or {}).get("no_equipment_rows"):  # (S7-188 §3-12: rows with no equipment name — not used · counted)
+                entry["no_equipment_rows"] = int(job.db["batches"]["no_equipment_rows"])
             if job.rebuild_of and new.rolls_override:  # (S7-188 §2-1: the roll split corrections carried — those whose bar is gone kept aside in the file · counted)
                 from barshape.rolls import override_status
                 st = override_status(new.bar_features, new.rolls_override)
