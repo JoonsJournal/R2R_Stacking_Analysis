@@ -1,3 +1,8 @@
+**12/12 11:37 — 게이트 u204l 짐(backend 5 · 같은 다섯) · 참 까닭은 제 새 시험(N)이 남긴 고름 · 고침 · 게이트 u204m(`9bfa4107`) 도는 중**
+- **u204l**(`fbb02acc`): backend `5 failed, 1334 passed` · `STOP 11:30` — u204k 와 같은 다섯(`test_stacker_like` 셋 · `test_tidy` 둘). 앞의 짐작(폴더 `parents`)은 곁이었음: 차례를 좁혀 봄 → `test_rebuild_rows.py` 뒤에서만 · 그 안에서 **N 시험(`test_screens_and_the_precompute_go_on_while_rows_are_added`)** 을 빼면 지남. 까닭: 그 시험이 pytest 본 맥락에 DB 데이터 세트를 골라 둔 채(`store.select` = contextvar) 끝나, 뒤 모듈이 그 세트를 봄. 고침 `9bfa4107`: 토큰으로 되돌림 → 그 차례 `23 passed`. (`0536a071` 은 지운 세트의 폴더를 되살리지 않는 옳은 가림이라 그대로.)
+- **CI 둘째 실행 끝**: Windows pytest 도 `1 failed, 1160 passed` — 같은 `test_11_settle_radius…`(끝자리 · `fbb02acc` 에서 고침). 셋째 실행은 u204m 초록 뒤.
+- 제 반성: 한 게이트에 새 DB 시험을 여럿 넣으며 혼자 · 짝으로만 돌려 봄 — 앞으로 새 시험은 그 파일 뒤의 모듈 몇과 함께 한 번(차례 시험) 돌린 뒤 게이트.
+
 **12/12 11:14 — 게이트 u204k 짐(제 5ec1d5e5 의 곁 결함) · 고침 · 시험표 L 의 시험 둘(결함 하나 더) · CI 둘째 실행 · 게이트 u204l(`fbb02acc`) 도는 중**
 - **u204k**(`d17ea89f`): backend `5 failed, 1332 passed` · `STOP 11:11 (backend)` — `test_tidy` 둘 · `test_stacker_like` 셋. 까닭: 5ec1d5e5 에서 롤 경향 캐시가 폴더를 `parents` 없이 만들게 해 **메모리에만 있는 데이터 세트**의 `rolltrend/` 를 못 만듦(지운 세트를 되살리지 않으려던 것의 곁 결함 · 앞 게이트들은 차례 덕에 지남). 고침 `0536a071`: 이 서버가 지운 id 의 목록으로 가리고 폴더는 다시 `parents` 로.
 - **시험표 L**: ① 저장 때 이름 바꾸기 다시(`c8b353ba` — PermissionError 에 0.5 초 간격 세 번 · 그래도면 '다른 프로그램이 파일을 잡고 있음 — 파일 이름' · 사용자 기록은 폴더로 되돌림) ② 일꾼이 꺼지면 하나로 — 시험이 **결함을 찾음**: 앞서 죽은 일꾼들의 깨진 풀이 남아 있으면 `submit` 이 바로 던져 라벨 · 롤 파일 일이 짐 → 그 풀을 놓고 본 프로세스에서 `2ad087d0`.
