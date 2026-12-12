@@ -66,7 +66,7 @@ def test_no_rows_kept_cannot_rebuild(tmp_path):
     d = json.loads((p / "dataset.json").read_text(encoding="utf-8")); d["needs_reload"] = True
     (p / "dataset.json").write_text(json.dumps(d), encoding="utf-8")
     h = align.check(p, key="k")
-    assert h["rows_kept"] is False and h["todo"] == "recompute" and "pre_rc5" in h["why"]
+    assert h["rows_kept"] is False and h["todo"] == "reload" and "pre_rc5" in h["why"]  # (S7-188 §2-3: no rows to rebuild from — loaded anew, not 'indices only')
 
 
 def test_a_rebuild_clears_the_old_loads_dummy_mark():

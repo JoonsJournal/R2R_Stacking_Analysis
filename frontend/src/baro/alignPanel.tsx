@@ -37,7 +37,7 @@ export function AlignPanel({ close }: { close: () => void }) {
   const pj = usePoll(planId, (x) => setPlan(x.rows));
   const rj = usePoll(runId, () => {});
   const todo = (plan ?? []).filter((r) => !(r.todo === 'none' && r.ready));
-  const can = (r: AlignRow) => r.room !== false && r.mem_ok !== false;
+  const can = (r: AlignRow) => r.room !== false && r.mem_ok !== false && r.todo !== 'reload';
   const go = todo.filter((r) => !skip.has(r.id) && can(r));
   const total = go.reduce((a, r) => a + (r.eta_s ?? 0), 0);
   const head = (title: string, sub = '') => <div className="row" style={{ padding: '4px 0 12px', gap: 12, alignItems: 'baseline', borderBottom: `1px solid ${C.line}` }}><b style={{ fontSize: 18 }}>{title}</b><span className="small" style={{ color: C.sub }}>{sub}</span></div>;
@@ -49,13 +49,13 @@ export function AlignPanel({ close }: { close: () => void }) {
       <div className="baro-old baro-modal" data-own-head="" data-testid="align-run" data-status={rj?.status ?? 'running'} style={{ width: 'min(1000px, 88cqw)' }}>
         {head(rj && rj.status !== 'running' ? t('baro.al.ended') : t('baro.al.running', { n: done, of: rows.length }), rj?.status === 'running' ? t('baro.al.leftAll', { d: sec(left) }) : '')}
         <div style={{ margin: '10px 0' }}><Bar f={rows.length ? (done + (rows.find((r) => r.state === 'running')?.total ? (rows.find((r) => r.state === 'running')!.n ?? 0) / rows.find((r) => r.state === 'running')!.total! : 0)) / rows.length : 0} /></div>
-        {rj && rj.status !== 'running' && rows.some((r) => r.state === 'done') ? <ReportTable rows={rows} close={close} /> : null}
-        <table className="small" style={{ width: '100%', borderCollapse: 'collapse', display: rj && rj.status !== 'running' && rows.some((r) => r.state === 'done') && !rows.some((r) => r.state === 'failed' || r.state === 'held' || r.state === 'stopped') ? 'none' : undefined }}><tbody>
+        {rj && rj.status !== 'running' && rows.some((r) => r.state === 'done' || r.state === 'partial') ? <ReportTable rows={rows} close={close} /> : null}
+        <table className="small" style={{ width: '100%', borderCollapse: 'collapse', display: rj && rj.status !== 'running' && rows.some((r) => r.state === 'done' || r.state === 'partial') && !rows.some((r) => r.state === 'failed' || r.state === 'held' || r.state === 'stopped' || r.state === 'partial') ? 'none' : undefined }}><tbody>
           {rows.map((r) => (
             <tr key={r.id} data-testid="align-line" data-state={r.state} style={{ borderTop: `1px solid ${C.line}` }}>
-              <td style={{ padding: '6px 8px 6px 0' }}>{r.state === 'done' ? '✓' : r.state === 'failed' ? '✕' : r.state === 'running' ? '▸' : '·'} {r.name ?? r.id}</td>
+              <td style={{ padding: '6px 8px 6px 0' }}>{r.state === 'done' ? '✓' : r.state === 'failed' ? '✕' : r.state === 'partial' ? '△' : r.state === 'running' ? '▸' : '·'} {r.name ?? r.id}</td>
               <td style={{ width: 220 }}>{r.state === 'running' ? <Bar f={r.total ? (r.n ?? 0) / r.total : 0} /> : null}</td>
-              <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : r.state === 'held' ? t('baro.al.held') : t('baro.al.waiting')}</td>
+              <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : r.state === 'partial' ? <span data-testid="align-partial" style={{ color: 'var(--status-warn)' }}>{r.note === 'prep' ? t('baro.al.partPrep', { e: r.error || '—' }) : t('baro.al.partLeft', { why: (r.error || '').split(' · ').filter(Boolean).map((w) => t(`baro.al.why.${w}`)).join(' · ') || '—' })}</span> : r.state === 'held' ? t('baro.al.held') : t('baro.al.waiting')}</td>
               <td style={{ textAlign: 'right', color: C.sub, whiteSpace: 'nowrap' }}>{r.state === 'running' || r.state === 'done' ? t('baro.al.passed', { d: sec(r.elapsed_s) }) : ''}{r.state !== 'done' && r.eta_s != null ? `${r.state === 'running' ? ' · ' : ''}${t('baro.al.left', { d: sec(Math.max(0, r.eta_s - (r.state === 'running' ? r.elapsed_s ?? 0 : 0))) })}${r.corrected ? ` (${t('baro.al.corrected')})` : ''}` : ''}</td>
             </tr>))}
         </tbody></table>
@@ -78,9 +78,9 @@ export function AlignPanel({ close }: { close: () => void }) {
           return (
             <tr key={r.id} data-testid="align-plan-line" data-todo={r.todo} style={{ borderTop: `1px solid ${C.line}`, color: need ? undefined : C.sub }}>
               <td style={{ padding: '6px 8px 6px 0' }}>{need && can(r) && <input type="checkbox" checked={!skip.has(r.id)} onChange={() => setSkip((x) => { const y = new Set(x); if (y.has(r.id)) y.delete(r.id); else y.add(r.id); return y; })} />} {r.name ?? r.id}</td>
-              <td>{need ? t(`baro.al.todo.${r.todo}`) : t('baro.al.ready')}{r.why?.length ? <span style={{ color: C.sub }}>{r.why.map((w) => <span key={w} title={t(`baro.al.whyTip.${w}`)} style={{ borderBottom: `1px dotted ${C.sub}`, marginLeft: 6 }}>· {t(`baro.al.why.${w}`)}</span>)}</span> : null}</td>
+              <td>{need ? t(`baro.al.todo.${r.todo}`) : t('baro.al.ready')}{(r.roll_fixes ?? 0) > 0 && r.todo === 'rebuild' ? <span data-testid="align-roll-fixes" style={{ color: C.sub, marginLeft: 6 }}>· {t('baro.al.rollFixes', { n: r.roll_fixes ?? 0 })}</span> : null}{r.why?.length ? <span style={{ color: C.sub }}>{r.why.map((w) => <span key={w} title={t(`baro.al.whyTip.${w}`)} style={{ borderBottom: `1px dotted ${C.sub}`, marginLeft: 6 }}>· {t(`baro.al.why.${w}`)}</span>)}</span> : null}</td>
               <td style={{ textAlign: 'right', color: C.sub }}>{(r.rows ?? 0) > 0 ? `${t('baro.al.size.rows', { n: (r.rows ?? 0).toLocaleString() })} · ` : ''}{t('baro.al.size.bars', { n: (r.valid ?? r.bars ?? 0).toLocaleString() })}{(r.ng ?? 0) > 0 ? ` · ${t('baro.al.size.ng', { n: (r.ng ?? 0).toLocaleString() })}` : ''}</td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title={need ? t('baro.al.prepTip') : undefined}>{need ? (r.room === false ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.al.noRoom')}</span> : r.mem_ok === false ? <span style={{ color: 'var(--status-warn)' }} data-testid="align-no-mem">{t('baro.al.noMem', { n: r.mem_need_gb ?? 0 })}</span> : `${sec(r.eta_s)}${r.basis === '어림' ? ` (${t('baro.al.guess')})` : ''}`) : '—'}</td>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title={need ? t('baro.al.prepTip') : undefined}>{need ? (r.todo === 'reload' ? <button type="button" className="core-btn t-body" data-testid="align-reload" title={t('baro.al.reloadTip')} onClick={() => { document.querySelector<HTMLButtonElement>('.core-dialog [data-cmd="dialog.close"]')?.click(); window.setTimeout(() => document.querySelector<HTMLButtonElement>('.core-ribbon [data-cmd="baro.data.db"]')?.click(), 0); }}>{t('baro.al.reload')}</button> : r.room === false ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.al.noRoom')}</span> : r.mem_ok === false ? <span style={{ color: 'var(--status-warn)' }} data-testid="align-no-mem">{t('baro.al.noMem', { n: r.mem_need_gb ?? 0 })}</span> : `${sec(r.eta_s)}${r.basis === '어림' ? ` (${t('baro.al.guess')})` : ''}`) : '—'}</td>
             </tr>);
         })}
       </tbody></table>}
@@ -107,7 +107,7 @@ const ab = (a: number | undefined, b: number | undefined) => (a == null || b == 
 
 /** S7-185 §2-1: the report as a table — a data set a line · the NG that went down stands out · the sum below · [열기] goes to it. */
 function ReportTable({ rows, close }: { rows: AlignRow[]; close: () => void }) {
-  const done = rows.filter((r) => r.state === 'done');
+  const done = rows.filter((r) => r.state === 'done' || r.state === 'partial');
   const n = (f: (r: AlignRow) => number | undefined) => done.reduce((a, r) => a + (f(r) ?? 0), 0);
   const cell = { padding: '6px 10px', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
   const line = (key: string, name: string, r: { a?: number; b?: number; v0?: number; v1?: number; g0?: number; g1?: number; r0?: number; r1?: number; prep?: number; t?: number; e?: number | null }, id?: string) => (

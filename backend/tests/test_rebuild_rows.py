@@ -428,3 +428,71 @@ def test_one_precompute_per_align_and_no_workers_during_the_rebuild(client, monk
     assert P._pool is None  # (the precompute's workers left with its job)
     from barshape import dataset as bds
     assert not bds._POOLS  # (nor the engine's — they held the big set's memory while idle)
+
+
+def test_a_rebuild_keeps_the_users_roll_split(client):
+    """S7-188 §2-1: a roll split by hand (rolls_override) goes through the rebuild — the file kept, the bar still starts a roll
+    by the hand mark; the plan says how many corrections go with it; the rebuild's record counts them."""
+    from app import main as M
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    p = store.registry.path(ds["id"])
+    bf = pd.read_parquet(p / "bar_features.parquet", columns=["uid", "roll_id", "start_time", "equip_id"]).sort_values("start_time")
+    eq = bf["equip_id"].iloc[0]
+    one = bf[bf["equip_id"] == eq]
+    roll = one["roll_id"].value_counts().index[0]  # (the biggest roll of that equipment — split in its middle)
+    mid = one[one["roll_id"] == roll].iloc[len(one[one["roll_id"] == roll]) // 2]["uid"]
+    r = c.post(f"/datasets/{ds['id']}/rolls", json={"split_before": mid})
+    assert r.status_code == 200, r.text
+    def manual(uid):
+        b = pd.read_parquet(p / "bar_features.parquet", columns=["uid", "roll_manual"])
+        return b.loc[b["uid"] == uid, "roll_manual"].tolist()
+    assert manual(mid) == ["split"]
+    h = json.loads((p / "health.json").read_text(encoding="utf-8")) if (p / "health.json").exists() else {"todo": "rebuild", "bars": {"valid": 1, "ng": 0}}
+    assert M._plan_row(ds["id"], {**h, "todo": "rebuild"})["roll_fixes"] == 1
+    s = _wait(c, c.post(f"/datasets/{ds['id']}/rebuild").json()["job_id"])
+    assert s["status"] == "done", s.get("error")
+    assert json.loads((p / "rolls_override.json").read_text(encoding="utf-8")).get("split_before") == [mid]
+    assert manual(mid) == ["split"]
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    assert info["uploads"][-1].get("rolls_override") == {"n": 1, "not_carried": 0}
+    c.post(f"/datasets/{ds['id']}/rolls", json={"reset": True})
+
+
+def test_a_precompute_that_fails_is_not_prepared(client, monkeypatch):
+    """S7-188 §2-2: the precompute's job failed — the line says 'fixed · the precompute did not finish', health.json is not
+    'prepared', and no speed is recorded from it."""
+    from app import compjobs, eta
+    from app.eqview import job as l1
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    holder = {}
+
+    def bad(*a, **k):
+        def fn(jb):
+            raise RuntimeError("labels broke (test)")
+        holder["j"] = compjobs.start("t_labels", f"t_labels|{time.time()}", [("a", "a")], fn, root=ds["id"])
+        return {}
+    monkeypatch.setattr(l1, "_start", bad)
+    monkeypatch.setattr(l1, "_job", lambda: holder.get("j"))
+    recorded = []
+    monkeypatch.setattr(eta, "record", lambda *a, **k: recorded.append(a[0]))
+    s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
+    line = compjobs.get(s["id"]).result["rows"][0]
+    assert s["status"] == "done" and line["state"] == "partial" and line["note"] == "prep" and "RuntimeError" in (line["error"] or ""), line
+    h = json.loads((store.registry.path(ds["id"]) / "health.json").read_text(encoding="utf-8"))
+    assert h["prepared"] is False and "prep_per_worker" not in recorded, (h.get("prepared"), recorded)
+
+
+def test_the_server_refuses_a_line_only_a_new_load_fixes(client):
+    """S7-188 §2-3 · §3-6: a plan line 'reload' (broken, no rows kept) is not started by the server whatever the screen sent —
+    its line says why; the run goes on to the next."""
+    from app import compjobs
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    p = store.registry.path(ds["id"])
+    h = json.loads((p / "health.json").read_text(encoding="utf-8")) if (p / "health.json").exists() else {"bars": {"valid": 1, "ng": 0}}
+    (p / "health.json").write_text(json.dumps({**h, "todo": "reload", "why": ["pre_rc5"]}), encoding="utf-8")
+    s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
+    line = compjobs.get(s["id"]).result["rows"][0]
+    assert line["state"] == "failed" and "새로 받음" in line["error"], line

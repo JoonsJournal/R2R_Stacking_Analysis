@@ -2627,5 +2627,12 @@
  "baro.al.dur.hm": "{h} h {m} min",
  "baro.al.dur.ms": "{m} min {s} s",
  "baro.al.dur.s": "{s} s",
- "baro.wi.m1bar.three": "3D — solid: {cam} turned back {deg}° (assumed) · faint rings: now · deviation ×{x}"
+ "baro.wi.m1bar.three": "3D — solid: {cam} turned back {deg}° (assumed) · faint rings: now · deviation ×{x}",
+ "baro.al.rollFixes": "{n} roll split corrections carried along",
+ "baro.al.partPrep": "Fixed · the precompute did not finish ({e}) — aligning again does the precompute only",
+ "baro.al.partLeft": "Still to do — {why}",
+ "baro.al.todo.reload": "Cannot be rebuilt — no rows kept · load the same range anew",
+ "baro.al.reload": "Load the same range again…",
+ "baro.al.reloadTip": "Opens the DB connection — loaded anew with this set's period and equipment it is made by today's rules (the old set stays until deleted)",
+ "baro.al.bandReload": "{n} data sets can only be aligned by loading them anew (no rows kept)"
 }

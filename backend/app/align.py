@@ -46,6 +46,16 @@ def duplicates(path: Path, progress: Callable[[int, int], None] | None = None) -
     return out
 
 
+def _roll_fixes(path: Path) -> int:
+    """The user's roll split corrections (rolls_override.json: split · merge) — carried by a rebuild (S7-188 §2-1)."""
+    f = path / "rolls_override.json"
+    try:
+        ov = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except (OSError, ValueError):
+        return 0
+    return len(ov.get("split_before") or ()) + len(ov.get("merge_before") or ())
+
+
 def check(path: Path, key: str | None = None, progress: Callable[[int, int], None] | None = None, again: bool = False) -> dict:
     """The health table of one data set folder (§9-2) and what to do (§9-1 ②). `key`: this version's engine key of its format."""
     import pandas as pd
@@ -79,6 +89,7 @@ def check(path: Path, key: str | None = None, progress: Callable[[int, int], Non
          "needs_reload": bool(d.get("needs_reload")), "dummy_reload": dummy_reload(d),
          "bars": {"valid": int(st.get("valid", 0)), "ng": int(sum(v for k, v in st.items() if k != "valid")), "ng_rolls": ng_rolls},
          "dup": dup, "disp_missing": dm, "rows_kept": dup is not None,
+         "roll_fixes": _roll_fixes(path),
          "disk_free": shutil.disk_usage(path).free, "size": sum(p.stat().st_size for p in path.rglob("*") if p.is_file())}
     # the kept rows file is the rows as received (duplicates and all); the bars are what counts — duplicates are to fix only
     # when a load since the last rebuild went through an older rule (or said none)
@@ -87,8 +98,10 @@ def check(path: Path, key: str | None = None, progress: Callable[[int, int], Non
     since = [u for u in ups[last:] if u.get("source") == "db"]
     h["rule_applied"] = bool(since) and all((u.get("rule") or 0) >= dbrows.RULE for u in since)
     dup_bad = bool(dup and (dup["dup_a"] or dup["dup_b"])) and not h["rule_applied"]
-    broken = dup_bad or h["dummy_reload"] or h["needs_reload"] or dm["n"] > 0
-    h["todo"] = "rebuild" if broken and h["rows_kept"] else "recompute" if (broken or h["engine_current"] is False) else "none"
+    rows_bad = dup_bad or h["dummy_reload"] or h["needs_reload"]  # (what only the rows can fix)
+    # (S7-188 §2-3: without rows kept those cannot be fixed here — 'reload' (the same range loaded anew), never 'indices only' that
+    #  would leave them as they are; an empty displacement table or another engine's indices are fixed by the recompute)
+    h["todo"] = ("rebuild" if h["rows_kept"] else "reload") if rows_bad else "recompute" if (dm["n"] > 0 or h["engine_current"] is False) else "none"
     h["why"] = [w for w, on in (("dup", dup_bad), ("dummy", h["dummy_reload"]), ("pre_rc5", h["needs_reload"]),
                                 ("disp", dm["n"] > 0), ("engine", h["engine_current"] is False)) if on]
     h["room"] = h["disk_free"] >= 2 * h["size"]

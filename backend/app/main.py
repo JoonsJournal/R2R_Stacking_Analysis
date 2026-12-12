@@ -3537,7 +3537,8 @@ def _plan_row(ds_id: str, h: dict) -> dict:
     need = round(rows / 1e6 * REBUILD_GB_PER_M_ROWS * 1.3, 1) if h["todo"] == "rebuild" else 0.0
     mem = ops.memory()
     lim = (mem["avail_bytes"] if mem.get("avail_bytes") else (mem.get("total_bytes") or 0) * 0.6) / 1e9
-    return {"id": ds_id, "workers": nw, "valid": int((h.get("bars") or {}).get("valid", 0)), "ng": int((h.get("bars") or {}).get("ng", 0)), "mem_need_gb": need, "mem_ok": not need or not lim or need <= lim, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
+    from . import align as _al  # (read now — health.json's stamp does not follow the roll file)
+    return {"id": ds_id, "roll_fixes": _al._roll_fixes(store.registry.path(ds_id)), "workers": nw, "valid": int((h.get("bars") or {}).get("valid", 0)), "ng": int((h.get("bars") or {}).get("ng", 0)), "mem_need_gb": need, "mem_ok": not need or not lim or need <= lim, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
             "dup": h.get("dup"), "eta_s": round(fix["s"] + prep["s"], 1), "basis": "어림" if "어림" in (fix["basis"], prep["basis"]) else "기록",
             "room": bool(h.get("room", True)), "ready": h["todo"] == "none" and h.get("prepared", False)}
 
@@ -3605,27 +3606,43 @@ def _align_one(job, row: dict, ds: str) -> None:
     v = store.get(ds)  # (the summary tables — the open's own preparation)
     store.select(v)
     from .eqview import job as l1
+    def wait(lab) -> None:
+        while lab is not None and lab.status in ("running", "queued"):
+            if job.cancel_ev.is_set():
+                compjobs.cancel(lab.id, "stopped")
+            say("prep", lab.n, lab.total, dict(lab.stages).get(lab.stage, lab.stage))
+            time.sleep(0.5)
     l1._start(_l1_labels, _l1_eq_pass, (lambda vv=v: store.select(vv)), None, None, False, True)  # (the labels and the older version's roll files)
     lab = l1._job()
-    while lab is not None and lab.status in ("running", "queued"):
-        if job.cancel_ev.is_set():
-            compjobs.cancel(lab.id, "stopped")
-        say("prep", lab.n, lab.total, dict(lab.stages).get(lab.stage, lab.stage))
-        time.sleep(0.5)
+    if lab is not None and getattr(lab, "root", ds) != ds:  # (S7-188 §3-8: another data set's labels (a load's · someone's) — waited for, then ours)
+        wait(lab)
+        l1._start(_l1_labels, _l1_eq_pass, (lambda vv=v: store.select(vv)), None, None, False, True)
+        lab = l1._job()
+    wait(lab)
     if lab is not None:
         row["prep_rolls"] = int(lab.total or 0)  # (the rolls the precomputation went through — the report)
     _release_engine_workers()  # (S7-186a: the engine's pool from opening the big set stayed — 2 idle workers 1.3 · 1.6 GB after the end)
-    from . import eta
-    from .rolltrend import pool as _pool
-    _bars = int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0))
-    eta.record("prep_per_worker", max(1, _bars // max(1, _pool.workers(_bars)[0])), time.time() - tp)
+    prep_ok = lab is None or lab.status == "done"
+    if not prep_ok and job.cancel_ev.is_set():
+        raise compjobs.Cancelled()  # (S7-188 §3-5: [모두 그만두기] during it — 'stopped', not 'failed')
+    if prep_ok:  # (S7-188 §2-2: the speed recorded only from a precomputation that ended)
+        from . import eta
+        from .rolltrend import pool as _pool
+        _bars = int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0))
+        eta.record("prep_per_worker", max(1, _bars // max(1, _pool.workers(_bars)[0])), time.time() - tp)
     after = align.check(store.registry.path(ds), key=_align_key(ds), again=True)
-    after["prepared"] = True
+    after["prepared"] = bool(prep_ok)
     try:
         (store.registry.path(ds) / align.FILE).write_text(json.dumps(after, ensure_ascii=False), encoding="utf-8")  # (written again — the list says 'ready' after the save)
     except OSError:
         pass
-    row.update(state="done", step="done", elapsed_s=round(time.time() - t0, 1), after={"bars": after.get("bars"), "dup": after.get("dup")})
+    row.update(elapsed_s=round(time.time() - t0, 1), after={"bars": after.get("bars"), "dup": after.get("dup")}, step="done")
+    if not prep_ok:  # (S7-188 §2-2: fixed but not prepared — said, the list keeps it as to do)
+        row.update(state="partial", note="prep", error=(getattr(lab, "error", None) or getattr(lab, "status", "")) or "")
+    elif after.get("todo") != "none":  # (S7-188 §3-4: the check after still finds something — its why)
+        row.update(state="partial", note="left", error=" · ".join(after.get("why") or []))
+    else:
+        row.update(state="done")
 
 
 def _release_engine_workers() -> None:
@@ -3637,6 +3654,17 @@ def _release_engine_workers() -> None:
         for ex in list(_ds._POOLS.values()):
             ex.shutdown(wait=False, cancel_futures=True)
         _ds._POOLS.clear()
+
+
+def _cannot(p: dict) -> str | None:
+    """A plan line the run does not start (S7-188 §2-3 · §3-6): its words."""
+    if p.get("todo") == "reload":
+        return "다시 만들 수 없음 — 받은 행이 없음 · 같은 범위를 새로 받음"
+    if p.get("room") is False:
+        return "디스크 모자람"
+    if p.get("mem_ok") is False:
+        return f"메모리 모자람(약 {p.get('mem_need_gb')} GB 필요)"
+    return None
 
 
 ALIGN_HOLD: set[str] = set()
@@ -3687,6 +3715,10 @@ def align_run(ids: str):
         job.enter("check", len(want))
         first_done = False
         for i, (row, ds) in enumerate(zip(rows, want, strict=True)):
+            why = _cannot(plan.get(ds) or {})
+            if why:  # (S7-188 §3-6: the server's own guard — the screen's choice is not the only one)
+                row.update(state="failed", error=why)
+                continue
             if job.id in ALIGN_HOLD:  # ([이것 끝나면 멈춤] — the one running finished; the rest stay as they are)
                 for r in rows[i:]:
                     r.update(state="held")

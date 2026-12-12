@@ -112,7 +112,7 @@ export interface DatasetInfo {
   default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
   source: 'file' | 'db'; site: string | null; tz: string | null; country?: string | null; schema_version: number; // (country: 8단계 §4 — a DB data set's)
   needs_reload?: boolean; // DB dataset loaded before rc5: load it again
-  health?: { todo: 'rebuild' | 'recompute' | 'none'; why: string[]; prepared: boolean } | null; // (U-204: the last check — null: not checked)
+  health?: { todo: 'rebuild' | 'recompute' | 'reload' | 'none'; why: string[]; prepared: boolean } | null; // (U-204: the last check — null: not checked)
   dummy_reload?: boolean; // U-133: a DB load reaching 2026-11-25 made before the dummy split — load those bars again
   storage?: number | null; // 3 = layer tables per equipment (rc4 P2)
   size_bytes?: number | null; n_rows?: number | null; engine_current?: boolean | null; // PLAN O2 · O3
@@ -194,8 +194,8 @@ export interface ServerInfo { version: string; root: string; datasets_dir: strin
 export interface RecomputeAll { status: 'idle' | 'running' | 'done' | 'cancelled'; total?: number; done?: number; current?: string | null; skipped?: number;
   results?: { id: string; name: string; ok: boolean; recomputed?: boolean; converted?: boolean; error?: string; seconds: number }[]; cancel?: boolean }
 /** A line of the plan / the run (U-204). */
-export interface AlignRow { id: string; name?: string; todo?: string; why?: string[]; rows?: number; bars?: number; eta_s?: number | null; basis?: string; room?: boolean; ready?: boolean; mem_need_gb?: number; mem_ok?: boolean; valid?: number; ng?: number;
-  state?: 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'held'; step?: string | null; eta0?: number | null; prep_rolls?: number; n?: number; total?: number; note?: string; elapsed_s?: number; corrected?: boolean; error?: string;
+export interface AlignRow { id: string; name?: string; todo?: string; why?: string[]; rows?: number; bars?: number; eta_s?: number | null; basis?: string; room?: boolean; ready?: boolean; mem_need_gb?: number; mem_ok?: boolean; valid?: number; ng?: number; roll_fixes?: number;
+  state?: 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'held' | 'partial'; step?: string | null; eta0?: number | null; prep_rolls?: number; n?: number; total?: number; note?: string; elapsed_s?: number; corrected?: boolean; error?: string;
   before?: { bars?: { valid: number; ng: number; ng_rolls?: number }; dup?: Record<string, number> | null }; after?: { bars?: { valid: number; ng: number; ng_rolls?: number }; dup?: Record<string, number> | null }; dup?: Record<string, number> | null }
 /** A computation job's public shape (app/compjobs `public`). */
 export interface QJob { id: string; kind: string; status: string; stage: string | null; n: number; total: number; etaS: number | null; elapsedS: number; fraction: number; error: string | null; stages: { label: string; state: string; n: number | null; total: number | null }[] }
