@@ -7,6 +7,7 @@ import { t } from '../core/terms';
 import { colorValues } from '../lib/colors';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import Bar3D from '../views/bar/Bar3D';
+import { useOldSettings } from './oldSettings';
 import { MATRIX_METRIC } from './optCarry';
 
 type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[] };
@@ -42,13 +43,14 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
       .then(([d, m]) => { if (!live) return; setDet(d as BarDetail | null); setAfter((m as { after?: Record<string, (number | null)[]> } | null)?.after ?? null); }).catch(() => {});
     return () => { live = false; };
   }, [root, uid, cam, turn]);
+  const settings = useOldSettings(); // (the colours read the analysis settings — the 3D waits for them as the Bar 3D window does; the window threw before: 12/12 M1_3d)
   const three = useMemo(() => {
-    if (!det || !after) return null;
+    if (!det || !after || settings.k !== 'ready') return null;
     const d = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v.map((x) => (x == null ? NaN : x))]));
     const assumed: BarDetail = { ...det, layers: { ...det.layers, d } };
     const exag = autoExaggeration(Math.max(maxDeviation(det.layers.d), maxDeviation(d)), 2 * det.nominal.a_um);
     return { assumed, exag, color: colorValues(assumed.layers, 't') };
-  }, [det, after]);
+  }, [det, after, settings.k]);
   if (!uid) return null;
   const ch = new Set(a?.changed ?? []);
   const keys = a?.now?.shape ? Object.keys(a.now.shape) : [];
