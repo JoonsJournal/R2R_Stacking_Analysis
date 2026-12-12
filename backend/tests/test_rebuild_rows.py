@@ -363,9 +363,9 @@ def test_hold_lets_the_one_running_finish_and_starts_no_next(client, monkeypatch
     from app import compjobs
     from app import main as M
     c = client
+    if len(c.get("/datasets").json()) < 2:  # (a second data set of its own — never skipped)
+        assert _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True, "new_dataset_name": "둘째"}).json()["job_id"])["status"] == "done"
     ids = [d["id"] for d in c.get("/datasets").json()][:2]
-    if len(ids) < 2:
-        pytest.skip("two data sets needed")
     go, seen = threading.Event(), []
 
     def one(job, row, ds):
