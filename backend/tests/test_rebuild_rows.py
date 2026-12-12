@@ -437,12 +437,17 @@ def test_a_rebuild_keeps_the_users_roll_split(client):
     c = client
     ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
     p = store.registry.path(ds["id"])
-    bf = pd.read_parquet(p / "bar_features.parquet", columns=["uid", "roll_id", "start_time", "equip_id", "product"]).sort_values("start_time")
-    # (a bar whose previous bar of the same equipment · model is in the same roll — a split there is a new boundary)
-    prev = bf.groupby(["equip_id", "product"])["roll_id"].shift(1)
-    mid = bf.loc[(prev == bf["roll_id"]) & bf["uid"].str.endswith("|S1"), "uid"].iloc[0]
-    r = c.post(f"/datasets/{ds['id']}/rolls", json={"split_before": mid})
-    assert r.status_code == 200, r.text
+    bf = pd.read_parquet(p / "bar_features.parquet", columns=["uid", "start_time"]).sort_values("start_time")
+    mid = None
+    for u in bf["uid"].tolist()[1:30]:  # (the server's grouping says whether a split there is a new boundary — the first that is)
+        r = c.post(f"/datasets/{ds['id']}/rolls", json={"split_before": u})
+        assert r.status_code == 200, r.text
+        if any(x["uid"] == u and x["applied"] for x in r.json()["status"]):
+            mid = u
+            break
+        c.post(f"/datasets/{ds['id']}/rolls", json={"undo": u})
+    assert mid is not None
+
     def manual(uid):
         b = pd.read_parquet(p / "bar_features.parquet", columns=["uid", "roll_manual"])
         return b.loc[b["uid"] == uid, "roll_manual"].tolist()
