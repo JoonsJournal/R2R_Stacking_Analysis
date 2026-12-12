@@ -1,3 +1,13 @@
+**12/12 10:54 — rc7 → `cd748e75`(게이트 u204j 초록) · S7-184 받음 · §2 맞추기 고침 다섯 · 중복 든 데이터 세트의 사진 · §4 디스크 · 게이트 u204k(`d17ea89f`) · CI 릴리스 실행 다시(48915801245) 도는 중**
+- **u204j**(`cd748e75` · 로그 그대로): unit `876 passed` · backend `1335 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.0m)` · flaky 0. 새 리뷰 S7-184(막는 줄 없음) 읽고 → rc7 `6b51530d..cd748e75`(낱말 140 → 18 · 시험표의 시험 · 결함 둘 고침).
+- **§2-1 중복 든 데이터 세트**: 시드 스크립트 `--repeat` → `log.BarsData_repeat`(시드 + 11-03 의 SEQ4 롤 1 을 그대로 다시(가 720 행) · SEQ5 롤 R-012 를 다른 EquipmentId 로 다시(나 567 행)) → **0.6 의 마지막 판(v06wt) 코드로 받음** → bar 15 · **NG 조각 1,288** · NG 롤 2(옛 판이 실제로 만든 꼴) → 사본 폴더에서 이 판의 서버(제 포트 8058)로 [모두 이 판에 맞추기]:
+  - 보고(화면 그대로): `두 번 들어간 행 1,287 뺌(가 720 · 나 567) · 쓸 수 있는 bar 15 → 15 · NG 1,288 → 1 · NG 였던 롤 2 → 1 · 미리 셈한 롤 1 · 예상 13초 · 실제 16초` — **뺀 수 = 넣은 수(720 + 567) 그대로**. 남은 NG 1 은 시드의 원래 NG bar(깨끗한 0.6 사본에도 있음).
+  - 사진 `shots_1212/S8_9d_{plan,running,report}{,_1366}.png`. 찍으며 고친 것: 뺀 행 수의 쉼표 · 다시 만들기 줄이 '고침 · DB 연결'(DB 에 안 닿음) → '받은 행 읽기'. 같은 사본으로 두 번째 돌리면 그 서버의 기록 때문에 예상이 '2초'(작은 세트는 고정 몫이 큼 — 정직한 값) — 사진은 기록 없는 첫 돌림의 것.
+- **§2-2 ~ 4**: 보고에 NG 롤 a → b · 미리 셈한 롤 · 예상 대 실제 · 계획표 열 머리 · 크기에 행 수 · 맨 아래 '디스크 · 메모리 됨 / 모자람 n 개' · 도는 중 [이것 끝나면 멈춤](시험: 지금 것 끝 · 다음 줄 '멈춤') · [모두 그만두기](풍선에 뜻). §2-5 세 말: 새 낱말 15 는 en · zh-CN 을 함께 넣음(빠진 목록 18 그대로) — 넘침 사진은 남음.
+- **시험표 더 채움**: C `test_cache.py::test_cache_status_clear_and_the_load_summary`(비운 뒤 받기 · bar 같음) · A `test_old_versions.py::test_the_same_day_loaded_by_this_version_gives_the_v06_bars`(0.6 의 bar 와 uid · 상태 · 롤 · 숫자 열 모두 같음) · N `test_rebuild_rows.py::test_screens_and_the_precompute_go_on_while_rows_are_added` — 게이트 나무 `67 passed`.
+- **CI**: 앞 실행의 빨강 고침 `f54dd112` · `test_stacker_like` 첫 물음을 잰 것 고침 → 다시 실행 중. Windows pytest 는 앞 실행에서 ubuntu 와 같은 8 개만 짐(모두 고친 것).
+- **§4 디스크**: 9.6 GB → 12 GB — 제 옛 사본 아홉(12/03 ~ 12/10 · 서버가 쓰지 않음) 지움. 사본이 큰 사본의 복제(같은 블록)라 돌아온 것이 적음. 남은 제 것: `scratch_big` · `scratch_rb`(미리 셈 때 재기) · 작은 것들. 사용자의 파일 · Docker 는 건드리지 않음.
+
 **12/12 10:16 — 시험표 L: CI 릴리스 실행을 손으로(`feat/v0.7-rc7` = `6b51530d` · 실행 48908281180) → 빨강 넷 · 까닭을 찾아 고침 `f54dd112` · 게이트 u204j(`cd748e75`) backend `1335 passed` · e2e 도는 중**
 - CI 는 **rc4 · rc5 · rc6 태그 실행부터 빨강**이었음(목록: rc6 `pytest DB` · `pytest (ubuntu)` · 묶음). 이번 실행(로그 그대로):
   - `pytest (ubuntu-latest)`: 9 failed — 8 은 **시험 쪽 글 읽기 · 쓰기에 encoding 없음**(CI 는 `PYTHONWARNDEFAULTENCODING=1` 로 EncodingWarning 을 오류로 · 이 맥의 게이트는 그 설정이 없어 못 봄) · 1 은 `test_stacker_like::test_queries_are_cache_lookups`(CI 기계의 시간 0.32 초 > 0.2 — 느린 기계의 셈 · 손대지 않음 · 다음 실행에서 봄). **제 새 시험 하나(`test_delete_while_a_screen_writes_its_cache`)도 그 하나**.
