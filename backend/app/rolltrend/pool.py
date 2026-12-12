@@ -198,7 +198,15 @@ def labels_iter(ds: str, items: list[tuple[str, str, str]], one: Callable[[tuple
             yield one(it)
         return
     t0 = time.time()
-    futs = [(it, pool.submit(_label, ds, *it, (only_of or {}).get(it[2]))) for it in items]
+    try:
+        futs = [(it, pool.submit(_label, ds, *it, (only_of or {}).get(it[2]))) for it in items]
+    except Exception as e:  # noqa: BLE001 — (시험표 L: the kept pool's workers died before — submit refuses at once) → let it go · the main process
+        if "BrokenProcessPool" not in type(e).__name__:
+            raise
+        shutdown()
+        for it in items:
+            yield one(it)
+        return
     try:
         for it, f in futs:
             try:
@@ -245,7 +253,13 @@ def make_many(ds: str, rolls: list[tuple[str, str, str]], keep: Callable[[tuple,
     pool = _get(n)
     if pool is None:
         return {**make_many(ds, rolls, keep, stop, step, 1), "why": _said["why"] or "띄우지 못함"}
-    futs: list[tuple[tuple, Future]] = [(r, pool.submit(_make, ds, *r)) for r in rolls]
+    try:
+        futs: list[tuple[tuple, Future]] = [(r, pool.submit(_make, ds, *r)) for r in rolls]
+    except Exception as e:  # noqa: BLE001 — (시험표 L: the kept pool's workers died before — submit refuses) → let it go · one process
+        if "BrokenProcessPool" not in type(e).__name__:
+            raise
+        shutdown()
+        return {**make_many(ds, rolls, keep, stop, step, 1), "why": "일꾼이 꺼짐"}
     made = failed = 0
     for i, (r, f) in enumerate(futs):
         if stop and stop():
