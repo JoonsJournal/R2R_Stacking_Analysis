@@ -38,7 +38,10 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
   const [eq, product] = (rolls[0] ?? '').split('|');
   const scope = useMemo(() => ({ eq, product, rolls: rolls.map((r) => r.split('|').slice(2).join('|')) }), [eq, product, rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const [steps, setSteps0] = useState<Step[]>(() => { try { return JSON.parse(String(opt.steps || '[]')) as Step[]; } catch { return []; } }); // (kept with the window)
-  const setSteps = (f: (xs: Step[]) => Step[]) => setSteps0((xs) => { const v = f(xs); setOpt('steps', JSON.stringify(v)); return v; });
+  // (12/12: the window's option set outside the state's updater — React runs that during render, and setOpt is the frame's
+  //  state: 'Cannot update FrameApp while rendering WhatifBody' in the dev build)
+  const stepsNow = useRef(steps); stepsNow.current = steps;
+  const setSteps = (f: (xs: Step[]) => Step[]) => { const v = f(stepsNow.current); stepsNow.current = v; setSteps0(v); setOpt('steps', JSON.stringify(v)); };
   // (a window put elsewhere — arranged · a tab — is made again: a result had (its key kept) is asked again, the server keeps it)
   const [asked, setAsked] = useState<{ scope: typeof scope; steps: Step[] } | null>(() => (opt.assume && eq ? { scope, steps } : null));
   const sameScope = !!asked && JSON.stringify(asked.scope) === JSON.stringify(scope); // (another model · rolls picked: the answer asked for others is not shown here — [계산] again)
