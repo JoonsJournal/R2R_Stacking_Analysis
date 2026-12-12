@@ -129,8 +129,8 @@ def _kept(p):
 
 
 def test_the_users_files_survive_every_save_path(client):
-    """S7-182 §3 ①: the four through the real paths — a load into the same set (더 받기) · the recompute job · the rebuild
-    (above) — each by its name."""
+    """S7-182 §3 ①: the four through the real paths — a load into the same set (더 받기) · the recompute job · the roll split
+    saved and reset · the rebuild — each by its name."""
     c = client
     ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
     p = store.registry.path(ds["id"])
@@ -147,6 +147,14 @@ def test_the_users_files_survive_every_save_path(client):
             break
         time.sleep(0.1)
     assert s and s["status"] == "done" and _kept(p), "다시 계산"
+    # (시험표 I: the roll split saved · the rebuild — the four each time)
+    r = c.post(f"/datasets/{ds['id']}/rolls", json={"gap_minutes": 30})
+    assert r.status_code == 200, r.text
+    assert _kept(p), "롤 나눔 저장"
+    c.post(f"/datasets/{ds['id']}/rolls", json={"reset": True})
+    assert _kept(p), "롤 나눔 되돌림"
+    s = _wait(c, c.post(f"/datasets/{ds['id']}/rebuild").json()["job_id"])
+    assert s["status"] == "done" and _kept(p), "다시 만들기"
 
 
 def test_every_name_in_a_real_folder_is_classified(client):
