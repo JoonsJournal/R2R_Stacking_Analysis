@@ -44,7 +44,7 @@ export function AlignPanel({ close }: { close: () => void }) {
     const rows = rj?.rows ?? [];
     const done = rows.filter((r) => r.state === 'done').length, left = rows.filter((r) => r.state === 'waiting' || r.state === 'running').reduce((a, r) => a + Math.max(0, (r.eta_s ?? 0) - (r.state === 'running' ? (r.elapsed_s ?? 0) : 0)), 0);
     return (
-      <div className="baro-old baro-modal" data-testid="align-run" data-status={rj?.status ?? 'running'} style={{ width: 'min(1000px, 88cqw)' }}>
+      <div className="baro-old baro-modal" data-own-head="" data-testid="align-run" data-status={rj?.status ?? 'running'} style={{ width: 'min(1000px, 88cqw)' }}>
         {head(rj && rj.status !== 'running' ? t('baro.al.ended') : t('baro.al.running', { n: done, of: rows.length }), rj?.status === 'running' ? t('baro.al.leftAll', { d: sec(left) }) : '')}
         <div style={{ margin: '10px 0' }}><Bar f={rows.length ? (done + (rows.find((r) => r.state === 'running')?.total ? (rows.find((r) => r.state === 'running')!.n ?? 0) / rows.find((r) => r.state === 'running')!.total! : 0)) / rows.length : 0} /></div>
         <table className="small" style={{ width: '100%', borderCollapse: 'collapse' }}><tbody>
@@ -64,7 +64,7 @@ export function AlignPanel({ close }: { close: () => void }) {
       </div>);
   }
   return (
-    <div className="baro-old baro-modal" data-testid="align-plan" style={{ width: 'min(1000px, 88cqw)' }}>
+    <div className="baro-old baro-modal" data-own-head="" data-testid="align-plan" style={{ width: 'min(1000px, 88cqw)' }}>
       {head(t('baro.al.title'), plan ? t('baro.al.planSub', { n: todo.length, of: plan.length }) : t('baro.al.checking'))}
       {!plan && <div style={{ margin: '12px 0' }} data-testid="align-checking"><Bar f={pj?.fraction ?? 0} /><div className="small" style={{ color: C.sub, marginTop: 4 }}>{t('baro.al.checkLine', { n: pj?.n ?? 0, of: pj?.total ?? 0, d: sec(pj?.elapsedS) })}</div></div>}
       {plan && <table className="small" style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}><tbody>
