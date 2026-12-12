@@ -14,7 +14,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   let p;
   const model = async (eq) => { // (a fresh page · that equipment's model picked in the explorer)
-    p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: 'dark' })).newPage();
+    p = await (await b.newContext({ viewport: { width: Number(process.env.W || 1920), height: 1080 }, colorScheme: 'dark' })).newPage();
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
@@ -40,6 +40,11 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const chip = (await body.locator('.muted').filter({ hasText: '돌아감' }).first().innerText().catch(() => '')).trim();
     check(`① 90°: "${chip}" · "${head.slice(0, 80)}" · ② ${await body.getByTestId('whatif-flow').count()} · up ${n.up} · down ${n.down} · same ${n.same}`,
       /FP4 90° 돌아감 → 바로잡음/.test(chip) && (await body.getByTestId('whatif-flow').count()) === 1 && n.up + n.down > 0 && (await body.getByTestId('whatif-m1-180').count()) === 0, { chip, head, n });
+    { // ⑧ the same at 90° — the turned camera's corner moves sideways
+      const three = body.getByTestId('whatif-m1bar-3d'); await three.waitFor({ timeout: 60000 }).catch(() => {});
+      if (OUT && await three.count()) { await three.scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(body.getByTestId('whatif-m1bar'), { path: `${OUT}/M1_3d_90_d${process.env.W || 1920}.png` }); }
+      check(`⑧ 3D 90°: 칸 ${await three.count()}`, (await three.count()) === 1, {});
+    }
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_90_d1920.png` });
     await p.context().close();
     // ② 180° — no grade moves · said · ② ③ folded
@@ -55,6 +60,12 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       const dark = await bar.locator('[data-testid=whatif-m1bar-after] tr[data-changed="1"]').count();
       check(`⑦ 180° bar: "${say}" · 바뀐 지수 ${nch} · 굵은 줄 ${dark} · 지금 "${g0.slice(0, 40)}" = 뒤 "${g1.slice(0, 40)}"`,
         /그대로/.test(say) && nch > 0 && dark === nch && g0.replace(/^.*?등급/, '') === g1.replace(/^.*?등급/, ''), { say, nch, dark, g0, g1 });
+    }
+    { // ⑧ 3D [지금 | 가정] (S7-188 §4): the bar's 3D in the M1 panel — a canvas, its words · the faint rings of now under the assumed
+      const three = body.getByTestId('whatif-m1bar-3d'); await three.waitFor({ timeout: 60000 }).catch(() => {});
+      const has = await three.count(), canvas = has ? await three.locator('canvas').count() : 0, words = has ? (await three.innerText()).replace(/\s+/g, ' ').trim() : '';
+      check(`⑧ 3D [지금 | 가정] 180°: 칸 ${has} · 그림 ${canvas} · "${words.slice(0, 70)}"`, has === 1 && canvas === 1 && /옅은 테/.test(words) && /180°/.test(words), { has, canvas, words });
+      if (OUT && has) { await three.scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(body.getByTestId('whatif-m1bar'), { path: `${OUT}/M1_3d_180_d${process.env.W || 1920}.png` }); }
     }
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_180_d1920.png` });
     await p.context().close();
