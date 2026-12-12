@@ -337,8 +337,10 @@ class JobManager:
                     raise InterruptedError
             except InterruptedError:
                 self._cancelled(job)
-            except remote.RemoteFailed:  # classified in the load's process (job.error · error_info set)
+            except remote.RemoteFailed as e:  # classified in the load's process (job.error · error_info set)
                 with job.lock:
+                    if not job.error:  # (시험표 E: the load's process died — no classified error came back; its own words)
+                        job.error = str(e)
                     job.stage_state[job.stage] = "warn"
                     job.status = "failed"
             except Exception as e:  # noqa: BLE001 — reported to the user, previous dataset stays active

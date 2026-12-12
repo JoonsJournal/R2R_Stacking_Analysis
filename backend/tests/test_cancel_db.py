@@ -176,3 +176,40 @@ def test_the_watchdog_ends_a_statement_that_ignores_the_cancel(client, monkeypat
     assert s["cancel"]["forced"] or took < 1.0  # python-tds returns from execute at WAITFOR's DONE: the batch check stops it
     if drv == "pytds":  # the shut socket ends the session; pymssql's abandoned statement may run on (shown to the user)
         assert _gone(delay=delay)
+
+
+def test_a_load_process_killed_midway_leaves_the_data_set_and_its_leftovers_go(client, monkeypatch):
+    """시험표 E: the load's own process killed (SIGKILL — as a crash or a power cut of that process) while it reads rows into an
+    existing data set → the job ends failed with its words · the data set the same bytes · what a restart sweeps leaves nothing
+    of that load (`recover_leftovers` — as at the server's start)."""
+    import multiprocessing as mp
+    import os
+    import signal
+
+    from app.store import recover_leftovers
+    c, _drv = client
+    base = _wait(c, f"/load/{c.post('/sites/test/load', json={**BASE, 'new_dataset': True}).json()['job_id']}")
+    assert base["status"] == "done", base.get("error")
+    ds = base["summary"]["datasets"][0]["id"]
+    p = store.registry.path(ds)
+    names = ("dataset.json", "bar_features.parquet", "db_rows.parquet")
+    before = {n: (p / n).read_bytes() for n in names if (p / n).exists()}
+    _slow(monkeypatch, "range_rows_sql", "window_rows_sql", "equip_rows_sql", slow="WAITFOR DELAY '00:00:05';\n")
+    job = c.post("/sites/test/load", json={"from": "2026-11-03T09:00:00", "to": "2026-11-03T10:59:59", "dataset": ds}).json()["job_id"]
+    t, kid = time.time(), None
+    while time.time() - t < 60 and kid is None:
+        s = c.get(f"/load/{job}").json()
+        if s["status"] not in ("running", "queued"):
+            break
+        if s["stage"] == "fetch":
+            kid = next((x for x in mp.active_children() if x.name == f"load-{job}"), None)
+        time.sleep(0.05)
+    assert kid is not None, s
+    os.kill(kid.pid, signal.SIGKILL)
+    s = _wait(c, f"/load/{job}")
+    assert s["status"] == "failed" and s.get("error"), (s["status"], s.get("error"))
+    assert {n: (p / n).read_bytes() for n in before} == before
+    recover_leftovers(store.registry.root, now=time.time() + 10 ** 6)  # (a restart much later: every unfinished copy is old)
+    root = store.registry.root
+    assert not [x.name for x in root.iterdir() if x.name.startswith(f".{ds}.")]
+    assert not list((root / ".staging").glob("*")) if (root / ".staging").exists() else True
