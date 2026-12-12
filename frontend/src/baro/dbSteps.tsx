@@ -148,7 +148,9 @@ export function DbRange({ site, back, close, head }: { site: string; back: () =>
         <button type="button" className="core-btn t-body" data-testid="dbs-more-btn" aria-expanded={more} onClick={() => setMore((x) => !x)}>{t('baro.dbc.more')} {more ? '≪' : '≫'}</button>
         <span style={{ flex: 1 }} />
         {L.pj?.status === 'running' && <button type="button" className="core-btn t-body" onClick={() => L.cancelPreview()}>{t('baro.dbs.previewStop')}</button>}
-        <button type="button" className="core-btn t-body" data-testid="dbs-preview-go" disabled={!!L.periodErr || L.busy === 'preview'} onClick={() => void L.doPreview()}>{pv ? t('baro.dbs.previewAgain') : '조회 미리보기'}</button>
+        <button type="button" className="core-btn t-body" data-testid="dbs-preview-go" disabled={!!L.periodErr || L.busy === 'preview'}
+          data-why={L.periodErr ? `period: ${L.periodErr}` : L.busy === 'preview' ? `preview: ${L.pj?.status ?? 'starting'} · ${L.pj?.stage ?? ''}` : ''}
+          title={L.periodErr ?? (L.busy === 'preview' ? t('baro.dbs.previewWait') : undefined)} onClick={() => void L.doPreview()}>{pv ? t('baro.dbs.previewAgain') : '조회 미리보기'}</button>
         <button type="button" className="core-btn t-body" onClick={close}>{t('baro.dbc.cancel')}</button>
         <button type="button" className="core-btn t-body on" data-testid="db-load-go" disabled={!canLoad} onClick={() => void L.doLoad()}>{t('baro.dbs.load')}</button>
       </div>

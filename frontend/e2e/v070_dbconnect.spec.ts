@@ -60,7 +60,10 @@ test('[연결] → the range of that site in the modal → a load ends with the 
     await m.getByRole('button', { name: '최근 1일로 넓히기' }).click();
     await m.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check({ timeout: 60_000 });
   });
-  await m.getByRole('button', { name: '조회 미리보기' }).click();
+  // (S7-187 §3: the flaky of u204m — the button stayed off 3 minutes; when it does again, the failure says why: period · preview)
+  const go = m.getByRole('button', { name: '조회 미리보기' });
+  await expect.poll(async () => ((await go.isEnabled()) ? 'on' : `off — ${await go.getAttribute('data-why')}`), { timeout: 60_000 }).toBe('on');
+  await go.click();
   await expect(m.getByTestId('db-preview')).toBeVisible({ timeout: 30_000 });
   const name = `e2e-dbc-${Date.now()}`;
   await m.getByLabel('DB 데이터셋 이름').fill(name);
