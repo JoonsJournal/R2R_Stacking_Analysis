@@ -161,6 +161,18 @@ def test_10_modes_orthogonal():
         assert sum(x ** 2 for x in md.values()) == pytest.approx(0.25 * (u ** 2).sum() + 0.25 * (v ** 2).sum())
 
 
+def _close(a, b, rel=1e-9, abs_=1e-12) -> bool:
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_close(a[k], b[k], rel, abs_) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_close(x, y, rel, abs_) for x, y in zip(a, b, strict=True))
+    if isinstance(a, float) or isinstance(b, float):
+        if a is None or b is None:
+            return a is b
+        return a == pytest.approx(b, rel=rel, abs=abs_, nan_ok=True)
+    return a == b
+
+
 def test_11_settle_radius_answers_as_before(monkeypatch):
     monkeypatch.setattr(ca, "SETTLE_CARD", False)  # (걸음 0 S7 자리 잡기: the switch off → the answer exactly as before)
     monkeypatch.setattr(ca, "RADIUS_CARD", False)  # (걸음 0 S7 변하는 모양: the same)
@@ -168,7 +180,7 @@ def test_11_settle_radius_answers_as_before(monkeypatch):
     for sid, want in exp.items():
         rolls = real(sid)
         got = json.loads(json.dumps({"settle": ca._settle(rolls, S, C), "radius": ca._radius(rolls, S, C)}, sort_keys=True, default=float))
-        assert got == want, sid
+        assert _close(got, want), sid  # (to 1e-9 — the answers were kept on macOS; Linux · Windows differ in the last bits: release CI 12/12)
 
 
 def test_12_covered_share_equals_the_layers(monkeypatch):
