@@ -23,8 +23,9 @@ export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Pr
   const walk0 = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walk0.nextNode(); n; n = walk0.nextNode()) { if (!(n.textContent ?? '').trim() || n.parentElement?.closest('svg, [data-png-skip]')) continue; const rg = document.createRange(); rg.selectNodeContents(n); right = Math.max(right, rg.getBoundingClientRect().right - box.left); }
   // (S7-190b ② · 판 2: a plate card keeps its whole width and is padded to the plate's ratio — 3 : 2)
-  const width = ratio ? box.width : Math.min(box.width, Math.ceil(right + 24) || box.width);
-  const height = ratio ? Math.max(box.height, Math.round(width / ratio)) : box.height;
+  const width0 = ratio ? box.width : Math.min(box.width, Math.ceil(right + 24) || box.width);
+  const height = ratio ? Math.max(box.height, Math.round(width0 / ratio)) : box.height;
+  const width = ratio ? Math.max(width0, Math.round(height * ratio)) : width0; // (a card taller than its width ÷ ratio: the sides padded)
   const cv = document.createElement('canvas');
   cv.width = Math.ceil(width * scale); cv.height = Math.ceil(height * scale);
   const g = cv.getContext('2d');

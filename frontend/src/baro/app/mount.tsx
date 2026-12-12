@@ -55,6 +55,15 @@ export function mountV07(el: HTMLElement): void {
       createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.CamTurnCard eq={d.equip_id} f={d.family as never} rolls={d.rolls} onFp={() => undefined} onAnim={() => undefined} onWhatif={() => undefined} /></div></StrictMode>); });
     return;
   }
+  // (S7-191a 판 13: the shake card from the scene copy's SCX17 — FP3 X loud in R2 · `?cardsheet=shake[&theme=light]`, no frame)
+  if (q?.get('cardsheet') === 'shake') {
+    const th = q.get('theme') === 'light' ? 'light' : 'dark'; applyTheme(th);
+    document.body.style.background = color('surface-0', th); document.body.style.color = color('text-1', th);
+    void Promise.all([loadFieldTerms(), import('../../views/cause/camCards'), import('../../views/cause/fixtures/shake_x17.json')]).then(([, m, fx]) => {
+      const d = (fx as { default: { equip_id: string; cam: number; loud: string[]; of: number; sig: unknown } }).default;
+      createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.CamShakeCard eq={d.equip_id} cam={d.cam} sig={d.sig as never} loud={d.loud} of={d.of} /></div></StrictMode>); });
+    return;
+  }
   // (the old parts' notices — useUI.notify: a save's or a run's failure — the 2판 frame drew none; 재대조 S8 §9-1)
   void loadFieldTerms().finally(() => { const def = baroApp(); createRoot(el).render(<StrictMode><FrameApp def={def} /><SharedConfirmHost /><div className="baro-old"><Toasts /></div></StrictMode>); }); // (8단계 §3-3: the shared settings' question)
 }

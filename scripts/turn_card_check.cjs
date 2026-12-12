@@ -26,7 +26,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const hot = await c.locator('[data-testid=turn-plate-cell][data-cam=FP3][data-state=r180]').count(), cells = await c.getByTestId('turn-plate-cell').count(), corners = await c.getByTestId('turn-plate-corner').count();
     const bad = await c.locator('[data-testid=turn-plate-corner][data-bad="1"]').getAttribute('data-cam');
     let ex = '', ratioOk = false;
-    if (th === 'dark') { const [d] = await Promise.all([p.waitForEvent('download'), c.getByTestId('turn-plate-png').click()]); const f = await d.path(); const buf = require('fs').readFileSync(f); ex = `${buf.readUInt32BE(16)}×${buf.readUInt32BE(20)}`; ratioOk = Math.abs(buf.readUInt32BE(16) / buf.readUInt32BE(20) - 1.5) < 0.01; }
+    if (th === 'dark') { const [d] = await Promise.all([p.waitForEvent('download'), c.getByTestId('turn-plate-png').click()]); const f = await d.path(); const buf = require('fs').readFileSync(f); ex = `${buf.readUInt32BE(16)}×${buf.readUInt32BE(20)}`; ratioOk = Math.abs(buf.readUInt32BE(16) / buf.readUInt32BE(20) - 1.5) < 0.002; }
     check(`${th}: plate ${plate} · ${deg} · scenes ${scenes} · panels ${panels.join('')} · cells ${cells} (FP3 180° ${hot}) · corners ${corners} (${bad})${ex ? ` · 그림으로 ${ex}` : ''}`,
       plate === '1' && deg === '180°' && scenes === 3 && panels.every((n) => n === 1) && cells === 12 && hot === 3 && corners === 4 && bad === 'FP3' && (th !== 'dark' || ratioOk), { plate, deg, scenes, panels, cells, hot, corners, bad, ex });
     await ctx.close();
