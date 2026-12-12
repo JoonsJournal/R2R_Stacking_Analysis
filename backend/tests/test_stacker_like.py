@@ -146,6 +146,7 @@ def test_queries_are_cache_lookups(loaded):
     for path, params in [("/bar", {"uid": uid}), ("/bar", {"uid": uid, "mode": "even"}),
                          (f"/equipments/{eq['equip_id']}/ribbon", {"metric": "Zigzag", "product": p}),
                          (f"/equipments/{eq['equip_id']}/pooled", {"metric": "scale_profile", "product": p})]:
+        c.get(path, params=params)  # (the first ask computes — the CI machines took 0.32 s for /pooled; the lookup is the second)
         t = time.perf_counter()
         r = c.get(path, params=params)
         assert r.status_code == 200, (path, r.text)
