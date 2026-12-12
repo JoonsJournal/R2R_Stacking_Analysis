@@ -41,7 +41,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   // the three panels · the comparison 'none' · the motion's slider moves the bar · page errors 0.
   { const p = await (await b.newContext({ viewport: { width: 1366, height: 1000 }, colorScheme: 'dark' })).newPage();
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-    await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate', '1'); } catch { /* */ } });
+    await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.sway', '1'); } catch { /* */ } });
     await p.goto(`${BASE}/?shell=v07&cardsheet=sway&theme=dark`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     const c = p.getByTestId('sway-card').first();
     const plate = await c.getAttribute('data-plate'), film = await c.getByTestId('sway-film-plate').count(), panels = await Promise.all(['sway-plate-path', 'sway-plate-fold', 'sway-plate-motion-panel', 'sway-plate-cmp'].map((t) => c.getByTestId(t).count()));

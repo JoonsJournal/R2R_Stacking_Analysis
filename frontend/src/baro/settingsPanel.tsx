@@ -1,6 +1,7 @@
 // 8단계 §2-4 (시안 6): 설정 — 갈래: 언어와 지역 · 분석 기준(읽기만) · 표시 · 설비 규격(모두에게 — 먼저 물음 §3-3) · 이 PC · 처음 값으로.
 // This PC's own (내 위치 · '다음에도 이 사이트로') are this browser's (anda.baro.*) — at once · [처음 값으로]. The analysis criteria are
 // read only here (they reach the grade — changed in the server's settings file, then a recomputation): no way to write them on screen.
+import { PLATE_CARDS, plateKey, plateOn, setPlate, type PlateCard } from '../lib/cardPlate';
 import { useEffect, useState } from 'react';
 import { api, setApiDataset, type DatasetInfo } from '../api';
 import { AccumulatePanel } from '../views/AccumulatePanel';
@@ -13,7 +14,7 @@ import { About } from './panels';
 import { countryName, myCountry, myTz, WHERE_EVENT } from './whereChips';
 import './oldParts.css';
 
-const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site', 'anda.baro.cardPlate']; // (cardPlate: S7-190b ② — the plate cards)
+const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site', ...PLATE_CARDS.map(plateKey)]; // (the plate cards: S7-190b ② · S7-191a §4)
 const SECTIONS = ['region', 'criteria', 'shared', 'pc'] as const;
 const SHARED = new Set<string>(['criteria', 'shared']); // (the sections that hold for everyone using this server — 시안 6 '모두')
 const ZONES: Record<string, string> = { KR: 'KST · UTC+9', CN: 'CST · UTC+8', PH: 'PHT · UTC+8' };
@@ -25,7 +26,7 @@ export function SettingsPanel({ root }: { root: string | null }) {
   setApiDataset(root); // (the display panel's floors read the data set the frame shows)
   const [sec, setSec] = useState<(typeof SECTIONS)[number]>('region');
   const [where, setWhere] = useState(() => { try { return localStorage.getItem('anda.baro.where') ?? ''; } catch { return ''; } });
-  const [plate, setPlate] = useState(() => { try { return localStorage.getItem('anda.baro.cardPlate') === '1'; } catch { return false; } });
+  const [plate, setPlateS] = useState(() => Object.fromEntries(PLATE_CARDS.map((c) => [c, plateOn(c)])) as Record<PlateCard, boolean>);
   const [s, setS] = useState<AppSettings | null>(null);
   useEffect(() => { void api.settings().then(setS).catch(() => setS(null)); }, []);
   const [dss, setDss] = useState<DatasetInfo[] | null>(null);
@@ -60,10 +61,12 @@ export function SettingsPanel({ root }: { root: string | null }) {
             <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.whereNote')}</span>
           </div>
           <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.cardPlate')}</span>
-          <label className="row" style={{ gap: 8, alignItems: 'center' }}>
-            <input type="checkbox" data-testid="setp-card-plate" checked={plate} onChange={(e) => { setPlate(e.target.checked); try { if (e.target.checked) localStorage.setItem('anda.baro.cardPlate', '1'); else localStorage.removeItem('anda.baro.cardPlate'); } catch { /* the browser's own */ } }} />
+          <div className="row" style={{ gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+            {PLATE_CARDS.map((c) => <label key={c} className="row" style={{ gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" data-testid={`setp-card-plate-${c}`} checked={plate[c]} onChange={(e) => { setPlate(c, e.target.checked); setPlateS((p) => ({ ...p, [c]: e.target.checked })); }} />
+              <span className="t-body">{t(`baro.setp.cardPlate.${c}`)}</span></label>)}
             <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.cardPlateNote')}</span>
-          </label>
+          </div>
           <span className="t-body" style={{ fontWeight: 600, alignSelf: 'start' }}>{t('baro.setp.time')}</span>
           <div className="small" data-testid="setp-time" style={{ color: 'var(--text-2)' }}>{t('baro.setp.timeSite')}</div>
           <div style={{ gridColumn: '1 / -1', border: '1px solid var(--stroke-2)', borderRadius: 6, padding: '10px 14px' }} data-testid="setp-where-help">

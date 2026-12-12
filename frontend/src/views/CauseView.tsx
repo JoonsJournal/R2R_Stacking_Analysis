@@ -497,7 +497,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
         {v ?? '—'}{low && !ok ? ' (읽을 수 없음)' : ''}</td>;
     };
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
-      {cam && fl && (fl.tests.turn ? <CamTurnCard eq={d.equip_id} f={fl} onFp={onFp} onAnim={onAnim} onWhatif={onWhatif} /> : <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />)}{/* (U-196: a turned installation · the switch off: the per-axis card) */}
+      {cam && fl && (fl.tests.turn ? <CamTurnCard eq={d.equip_id} f={fl} rolls={d.rolls} onFp={onFp} onAnim={onAnim} onWhatif={onWhatif} /> : <CamFlipCard eq={d.equip_id} f={fl} bands={bands} channels={cam.channels} onFp={onFp} />)}{/* (U-196: a turned installation · the switch off: the per-axis card) */}
       {cam && <TurnLinesList lines={(cam as unknown as { turns?: TurnLines }).turns} />}
       {cam && fl && <CamGrid pairs={(fl as unknown as { pairs?: (number | null)[][][] }).pairs} channels={cam.channels} flipped={(fl.tests.relation as string[] | undefined) ?? []} />}{/* (W-1: the correlation grid under the card) */}{/* (U-183 D: the field card first — the tables below as they were) */}
       {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} loud={(nz.tests.rolls as string[] | undefined) ?? []} of={Number(nz.tests.of_rolls ?? 0)} />}{/* (검토 S7-96 §2-2: the rolls the judgement saw loud) */}

@@ -9,6 +9,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWinWords } from '../../lib/winStore';
 import { useTheme } from '../../lib/theme';
+import { plateOn } from '../../lib/cardPlate';
+import { PlatePanel } from './platePanel';
 import { GlyphPlain } from '../../components/GlyphPlain';
 import { saveCardPng } from '../../lib/cardPng';
 import { saveCardPdf } from '../../lib/cardPdf';
@@ -19,9 +21,6 @@ import type { CauseFamily, CauseRoll } from '../../api';
 import { BAND_HATCH, RollBand } from './rollBand';
 
 export const SWAY_CARD = { on: true };
-/** (S7-190b ② · 판 2: the card as the plate — this PC's choice, off at first; the reviewer turns it on after the pictures) */
-export const PLATE_KEY = 'anda.baro.cardPlate';
-export const plateOn = (): boolean => { try { return localStorage.getItem(PLATE_KEY) === '1'; } catch { return false; } };
 
 type Wave = { period: number; med: (number | null)[]; q25: (number | null)[]; q75: (number | null)[] };
 export type Sway = CauseFamily & { flow?: { x: number; y: number }[][]; ridge_x?: number[][]; ridges?: (number | null)[][]; wave?: (Wave | null)[]; pp?: (number | null)[];
@@ -232,15 +231,13 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
       <div className="small muted">{w('baro.card.sway.note', {}, '물결이 있어도 NG 가 늘지 않으면 문제가 아닐 수 있음 — 같은 롤 안 견줌은 영향 보기(rc6)')}</div>
     </div>
   );
-  if (plateOn()) { // (S7-190b ② · 판 2: the same numbers laid out as the plate — the panels fill the card's width)
+  if (plateOn('sway')) { // (S7-190b ② · 판 2: the same numbers laid out as the plate — the panels fill the card's width)
     const amp = Math.max(1e-9, ...med.filter(Number.isFinite).map(Math.abs));
     const word = (v: number) => (!Number.isFinite(v) || Math.abs(v) < amp * 0.25 ? w('baro.card.sway.p.still', {}, '제자리') : v >= amp * 0.75 ? w('baro.card.sway.p.top', {}, '가장 위') : v <= -amp * 0.75 ? w('baro.card.sway.p.bottom', {}, '가장 아래') : v > 0 ? w('baro.card.sway.p.up', {}, '위로') : w('baro.card.sway.p.down', {}, '아래로'));
     const BP = 120, kP = (BP / 4) / big;
     const fillsP = dark ? { out: 'rgba(251,146,60,0.85)', left: 'rgba(96,165,250,0.75)' } : undefined; // (S7-191 ② -1: the tokens #fb923c · #60a5fa in dark — light keeps its pale ones)
     const scenesP = [0, 60, 120, 180, 240, 300].map((deg, j) => ({ deg, v: med[Math.round(deg / 15) % 24], layer: Math.round((deg / 360) * (P || 0)), last: j === 5 }));
-    const panel = (title: string, body: ReactNodeT, testid: string, foot?: string) => (
-      <div data-testid={testid} data-plate-box style={{ border: '1px solid var(--stroke-1)', borderRadius: 8, padding: '12px 16px', minWidth: 0 }}>
-        <div style={{ fontWeight: 600, marginBottom: 8 }}>{title}</div>{body}{foot && <div className="small muted" style={{ marginTop: 6 }}>{foot.split(' · ').map((x, j) => <div key={j}>{x}</div>)}</div>}</div>);
+    const panel = (title: string, body: ReactNodeT, testid: string, foot?: string) => <PlatePanel title={title} foot={foot} testid={testid}>{body}</PlatePanel>;
     const filmP = panel(w('baro.card.sway.p.film', { n: P }, `필름 띠 — 한 주기(${P} 층)의 장면 여섯 · 위에서 본 판 · 점선 = 설계 자리 · 주황 = 밖으로 나간 몫 · 파랑 = 비운 몫 (과장)`),
       <svg viewBox={`0 0 ${6 * 200} ${BP + 130}`} width="100%" height={BP + 130} role="img" aria-label={w('baro.card.sway.filmAria', {}, '한 주기 여섯 위상의 판')} data-testid="sway-plate-film-svg">
         {scenesP.map((q, j) => <TracePlate key={j} x0={40 + j * 200} y0={18 + BP / 4} B={BP} ty={(Number.isFinite(q.v) ? q.v : 0) * kP} arrow={false} under={BP / 4 + 22} fills={fillsP}

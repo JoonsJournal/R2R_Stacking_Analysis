@@ -1,0 +1,18 @@
+// S7-190b ② · S7-191a §4: the field cards laid out as the plates (판 2 · 12 · 13) — one setting, a switch per card, this PC only.
+// The first values are the reviewer's: a card is on at first only once its pictures are accepted.
+export type PlateCard = 'sway' | 'turn' | 'shake';
+export const PLATE_CARDS: PlateCard[] = ['sway', 'turn', 'shake'];
+export const PLATE_DEFAULT: Record<PlateCard, boolean> = { sway: false, turn: false, shake: false };
+export const plateKey = (c: PlateCard) => `anda.baro.cardPlate.${c}`;
+/** On: this PC's choice ('1' · '0'), else the first value. */
+export function plateOn(c: PlateCard): boolean {
+  try { const v = localStorage.getItem(plateKey(c)); if (v === '1') return true; if (v === '0') return false; } catch { /* the browser's own */ }
+  return PLATE_DEFAULT[c];
+}
+export function setPlate(c: PlateCard, on: boolean): void {
+  try { if (on === PLATE_DEFAULT[c]) localStorage.removeItem(plateKey(c)); else localStorage.setItem(plateKey(c), on ? '1' : '0'); } catch { /* the browser's own */ }
+}
+/** The plates' two colours (the tokens): out / turned = orange · left = blue. */
+export const PLATE_OR = '#fb923c', PLATE_BL = '#60a5fa';
+/** A roll's time as the plates write it: mm/dd (the roll's name when it has none). */
+export const mmdd = (t0: string | null | undefined, roll: string) => (t0 && /^\d{4}-\d{2}-\d{2}/.test(t0) ? `${t0.slice(5, 7)}/${t0.slice(8, 10)}` : roll.split('@')[0]);

@@ -46,6 +46,15 @@ export function mountV07(el: HTMLElement): void {
       createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.SwayCard eq={d.equip_id} f={d.family as never} rolls={d.rolls as never} /></div></StrictMode>); });
     return;
   }
+  // (S7-191a 판 12: the turn card from the scene copy's SCX16 — FP3 at 180° · `?cardsheet=turn[&theme=light]`, no frame)
+  if (q?.get('cardsheet') === 'turn') {
+    const th = q.get('theme') === 'light' ? 'light' : 'dark'; applyTheme(th);
+    document.body.style.background = color('surface-0', th); document.body.style.color = color('text-1', th);
+    void Promise.all([loadFieldTerms(), import('../../views/cause/camTurn'), import('../../views/cause/fixtures/turn_x16.json')]).then(([, m, fx]) => {
+      const d = (fx as { default: { equip_id: string; rolls: { roll: string; t0: string | null }[]; family: unknown } }).default;
+      createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.CamTurnCard eq={d.equip_id} f={d.family as never} rolls={d.rolls} onFp={() => undefined} onAnim={() => undefined} onWhatif={() => undefined} /></div></StrictMode>); });
+    return;
+  }
   // (the old parts' notices — useUI.notify: a save's or a run's failure — the 2판 frame drew none; 재대조 S8 §9-1)
   void loadFieldTerms().finally(() => { const def = baroApp(); createRoot(el).render(<StrictMode><FrameApp def={def} /><SharedConfirmHost /><div className="baro-old"><Toasts /></div></StrictMode>); }); // (8단계 §3-3: the shared settings' question)
 }
