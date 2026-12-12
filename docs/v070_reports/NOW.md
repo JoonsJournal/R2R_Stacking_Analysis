@@ -1,3 +1,12 @@
+**12/12 10:16 — 시험표 L: CI 릴리스 실행을 손으로(`feat/v0.7-rc7` = `6b51530d` · 실행 48908281180) → 빨강 넷 · 까닭을 찾아 고침 `f54dd112` · 게이트 u204j(`cd748e75`) backend `1335 passed` · e2e 도는 중**
+- CI 는 **rc4 · rc5 · rc6 태그 실행부터 빨강**이었음(목록: rc6 `pytest DB` · `pytest (ubuntu)` · 묶음). 이번 실행(로그 그대로):
+  - `pytest (ubuntu-latest)`: 9 failed — 8 은 **시험 쪽 글 읽기 · 쓰기에 encoding 없음**(CI 는 `PYTHONWARNDEFAULTENCODING=1` 로 EncodingWarning 을 오류로 · 이 맥의 게이트는 그 설정이 없어 못 봄) · 1 은 `test_stacker_like::test_queries_are_cache_lookups`(CI 기계의 시간 0.32 초 > 0.2 — 느린 기계의 셈 · 손대지 않음 · 다음 실행에서 봄). **제 새 시험 하나(`test_delete_while_a_screen_writes_its_cache`)도 그 하나**.
+  - `pytest DB (2019 · 2022)`: 1 failed each — `test_db_errors.py:79` 읽기 계정의 '권한 없음' 이 **11/29 `508b7d3c` 부터 그 계정에 권한을 준 표(BarsData_scale)** 를 가리켜 200. 이 맥에서는 읽기 계정 암호가 없어 그 줄을 건너뜀 → 늘 시드되고 권한 없는 midnight 표로.
+  - `offline bundle + run.bat smoke (windows)`: 디스크 답의 `cache_dir` 을 읽음 — **제가 S7-182 §2-3 에서 답에서 뺀 것**(서버 폴더를 답에 두지 않음) → CI 가 폴더를 직접 봄.
+  - `pytest (windows-latest)`: 도는 중.
+- 고친 뒤 이 맥에서 CI 설정(`PYTHONWARNDEFAULTENCODING=1`)으로: 그 시험들 지남 · `test_rolltrend_heavy` 의 일꾼 시험 둘은 이 설정에서 이 맥만 짐(CI ubuntu 는 지남) — 적어 둠.
+- 다음: 게이트 u204j e2e ok → 새 DB 시험 셋(C 비운 뒤 받기 · N 함께 · A 0.6 과 같은 bar) → 게이트 u204k → CI 릴리스 실행 다시(`wip/rc7-s8c`).
+
 **12/12 09:46 — rc7 → `6b51530d`(게이트 u204i 초록 · 새 가지 `wip/rc7-s8c`) · 시험표 빈 곳 채움(결함 둘 더 찾아 고침) · 사진 S8_9 · 게이트 u204j(`cd748e75` · 첫 걸음 'traces ok') 도는 중**
 - **u204i**(`3c734f2b` = `6b51530d` 와 나무 같음 · 로그 그대로): unit `876 passed | 7 skipped` · backend `1327 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.0m)` · flaky 0 · `e2e ok 09:38`. 새 리뷰 없음 · 범위의 도구 이름 줄 0 → rc7 `e08b41c3..6b51530d`(설비 묶음 · 맞추기 · 지우기 결함 · 규칙 판 · 메모리 어림 · 점검 그만두기).
 - **시험표 A ~ N**(`docs/v070_reports/U204_시험표_A_N.md` · 있는 시험 56 의 이름을 grep 으로 확인): 새로 채운 것 —
