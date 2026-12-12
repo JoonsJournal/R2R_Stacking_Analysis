@@ -238,7 +238,8 @@ jobs:
           if ($o4 -notmatch [regex]::Escape("Shared folder: $shared")) { Write-Host $o4; throw "run 4 did not name the shared folder" }
           if ($o4 -notmatch "No data\\datasets there yet") { Write-Host $o4; throw "run 4 did not say the shared folder is empty" }
           $disk = Invoke-RestMethod http://127.0.0.1:8010/api/datasets/disk
-          if (-not $disk.cache_dir.StartsWith($shared)) { throw "run 4: the server keeps its data in $($disk.cache_dir), not in the shared folder" }
+          # (S7-182 §2-3 · U-198: the answer names no server folder any more — the folders themselves are looked at)
+          if (-not ($disk.free_bytes -gt 0)) { throw "run 4: no disk answer" }
           if (-not (Test-Path "$shared\data\datasets")) { throw "run 4: no data\datasets in the shared folder" }
           Stop-R2R $p
           # the way before: no r2r_home.txt -> data\ inside the program folder
@@ -247,7 +248,8 @@ jobs:
           $o5 = Get-Content "$env:RUNNER_TEMP\run5.out" -Raw -Encoding utf8
           if ($o5 -notmatch "Shared folder: none") { Write-Host $o5; throw "run 5 did not say there is no shared folder" }
           $disk = Invoke-RestMethod http://127.0.0.1:8010/api/datasets/disk
-          if (-not $disk.cache_dir.StartsWith($env:ROOT)) { throw "run 5: data in $($disk.cache_dir), not in the program folder" }
+          if (-not ($disk.free_bytes -gt 0)) { throw "run 5: no disk answer" }
+          if (-not (Test-Path "$env:ROOT\data\datasets")) { throw "run 5: no data\datasets in the program folder" }
           Stop-R2R $p
           # RC5 6.6 화면 조작 검사: requests a browser cuts off (a cancelled request, a closed tab) — the terminal must show
           # no "Exception in callback" (the WinError 10054 noise seen on the production PC on 11/16)

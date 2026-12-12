@@ -181,7 +181,7 @@ def test_delete_while_a_screen_writes_its_cache(client, monkeypatch):
         calls["n"] += 1
         if calls["n"] == 1:
             (path / "rolltrend").mkdir(exist_ok=True)
-            (path / "rolltrend" / "x.json").write_text("{}")
+            (path / "rolltrend" / "x.json").write_text("{}", encoding="utf-8")
             raise OSError(66, "Directory not empty")
         return real(p, *a, **k)
     monkeypatch.setattr(bds.shutil, "rmtree", racing)

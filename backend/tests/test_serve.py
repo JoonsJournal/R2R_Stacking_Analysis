@@ -232,11 +232,11 @@ def test_a_console_ctrl_c_reaches_only_the_supervisor(tmp_path, grouped):
     import sys
     import time
     from pathlib import Path
-    (tmp_path / "sup.py").write_text(SUP)
-    (tmp_path / "child.py").write_text(CHILD)
+    (tmp_path / "sup.py").write_text(SUP, encoding="utf-8")
+    (tmp_path / "child.py").write_text(CHILD, encoding="utf-8")
     env = {**os.environ, **({} if grouped else {"NO_GROUP": "1"})}
     sup = subprocess.Popen([sys.executable, str(tmp_path / "sup.py"), str(Path(__file__).resolve().parents[1]), str(tmp_path / "child.py")],
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, start_new_session=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env, start_new_session=True,
                            preexec_fn=lambda: [signal.signal(x, signal.SIG_DFL) for x in (signal.SIGINT, signal.SIGTERM)])  # (as a terminal: an earlier serve.main in this run may have left SIGINT · SIGTERM ignored — inherited)
     line = ""
     t = time.time()

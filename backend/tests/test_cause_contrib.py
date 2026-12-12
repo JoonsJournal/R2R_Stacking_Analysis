@@ -164,7 +164,7 @@ def test_10_modes_orthogonal():
 def test_11_settle_radius_answers_as_before(monkeypatch):
     monkeypatch.setattr(ca, "SETTLE_CARD", False)  # (걸음 0 S7 자리 잡기: the switch off → the answer exactly as before)
     monkeypatch.setattr(ca, "RADIUS_CARD", False)  # (걸음 0 S7 변하는 모양: the same)
-    exp = json.loads((Path(__file__).parent / "data" / "contrib_settle_radius_before.json").read_text())
+    exp = json.loads((Path(__file__).parent / "data" / "contrib_settle_radius_before.json").read_text(encoding="utf-8"))
     for sid, want in exp.items():
         rolls = real(sid)
         got = json.loads(json.dumps({"settle": ca._settle(rolls, S, C), "radius": ca._radius(rolls, S, C)}, sort_keys=True, default=float))

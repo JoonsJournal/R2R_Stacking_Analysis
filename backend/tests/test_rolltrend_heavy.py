@@ -545,9 +545,9 @@ def test_a_save_carries_the_derived_files_into_the_new_folder(tmp_path, monkeypa
     from app import store as S
     ds = tmp_path / "abc"
     (ds / "rolltrend").mkdir(parents=True)
-    (ds / "rolltrend" / "k.json").write_text("{}")
-    (ds / "phenom.parquet").write_text("p")
-    (ds / "bar_features.parquet").write_text("old")
+    (ds / "rolltrend" / "k.json").write_text("{}", encoding="utf-8")
+    (ds / "phenom.parquet").write_text("p", encoding="utf-8")
+    (ds / "bar_features.parquet").write_text("old", encoding="utf-8")
 
     class D:
         info = {"id": "abc"}
@@ -555,14 +555,14 @@ def test_a_save_carries_the_derived_files_into_the_new_folder(tmp_path, monkeypa
     def fake_save(data, root, **kw):  # (as the engine: a new folder, swapped in · the old one removed)
         new = root / ".abc.tmp-000000"
         new.mkdir()
-        (new / "bar_features.parquet").write_text("new")
+        (new / "bar_features.parquet").write_text("new", encoding="utf-8")
         import shutil
         shutil.rmtree(root / "abc")
         new.rename(root / "abc")
         return root / "abc"
     monkeypatch.setattr(S.dataset, "save", fake_save)
     out = S.save_keeping(D(), tmp_path)
-    assert (out / "rolltrend" / "k.json").exists() and (out / "phenom.parquet").read_text() == "p" and (out / "bar_features.parquet").read_text() == "new"
+    assert (out / "rolltrend" / "k.json").exists() and (out / "phenom.parquet").read_text(encoding="utf-8") == "p" and (out / "bar_features.parquet").read_text(encoding="utf-8") == "new"
     assert not [p for p in tmp_path.iterdir() if ".keep-" in p.name]
 
     def broken(data, root, **kw):

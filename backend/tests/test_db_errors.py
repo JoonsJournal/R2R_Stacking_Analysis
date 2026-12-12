@@ -46,7 +46,9 @@ def client(tmp_path, monkeypatch):
     d = json.loads((tmp_path / "sites.yaml").read_text(encoding="utf-8"))
     d["sites"]["test"]["cache"] = False  # these tests swap query.preview to drive the job; the cache path is test_cache.py
     mod = seed_module()
-    d["sites"]["reader"] = {**d["sites"]["test"], "user": mod.READER, "table": "log.BarsData_scale"}
+    # (a table the reader has no grant on: since 508b7d3c (11/29) the scale seed grants it log.BarsData_scale, so the release
+    #  CI's DB jobs read 200 here — red since; the midnight table is seeded every time and never granted)
+    d["sites"]["reader"] = {**d["sites"]["test"], "user": mod.READER, "table": mod.MIDNIGHT_TABLE}
     d["sites"]["closed"] = {**d["sites"]["test"], "port": 1}
     (tmp_path / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
     monkeypatch.setenv("R2R_CONFIG_DIR", str(tmp_path))

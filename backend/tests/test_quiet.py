@@ -88,7 +88,7 @@ def _run(code: str, env_extra: dict, args: list[str]) -> "subprocess.CompletedPr
     from pathlib import Path
     env = {**os.environ, **env_extra}
     return subprocess.run([sys.executable, *args, "-c", code], cwd=Path(__file__).resolve().parents[1], env=env,
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", timeout=120)
 
 
 def test_engine_warning_is_off_the_server_window_in_the_app():

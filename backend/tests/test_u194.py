@@ -38,7 +38,7 @@ def test_an_older_file_is_stale_and_remade(tmp_path, monkeypatch):
     monkeypatch.setattr(heavy, "_dir", lambda: tmp_path)
     monkeypatch.setattr(heavy, "settings", lambda: {k: 1 for k in heavy.HEAVY_KEYS})
     assert not heavy.stale("EQ1", "M1", "R1")  # (no file at all: missing, not stale)
-    (tmp_path / f"{heavy.key('EQ1', 'M1', 'R1', 2)}.json").write_text("{}")
+    (tmp_path / f"{heavy.key('EQ1', 'M1', 'R1', 2)}.json").write_text("{}", encoding="utf-8")
     assert heavy.stale("EQ1", "M1", "R1")
     monkeypatch.setattr(heavy, "make", lambda e, m, r: {"roll": r, "bars": []})
     heavy.remake("EQ1", "M1", "R1")
