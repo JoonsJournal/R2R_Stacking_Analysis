@@ -41,11 +41,11 @@ def _dir():
     d = store.data
     if d is None:
         return None
-    p = store.registry.path(d.info["id"]) / "rolltrend"
-    try:  # (gate u204f: never parents=True — a data set deleted meanwhile must not come back as a folder with only rolltrend/)
-        p.mkdir(exist_ok=True)
-    except FileNotFoundError:
+    from ..store import DELETED
+    if d.info["id"] in DELETED:  # (gate u204f: a data set deleted meanwhile must not come back as a folder with only rolltrend/)
         return None
+    p = store.registry.path(d.info["id"]) / "rolltrend"
+    p.mkdir(parents=True, exist_ok=True)
     return p
 
 

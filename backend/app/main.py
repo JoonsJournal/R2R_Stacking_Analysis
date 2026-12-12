@@ -3699,6 +3699,8 @@ def delete_dataset(ds_id: str):
     with store.lock:
         if not (reg.path(ds_id) / "dataset.json").exists():
             raise HTTPException(404, f"unknown dataset {ds_id}")
+        from .store import DELETED
+        DELETED.add(ds_id)  # (first: a screen still on it no longer writes into its folder)
         for i in range(5):  # (gate u204f: a screen's cache file written while the folder goes → rmtree's OSError · a 500 and a half-deleted
             try:            #  folder; the writers no longer make the folder again, so the next try finds it still or empty)
                 reg.path(ds_id).mkdir(exist_ok=True)  # (a try that removed the folder but failed after: the registry still to be written)
@@ -3706,6 +3708,7 @@ def delete_dataset(ds_id: str):
                 break
             except OSError:
                 if i == 4:
+                    DELETED.discard(ds_id)  # (not deleted after all — its screens write again)
                     raise
                 time.sleep(0.2)
         store.drop(ds_id)
