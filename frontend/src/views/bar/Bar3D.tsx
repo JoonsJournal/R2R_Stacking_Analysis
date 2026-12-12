@@ -43,7 +43,8 @@ interface Props {
   midPts?: Partial<Record<CamPos, Pt[]>>; // middle cameras: design-plane point per layer (µm, after exaggeration / OFF mode)
   onView?: (v: ViewState) => void; // the azimuth step, free rotation, front cameras and the camera lines drawn
   turnFor?: string; // (S7-17 §1: a 2판 window's id — it turns on that window's Q · E alone; the old frame: every request)
-  before?: LayerSeries | null; // (3D [지금 | 가정] · NOTE_1205 §4-2: the bar as it is now — faint rings; `detail` is then the assumed one, drawn solid)
+  before?: LayerSeries | null; // (3D [지금 | 가정] · NOTE_1205 §4-2: the bar as it is now — rings; `detail` is then the assumed one, drawn solid)
+  beforeColor?: string; // (S7-190 §2: the plate 8's 'now' colour — orange)
 }
 
 /** What the 3D view shows now (D2 2.9): reported when it changes. */
@@ -269,11 +270,11 @@ function LayerRing({ detail, plan, k, color, h, width = 3, dashed = false }: { d
   return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} dashed={dashed} dashSize={0.02} gapSize={0.012} />;
 }
 
-/** 3D [지금 | 가정]: the bar now as faint rings over the assumed stack — every layer up to 24, else 24 evenly. */
-function BeforeRings({ detail, plan, h }: { detail: BarDetail; plan: Pt[][]; h: number }) {
+/** 3D [지금 | 가정]: the bar now as rings (solid · 2 px · the given colour) over the assumed stack — every layer up to 24, else 24 evenly. */
+function BeforeRings({ detail, plan, h, color }: { detail: BarDetail; plan: Pt[][]; h: number; color?: string }) {
   const n = Math.min(plan.length, detail.layers.layer_idx.length);
   const ks = n <= 24 ? [...Array(n).keys()] : [...Array(24).keys()].map((i) => Math.round((i * (n - 1)) / 23));
-  return <group name="before-rings">{ks.map((k) => <LayerRing key={k} detail={detail} plan={plan} k={k} color={ink('#9AA3AF')} h={h} width={1.2} dashed />)}</group>;
+  return <group name="before-rings">{ks.map((k) => <LayerRing key={k} detail={detail} plan={plan} k={k} color={color ?? ink('#9AA3AF')} h={h} width={2} />)}</group>;
 }
 
 const ROTATE_MS = 300;
@@ -682,7 +683,7 @@ function Bar3DScene(props: Props & { mini?: boolean; onLost: () => void }) {
       <directionalLight position={[20, 30, 15]} intensity={0.9} />
       <directionalLight position={[-15, 10, -20]} intensity={0.35} />
       <Stack {...props} plan={plan} h={h} />
-      {planBefore && <BeforeRings detail={detail} plan={planBefore} h={h} />}
+      {planBefore && <BeforeRings detail={detail} plan={planBefore} h={h} color={props.beforeColor} />}
       <Ghost arms={arms} H={H} />
       {!props.mini && <Axes ext={ext} mode={axesMode} />}
       {!props.mini && <Ruler ext={ext} widthUm={armWidthUm} X={exaggeration} top={H} />}

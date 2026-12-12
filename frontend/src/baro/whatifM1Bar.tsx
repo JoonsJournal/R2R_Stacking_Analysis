@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { BarDetail } from '../api';
 import { t } from '../core/terms';
-import { colorValues } from '../lib/colors';
+import { colorValues, type RGB } from '../lib/colors';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import Bar3D from '../views/bar/Bar3D';
 import { useOldSettings } from './oldSettings';
@@ -14,6 +14,8 @@ type Cause = { status: string; layer?: number | null; camera?: string | null; ax
 type Side = { shape: Record<string, number | null> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null; cause?: Cause | null;
   grade: string | null; margin: number | null; drop: number | null; deciding: string | null };
 type Ans = { uid: string; cam: string; turn: number; now?: Side; after?: Side; changed?: string[]; grade_changed?: boolean; left?: string };
+const NOW = '#fb923c', ASSUMED = '#60a5fa';
+const rgbOf = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
 const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
 const f = (v: number | null | undefined, k = 2) => (v == null ? '—' : v.toFixed(k));
 const ixName = (k: string) => { const m = MATRIX_METRIC[k] ?? k; const w = t(`baro.opt.margin.metric.${m}`); return w.startsWith('baro.') ? m : w; };
@@ -49,7 +51,9 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
     const d = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v.map((x) => (x == null ? NaN : x))]));
     const assumed: BarDetail = { ...det, layers: { ...det.layers, d } };
     const exag = autoExaggeration(Math.max(maxDeviation(det.layers.d), maxDeviation(d)), 2 * det.nominal.a_um);
-    return { assumed, exag, color: colorValues(assumed.layers, 't') };
+    // (S7-190 §2: the plate 8's meaning — now orange · assumed blue; the time colours mean nothing in this panel)
+    const base = colorValues(assumed.layers, 't');
+    return { assumed, exag, color: { ...base, rgb: assumed.layers.layer_idx.map(() => rgbOf(ASSUMED)) } };
   }, [det, after, settings.k]);
   if (!uid) return null;
   const ch = new Set(a?.changed ?? []);
@@ -80,9 +84,12 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
       {err && <div className="muted" data-testid="whatif-m1bar-err">{err}</div>}
       {a?.left && <div className="muted" data-testid="whatif-m1bar-left">{t('baro.wi.m1bar.left', { why: a.left })}</div>}
       {a && !a.left && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 6 }}>{col(a.now, 'now')}{col(a.after, 'after')}
-        {three && det && <div data-testid="whatif-m1bar-3d" data-exag={three.exag} style={{ width: 280, height: 300, position: 'relative' }}>
-          <Bar3D mini detail={three.assumed} before={det.layers} colorSpec={three.color} exaggeration={three.exag} glWords={(k, f) => { const x = t(k); return x === k ? f : x; }} />
-          <div className="small" style={{ position: 'absolute', left: 4, bottom: 2, color: 'var(--text-2)' }}>{t('baro.wi.m1bar.three', { cam: a.cam, deg: turn, x: three.exag })}</div>
+        {three && det && <div data-testid="whatif-m1bar-3d" data-exag={three.exag} style={{ width: 280 }}>
+          <div style={{ height: 260, position: 'relative' }}><Bar3D mini detail={three.assumed} before={det.layers} beforeColor={NOW} colorSpec={three.color} exaggeration={three.exag} glWords={(k, f) => { const x = t(k); return x === k ? f : x; }} /></div>
+          <div className="small" data-testid="whatif-m1bar-3d-key" style={{ marginTop: 4, color: 'var(--text-2)' }}>
+            <span style={{ display: 'inline-block', width: 10, height: 10, background: NOW, marginRight: 4, verticalAlign: 'middle' }} />{t('baro.wi.m1bar.keyNow')}
+            <span style={{ display: 'inline-block', width: 10, height: 10, background: ASSUMED, margin: '0 4px 0 10px', verticalAlign: 'middle' }} />{t('baro.wi.m1bar.keyAfter', { cam: a.cam, deg: turn })}
+            <div>{t('baro.wi.m1bar.three', { cam: a.cam, deg: turn, x: three.exag })}</div></div>
         </div>}</div>}
     </div>);
 }

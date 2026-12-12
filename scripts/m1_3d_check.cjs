@@ -29,7 +29,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       await three.scrollIntoViewIfNeeded(); await p.waitForTimeout(2500);
       const words = (await three.innerText()).replace(/\s+/g, ' ').trim(), canvas = await three.locator('canvas').count();
       check(`${turn}°: 3D 그림 ${canvas} · "${words.slice(0, 60)}" · page error ${errs.length}`,
-        canvas === 1 && new RegExp(`${turn}°`).test(words) && /옅은 테/.test(words) && errs.length === 0, { canvas, words, errs });
+        canvas === 1 && new RegExp(`${turn}°`).test(words) && /테 = 지금/.test(words) && errs.length === 0, { canvas, words, errs });
       if (OUT) await shot(body.getByTestId('whatif-m1bar'), { path: `${OUT}/M1_3d_${turn}_d${W}.png` });
     } catch (e) {
       check(`${turn}°: the window`, false, { stopped: String(e).split('\n')[0], errs });

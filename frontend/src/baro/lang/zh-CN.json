@@ -2627,7 +2627,7 @@
  "baro.al.dur.hm": "{h} 小时 {m} 分",
  "baro.al.dur.ms": "{m} 分 {s} 秒",
  "baro.al.dur.s": "{s} 秒",
- "baro.wi.m1bar.three": "3D — 实线: {cam} 回转 {deg}° 的假设 · 淡线框: 现在 · 偏差 ×{x}",
+ "baro.wi.m1bar.three": "偏差 ×{x} · 线框 = 现在 · 叠层 = 假设",
  "baro.al.rollFixes": "一并迁移 {n} 个卷划分修正",
  "baro.al.partPrep": "已修正 · 预先计算未完成（{e}）— 再次对齐只做预先计算",
  "baro.al.partLeft": "仍需处理 — {why}",
@@ -2635,5 +2635,7 @@
  "baro.al.reload": "重新加载同一范围…",
  "baro.al.reloadTip": "打开数据库连接 — 用此数据集的期间和设备重新加载后按今天的规则生成（旧数据集在删除前保持不变）",
  "baro.al.bandReload": "{n} 个数据集只能重新加载后对齐（没有保存的行）",
- "baro.al.noEquip": "{n} 行设备名为空 — 未使用"
+ "baro.al.noEquip": "{n} 行设备名为空 — 未使用",
+ "baro.wi.m1bar.keyNow": "现在",
+ "baro.wi.m1bar.keyAfter": "假设（{cam} 回转 {deg}°）"
 }
