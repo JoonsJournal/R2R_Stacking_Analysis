@@ -88,7 +88,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
           <div className="small" style={{ color: C.sub, marginTop: 16 }}>{t('baro.dsp.foot')}</div>{/* (S7-180 §4-1: list · note · folds one flow — no spacer pushing the folds down) */}
           <details data-testid="dsp-more" className="small" style={{ marginTop: 8 }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dbc.more')} ≫</summary>{/* (대조표 규칙 2: the old ① screen's own, in its form) */}
             <div style={{ color: C.sub, margin: '6px 0' }}>{t('baro.dsp.oldNote')}</div>
-            <div className="row" style={{ gap: 8, alignItems: 'center' }}><CacheClear /><DiagButton /></div>
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}><CacheClear bytes={disk?.cache_bytes ?? null} done={() => setN((x) => x + 1)} /><DiagButton /></div>
           </details>
           <details data-testid="dsp-history" className="small" style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer', color: C.sub }}>{t('baro.dsp.history')}</summary>{/* (§9-2 · F60 ~ F68: the old ①'s 최근 로드 as it is) */}
             <MemoryRouter><RecentLoads plain words={{ title: t('baro.rl.title'), sub: t('baro.rl.sub'), none: t('baro.rl.none'), already: t('baro.rl.already') }} /></MemoryRouter></details>{/* (RecentLoads' failure form asks a router — the 2판 frame has none) */}
@@ -143,10 +143,10 @@ function Unused({ ds }: { ds: string }) {
 }
 
 /** 대조표 C33 · C34: the server's file cache of every site — cleared after a question (for everyone; no folder named). */
-function CacheClear() {
+function CacheClear({ bytes, done }: { bytes: number | null; done: () => void }) {  // (재대조 C33: off when empty · the size in the question · the disk line asked again after)
   const [said, setSaid] = useState<string | null>(null);
   return <>
-    <button type="button" className="core-btn t-body" data-testid="dsp-cache-clear" onClick={() => void confirmShared(t('baro.dsp.cache'), t('baro.dsp.cacheNow'), t('baro.dsp.cacheEmpty'), t('baro.dsp.cacheEffect')).then((ok) => { if (ok) void api.clearCache().then((r) => setSaid(t('baro.dsp.cacheDone', { size: mb(r.cleared_bytes) }))).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e))); })}>{t('baro.dsp.cache')}</button>
+    <button type="button" className="core-btn t-body" data-testid="dsp-cache-clear" disabled={bytes === 0} onClick={() => void confirmShared(t('baro.dsp.cache'), `${t('baro.dsp.cacheNow')}${bytes ? ` · ${mb(bytes)}` : ''}`, t('baro.dsp.cacheEmpty'), t('baro.dsp.cacheEffect')).then((ok) => { if (ok) void api.clearCache().then((r) => (done(), setSaid(t('baro.dsp.cacheDone', { size: mb(r.cleared_bytes) })))).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e))); })}>{t('baro.dsp.cache')}</button>
     {said && <span data-testid="dsp-cache-said">{said}</span>}</>;
 }
 

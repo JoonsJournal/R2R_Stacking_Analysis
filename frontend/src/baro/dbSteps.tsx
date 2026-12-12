@@ -231,7 +231,7 @@ export function DbProgress({ close, again, head }: { close: () => void; again: (
           ? <button type="button" className="core-btn t-body on" data-testid="dbs-resume" onClick={() => void api.loadResume(job.id).catch(() => {})}>{t('baro.dbs.resume')}</button>
           : <button type="button" className="core-btn t-body" data-testid="dbs-pause" title={t('baro.dbs.pauseTip')} onClick={() => void api.loadPause(job.id).catch(() => {})}>{t('baro.dbs.pause')}</button>}</span>}
         {(snap.status === 'cancelling' && (snap.cancel?.elapsed_s ?? 0) > 30) || (unanswered && stopAge >= 30) /* (재대조 F34: also when the server never answered) */
-          ? <button type="button" className="core-btn t-body" data-testid="dbs-abandon" onClick={() => void api.abandonLoad(job.id).catch(() => {}).finally(close)}>{t('baro.dbs.abandon')}</button>
+          ? <button type="button" className="core-btn t-body" data-testid="dbs-abandon" title={t('baro.dbs.abandonTip')} onClick={() => void api.abandonLoad(job.id).catch(() => {}).finally(close)}>{t('baro.dbs.abandon')}</button>
           : <button type="button" className="core-btn t-body" data-testid="dbs-stop" disabled={stopping || noStop} title={noStop ? t('baro.dbs.noStop') : undefined} onClick={() => sendStop(job.id)}>{stopping ? t('baro.dbs.stopping') : t('baro.dbs.stop')}</button>}
       </div>
     </div>);

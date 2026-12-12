@@ -2617,5 +2617,11 @@
  "baro.al.rcol.prep": "Rolls precomputed",
  "baro.al.rcol.time": "Time (estimate)",
  "baro.al.rcol.sum": "Total — {n}",
- "baro.al.prepTip": "The check is for the rebuild's memory — the precompute fits its workers to the memory left and only goes slower"
+ "baro.al.prepTip": "The check is for the rebuild's memory — the precompute fits its workers to the memory left and only goes slower",
+ "baro.load.cancelling": "Cancelling…",
+ "baro.load.failed": "Could not load — {e}",
+ "baro.load.same": "Trying again gives the same — go to:",
+ "baro.dbs.abandonTip": "Tells the server to give this load up and closes the window — the data sets stay as they were · a new load can start at once",
+ "baro.tune.marginTip": "Computed again by the standard formula (L/W margin per point from the Datum) and set beside the DB's values",
+ "baro.tune.marginLine": "Error median {med} %p · p95 {p95} %p · GRADE match {g} ({n} layers, E left out) · bars with the stacking direction judged automatically {auto}"
 }
