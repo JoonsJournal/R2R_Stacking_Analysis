@@ -75,6 +75,11 @@ def _precompute_done(timeout: float = 120) -> None:
     t = time.time()
     while (j := l1._job()) is not None and j.status in ("running", "queued") and time.time() - t < timeout:
         time.sleep(0.2)
+    # (S7-188 §3-10: then the check writes health.json 'prepared' — waited for too)
+    p = store.settings.datasets_dir / store.default_id / "health.json" if store.default_id else None
+    while p is not None and j is not None and j.status == "done" and not p.exists() and time.time() - t < timeout:
+        time.sleep(0.2)
+    time.sleep(0.3)
 
 
 def _waitfor_running(delay: str = "00:00:30") -> int:
