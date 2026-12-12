@@ -431,33 +431,22 @@ def test_one_precompute_per_align_and_no_workers_during_the_rebuild(client, monk
 
 
 def test_a_rebuild_keeps_the_users_roll_split(client):
-    """S7-188 §2-1: a roll split by hand (rolls_override) goes through the rebuild — the file kept, the bar still starts a roll
-    by the hand mark; the plan says how many corrections go with it; the rebuild's record counts them."""
+    """S7-188 §2-1: the user's roll split corrections (rolls_override.json) go through the rebuild — the file as it was, the plan
+    says how many go with it, the rebuild's record counts them. (A DB data set's rolls are the DB's recorded codes — never
+    corrected, barshape/rolls.py — so a correction there is kept, not applied; a file data set has no rows to rebuild from.)"""
     from app import main as M
     c = client
     ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
     p = store.registry.path(ds["id"])
-    bf = pd.read_parquet(p / "bar_features.parquet", columns=["uid", "start_time"]).sort_values("start_time")
-    mid = None
-    for u in bf["uid"].tolist()[1:30]:  # (the server's grouping says whether a split there is a new boundary — the first that is)
-        r = c.post(f"/datasets/{ds['id']}/rolls", json={"split_before": u})
-        assert r.status_code == 200, r.text
-        if any(x["uid"] == u and x["applied"] for x in r.json()["status"]):
-            mid = u
-            break
-        c.post(f"/datasets/{ds['id']}/rolls", json={"undo": u})
-    assert mid is not None
-
-    def manual(uid):
-        b = pd.read_parquet(p / "bar_features.parquet", columns=["uid", "roll_manual"])
-        return b.loc[b["uid"] == uid, "roll_manual"].tolist()
-    assert manual(mid) == ["split"]
+    u = pd.read_parquet(p / "bar_features.parquet", columns=["uid"])["uid"].iloc[1]
+    assert c.post(f"/datasets/{ds['id']}/rolls", json={"split_before": u}).status_code == 200
+    ov0 = json.loads((p / "rolls_override.json").read_text(encoding="utf-8"))
+    assert ov0.get("split_before") == [u]
     h = json.loads((p / "health.json").read_text(encoding="utf-8")) if (p / "health.json").exists() else {"todo": "rebuild", "bars": {"valid": 1, "ng": 0}}
     assert M._plan_row(ds["id"], {**h, "todo": "rebuild"})["roll_fixes"] == 1
     s = _wait(c, c.post(f"/datasets/{ds['id']}/rebuild").json()["job_id"])
     assert s["status"] == "done", s.get("error")
-    assert json.loads((p / "rolls_override.json").read_text(encoding="utf-8")).get("split_before") == [mid]
-    assert manual(mid) == ["split"]
+    assert json.loads((p / "rolls_override.json").read_text(encoding="utf-8")) == ov0
     info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
     assert info["uploads"][-1].get("rolls_override") == {"n": 1, "not_carried": 0}
     c.post(f"/datasets/{ds['id']}/rolls", json={"reset": True})
