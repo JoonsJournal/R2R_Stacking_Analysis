@@ -6,12 +6,12 @@ import { color } from '../../core/style/theme';
 import { t } from '../../core/terms';
 import { gaugeOf, glyphMarks, levelOf, strokeFor, type GlyphSet, type Level, type Mark } from '../../lib/glyphs';
 
-export function Glyph({ set, k, size = 24, level, pct, sign = 1, tone = 'plain', title = true }: {
-  set: GlyphSet; k: string; size?: number; level?: Level; pct?: number | null; sign?: 1 | -1; tone?: 'plain' | 'hit'; title?: boolean;
+export function Glyph({ set, k, size = 24, level, pct, sign = 1, tone = 'plain', title = true, gauge }: {
+  set: GlyphSet; k: string; size?: number; level?: Level; pct?: number | null; sign?: 1 | -1; tone?: 'plain' | 'hit'; title?: boolean; gauge?: number; // (gauge: the cells given — S7-191 §2 the 만약 보기 pair: cells = the level)
 }) {
   const marks = glyphMarks(set, k, level ?? levelOf(pct), sign);
   if (!marks) return null;
-  const sw = strokeFor(size), g = gaugeOf(pct);
+  const sw = strokeFor(size), g = gauge ?? gaugeOf(pct);
   const name = t(`baro.glyph.${set}.${k}`), tip = t(`baro.glyph.${set}.${k}.tip`);
   const ink = tone === 'hit' ? color('status-warn') : 'currentColor';
   const style = (m: Mark) => (m.role === 'design' ? { stroke: color('text-3'), strokeWidth: sw * 0.6, strokeDasharray: '3 3', fill: 'none' }

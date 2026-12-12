@@ -93,7 +93,7 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
           if (!n0 || !n1) return null;
           const one = (g: NonNullable<typeof n0>, which: 'now' | 'after') => (
             <div data-testid={`whatif-m1bar-glyph-${which}`} data-k={g.k} data-pct={g.pct ?? ''} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, color: which === 'now' ? NOW : ASSUMED }}>
-              <Glyph set="solid" k={g.k} size={96} pct={g.pct} sign={g.sign} />
+              <Glyph set="solid" k={g.k} size={96} pct={g.pct} sign={g.sign} gauge={[2, 3, 4][levelOf(g.pct) - 1]} />
               <b style={{ color: 'var(--text-1)', fontSize: 16 }}>{t(`baro.glyph.solid.${g.k}`)}</b>
               <span style={{ color: 'var(--text-2)', fontSize: 14 }}>{t(`baro.wi.m1bar.lv${levelOf(g.pct)}`)}</span>
             </div>);

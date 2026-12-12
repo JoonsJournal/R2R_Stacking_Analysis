@@ -83,7 +83,14 @@ const SOLID: Record<string, Make> = {
   normal: () => solid(up(BOT, 26)),
   tilt: (l, s) => solid(up(BOT, 26, sh(s * 4 * A3(l)))),
   bow: (l, s) => { const t = up(BOT, 26), b = 5 * A3(l) * s; return solid(t, [P(`M10 38 Q${10 - b} 25 ${t[0][0]} ${t[0][1]}`), P(`M30 38 Q${30 - b} 25 ${t[1][0]} ${t[1][1]}`), P(`M38 32 Q${38 - b} 19 ${t[2][0]} ${t[2][1]}`), P(`M18 32 Q${18 - b} 19 ${t[3][0]} ${t[3][1]}`, 'design')]); },
-  twist: (l, s) => { const t = up(BOT, 26).map((p) => [24 + (p[0] - 24) * Math.cos(s * 0.35 * A3(l)) - (p[1] - 9) * Math.sin(s * 0.35 * A3(l)) * 0.3, p[1]] as [number, number]); return solid(t); },
+  twist: (l, s) => { // (S7-191 §2: the top face turned in plan — a square plate seen obliquely (u across 20 · depth 20 drawn as +8, −6) —
+    // by 0.3 rad a level step · the turn's arrow along its front edge (판 8))
+    const th = s * 0.3 * A3(l), c = Math.cos(th), sn = Math.sin(th);
+    const t = ([[0, 0], [20, 0], [20, 1], [0, 1]] as [number, number][]).map(([u, w]) => { const pu = u - 10, pv = (w - 0.5) * 20, ru = pu * c - pv * sn, rv = pu * sn + pv * c, w2 = rv / 20 + 0.5; return [20 + ru + 8 * w2, 12 - 6 * w2] as [number, number]; });
+    const [a, b] = [t[0], t[1]], m = (q: number) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + 4] as [number, number];
+    const [p0, p1] = [m(0.15), m(0.85)], dir = s > 0 ? 1 : -1, [hx, hy] = dir > 0 ? p1 : p0, [bx, by] = dir > 0 ? p0 : p1, L = Math.hypot(hx - bx, hy - by) || 1, ux = (hx - bx) / L, uy = (hy - by) / L;
+    return [...solid(t), P(`M${bx.toFixed(1)} ${by.toFixed(1)} Q24 ${((by + hy) / 2 + 3).toFixed(1)} ${hx.toFixed(1)} ${hy.toFixed(1)}`, 'hit'),
+      P(`M${hx.toFixed(1)} ${hy.toFixed(1)} L${(hx - ux * 4 - uy * 2.5).toFixed(1)} ${(hy - uy * 4 + ux * 2.5).toFixed(1)} M${hx.toFixed(1)} ${hy.toFixed(1)} L${(hx - ux * 4 + uy * 2.5).toFixed(1)} ${(hy - uy * 4 - ux * 2.5).toFixed(1)}`, 'hit')]; },
   scale_drift: (l, s) => solid(up(BOT, 26, sc(1 + s * 0.22 * A3(l)))),
   scale_profile: (l, s) => { const t = up(BOT, 26), b = -s * 5 * A3(l); return solid(t, [P(`M10 38 Q${10 + b} 25 ${t[0][0]} ${t[0][1]}`), P(`M30 38 Q${30 - b} 25 ${t[1][0]} ${t[1][1]}`), P(`M38 32 Q${38 - b} 19 ${t[2][0]} ${t[2][1]}`), P(`M18 32 Q${18 + b} 19 ${t[3][0]} ${t[3][1]}`, 'design')]); }, // (sign: waist − · barrel +)
   zigzag: (l) => { const t = up(BOT, 26), a = 2.5 * A3(l); const z = (x0: number, y0: number, x1: number, y1: number, role: Role = 'actual') => P(`M${x0} ${y0} ` + [1, 2, 3, 4, 5].map((i) => `L${x0 + ((x1 - x0) * i) / 6 + (i % 2 ? a : -a)} ${y0 + ((y1 - y0) * i) / 6}`).join(' ') + ` L${x1} ${y1}`, role);
