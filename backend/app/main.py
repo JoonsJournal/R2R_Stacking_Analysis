@@ -3560,7 +3560,8 @@ def _align_one(job, row: dict, ds: str) -> None:
         while lj.status not in ("done", "failed", "cancelled"):
             if job.cancel_ev.is_set():
                 jobmod.jobs.cancel(lj)
-            say("fix", lj.stage_n, lj.stage_total, dict(lj.stages).get(lj.stage, lj.stage))
+            # (a rebuild reads no DB — the load job's first steps are named for what it does here: S8_9d '고침 · DB 연결')
+            say("fix", lj.stage_n, lj.stage_total, "받은 행 읽기" if lj.stage in jobmod.DOWNLOAD_STAGES else dict(lj.stages).get(lj.stage, lj.stage))
             time.sleep(0.5)
         if lj.status != "done":
             raise RuntimeError(lj.error or "다시 만들기를 그만둠")
