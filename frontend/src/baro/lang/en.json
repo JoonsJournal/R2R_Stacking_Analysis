@@ -2623,5 +2623,8 @@
  "baro.load.same": "Trying again gives the same — go to:",
  "baro.dbs.abandonTip": "Tells the server to give this load up and closes the window — the data sets stay as they were · a new load can start at once",
  "baro.tune.marginTip": "Computed again by the standard formula (L/W margin per point from the Datum) and set beside the DB's values",
- "baro.tune.marginLine": "Error median {med} %p · p95 {p95} %p · GRADE match {g} ({n} layers, E left out) · bars with the stacking direction judged automatically {auto}"
+ "baro.tune.marginLine": "Error median {med} %p · p95 {p95} %p · GRADE match {g} ({n} layers, E left out) · bars with the stacking direction judged automatically {auto}",
+ "baro.al.dur.hm": "{h} h {m} min",
+ "baro.al.dur.ms": "{m} min {s} s",
+ "baro.al.dur.s": "{s} s"
 }

@@ -2623,5 +2623,8 @@
  "baro.load.same": "重试结果相同 — 前往:",
  "baro.dbs.abandonTip": "通知服务器放弃此次加载并关闭窗口 — 已有数据集保持不变 · 可立即开始新的加载",
  "baro.tune.marginTip": "按标准公式（以 Datum 为基准的逐点 L/W 余量率）重新计算并与数据库值比较",
- "baro.tune.marginLine": "误差中位数 {med} %p · p95 {p95} %p · GRADE 一致 {g}（{n} 层，不含 E）· 叠层方向自动判定 bar {auto}"
+ "baro.tune.marginLine": "误差中位数 {med} %p · p95 {p95} %p · GRADE 一致 {g}（{n} 层，不含 E）· 叠层方向自动判定 bar {auto}",
+ "baro.al.dur.hm": "{h} 小时 {m} 分",
+ "baro.al.dur.ms": "{m} 分 {s} 秒",
+ "baro.al.dur.s": "{s} 秒"
 }

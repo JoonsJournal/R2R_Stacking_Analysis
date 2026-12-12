@@ -8,7 +8,7 @@ import { t } from '../core/terms';
 import { C } from './dbSteps';
 import { goRoot } from './datasetsPanel';
 
-const sec = (x: number | null | undefined) => (x == null ? '—' : x >= 3600 ? `${Math.floor(x / 3600)}시간 ${Math.round((x % 3600) / 60)}분` : x >= 60 ? `${Math.floor(x / 60)}분 ${Math.round(x % 60)}초` : `${Math.max(0, Math.round(x))}초`);
+const sec = (x: number | null | undefined) => (x == null ? '—' : x >= 3600 ? t('baro.al.dur.hm', { h: Math.floor(x / 3600), m: Math.round((x % 3600) / 60) }) : x >= 60 ? t('baro.al.dur.ms', { m: Math.floor(x / 60), s: Math.round(x % 60) }) : t('baro.al.dur.s', { s: Math.max(0, Math.round(x)) })); // (the three languages — S8_9e: '16초' stayed in English · Chinese)
 const STEP: Record<string, string> = { check: 'baro.al.step.check', fix: 'baro.al.step.fix', prep: 'baro.al.step.prep', done: 'baro.al.step.done' };
 type Job = QJob & { rows: AlignRow[] };
 
