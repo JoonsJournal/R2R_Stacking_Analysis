@@ -2769,6 +2769,5 @@
  "baro.card.radius.p.pathFoot": "一个卷 = 一条线（○ 外侧 → ▶ 芯）· 反向的卷 = 橙色粗线",
  "baro.card.radius.p.cmp": "设备 · 型号之间比较 — 外侧形状 → 芯的形状（同一夸张 · 同一刻度）",
  "baro.card.radius.p.foot": "横轴为累计叠层数（无需卷长）· 芯 = 0（芯侧三个 bar 的中位）· 来源：已计算的 Scale X · Y 和每卷方向 — 无新计算",
- "baro.setp.cardPlate.radius": "形状变化",
- "baro.setp.cardPlate.settle": "落位"
+ "baro.setp.cardPlate.radius": "形状变化"
 }

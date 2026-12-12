@@ -2769,6 +2769,5 @@
  "baro.card.radius.p.pathFoot": "one roll = one line (○ outside → ▶ core) · a roll going the other way = bold orange",
  "baro.card.radius.p.cmp": "Equipment · models compared — the outside's shape → the core's (one exaggeration · one scale)",
  "baro.card.radius.p.foot": "the axis across is the stacked layers (no roll length needed) · core = 0 (the middle of the three bars at the core) · from Scale X · Y and each roll's way already counted — nothing new",
- "baro.setp.cardPlate.radius": "Changing shape",
- "baro.setp.cardPlate.settle": "Settling"
+ "baro.setp.cardPlate.radius": "Changing shape"
 }
