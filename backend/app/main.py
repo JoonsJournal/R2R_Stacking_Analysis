@@ -3466,8 +3466,11 @@ def recompute_job(ds_id: str):
 
             def prog(i, n, label=""):
                 job.total, job.n, job.note = n, i, str(label or "")[:60]
-            new = dataset.ingest(data, [], store.meta or store.load_meta(), recompute_all=True, n_workers=store.settings.n_workers,
-                                 progress=prog, stage=lambda name: job.enter("group"), cancelled=job.cancel_ev.is_set)
+            try:
+                new = dataset.ingest(data, [], store.meta or store.load_meta(), recompute_all=True, n_workers=store.settings.n_workers,
+                                     progress=prog, stage=lambda name: job.enter("group"), cancelled=job.cancel_ev.is_set)
+            except InterruptedError:  # (시험표 G: the engine's own stop — said as stopped, not failed)
+                raise compjobs.Cancelled() from None
             job.check()  # (the last place it stops — the save is not stopped)
             job.enter("save")
             save_keeping(new, store.registry.root)
@@ -3565,8 +3568,11 @@ def _align_one(job, row: dict, ds: str) -> None:
         say("fix")
         v = _view(ds)
         with v.lock:
-            new = dataset.ingest(_full(v), [], store.meta or store.load_meta(), recompute_all=True, n_workers=store.settings.n_workers,
-                                 progress=lambda i, n, label="": say("fix", i, n, str(label)[:40]), cancelled=job.cancel_ev.is_set)
+            try:
+                new = dataset.ingest(_full(v), [], store.meta or store.load_meta(), recompute_all=True, n_workers=store.settings.n_workers,
+                                     progress=lambda i, n, label="": say("fix", i, n, str(label)[:40]), cancelled=job.cancel_ev.is_set)
+            except InterruptedError:  # (the engine's own stop — the align job's [그만두기])
+                raise compjobs.Cancelled() from None
             job.check()
             save_keeping(new, store.registry.root)
             store.drop(ds)
