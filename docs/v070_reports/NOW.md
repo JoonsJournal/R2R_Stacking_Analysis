@@ -1,3 +1,9 @@
+**12/13 00:42 — rc7 → `ac3578ea`(u204x 초록 · flaky 0) · 밤 일 끝 · 검토(08:30) 기다림**
+- **u204x**(`ac3578ea`): unit `881 passed` · backend `1351 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.1m)` → rc7 `dfd3b240..ac3578ea`.
+- **rc7 에 든 오늘 밤 것**: 당김 ① 고침(칸 = 단계 · 비틀림) · ② 고칠 셋 · ③ 판 3 · ④ 나란히 재생 · ⑤ 판 12 · ⑥ 판 13 · U-204 고침(예외 글 · 한 줄 · 전체 막대) · CHECK 초안 · 만약 보기 dev 경고. 판 카드 넷과 나란히 재생은 **모두 처음 꺼짐**(`lib/cardPlate.ts` 의 `PLATE_DEFAULT` · `animOptions` 의 `turnSide`).
+- **08:30 검토께 볼 것**: 사진 `CMP_G2_Sway` · `CMP_G12_CamTurn` · `CMP_G13_CamJitter` · `CMP_G3_Radius`(각 `_d1920`) · `S7b_*_plate_*`(1366 · 밝게 · 3 : 2) · `S7b_anim_side_{180,90}` · `M1_3d_{90,180}` · `S8_9g_*`. 켤 카드를 정하시면 처음 값 한 줄씩 바꿔 게이트.
+- 못 한 것: 판 4 자리 잡기(합성 장면 없음 — K6) · ④ -1 사진(reload 세트 없음).
+
 **12/12 23:47 — rc7 → `dfd3b240`(u204v · u204w 초록) · 만약 보기 dev 경고 고침 `ac3578ea` · 게이트 u204x 도는 중 · M1 사진 다시**
 - **u204v**(`cfd8652b`): unit `881 passed` · backend `1351 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.1m)` · flaky 0 → rc7 `a7ac1e60..cfd8652b`.
 - **u204w**(`dfd3b240` — 당김 ③ ④ · CHECK 초안): 같은 수 · e2e `900 passed (36.1m)` · flaky 0 → 검토 확인 → rc7 `cfd8652b..dfd3b240`.
