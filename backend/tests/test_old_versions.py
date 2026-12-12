@@ -98,3 +98,28 @@ def test_more_rows_load_into_the_v06_data_set(client):
     info = json.loads((store.registry.path(ID) / "dataset.json").read_text(encoding="utf-8"))
     assert info["id"] == ID and info["uploads"][0]["filter"]["from"].startswith("2026-11-03") and info["uploads"][-1]["filter"]["from"].startswith("2026-11-02")
     assert next(d for d in c.get("/datasets").json() if d["id"] == ID)["n_bars"] > n0
+
+
+@dbtest_needs
+def test_the_same_day_loaded_by_this_version_gives_the_v06_bars(client):
+    """시험표 A: the seed's 11-03 loaded by this version into a new data set → the same bars as the 0.6 release made of that day
+    (the fixture): uid · status · roll, and every number column both have equal (NaN where NaN)."""
+    import numpy as np
+    c = client
+    job = c.post("/sites/test/load", json={"from": "2026-11-03T00:00:00", "to": "2026-11-03T23:59:59", "new_dataset": True,
+                                           "new_dataset_name": "rc7-day2"}).json()["job_id"]
+    t, s = time.time(), None
+    while time.time() - t < 180:
+        s = c.get(f"/load/{job}").json()
+        if s["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.1)
+    assert s and s["status"] == "done", s.get("error")
+    new = s["summary"]["datasets"][0]["id"]
+    a = pd.read_parquet(SRC / ID / "bar_features.parquet").set_index("uid").sort_index()
+    b = pd.read_parquet(store.registry.path(new) / "bar_features.parquet").set_index("uid").sort_index()
+    assert list(a.index) == list(b.index)
+    assert (a["status"] == b["status"]).all() and (a["roll_id"].astype(str) == b["roll_id"].astype(str)).all()
+    nums = [k for k in a.columns if k in b.columns and pd.api.types.is_numeric_dtype(a[k]) and pd.api.types.is_numeric_dtype(b[k])]
+    off = [k for k in nums if not np.allclose(a[k].to_numpy(float), b[k].to_numpy(float), rtol=1e-9, atol=1e-9, equal_nan=True)]
+    assert len(nums) > 20 and off == [], off

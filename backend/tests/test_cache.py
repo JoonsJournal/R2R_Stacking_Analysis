@@ -239,6 +239,12 @@ def test_cache_status_clear_and_the_load_summary(client):
     st = c.delete("/sites/test/cache").json()
     assert st["slices"] == 0 and st["disk_bytes"] == 0
     assert c.post("/sites/test/preview", json=HOUR).json()["cache"]["pct"] == 0
+    # (시험표 C: a load after the clear reads every row from the DB again — the same bars as before the clear)
+    again = _load(c, "test", HOUR)
+    assert again["summary"]["cache"]["db_read"] == s["summary"]["cache"]["db_read"] > 0
+    assert any("= 캐시 0행 + DB" in x["msg"] for x in again["logs"])
+    a, b = _bf(s["summary"]["dataset_id"]), _bf(again["summary"]["dataset_id"])
+    assert list(a.index) == list(b.index) and (a["status"] == b["status"]).all()
 
 
 @needs_db
