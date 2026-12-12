@@ -48,7 +48,8 @@ def duplicates(path: Path, progress: Callable[[int, int], None] | None = None) -
 
 def _roll_fixes(path: Path) -> int:
     """The user's roll split corrections (rolls_override.json: split · merge) — carried by a rebuild (S7-188 §2-1)."""
-    f = path / "rolls_override.json"
+    from barshape.dataset import ROLLS_OVERRIDE  # (the engine's own file — its name from the engine)
+    f = path / ROLLS_OVERRIDE
     try:
         ov = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     except (OSError, ValueError):
