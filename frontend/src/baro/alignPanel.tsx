@@ -93,7 +93,7 @@ export function AlignPanel({ close }: { close: () => void }) {
 function report(r: AlignRow): string {
   const b0 = r.before?.bars, b1 = r.after?.bars, d = r.before?.dup;
   const parts = [] as string[];
-  if (d && (d.dup_a || d.dup_b)) parts.push(t('baro.al.rep.dup', { n: (d.dup_a ?? 0) + (d.dup_b ?? 0), a: d.dup_a ?? 0, b: d.dup_b ?? 0 }));
+  if (d && (d.dup_a || d.dup_b)) parts.push(t('baro.al.rep.dup', { n: ((d.dup_a ?? 0) + (d.dup_b ?? 0)).toLocaleString(), a: (d.dup_a ?? 0).toLocaleString(), b: (d.dup_b ?? 0).toLocaleString() }));
   if (b0 && b1) parts.push(t('baro.al.rep.bars', { a: b0.valid.toLocaleString(), b: b1.valid.toLocaleString(), x: b0.ng.toLocaleString(), y: b1.ng.toLocaleString() }));
   if (b0?.ng_rolls != null && b1?.ng_rolls != null) parts.push(t('baro.al.rep.ngRolls', { a: b0.ng_rolls, b: b1.ng_rolls }));
   if (r.prep_rolls) parts.push(t('baro.al.rep.prep', { n: r.prep_rolls }));
