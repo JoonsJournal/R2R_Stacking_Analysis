@@ -327,6 +327,7 @@ class JobManager:
                 if remote.enabled(job):  # rc4 A: the DB load in its own process (the server keeps a mirror)
                     if remote.run_remote(job, abandoned=lambda: job.abandoned) == "cancelled":
                         raise InterruptedError
+                    _after(job)  # (S7-186a: the load in its own process never started the labels — only the in-process path did)
                 else:
                     run(job)
                 with job.lock:
@@ -386,6 +387,20 @@ class MergeRefused(ValueError):
 
 # U-201 ② (검토 S7-163a): called when a load ended and its data set is the current one (set by app.main — the phenomena job)
 ON_LOADED = None
+
+
+def _after(job: "Job") -> None:
+    """U-201 ② on the server after a load in its own process (the in-process path calls ON_LOADED in `common`): the labels of
+    the data set just opened — not for a rebuild the align job runs (its own step ③ makes them: once, after the load's process
+    has ended — S7-186a §2-2)."""
+    ds = job.db.get("main_ds")
+    if ON_LOADED is None or not ds or job.db.get("from_align") or job.status not in ("running", "done"):
+        return
+    try:
+        ON_LOADED(ds)
+    except Exception as e:  # noqa: BLE001 — the load is done whatever this does
+        _log.warning("phenomena labels not started: %r", e)
+        job.log("warning", f"현상 표지 미리 셈을 시작하지 못함 — {type(e).__name__}")
 
 def merge_problems(ds_id: str, site_id: str) -> tuple[dict | None, list[str]]:
     """(dataset info, reasons a DB load of `site_id` may not be added to it). New equipments are fine
@@ -1088,7 +1103,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
         if took is not None:
             job.log("info", f"화면 준비(요약 표) {took:.1f}초 — 로드 완료 후 화면이 바로 열림")
         job.step(1)
-        if activate and ON_LOADED is not None:  # (U-201 ②: the phenomena labels of the new · changed rolls, in the background)
+        if activate and ON_LOADED is not None and not job.db.get("from_align"):  # (U-201 ②: the phenomena labels of the new · changed rolls, in the background; the align job makes them itself — once)
             try:
                 ON_LOADED(main_ds.info["id"])
             except Exception as e:  # noqa: BLE001 — the load is done whatever this does

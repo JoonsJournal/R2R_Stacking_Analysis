@@ -2616,5 +2616,6 @@
  "baro.al.rcol.ngRolls": "有 NG 的卷",
  "baro.al.rcol.prep": "预先计算的卷",
  "baro.al.rcol.time": "用时 (预计)",
- "baro.al.rcol.sum": "合计 — {n} 个"
+ "baro.al.rcol.sum": "合计 — {n} 个",
+ "baro.al.prepTip": "检查的是重建的内存 — 预先计算按剩余内存减少进程数，只是变慢，不会阻止"
 }

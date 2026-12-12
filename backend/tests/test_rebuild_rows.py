@@ -387,3 +387,34 @@ def test_hold_lets_the_one_running_finish_and_starts_no_next(client, monkeypatch
     rows = compjobs.get(jid).result["rows"]
     assert s["status"] == "done" and seen == ids[:1] and [r["state"] for r in rows] == ["done", "held"], (s["status"], rows)
     assert c.post("/align/job/nope/hold").status_code == 404
+
+
+def test_one_precompute_per_align_and_no_workers_during_the_rebuild(client, monkeypatch):
+    """S7-186a §2 (the big copy's 8.75 GB): a load in its own process starts the after-load labels once (it never did); the
+    align job's rebuild starts none — its step ③ is the one; when the rebuild starts no precompute worker is alive (the pool
+    leaves with its job)."""
+    from app import align as A
+    from app import jobs as J
+    from app.eqview import job as l1
+    from app.rolltrend import pool as P
+    c = client
+    monkeypatch.delenv("R2R_LOAD_INPROC", raising=False)  # (the server's way: the load in its own process)
+    hooks, starts, at_rebuild = [], [], []
+    monkeypatch.setattr(J, "ON_LOADED", lambda ds: hooks.append(ds))
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True, "new_dataset_name": "훅"}).json()["job_id"])
+    assert s["status"] == "done" and hooks == [s["summary"]["datasets"][0]["id"]], hooks
+    ds = hooks[0]
+    real_start, real_check = l1._start, A.check
+    monkeypatch.setattr(l1, "_start", lambda *a, **k: starts.append(1) or real_start(*a, **k))
+    real_jstart = J.jobs.start
+    monkeypatch.setattr(J.jobs, "start", lambda job: at_rebuild.append(P._pool is None) or real_jstart(job))
+    monkeypatch.setattr(A, "check", lambda p, key=None, progress=None, again=False: {**real_check(p, key, progress, again), **({} if again else {"todo": "rebuild"})})
+    P._get(2)  # (a pool left from before — the precompute's end lets it go; the rebuild must not start beside it)
+    P.shutdown()
+    hooks.clear()
+    s = _cjob(c, c.post(f"/align/run?ids={ds}").json()["job_id"], timeout=600)
+    from app import compjobs
+    line = compjobs.get(s["id"]).result["rows"][0]
+    assert s["status"] == "done" and line["state"] == "done", (s["status"], line)
+    assert hooks == [] and starts == [1] and at_rebuild == [True], (hooks, starts, at_rebuild)
+    assert P._pool is None  # (the precompute's workers left with its job)

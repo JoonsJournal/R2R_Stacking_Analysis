@@ -174,6 +174,8 @@ def _run(job: compjobs.CJob, labels_of: Callable, eq_pass: Callable, front: list
                 log.warning("성분 바탕을 셈하지 못함 — %s", f"{type(e).__name__}: {e}"[:200])
     finally:
         _moved["at"] = 0
+        from ..rolltrend import pool as _pool  # (S7-186a: the workers leave with the job — 10 idle workers held 0.7 ~ 2.5 GB through the next rebuild)
+        _pool.shutdown()
 
 
 def _many(labels_of: Callable):

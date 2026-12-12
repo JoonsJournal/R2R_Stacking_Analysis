@@ -2616,5 +2616,6 @@
  "baro.al.rcol.ngRolls": "Rolls with NG",
  "baro.al.rcol.prep": "Rolls precomputed",
  "baro.al.rcol.time": "Time (estimate)",
- "baro.al.rcol.sum": "Total — {n}"
+ "baro.al.rcol.sum": "Total — {n}",
+ "baro.al.prepTip": "The check is for the rebuild's memory — the precompute fits its workers to the memory left and only goes slower"
 }

@@ -55,6 +55,9 @@ def worker_mb(rows: int | None = None) -> float:
     return max(300.0, WORKER_MB * (rows / WORKER_ROWS)) if rows else float(WORKER_MB)
 
 
+MEM_SHARE = 0.5
+
+
 def workers() -> tuple[int, str | None]:
     """(how many, why fewer than cores − 2 — None: as many as that)."""
     env = os.environ.get("R2R_CALC_WORKERS", "0")
@@ -64,7 +67,7 @@ def workers() -> tuple[int, str | None]:
             return int(env), "설정"
     except ValueError:
         pass
-    by_mem = int(_free_mb() // worker_mb())
+    by_mem = int(_free_mb() * MEM_SHARE // worker_mb())  # (S7-186a: half of the free memory — the server and a load keep the rest)
     if by_mem < want:
         return max(1, by_mem), "메모리"
     return want, None

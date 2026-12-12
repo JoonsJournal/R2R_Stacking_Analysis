@@ -3555,7 +3555,7 @@ def _align_one(job, row: dict, ds: str) -> None:
     h = align.check(store.registry.path(ds), key=_align_key(ds), progress=lambda i, n: say("check", i, n))  # (n / N = equipments · stoppable between them)
     row["before"] = {"bars": h.get("bars"), "dup": h.get("dup")}
     if h["todo"] == "rebuild":
-        lj = jobmod.jobs.create([], source="db", rebuild_of=ds, db={})
+        lj = jobmod.jobs.create([], source="db", rebuild_of=ds, db={"from_align": True})  # (no after-load labels — step ③ below, once)
         jobmod.jobs.start(lj)
         while lj.status not in ("done", "failed", "cancelled"):
             if job.cancel_ev.is_set():
