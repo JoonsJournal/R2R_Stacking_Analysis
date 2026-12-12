@@ -2585,5 +2585,20 @@
  "baro.tlmetric.Tilt_CD": "卷平均倾斜 CD 分量 (Tilt CD) ±",
  "baro.tlmetric.Bow": "卷平均 Bow",
  "baro.tlmetric.Zigzag": "卷平均 Zigzag",
- "baro.tlmetric.BSI": "卷平均 BSI"
+ "baro.tlmetric.BSI": "卷平均 BSI",
+ "baro.al.hold": "完成这个后停止",
+ "baro.al.holding": "将在这个完成后停止…",
+ "baro.al.holdTip": "当前数据集完成，后续的不再开始",
+ "baro.al.stopAll": "全部停止",
+ "baro.al.stopTip": "当前的也在保存前停止 — 该数据集保持原样",
+ "baro.al.held": "已暂停 — 未开始",
+ "baro.al.col.name": "数据集",
+ "baro.al.col.todo": "待办 · 原因",
+ "baro.al.col.size": "大小",
+ "baro.al.col.eta": "预计",
+ "baro.al.roomOk": "磁盘 · 内存足够",
+ "baro.al.roomShort": "磁盘 · 内存不足 {n} 个 — 这些行不执行",
+ "baro.al.rep.ngRolls": "有 NG 的卷 {a} → {b}",
+ "baro.al.rep.prep": "预先计算的卷 {n}",
+ "baro.al.rep.time": "预计 {e} · 实际 {a}"
 }

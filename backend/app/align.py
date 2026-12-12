@@ -64,7 +64,9 @@ def check(path: Path, key: str | None = None, progress: Callable[[int, int], Non
         except (OSError, ValueError):
             pass
     bf = path / "bar_features.parquet"
-    st = pd.read_parquet(bf, columns=["status"])["status"].value_counts().to_dict() if bf.exists() else {}
+    bft = pd.read_parquet(bf, columns=["status", "roll_id"]) if bf.exists() else None
+    st = bft["status"].value_counts().to_dict() if bft is not None else {}
+    ng_rolls = int(bft.loc[bft["status"] != "valid", "roll_id"].astype(str).nunique()) if bft is not None else 0
     import time as _t
     t0 = _t.time()
     dup = duplicates(path, progress)
@@ -75,7 +77,7 @@ def check(path: Path, key: str | None = None, progress: Callable[[int, int], Non
     h = {"stamp": stamp, "format": d.get("format"), "storage": d.get("storage"), "schema_version": d.get("schema_version"),
          "engine_current": (d.get("cache_key") == key) if key else None, "refused": (path / "engine_refused.json").exists(),
          "needs_reload": bool(d.get("needs_reload")), "dummy_reload": dummy_reload(d),
-         "bars": {"valid": int(st.get("valid", 0)), "ng": int(sum(v for k, v in st.items() if k != "valid"))},
+         "bars": {"valid": int(st.get("valid", 0)), "ng": int(sum(v for k, v in st.items() if k != "valid")), "ng_rolls": ng_rolls},
          "dup": dup, "disp_missing": dm, "rows_kept": dup is not None,
          "disk_free": shutil.disk_usage(path).free, "size": sum(p.stat().st_size for p in path.rglob("*") if p.is_file())}
     # the kept rows file is the rows as received (duplicates and all); the bars are what counts — duplicates are to fix only

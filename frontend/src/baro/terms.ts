@@ -387,7 +387,7 @@ registerTerms({
   'baro.al.running': '맞추는 중 — {n} / {of}', 'baro.al.ended': '맞추기 끝', 'baro.al.leftAll': '모두 약 {d} 남음', 'baro.al.waiting': '기다림',
   'baro.al.passed': '{d} 지남', 'baro.al.left': '약 {d} 남음', 'baro.al.corrected': '첫 것의 속도로 고침', 'baro.al.again': '못 한 것 다시',
   'baro.al.step.check': '점검', 'baro.al.step.fix': '고침', 'baro.al.step.prep': '미리 셈', 'baro.al.step.done': '끝',
-  'baro.al.rep.dup': '두 번 들어간 행 {n} 뺌(가 {a} · 나 {b})', 'baro.al.rep.bars': '쓸 수 있는 bar {a} → {b} · NG {x} → {y}', 'baro.al.rep.none': '고칠 것 없음 — 미리 셈만',
+  'baro.al.rep.dup': '두 번 들어간 행 {n} 뺌(가 {a} · 나 {b})', 'baro.al.rep.bars': '쓸 수 있는 bar {a} → {b} · NG {x} → {y}', 'baro.al.rep.none': '고칠 것 없음 — 미리 셈만', 'baro.al.hold': '이것 끝나면 멈춤', 'baro.al.holding': '이것 끝나면 멈춤 — 기다리는 중', 'baro.al.holdTip': '지금 맞추는 데이터 세트는 끝까지 하고, 다음 것은 시작하지 않습니다', 'baro.al.stopAll': '모두 그만두기', 'baro.al.stopTip': '지금 것도 저장 앞에서 멈춥니다 — 그 데이터 세트는 그대로', 'baro.al.held': '멈춤 — 시작하지 않음', 'baro.al.col.name': '데이터 세트', 'baro.al.col.todo': '할 일 · 까닭', 'baro.al.col.size': '크기', 'baro.al.col.eta': '예상', 'baro.al.roomOk': '디스크 · 메모리 됨', 'baro.al.roomShort': '디스크 · 메모리 모자람 {n} 개 — 그 줄은 빠짐', 'baro.al.rep.ngRolls': 'NG 였던 롤 {a} → {b}', 'baro.al.rep.prep': '미리 셈한 롤 {n}', 'baro.al.rep.time': '예상 {e} · 실제 {a}',
   'baro.dbc.more': '옵션', 'baro.dbc.title': '서버에 연결', 'baro.dbc.help': '도움말', 'baro.dbc.hidden': '주소 · DB 이름 · 계정 · 비밀번호는 서버가 가지고 있습니다. 이 화면에는 나오지 않고, 입력하지도 않습니다.', 'baro.dbc.recheck': '다시 확인', 'baro.dbc.go': '연결', 'baro.dbc.cancel': '취소', 'baro.dbc.back': '← 서버',
   'baro.dbc.optionsNote': '서버 캐시 · 시각으로 자르기 / 00:00 경계 · 롤 완결(시험)은 다음 걸음(범위)의 고급에 있음 — 주소 · 계정은 여기에도 없음',
   'baro.c.data.file': '파일 불러오기',

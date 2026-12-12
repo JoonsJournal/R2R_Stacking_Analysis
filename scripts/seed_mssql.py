@@ -366,6 +366,27 @@ def e2e_base(host: str = HOST, port: int = PORT) -> None:
     seed(generate()[0], host, port, E2E_BASE)
 
 
+REPEAT_TABLE = "log.BarsData_repeat"  # U-204 (걸음 0-b §9-5 ① · S7-184 §2-1): the seed with a period put in again — the align's report
+
+
+def repeat_table(host: str = HOST, port: int = PORT) -> dict:
+    """log.BarsData_repeat = the seed, then 11-03's SEQ4 roll 1 put in again as it was (kind 가 — only BarsDataIndex new) and
+    SEQ5 roll R-012 put in again under another EquipmentId (kind 나 — the measured values the same). → the rows added per kind."""
+    seed(generate()[0], host, port, REPEAT_TABLE)
+    cols = [c for c in COLUMNS]
+    sel = ", ".join(f"[{c}]" for c in cols)
+    sel_b = ", ".join("[EquipmentId] + 1000" if c == "EquipmentId" else f"[{c}]" for c in cols)
+    day = "[Time] >= '2026-11-03T00:00:00' AND [Time] < '2026-11-04T00:00:00'"
+    out = {}
+    with _connect(host, port) as c:
+        cur = c.cursor()
+        for kind, s, where in (("가", sel, "EquipmentName = 'SEQ4' AND Roll = '1'"), ("나", sel_b, "EquipmentName = 'SEQ5' AND Roll = 'R-012'")):
+            cur.execute(f"INSERT INTO {REPEAT_TABLE} ({sel}) SELECT {s} FROM {REPEAT_TABLE} WHERE {day} AND {where}")
+            out[kind] = cur.rowcount
+        c.commit()
+    return out
+
+
 def e2e_reset(host: str = HOST, port: int = PORT) -> None:
     """log.BarsData_e2e = a fresh copy of the seed (the merge e2e changes it)."""
     seed(generate()[0], host, port, E2E_TABLE)
@@ -720,6 +741,7 @@ def main() -> None:
     ap.add_argument("--manifest-only", action="store_true")
     ap.add_argument("--dummy", action="store_true", help=f"{DUMMY_TABLE}: dummy bars (U-133 — n 0 · 2 · 5 · odd · NULL · restarts)")
     ap.add_argument("--dummy-null", action="store_true", help=f"{DUMMY_NULL_TABLE}: the same with the column NULL (U-135 — guessed)")
+    ap.add_argument("--repeat", action="store_true", help=f"{REPEAT_TABLE}: the seed with 11-03's two rolls put in again (가 · 나)")
     ap.add_argument("--null", action="store_true", help=f"{NULL_TABLE}: the seed with the column there and NULL (U-135)")
     ap.add_argument("--grant-reader", metavar="TABLE", nargs="+",
                     help=f"only: {READER} gets SELECT on these test tables again (no data touched) — e.g. {SCALE_TABLE}")
@@ -767,6 +789,9 @@ def main() -> None:
         DUMMY_MANIFEST.write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
         seed(rows, table=DUMMY_TABLE)
         print(f"{DUMMY_TABLE}: 행 {len(rows)} · manifest {DUMMY_MANIFEST}")
+        return
+    if a.repeat:
+        print(f"{REPEAT_TABLE}: 더 넣은 행 {repeat_table()}")
         return
     if a.e2e_reset or a.e2e_append:
         e2e_reset() if a.e2e_reset else e2e_append()

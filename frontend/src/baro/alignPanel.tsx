@@ -30,6 +30,7 @@ function Bar({ f, warn }: { f: number; warn?: boolean }) {
 
 export function AlignPanel({ close }: { close: () => void }) {
   const [planId, setPlanId] = useState<string | null>(null), [runId, setRunId] = useState<string | null>(null);
+  const [held, setHeld] = useState(false);
   const [plan, setPlan] = useState<AlignRow[] | null>(null), [skip, setSkip] = useState<Set<string>>(new Set()), [err, setErr] = useState<string | null>(null);
   useEffect(() => { void api.alignPlan().then((r) => setPlanId(r.job_id)).catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e))); }, []);
   const pj = usePoll(planId, (x) => setPlan(x.rows));
@@ -52,12 +53,13 @@ export function AlignPanel({ close }: { close: () => void }) {
             <tr key={r.id} data-testid="align-line" data-state={r.state} style={{ borderTop: `1px solid ${C.line}` }}>
               <td style={{ padding: '6px 8px 6px 0' }}>{r.state === 'done' ? '✓' : r.state === 'failed' ? '✕' : r.state === 'running' ? '▸' : '·'} {r.name ?? r.id}</td>
               <td style={{ width: 220 }}>{r.state === 'running' ? <Bar f={r.total ? (r.n ?? 0) / r.total : 0} /> : null}</td>
-              <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : t('baro.al.waiting')}</td>
+              <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : r.state === 'held' ? t('baro.al.held') : t('baro.al.waiting')}</td>
               <td style={{ textAlign: 'right', color: C.sub, whiteSpace: 'nowrap' }}>{r.state === 'running' || r.state === 'done' ? t('baro.al.passed', { d: sec(r.elapsed_s) }) : ''}{r.state !== 'done' && r.eta_s != null ? `${r.state === 'running' ? ' · ' : ''}${t('baro.al.left', { d: sec(Math.max(0, r.eta_s - (r.state === 'running' ? r.elapsed_s ?? 0 : 0))) })}${r.corrected ? ` (${t('baro.al.corrected')})` : ''}` : ''}</td>
             </tr>))}
         </tbody></table>
         <div className="row" style={{ borderTop: `1px solid ${C.line}`, marginTop: 12, paddingTop: 12, gap: 8, justifyContent: 'flex-end' }}>
-          {rj?.status === 'running' && <button type="button" className="core-btn t-body" data-testid="align-stop" onClick={() => void fetch(`/api/q/jobs/${encodeURIComponent(runId)}/stop`, { method: 'POST' })}>{t('baro.dbs.stop')}</button>}
+          {rj?.status === 'running' && <button type="button" className="core-btn t-body" data-testid="align-hold" disabled={held} title={t('baro.al.holdTip')} onClick={() => { setHeld(true); void fetch(`/api/align/job/${encodeURIComponent(runId)}/hold`, { method: 'POST' }); }}>{held ? t('baro.al.holding') : t('baro.al.hold')}</button>}
+          {rj?.status === 'running' && <button type="button" className="core-btn t-body" data-testid="align-stop" title={t('baro.al.stopTip')} onClick={() => void fetch(`/api/q/jobs/${encodeURIComponent(runId)}/stop`, { method: 'POST' })}>{t('baro.al.stopAll')}</button>}
           {rj && rj.status !== 'running' && rows.some((r) => r.state === 'failed') && <button type="button" className="core-btn t-body" data-testid="align-again" onClick={() => void api.alignRun(rows.filter((r) => r.state === 'failed').map((r) => r.id)).then((x) => setRunId(x.job_id))}>{t('baro.al.again')}</button>}
           <button type="button" className="core-btn t-body" onClick={close}>{rj?.status === 'running' ? t('baro.dbs.bg') : t('baro.setp.close')}</button>
         </div>
@@ -67,7 +69,8 @@ export function AlignPanel({ close }: { close: () => void }) {
     <div className="baro-old baro-modal" data-own-head="" data-testid="align-plan" style={{ width: 'min(1000px, 88cqw)' }}>
       {head(t('baro.al.title'), plan ? t('baro.al.planSub', { n: todo.length, of: plan.length }) : t('baro.al.checking'))}
       {!plan && <div style={{ margin: '12px 0' }} data-testid="align-checking"><Bar f={pj?.fraction ?? 0} /><div className="small" style={{ color: C.sub, marginTop: 4 }}>{t('baro.al.checkLine', { n: pj?.n ?? 0, of: pj?.total ?? 0, d: sec(pj?.elapsedS) })}</div></div>}
-      {plan && <table className="small" style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}><tbody>
+      {plan && <table className="small" style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
+        <thead><tr style={{ color: C.sub, textAlign: 'left' }}><th style={{ fontWeight: 400, padding: '4px 8px 4px 0' }}>{t('baro.al.col.name')}</th><th style={{ fontWeight: 400 }}>{t('baro.al.col.todo')}</th><th style={{ fontWeight: 400, textAlign: 'right' }}>{t('baro.al.col.size')}</th><th style={{ fontWeight: 400, textAlign: 'right' }}>{t('baro.al.col.eta')}</th></tr></thead><tbody>
         {plan.map((r) => {
           const need = !(r.todo === 'none' && r.ready);
           return (
@@ -80,7 +83,7 @@ export function AlignPanel({ close }: { close: () => void }) {
         })}
       </tbody></table>}
       <div className="row" style={{ borderTop: `1px solid ${C.line}`, marginTop: 12, paddingTop: 12, gap: 8, alignItems: 'center' }}>
-        {plan && <span className="small" style={{ color: C.sub, flex: 1 }}>{t('baro.al.total', { n: go.length, d: sec(total) })}</span>}
+        {plan && <span className="small" style={{ color: C.sub, flex: 1 }}>{t('baro.al.total', { n: go.length, d: sec(total) })} · <span data-testid="align-room" style={{ color: todo.some((r) => !can(r)) ? 'var(--status-warn)' : undefined }}>{todo.some((r) => !can(r)) ? t('baro.al.roomShort', { n: todo.filter((r) => !can(r)).length }) : t('baro.al.roomOk')}</span></span>}
         <button type="button" className="core-btn t-body" onClick={close}>{t('baro.dbc.cancel')}</button>
         <button type="button" className="core-btn t-body on" data-testid="align-start" disabled={!plan || !go.length} onClick={() => void api.alignRun(go.map((r) => r.id)).then((x) => setRunId(x.job_id)).catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))}>{t('baro.al.start')}</button>
       </div>
@@ -92,5 +95,8 @@ function report(r: AlignRow): string {
   const parts = [] as string[];
   if (d && (d.dup_a || d.dup_b)) parts.push(t('baro.al.rep.dup', { n: (d.dup_a ?? 0) + (d.dup_b ?? 0), a: d.dup_a ?? 0, b: d.dup_b ?? 0 }));
   if (b0 && b1) parts.push(t('baro.al.rep.bars', { a: b0.valid.toLocaleString(), b: b1.valid.toLocaleString(), x: b0.ng.toLocaleString(), y: b1.ng.toLocaleString() }));
+  if (b0?.ng_rolls != null && b1?.ng_rolls != null) parts.push(t('baro.al.rep.ngRolls', { a: b0.ng_rolls, b: b1.ng_rolls }));
+  if (r.prep_rolls) parts.push(t('baro.al.rep.prep', { n: r.prep_rolls }));
+  if (r.eta0 != null && r.elapsed_s != null) parts.push(t('baro.al.rep.time', { e: sec(r.eta0), a: sec(r.elapsed_s) }));
   return parts.join(' · ') || t('baro.al.rep.none');
 }

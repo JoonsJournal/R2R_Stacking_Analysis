@@ -2585,5 +2585,20 @@
  "baro.tlmetric.Tilt_CD": "Roll mean tilt, CD component (Tilt CD) ±",
  "baro.tlmetric.Bow": "Roll mean Bow",
  "baro.tlmetric.Zigzag": "Roll mean Zigzag",
- "baro.tlmetric.BSI": "Roll mean BSI"
+ "baro.tlmetric.BSI": "Roll mean BSI",
+ "baro.al.hold": "Stop after this one",
+ "baro.al.holding": "Stopping after this one…",
+ "baro.al.holdTip": "The data set being aligned finishes; the next ones are not started",
+ "baro.al.stopAll": "Stop all",
+ "baro.al.stopTip": "Stops the one running too, before its save — that data set stays as it was",
+ "baro.al.held": "Held — not started",
+ "baro.al.col.name": "Data set",
+ "baro.al.col.todo": "To do · why",
+ "baro.al.col.size": "Size",
+ "baro.al.col.eta": "Estimate",
+ "baro.al.roomOk": "Disk · memory OK",
+ "baro.al.roomShort": "Disk · memory short for {n} — those lines are left out",
+ "baro.al.rep.ngRolls": "Rolls with NG {a} → {b}",
+ "baro.al.rep.prep": "Rolls precomputed {n}",
+ "baro.al.rep.time": "Estimated {e} · actual {a}"
 }

@@ -325,3 +325,61 @@ def test_a_recompute_stopped_midway_leaves_the_data_set(client, monkeypatch):
     s = _cjob(c, jid)
     assert asked["n"] == 1 and s["status"] == "cancelled", (asked, s["status"])
     assert {n: (p / n).read_bytes() for n in names} == before
+
+
+def test_screens_and_the_precompute_go_on_while_rows_are_added(client):
+    """시험표 N: rows added to a data set while (1) another viewer reads its screens and (2) its precompute (the labels · roll files)
+    runs — every screen answer 200 during the load, the precompute ends without failing, the load is done with more bars."""
+    from app import main as M
+    from app.eqview import job as l1
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    n0 = ds["n_bars"]
+    v = store.get(ds["id"])
+    store.select(v)
+    l1._start(M._l1_labels, M._l1_eq_pass, (lambda vv=v: store.select(vv)), None, None, True, True)
+    lab = l1._job()
+    job = c.post("/sites/test/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-02T23:59:59", "dataset": ds["id"]}).json()["job_id"]
+    codes, t, s = [], time.time(), None
+    while time.time() - t < 180:
+        codes += [c.get(f"/equipments?dataset={ds['id']}").status_code, c.get("/datasets").status_code]
+        s = c.get(f"/load/{job}").json()
+        if s["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.05)
+    assert s and s["status"] == "done", s.get("error")
+    assert codes and set(codes) == {200}, set(codes)
+    t = time.time()
+    while lab is not None and lab.status in ("running", "queued") and time.time() - t < 120:
+        time.sleep(0.2)
+    assert lab is None or lab.status in ("done", "cancelled"), (lab.status, lab.error)
+    assert next(d for d in c.get("/datasets").json() if d["id"] == ds["id"])["n_bars"] > n0
+
+
+def test_hold_lets_the_one_running_finish_and_starts_no_next(client, monkeypatch):
+    """S7-184 §2-4 (§9-4 ③): [이것 끝나면 멈춤] — the data set being aligned goes to its end, the next lines say 'held'."""
+    import threading
+
+    from app import compjobs
+    from app import main as M
+    c = client
+    ids = [d["id"] for d in c.get("/datasets").json()][:2]
+    if len(ids) < 2:
+        pytest.skip("two data sets needed")
+    go, seen = threading.Event(), []
+
+    def one(job, row, ds):
+        seen.append(ds)
+        go.wait(10)
+        row.update(state="done", step="done")
+    monkeypatch.setattr(M, "_align_one", one)
+    jid = c.post(f"/align/run?ids={','.join(ids)}").json()["job_id"]
+    t = time.time()
+    while not seen and time.time() - t < 10:
+        time.sleep(0.05)
+    assert c.post(f"/align/job/{jid}/hold").json()["hold"] is True
+    go.set()
+    s = _cjob(c, jid)
+    rows = compjobs.get(jid).result["rows"]
+    assert s["status"] == "done" and seen == ids[:1] and [r["state"] for r in rows] == ["done", "held"], (s["status"], rows)
+    assert c.post("/align/job/nope/hold").status_code == 404

@@ -3550,6 +3550,7 @@ def _align_one(job, row: dict, ds: str) -> None:
         row.update(state="running", step=step, n=n, total=total, note=note, elapsed_s=round(time.time() - t0, 1))
         job.check()
 
+    row["eta0"] = row.get("eta_s")  # (the estimate as planned — the report sets it beside the actual)
     say("check")
     h = align.check(store.registry.path(ds), key=_align_key(ds), progress=lambda i, n: say("check", i, n))  # (n / N = equipments · stoppable between them)
     row["before"] = {"bars": h.get("bars"), "dup": h.get("dup")}
@@ -3588,6 +3589,8 @@ def _align_one(job, row: dict, ds: str) -> None:
             compjobs.cancel(lab.id, "stopped")
         say("prep", lab.n, lab.total, dict(lab.stages).get(lab.stage, lab.stage))
         time.sleep(0.5)
+    if lab is not None:
+        row["prep_rolls"] = int(lab.total or 0)  # (the rolls the precomputation went through — the report)
     from . import eta
     eta.record("prep", int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0)), time.time() - tp)
     after = align.check(store.registry.path(ds), key=_align_key(ds), again=True)
@@ -3597,6 +3600,20 @@ def _align_one(job, row: dict, ds: str) -> None:
     except OSError:
         pass
     row.update(state="done", step="done", elapsed_s=round(time.time() - t0, 1), after={"bars": after.get("bars"), "dup": after.get("dup")})
+
+
+ALIGN_HOLD: set[str] = set()
+
+
+@app.post("/align/job/{job_id}/hold")
+def align_hold(job_id: str):
+    """§9-4 ③ (S7-184 §2-4): [이것 끝나면 멈춤] — the data set being aligned goes to its end, the next ones are not started
+    ([그만두기] stops the one running too, before its save)."""
+    from . import compjobs
+    if compjobs.get(job_id) is None:
+        raise HTTPException(404, "그 일이 없습니다")
+    ALIGN_HOLD.add(job_id)
+    return {"job_id": job_id, "hold": True}
 
 
 @app.get("/align/job/{job_id}")
@@ -3633,6 +3650,10 @@ def align_run(ids: str):
         job.enter("check", len(want))
         first_done = False
         for i, (row, ds) in enumerate(zip(rows, want, strict=True)):
+            if job.id in ALIGN_HOLD:  # ([이것 끝나면 멈춤] — the one running finished; the rest stay as they are)
+                for r in rows[i:]:
+                    r.update(state="held")
+                break
             job.step(i, note=row.get("name") or ds)
             try:
                 _align_one(job, row, ds)
