@@ -3738,7 +3738,7 @@ def align_run(ids: str):
     want = [x for x in ids.split(",") if x]
     if not want:
         raise HTTPException(422, "ids= 가 비었습니다")
-    running = next((j for j in list(compjobs._jobs.values()) if j.kind == "align" and j.status in ("running", "queued")), None)
+    running = next(iter(compjobs.running("align")), None)
     if running is not None:  # (S7-188 §3-7: one at a time — a second [시작] (another browser) is shown the running one)
         return {"job_id": running.id, "attached": True}
     plan = {}

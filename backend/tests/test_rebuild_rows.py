@@ -488,6 +488,7 @@ def test_the_server_refuses_a_line_only_a_new_load_fixes(client):
     (p / "health.json").write_text(json.dumps({**h, "todo": "reload", "why": ["pre_rc5"]}), encoding="utf-8")
     s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
     line = compjobs.get(s["id"]).result["rows"][0]
+    (p / "health.json").write_text(json.dumps(h), encoding="utf-8")  # (as it was — the next tests align this set)
     assert line["state"] == "failed" and "새로 받음" in line["error"], line
 
 
