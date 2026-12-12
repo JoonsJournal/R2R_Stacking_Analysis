@@ -3,6 +3,7 @@
 // over (the server's config folder — a scratch one for this check) · pictures per language and width (VIEW). The x16 scratch: SCX16 · SCX17.
 // Usage: [VIEW=1366x768] [FIELD='Check on site'] node scripts/lang_card_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3];
@@ -15,7 +16,7 @@ const WANT = { en: { flip: 'SCX16 · FP3 · installed turned 180°', shake: 'SCX
 const CMD = { en: 'baro.lang.en', 'zh-CN': 'baro.lang.zh', ko: 'baro.lang.ko' };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage();
+  const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage(); await plateOff(p); // (the old card's lines)
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   const open = async (eq) => {
     await W.closeAll(p);

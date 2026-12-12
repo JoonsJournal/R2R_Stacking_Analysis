@@ -4,6 +4,7 @@
 // U-185 on ② (the zoom key + wheel narrows the layers · Home back) · page errors 0 · pictures (shot_guard).
 // Usage: node scripts/sway_card_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3];
 const res = [], errors = [];
@@ -11,7 +12,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   for (const th of ['dark', 'light']) {
-    const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: th })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: th })).newPage(); await plateOff(p); // (① ~ ④: the old form)
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
     try {
       await p.goto(`${BASE}/?shell=v07&cardsheet=sway&theme=${th}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
@@ -41,7 +42,6 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   // the three panels · the comparison 'none' · the motion's slider moves the bar · page errors 0.
   { const p = await (await b.newContext({ viewport: { width: 1366, height: 1000 }, colorScheme: 'dark' })).newPage();
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-    await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.sway', '1'); } catch { /* */ } });
     await p.goto(`${BASE}/?shell=v07&cardsheet=sway&theme=dark`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     const c = p.getByTestId('sway-card').first();
     const plate = await c.getAttribute('data-plate'), film = await c.getByTestId('sway-film-plate').count(), panels = await Promise.all(['sway-plate-path', 'sway-plate-fold', 'sway-plate-motion-panel', 'sway-plate-cmp'].map((t) => c.getByTestId(t).count()));

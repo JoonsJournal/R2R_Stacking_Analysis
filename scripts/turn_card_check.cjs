@@ -1,24 +1,24 @@
 // S7-191a 판 12 (switch '현장 카드를 판 대로' › 카메라 회전): the turn card on the scene copy's SCX16 (`?shell=v07&cardsheet=turn` —
-// FP3 at 180° in three rolls, the fixture) — off: the card as before (glyph · map line · band) · on, dark and light: the plate's
+// FP3 at 180° in three rolls, the fixture) — the switch '0': the card as before (glyph · map line · band) · on, dark and light: the plate's
 // head (180°) · film scenes 3 · panels 3 + the comparison · cells 4 × 3 with FP3 turned · the arrows 4 · the 3 : 2 export · page errors 0.
 // Usage: node scripts/turn_card_check.cjs <base>
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const BASE = process.argv[2];
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  { const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: 'dark' })).newPage();
+  { const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: 'dark' })).newPage(); await plateOff(p);
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
     await p.goto(`${BASE}/?shell=v07&cardsheet=turn&theme=dark`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     const c = p.getByTestId('cause-card-turn').first();
     const plate = await c.getAttribute('data-plate'), map = await c.getByTestId('cause-card-turn-map').count(), cells = await c.getByTestId('cause-card-turn-cell').count();
-    check(`off: the card as before — plate ${plate} · map ${map} · band cells ${cells}`, plate === null && map === 1 && cells === 3, { plate, map, cells });
+    check(`off (switch '0'): the card as before — plate ${plate} · map ${map} · band cells ${cells}`, plate === null && map === 1 && cells === 3, { plate, map, cells });
     await p.context().close(); }
   for (const th of ['dark', 'light']) {
     const ctx = await b.newContext({ viewport: { width: 1366, height: 1000 }, colorScheme: th, acceptDownloads: true }), p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-    await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.turn', '1'); } catch { /* */ } });
     await p.goto(`${BASE}/?shell=v07&cardsheet=turn&theme=${th}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     const c = p.getByTestId('cause-card-turn').first();
     const plate = await c.getAttribute('data-plate'), deg = (await c.getByTestId('turn-plate-deg').innerText()).trim(), scenes = await c.getByTestId('turn-plate-scene').count();

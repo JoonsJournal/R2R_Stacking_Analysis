@@ -1,25 +1,25 @@
 // S7-191a 판 13 (switch '현장 카드를 판 대로' › 카메라 흔들림): the shake card on the scene copy's SCX17 (`?shell=v07&cardsheet=shake` —
-// FP3 X loud in R2 of three, the fixture) — off: the card as before (axes 2 · rank line) · on, dark and light: the head σ 12.6 µm ·
+// FP3 X loud in R2 of three, the fixture) — the switch '0': the card as before (axes 2 · rank line) · on, dark and light: the head σ 12.6 µm ·
 // × 8.2 · film scenes 6 (FP3 the filled one) · panels 3 + the comparison · bars per roll 3 (one loud) · cells 4 × 3 (one hot) ·
 // '11/03 롤에서' (not '부터' — R3 is quiet again) · the 3 : 2 export · page errors 0.
 // Usage: node scripts/shake_card_check.cjs <base>
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const BASE = process.argv[2];
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  { const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: 'dark' })).newPage();
+  { const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: 'dark' })).newPage(); await plateOff(p);
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
     await p.goto(`${BASE}/?shell=v07&cardsheet=shake&theme=dark`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     const c = p.getByTestId('cause-card-shake').first();
     const plate = await c.getAttribute('data-plate'), axes = await c.getByTestId('cause-card-shake-axis').count(), rank = await c.getByTestId('cause-card-shake-rank').count();
-    check(`off: the card as before — plate ${plate} · axes ${axes} · rank ${rank}`, plate === null && axes === 2 && rank === 1, { plate, axes, rank });
+    check(`off (switch '0'): the card as before — plate ${plate} · axes ${axes} · rank ${rank}`, plate === null && axes === 2 && rank === 1, { plate, axes, rank });
     await p.context().close(); }
   for (const th of ['dark', 'light']) {
     const ctx = await b.newContext({ viewport: { width: 1366, height: 1000 }, colorScheme: th, acceptDownloads: true }), p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-    await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.shake', '1'); } catch { /* */ } });
     await p.goto(`${BASE}/?shell=v07&cardsheet=shake&theme=${th}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     const c = p.getByTestId('cause-card-shake').first();
     const plate = await c.getAttribute('data-plate'), sig = (await c.getByTestId('shake-plate-sigma').innerText()).trim(), times = (await c.getByTestId('shake-plate-times').innerText()).trim();

@@ -4,6 +4,7 @@
 // errors 0 · the pictures (1920 · VIEW=1366x768 for the narrow one).
 // Usage: [VIEW=1366x768] node scripts/glyph_places_check.cjs <big base> <x16 base> [outDir]
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs');
 const { rollToBars } = require('./lib/pickBars.cjs');
@@ -20,7 +21,7 @@ const pickEq = async (p, eq) => { await p.getByPlaceholder('이름으로 거르�
 const causeOn = async (p) => { await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click(); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage();
+  const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage(); await plateOff(p); // (the old cards' head icons)
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {
     // ① map A — the column heads (canvas): its picture

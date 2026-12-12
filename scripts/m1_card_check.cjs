@@ -3,6 +3,7 @@
 // '등급이 바뀐 bar 0' (180°) and ⑦ (one bar now / turned back). The scene copy's SCX16 (FP3 turned 180°).
 // Usage: [EQ=SCX16] node scripts/m1_card_check.cjs <base> [out]
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const W = require('./lib/win.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || 'SCX16';
 const res = [], errors = [];
@@ -10,7 +11,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
 (async () => {
   const { shot } = OUT ? require('./shot_guard.cjs') : { shot: null };
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' })).newPage();
+  const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' })).newPage(); await plateOff(p); // (the old card's lines)
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);

@@ -2,6 +2,7 @@
 // it: big copy 1 in 80) — dark and light: one card · ① six plates · ② a line pair per found roll (6) · ③ a path per found roll (6) ·
 // the numbers X +3.0 · Y −1.1 µm · '반대 5 / 6' · U-185 on ② · page errors 0 · pictures (shot_guard). Usage: node scripts/radius_card_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3];
 const res = [], errors = [];
@@ -9,7 +10,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   for (const th of ['dark', 'light']) {
-    const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: th })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, colorScheme: th })).newPage(); await plateOff(p); // (① ~ ④: the old form)
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
     try {
       await p.goto(`${BASE}/?shell=v07&cardsheet=radius&theme=${th}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
@@ -37,7 +38,6 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   // the three panels · the comparison 'none' · the motion's slider moves the shape · the 3 : 2 export · page errors 0.
   { const ctx = await b.newContext({ viewport: { width: 1366, height: 1000 }, colorScheme: 'dark', acceptDownloads: true }), p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-    await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.radius', '1'); } catch { /* */ } });
     await p.goto(`${BASE}/?shell=v07&cardsheet=radius&theme=dark`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     const c = p.getByTestId('radius-card').first();
     const plate = await c.getAttribute('data-plate'), film = await c.getByTestId('radius-film-plate').count(), panels = await Promise.all(['radius-plate-sc', 'radius-plate-path', 'radius-plate-motion-panel', 'radius-plate-cmp'].map((t) => c.getByTestId(t).count()));

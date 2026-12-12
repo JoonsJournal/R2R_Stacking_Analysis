@@ -1,8 +1,8 @@
 // S7-190b ② · S7-191a §4: the field cards laid out as the plates (판 2 · 12 · 13) — one setting, a switch per card, this PC only.
-// The first values are the reviewer's: a card is on at first only once its pictures are accepted.
+// The first values are the reviewer's: a card is on at first only once its pictures are accepted · off = the old card (the floor's way back).
 export type PlateCard = 'sway' | 'turn' | 'shake' | 'radius'; // (판 4 자리잡기: no synthetic scene to build it on — rc8)
 export const PLATE_CARDS: PlateCard[] = ['sway', 'turn', 'shake', 'radius'];
-export const PLATE_DEFAULT: Record<PlateCard, boolean> = { sway: false, turn: false, shake: false, radius: false };
+export const PLATE_DEFAULT: Record<PlateCard, boolean> = { sway: true, turn: true, shake: true, radius: true }; // (S7-192: all four accepted 12/13 08:35)
 export const plateKey = (c: PlateCard) => `anda.baro.cardPlate.${c}`;
 /** On: this PC's choice ('1' · '0'), else the first value. */
 export function plateOn(c: PlateCard): boolean {

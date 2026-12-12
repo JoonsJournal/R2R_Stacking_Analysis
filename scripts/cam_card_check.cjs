@@ -5,6 +5,7 @@
 // turn card, the line '가를 수 없음'; the shake card (SCX17) · page errors 0.
 // Usage: [EQ=SCX16 CAM=FP3 SHAKE=SCX17] node scripts/cam_card_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3], EQ = process.env.EQ || 'SCX16', CAM = process.env.CAM || 'FP3';
@@ -12,7 +13,7 @@ const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
-  const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+  const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage(); await plateOff(p); // (the old form's ids)
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
