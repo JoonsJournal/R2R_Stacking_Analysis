@@ -1,3 +1,16 @@
+**12/12 09:46 — rc7 → `6b51530d`(게이트 u204i 초록 · 새 가지 `wip/rc7-s8c`) · 시험표 빈 곳 채움(결함 둘 더 찾아 고침) · 사진 S8_9 · 게이트 u204j(`cd748e75` · 첫 걸음 'traces ok') 도는 중**
+- **u204i**(`3c734f2b` = `6b51530d` 와 나무 같음 · 로그 그대로): unit `876 passed | 7 skipped` · backend `1327 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.0m)` · flaky 0 · `e2e ok 09:38`. 새 리뷰 없음 · 범위의 도구 이름 줄 0 → rc7 `e08b41c3..6b51530d`(설비 묶음 · 맞추기 · 지우기 결함 · 규칙 판 · 메모리 어림 · 점검 그만두기).
+- **시험표 A ~ N**(`docs/v070_reports/U204_시험표_A_N.md` · 있는 시험 56 의 이름을 grep 으로 확인): 새로 채운 것 —
+  - D `test_rebuild_rows.py::test_the_db_going_away_while_adding_leaves_the_data_set`
+  - E `test_cancel_db.py::test_a_load_process_killed_midway_leaves_the_data_set_and_its_leftovers_go` — **찾은 결함**: 받기 프로세스가 죽으면 '실패' 만 · 까닭 빔 → 고침 `d06460a2`
+  - G `::test_a_rebuild_stopped_or_failing_midway_leaves_the_old_data_set` · `::test_a_recompute_stopped_midway_leaves_the_data_set` — **찾은 결함**: [다시 계산] · 맞추기의 '지수만' 을 계산 도중 그만두면 '실패' 로 끝남 → 엔진의 멈춤을 일의 그만둠으로 고침
+  - I 기록 넷이 롤 나눔 저장 · 되돌림 · 다시 만들기 뒤에도(같은 시험에 더함)
+  - K · J `test_old_versions.py` — 시험 자료 `tests/fixtures/v06_rc8_day`(태그 v0.6.0-rc8 의 코드가 시험 DB 하루로 만든 것 · bar 15 · 시드뿐 · 주소 · 사용자 없음): 엶 · 점검 → 다시 만들기 → bar 같음 · 'none'(DB 없이) · 더 받기(DB)
+  - 남은 빈 곳: A rc6 과 견줌 · C 비운 뒤 받기 · L Windows 셋 · M 하루 받기 봉우리 · N 둘.
+- **사진** `docs/v070_reports/shots_1212/S8_9_{band,plan,running,report}_{1920,1366}.png`(e2e 자료 · 이름 e2e · e2e-b): 보고 고친 것 둘 — 창 제목이 두 번(틀 · 창 머리) → 창 머리만 · 기다리는 줄이 ' · ' 로 시작.
+- **제 잘못(작음)**: 게이트 u204i 의 e2e 가 도는 동안(09:05 ~ 09:12) 일 나무에서 DB 시험(받기 죽이기 · WAITFOR 5 초)을 돌림 — backend 단계는 아니나 '무거운 것은 e2e ok 뒤' 에 걸침 · e2e 는 초록. 그 뒤 DB 시험은 'e2e ok' 뒤에만.
+- 일 나무의 pytds 시험 셋은 그 나무에 `docker/tls`(시험 DB 의 인증서 · git 밖)가 없어 짐(제 변경 앞에도 같음) — 인증서를 옮기지 않고 게이트 나무에서 돌림.
+
 **12/12 08:48 — S7-183 받음 · §2 새 가지 `wip/rc7-s8c` · §2-5 게이트에 커밋 글 검사 · §3 낱말 표 넣음(빠진 140 → 18)**
 - **§2**: `e08b41c3` 에서 `wip/rc7-s8c` 를 내어 커밋 아홉을 차례로 옮김(`5ec1d5e5` → `146b5b00` 은 글의 그 두 줄만 뺌) → `6b51530d`. **`git diff 3c734f2b 6b51530d` 빔** · 범위의 그 줄 0. 게이트 u204i 는 `3c734f2b`(같은 나무)에서 도는 중 → 초록이면 rc7 은 `wip/rc7-s8c` 에서. 옛 가지 `wip/rc7-s8b` 는 그대로 둠(지우지 않음 — 사용자께: 이력에 도구 이름 줄이 든 커밋 하나가 그 가지에만 있음). 옮기다 한 번 `cherry-pick -q`(없는 선택)로 첫 둘이 빠진 채 하나가 올라 — 올리기 전에 보고 가지를 처음으로 되돌려 다시 함(밀지 않은 가지).
 - **§2-5**: `tools/gate.sh` 첫 걸음에 `traces` — `origin/feat/v0.7-rc7..HEAD` 의 커밋 글에 `Co-Authored-By:` · `Claude-Session:` · `claude.ai/code` 가 있으면 멈춤(새 가지 0 · 옛 가지 2 로 확인). 도는 게이트를 건드리지 않게 새 파일로 바꿔 끼움(`gate.sh.bak_1212`). 커밋 글 설정 파일(`commit.template`)은 비어 있음 — 그 줄은 제가 쓴 것.
