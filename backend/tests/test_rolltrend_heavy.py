@@ -672,3 +672,17 @@ def test_workers_that_died_leave_the_rolls_to_the_main_process(monkeypatch):
     assert [g[0] for g in got] == items and all(g[1] == "one" for g in got), got
     assert P._get(2) is not pl  # (a new pool — the broken one let go)
     P.shutdown()
+
+
+def test_the_workers_fit_half_the_free_memory(monkeypatch):
+    """S7-186a §2-3: the precompute's workers = half of the free memory ÷ a worker's estimate (a base + the bar rows' share —
+    measured 786 MB at 4,788 rows · 2,560 MB at 30,362); a tight PC goes on with one, slower — never refused."""
+    from app.rolltrend import pool as P
+    monkeypatch.delenv("R2R_CALC_WORKERS", raising=False)
+    monkeypatch.setattr(P.os, "cpu_count", lambda: 12)
+    assert abs(P.worker_mb(4788) - 786) < 5 and abs(P.worker_mb(30362) - 2560) < 1
+    real = P.worker_mb
+    for free, rows, n in ((8192, 30362, 1), (8192, 4788, 5), (1000, 30362, 1), (64_000, 4788, 10)):
+        monkeypatch.setattr(P, "_free_mb", lambda f=free: f)
+        monkeypatch.setattr(P, "worker_mb", lambda r=None, rr=rows: real(rr))
+        assert P.workers()[0] == n, (free, rows, P.workers())

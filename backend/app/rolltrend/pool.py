@@ -13,8 +13,9 @@ from concurrent.futures import Future, ProcessPoolExecutor
 from typing import Callable
 
 log = logging.getLogger("r2r.pool")
-WORKER_MB = 900  # (a worker's peak on the big copy, 12/10: ~892 MB — the data set's bar table + one roll's layers)
+WORKER_MB = 2560  # (S7-186a · 12/12: a worker's peak in the align's precompute on the big copy — 5.12 GB for 2 workers)
 WORKER_ROWS = 30_362  # (… for a bar table of this many rows — 검토 S7-166 §1: the estimate scales with the data set's)
+WORKER_BASE_MB = 454  # (… and what one holds whatever the size: 786 MB at 4,788 rows — the two measured points, a straight line)
 _pool: ProcessPoolExecutor | None = None
 _pool_key: tuple | None = None
 _lock = threading.Lock()
@@ -45,14 +46,14 @@ def _free_mb() -> float:
 
 
 def worker_mb(rows: int | None = None) -> float:
-    """A worker's memory, estimated — WORKER_MB for WORKER_ROWS bar rows, in proportion (at least 300 MB)."""
+    """A worker's memory, estimated — WORKER_BASE_MB plus the bar rows' share (WORKER_MB at WORKER_ROWS rows)."""
     if not rows:
         try:
             from ..store import store  # noqa: PLC0415
             rows = len(store.bf) if store.data is not None else None
         except Exception:  # noqa: BLE001
             rows = None
-    return max(300.0, WORKER_MB * (rows / WORKER_ROWS)) if rows else float(WORKER_MB)
+    return WORKER_BASE_MB + (WORKER_MB - WORKER_BASE_MB) * (rows / WORKER_ROWS) if rows else float(WORKER_MB)
 
 
 MEM_SHARE = 0.5

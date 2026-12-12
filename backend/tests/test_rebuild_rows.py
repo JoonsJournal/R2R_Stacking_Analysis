@@ -208,13 +208,13 @@ def test_the_plan_then_align_one_data_set(client, monkeypatch):
     assert s["status"] == "done", s
     row = compjobs.get(s["id"]).result["rows"][0]
     assert row["id"] == ds["id"] and row["todo"] in ("rebuild", "recompute", "none") and row["basis"] in ("기록", "어림") and row["eta_s"] is not None
-    # (S7-182b §3: the rebuild's memory ∝ rows — 10 M rows ≈ 5.7 GB; with 4 GB free the line cannot start and says so)
+    # (S7-182b §3 · S7-186a: the rebuild's memory ∝ rows — 10 M rows ≈ 7.4 GB; with 6 GB free the line cannot start and says so)
     from app import main as M
     from app import ops
-    monkeypatch.setattr(ops, "memory", lambda: {"total_bytes": 16e9, "avail_bytes": 4e9})
+    monkeypatch.setattr(ops, "memory", lambda: {"total_bytes": 16e9, "avail_bytes": 6e9})
     big = M._plan_row(ds["id"], {"todo": "rebuild", "dup": {"rows": 10_000_000}, "bars": {"valid": 1, "ng": 0}})
     small = M._plan_row(ds["id"], {"todo": "rebuild", "dup": {"rows": 1_000_000}, "bars": {"valid": 1, "ng": 0}})
-    assert big["mem_ok"] is False and 5.5 < big["mem_need_gb"] < 6.0 and small["mem_ok"] is True
+    assert big["mem_ok"] is False and 7.2 < big["mem_need_gb"] < 7.6 and small["mem_ok"] is True
     monkeypatch.undo()
     s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
     assert s["status"] == "done", s
