@@ -1,3 +1,8 @@
+**12/12 18:29 — rc7 → `574984e3`(게이트 u204r 초록 · flaky 0) — 자료 길 묶음(U-204)이 S7-188 의 열둘과 함께 처음 다 오름 · S7-189 받음 · 3D 사진 찍는 중(제 포트 8075 · 8053 · 큰 사본 복제)**
+- **u204r**(`574984e3` · 로그 그대로): unit `879 passed` · backend `1350 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (35.4m)` · flaky 0 → 새 리뷰 S7-189(막는 줄 없음) · 범위의 도구 이름 줄 0 → rc7 `74ed7e57..574984e3`. S7-189 §3 의 Homebrew 정리(17:04 · openssl@1.1 지워짐) 뒤 첫 게이트 — DB 드라이버 · TLS · git 실패 없음.
+- S7-189 §2: DB 데이터 세트의 손 롤 나눔은 엔진 규칙대로 둠 — 2판의 롤 나눔 화면이 DB 세트에서 '적용되지 않음' 을 말하는지 봄(다음).
+- 디스크 14 GB.
+
 **12/12 17:24 — CI 릴리스 실행 넷째 48942166011 모두 초록(rc4 태그 실행부터 처음) → 시험표 L 닫음 · S7-188 §3 의 나머지 다섯(⑤ ⑦ ⑨ ⑩ ⑪ ⑫) 지음 · 게이트 u204q 짐(시험 쪽 이름 하나) · 게이트 u204r(`574984e3`) 도는 중**
 - **CI 넷째**(`wip/rc7-s8c`): pytest ubuntu · **pytest windows** · DB 2019 · 2022 · Windows 묶음 스모크 · 묶음 · 릴리스 게이트 — 모두 `success`.
 - **u204q**(`38d7d38b`): backend `1 failed, 1345 passed` · `STOP 17:09` — `test_user_files_kept::test_every_name_the_app_writes_into_a_path_is_classified`: 맞추기 점검이 롤 나눔 파일 이름을 글자로 적음 → 엔진의 이름 상수로.
