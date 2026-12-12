@@ -171,8 +171,12 @@ def save_keeping(data, root: Path, **kw) -> Path:
         if have:
             aside = root / f".{data.info['id']}.keep-{uuid.uuid4().hex[:6]}"
             aside.mkdir()
-            for n in have:
-                (target / n).rename(aside / n)
+            try:
+                for n in have:
+                    _rename(target / n, aside / n)
+            except PermissionError:
+                _put_back(aside, target)
+                raise
     try:
         out = dataset.save(data, root, **kw)
     except BaseException:
@@ -184,10 +188,32 @@ def save_keeping(data, root: Path, **kw) -> Path:
     return out
 
 
+DELETED: set[str] = set()  # (data sets deleted while this server runs — a screen still working on one never makes its folder again)
+
+
+RENAME_TRIES, RENAME_WAIT_S = 3, 0.5
+
+
+def _rename(src: Path, dst: Path) -> None:
+    """걸음 0-b §1-4 · 시험표 L: on Windows a rename fails while another program (a viewer · an antivirus · the precomputation)
+    holds a file in it — tried again 3 times 0.5 s apart, then said in words (the file's name only, no server folder)."""
+    for i in range(RENAME_TRIES + 1):
+        try:
+            src.rename(dst)
+            return
+        except PermissionError:
+            if i == RENAME_TRIES:
+                raise PermissionError(f"다른 프로그램이 파일을 잡고 있음 — {src.name} (0.5 초 간격 {RENAME_TRIES} 번 다시 해 봄)") from None
+            time.sleep(RENAME_WAIT_S)
+
+
 def _put_back(aside: Path, target: Path) -> None:
     for p in list(aside.iterdir()):
         if target.is_dir() and not (target / p.name).exists():
-            p.rename(target / p.name)
+            try:
+                _rename(p, target / p.name)
+            except PermissionError:
+                return  # (left aside — recover_leftovers puts it back at the next start; the folder is never lost)
     shutil.rmtree(aside, ignore_errors=True)
 
 

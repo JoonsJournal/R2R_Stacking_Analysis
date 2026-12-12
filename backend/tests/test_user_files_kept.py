@@ -40,3 +40,34 @@ def test_every_name_the_app_writes_into_a_path_is_classified():
     assert len(found) > 20
     known = ENGINE | ELSEWHERE | set(S.USER_FILES) | set(S.DERIVED) | set(S.REMADE)
     assert found <= known, sorted(found - known)
+
+
+def test_a_held_file_is_tried_again_then_said_and_nothing_lost(tmp_path, monkeypatch):
+    """시험표 L (걸음 0-b §1-4): Windows refuses a rename while another program holds a file — save_keeping's own renames are tried
+    again (0.5 s apart, 3 times) and go through; one never let go is said in words, and the user's files stay in the folder."""
+    import pytest
+    monkeypatch.setattr(S, "RENAME_WAIT_S", 0.01)
+    d = dataset.empty("t", "stacker_fpvalue_v1", ds_id="abc")
+    S.save_keeping(d, tmp_path)
+    for n, v in USER.items():
+        (tmp_path / "abc" / n).write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
+    real, fails = Path.rename, {"n": 0, "left": 2}
+
+    def held(self, target):
+        if self.name in USER and fails["left"] > 0:
+            fails["left"] -= 1
+            fails["n"] += 1
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+        return real(self, target)
+    monkeypatch.setattr(Path, "rename", held)
+    S.save_keeping(dataset.load(tmp_path / "abc"), tmp_path)  # (two refusals — then it goes through)
+    assert fails["n"] == 2
+    for n, v in USER.items():
+        assert json.loads((tmp_path / "abc" / n).read_text(encoding="utf-8")) == v, n
+    fails["left"] = 10 ** 6  # (never let go)
+    with pytest.raises(PermissionError, match="다른 프로그램이 파일을 잡고 있음"):
+        S.save_keeping(dataset.load(tmp_path / "abc"), tmp_path)
+    monkeypatch.setattr(Path, "rename", real)
+    for n, v in USER.items():
+        assert json.loads((tmp_path / "abc" / n).read_text(encoding="utf-8")) == v, n
+    assert not [p for p in tmp_path.iterdir() if ".keep-" in p.name]
