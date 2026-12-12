@@ -2600,5 +2600,21 @@
  "baro.al.roomShort": "Disk · memory short for {n} — those lines are left out",
  "baro.al.rep.ngRolls": "Rolls with NG {a} → {b}",
  "baro.al.rep.prep": "Rolls precomputed {n}",
- "baro.al.rep.time": "Estimated {e} · actual {a}"
+ "baro.al.rep.time": "Estimated {e} · actual {a}",
+ "baro.al.size.rows": "{n} rows",
+ "baro.al.size.bars": "usable bars {n}",
+ "baro.al.size.ng": "NG {n}",
+ "baro.al.whyTip.dup": "Rows the DB holds twice — rebuilt from the kept rows by today's rule they drop out and the broken bars join again",
+ "baro.al.whyTip.dummy": "Loaded before dummy bars were told apart — a rebuild sets them apart",
+ "baro.al.whyTip.pre_rc5": "Loaded before rc5 — rebuilt with today's layer-name reading",
+ "baro.al.whyTip.disp": "Some equipment has an empty layer-displacement table — a rebuild or a recompute fills it",
+ "baro.al.whyTip.engine": "Indices computed by another version's engine — computed again by this one",
+ "baro.al.rcol.name": "Data set",
+ "baro.al.rcol.dup": "Rows dropped (a · b)",
+ "baro.al.rcol.valid": "Usable bars",
+ "baro.al.rcol.ng": "NG",
+ "baro.al.rcol.ngRolls": "Rolls with NG",
+ "baro.al.rcol.prep": "Rolls precomputed",
+ "baro.al.rcol.time": "Time (estimate)",
+ "baro.al.rcol.sum": "Total — {n}"
 }

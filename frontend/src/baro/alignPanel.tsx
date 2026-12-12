@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { api, type AlignRow, type QJob } from '../api';
 import { t } from '../core/terms';
 import { C } from './dbSteps';
+import { goRoot } from './datasetsPanel';
 
 const sec = (x: number | null | undefined) => (x == null ? '—' : x >= 3600 ? `${Math.floor(x / 3600)}시간 ${Math.round((x % 3600) / 60)}분` : x >= 60 ? `${Math.floor(x / 60)}분 ${Math.round(x % 60)}초` : `${Math.max(0, Math.round(x))}초`);
 const STEP: Record<string, string> = { check: 'baro.al.step.check', fix: 'baro.al.step.fix', prep: 'baro.al.step.prep', done: 'baro.al.step.done' };
@@ -48,7 +49,8 @@ export function AlignPanel({ close }: { close: () => void }) {
       <div className="baro-old baro-modal" data-own-head="" data-testid="align-run" data-status={rj?.status ?? 'running'} style={{ width: 'min(1000px, 88cqw)' }}>
         {head(rj && rj.status !== 'running' ? t('baro.al.ended') : t('baro.al.running', { n: done, of: rows.length }), rj?.status === 'running' ? t('baro.al.leftAll', { d: sec(left) }) : '')}
         <div style={{ margin: '10px 0' }}><Bar f={rows.length ? (done + (rows.find((r) => r.state === 'running')?.total ? (rows.find((r) => r.state === 'running')!.n ?? 0) / rows.find((r) => r.state === 'running')!.total! : 0)) / rows.length : 0} /></div>
-        <table className="small" style={{ width: '100%', borderCollapse: 'collapse' }}><tbody>
+        {rj && rj.status !== 'running' && rows.some((r) => r.state === 'done') ? <ReportTable rows={rows} close={close} /> : null}
+        <table className="small" style={{ width: '100%', borderCollapse: 'collapse', display: rj && rj.status !== 'running' && rows.some((r) => r.state === 'done') && !rows.some((r) => r.state === 'failed' || r.state === 'held' || r.state === 'stopped') ? 'none' : undefined }}><tbody>
           {rows.map((r) => (
             <tr key={r.id} data-testid="align-line" data-state={r.state} style={{ borderTop: `1px solid ${C.line}` }}>
               <td style={{ padding: '6px 8px 6px 0' }}>{r.state === 'done' ? '✓' : r.state === 'failed' ? '✕' : r.state === 'running' ? '▸' : '·'} {r.name ?? r.id}</td>
@@ -76,8 +78,8 @@ export function AlignPanel({ close }: { close: () => void }) {
           return (
             <tr key={r.id} data-testid="align-plan-line" data-todo={r.todo} style={{ borderTop: `1px solid ${C.line}`, color: need ? undefined : C.sub }}>
               <td style={{ padding: '6px 8px 6px 0' }}>{need && can(r) && <input type="checkbox" checked={!skip.has(r.id)} onChange={() => setSkip((x) => { const y = new Set(x); if (y.has(r.id)) y.delete(r.id); else y.add(r.id); return y; })} />} {r.name ?? r.id}</td>
-              <td>{need ? t(`baro.al.todo.${r.todo}`) : t('baro.al.ready')}{r.why?.length ? <span style={{ color: C.sub }}> · {r.why.map((w) => t(`baro.al.why.${w}`)).join(' · ')}</span> : null}</td>
-              <td style={{ textAlign: 'right', color: C.sub }}>{(r.rows ?? 0) > 0 ? `${(r.rows ?? 0).toLocaleString()}행 · ` : ''}bar {(r.bars ?? 0).toLocaleString()}</td>
+              <td>{need ? t(`baro.al.todo.${r.todo}`) : t('baro.al.ready')}{r.why?.length ? <span style={{ color: C.sub }}>{r.why.map((w) => <span key={w} title={t(`baro.al.whyTip.${w}`)} style={{ borderBottom: `1px dotted ${C.sub}`, marginLeft: 6 }}>· {t(`baro.al.why.${w}`)}</span>)}</span> : null}</td>
+              <td style={{ textAlign: 'right', color: C.sub }}>{(r.rows ?? 0) > 0 ? `${t('baro.al.size.rows', { n: (r.rows ?? 0).toLocaleString() })} · ` : ''}{t('baro.al.size.bars', { n: (r.valid ?? r.bars ?? 0).toLocaleString() })}{(r.ng ?? 0) > 0 ? ` · ${t('baro.al.size.ng', { n: (r.ng ?? 0).toLocaleString() })}` : ''}</td>
               <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{need ? (r.room === false ? <span style={{ color: 'var(--status-warn)' }}>{t('baro.al.noRoom')}</span> : r.mem_ok === false ? <span style={{ color: 'var(--status-warn)' }} data-testid="align-no-mem">{t('baro.al.noMem', { n: r.mem_need_gb ?? 0 })}</span> : `${sec(r.eta_s)}${r.basis === '어림' ? ` (${t('baro.al.guess')})` : ''}`) : '—'}</td>
             </tr>);
         })}
@@ -99,4 +101,36 @@ function report(r: AlignRow): string {
   if (r.prep_rolls) parts.push(t('baro.al.rep.prep', { n: r.prep_rolls }));
   if (r.eta0 != null && r.elapsed_s != null) parts.push(t('baro.al.rep.time', { e: sec(r.eta0), a: sec(r.elapsed_s) }));
   return parts.join(' · ') || t('baro.al.rep.none');
+}
+
+const ab = (a: number | undefined, b: number | undefined) => (a == null || b == null ? '—' : `${a.toLocaleString()} → ${b.toLocaleString()}`);
+
+/** S7-185 §2-1: the report as a table — a data set a line · the NG that went down stands out · the sum below · [열기] goes to it. */
+function ReportTable({ rows, close }: { rows: AlignRow[]; close: () => void }) {
+  const done = rows.filter((r) => r.state === 'done');
+  const n = (f: (r: AlignRow) => number | undefined) => done.reduce((a, r) => a + (f(r) ?? 0), 0);
+  const cell = { padding: '6px 10px', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
+  const line = (key: string, name: string, r: { a?: number; b?: number; v0?: number; v1?: number; g0?: number; g1?: number; r0?: number; r1?: number; prep?: number; t?: number; e?: number | null }, id?: string) => (
+    <tr key={key} data-testid={id ? 'align-report-line' : 'align-report-sum'} style={{ borderTop: `1px solid ${C.line}`, fontWeight: id ? undefined : 600 }}>
+      <td style={{ padding: '6px 10px 6px 0' }}>{name}</td>
+      <td style={cell}>{(r.a ?? 0) + (r.b ?? 0) > 0 ? `${((r.a ?? 0) + (r.b ?? 0)).toLocaleString()} (${(r.a ?? 0).toLocaleString()} · ${(r.b ?? 0).toLocaleString()})` : '0'}</td>
+      <td style={cell}>{ab(r.v0, r.v1)}</td>
+      <td style={{ ...cell, fontWeight: r.g0 != null && r.g1 != null && r.g1 < r.g0 ? 700 : undefined, color: r.g0 != null && r.g1 != null && r.g1 < r.g0 ? C.accent : undefined }}>{ab(r.g0, r.g1)}</td>
+      <td style={cell}>{ab(r.r0, r.r1)}</td>
+      <td style={cell}>{r.prep ?? 0}</td>
+      <td style={cell}>{sec(r.t)}{r.e != null ? ` (${sec(r.e)})` : ''}</td>
+      <td style={{ ...cell, paddingRight: 0 }}>{id ? <button type="button" className="core-btn t-body" data-testid="align-open" onClick={() => { goRoot(id); close(); }}>{t('baro.dsp.open')}</button> : null}</td>
+    </tr>);
+  const of = (r: AlignRow) => ({ a: r.before?.dup?.dup_a, b: r.before?.dup?.dup_b, v0: r.before?.bars?.valid, v1: r.after?.bars?.valid, g0: r.before?.bars?.ng, g1: r.after?.bars?.ng,
+    r0: r.before?.bars?.ng_rolls, r1: r.after?.bars?.ng_rolls, prep: r.prep_rolls, t: r.elapsed_s, e: r.eta0 });
+  const sum = { a: n((r) => r.before?.dup?.dup_a), b: n((r) => r.before?.dup?.dup_b), v0: n((r) => r.before?.bars?.valid), v1: n((r) => r.after?.bars?.valid), g0: n((r) => r.before?.bars?.ng),
+    g1: n((r) => r.after?.bars?.ng), r0: n((r) => r.before?.bars?.ng_rolls), r1: n((r) => r.after?.bars?.ng_rolls), prep: n((r) => r.prep_rolls), t: n((r) => r.elapsed_s), e: n((r) => r.eta0 ?? undefined) };
+  return (
+    <table className="small" data-testid="align-report" style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 8 }}>
+      <thead><tr style={{ color: C.sub }}>{['name', 'dup', 'valid', 'ng', 'ngRolls', 'prep', 'time', ''].map((k, i) => <th key={k || i} style={{ fontWeight: 400, padding: '4px 10px', textAlign: i ? 'right' : 'left', paddingLeft: i ? 10 : 0, whiteSpace: 'nowrap' }}>{k ? t(`baro.al.rcol.${k}`) : ''}</th>)}</tr></thead>
+      <tbody>
+        {done.map((r) => line(r.id, r.name ?? r.id, of(r), r.id))}
+        {done.length > 1 ? line('sum', t('baro.al.rcol.sum', { n: done.length }), sum) : null}
+      </tbody>
+    </table>);
 }

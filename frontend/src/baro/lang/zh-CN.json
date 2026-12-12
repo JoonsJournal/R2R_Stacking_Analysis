@@ -2600,5 +2600,21 @@
  "baro.al.roomShort": "磁盘 · 内存不足 {n} 个 — 这些行不执行",
  "baro.al.rep.ngRolls": "有 NG 的卷 {a} → {b}",
  "baro.al.rep.prep": "预先计算的卷 {n}",
- "baro.al.rep.time": "预计 {e} · 实际 {a}"
+ "baro.al.rep.time": "预计 {e} · 实际 {a}",
+ "baro.al.size.rows": "{n} 行",
+ "baro.al.size.bars": "可用 bar {n}",
+ "baro.al.size.ng": "NG {n}",
+ "baro.al.whyTip.dup": "数据库中重复的行 — 按今天的规则从保存的行重建后去除，断开的 bar 重新连成一个",
+ "baro.al.whyTip.dummy": "在区分虚拟 bar 之前加载 — 重建后分开",
+ "baro.al.whyTip.pre_rc5": "rc5 之前加载 — 按现在的层名读取重建",
+ "baro.al.whyTip.disp": "有设备的层位移表为空 — 重建或重新计算后补上",
+ "baro.al.whyTip.engine": "由其他版本引擎计算的指数 — 用本版本引擎重新计算",
+ "baro.al.rcol.name": "数据集",
+ "baro.al.rcol.dup": "去除的行 (甲 · 乙)",
+ "baro.al.rcol.valid": "可用 bar",
+ "baro.al.rcol.ng": "NG",
+ "baro.al.rcol.ngRolls": "有 NG 的卷",
+ "baro.al.rcol.prep": "预先计算的卷",
+ "baro.al.rcol.time": "用时 (预计)",
+ "baro.al.rcol.sum": "合计 — {n} 个"
 }

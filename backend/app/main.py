@@ -3515,7 +3515,7 @@ def _plan_row(ds_id: str, h: dict) -> dict:
     need = round(rows / 1e6 * REBUILD_GB_PER_M_ROWS * 1.3, 1) if h["todo"] == "rebuild" else 0.0
     mem = ops.memory()
     lim = (mem["avail_bytes"] * ops.LOAD_SHARE if mem.get("avail_bytes") else (mem.get("total_bytes") or 0) * 0.6) / 1e9
-    return {"id": ds_id, "mem_need_gb": need, "mem_ok": not need or not lim or need <= lim, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
+    return {"id": ds_id, "valid": int((h.get("bars") or {}).get("valid", 0)), "ng": int((h.get("bars") or {}).get("ng", 0)), "mem_need_gb": need, "mem_ok": not need or not lim or need <= lim, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
             "dup": h.get("dup"), "eta_s": round(fix["s"] + prep["s"], 1), "basis": "어림" if "어림" in (fix["basis"], prep["basis"]) else "기록",
             "room": bool(h.get("room", True)), "ready": h["todo"] == "none" and h.get("prepared", False)}
 
