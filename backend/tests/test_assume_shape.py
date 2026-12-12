@@ -129,3 +129,21 @@ def test_the_waterfall_now_and_after(wired):
         c = r[side]["cause"]
         assert c is not None and c["status"] == "ok" and c["factors"] and c["camera"], c
     assert [f["key"] for f in r["now"]["cause"]["factors"]] != [] and r["after"]["cause"]["layer"] is not None
+
+
+def test_3d_after_moves_only_the_turned_cameras_corner(client, wired):
+    """3D [지금 | 가정]: the corner displacements with FP3 turned back 180° — that camera's corner moves (its sign), the other
+    corners stay as the 3D's own (now); 422 · 404 as bar-m1."""
+    ds = store.data.info["id"]
+    now = client.get("/bar", params={"uid": wired, "dataset": ds}).json()["layers"]["d"]
+    r = client.get("/assume/bar-m1/d", params={"uid": wired, "cam": 2, "turn": 180, "dataset": ds}).json()
+    after = r["after"]
+    assert set(after) == set(now) and r["cam"] == "FP3"
+    moved = {c for c in now if not np.allclose(np.asarray(now[c], float), np.asarray(after[c], float), equal_nan=True, atol=1e-3)}
+    corners = {c.rsplit("_", 1)[0] for c in moved}
+    assert len(corners) == 1, moved  # (one corner — the turned camera's)
+    c = next(iter(corners))
+    for ax in ("x", "y"):  # (180°: the Datum-relative displacement's sign)
+        assert np.allclose(np.asarray(after[f"{c}_{ax}"], float), -np.asarray(now[f"{c}_{ax}"], float), atol=1e-3, equal_nan=True)
+    assert client.get("/assume/bar-m1/d", params={"uid": wired, "cam": 2, "turn": 45, "dataset": ds}).status_code == 422
+    assert client.get("/assume/bar-m1/d", params={"uid": "no-such-bar", "cam": 2, "turn": 90, "dataset": ds}).status_code == 404

@@ -2,7 +2,11 @@
 // the eight modes of the growth (g), the grade · margin · first drop · deciding camera. 180° keeps the grade (the rates see a move's
 // size only): what changes is here. The bar: the span's first roll's middle bar at first · [bar 고르기] another of the span's.
 import { useEffect, useMemo, useState } from 'react';
+import type { BarDetail } from '../api';
 import { t } from '../core/terms';
+import { colorValues } from '../lib/colors';
+import { autoExaggeration, maxDeviation } from '../lib/ruler';
+import Bar3D from '../views/bar/Bar3D';
 import { MATRIX_METRIC } from './optCarry';
 
 type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[] };
@@ -28,6 +32,23 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
       .catch((e: unknown) => { if (live) setErr(String(e)); });
     return () => { live = false; };
   }, [root, uid, cam, turn]);
+  // (3D [지금 | 가정] · NOTE_1205 §4-2: the bar with the camera turned back drawn solid, as it is now in faint rings)
+  const [det, setDet] = useState<BarDetail | null>(null), [after, setAfter] = useState<Record<string, (number | null)[]> | null>(null);
+  useEffect(() => {
+    if (!uid) return;
+    let live = true; setDet(null); setAfter(null);
+    const q = `dataset=${encodeURIComponent(root)}&uid=${encodeURIComponent(uid)}`;
+    void Promise.all([fetch(`/api/bar?${q}`).then((r) => (r.ok ? r.json() : null)), fetch(`/api/assume/bar-m1/d?${q}&cam=${cam}&turn=${turn}`).then((r) => (r.ok ? r.json() : null))])
+      .then(([d, m]) => { if (!live) return; setDet(d as BarDetail | null); setAfter((m as { after?: Record<string, (number | null)[]> } | null)?.after ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, [root, uid, cam, turn]);
+  const three = useMemo(() => {
+    if (!det || !after) return null;
+    const d = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v.map((x) => (x == null ? NaN : x))]));
+    const assumed: BarDetail = { ...det, layers: { ...det.layers, d } };
+    const exag = autoExaggeration(Math.max(maxDeviation(det.layers.d), maxDeviation(d)), 2 * det.nominal.a_um);
+    return { assumed, exag, color: colorValues(assumed.layers, 't') };
+  }, [det, after]);
   if (!uid) return null;
   const ch = new Set(a?.changed ?? []);
   const keys = a?.now?.shape ? Object.keys(a.now.shape) : [];
@@ -56,6 +77,10 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
       </div>
       {err && <div className="muted" data-testid="whatif-m1bar-err">{err}</div>}
       {a?.left && <div className="muted" data-testid="whatif-m1bar-left">{t('baro.wi.m1bar.left', { why: a.left })}</div>}
-      {a && !a.left && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 6 }}>{col(a.now, 'now')}{col(a.after, 'after')}</div>}
+      {a && !a.left && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 6 }}>{col(a.now, 'now')}{col(a.after, 'after')}
+        {three && det && <div data-testid="whatif-m1bar-3d" data-exag={three.exag} style={{ width: 280, height: 300, position: 'relative' }}>
+          <Bar3D mini detail={three.assumed} before={det.layers} colorSpec={three.color} exaggeration={three.exag} glWords={(k, f) => { const x = t(k); return x === k ? f : x; }} />
+          <div className="small" style={{ position: 'absolute', left: 4, bottom: 2, color: 'var(--text-2)' }}>{t('baro.wi.m1bar.three', { cam: a.cam, deg: turn, x: three.exag })}</div>
+        </div>}</div>}
     </div>);
 }

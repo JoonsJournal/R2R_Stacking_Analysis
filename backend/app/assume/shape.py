@@ -121,3 +121,29 @@ def bar_m1(uid: str, cam: int, turn: int, key: str) -> dict | None:
           and abs(sides["now"]["shape"][k] - sides["after"]["shape"][k]) > 1e-9]
     return {"uid": uid, "cam": name, "turn": int(turn), "now": sides["now"], "after": sides["after"], "changed": ch,
             "grade_changed": bool(jd["changed"])}
+
+
+def bar_m1_d(uid: str, cam: int, turn: int, key: str) -> dict | None:
+    """3D [지금 | 가정] (NOTE_1205 §4-2 · S7-173a): the bar's corner displacements (the 3D's plan — LayerSeries.d) with camera `cam`
+    turned back by `turn` — the same steps as `bar_m1`'s shape (pipeline.datum_view on the turned channel). {uid, cam, turn, after:
+    {column: [per layer]}} · {left: why} (the camera has no displacements · not in this bar) · None: no rows."""
+    from barshape import pipeline
+
+    from .. import store as S
+    if not 0 <= int(cam) <= 3:
+        raise ValueError("카메라는 FP1 ~ FP4(0 ~ 3)")
+    if uid not in S.store.layers:
+        return None
+    name = f"FP{int(cam) + 1}"
+    base = S.bar_layers(uid, "datum", None, key)
+    g = S.bar_geometry(uid)
+    d_all = base.get("d_all")
+    if d_all is None or name not in g["chans"]:
+        return {"uid": uid, "cam": name, "turn": int(turn), "left": "이 bar 에는 그 카메라의 층 값이 없음"}
+    d = np.array(d_all, dtype=float, copy=True)
+    j = g["chans"].index(name)
+    d[:, j] = turn_back(d[:, j], int(turn))
+    _, d2, _, _ = pipeline.datum_view(np.asarray(S.store.layers[uid]["layer_idx"]), d, base["odd"], g["nom"], g["P"], g["corner_cols"], pipeline.DATUM_N)
+    flat = np.asarray(d2, float).reshape(-1, 8)
+    return {"uid": uid, "cam": name, "turn": int(turn),
+            "after": {c: [None if not np.isfinite(v) else round(float(v), 4) for v in flat[:, i]] for i, c in enumerate(pipeline.L_COLUMNS)}}

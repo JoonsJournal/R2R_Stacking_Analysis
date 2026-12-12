@@ -5,7 +5,7 @@ import { memo, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useS
 import { GlFence, GlSay, glAvailable, watchContext, type GlWhy } from './GlGuard';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import type { BarDetail } from '../../api';
+import type { BarDetail, LayerSeries } from '../../api';
 import { colorAt, type ColorSpec, type RGB, SUSPECT } from '../../lib/colors';
 import { AXIS } from '../../lib/palette';
 import { type Cam, type CamPos, drawnCams } from '../../lib/cameraLines';
@@ -43,6 +43,7 @@ interface Props {
   midPts?: Partial<Record<CamPos, Pt[]>>; // middle cameras: design-plane point per layer (µm, after exaggeration / OFF mode)
   onView?: (v: ViewState) => void; // the azimuth step, free rotation, front cameras and the camera lines drawn
   turnFor?: string; // (S7-17 §1: a 2판 window's id — it turns on that window's Q · E alone; the old frame: every request)
+  before?: LayerSeries | null; // (3D [지금 | 가정] · NOTE_1205 §4-2: the bar as it is now — faint rings; `detail` is then the assumed one, drawn solid)
 }
 
 /** What the 3D view shows now (D2 2.9): reported when it changes. */
@@ -266,6 +267,13 @@ function LayerRing({ detail, plan, k, color, h, width = 3, dashed = false }: { d
   const pts = [0, 1, 2, 3, 0].map((i) => [plan[k][i][0] / 1000, y, -plan[k][i][1] / 1000] as [number, number, number]);
   // drawn over the slabs (an edge-on ring would hide inside its own layer in front / side views)
   return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} dashed={dashed} dashSize={0.02} gapSize={0.012} />;
+}
+
+/** 3D [지금 | 가정]: the bar now as faint rings over the assumed stack — every layer up to 24, else 24 evenly. */
+function BeforeRings({ detail, plan, h }: { detail: BarDetail; plan: Pt[][]; h: number }) {
+  const n = Math.min(plan.length, detail.layers.layer_idx.length);
+  const ks = n <= 24 ? [...Array(n).keys()] : [...Array(24).keys()].map((i) => Math.round((i * (n - 1)) / 23));
+  return <group name="before-rings">{ks.map((k) => <LayerRing key={k} detail={detail} plan={plan} k={k} color={ink('#9AA3AF')} h={h} width={1.2} dashed />)}</group>;
 }
 
 const ROTATE_MS = 300;
@@ -644,6 +652,7 @@ function Bar3DScene(props: Props & { mini?: boolean; onLost: () => void }) {
   const n = L.layer_idx.length;
   const arms = useMemo(() => cornerArms(detail.nominal), [detail.nominal]);
   const plan = useMemo(() => planCorners(L, arms, exaggeration, parity), [L, arms, exaggeration, parity]);
+  const planBefore = useMemo(() => (props.before ? planCorners(props.before, arms, exaggeration, parity) : null), [props.before, arms, exaggeration, parity]);
   const h = layerPitchMm(L, detail.nominal, zScale);
   const H = stackHeight(L, h);
   const sectionMode = useBarUI('sectionMode');
@@ -673,6 +682,7 @@ function Bar3DScene(props: Props & { mini?: boolean; onLost: () => void }) {
       <directionalLight position={[20, 30, 15]} intensity={0.9} />
       <directionalLight position={[-15, 10, -20]} intensity={0.35} />
       <Stack {...props} plan={plan} h={h} />
+      {planBefore && <BeforeRings detail={detail} plan={planBefore} h={h} />}
       <Ghost arms={arms} H={H} />
       {!props.mini && <Axes ext={ext} mode={axesMode} />}
       {!props.mini && <Ruler ext={ext} widthUm={armWidthUm} X={exaggeration} top={H} />}

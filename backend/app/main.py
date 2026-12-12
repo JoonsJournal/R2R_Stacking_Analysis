@@ -1658,6 +1658,25 @@ def assume_bar_m1(uid: str, cam: int, turn: int):
     return r
 
 
+@data.get("/assume/bar-m1/d")
+def assume_bar_m1_d(uid: str, cam: int, turn: int):
+    """3D [지금 | 가정]: the bar's corner displacements with camera `cam` turned back by `turn` — the 3D draws them solid over the
+    bar's own (faint). 404 · 422 · {left} as /assume/bar-m1."""
+    _assume_on()
+    from .assume import shape
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    if turn not in (90, 180, 270):
+        raise HTTPException(422, "M1 의 각도는 90 · 180 · 270")
+    try:
+        r = shape.bar_m1_d(uid, cam, turn, store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    if r is None:
+        raise HTTPException(409, f"bar {uid} has no layer rows")
+    return r
+
+
 @data.get("/assume/bars")
 def assume_bars(key: str):
     """만약 보기 ⑤ (걸음 0 §3 ⑤): each judged bar's grade now and assumed — the roll matrix's [지금 | 가정 | 바뀐 것만] colours its

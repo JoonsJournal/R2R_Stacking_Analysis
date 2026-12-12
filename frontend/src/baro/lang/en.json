@@ -2626,5 +2626,6 @@
  "baro.tune.marginLine": "Error median {med} %p · p95 {p95} %p · GRADE match {g} ({n} layers, E left out) · bars with the stacking direction judged automatically {auto}",
  "baro.al.dur.hm": "{h} h {m} min",
  "baro.al.dur.ms": "{m} min {s} s",
- "baro.al.dur.s": "{s} s"
+ "baro.al.dur.s": "{s} s",
+ "baro.wi.m1bar.three": "3D — solid: {cam} turned back {deg}° (assumed) · faint rings: now · deviation ×{x}"
 }

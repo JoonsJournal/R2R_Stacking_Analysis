@@ -2626,5 +2626,6 @@
  "baro.tune.marginLine": "误差中位数 {med} %p · p95 {p95} %p · GRADE 一致 {g}（{n} 层，不含 E）· 叠层方向自动判定 bar {auto}",
  "baro.al.dur.hm": "{h} 小时 {m} 分",
  "baro.al.dur.ms": "{m} 分 {s} 秒",
- "baro.al.dur.s": "{s} 秒"
+ "baro.al.dur.s": "{s} 秒",
+ "baro.wi.m1bar.three": "3D — 实线: {cam} 回转 {deg}° 的假设 · 淡线框: 现在 · 偏差 ×{x}"
 }
