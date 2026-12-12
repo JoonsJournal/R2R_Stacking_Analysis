@@ -232,3 +232,36 @@ def test_the_align_and_its_inner_jobs_do_not_wait_on_each_other(client, monkeypa
     while win.status in ("running", "queued") and time.time() - t < 60:
         time.sleep(0.2)
     assert win.status == "done", win.status
+
+
+def test_a_rebuild_stopped_or_failing_midway_leaves_the_old_data_set(client, monkeypatch):
+    """S7-182a §1 · 시험표 G: a rebuild stopped between equipment batches, or one that fails in a batch, leaves the old data set as
+    it was (the save is once at the end) — dataset.json · the bar table · the kept rows the same bytes."""
+    from app import dbrows
+    from app import jobs as J
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    p = store.registry.path(ds["id"])
+    monkeypatch.setenv("R2R_LOAD_INPROC", "1")
+    monkeypatch.setattr(J, "REBUILD_BATCH_ROWS", 50)  # (many batches)
+    names = ("dataset.json", "bar_features.parquet", "db_rows.parquet")
+    before = {n: (p / n).read_bytes() for n in names}
+    real = dbrows.drop_repeated
+    for how in ("stop", "fail"):
+        calls = {"n": 0}
+
+        def second(df, *a, _how=how, **k):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                if _how == "fail":
+                    raise RuntimeError("batch failed (test)")
+                for j in list(J.jobs.jobs.values()):
+                    if j.rebuild_of == ds["id"] and j.status not in ("done", "failed", "cancelled"):
+                        j.cancel = True
+            return real(df, *a, **k)
+        monkeypatch.setattr(dbrows, "drop_repeated", second)
+        s = _wait(c, c.post(f"/datasets/{ds['id']}/rebuild").json()["job_id"])
+        assert s["status"] == ("cancelled" if how == "stop" else "failed"), (how, s["status"], s.get("error"))
+        assert calls["n"] >= 2
+        assert {n: (p / n).read_bytes() for n in names} == before, how
+    monkeypatch.setattr(dbrows, "drop_repeated", real)
