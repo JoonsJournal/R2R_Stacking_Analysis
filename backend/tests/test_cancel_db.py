@@ -69,6 +69,14 @@ def _digest(folder: Path) -> str:
     return h.hexdigest()
 
 
+def _precompute_done(timeout: float = 120) -> None:
+    """The after-load precompute (U-201 ②) of a load just done — waited for, so a folder's digest is taken after its files."""
+    from app.eqview import job as l1
+    t = time.time()
+    while (j := l1._job()) is not None and j.status in ("running", "queued") and time.time() - t < timeout:
+        time.sleep(0.2)
+
+
 def _waitfor_running(delay: str = "00:00:30") -> int:
     """WAITFOR statements of this test still running on the server (seen as sa, another session)."""
     s, _ = seeded()
@@ -106,6 +114,7 @@ def test_cancel_a_download_on_two_connections(client, monkeypatch):
     base = _wait(c, f"/load/{c.post('/sites/test/load', json={**BASE, 'new_dataset': True}).json()['job_id']}")
     assert base["status"] == "done"
     ds = store.default_id
+    _precompute_done()  # (the load's own after-load labels write their files into the folder — S7-186a: now for loads in their own process too)
     before = _digest(store.settings.datasets_dir / ds)
     _slow(monkeypatch, "range_rows_sql", "window_rows_sql", "equip_rows_sql")
     job = c.post("/sites/test/load", json={**MORE, "dataset": ds}).json()["job_id"]
