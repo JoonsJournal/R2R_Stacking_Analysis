@@ -2637,5 +2637,9 @@
  "baro.al.bandReload": "{n} 个数据集只能重新加载后对齐（没有保存的行）",
  "baro.al.noEquip": "{n} 行设备名为空 — 未使用",
  "baro.wi.m1bar.keyNow": "现在",
- "baro.wi.m1bar.keyAfter": "假设（{cam} 回转 {deg}°）"
+ "baro.wi.m1bar.keyAfter": "假设（{cam} 回转 {deg}°）",
+ "baro.wi.m1bar.shapeHead": "bar 形状 — 现在 → 假设",
+ "baro.wi.m1bar.lv3": "大",
+ "baro.wi.m1bar.lv2": "中",
+ "baro.wi.m1bar.lv1": "小"
 }

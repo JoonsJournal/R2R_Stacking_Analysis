@@ -2637,5 +2637,9 @@
  "baro.al.bandReload": "{n} data sets can only be aligned by loading them anew (no rows kept)",
  "baro.al.noEquip": "{n} rows with no equipment name not used",
  "baro.wi.m1bar.keyNow": "Now",
- "baro.wi.m1bar.keyAfter": "Assumed ({cam} turned back {deg}°)"
+ "baro.wi.m1bar.keyAfter": "Assumed ({cam} turned back {deg}°)",
+ "baro.wi.m1bar.shapeHead": "Bar shape — now → assumed",
+ "baro.wi.m1bar.lv3": "Large",
+ "baro.wi.m1bar.lv2": "Medium",
+ "baro.wi.m1bar.lv1": "Small"
 }

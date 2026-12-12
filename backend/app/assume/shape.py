@@ -117,6 +117,25 @@ def bar_m1(uid: str, cam: int, turn: int, key: str) -> dict | None:
         sides[side] = {"shape": shape, "modes": _modes(cams, name, turned) if cams else None, "cause": _cause(x, r, params),
                        "grade": jd["grade0" if side == "now" else "grade1"], "margin": _num(jd["margin0" if side == "now" else "margin1"]),
                        "drop": jd["drop0" if side == "now" else "drop1"], "deciding": _deciding(r, x["points"])}
+    # (S7-190b ① 판 8 'bar 의 형상 — 지금 → 가정': each value's place among the data set's clean bars — app/barnorm's own population
+    #  and percentile, nothing counted anew; the screen draws the biggest one's glyph on each side)
+    try:
+        from .. import barnorm
+        bf = S.store.bf
+        cx = barnorm.Ctx(bf, barnorm.cached_table(S.store.registry.path(S.store.data.info["id"]), bf))
+        row = bf[bf["uid"] == uid].iloc[-1] if (bf["uid"] == uid).any() else None
+        for side in ("now", "after"):
+            pct = {}
+            for k, v in (sides[side]["shape"] or {}).items():
+                if side == "now" and row is not None and k in row.index and row[k] is not None and np.isfinite(float(row[k])):
+                    v = float(row[k])  # (now = the stored value — exactly barnorm's; the recomputed one differs in the 6th digit and moves ties)
+                arr = cx.cols.get(k)  # (not `col` — the transforms' own name in this function)
+                if v is None or arr is None or not arr.size:
+                    continue
+                pct[k] = round(float((np.searchsorted(arr, v, "left") + np.searchsorted(arr, v, "right")) / 2 / arr.size * 100), 1)
+            sides[side]["pct"] = pct
+    except Exception:  # noqa: BLE001 — no glyphs then (the numbers stay)
+        pass
     ch = [k for k in SHOW if (sides["now"]["shape"] or {}).get(k) is not None and (sides["after"]["shape"] or {}).get(k) is not None
           and abs(sides["now"]["shape"][k] - sides["after"]["shape"][k]) > 1e-9]
     return {"uid": uid, "cam": name, "turn": int(turn), "now": sides["now"], "after": sides["after"], "changed": ch,

@@ -78,7 +78,7 @@ def test_180_keeps_the_grade_and_margin_and_moves_the_shape(wired):
 
 def test_the_answer_and_its_errors(client, wired):
     ok = client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).json()
-    assert ok["turn"] == 90 and set(ok["now"]) == {"shape", "modes", "cause", "grade", "margin", "drop", "deciding"}
+    assert ok["turn"] == 90 and set(ok["now"]) == {"shape", "modes", "cause", "grade", "margin", "drop", "deciding", "pct"}
     assert client.get("/assume/bar-m1", params={"uid": "no-such-bar", "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).status_code == 404
     assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 45, "dataset": store.data.info["id"]}).status_code == 422
     assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 9, "turn": 90, "dataset": store.data.info["id"]}).status_code == 422
@@ -147,3 +147,16 @@ def test_3d_after_moves_only_the_turned_cameras_corner(client, wired):
         assert np.allclose(np.asarray(after[f"{c}_{ax}"], float), -np.asarray(now[f"{c}_{ax}"], float), atol=1e-3, equal_nan=True)
     assert client.get("/assume/bar-m1/d", params={"uid": wired, "cam": 2, "turn": 45, "dataset": ds}).status_code == 422
     assert client.get("/assume/bar-m1/d", params={"uid": "no-such-bar", "cam": 2, "turn": 90, "dataset": ds}).status_code == 404
+
+
+def test_the_glyph_places_are_barnorms_own(wired):
+    """S7-190b ① (판 8 'bar 의 형상'): each side's percentile per shape index — the now side equals barnorm's answer for this bar
+    (the same clean bars · the same formula); the after side is placed among the same bars."""
+    from app import barnorm
+    r = shape.bar_m1(wired, 2, 180, store.key)
+    bf = store.bf
+    norm = barnorm.bar_norm(bf, barnorm.cached_table(store.registry.path(store.data.info["id"]), bf), wired)
+    by = {x["key"]: x["pct"] for x in norm["indices"]}
+    now = r["now"]["pct"]
+    assert now and all(now[k] == pytest.approx(by[k], abs=0.06) for k in now if k in by), (now, by)
+    assert set(r["after"]["pct"]) and all(0 <= v <= 100 for v in r["after"]["pct"].values())

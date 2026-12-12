@@ -7,11 +7,14 @@ import { t } from '../core/terms';
 import { colorValues, type RGB } from '../lib/colors';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import Bar3D from '../views/bar/Bar3D';
+import { levelOf } from '../lib/glyphs';
+import { glyphRow } from './barIndexBody';
+import { Glyph } from './glyphs/Glyph';
 import { useOldSettings } from './oldSettings';
 import { MATRIX_METRIC } from './optCarry';
 
 type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[] };
-type Side = { shape: Record<string, number | null> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null; cause?: Cause | null;
+type Side = { shape: Record<string, number | null> | null; pct?: Record<string, number> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null; cause?: Cause | null;
   grade: string | null; margin: number | null; drop: number | null; deciding: string | null };
 type Ans = { uid: string; cam: string; turn: number; now?: Side; after?: Side; changed?: string[]; grade_changed?: boolean; left?: string };
 const NOW = '#fb923c', ASSUMED = '#60a5fa';
@@ -84,6 +87,22 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
       {err && <div className="muted" data-testid="whatif-m1bar-err">{err}</div>}
       {a?.left && <div className="muted" data-testid="whatif-m1bar-left">{t('baro.wi.m1bar.left', { why: a.left })}</div>}
       {a && !a.left && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 6 }}>{col(a.now, 'now')}{col(a.after, 'after')}
+        {(() => { // (S7-190b ① 판 8 'bar 의 형상 — 지금 → 가정': each side's biggest shape index (its place among the data set's bars) as its glyph)
+          const top = (sd: Side | undefined) => glyphRow(Object.entries(sd?.shape ?? {}).filter(([, v]) => v != null).map(([key, value]) => ({ key, value: value as number, pct: sd?.pct?.[key] ?? null })))[0];
+          const n0 = top(a.now), n1 = top(a.after);
+          if (!n0 || !n1) return null;
+          const one = (g: NonNullable<typeof n0>, which: 'now' | 'after') => (
+            <div data-testid={`whatif-m1bar-glyph-${which}`} data-k={g.k} data-pct={g.pct ?? ''} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, color: which === 'now' ? NOW : ASSUMED }}>
+              <Glyph set="solid" k={g.k} size={96} pct={g.pct} sign={g.sign} />
+              <b style={{ color: 'var(--text-1)', fontSize: 16 }}>{t(`baro.glyph.solid.${g.k}`)}</b>
+              <span style={{ color: 'var(--text-2)', fontSize: 14 }}>{t(`baro.wi.m1bar.lv${levelOf(g.pct)}`)}</span>
+            </div>);
+          return (
+            <div data-testid="whatif-m1bar-glyphs" style={{ minWidth: 280 }}>
+              <b>{t('baro.wi.m1bar.shapeHead')}</b>
+              <div className="row" style={{ gap: 16, alignItems: 'center', marginTop: 8 }}>{one(n0, 'now')}<span style={{ fontSize: 22, color: 'var(--text-2)' }}>→</span>{one(n1, 'after')}</div>
+            </div>);
+        })()}
         {three && det && <div data-testid="whatif-m1bar-3d" data-exag={three.exag} style={{ width: 280 }}>
           <div style={{ height: 260, position: 'relative' }}><Bar3D mini detail={three.assumed} before={det.layers} beforeColor={NOW} colorSpec={three.color} exaggeration={three.exag} glWords={(k, f) => { const x = t(k); return x === k ? f : x; }} /></div>
           <div className="small" data-testid="whatif-m1bar-3d-key" style={{ marginTop: 4, color: 'var(--text-2)' }}>
