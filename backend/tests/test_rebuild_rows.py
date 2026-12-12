@@ -335,10 +335,14 @@ def test_screens_and_the_precompute_go_on_while_rows_are_added(client):
     c = client
     ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
     n0 = ds["n_bars"]
+    from app.store import _current
     v = store.get(ds["id"])
-    store.select(v)
-    l1._start(M._l1_labels, M._l1_eq_pass, (lambda vv=v: store.select(vv)), None, None, True, True)
-    lab = l1._job()
+    tok = _current.set(v)  # (this context only — reset below: the next modules' tests run in the same context; gate u204l)
+    try:
+        l1._start(M._l1_labels, M._l1_eq_pass, (lambda vv=v: store.select(vv)), None, None, True, True)
+        lab = l1._job()
+    finally:
+        _current.reset(tok)
     job = c.post("/sites/test/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-02T23:59:59", "dataset": ds["id"]}).json()["job_id"]
     codes, t, s = [], time.time(), None
     while time.time() - t < 180:
