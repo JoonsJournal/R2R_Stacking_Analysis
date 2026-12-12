@@ -1,0 +1,64 @@
+[
+ {
+  "job_id": "3302bb285eb2",
+  "uploaded_at": "2026-12-12T02:01:44",
+  "finished_at": "2026-12-12T02:01:55",
+  "dataset_id": "63c9398e2f",
+  "dataset_name": "v06-day2",
+  "source": "db",
+  "site": "test",
+  "filter": {
+   "from": "2026-11-03T00:00:00",
+   "to": "2026-11-03T23:59:59",
+   "equips": [],
+   "models": [],
+   "boundary": "time"
+  },
+  "merge": {
+   "new": 16,
+   "updated": 0,
+   "skipped": 0
+  },
+  "elapsed_s": 11.44,
+  "split": {
+   "download_s": 1.1,
+   "analysis_s": 10.3
+  },
+  "n_valid_bars": 15,
+  "n_ng_segments": 1,
+  "n_layer_mismatch": 0,
+  "n_duplicates": 0,
+  "n_already_loaded": 0,
+  "n_equipments": 3,
+  "margin_check": {
+   "n_points": 18150,
+   "median_pp": 0.0,
+   "p95_pp": 0.0003,
+   "margin_median_pp": 0.0,
+   "grade_match": 1.0,
+   "n_grade": 1887,
+   "auto_bars": 0
+  },
+  "cache": {
+   "pct": 0.0,
+   "slices": 144,
+   "cached_slices": 0,
+   "cache_rows": 0,
+   "db_rows": 1887,
+   "db_read": 1887,
+   "slices_written": 144,
+   "ignored": null
+  },
+  "waits": {
+   "n": 0,
+   "total_s": 0,
+   "main": null
+  },
+  "n_warnings": 2,
+  "warnings": [
+   "앞 잘림 롤 1개: SEQ4 2@20261103T0000",
+   "기본 설계값 사용 모델 2종 — 모델 설계값 파일 없음 (pattern_nominal/default.json): MODEL-X, MODEL-Y"
+  ],
+  "peak_mb": 246
+ }
+]

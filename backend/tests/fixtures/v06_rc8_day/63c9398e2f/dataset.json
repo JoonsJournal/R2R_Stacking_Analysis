@@ -1,0 +1,307 @@
+{
+ "id": "63c9398e2f",
+ "name": "v06-day2",
+ "format": "mssql_barsdata_v1",
+ "created": "2026-12-12T02:01:45",
+ "updated": "2026-12-12T02:01:45",
+ "engine_version": "0.3.0",
+ "cache_key": "29ccf96688729e3f",
+ "files": [
+  {
+   "name": "test/SEQ4/1/Bar1@20261103T080000",
+   "source": "db:test/SEQ4/1/Bar1@20261103T080000",
+   "content_hash": "b6f5bed1ff103dd6aa38b5a7634c2207f2bba4fea0fcc811227a6a981194652f",
+   "identity": "SEQ4|MODEL-Y|2026-11-03T08:00:00|1",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ4/1/Bar2@20261103T081000",
+   "source": "db:test/SEQ4/1/Bar2@20261103T081000",
+   "content_hash": "1255d4bb1e85585dbaafd601a6c460cd0f91ab8529a1a4722e5f4f68bddef89b",
+   "identity": "SEQ4|MODEL-Y|2026-11-03T08:10:00|2",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ4/1/Bar3@20261103T082000",
+   "source": "db:test/SEQ4/1/Bar3@20261103T082000",
+   "content_hash": "311d2c991f5b68b530d9a2a6cb298653a88f6f7cb0fbb3139712a01447d30c42",
+   "identity": "SEQ4|MODEL-Y|2026-11-03T08:20:00|3",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ4/1/Bar4@20261103T083000",
+   "source": "db:test/SEQ4/1/Bar4@20261103T083000",
+   "content_hash": "bf868dddf1805ee18c5cb15b5f0bb46ff80c33924afde3dbf824dfb17d8f3550",
+   "identity": "SEQ4|MODEL-Y|2026-11-03T08:30:00|4",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ4/1/Bar5@20261103T084000",
+   "source": "db:test/SEQ4/1/Bar5@20261103T084000",
+   "content_hash": "6c52cc4da7b9baba8822de327052e1a5de05b23046d6240db20c36bfcd700573",
+   "identity": "SEQ4|MODEL-Y|2026-11-03T08:40:00|5",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ4/1/Bar6@20261103T085000",
+   "source": "db:test/SEQ4/1/Bar6@20261103T085000",
+   "content_hash": "05c0eb5897603404f637a66522bf7b585ec5d40edc0159fe2dae96e1ea78845e",
+   "identity": "SEQ4|MODEL-Y|2026-11-03T08:50:00|6",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ4/2/Bar6@20261103T000000",
+   "source": "db:test/SEQ4/2/Bar6@20261103T000000",
+   "content_hash": "8a19e525ab50dbb631905f0671f507a577d7c6bfa5fac03a7de22abfad010862",
+   "identity": "SEQ4|MODEL-Y|2026-11-03T00:00:00|6",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ5/R-012/Bar1@20261103T090000",
+   "source": "db:test/SEQ5/R-012/Bar1@20261103T090000",
+   "content_hash": "c9b882d2e655cc27175051c7732564d1309d5c2cc593d9ddb20e6f7cd7891028",
+   "identity": "SEQ5|MODEL-X|2026-11-03T09:00:00|1",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ5/R-012/Bar2@20261103T091000",
+   "source": "db:test/SEQ5/R-012/Bar2@20261103T091000",
+   "content_hash": "3ffa9d9579f8c284b9d589885ca4f86b596fdb2dbe7f056c2a285ea68ec195d9",
+   "identity": "SEQ5|MODEL-X|2026-11-03T09:10:00|2",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ5/R-012/Bar3@20261103T092000",
+   "source": "db:test/SEQ5/R-012/Bar3@20261103T092000",
+   "content_hash": "8046bf82e6fe0d084128ba9b139d510d0b157576e1c483dbfdb3d4ffa70afcae",
+   "identity": "SEQ5|MODEL-X|2026-11-03T09:20:00|3",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ5/R-012/Bar4@20261103T093000",
+   "source": "db:test/SEQ5/R-012/Bar4@20261103T093000",
+   "content_hash": "9f111e817d8f1ac29cd451a6438a555cd487af96221736a8dd66ac473707b39c",
+   "identity": "SEQ5|MODEL-X|2026-11-03T09:30:00|4",
+   "n_rows": 87,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ5/R-012/Bar5@20261103T093748",
+   "source": "db:test/SEQ5/R-012/Bar5@20261103T093748",
+   "content_hash": "d11898da588046ff6732e79849b936b11e186f1635bb39b5ebc98877d5cbf67b",
+   "identity": "SEQ5|MODEL-X|2026-11-03T09:37:48|5",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ6/22/Bar1@20261103T100000",
+   "source": "db:test/SEQ6/22/Bar1@20261103T100000",
+   "content_hash": "c0c91ea07e6fae4b03d4faf53137f4667e9eae977cb3e52031566d6fb93f6ef6",
+   "identity": "SEQ6|MODEL-Y|2026-11-03T10:00:00|1",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5",
+    "FP6"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ6/22/Bar2@20261103T101000",
+   "source": "db:test/SEQ6/22/Bar2@20261103T101000",
+   "content_hash": "e6b0d89f4e8d610296c9b3c278721e3b13225c38d5284c21c0b24c043a195ee4",
+   "identity": "SEQ6|MODEL-Y|2026-11-03T10:10:00|2",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5",
+    "FP6"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ6/22/Bar3@20261103T102000",
+   "source": "db:test/SEQ6/22/Bar3@20261103T102000",
+   "content_hash": "f70573a1a11ffaab21688ea7e3c713744dd0b9485c03b22e1aa7ea66208b0d43",
+   "identity": "SEQ6|MODEL-Y|2026-11-03T10:20:00|3",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5",
+    "FP6"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "test/SEQ6/22/Bar4@20261103T103000",
+   "source": "db:test/SEQ6/22/Bar4@20261103T103000",
+   "content_hash": "bb0b9e45d9270ad92b1116ba13c44a2169ee09c969270160a23c505731d0ac23",
+   "identity": "SEQ6|MODEL-Y|2026-11-03T10:30:00|4",
+   "n_rows": 120,
+   "encoding": "db",
+   "time_format": "datetime2",
+   "active_fp": [
+    "FP1",
+    "FP2",
+    "FP3",
+    "FP4",
+    "FP5",
+    "FP6"
+   ],
+   "warnings": []
+  }
+ ],
+ "schema_version": 3,
+ "n_bars": 15,
+ "period": [
+  "2026-11-03T00:00:00",
+  "2026-11-03T10:30:00"
+ ],
+ "source": "db",
+ "site": "test",
+ "tz": "Asia/Seoul",
+ "needs_reload": false,
+ "uploads": [
+  {
+   "at": "2026-12-12T02:01:44",
+   "n_files": 16,
+   "n_new": 16,
+   "source": "db",
+   "filter": {
+    "from": "2026-11-03T00:00:00",
+    "to": "2026-11-03T23:59:59",
+    "equips": [],
+    "models": [],
+    "boundary": "time"
+   },
+   "rows": 1887
+  }
+ ],
+ "storage": 3
+}
