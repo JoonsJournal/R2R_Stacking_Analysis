@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.store import Settings, store
 from conftest import DatasetClient
+from dbtest import needs_db as dbtest_needs
 
 SRC = Path(__file__).parent / "fixtures" / "v06_rc8_day"
 ID = "63c9398e2f"
@@ -27,7 +28,14 @@ def client(tmp_path_factory):
     shutil.copytree(SRC / ID, ds / ID)
     (ds / "registry.json").write_text(json.dumps({"active": ID, "history": [ID]}), encoding="utf-8")
     mp = pytest.MonkeyPatch()
-    mp.setenv("R2R_CONFIG_DIR", str(tmp_path_factory.mktemp("cfg")))
+    cfg = tmp_path_factory.mktemp("cfg")
+    import dbtest
+    if dbtest._up() and dbtest._password():  # (the append test reads the seeded server; the rest need no DB)
+        from test_db_conn import _password
+        dbtest.seeded()
+        dbtest.site_yaml(cfg)
+        mp.setenv("R2R_DB_PW_TEST", _password())
+    mp.setenv("R2R_CONFIG_DIR", str(cfg))
     old = store.settings
     store.settings = Settings(raw_dir=tmp_path_factory.mktemp("raw0"), meta_dir=old.meta_dir, datasets_dir=ds,
                               incoming_dir=tmp_path_factory.mktemp("inc"), n_workers=1)
@@ -72,3 +80,21 @@ def test_the_check_then_the_rebuild_makes_it_this_versions(client, monkeypatch):
     assert _bars(p) == before  # (the seed has no duplicates — the same bars, made by today's rules)
     h2 = align.check(p, key=None, again=True)
     assert h2["todo"] == "none" and h2["why"] == [], h2["why"]
+
+
+@dbtest_needs
+def test_more_rows_load_into_the_v06_data_set(client):
+    """시험표 J: the old version's data set takes more rows (the seed's 11-02 beside its 11-03) — its uploads kept, more bars."""
+    c = client
+    n0 = next(d for d in c.get("/datasets").json() if d["id"] == ID)["n_bars"]
+    job = c.post("/sites/test/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-02T23:59:59", "dataset": ID}).json()["job_id"]
+    t, s = time.time(), None
+    while time.time() - t < 180:
+        s = c.get(f"/load/{job}").json()
+        if s["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.1)
+    assert s and s["status"] == "done", s.get("error")
+    info = json.loads((store.registry.path(ID) / "dataset.json").read_text(encoding="utf-8"))
+    assert info["id"] == ID and info["uploads"][0]["filter"]["from"].startswith("2026-11-03") and info["uploads"][-1]["filter"]["from"].startswith("2026-11-02")
+    assert next(d for d in c.get("/datasets").json() if d["id"] == ID)["n_bars"] > n0

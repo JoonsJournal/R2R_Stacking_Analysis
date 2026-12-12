@@ -297,3 +297,31 @@ def test_the_db_going_away_while_adding_leaves_the_data_set(client, monkeypatch)
     assert calls["n"] >= 1 and s["status"] == "failed", (calls, s["status"])
     assert s.get("error")
     assert {n: (p / n).read_bytes() for n in names} == before
+
+
+def test_a_recompute_stopped_midway_leaves_the_data_set(client, monkeypatch):
+    """시험표 G: [다시 계산] (the indices) stopped while it computes → the job ends cancelled before the save and the data set is the
+    same bytes (the stop is asked from inside the computation — the engine's own progress — so it is truly midway)."""
+    from barshape import dataset as bds
+
+    from app import compjobs
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    p = store.registry.path(ds["id"])
+    names = ("dataset.json", "bar_features.parquet")
+    before = {n: (p / n).read_bytes() for n in names}
+    real, asked = bds.ingest, {"n": 0}
+
+    def stopping(*a, progress=None, **k):
+        def prog(*x, **y):
+            if not asked["n"]:
+                asked["n"] += 1
+                compjobs.cancel(compjobs._by_key[f"recompute|{ds['id']}"], "stopped")
+            if progress:
+                progress(*x, **y)
+        return real(*a, progress=prog, **k)
+    monkeypatch.setattr(bds, "ingest", stopping)
+    jid = c.post(f"/datasets/{ds['id']}/recompute/job").json()["job_id"]
+    s = _cjob(c, jid)
+    assert asked["n"] == 1 and s["status"] == "cancelled", (asked, s["status"])
+    assert {n: (p / n).read_bytes() for n in names} == before
