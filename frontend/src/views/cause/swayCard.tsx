@@ -6,7 +6,7 @@
 // wave's height · under it the period's dots (ridge_x × ridges — level = steady · falling = shortens) · U-185 · ③ folded on the period:
 // each roll's wave light · the middle line and its 25 ~ 75 % band · the value rows (roll · wave ± · NG k / n). Numbers = the answer's
 // (flow · ridge_x · ridges · wave · pp · ng_roll · x_kind). Old-frame file: words by useWinWords.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWinWords } from '../../lib/winStore';
 import { GlyphPlain } from '../../components/GlyphPlain';
 import { saveCardPng } from '../../lib/cardPng';
@@ -18,6 +18,10 @@ import type { CauseFamily, CauseRoll } from '../../api';
 import { BAND_HATCH, RollBand } from './rollBand';
 
 export const SWAY_CARD = { on: true };
+/** (S7-190b ② · 판 2: the card as the plate — this PC's choice, off at first; the reviewer turns it on after the pictures) */
+export const PLATE_KEY = 'anda.baro.cardPlate';
+export const plateOn = (): boolean => { try { return localStorage.getItem(PLATE_KEY) === '1'; } catch { return false; } };
+const BLUE = (a: number) => `rgba(96,165,250,${a})`;
 
 type Wave = { period: number; med: (number | null)[]; q25: (number | null)[]; q75: (number | null)[] };
 export type Sway = CauseFamily & { flow?: { x: number; y: number }[][]; ridge_x?: number[][]; ridges?: (number | null)[][]; wave?: (Wave | null)[]; pp?: (number | null)[];
@@ -95,6 +99,41 @@ function Flow({ lines, rep, dots, words, onRoll }: { lines: { roll: string; pts:
   );
 }
 
+/** 판 2 '움직임 보기 — 자취를 보이게': the representative roll's plate through one period (its own wave · 24 steps) — the place now
+ *  solid · the two before faint · the middle's trail (orange dots) · the bar = the CD move now; play / the slider (a light part:
+ *  the animation window's drawing is not taken — its scene is the 3D bar). */
+function SwayMotion({ med, k, words }: { med: number[]; k: number; words: { now: (v: string) => string; zero: string; phase: (p: number) => string; play: string; stop: string } }) {
+  const [i, setI] = useState(0), [run, setRun] = useState(false);
+  useEffect(() => { if (!run) return; const h = window.setInterval(() => setI((x) => (x + 1) % 24), 220); return () => window.clearInterval(h); }, [run]);
+  const v = (j: number) => (Number.isFinite(med[(j + 24) % 24]) ? med[(j + 24) % 24] : 0);
+  const B = 120, x0 = 70, y0 = 40, cx = x0 + B / 2, cy = y0 + B / 2, vmax = Math.max(1e-9, ...med.filter(Number.isFinite).map(Math.abs));
+  const plate = (j: number, a: number) => <rect key={`p${j}`} x={x0} y={y0 - v(j) * k} width={B} height={B} fill="none" stroke="currentColor" strokeOpacity={a} strokeWidth={a > 0.5 ? 1.6 : 1} strokeDasharray={a > 0.5 ? undefined : '4 3'} />;
+  const trail = Array.from({ length: 8 }, (_, q) => i - 7 + q);
+  const barY = (u: number) => cy - (u / vmax) * (B / 2);
+  return (
+    <div data-testid="sway-plate-motion">
+      <svg width={360} height={B + 90} role="img" aria-label={words.now(`${v(i) >= 0 ? '+' : ''}${v(i).toFixed(1)}`)}>
+        <rect x={x0} y={y0} width={B} height={B} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeDasharray="3 3" />
+        {v(i) > 0 && <rect x={x0} y={y0 - v(i) * k} width={B} height={v(i) * k} fill={OR(0.55)} />}
+        {v(i) > 0 && <rect x={x0} y={y0 + B - v(i) * k} width={B} height={v(i) * k} fill={BLUE(0.45)} />}
+        {v(i) < 0 && <rect x={x0} y={y0 + B} width={B} height={-v(i) * k} fill={OR(0.55)} />}
+        {v(i) < 0 && <rect x={x0} y={y0} width={B} height={-v(i) * k} fill={BLUE(0.45)} />}
+        {plate(i - 2, 0.25)}{plate(i - 1, 0.35)}{plate(i, 0.95)}
+        {trail.map((j, q) => <circle key={`t${q}`} cx={cx} cy={cy - v(j) * k} r={q === 7 ? 3.2 : 1.8} fill={OR(0.4 + q * 0.07)} />)}
+        <line x1={x0 + B + 40} x2={x0 + B + 40} y1={y0} y2={y0 + B} stroke="currentColor" strokeOpacity={0.3} strokeWidth={3} />
+        <line x1={x0 + B + 40} x2={x0 + B + 40} y1={cy} y2={barY(v(i))} stroke={OR(0.95)} strokeWidth={5} data-testid="sway-plate-motion-bar" />
+        <text x={x0 + B + 50} y={barY(v(i)) + 4} fontSize={11} fill={OR(0.95)}>{words.now(`${v(i) >= 0 ? '+' : ''}${v(i).toFixed(1)}`)}</text>
+        <text x={x0 + B + 50} y={y0 + B + 4} fontSize={10} fill="currentColor" fillOpacity={0.7}>{words.zero}</text>
+        <line x1={x0 + B + 34} x2={x0 + B + 46} y1={cy} y2={cy} stroke="currentColor" strokeOpacity={0.6} />
+        <text x={cx} y={y0 + B + 34} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>{words.phase(Math.round((i / 24) * 100))}</text>
+      </svg>
+      <div className="row" style={{ gap: 8, alignItems: 'center' }} data-png-skip>
+        <button type="button" className="btn sm" data-testid="sway-plate-play" onClick={() => setRun((r) => !r)}>{run ? words.stop : words.play}</button>
+        <input type="range" min={0} max={23} value={i} onChange={(e) => { setRun(false); setI(Number(e.target.value)); }} style={{ flex: 1 }} aria-label={words.phase(Math.round((i / 24) * 100))} />
+      </div>
+    </div>);
+}
+
 export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily; rolls: CauseRoll[]; onRoll?: (roll: string) => void }) {
   const w = useWinWords();
   const g = f as Sway;
@@ -159,8 +198,7 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
   const X3 = (b: number) => L3 + ((b + 0.5) / 24) * (S3 - L3 - 6), Y3 = (v: number) => T3 + (1 - (Math.max(-lim3, Math.min(lim3, v)) + lim3) / (2 * lim3)) * (H3 - T3 - 30);
   const line3 = (ys: number[]) => ys.map((v, b) => (Number.isFinite(v) ? `${b && Number.isFinite(ys[b - 1]) ? 'L' : 'M'}${X3(b).toFixed(1)},${Y3(v).toFixed(1)}` : '')).join('');
   const band3 = lo3.every(Number.isFinite) && hi3.every(Number.isFinite) ? `${line3(hi3)}${[...lo3].reverse().map((v, k2) => `L${X3(23 - k2).toFixed(1)},${Y3(v).toFixed(1)}`).join('')}Z` : '';
-  const fold = (
-    <div data-testid="sway-fold"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.sway.fold', {}, '③ 주기로 접어 겹침 — 가로 한 주기 안 · 세로 µm')}</div>
+  const foldSvg = (
       <svg width={S3} height={H3} role="img" aria-label={w('baro.card.sway.foldAria', {}, '롤마다 한 주기로 접은 물결')}>
         <line x1={L3} x2={S3 - 6} y1={Y3(0)} y2={Y3(0)} stroke="currentColor" strokeOpacity={0.4} />
         {band3 && <path d={band3} fill={OR(0.15)} data-testid="sway-fold-band" />}
@@ -169,7 +207,9 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
         {ticksOf(-lim3, lim3).map((v) => <text key={`y${v}`} x={L3 - 4} y={Y3(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">{v}</text>)}
         {[0, 0.5, 1].map((v) => <text key={`x${v}`} x={L3 + v * (S3 - L3 - 6)} y={H3 - 16} fontSize={10} textAnchor="middle" fill="currentColor">{v}</text>)}
         <text x={(S3 + L3) / 2} y={H3 - 3} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>{w('baro.card.sway.periodN', { n: P }, `약 ${P} 층`)}</text>
-      </svg></div>
+      </svg>);
+  const fold = (
+    <div data-testid="sway-fold"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.sway.fold', {}, '③ 주기로 접어 겹침 — 가로 한 주기 안 · 세로 µm')}</div>{foldSvg}</div>
   );
   // ── the value rows: roll · wave ± · NG k / n ──
   const ppMax = Math.max(1e-9, ...s.found.map((r) => r.pp)), ng = g.ng_roll;
@@ -185,9 +225,54 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
       <div className="small muted">{w('baro.card.sway.note', {}, '물결이 있어도 NG 가 늘지 않으면 문제가 아닐 수 있음 — 같은 롤 안 견줌은 영향 보기(rc6)')}</div>
     </div>
   );
+  if (plateOn()) { // (S7-190b ② · 판 2: the same numbers laid out as the plate — the panels fill the card's width)
+    const amp = Math.max(1e-9, ...med.filter(Number.isFinite).map(Math.abs));
+    const word = (v: number) => (!Number.isFinite(v) || Math.abs(v) < amp * 0.25 ? w('baro.card.sway.p.still', {}, '제자리') : v >= amp * 0.75 ? w('baro.card.sway.p.top', {}, '가장 위') : v <= -amp * 0.75 ? w('baro.card.sway.p.bottom', {}, '가장 아래') : v > 0 ? w('baro.card.sway.p.up', {}, '위로') : w('baro.card.sway.p.down', {}, '아래로'));
+    const BP = 120, kP = (BP / 4) / big;
+    const scenesP = [0, 60, 120, 180, 240, 300].map((deg, j) => ({ deg, v: med[Math.round(deg / 15) % 24], layer: Math.round((deg / 360) * (P || 0)), last: j === 5 }));
+    const panel = (title: string, body: ReactNodeT, testid: string, foot?: string) => (
+      <div data-testid={testid} data-plate-box style={{ border: '1px solid var(--stroke-1)', borderRadius: 8, padding: '12px 16px', minWidth: 0 }}>
+        <div style={{ fontWeight: 600, marginBottom: 8 }}>{title}</div>{body}{foot && <div className="small muted" style={{ marginTop: 6 }}>{foot.split(' · ').map((x, j) => <div key={j}>{x}</div>)}</div>}</div>);
+    const filmP = panel(w('baro.card.sway.p.film', { n: P }, `필름 띠 — 한 주기(${P} 층)의 장면 여섯 · 위에서 본 판 · 점선 = 설계 자리 · 주황 = 밖으로 나간 몫 · 파랑 = 비운 몫 (과장)`),
+      <svg viewBox={`0 0 ${6 * 200} ${BP + 130}`} width="100%" height={BP + 130} role="img" aria-label={w('baro.card.sway.filmAria', {}, '한 주기 여섯 위상의 판')} data-testid="sway-plate-film-svg">
+        {scenesP.map((q, j) => <TracePlate key={j} x0={40 + j * 200} y0={18 + BP / 4} B={BP} ty={(Number.isFinite(q.v) ? q.v : 0) * kP} arrow={false} under={BP / 4 + 22}
+          label={q.last ? w('baro.card.sway.p.back', { a: q.layer, n: P }, `${q.layer} 층 → ${P} 층에 처음으로`) : `${w('baro.card.sway.p.layer', { n: q.layer }, `${q.layer} 층`)} · ${word(q.v)}`} sub={Number.isFinite(q.v) ? `${sgn(q.v)} µm` : '–'} testid="sway-film-plate" />)}
+      </svg>, 'sway-plate-film');
+    const headP = (
+      <div className="row" style={{ gap: 18, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }} data-testid="sway-plate-head">
+        <span style={{ display: 'inline-flex', width: 40, height: 40, flex: '0 0 40px' }}><GlyphPlain set="ph" k="sway" size={40} /></span>
+        <b style={{ fontSize: 24 }} data-testid="sway-card-title">{w('baro.card.sway.title', { eq }, `${eq} · 사행`)}</b>
+        <span className="chip warn" data-testid="sway-plate-found">{w('baro.card.sway.p.found', { k: s.found.length, n: rolls.length }, `롤 ${s.found.length} / ${rolls.length} 에서 나옴`)}</span>
+        <div><b style={{ fontSize: 24 }} data-testid="sway-card-period">{w('baro.card.sway.p.every', { n: P }, `${P} 층마다`)}</b>
+          <div className="small muted" data-testid="sway-card-t12">{t12 === 'unwind' ? w('baro.card.sway.unwind', { r: (s.ratio ?? 0).toFixed(2) }, `풀릴수록 짧아짐 — 끝 ÷ 처음 ${(s.ratio ?? 0).toFixed(2)}`) : w('baro.card.sway.p.repeat', {}, '같은 흔들림이 되풀이됨')}</div></div>
+        <div><b style={{ fontSize: 24 }} data-testid="sway-card-amp">± {s.amp.toFixed(1)} µm</b><div className="small muted">{w('baro.card.sway.p.width', {}, '세로(CD)로 오가는 폭')}</div></div>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>
+          <button type="button" className="btn sm" data-testid="sway-card-png" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=sway-card]'); if (el) void saveCardPng(el, `사행_${eq}`, 1.5); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
+          <button type="button" className="btn sm" data-testid="sway-card-pdf" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=sway-card]'); if (el) void saveCardPdf(el, `사행_${eq}`, 1.5); }}>{w('baro.card.pdf', {}, 'PDF 로')}</button>
+        </span>
+      </div>);
+    const motionP = panel(w('baro.card.sway.p.motion', {}, '움직임 보기 — 자취를 보이게'),
+      <SwayMotion med={med} k={kP} words={{ now: (v) => w('baro.card.sway.p.now', { v }, `세로 ${v} µm`), zero: w('baro.card.sway.p.zero', {}, '0 = 설계'), phase: (p) => w('baro.card.sway.p.phase', { p }, `한 주기의 ${p} %`), play: w('baro.card.sway.p.play', {}, '▶ 재생'), stop: w('baro.card.sway.p.stop', {}, '■ 멈춤') }} />,
+      'sway-plate-motion-panel', w('baro.card.sway.p.motionFoot', {}, '옅은 테 = 앞의 자리(두세 장만) · 주황 점 = 가운데가 지나온 길 · 막대 = 지금의 세로 이동'));
+    return (
+      <div className="panel" data-testid="sway-card" data-plate="1" style={{ marginBottom: 10, padding: 16 }}>
+        {headP}{filmP}
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr)', gap: 12, marginTop: 12 }}>
+          {panel(w('baro.card.sway.p.path', {}, '위에서 본 길 — 누적 적층수를 따라'), <Flow lines={lines} rep={repAt} dots={dots} onRoll={onRoll}
+            words={{ aria: w('baro.card.sway.flowAria', {}, '롤을 따라 CD 로 오가는 길'), axis: w('baro.card.radius.layers', {}, '층 · 심 →'), dots: w('baro.card.sway.dots', {}, '주기(층) — 수평 = 늘 같음 · 내려감 = 풀릴수록 짧아짐') }} />,
+            'sway-plate-path', w('baro.card.sway.p.pathFoot', {}, '굵은 선 = 대표 롤 · 띠 = 흔들리는 폭 · 아래 점 = 주기'))}
+          {panel(w('baro.card.sway.p.fold', {}, '주기로 접어 겹침'), <div data-testid="sway-fold">{foldSvg}</div>, 'sway-plate-fold', w('baro.card.sway.p.foldFoot', {}, '굵은 선 = 가운데 · 겹칠수록 진짜 되풀이'))}
+          {motionP}
+        </div>
+        <div style={{ marginTop: 12 }}>{panel(w('baro.card.sway.p.cmp', {}, '설비 · 모델끼리 견줌 — 물결의 길이 = 주기 · 높이 = 폭 (같은 눈금)'),
+          <div className="small muted" data-testid="sway-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 수가 아직 없음(설비 · 모델 사이의 셈은 걸음 0 뒤)')}</div>, 'sway-plate-cmp')}</div>
+        <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.sway.p.foot', {}, '주기가 늘 같음 = 가이드 · 롤러 쪽 / 풀릴수록 짧아짐 = 감김 쪽 · 재료: 이미 셈하는 이동 CD 와 구간마다의 주기 — 새 셈 없음')}</div>
+      </div>);
+  }
   return (
     <div className="panel" data-testid="sway-card" style={{ marginBottom: 10, padding: 10 }}>
       {head}{band}{nums}{film}<div className="row" style={{ gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>{flow}{fold}</div>{value}
     </div>
   );
 }
+type ReactNodeT = import('react').ReactNode;

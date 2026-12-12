@@ -27,8 +27,8 @@ export function pdfOfJpeg(jpeg: Uint8Array, w: number, h: number): Uint8Array {
 }
 
 /** Save the card as `<name>.pdf`. */
-export async function saveCardPdf(el: HTMLElement, name: string): Promise<boolean> {
-  const cv = await cardCanvas(el);
+export async function saveCardPdf(el: HTMLElement, name: string, ratio?: number): Promise<boolean> {
+  const cv = await cardCanvas(el, 2, ratio);
   if (!cv) return false;
   const b64 = cv.toDataURL('image/jpeg', 0.92).split(',')[1], bin = atob(b64), jpeg = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);

@@ -13,7 +13,7 @@ import { About } from './panels';
 import { countryName, myCountry, myTz, WHERE_EVENT } from './whereChips';
 import './oldParts.css';
 
-const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site'];
+const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site', 'anda.baro.cardPlate']; // (cardPlate: S7-190b ② — the plate cards)
 const SECTIONS = ['region', 'criteria', 'shared', 'pc'] as const;
 const SHARED = new Set<string>(['criteria', 'shared']); // (the sections that hold for everyone using this server — 시안 6 '모두')
 const ZONES: Record<string, string> = { KR: 'KST · UTC+9', CN: 'CST · UTC+8', PH: 'PHT · UTC+8' };
@@ -25,6 +25,7 @@ export function SettingsPanel({ root }: { root: string | null }) {
   setApiDataset(root); // (the display panel's floors read the data set the frame shows)
   const [sec, setSec] = useState<(typeof SECTIONS)[number]>('region');
   const [where, setWhere] = useState(() => { try { return localStorage.getItem('anda.baro.where') ?? ''; } catch { return ''; } });
+  const [plate, setPlate] = useState(() => { try { return localStorage.getItem('anda.baro.cardPlate') === '1'; } catch { return false; } });
   const [s, setS] = useState<AppSettings | null>(null);
   useEffect(() => { void api.settings().then(setS).catch(() => setS(null)); }, []);
   const [dss, setDss] = useState<DatasetInfo[] | null>(null);
@@ -58,6 +59,11 @@ export function SettingsPanel({ root }: { root: string | null }) {
             </select>
             <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.whereNote')}</span>
           </div>
+          <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.cardPlate')}</span>
+          <label className="row" style={{ gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" data-testid="setp-card-plate" checked={plate} onChange={(e) => { setPlate(e.target.checked); try { if (e.target.checked) localStorage.setItem('anda.baro.cardPlate', '1'); else localStorage.removeItem('anda.baro.cardPlate'); } catch { /* the browser's own */ } }} />
+            <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.cardPlateNote')}</span>
+          </label>
           <span className="t-body" style={{ fontWeight: 600, alignSelf: 'start' }}>{t('baro.setp.time')}</span>
           <div className="small" data-testid="setp-time" style={{ color: 'var(--text-2)' }}>{t('baro.setp.timeSite')}</div>
           <div style={{ gridColumn: '1 / -1', border: '1px solid var(--stroke-2)', borderRadius: 6, padding: '10px 14px' }} data-testid="setp-where-help">

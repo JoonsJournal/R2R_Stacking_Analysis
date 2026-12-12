@@ -14,7 +14,7 @@ const loadSvg = (svg: SVGSVGElement, color: string, font: string): Promise<HTMLI
 });
 
 /** The card's picture as a canvas (the tests' way in) — null when the element has no size. */
-export async function cardCanvas(el: HTMLElement, scale = 2): Promise<HTMLCanvasElement | null> {
+export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Promise<HTMLCanvasElement | null> {
   const box = el.getBoundingClientRect();
   if (!box.width || !box.height) return null;
   // (검토 S7-108 §3-2: the content's width — the card is as wide as its window, its pictures and words are not)
@@ -22,21 +22,28 @@ export async function cardCanvas(el: HTMLElement, scale = 2): Promise<HTMLCanvas
   for (const e of Array.from(el.querySelectorAll<Element>('svg, [data-testid] > *, b, span, button'))) { if (e.closest('[data-png-skip]') || (e.parentElement?.closest('svg'))) continue; const r = e.getBoundingClientRect(); if (r.width && r.width < box.width * 0.95) right = Math.max(right, r.right - box.left); }
   const walk0 = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walk0.nextNode(); n; n = walk0.nextNode()) { if (!(n.textContent ?? '').trim() || n.parentElement?.closest('svg, [data-png-skip]')) continue; const rg = document.createRange(); rg.selectNodeContents(n); right = Math.max(right, rg.getBoundingClientRect().right - box.left); }
-  const width = Math.min(box.width, Math.ceil(right + 24) || box.width);
+  // (S7-190b ② · 판 2: a plate card keeps its whole width and is padded to the plate's ratio — 3 : 2)
+  const width = ratio ? box.width : Math.min(box.width, Math.ceil(right + 24) || box.width);
+  const height = ratio ? Math.max(box.height, Math.round(width / ratio)) : box.height;
   const cv = document.createElement('canvas');
-  cv.width = Math.ceil(width * scale); cv.height = Math.ceil(box.height * scale);
+  cv.width = Math.ceil(width * scale); cv.height = Math.ceil(height * scale);
   const g = cv.getContext('2d');
   if (!g) return null;
   g.scale(scale, scale);
   // (the background: the card's, else the nearest one behind it)
   let bg = 'transparent', p: HTMLElement | null = el;
   while (p && (bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)')) { bg = getComputedStyle(p).backgroundColor; p = p.parentElement; }
-  g.fillStyle = bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff'; g.fillRect(0, 0, width, box.height);
+  g.fillStyle = bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff'; g.fillRect(0, 0, width, height);
   // (boxes with a background or border inside the card — chips · bars)
   for (const e of Array.from(el.querySelectorAll<HTMLElement>('*'))) {
     if (e.closest('svg') || e.closest('[data-png-skip]')) continue;
     const cs = getComputedStyle(e), r = e.getBoundingClientRect();
     if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width && r.height) { g.fillStyle = cs.backgroundColor; const rad = parseFloat(cs.borderTopLeftRadius) || 0; g.beginPath(); g.roundRect(r.left - box.left, r.top - box.top, r.width, r.height, Math.min(rad, r.height / 2)); g.fill(); } // (검토 S7-108 §3-3: rounded as on screen)
+  }
+  if (ratio) for (const e of Array.from(el.querySelectorAll<HTMLElement>('[data-plate-box]'))) { // (판 2: the panels' frames)
+    const cs = getComputedStyle(e), r = e.getBoundingClientRect(), bw = parseFloat(cs.borderTopWidth) || 0;
+    if (!bw || !r.width) continue;
+    g.strokeStyle = cs.borderTopColor; g.lineWidth = bw; g.beginPath(); g.roundRect(r.left - box.left + bw / 2, r.top - box.top + bw / 2, r.width - bw, r.height - bw, parseFloat(cs.borderTopLeftRadius) || 0); g.stroke();
   }
   for (const svg of Array.from(el.querySelectorAll<SVGSVGElement>('svg'))) {
     if (svg.parentElement?.closest('svg')) continue;
@@ -58,8 +65,8 @@ export async function cardCanvas(el: HTMLElement, scale = 2): Promise<HTMLCanvas
 }
 
 /** Save the card as `<name>.png`. */
-export async function saveCardPng(el: HTMLElement, name: string): Promise<boolean> {
-  const cv = await cardCanvas(el);
+export async function saveCardPng(el: HTMLElement, name: string, ratio?: number): Promise<boolean> {
+  const cv = await cardCanvas(el, 2, ratio);
   if (!cv) return false;
   const a = document.createElement('a'); a.download = `${name}.png`; a.href = cv.toDataURL('image/png'); a.click();
   return true;
