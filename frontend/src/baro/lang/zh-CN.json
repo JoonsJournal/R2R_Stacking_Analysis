@@ -2629,7 +2629,7 @@
  "baro.al.dur.s": "{s} 秒",
  "baro.wi.m1bar.three": "偏差 ×{x} · 线框 = 现在 · 叠层 = 假设",
  "baro.al.rollFixes": "一并迁移 {n} 个卷划分修正",
- "baro.al.partPrep": "已修正 · 预先计算未完成（{e}）— 再次对齐只做预先计算",
+ "baro.al.partPrep": "已修正 · 预计算中途停止 — 再次对齐只做预计算",
  "baro.al.partLeft": "仍需处理 — {why}",
  "baro.al.todo.reload": "无法重建 — 没有保存的行 · 重新加载同一范围",
  "baro.al.reload": "重新加载同一范围…",

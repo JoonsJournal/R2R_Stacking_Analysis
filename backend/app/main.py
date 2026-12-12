@@ -3676,7 +3676,9 @@ def _align_steps(job, row: dict, ds: str) -> None:
         pass
     row.update(elapsed_s=round(time.time() - t0, 1), after={"bars": after.get("bars"), "dup": after.get("dup")}, step="done")
     if not prep_ok:  # (S7-188 §2-2: fixed but not prepared — said, the list keeps it as to do)
-        row.update(state="partial", note="prep", error=(getattr(lab, "error", None) or getattr(lab, "status", "")) or "")
+        # (S7-191 ④ -2: the exception's words go to the log only — the screen says the why in words)
+        logging.getLogger("r2r.align").warning("맞추기 %s: 미리 셈이 끝나지 않음(%s) — %s", ds, getattr(lab, "status", ""), getattr(lab, "error", None))
+        row.update(state="partial", note="prep", error="")
     elif after.get("todo") != "none":  # (S7-188 §3-4: the check after still finds something — its why)
         row.update(state="partial", note="left", error=" · ".join(after.get("why") or []))
     else:

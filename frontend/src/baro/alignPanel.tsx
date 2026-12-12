@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 // U-204 [모두 이 판에 맞추기] (걸음 0-b §9-4 · S7-182a §2): ① the check of every data set (a job — its bar) → ② the plan: per data
 // set what to do (다시 만들기 · 지수만 · 없음) · its size · the time it would take (어림 until this server has done one) · room —
 // lines taken out or put first, nothing starts by itself → ③ the run: one at a time · each line its own bar (step · n / N ·
 // passed · left) and the whole · one that fails says why and the next goes on · [그만두기] reaches the step's own job → the report.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type AlignRow, type QJob } from '../api';
 import { t } from '../core/terms';
 import { C } from './dbSteps';
@@ -32,6 +33,7 @@ function Bar({ f, warn }: { f: number; warn?: boolean }) {
 export function AlignPanel({ close }: { close: () => void }) {
   const [planId, setPlanId] = useState<string | null>(null), [runId, setRunId] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
+  const barMax = useRef<{ id: string | null; f: number }>({ id: null, f: 0 }); // (the whole bar never goes back during one run)
   const [plan, setPlan] = useState<AlignRow[] | null>(null), [skip, setSkip] = useState<Set<string>>(new Set()), [err, setErr] = useState<string | null>(null);
   useEffect(() => { void api.alignPlan().then((r) => setPlanId(r.job_id)).catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e))); }, []);
   const pj = usePoll(planId, (x) => setPlan(x.rows));
@@ -45,18 +47,28 @@ export function AlignPanel({ close }: { close: () => void }) {
   if (err) return <div className="small" style={{ color: 'var(--status-warn)' }}>{err}</div>;
   if (runId) {
     const rows = rj?.rows ?? [];
+    // (S7-191 ④ -3: the whole bar by time — each row weighs its estimate (or what it has taken, when more) · a finished row counts
+    //  whole · the running one its passed share, at most 95 % · never back during the run (the next row's estimate may grow))
+    const wOf = (r: AlignRow) => (r.state === 'done' || r.state === 'partial' || r.state === 'failed' || r.state === 'stopped' ? (r.elapsed_s ?? r.eta_s ?? 0) : Math.max(r.eta_s ?? 0, r.elapsed_s ?? 0));
+    const pOf = (r: AlignRow) => (r.state === 'done' || r.state === 'partial' || r.state === 'failed' || r.state === 'stopped' ? 1 : r.state === 'running' ? Math.min(0.95, (r.elapsed_s ?? 0) / Math.max(1e-9, wOf(r))) : 0);
+    const wAll = rows.reduce((a, r) => a + wOf(r), 0), fNow = wAll > 0 ? rows.reduce((a, r) => a + wOf(r) * pOf(r), 0) / wAll : 0;
+    if (barMax.current.id !== runId) barMax.current = { id: runId, f: 0 };
+    barMax.current.f = Math.max(barMax.current.f, fNow);
+    const fAll = rj && rj.status !== 'running' ? 1 : barMax.current.f;
+    const reported = rj && rj.status !== 'running' && rows.some((r) => r.state === 'done' || r.state === 'partial'); // (S7-191 ④ -2: a data set in the report is not again a line below)
+    const lineRows = reported ? rows.filter((r) => r.state !== 'done' && r.state !== 'partial') : rows;
     const done = rows.filter((r) => r.state === 'done').length, left = rows.filter((r) => r.state === 'waiting' || r.state === 'running').reduce((a, r) => a + Math.max(0, (r.eta_s ?? 0) - (r.state === 'running' ? (r.elapsed_s ?? 0) : 0)), 0);
     return (
       <div className="baro-old baro-modal" data-own-head="" data-testid="align-run" data-status={rj?.status ?? 'running'} style={{ width: 'min(1000px, 88cqw)' }}>
         {head(rj && rj.status !== 'running' ? t('baro.al.ended') : t('baro.al.running', { n: done, of: rows.length }), rj?.status === 'running' ? t('baro.al.leftAll', { d: sec(left) }) : '')}
-        <div style={{ margin: '10px 0' }}><Bar f={rows.length ? (done + (rows.find((r) => r.state === 'running')?.total ? (rows.find((r) => r.state === 'running')!.n ?? 0) / rows.find((r) => r.state === 'running')!.total! : 0)) / rows.length : 0} /></div>
+        <div style={{ margin: '10px 0' }} data-testid="align-all-bar" data-f={fAll.toFixed(3)}><Bar f={fAll} /></div> {/* (not the running step's n / total — full after a one-step part) */}
         {rj && rj.status !== 'running' && rows.some((r) => r.state === 'done' || r.state === 'partial') ? <ReportTable rows={rows} close={close} /> : null}
-        <table className="small" style={{ width: '100%', borderCollapse: 'collapse', display: rj && rj.status !== 'running' && rows.some((r) => r.state === 'done' || r.state === 'partial') && !rows.some((r) => r.state === 'failed' || r.state === 'held' || r.state === 'stopped' || r.state === 'partial') ? 'none' : undefined }}><tbody>
-          {rows.map((r) => (
+        <table className="small" style={{ width: '100%', borderCollapse: 'collapse', display: lineRows.length ? undefined : 'none' }}><tbody>
+          {lineRows.map((r) => (
             <tr key={r.id} data-testid="align-line" data-state={r.state} style={{ borderTop: `1px solid ${C.line}` }}>
               <td style={{ padding: '6px 8px 6px 0' }}>{r.state === 'done' ? '✓' : r.state === 'failed' ? '✕' : r.state === 'partial' ? '△' : r.state === 'running' ? '▸' : '·'} {r.name ?? r.id}</td>
               <td style={{ width: 220 }}>{r.state === 'running' ? <Bar f={r.total ? (r.n ?? 0) / r.total : 0} /> : null}</td>
-              <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : r.state === 'partial' ? <span data-testid="align-partial" style={{ color: 'var(--status-warn)' }}>{r.note === 'prep' ? t('baro.al.partPrep', { e: r.error || '—' }) : t('baro.al.partLeft', { why: (r.error || '').split(' · ').filter(Boolean).map((w) => t(`baro.al.why.${w}`)).join(' · ') || '—' })}</span> : r.state === 'held' ? t('baro.al.held') : t('baro.al.waiting')}</td>
+              <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : r.state === 'partial' ? <span data-testid="align-partial" style={{ color: 'var(--status-warn)' }}>{r.note === 'prep' ? t('baro.al.partPrep') : t('baro.al.partLeft', { why: (r.error || '').split(' · ').filter(Boolean).map((w) => t(`baro.al.why.${w}`)).join(' · ') || '—' })}</span> : r.state === 'held' ? t('baro.al.held') : t('baro.al.waiting')}</td>
               <td style={{ textAlign: 'right', color: C.sub, whiteSpace: 'nowrap' }}>{r.state === 'running' || r.state === 'done' || r.state === 'partial' ? t('baro.al.passed', { d: sec(r.elapsed_s) }) : ''}{r.state !== 'done' && r.state !== 'partial' && r.eta_s != null ? `${r.state === 'running' ? ' · ' : ''}${t('baro.al.left', { d: sec(Math.max(0, r.eta_s - (r.state === 'running' ? r.elapsed_s ?? 0 : 0))) })}${r.corrected ? ` (${t('baro.al.corrected')})` : ''}` : ''}</td>
             </tr>))}
         </tbody></table>
@@ -111,7 +123,7 @@ function ReportTable({ rows, close }: { rows: AlignRow[]; close: () => void }) {
   const done = rows.filter((r) => r.state === 'done' || r.state === 'partial');
   const n = (f: (r: AlignRow) => number | undefined) => done.reduce((a, r) => a + (f(r) ?? 0), 0);
   const cell = { padding: '6px 10px', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
-  const line = (key: string, name: string, r: { a?: number; b?: number; v0?: number; v1?: number; g0?: number; g1?: number; r0?: number; r1?: number; prep?: number; t?: number; e?: number | null }, id?: string) => (
+  const line = (key: string, name: ReactNode, r: { a?: number; b?: number; v0?: number; v1?: number; g0?: number; g1?: number; r0?: number; r1?: number; prep?: number; t?: number; e?: number | null }, id?: string) => (
     <tr key={key} data-testid={id ? 'align-report-line' : 'align-report-sum'} style={{ borderTop: `1px solid ${C.line}`, fontWeight: id ? undefined : 600 }}>
       <td style={{ padding: '6px 10px 6px 0' }}>{name}</td>
       <td style={cell}>{(r.a ?? 0) + (r.b ?? 0) > 0 ? `${((r.a ?? 0) + (r.b ?? 0)).toLocaleString()} (${(r.a ?? 0).toLocaleString()} · ${(r.b ?? 0).toLocaleString()})` : '0'}</td>
@@ -130,7 +142,8 @@ function ReportTable({ rows, close }: { rows: AlignRow[]; close: () => void }) {
     <table className="small" data-testid="align-report" style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 8 }}>
       <thead><tr style={{ color: C.sub }}>{['name', 'dup', 'valid', 'ng', 'ngRolls', 'prep', 'time', ''].map((k, i) => <th key={k || i} style={{ fontWeight: 400, padding: '4px 10px', textAlign: i ? 'right' : 'left', paddingLeft: i ? 10 : 0, whiteSpace: 'nowrap' }}>{k ? t(`baro.al.rcol.${k}`) : ''}</th>)}</tr></thead>
       <tbody>
-        {done.map((r) => line(r.id, `${r.name ?? r.id}${r.no_equipment_rows ? ` · ${t('baro.al.noEquip', { n: r.no_equipment_rows.toLocaleString() })}` : ''}`, of(r), r.id))}
+        {done.map((r) => line(r.id, <>{r.state === 'partial' ? '△ ' : ''}{`${r.name ?? r.id}${r.no_equipment_rows ? ` · ${t('baro.al.noEquip', { n: r.no_equipment_rows.toLocaleString() })}` : ''}`}
+          {r.state === 'partial' && <div data-testid="align-partial" className="small" style={{ color: 'var(--status-warn)' }}>{r.note === 'prep' ? t('baro.al.partPrep') : t('baro.al.partLeft', { why: (r.error || '').split(' · ').filter(Boolean).map((w) => t(`baro.al.why.${w}`)).join(' · ') || '—' })}</div>}</>, of(r), r.id))}
         {done.length > 1 ? line('sum', t('baro.al.rcol.sum', { n: done.length }), sum) : null}
       </tbody>
     </table>);

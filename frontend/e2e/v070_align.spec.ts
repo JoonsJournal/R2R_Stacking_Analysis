@@ -20,7 +20,10 @@ test('the band · the plan · the run · done — and the band goes', async ({ p
   const run = page.getByTestId('align-run');
   await expect(run.getByTestId('align-line').first()).toBeVisible();
   await expect(run).toHaveAttribute('data-status', 'done', { timeout: 240_000 });
-  for (const s of await run.getByTestId('align-line').evaluateAll((e) => e.map((x) => x.getAttribute('data-state')))) expect(s).toBe('done');
+  // (S7-191 ④ -2: once done, each data set is one line of the report — none left below, none partial)
+  await expect(run.getByTestId('align-report-line').first()).toBeVisible();
+  await expect(run.getByTestId('align-line')).toHaveCount(0);
+  await expect(run.getByTestId('align-partial')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.locator('.core-ribbon-tabs [data-tab="tab.file"]').click();
   await page.locator('.core-ribbon [data-cmd="baro.go.data"]').first().click();

@@ -452,7 +452,7 @@ def test_a_rebuild_keeps_the_users_roll_split(client):
     c.post(f"/datasets/{ds['id']}/rolls", json={"reset": True})
 
 
-def test_a_precompute_that_fails_is_not_prepared(client, monkeypatch):
+def test_a_precompute_that_fails_is_not_prepared(client, monkeypatch, caplog):
     """S7-188 §2-2: the precompute's job failed — the line says 'fixed · the precompute did not finish', health.json is not
     'prepared', and no speed is recorded from it."""
     from app import compjobs, eta
@@ -472,7 +472,9 @@ def test_a_precompute_that_fails_is_not_prepared(client, monkeypatch):
     monkeypatch.setattr(eta, "record", lambda *a, **k: recorded.append(a[0]))
     s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
     line = compjobs.get(s["id"]).result["rows"][0]
-    assert s["status"] == "done" and line["state"] == "partial" and line["note"] == "prep" and "RuntimeError" in (line["error"] or ""), line
+    # (S7-191 ④ -2: the exception's words in the log only — the line carries no exception text)
+    assert s["status"] == "done" and line["state"] == "partial" and line["note"] == "prep" and not line["error"], line
+    assert any("RuntimeError" in r.getMessage() and r.name == "r2r.align" for r in caplog.records), [r.getMessage() for r in caplog.records][-5:]
     h = json.loads((store.registry.path(ds["id"]) / "health.json").read_text(encoding="utf-8"))
     assert h["prepared"] is False and "prep_per_worker" not in recorded, (h.get("prepared"), recorded)
 
