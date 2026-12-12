@@ -15,7 +15,8 @@ from typing import Callable
 log = logging.getLogger("r2r.pool")
 WORKER_MB = 2560  # (S7-186a · 12/12: a worker's peak in the align's precompute on the big copy — 5.12 GB for 2 workers)
 WORKER_ROWS = 30_362  # (… for a bar table of this many rows — 검토 S7-166 §1: the estimate scales with the data set's)
-WORKER_BASE_MB = 454  # (… and what one holds whatever the size: 786 MB at 4,788 rows — the two measured points, a straight line)
+WORKER_BASE_MB = 1254  # (… and what one holds whatever the size — a worker grows through the job: at 4,788 rows 786 MB in the labels, 1,460 MB in
+#  the older version's roll files; the line through the peaks: 1,460 MB at 4,788 rows · 2,560 MB at 30,362)
 _pool: ProcessPoolExecutor | None = None
 _pool_key: tuple | None = None
 _lock = threading.Lock()
