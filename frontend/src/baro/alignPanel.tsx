@@ -53,7 +53,7 @@ export function AlignPanel({ close }: { close: () => void }) {
               <td style={{ padding: '6px 8px 6px 0' }}>{r.state === 'done' ? '✓' : r.state === 'failed' ? '✕' : r.state === 'running' ? '▸' : '·'} {r.name ?? r.id}</td>
               <td style={{ width: 220 }}>{r.state === 'running' ? <Bar f={r.total ? (r.n ?? 0) / r.total : 0} /> : null}</td>
               <td style={{ color: C.sub }}>{r.state === 'running' ? `${t(STEP[r.step ?? 'check'] ?? 'baro.al.step.check')}${r.total ? ` ${r.n ?? 0} / ${r.total}` : ''}${r.note ? ` · ${r.note}` : ''}` : r.state === 'failed' ? <span style={{ color: 'var(--status-warn)' }}>{r.error}</span> : r.state === 'done' ? report(r) : t('baro.al.waiting')}</td>
-              <td style={{ textAlign: 'right', color: C.sub, whiteSpace: 'nowrap' }}>{r.state === 'running' || r.state === 'done' ? t('baro.al.passed', { d: sec(r.elapsed_s) }) : ''}{r.state !== 'done' && r.eta_s != null ? ` · ${t('baro.al.left', { d: sec(Math.max(0, r.eta_s - (r.state === 'running' ? r.elapsed_s ?? 0 : 0))) })}${r.corrected ? ` (${t('baro.al.corrected')})` : ''}` : ''}</td>
+              <td style={{ textAlign: 'right', color: C.sub, whiteSpace: 'nowrap' }}>{r.state === 'running' || r.state === 'done' ? t('baro.al.passed', { d: sec(r.elapsed_s) }) : ''}{r.state !== 'done' && r.eta_s != null ? `${r.state === 'running' ? ' · ' : ''}${t('baro.al.left', { d: sec(Math.max(0, r.eta_s - (r.state === 'running' ? r.elapsed_s ?? 0 : 0))) })}${r.corrected ? ` (${t('baro.al.corrected')})` : ''}` : ''}</td>
             </tr>))}
         </tbody></table>
         <div className="row" style={{ borderTop: `1px solid ${C.line}`, marginTop: 12, paddingTop: 12, gap: 8, justifyContent: 'flex-end' }}>
