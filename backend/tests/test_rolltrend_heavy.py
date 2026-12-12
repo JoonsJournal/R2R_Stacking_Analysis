@@ -658,16 +658,13 @@ def test_a_worker_only_reads_and_starts_with_one_blas_thread(client_heavy, monke
 def test_workers_that_died_leave_the_rolls_to_the_main_process(monkeypatch):
     """시험표 L (걸음 0-b §1-4 '일꾼이 꺼지면 하나로'): the label workers killed (as Windows ends a process · memory) — the pool
     kept from before is broken; every roll still comes back, made by the main process (`one`), and the next ask gets new workers."""
-    import os
-    import signal
-
     from app.rolltrend import pool as P
     P.shutdown()
     pl = P._get(2)
     assert pl is not None
     pl.submit(int, 1).result(timeout=60)  # (the workers are up)
     for pr in list(pl._processes.values()):
-        os.kill(pr.pid, signal.SIGKILL)
+        pr.kill()  # (SIGKILL here · TerminateProcess on Windows — the release CI's Windows has no signal.SIGKILL)
     import time
     time.sleep(0.5)
     items = [("EQ1", "M1", f"R{i}") for i in range(4)]
