@@ -273,3 +273,27 @@ def test_a_rebuild_stopped_or_failing_midway_leaves_the_old_data_set(client, mon
         assert calls["n"] >= 2
         assert {n: (p / n).read_bytes() for n in names} == before, how
     monkeypatch.setattr(dbrows, "drop_repeated", real)
+
+
+def test_the_db_going_away_while_adding_leaves_the_data_set(client, monkeypatch):
+    """시험표 D: the DB goes away while rows are being read into an existing data set (every page breaks like a dropped session)
+    → the load fails with its kind said, and the data set is the same bytes as before."""
+    import pymssql
+
+    from barshape.dbsource import fetch
+    c = client
+    ds = next(d for d in c.get("/datasets").json() if d.get("source") == "db")
+    p = store.registry.path(ds["id"])
+    names = ("dataset.json", "bar_features.parquet", "db_rows.parquet")
+    before = {n: (p / n).read_bytes() for n in names}
+    calls = {"n": 0}
+
+    def gone(*a, **k):
+        calls["n"] += 1
+        raise pymssql.OperationalError(20006, b"Write to the server failed")
+    monkeypatch.setattr(fetch, "fetch", gone)
+    monkeypatch.setenv("R2R_LOAD_INPROC", "1")
+    s = _wait(c, c.post("/sites/test/load", json={"from": "2026-11-04T00:00:00", "to": "2026-11-04T23:59:59", "dataset": ds["id"]}).json()["job_id"])
+    assert calls["n"] >= 1 and s["status"] == "failed", (calls, s["status"])
+    assert s.get("error")
+    assert {n: (p / n).read_bytes() for n in names} == before
