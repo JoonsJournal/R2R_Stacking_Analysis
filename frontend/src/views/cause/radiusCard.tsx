@@ -164,7 +164,8 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   );
   const H2 = 160; // (③ is as tall as ②)
   // ── ③ the shape's path: Sx · Sy against the core (square) — ○ outside → ▶ core · reversed rolls bold orange ──
-  const S3 = H2, M3 = 16, lim3 = Math.max(1e-9, quant(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), 0.95));
+  // (S7-192 §3 d: the plate's panel is taller — the path fills it)
+  const S3 = plateOn('radius') ? 240 : H2, M3 = 16, lim3 = Math.max(1e-9, quant(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), 0.95));
   const P3 = (x: number, y: number) => [M3 + ((Math.max(-lim3, Math.min(lim3, x)) + lim3) / (2 * lim3)) * (S3 - 2 * M3), M3 + (1 - (Math.max(-lim3, Math.min(lim3, y)) + lim3) / (2 * lim3)) * (S3 - 2 * M3)];
   const down = (v: number[]) => Array.from({ length: Math.ceil(v.length / 5) }, (_, b) => median(v.slice(b * 5, b * 5 + 5)));
   const pathSvg = (

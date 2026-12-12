@@ -157,7 +157,8 @@ function TurnPlate({ eq, t, arrowsIn, turns, states, rolls, onFp, onAnim, onWhat
   // ── 2 · the axes as this camera reads them ──
   const R = (d: number) => (d * Math.PI) / 180, th = -R(deg); // (a turn of the camera: its X drawn turned by the angle, counter-clockwise up)
   const ax = (cx: number, cy: number, a: number, len: number, colour: string, label: string, dash?: string) => { const ex = cx + Math.cos(a) * len, ey = cy + Math.sin(a) * len;
-    return <g><line x1={cx} y1={cy} x2={ex} y2={ey} stroke={colour} strokeWidth={2} strokeDasharray={dash} /><circle cx={ex} cy={ey} r={2.5} fill={colour} /><text x={ex + Math.cos(a) * 8} y={ey + Math.sin(a) * 14 + 4} fontSize={11} textAnchor={Math.cos(a) < -0.3 ? 'end' : Math.cos(a) > 0.3 ? 'start' : 'middle'} fill={colour}>{label}</text></g>; };
+    const ux = Math.cos(a), uy = Math.sin(a), hx = ex - ux * 8, hy = ey - uy * 8; // (S7-192 §3 b: an arrowhead at the axis' end)
+    return <g><line x1={cx} y1={cy} x2={hx} y2={hy} stroke={colour} strokeWidth={2} strokeDasharray={dash} /><polygon points={`${ex},${ey} ${hx - uy * 4},${hy + ux * 4} ${hx + uy * 4},${hy - ux * 4}`} fill={colour} /><text x={ex + Math.cos(a) * 8} y={ey + Math.sin(a) * 14 + 4} fontSize={11} textAnchor={Math.cos(a) < -0.3 ? 'end' : Math.cos(a) > 0.3 ? 'start' : 'middle'} fill={colour}>{label}</text></g>; };
   const axes = (
     <svg viewBox="0 0 400 220" width="100%" height={220} role="img" aria-label={MAP[st] ?? ''} data-testid="turn-plate-axes">
       {ax(50, 105, 0, 50, 'currentColor', 'X')}{ax(50, 105, -Math.PI / 2, 50, 'currentColor', 'Y')}

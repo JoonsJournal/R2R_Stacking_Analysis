@@ -96,6 +96,7 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
               <Glyph set="solid" k={g.k} size={96} pct={g.pct} sign={g.sign} gauge={[2, 3, 4][levelOf(g.pct) - 1]} />
               <b style={{ color: 'var(--text-1)', fontSize: 16 }}>{t(`baro.glyph.solid.${g.k}`)}</b>
               <span style={{ color: 'var(--text-2)', fontSize: 14 }}>{t(`baro.wi.m1bar.lv${levelOf(g.pct)}`)}</span>
+              <span style={{ color: 'var(--text-2)', fontSize: 13 }} data-testid={`whatif-m1bar-glyph-${which}-v`}>{(() => { const v = (which === 'now' ? a.now : a.after)?.shape?.[g.k]; return v == null ? '–' : (v as number).toFixed(2); })()}</span>{/* (S7-192 §3 e: the index's number — a change seen when the level stays) */}
             </div>);
           return (
             <div data-testid="whatif-m1bar-glyphs" style={{ minWidth: 280 }}>

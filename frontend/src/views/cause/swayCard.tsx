@@ -233,7 +233,9 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
   );
   if (plateOn('sway')) { // (S7-190b ② · 판 2: the same numbers laid out as the plate — the panels fill the card's width)
     const amp = Math.max(1e-9, ...med.filter(Number.isFinite).map(Math.abs));
-    const word = (v: number) => (!Number.isFinite(v) || Math.abs(v) < amp * 0.25 ? w('baro.card.sway.p.still', {}, '제자리') : v >= amp * 0.75 ? w('baro.card.sway.p.top', {}, '가장 위') : v <= -amp * 0.75 ? w('baro.card.sway.p.bottom', {}, '가장 아래') : v > 0 ? w('baro.card.sway.p.up', {}, '위로') : w('baro.card.sway.p.down', {}, '아래로'));
+    // (S7-192 §3 a: only the scene furthest up / down says '가장 위 / 가장 아래' — the others '위로 / 아래로' · near 0 '제자리')
+    const sv = [0, 60, 120, 180, 240, 300].map((deg) => med[Math.round(deg / 15) % 24]), iTop = sv.reduce((m, v, j) => (Number.isFinite(v) && v > (sv[m] ?? -Infinity) ? j : m), 0), iBot = sv.reduce((m, v, j) => (Number.isFinite(v) && v < (sv[m] ?? Infinity) ? j : m), 0);
+    const word = (v: number, j: number) => (!Number.isFinite(v) || Math.abs(v) < amp * 0.25 ? w('baro.card.sway.p.still', {}, '제자리') : j === iTop && v > 0 ? w('baro.card.sway.p.top', {}, '가장 위') : j === iBot && v < 0 ? w('baro.card.sway.p.bottom', {}, '가장 아래') : v > 0 ? w('baro.card.sway.p.up', {}, '위로') : w('baro.card.sway.p.down', {}, '아래로'));
     const BP = 120, kP = (BP / 4) / big;
     const fillsP = dark ? { out: 'rgba(251,146,60,0.85)', left: 'rgba(96,165,250,0.75)' } : undefined; // (S7-191 ② -1: the tokens #fb923c · #60a5fa in dark — light keeps its pale ones)
     const scenesP = [0, 60, 120, 180, 240, 300].map((deg, j) => ({ deg, v: med[Math.round(deg / 15) % 24], layer: Math.round((deg / 360) * (P || 0)), last: j === 5 }));
@@ -241,7 +243,7 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
     const filmP = panel(w('baro.card.sway.p.film', { n: P }, `필름 띠 — 한 주기(${P} 층)의 장면 여섯 · 위에서 본 판 · 점선 = 설계 자리 · 주황 = 밖으로 나간 몫 · 파랑 = 비운 몫 (과장)`),
       <svg viewBox={`0 0 ${6 * 200} ${BP + 130}`} width="100%" height={BP + 130} role="img" aria-label={w('baro.card.sway.filmAria', {}, '한 주기 여섯 위상의 판')} data-testid="sway-plate-film-svg">
         {scenesP.map((q, j) => <TracePlate key={j} x0={40 + j * 200} y0={18 + BP / 4} B={BP} ty={(Number.isFinite(q.v) ? q.v : 0) * kP} arrow={false} under={BP / 4 + 22} fills={fillsP}
-          label={q.last ? w('baro.card.sway.p.back', { a: q.layer, n: P }, `${q.layer} 층 → ${P} 층에 처음으로`) : `${w('baro.card.sway.p.layer', { n: q.layer }, `${q.layer} 층`)} · ${word(q.v)}`} sub={Number.isFinite(q.v) ? `${sgn(q.v)} µm` : '–'} testid="sway-film-plate" />)}
+          label={q.last ? w('baro.card.sway.p.back', { a: q.layer, n: P }, `${q.layer} 층 → ${P} 층에 처음으로`) : `${w('baro.card.sway.p.layer', { n: q.layer }, `${q.layer} 층`)} · ${word(q.v, j)}`} sub={Number.isFinite(q.v) ? `${sgn(q.v)} µm` : '–'} testid="sway-film-plate" />)}
       </svg>, 'sway-plate-film');
     const headP = (
       <div className="row" style={{ gap: 18, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }} data-testid="sway-plate-head">

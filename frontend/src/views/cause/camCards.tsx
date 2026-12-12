@@ -98,6 +98,8 @@ const med = (xs: number[]) => { const s = xs.filter(Number.isFinite).sort((a, b)
  *  rolls) — its σ per axis there beside its other three on the same rolls and the whole · the rolls in time order as small bars
  *  (this camera dark · the other three's median a line · the loud rolls red) · the target line only when clearly above · its
  *  place inside the axis. Every roll loud (or none given): the equipment's values as they were. */
+/** Round ticks from 0 under `hi` (1 · 2 · 5 × 10ⁿ steps · about four) — S7-192 §3 c. */
+const niceTicks = (hi: number) => { const raw = hi / 4, p = 10 ** Math.floor(Math.log10(Math.max(1e-9, raw))), st = [1, 2, 5, 10].map((m) => m * p).find((x) => x >= raw) ?? 10 * p; const out: number[] = []; for (let v = 0; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6)); return out; };
 type ShakeAxis = { x: import('../../api').CamSigmaCam; thisV: number | null; othV: number | null; big: boolean; per: { roll: string; t0: string | null; v: number | null; o: number | null; loud: boolean }[] };
 /** 판 13 (S7-191a §3): the shake card as the plate — the card's own numbers (each camera's σ per axis · the other three's middle ·
  *  the whole's middle · the rank · per roll), divided on the screen only. The widths are σ drawn (no point cloud is made up). */
@@ -152,7 +154,7 @@ function ShakePlate({ eq, name, cam, cams, axes, some, loud, of, staleLine }: { 
   const atWord = (d: string) => (tail ? w('baro.card.shake.p.fromRoll', { d }, `${d} 롤부터`) : w('baro.card.shake.p.inRoll', { d }, `${d} 롤에서`));
   const rollsP = per.length >= 1 && (
     <svg viewBox={`0 0 ${PW} ${PH + 34}`} width="100%" height={PH + 34} role="img" aria-label={w('baro.card.shake.rollsAria', {}, '롤마다의 흔들림')} data-testid="shake-plate-rolls">
-      {[0, 0.5, 1].map((k) => <g key={k}><line x1={PL} x2={PW - 40} y1={Y(hi * k / 1.1)} y2={Y(hi * k / 1.1)} stroke="currentColor" strokeOpacity={0.12} /><text x={PL - 4} y={Y(hi * k / 1.1) + 4} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.7}>{f2(hi * k / 1.1)}</text></g>)}
+      {niceTicks(hi).map((v) => <g key={v}><line x1={PL} x2={PW - 40} y1={Y(v)} y2={Y(v)} stroke="currentColor" strokeOpacity={0.12} /><text x={PL - 4} y={Y(v) + 4} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.7}>{v}</text></g>)}
       {per.map((q, i) => <rect key={q.roll} data-testid="shake-plate-bar" data-loud={q.loud ? 1 : 0} x={PL + i * cw + cw * 0.15} y={Y(q.v ?? 0)} width={cw * 0.7} height={Math.max(0, Y(0) - Y(q.v ?? 0))} rx={2} fill={q.loud ? PLATE_OR : 'rgba(154,160,166,0.6)'}><title>{`${q.roll}: ${f2(q.v, 2)} µm`}</title></rect>)}
       <path d={per.map((q, i) => (q.o == null ? '' : `${i ? 'L' : 'M'}${(PL + i * cw).toFixed(1)},${Y(q.o).toFixed(1)}L${(PL + (i + 1) * cw).toFixed(1)},${Y(q.o).toFixed(1)}`)).join('')} fill="none" stroke={PLATE_BL} strokeWidth={2} strokeDasharray="5 4" />
       <text x={PW - 36} y={Y(per[per.length - 1]?.o ?? 0) + 4} fontSize={10} fill={PLATE_BL}>{w('baro.card.shake.p.goal', {}, '목표')}</text>
@@ -162,11 +164,11 @@ function ShakePlate({ eq, name, cam, cams, axes, some, loud, of, staleLine }: { 
   // ── 2 · this camera · the other three · the whole, per axis ──
   const top = Math.max(1e-9, ...axes.flatMap((a) => [a.thisV ?? 0, a.othV ?? 0, a.x.all ?? 0]));
   const barRow = (label: string, v: number | null, colour: string, tid: string, goal?: number | null) => (
-    <div style={{ display: 'grid', gridTemplateColumns: '110px minmax(0, 1fr) 40px', gap: 8, alignItems: 'center', margin: '3px 0' }} data-testid={tid}>
+    <div style={{ display: 'grid', gridTemplateColumns: '110px minmax(0, 1fr)', gap: 8, alignItems: 'center', margin: '3px 0' }} data-testid={tid}>
       <span className="small">{label}</span>
-      <span style={{ position: 'relative', height: 14 }}><span style={{ position: 'absolute', left: 0, top: 0, height: 14, width: `${((v ?? 0) / top) * 100}%`, borderRadius: 3, background: colour }} />
-        {goal != null && v != null && v > goal && <span data-testid="shake-plate-goal" style={{ position: 'absolute', left: `${(goal / top) * 100}%`, top: -1, height: 14, width: `${((v - goal) / top) * 100}%`, border: `1.5px dashed ${PLATE_BL}`, borderRadius: 3 }} />}</span>
-      <span className="small">{f2(v)}</span></div>);
+      <span style={{ position: 'relative', height: 14, marginRight: 44 }}><span style={{ position: 'absolute', left: 0, top: 0, height: 14, width: `${((v ?? 0) / top) * 100}%`, borderRadius: 3, background: colour }} />
+        {goal != null && v != null && v > goal && <span data-testid="shake-plate-goal" style={{ position: 'absolute', left: `${(goal / top) * 100}%`, top: -1, height: 14, width: `${((v - goal) / top) * 100}%`, border: `1.5px dashed ${PLATE_BL}`, borderRadius: 3 }} />}
+        <span className="small" style={{ position: 'absolute', left: `calc(${((v ?? 0) / top) * 100}% + 6px)`, top: -1, whiteSpace: 'nowrap' }}>{f2(v)}</span></span></div>); // (S7-192 §3 c: the value beside the bar's end)
   const cmp3 = (<div>{axes.map((a) => (
     <div key={a.x.axis} style={{ marginBottom: 10 }} data-testid="shake-plate-axis" data-axis={a.x.axis} data-big={a.big ? 1 : 0}>
       <div className="small" style={{ fontWeight: 600 }}>{axisWord(a.x.axis)}{a.big ? '' : ` — ${w('baro.card.shake.p.same', {}, '다른 셋과 같음')}`}</div>
