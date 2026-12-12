@@ -1,3 +1,7 @@
+**12/12 16:03 — 3D [지금 | 가정] 지음 `c2ed94e4`(12/13 12:00 앞) · CI 넷째 거의 초록(ubuntu 첫 초록 · Windows pytest 도는 중) · 게이트 u204p(`309ce431`) backend `1342 passed` · e2e 도는 중**
+- **3D [지금 | 가정]**(NOTE_1205 §4-2 '3D 에 옅은 테(지금)와 실선(가정)'): 만약 보기 M1 의 bar 칸(`whatifM1Bar`)에 작은 3D — 카메라를 되돌린 가정의 쌓임을 실선 · 지금의 bar 를 옅은 테(층 24 개까지)로. 서버 `GET /assume/bar-m1/d`: 그 카메라를 되돌린 모서리 변위(bar_m1 의 형상과 같은 걸음 — pipeline.datum_view · 엔진 파일 0 줄). 시험 `test_assume_shape.py::test_3d_after_moves_only_the_turned_cameras_corner`(모서리 하나만 · 180° = 부호 · 422 · 404). 화면은 e2e 뒤 제 포트에서 사진으로 봄.
+- **CI 넷째 48942166011**: DB 둘 · ubuntu pytest(**처음 초록**) · Windows 스모크 · 묶음 초록 · Windows pytest 도는 중.
+
 **12/12 15:44 — rc7 → `74ed7e57`(게이트 u204o 초록 · flaky 0) · 표로 바꾼 보고의 사진(세 말 · 1920 · 1366) · 미리 셈 예상에 일꾼 수 · CHECK_rc7 D7 · CI 넷째 도는 중**
 - **u204o**(`74ed7e57` · 로그 그대로): unit `879 passed` · backend `1341 passed, 10 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.0m)` · flaky 0 → 새 리뷰 없음 · 범위의 도구 이름 줄 0 → rc7 `9bfa4107..74ed7e57`(메모리 고침 · '반쯤' 일곱 · 지움 결함 등).
 - **사진** `shots_1212/S8_9e_{plan,running,report}{,_1366,_en,_zh-CN}.png`(중복 든 데이터 세트 · 0.6 이 만든 것): 보고의 표 `1,287 (720 · 567) · 15 → 15 · NG 1,288 → 1(굵게) · 2 → 1 · 1 · 16 s` · [열기]. 영어 · 중국어 넘침 없음. **찍으며 고친 것**: 때(초 · 분)가 영어 · 중국어에서도 한국어 → 낱말로.
