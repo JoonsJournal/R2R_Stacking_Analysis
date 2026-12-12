@@ -215,6 +215,14 @@ def test_the_plan_then_align_one_data_set(client, monkeypatch):
     big = M._plan_row(ds["id"], {"todo": "rebuild", "dup": {"rows": 10_000_000}, "bars": {"valid": 1, "ng": 0}})
     small = M._plan_row(ds["id"], {"todo": "rebuild", "dup": {"rows": 1_000_000}, "bars": {"valid": 1, "ng": 0}})
     assert big["mem_ok"] is False and 7.2 < big["mem_need_gb"] < 7.6 and small["mem_ok"] is True
+    # (S7-187 §4: the precompute's estimate by the workers this PC can give the set — 2 instead of 10: five times as long)
+    from app.rolltrend import pool as P
+    one = {"todo": "none", "bars": {"valid": 27_749, "ng": 0}}
+    monkeypatch.setattr(P, "workers", lambda rows=None: (10, None))
+    ten = M._plan_row(ds["id"], one)
+    monkeypatch.setattr(P, "workers", lambda rows=None: (2, None))
+    two = M._plan_row(ds["id"], one)
+    assert ten["workers"] == 10 and two["workers"] == 2 and 4.9 < two["eta_s"] / ten["eta_s"] < 5.1, (ten["eta_s"], two["eta_s"])
     monkeypatch.undo()
     s = _cjob(c, c.post(f"/align/run?ids={ds['id']}").json()["job_id"])
     assert s["status"] == "done", s

@@ -3509,14 +3509,16 @@ def _plan_row(ds_id: str, h: dict) -> dict:
     rows = (h.get("dup") or {}).get("rows") or 0
     bars = int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0))
     fix = eta.eta("rebuild", rows) if h["todo"] == "rebuild" else eta.eta("recompute", bars) if h["todo"] == "recompute" else {"s": 0.0, "basis": "기록", "n": 0}
-    prep = eta.eta("prep", bars)
+    from .rolltrend import pool as _pool  # (S7-187 §4: the precompute's time by the workers this PC can give that set — fewer, longer)
+    nw = _pool.workers(bars)[0]
+    prep = eta.eta("prep_per_worker", max(1, bars // max(1, nw)))
     # (S7-182b §3 · S7-186a §2-4: the rebuild's peak ∝ rows — measured with the server and every process under it: 5.55 GB for
     #  9.74 M rows ≈ 0.57 GB a million, + 30 %; above the free memory (else 60 % of the total) the line cannot start — said with
     #  the GB. The precompute is no reason to refuse: its workers fit the memory left — pool.workers)
     need = round(rows / 1e6 * REBUILD_GB_PER_M_ROWS * 1.3, 1) if h["todo"] == "rebuild" else 0.0
     mem = ops.memory()
     lim = (mem["avail_bytes"] if mem.get("avail_bytes") else (mem.get("total_bytes") or 0) * 0.6) / 1e9
-    return {"id": ds_id, "valid": int((h.get("bars") or {}).get("valid", 0)), "ng": int((h.get("bars") or {}).get("ng", 0)), "mem_need_gb": need, "mem_ok": not need or not lim or need <= lim, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
+    return {"id": ds_id, "workers": nw, "valid": int((h.get("bars") or {}).get("valid", 0)), "ng": int((h.get("bars") or {}).get("ng", 0)), "mem_need_gb": need, "mem_ok": not need or not lim or need <= lim, "name": d.get("name"), "todo": h["todo"], "why": h.get("why", []), "rows": rows, "bars": bars,
             "dup": h.get("dup"), "eta_s": round(fix["s"] + prep["s"], 1), "basis": "어림" if "어림" in (fix["basis"], prep["basis"]) else "기록",
             "room": bool(h.get("room", True)), "ready": h["todo"] == "none" and h.get("prepared", False)}
 
@@ -3595,7 +3597,9 @@ def _align_one(job, row: dict, ds: str) -> None:
         row["prep_rolls"] = int(lab.total or 0)  # (the rolls the precomputation went through — the report)
     _release_engine_workers()  # (S7-186a: the engine's pool from opening the big set stayed — 2 idle workers 1.3 · 1.6 GB after the end)
     from . import eta
-    eta.record("prep", int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0)), time.time() - tp)
+    from .rolltrend import pool as _pool
+    _bars = int((h.get("bars") or {}).get("valid", 0)) + int((h.get("bars") or {}).get("ng", 0))
+    eta.record("prep_per_worker", max(1, _bars // max(1, _pool.workers(_bars)[0])), time.time() - tp)
     after = align.check(store.registry.path(ds), key=_align_key(ds), again=True)
     after["prepared"] = True
     try:
