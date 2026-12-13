@@ -20,7 +20,7 @@ const CMD = { en: 'baro.lang.en', 'zh-CN': 'baro.lang.zh', ko: 'baro.lang.ko' };
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   const open = async (eq) => {
     await W.closeAll(p);
-    await p.getByPlaceholder('이름으로 거르기').fill(eq); // (the explorer's filter — its words stay Korean this round) await p.waitForTimeout(800);
+    await p.locator('input.core-input').first().fill(eq); // (the explorer's filter — by its place: its words follow the language since U-199) await p.waitForTimeout(800);
     await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);
     await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click();
     await p.getByTestId('cause-tab-camera').first().waitFor({ timeout: 120000 }); await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(2500);

@@ -91,7 +91,9 @@ export function CauseBody({ resolved, win, tip, opt, setOpt, pick, pickMany, ope
     toWhatif: (rolls, cam, turn) => { const g = goR.current; if (!g.ref || !rolls.length) return; // (rc7 M1 §2-3: the span's rolls → the pick → 만약 보기 with M1)
       m1Carry(cam, turn, rolls, t('baro.kind.causean'));
       pickRolls(g, rolls);
-      g.open?.('whatif'); },
+      // (12/13 S7-194 §5: opened after the pick has landed — 만약 보기 takes rolls of one model only (levels: whatifRow), and opened in the
+      //  same tick it saw the old pick (the equipment) and was refused without a word; the animation · FP chart take an equipment too)
+      window.setTimeout(() => g.open?.('whatif'), 0); },
     toLead: (r) => { const g = goR.current; if (g.ref && r) g.lead?.(rollUnder(g.ref, r)); }, // (걸음 0 S7 자리 잡기 §4 나: the card's roll → '지금 묶음')
     unfinished: unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : '') }), []);
   // (U-181 §2-1: a map cell's meaning carried here — taken once (then empty) when this window is on its equipment · let go when the
