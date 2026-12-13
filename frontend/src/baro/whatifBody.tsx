@@ -62,12 +62,19 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
   const p1 = steps.find((s) => s.kind === 'P1') as Extract<Step, { kind: 'P1' }> | undefined;
   const p2 = steps.find((s) => s.kind === 'P2') as Extract<Step, { kind: 'P2' }> | undefined;
   const box = useRef<HTMLDivElement>(null);
+  const [showSteps, setShowSteps] = useState(true); // (the list under the chips — open at first, so every way in stays as it was)
   if (!eq) return <div className="small muted" data-testid="whatif-body" style={{ padding: 12 }}>{t('baro.wi.pick')}</div>;
   return (
     <div ref={box} className="small" data-testid="whatif-body" data-key={d?.key ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div data-testid="whatif-label" style={{ fontWeight: 700, color: 'var(--status-warn)', marginBottom: 6 }}>{t('baro.wi.label')}</div>
       <OptCarryLine oc={oc} testid="whatif-carried" />
-      <div data-testid="whatif-steps" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 10px', alignItems: 'center', marginBottom: 8 }}>
+      {/* (rc8 판 7: the chosen assumptions in one line as the plate — a chip each with × · [+ 가정 더하기] opens the list below) */}
+      <div className="row" data-testid="wi7-chips" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+        {steps.map((x) => <span key={x.kind} data-testid="wi7-chip" data-kind={x.kind} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: `1.5px solid ${PLATE_BL}`, borderRadius: 14, padding: '3px 10px', fontSize: 14 }}>
+          {stepWord(x)}<button type="button" className="core-btn t-body" data-testid="wi7-chip-x" aria-label={t('baro.wi7.drop')} title={t('baro.wi7.drop')} onClick={() => drop(x.kind)} style={{ padding: '0 4px', minHeight: 0, border: 0, background: 'transparent' }}>×</button></span>)}
+        <button type="button" className="core-btn t-body" data-testid="wi7-add" aria-expanded={showSteps} onClick={() => setShowSteps((v) => !v)}>{showSteps ? t('baro.wi7.addClose') : t('baro.wi7.add')}</button>
+      </div>
+      <div data-testid="whatif-steps" hidden={!showSteps} style={{ display: showSteps ? 'grid' : 'none', gridTemplateColumns: 'max-content 1fr', gap: '4px 10px', alignItems: 'center', marginBottom: 8 }}>
         <label><input type="checkbox" data-testid="wi-m1" checked={has('M1')} onChange={(e) => (e.target.checked ? put({ kind: 'M1', cam: 2, turn: 90 }) : drop('M1'))} /> {t('baro.wi.m1h')}</label>
         <span>{m1 && <>{/* (rc7 M1: a camera turned θ — the span's rolls come from the turn card; none: every roll here) */}
           <select className="core-input t-body" data-testid="wi-m1-cam" value={m1.cam} onChange={(e) => put({ ...m1, cam: Number(e.target.value) })}>{[0, 1, 2, 3].map((c) => <option key={c} value={c}>FP{c + 1}</option>)}</select>
@@ -258,7 +265,7 @@ function Dumbbell({ bars, g }: { bars: NonNullable<Answer['bars']>; /** the head
   if (!rows.length) return <div className="small muted">{t('baro.wi7.p6none')}</div>;
   const W = 300, L = 70, R = 12, hi = Math.max(0.1, rows.reduce((m, r) => Math.max(m, r.a, r.b), 0)), X = (v: number) => L + (v / hi) * (W - L - R), H = 22 * rows.length + 22;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" data-testid="wi7-dumbbell" role="img" aria-label={t('baro.wi7.p6', { g })}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: 420 }} data-testid="wi7-dumbbell" role="img" aria-label={t('baro.wi7.p6', { g })}>
       {rows.map((r, i) => { const y = 14 + i * 22; return <g key={r.roll} data-testid="wi7-db-row" data-roll={r.roll}>
         <text x={L - 6} y={y + 4} fontSize={10} textAnchor="end" fill="currentColor">{r.roll.split('@')[0]}</text>
         <line x1={X(r.a)} x2={X(r.b)} y1={y} y2={y} stroke={PLATE_BL} strokeWidth={2} />

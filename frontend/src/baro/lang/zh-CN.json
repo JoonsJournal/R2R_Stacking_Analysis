@@ -2923,5 +2923,8 @@
  "baro.g6.fallNone": "无 — 逐 bar 重新做要因分析在第 0 步之后",
  "baro.g6.size": "bar 尺寸的离散",
  "baro.g6.sizeNone": "无 — 此结果没有 bar 尺寸离散",
- "baro.g6.src": "来源：已有的原因结果与每个 bar 的结果（余量 · 等级 · 形状 · 尺寸）— 无新计算 · 非判定"
+ "baro.g6.src": "来源：已有的原因结果与每个 bar 的结果（余量 · 等级 · 形状 · 尺寸）— 无新计算 · 非判定",
+ "baro.wi7.drop": "去掉此假设",
+ "baro.wi7.add": "+ 添加假设",
+ "baro.wi7.addClose": "收起假设 ▴"
 }
