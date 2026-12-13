@@ -133,10 +133,10 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
     const fills = dark ? { out: 'rgba(251,146,60,0.85)', left: 'rgba(96,165,250,0.75)' } : undefined, BP = 92, kP = (BP / 4) / big;
     const kRep = s.rep.k;
     const filmP = (
-      <PlatePanel testid="settle-plate-film" title={w('baro.card.settle.p.film', { roll: (rolls[s.rep.i]?.roll ?? '').split('@')[0] }, `필름 띠 — 롤의 첫 bar 부터 차례로 · 위에서 본 판 (점선 = 설계 자리 · 과장 · ${(rolls[s.rep.i]?.roll ?? '').split('@')[0]})`)}>
+      <PlatePanel testid="settle-plate-film" title={w('baro.card.settle.p.film', { roll: (rolls[s.rep.i]?.roll ?? '').split('@')[0] }, `필름 띠 — 롤의 첫 bar 부터 차례로 · 위에서 본 판 (점선 = 설계 자리 · 주황 테 = 자리 잡기 앞 · 흰 테 = 잡은 뒤 · 과장 · ${(rolls[s.rep.i]?.roll ?? '').split('@')[0]})`)}>
         <svg viewBox={`0 0 ${8 * 150} ${BP + 90}`} width="100%" height={BP + 90} role="img" aria-label={w('baro.card.settle.filmAria', {}, '처음 bar 여덟의 위에서 본 판')}>
           {d0.map((v, j) => { const d = (Number.isFinite(v) ? v : 0) * kP, mv = mode === 'Tx' ? { tx: d } : mode === 'Ty' ? { ty: d } : mode === 'Sy' ? { gh: d } : { gw: d }, done = kRep != null && j + 1 >= kRep;
-            return <TracePlate key={j} x0={29 + j * 150} y0={14} B={BP} {...mv} grey={done} fills={fills} arrow={false} under={BP / 4 + 14} testid="settle-film-plate" subTestid="settle-film-um"
+            return <TracePlate key={j} x0={29 + j * 150} y0={14} B={BP} {...mv} edge={done ? undefined : PLATE_OR} fills={fills} arrow={false} under={BP / 4 + 14} testid="settle-film-plate" subTestid="settle-film-um"
               label={kRep != null && j + 1 === kRep ? w('baro.card.settle.p.here', { n: j + 1 }, `bar ${j + 1} · 자리 잡음`) : `bar ${j + 1}`} sub={Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)} µm` : '–'} />; })}
         </svg></PlatePanel>);
     const split2 = split && split.first.rate != null && split.rest.rate != null ? split : null;

@@ -2785,7 +2785,7 @@
  "baro.card.turn.state.together": "X · Y move together",
  "baro.card.turn.state.unread": "unreadable",
  "baro.card.turn.state.axis": "one axis read",
- "baro.card.settle.p.film": "Film strip — from the roll's first bar in order · the plate from above (dotted = the design place · exaggerated · {roll})",
+ "baro.card.settle.p.film": "Film strip — from the roll's first bar in order · the plate from above (dotted = the design place · orange frame = before settling · white = after · exaggerated · {roll})",
  "baro.card.settle.p.here": "bar {n} · settled",
  "baro.card.settle.p.chip": "in {k} / {n} rolls",
  "baro.card.settle.p.nth": "bar {n}",
@@ -2835,5 +2835,11 @@
  "baro.c1.side.roll": "roll side",
  "baro.c1.side.camera": "measurement side",
  "baro.c1.side.other": "other",
- "baro.setp.cardPlate.cause": "One-page cause analysis"
+ "baro.setp.cardPlate.cause": "One-page cause analysis",
+ "baro.wi.m1bar.topHead": "The bar from above — where the corners go as layers stack · now → assumed",
+ "baro.wi.m1bar.topFoot": "arrow = the last layers' place (the start = 0) · one scale · orange = the corner that changes most",
+ "baro.wi.handleAt": "target {v} µm · {p}",
+ "baro.wi.handleSay": "drag the knob to change the target — [Calculate] and ① ② ③ follow",
+ "baro.setp.cardPlate.m1top": "What-if M1 bar from above",
+ "baro.setp.cardPlate.m2handle": "What-if M2 target knob"
 }

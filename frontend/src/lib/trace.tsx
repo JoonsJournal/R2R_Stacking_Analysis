@@ -23,13 +23,13 @@ export type PlateSpec = {
   x0: number; y0: number; B: number; // the design's square (top-left · side)
   tx?: number; ty?: number; // the actual moved right · up (px)
   gw?: number; gh?: number; // the actual grown across · up and down (px, both sides together)
-  grey?: boolean; arrow?: boolean; fills?: { out: string; left: string } /* (S7-191 ② -1: the plate card's own fills) */; under?: number /* (the label's line below the square — room for a growth) */; label?: ReactNode; sub?: ReactNode; testid?: string; subTestid?: string;
+  grey?: boolean; arrow?: boolean; fills?: { out: string; left: string } /* (S7-191 ② -1: the plate card's own fills) */; edge?: string /* (S7-194 §3: the frame's colour — 판 4: before settling orange) */; under?: number /* (the label's line below the square — room for a growth) */; label?: ReactNode; sub?: ReactNode; testid?: string; subTestid?: string;
 };
 
-export function TracePlate({ x0, y0, B, tx = 0, ty = 0, gw = 0, gh = 0, grey, arrow = true, fills, under, label, sub, testid, subTestid }: PlateSpec) {
+export function TracePlate({ x0, y0, B, tx = 0, ty = 0, gw = 0, gh = 0, grey, arrow = true, fills, edge, under, label, sub, testid, subTestid }: PlateSpec) {
   const base: Box = { x: x0, y: y0, w: B, h: B };
   const act: Box = { x: x0 + tx - gw / 2, y: y0 - ty - gh / 2, w: Math.max(2, B + gw), h: Math.max(2, B + gh) };
-  const col = grey ? GREY(0.9) : 'currentColor', outF = grey ? GREY(0.3) : fills?.out ?? OR(0.35), leftF = grey ? GREY(0.15) : fills?.left ?? BL(0.3);
+  const col = edge ?? (grey ? GREY(0.9) : 'currentColor'), outF = grey ? GREY(0.3) : fills?.out ?? OR(0.35), leftF = grey ? GREY(0.15) : fills?.left ?? BL(0.3);
   const cx0 = x0 + B / 2, cy0 = y0 + B / 2;
   // (the arrow: a move — centre to centre; a growth alone — the edge that grew)
   const [ax, ay, ex, ey] = tx || ty ? [cx0, cy0, act.x + act.w / 2, act.y + act.h / 2] : gw ? [x0 + B, cy0, act.x + act.w, cy0] : [cx0, y0, cx0, act.y];

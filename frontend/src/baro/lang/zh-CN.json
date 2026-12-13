@@ -2785,7 +2785,7 @@
  "baro.card.turn.state.together": "X · Y 一起移动",
  "baro.card.turn.state.unread": "无法读取",
  "baro.card.turn.state.axis": "只读到一个轴",
- "baro.card.settle.p.film": "胶片带 — 从卷的第一个 bar 起 · 俯视的板（虚线 = 设计位置 · 夸张 · {roll}）",
+ "baro.card.settle.p.film": "胶片带 — 从卷的第一个 bar 起 · 俯视的板（虚线 = 设计位置 · 橙框 = 落位前 · 白框 = 落位后 · 夸张 · {roll}）",
  "baro.card.settle.p.here": "bar {n} · 落位",
  "baro.card.settle.p.chip": "在 {k} / {n} 个卷中出现",
  "baro.card.settle.p.nth": "第 {n} 个 bar",
@@ -2835,5 +2835,11 @@
  "baro.c1.side.roll": "卷一侧",
  "baro.c1.side.camera": "测量一侧",
  "baro.c1.side.other": "其他",
- "baro.setp.cardPlate.cause": "原因分析一页"
+ "baro.setp.cardPlate.cause": "原因分析一页",
+ "baro.wi.m1bar.topHead": "俯视 bar — 叠层时角的去向 · 现在 → 假设",
+ "baro.wi.m1bar.topFoot": "箭头 = 最后几层的位置（开始 = 0）· 同一刻度 · 橙 = 变化最大的角",
+ "baro.wi.handleAt": "目标 {v} µm · {p}",
+ "baro.wi.handleSay": "拖动手柄改变目标 — [计算] 后 ① ② ③ 随之更新",
+ "baro.setp.cardPlate.m1top": "假设 M1 俯视 bar",
+ "baro.setp.cardPlate.m2handle": "假设 M2 目标手柄"
 }
