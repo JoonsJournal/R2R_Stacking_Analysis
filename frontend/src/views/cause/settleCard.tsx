@@ -15,6 +15,9 @@ import { saveCardPng } from '../../lib/cardPng';
 import { saveCardPdf } from '../../lib/cardPdf';
 import type { Tool } from '../../lib/interaction';
 import { BAND_HATCH, RollBand } from './rollBand';
+import { plateOn, PLATE_BL, PLATE_OR } from '../../lib/cardPlate';
+import { useTheme } from '../../lib/theme';
+import { PlatePanel } from './platePanel';
 
 export const SETTLE_CARD = { on: true }; // (the switch — off: no card)
 
@@ -40,6 +43,7 @@ export function settleRolls(f: Settle) {
 
 export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily; rolls: CauseRoll[]; onRoll?: (roll: string) => void }) {
   const w = useWinWords();
+  const dark = useTheme() === 'dark';
   const g = f as Settle;
   const s = SETTLE_CARD.on && g.fit ? settleRolls(g) : null;
   if (!s) return null;
@@ -98,8 +102,7 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   // ── ③ rolls × the first 12 bars: |deviation| in five steps of one hue · a bar after a long stop outlined ──
   const top = Math.max(1e-9, ...s.found.flatMap((x) => dev(x.i).slice(0, 12).map((v) => Math.abs(v))).filter(Number.isFinite));
   const step = (v: number) => (Number.isFinite(v) ? Math.min(4, Math.floor((Math.abs(v) / top) * 5)) : -1);
-  const heat = (
-    <div data-testid="settle-heat"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.settle.heat', {}, '③ 롤 × 처음 12 bar — 어긋남의 크기 · 흰 테 = 긴 쉼 뒤')}</div>
+  const heatSvg = (
       <svg width={70 + 12 * 18} height={14 + s.found.length * 16} role="img" aria-label={w('baro.card.settle.heatAria', {}, '롤마다 처음 12 bar 의 어긋남')}>
         {Array.from({ length: 12 }, (_, j) => <text key={j} x={70 + j * 18 + 8} y={10} fontSize={9} textAnchor="middle" fill="currentColor">{j + 1}</text>)}
         {s.found.map((x, r) => { const d = dev(x.i).slice(0, 12), stops = new Set((g.stop_at?.[x.i] ?? []).map((t) => t.bar));
@@ -107,7 +110,10 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
             <text x={66} y={14 + r * 16 + 11} fontSize={10} textAnchor="end" fill="currentColor">{(rolls[x.i]?.roll ?? '').split('@')[0]}</text>
             {d.map((v, j) => { const st = step(v); return <rect key={j} x={70 + j * 18} y={14 + r * 16} width={16} height={14} fill={st < 0 ? 'none' : OR(Number((0.15 + st * 0.2).toFixed(2)))}
               stroke={stops.has(j + 1) ? '#ffffff' : 'none'} strokeWidth={stops.has(j + 1) ? 2 : 0} />; })}</g>); })}
-      </svg>
+      </svg>);
+  const heat = (
+    <div data-testid="settle-heat"><div className="small" style={{ fontWeight: 600 }}>{w('baro.card.settle.heat', {}, '③ 롤 × 처음 12 bar — 어긋남의 크기 · 흰 테 = 긴 쉼 뒤')}</div>
+      {heatSvg}
       <div className="small muted" data-testid="settle-heat-legend">{w('baro.card.settle.heatLegend', { top: top.toFixed(1) }, `옅음 0 — 짙음 ${top.toFixed(1)} µm · 흰 테 = 긴 쉼 뒤`)}</div></div>
   );
   // ── the value: NG of the first n bars against the rest ──
@@ -123,6 +129,59 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
       <div className="small muted">{w('baro.card.settle.later', {}, '같은 롤 안 견줌은 영향 보기(rc6)에서')}</div>
     </div>
   ) : null;
+  if (plateOn('settle')) { // (S7-193a A · 판 4: the same numbers laid out as the plate)
+    const fills = dark ? { out: 'rgba(251,146,60,0.85)', left: 'rgba(96,165,250,0.75)' } : undefined, BP = 92, kP = (BP / 4) / big;
+    const kRep = s.rep.k;
+    const filmP = (
+      <PlatePanel testid="settle-plate-film" title={w('baro.card.settle.p.film', { roll: (rolls[s.rep.i]?.roll ?? '').split('@')[0] }, `필름 띠 — 롤의 첫 bar 부터 차례로 · 위에서 본 판 (점선 = 설계 자리 · 과장 · ${(rolls[s.rep.i]?.roll ?? '').split('@')[0]})`)}>
+        <svg viewBox={`0 0 ${8 * 150} ${BP + 90}`} width="100%" height={BP + 90} role="img" aria-label={w('baro.card.settle.filmAria', {}, '처음 bar 여덟의 위에서 본 판')}>
+          {d0.map((v, j) => { const d = (Number.isFinite(v) ? v : 0) * kP, mv = mode === 'Tx' ? { tx: d } : mode === 'Ty' ? { ty: d } : mode === 'Sy' ? { gh: d } : { gw: d }, done = kRep != null && j + 1 >= kRep;
+            return <TracePlate key={j} x0={29 + j * 150} y0={14} B={BP} {...mv} grey={done} fills={fills} arrow={false} under={BP / 4 + 14} testid="settle-film-plate" subTestid="settle-film-um"
+              label={kRep != null && j + 1 === kRep ? w('baro.card.settle.p.here', { n: j + 1 }, `bar ${j + 1} · 자리 잡음`) : `bar ${j + 1}`} sub={Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)} µm` : '–'} />; })}
+        </svg></PlatePanel>);
+    const split2 = split && split.first.rate != null && split.rest.rate != null ? split : null;
+    const headP = (
+      <div className="row" style={{ gap: 22, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }} data-testid="settle-plate-head">
+        <span data-testid="settle-card-icon" style={{ display: 'inline-flex', width: 40, height: 40, flex: '0 0 40px' }}><GlyphPlain set="ph" k="settle" size={40} /></span>
+        <b style={{ fontSize: 24 }} data-testid="settle-card-title">{w('baro.card.settle.title', { eq }, `${eq} · 초반 자리 잡기`)}</b>
+        <span className="chip warn" data-testid="settle-plate-chip">{w('baro.card.settle.p.chip', { k: s.found.length, n: rolls.length }, `롤 ${s.found.length} / ${rolls.length} 에서 나옴`)}</span>
+        <div><b style={{ fontSize: 24 }} data-testid="settle-card-a">{Math.abs(s.rep.A).toFixed(1)} µm</b><div className="small muted">{w('baro.card.settle.first', {}, '첫 bar 의 어긋남')}</div></div>
+        <div><b style={{ fontSize: 24 }} data-testid="settle-card-n">{s.n != null ? w('baro.card.settle.p.nth', { n: s.n }, `${s.n} 번째 bar`) : '–'}</b><div className="small muted">{w('baro.card.settle.p.nthSub', { k: s.found.length }, `에서 자리 잡음 · 롤 ${s.found.length}개의 가운데`)}</div></div>
+        <div><b style={{ fontSize: 24 }} data-testid="settle-card-ng">{split2 ? `${pct(split2.first.rate)} %` : '–'}{split2 ? <span className="small muted" style={{ fontWeight: 400 }}>{` ${w('baro.card.settle.p.vs', { r: pct(split2.rest.rate) }, `대 ${pct(split2.rest.rate)} %`)}`}</span> : null}</b>
+          <div className="small muted">{split2 ? w('baro.card.settle.ng', { n: split2.n }, `처음 ${split2.n} bar 의 NG 대 나머지`) : w('baro.card.settle.p.noNg', {}, 'NG — 등급 자료 없음')}</div></div>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>
+          <button type="button" className="btn sm" data-testid="settle-card-png" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=settle-card]'); if (el) void saveCardPng(el, `자리잡기_${eq}`, 1.5); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
+          <button type="button" className="btn sm" data-testid="settle-card-pdf" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=settle-card]'); if (el) void saveCardPdf(el, `자리잡기_${eq}`, 1.5); }}>{w('baro.card.pdf', {}, 'PDF 로')}</button>
+        </span>
+      </div>);
+    // ── 3 · after a long stop: each long stop's next bars (minus the roll's level) against the roll's start (dashed) — none here = said ──
+    // (the engine's stops (stop_at — as the heat map's white frames) · one standing alone: no other within 3 bars after it)
+    const alone = (xs: StopAt[]) => xs.filter((t, k) => !xs.slice(k + 1).some((u) => u.bar - t.bar <= 3) && !xs.slice(0, k).some((u) => t.bar - u.bar <= 3));
+    const LONG = Math.max(...s.found.flatMap((x) => (g.stop_at?.[x.i] ?? []).map((t) => t.gap_min)), 0);
+    const nStops = s.found.reduce((m, x) => m + (g.stop_at?.[x.i]?.length ?? 0), 0);
+    const after = s.found.flatMap((x) => alone(g.stop_at?.[x.i] ?? []).map((t) => ({ i: x.i, gap: t.gap_min, d: dev(x.i).slice(t.bar - 1, t.bar - 1 + 12) })));
+    const startD = dev(s.rep.i).slice(0, 12);
+    const stopP = after.length ? (() => {
+      const all = [...startD, ...after.flatMap((a) => a.d)].filter(Number.isFinite), hi = Math.max(1e-9, ...all.map(Math.abs)), W3 = 360, H3 = 170, X3 = (j: number) => 30 + (j / 11) * (W3 - 50), Y3 = (v: number) => 10 + (1 - (v + hi) / (2 * hi)) * (H3 - 40);
+      const line = (d: number[]) => d.map((v, j) => (Number.isFinite(v) ? `${j ? 'L' : 'M'}${X3(j).toFixed(1)},${Y3(v).toFixed(1)}` : '')).join('');
+      return (<svg viewBox={`0 0 ${W3} ${H3}`} width="100%" height={H3} role="img" aria-label={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} data-testid="settle-plate-stops">
+        <line x1={30} x2={W3 - 20} y1={Y3(0)} y2={Y3(0)} stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 3" />
+        <path d={line(startD)} fill="none" stroke="currentColor" strokeOpacity={0.7} strokeDasharray="5 4" />
+        {after.map((a, k) => <path key={k} d={line(a.d)} fill="none" stroke={a.gap >= LONG * 0.75 ? PLATE_OR : PLATE_BL} strokeWidth={2} data-testid="settle-plate-stop-line"><title>{`${Math.round(a.gap)} 분`}</title></path>)}
+        <text x={30} y={H3 - 8} fontSize={10} fill="currentColor" fillOpacity={0.7}>{w('baro.card.settle.p.stopX', {}, '쉼 뒤 bar 1 → 12')}</text>
+      </svg>); })() : <div className="small muted" data-testid="settle-plate-stops-none">{nStops ? w('baro.card.settle.p.tooMany', { m: Math.round(LONG) }, `없음 — 쉼(${Math.round(LONG)} 분 안팎)이 거의 bar 마다라 쉼 뒤를 따로 가를 수 없음`) : w('baro.card.settle.p.noStop2', {}, '없음 — 이 롤들에는 긴 쉼 뒤의 bar 가 없음')}</div>;
+    return (
+      <div className="panel" data-testid="settle-card" data-plate="1" data-mode={mode} style={{ marginBottom: 10, padding: 16 }}>
+        {headP}{filmP}
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
+          <PlatePanel testid="settle-plate-over" title={w('baro.card.settle.p.over', {}, '처음을 맞춘 겹친 선')} foot={w('baro.card.settle.p.overFoot', {}, '옅은 선 = 롤마다 · 점선 = 맞춘 곡선 · 0 = 제 수준')}>
+            <Overlay lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} fit={s.rep.fit} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></PlatePanel>
+          <PlatePanel testid="settle-plate-heat" title={w('baro.card.settle.p.heat', {}, '롤 × 처음 12 bar')} foot={w('baro.card.settle.p.heatFoot', { top: top.toFixed(1) }, `옅음 0 — 짙음 ${top.toFixed(1)} µm · 흰 테 = 긴 쉼 뒤 · 모든 롤이 처음에 짙음 = 설비의 버릇`)}>{heatSvg}</PlatePanel>
+          <PlatePanel testid="settle-plate-stop" title={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} foot={w('baro.card.settle.p.stopFoot', {}, '점선 = 롤의 처음 · 다시 나오고 쉼이 길수록 큼 = 열 · 안정 쪽 / 안 나옴 = 시트 쪽')}>{stopP}</PlatePanel>
+        </div>
+        <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.settle.p.foot', {}, '재료: 이미 셈하는 시작값의 곡선 · 크기 · 쉼 — 새 셈 없음')}</div>
+      </div>);
+  }
   return (
     <div className="panel" data-testid="settle-card" data-mode={mode} style={{ marginBottom: 10, padding: 10 }}>
       {head}{band}{nums}{film}{over}{heat}{value}

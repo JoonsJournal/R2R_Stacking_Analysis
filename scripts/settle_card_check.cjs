@@ -4,6 +4,7 @@
 // explorer's pick stays (동기화 나) · page errors 0 · pictures (dark · 1920 and 1366 — shot_guard).
 // Big copy: EQ=EQ017 MODEL=CM31. Usage: [EQ=… MODEL=…] node scripts/settle_card_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
+const { plateOff } = require('./lib/plateOff.cjs');
 const { zoomCheck } = require('./lib/zoomCheck.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3], EQ = process.env.EQ || 'EQ017', MODEL = process.env.MODEL || 'CM31';
@@ -12,7 +13,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   for (const [vw, vh] of [[1920, 1065], [1366, 768]]) {
-    const p = await (await b.newContext({ viewport: { width: vw, height: vh }, colorScheme: 'dark' })).newPage();
+    const p = await (await b.newContext({ viewport: { width: vw, height: vh }, colorScheme: 'dark' })).newPage(); await plateOff(p); // (the old form — S7-193a A: the plate behind its switch)
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
     try {
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
