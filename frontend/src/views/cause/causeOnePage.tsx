@@ -12,11 +12,29 @@ import { GLYPH_KEYS } from '../../lib/glyphs';
 import { PLATE_BL, PLATE_OR } from '../../lib/cardPlate';
 import { saveCardPng } from '../../lib/cardPng';
 import { PlatePanel } from './platePanel';
+import { swayRolls, type Sway } from './swayCard';
+import { settleRolls } from './settleCard';
+import { radiusRolls, type Radius } from './radiusCard';
 
 type Side = { p: number; pct: string; range?: string[] };
 const SIDE_ORDER = ['equip', 'roll', 'camera', 'other'] as const;
 const SIDE_COLOUR: Record<string, string> = { equip: PLATE_OR, roll: PLATE_BL, camera: 'rgba(203,213,225,0.85)', other: 'rgba(100,116,139,0.85)' };
 const size = (f: CauseFamily) => Math.max(0, ...f.per_roll.map((v) => Math.abs(v ?? 0)));
+const sg = (v: number, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
+/** (S7-194 B-1) a tile's one line = its card's head (the card's own helpers · values) · its rolls (found = true) — the family's own
+ *  (a turn: the camera's state per roll · a shake: the rolls the verdict saw · else the size per roll). */
+function tileOf(f: CauseFamily, rollIds: string[], w: (k: string, sl: Record<string, string | number>, old: string) => string): { line: string | null; hits: boolean[] } {
+  const per = f.per_roll.map((v) => v != null && v !== 0), T = f.tests as Record<string, unknown>;
+  if (f.key === 'sway') { const s = swayRolls(f as Sway); const P = (f as Sway).period_layers ?? s?.rep.w.period; return { line: s ? w('baro.c1.tile.sway', { n: P ?? '–', a: s.amp.toFixed(1) }, `${P ?? '–'} 층마다 · ±${s.amp.toFixed(1)} µm`) : null, hits: per }; }
+  if (f.key === 'settle') { const s = settleRolls(f as never); return { line: s ? w('baro.c1.tile.settle', { a: Math.abs(s.rep.A).toFixed(1), n: s.n ?? '–' }, `${Math.abs(s.rep.A).toFixed(1)} µm · ${s.n ?? '–'} 번째 bar`) : null, hits: per }; }
+  if (f.key === 'radius') { const s = radiusRolls(f as Radius); return { line: s ? `X ${sg(s.dx)} · Y ${sg(s.dy)} µm` : null, hits: per }; }
+  if (f.key === 'cam_flip' && Array.isArray(T.turn) && T.turn.length) {
+    const t = T.turn[0] as { camera: string; turn?: number }, st = (T.states as { roll: string; cams: Record<string, string> }[] | undefined) ?? [];
+    return { line: `${t.camera} · ${t.turn ?? '–'}°`, hits: st.length ? st.map((r) => /^r(90|180|270)$/.test(r.cams[t.camera] ?? '')) : per }; }
+  if (f.key === 'cam_noise') { const cam = Number(T.T15), loud = new Set((T.rolls as string[] | undefined) ?? []);
+    return { line: Number.isFinite(cam) ? `FP${cam + 1}` : null, hits: loud.size ? rollIds.map((r) => loud.has(r)) : per }; }
+  return { line: f.share?.common != null ? `${sg(f.share.common)} µm` : null, hits: per };
+}
 
 export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld }: { d: Cause; fam: CauseFamily | null; onFam: (k: string) => void;
   cardFor: (f: CauseFamily) => ReactNode; onTab: (k: string) => void; onOld: () => void }) {
@@ -39,12 +57,16 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld }: { d: Caus
       </span>
     </div>);
   const where = (
-    <PlatePanel testid="c1-where" title={w('baro.c1.where', {}, '어디의 문제인가 — 띠의 길이 = 그쪽일 가능성')} foot={fam ? w('baro.c1.whereFoot', { f: fam.title }, `고른 것(${fam.title})의 쪽`) : undefined}>
-      {SIDE_ORDER.some((k) => sides[k]) ? (
-        <div style={{ display: 'flex', height: 30, borderRadius: 4, overflow: 'hidden' }} data-testid="c1-sides">
-          {SIDE_ORDER.filter((k) => sides[k]).map((k) => <div key={k} data-testid="c1-side-seg" data-side={k} title={`${sideWord(k)} ${sides[k].pct}`}
-            style={{ flex: `${Math.max(0.02, sides[k].p)} 0 0`, background: SIDE_COLOUR[k], color: k === 'equip' || k === 'camera' ? '#111827' : '#0b1020', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{`${sideWord(k)} ${sides[k].pct}`}</div>)}
-        </div>) : <div className="small muted" data-testid="c1-sides-none">{w('baro.c1.noSides', {}, '없음 — 고른 것에 쪽의 수가 없음')}</div>}
+    <PlatePanel testid="c1-where" title={w('baro.c1.where', {}, '어디의 문제인가 — 띠의 길이 = 그쪽일 가능성')}>
+      {SIDE_ORDER.some((k) => sides[k]) ? (() => { // (S7-194 B-2: the four sides to 100 % — what the answer leaves = '그 밖 · 모름' grey · only the largest side coloured)
+        const segs = SIDE_ORDER.filter((k) => sides[k]).map((k) => ({ k, p: sides[k].p, word: `${sideWord(k)} ${sides[k].pct}` })), rest = Math.max(0, 1 - segs.reduce((a, x) => a + x.p, 0));
+        if (rest > 0.005) segs.push({ k: 'rest' as never, p: rest, word: `${w('baro.c1.side.rest', {}, '그 밖 · 모름')} ${Math.round(rest * 100)} %` });
+        const greys = ['rgba(148,163,184,0.55)', 'rgba(100,116,139,0.55)', 'rgba(71,85,105,0.6)', 'rgba(51,65,85,0.7)'];
+        return (<div style={{ display: 'flex', height: 30, borderRadius: 4, overflow: 'hidden' }} data-testid="c1-sides">
+          {segs.map((x, j) => <div key={x.k} data-testid="c1-side-seg" data-side={x.k} title={x.word}
+            style={{ flex: `${Math.max(0.02, x.p)} 0 0`, background: x.k === top ? SIDE_COLOUR[top] : greys[j % greys.length], color: x.k === top ? '#111827' : 'inherit', fontSize: 13, fontWeight: x.k === top ? 700 : 500, display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 4px' }}>{x.word}</div>)}
+        </div>); })() : <div className="small muted" data-testid="c1-sides-none">{w('baro.c1.noSides', {}, '없음 — 고른 것에 쪽의 수가 없음')}</div>}
+      {fam && <div className="small muted" data-testid="c1-where-foot" style={{ marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={fam.title}>{w('baro.c1.whereFoot', { f: fam.title }, `고른 것(${fam.title})의 쪽`)}</div>}{/* (S7-194 B-3: one line — '…' when long) */}
     </PlatePanel>);
   const grade = (
     <PlatePanel testid="c1-grade" title={w('baro.c1.grade', {}, '등급에 준 영향 — 무엇부터 볼까')}>
@@ -54,15 +76,15 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld }: { d: Caus
     <PlatePanel testid="c1-tiles" title={w('baro.c1.tiles', {}, '찾은 것 — 누르면 아래의 판이 그 현상으로 바뀜 · 작은 칸 = 롤 하나(주황 = 그 롤에서 나옴)')}>
       {fams.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 10 }}>
         {fams.map((f) => { const on = f.key === fam?.key, s = ((f as unknown as { sides?: Record<string, Side> }).sides ?? {}) as Record<string, Side>, ts = SIDE_ORDER.filter((k) => s[k]).sort((a, b) => (s[b]?.p ?? 0) - (s[a]?.p ?? 0))[0];
-          const hit = f.per_roll.map((v) => v != null && v !== 0), k = hit.filter(Boolean).length;
+          const tl = tileOf(f, d.rolls.map((r) => r.roll), w), hit = tl.hits, k = hit.filter(Boolean).length;
           return (
             <button key={f.key} type="button" data-testid="c1-tile" data-key={f.key} aria-pressed={on} onClick={() => onFam(f.key)}
               style={{ textAlign: 'left', border: `2px solid ${on ? PLATE_OR : 'var(--stroke-1)'}`, borderRadius: 8, padding: '10px 12px', background: 'transparent', color: 'inherit', cursor: 'pointer', minWidth: 0 }}>
               <div className="row" style={{ gap: 8, alignItems: 'center' }}>{GLYPH_KEYS.ph.includes(f.key) && <GlyphPlain set="ph" k={f.key} size={28} />}<b style={{ fontSize: 15 }}>{f.title}</b></div>
-              <div style={{ fontSize: 18, fontWeight: 700, margin: '6px 0' }} data-testid="c1-tile-num">{f.share?.common != null ? `${f.share.common > 0 ? '+' : ''}${f.share.common.toFixed(1)} µm` : '–'}</div>
+              <div style={{ fontSize: 18, fontWeight: 700, margin: '6px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="c1-tile-num">{tl.line ?? '–'}</div>
               <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ display: 'inline-flex', gap: 2 }}>{hit.map((h, i) => <span key={i} style={{ width: 10, height: 10, borderRadius: 2, background: h ? PLATE_OR : 'rgba(154,160,166,0.35)' }} />)}</span>
-                <span className="small muted">{w('baro.c1.rollsK', { k, n: hit.length }, `롤 ${k} / ${hit.length}`)}</span>
+                {hit.length > 0 && <><span style={{ display: 'inline-flex', gap: 2 }}>{hit.map((h, i) => <span key={i} style={{ width: 10, height: 10, borderRadius: 2, background: h ? PLATE_OR : 'rgba(154,160,166,0.35)' }} />)}</span>
+                <span className="small muted">{w('baro.c1.rollsK', { k, n: hit.length }, `롤 ${k} / ${hit.length}`)}</span></>}
                 {ts && <span className="chip" style={{ marginLeft: 'auto' }}>{sideWord(ts)}</span>}
               </div>
             </button>); })}

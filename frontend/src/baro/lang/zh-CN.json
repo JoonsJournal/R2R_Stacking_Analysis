@@ -2841,5 +2841,8 @@
  "baro.wi.handleAt": "目标 {v} µm · {p}",
  "baro.wi.handleSay": "拖动手柄改变目标 — [计算] 后 ① ② ③ 随之更新",
  "baro.setp.cardPlate.m1top": "假设 M1 俯视 bar",
- "baro.setp.cardPlate.m2handle": "假设 M2 目标手柄"
+ "baro.setp.cardPlate.m2handle": "假设 M2 目标手柄",
+ "baro.c1.side.rest": "其他 · 未知",
+ "baro.c1.tile.sway": "每 {n} 层 · ±{a} µm",
+ "baro.c1.tile.settle": "{a} µm · 第 {n} 个 bar"
 }
