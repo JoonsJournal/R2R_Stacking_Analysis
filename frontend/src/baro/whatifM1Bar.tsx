@@ -21,7 +21,8 @@ type Ans = { uid: string; cam: string; turn: number; now?: Side; after?: Side; c
 const NOW = '#fb923c', ASSUMED = '#60a5fa';
 const rgbOf = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
 const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
-const f = (v: number | null | undefined, k = 2) => (v == null ? '—' : v.toFixed(k));
+// (K3 · rc8: a value that rounds to zero is written 0 — never '-0.00')
+const f = (v: number | null | undefined, k = 2) => (v == null ? '—' : (Math.abs(v) < 0.5 * 10 ** -k ? 0 : v).toFixed(k));
 const ixName = (k: string) => { const m = MATRIX_METRIC[k] ?? k; const w = t(`baro.opt.margin.metric.${m}`); return w.startsWith('baro.') ? m : w; };
 
 export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: number; turn: number; bars: { uid: string; roll: string }[] }) {
@@ -99,7 +100,7 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
               <span style={{ color: 'var(--text-2)', fontSize: 14 }}>{t(`baro.wi.m1bar.lv${levelOf(g.pct)}`)}</span>
               <span style={{ color: 'var(--text-2)', fontSize: 13 }} data-testid={`whatif-m1bar-glyph-${which}-v`}>{(() => { const sd = which === 'now' ? a.now : a.after; // (the index behind the glyph: the side's entries that make this glyph — the highest place, as glyphRow takes)
                 const es = Object.entries(sd?.shape ?? {}).filter(([key, v]) => v != null && glyphRow([{ key, value: v as number, pct: sd?.pct?.[key] ?? null }])[0]?.k === g.k).sort((p, q) => (sd?.pct?.[q[0]] ?? -1) - (sd?.pct?.[p[0]] ?? -1));
-                return es.length ? (es[0][1] as number).toFixed(2) : '–'; })()}</span>{/* (S7-192 §3 e: the index's number — a change seen when the level stays) */}
+                return es.length ? f(es[0][1] as number) : '–'; })()}</span>{/* (S7-192 §3 e: the index's number — a change seen when the level stays) */}
             </div>);
           return (
             <div data-testid="whatif-m1bar-glyphs" style={{ minWidth: 280 }}>
