@@ -3,6 +3,7 @@
 // and the assumption's line · ② the grade flow (lines — thickness = bars · up blue · down orange · same faint) · ③ the 4 × 4
 // table (now × assumed) · ④ the target curve (M2: seven targets from now down to the floor). Every picture says
 // '가정 — 실제 판정이 아님'. Read only — the stored grades never change.
+import { plateOn } from '../lib/cardPlate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { saveCardPng } from '../lib/cardPng';
 import type { Analysis } from './server';
@@ -98,7 +99,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
       {d && <Result d={d} onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
         const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} />}
       </div>
-      {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} />}</div>
+      {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} />}</div>
       {d && root && (() => { // (rc7 M1 ⑦: one bar now / turned back — the span's bars)
         const s1 = d.defn?.steps.find((x) => x.kind === 'M1') as Extract<Step, { kind: 'M1' }> | undefined;
         if (!s1) return null;
@@ -161,7 +162,7 @@ type CurveD = { n: number; now: { le_b: number | null; le_c: number | null }; po
 
 /** ④ the target curve (M2) — seven targets from the equipment's σ now down to its floor σ_c (the part left with no fast shake):
  *  the B- and C-or-worse shares (a job · its file kept). The person's target: a line — below the floor it is said 'floor'. */
-function Curve({ scope, cam, axis, root, target }: { scope: Record<string, unknown>; cam: number; axis: number; root: string | null; target: number }) {
+function Curve({ scope, cam, axis, root, target, onTarget }: { scope: Record<string, unknown>; cam: number; axis: number; root: string | null; target: number; /** S7-193a C · 판 7 ③: the handle — drag sets the target (0.1 µm) */ onTarget?: (v: number) => void }) {
   const [c, setC] = useState<CurveD | null>(null);
   const [busy, setBusy] = useState(false);
   const ds = root ? `?dataset=${encodeURIComponent(root)}` : '';
@@ -199,7 +200,20 @@ function Curve({ scope, cam, axis, root, target }: { scope: Record<string, unkno
         {last && <><text x={x(last.target) + 4} y={y(last.le_b ?? 0) + 4} fontSize={10} fill={gradeColor('B')}>{t('baro.wi.leB')}</text><text x={x(last.target) + 4} y={y(last.le_c ?? 0) + 4} fontSize={10} fill={gradeColor('C')}>{t('baro.wi.leC')}</text></>}
         {pts.map((p) => <text key={p.target} x={x(p.target)} y={H - 8} fontSize={10} textAnchor="middle">{p.target.toFixed(1)}</text>)}
         {!below && target <= hi && target >= lo && <line data-testid="whatif-curve-target" x1={x(target)} x2={x(target)} y1={T} y2={H - B} stroke="currentColor" strokeDasharray="3 3" />}
+        {onTarget && pts.length > 1 && !(floor != null && floor >= hi) && (() => { // (no room — the floor at or above now: no knob) // (판 7 ③: the knob — on the curve's span (clamped to its ends · not below the floor) · the C share at the target when on it — read off the curve's points, between two)
+          const kx = Math.max(Math.max(lo, floor ?? lo), Math.min(hi, target)), onIt = !below && target <= hi && target >= lo;
+          const ps = pts.filter((p) => p.le_c != null).sort((p, q) => q.target - p.target), j = ps.findIndex((p) => p.target <= target), a0 = ps[Math.max(0, j - 1)], a1 = ps[Math.max(0, j)];
+          const fc = a0 && a1 ? (a0.target === a1.target ? a0.le_c! : a0.le_c! + ((a1.le_c! - a0.le_c!) * (a0.target - target)) / (a0.target - a1.target)) : null;
+          return <g data-testid="whatif-curve-handle">
+            {onIt && fc != null && <><circle cx={x(target)} cy={y(fc)} r={5} fill="#60a5fa" /><text x={x(target) + 8} y={y(fc) - 8} fontSize={10} fill="#60a5fa">{t('baro.wi.handleAt', { v: target.toFixed(1), p: pct(fc) })}</text></>}
+            <rect x={x(kx) - 9} y={H - B - 8} width={18} height={14} rx={7} fill="#60a5fa" style={{ cursor: 'ew-resize' }}
+              onPointerDown={(e) => { const svg = (e.currentTarget as SVGRectElement).ownerSVGElement; if (!svg) return; (e.currentTarget as SVGRectElement).setPointerCapture(e.pointerId);
+                const move = (ev: PointerEvent) => { const r = svg.getBoundingClientRect(), px = ev.clientX - r.left, v = hi - ((px - L) / (W - L - R)) * (hi - lo); onTarget(Math.round(Math.max(Math.max(lo, floor ?? lo), Math.min(hi, v)) * 10) / 10); };
+                const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+                window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); }} />
+          </g>; })()}
       </svg>}
+      {c && onTarget && <div className="small" data-testid="whatif-curve-handle-say" style={{ color: 'var(--text-2)' }}>{t('baro.wi.handleSay')}</div>}
       {c && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveAxis')}{flat && first && last ? ` · ${t('baro.wi.flat', { a: pct(first.le_b), b: pct(last.le_b) })}` : ''}</div>}
     </div>);
 }

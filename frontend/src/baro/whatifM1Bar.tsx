@@ -1,6 +1,7 @@
 // rc7 만약 보기 M1 ⑦ (걸음 0 M1 §2-3): one bar now and with the camera turned back — the shape indices (the changed ones dark),
 // the eight modes of the growth (g), the grade · margin · first drop · deciding camera. 180° keeps the grade (the rates see a move's
 // size only): what changes is here. The bar: the span's first roll's middle bar at first · [bar 고르기] another of the span's.
+import { plateOn } from '../lib/cardPlate';
 import { useEffect, useMemo, useState } from 'react';
 import type { BarDetail } from '../api';
 import { t } from '../core/terms';
@@ -96,7 +97,9 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
               <Glyph set="solid" k={g.k} size={96} pct={g.pct} sign={g.sign} gauge={[2, 3, 4][levelOf(g.pct) - 1]} />
               <b style={{ color: 'var(--text-1)', fontSize: 16 }}>{t(`baro.glyph.solid.${g.k}`)}</b>
               <span style={{ color: 'var(--text-2)', fontSize: 14 }}>{t(`baro.wi.m1bar.lv${levelOf(g.pct)}`)}</span>
-              <span style={{ color: 'var(--text-2)', fontSize: 13 }} data-testid={`whatif-m1bar-glyph-${which}-v`}>{(() => { const v = (which === 'now' ? a.now : a.after)?.shape?.[g.k]; return v == null ? '–' : (v as number).toFixed(2); })()}</span>{/* (S7-192 §3 e: the index's number — a change seen when the level stays) */}
+              <span style={{ color: 'var(--text-2)', fontSize: 13 }} data-testid={`whatif-m1bar-glyph-${which}-v`}>{(() => { const sd = which === 'now' ? a.now : a.after; // (the index behind the glyph: the side's entries that make this glyph — the highest place, as glyphRow takes)
+                const es = Object.entries(sd?.shape ?? {}).filter(([key, v]) => v != null && glyphRow([{ key, value: v as number, pct: sd?.pct?.[key] ?? null }])[0]?.k === g.k).sort((p, q) => (sd?.pct?.[q[0]] ?? -1) - (sd?.pct?.[p[0]] ?? -1));
+                return es.length ? (es[0][1] as number).toFixed(2) : '–'; })()}</span>{/* (S7-192 §3 e: the index's number — a change seen when the level stays) */}
             </div>);
           return (
             <div data-testid="whatif-m1bar-glyphs" style={{ minWidth: 280 }}>
@@ -104,6 +107,29 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
               <div className="row" style={{ gap: 16, alignItems: 'center', marginTop: 8 }}>{one(n0, 'now')}<span style={{ fontSize: 22, color: 'var(--text-2)' }}>→</span>{one(n1, 'after')}</div>
             </div>);
         })()}
+        {three && det && plateOn('m1top') && (() => { // (S7-193a C · 판 8 '위에서 본 bar — 층이 쌓이며 모서리가 가는 쪽 · 지금 → 가정': each corner's arrow = its last five layers' middle
+          //  in the datum view (the start ≈ 0) · now and assumed on one scale · the corner that changes most orange — read from the two answers only)
+          const C = ['l1', 'l2', 'l3', 'l4'] as const, POS: Record<string, [number, number]> = { l1: [0, 0], l2: [1, 0], l3: [1, 1], l4: [0, 1] }; // (TL · TR · BR · BL)
+          const tail = (v: number[] | undefined) => { const xs = (v ?? []).filter(Number.isFinite).slice(-5).sort((p, q) => p - q); return xs.length ? xs[xs.length >> 1] : 0; };
+          const mv = (d: Record<string, number[]>) => Object.fromEntries(C.map((c) => [c, [tail(d[`${c}_x`]), tail(d[`${c}_y`])] as [number, number]]));
+          const m0 = mv(det.layers.d as unknown as Record<string, number[]>), m1 = mv(three.assumed.layers.d as unknown as Record<string, number[]>);
+          const big = Math.max(1e-9, ...C.flatMap((c) => [Math.hypot(...m0[c]), Math.hypot(...m1[c])])), S = 34 / big;
+          const hot = C.reduce((m, c) => (Math.hypot(m0[c][0] - m1[c][0], m0[c][1] - m1[c][1]) > Math.hypot(m0[m][0] - m1[m][0], m0[m][1] - m1[m][1]) ? c : m), C[0]);
+          const box = (m: Record<string, [number, number]>, ox: number, colour: string) => (<g>
+            <rect x={ox + 30} y={30} width={110} height={80} fill="none" stroke="currentColor" strokeOpacity={0.4} strokeDasharray="4 3" />
+            {C.map((c) => { const [i, j] = POS[c], x = ox + 30 + i * 110, y = 30 + j * 80, [dx, dy] = m[c], L = Math.hypot(dx, dy) * S, ux = L ? (dx * S) / L : 0, uy = L ? (-dy * S) / L : 0, ex = x + dx * S, ey = y - dy * S, col = c === hot ? '#fb923c' : colour;
+              return <g key={c} data-testid="whatif-m1bar-top-corner" data-c={c} data-hot={c === hot ? 1 : 0}><circle cx={x} cy={y} r={4} fill="none" stroke={col} strokeWidth={1.6} />
+                {L >= 3 && <><line x1={x} y1={y} x2={ex - ux * 5} y2={ey - uy * 5} stroke={col} strokeWidth={2} /><polygon points={`${ex},${ey} ${ex - ux * 6 - uy * 3.5},${ey - uy * 6 + ux * 3.5} ${ex - ux * 6 + uy * 3.5},${ey - uy * 6 - ux * 3.5}`} fill={col} /></>}</g>; })}
+          </g>);
+          return (<div data-testid="whatif-m1bar-top" style={{ minWidth: 390 }}>
+            <div><b>{t('baro.wi.m1bar.topHead')}</b></div>
+            <svg viewBox="0 0 390 150" width={390} height={150} role="img" aria-label={t('baro.wi.m1bar.topHead')} style={{ display: 'block', marginTop: 6 }}>
+              {box(m0, 0, 'currentColor')}<text x={195} y={74} fontSize={18} textAnchor="middle" fill="currentColor" fillOpacity={0.6}>→</text>{box(m1, 210, ASSUMED)}
+              <text x={85} y={144} fontSize={11} textAnchor="middle" fill="currentColor">{t('baro.wi.m1bar.keyNow')}</text>
+              <text x={295} y={144} fontSize={11} textAnchor="middle" fill={ASSUMED}>{t('baro.wi.m1bar.keyAfter', { cam: a.cam, deg: turn })}</text>
+            </svg>
+            <div className="small" style={{ color: 'var(--text-2)' }}>{t('baro.wi.m1bar.topFoot')}</div>
+          </div>); })()}
         {three && det && <div data-testid="whatif-m1bar-3d" data-exag={three.exag} style={{ width: 280 }}>
           <div style={{ height: 260, position: 'relative' }}><Bar3D mini detail={three.assumed} before={det.layers} beforeColor={NOW} colorSpec={three.color} exaggeration={three.exag} glWords={(k, f) => { const x = t(k); return x === k ? f : x; }} /></div>
           <div className="small" data-testid="whatif-m1bar-3d-key" style={{ marginTop: 4, color: 'var(--text-2)' }}>
