@@ -1,3 +1,11 @@
+**12/13 18:33 — 멈춤: 다시 켜도 됩니다** (19:40 앞 깨끗한 자리)
+- **밤 목록 결함 하나 고침(tools/night.sh · 백업 `night.sh.bak_1213b`)**: 11 시대에 `X16` 에 `m1_card` · `c1` 을 넣었으나 셋째 갈래(장면 사본)는 제 이름의 줄만 돌리고 둘째 단계는 `X16` 을 건너뜀 → **둘이 밤에 한 번도 돌지 않을 뻔함**(calcline · disp_line 은 2b 에서 돎). 셋째 갈래에 `run m1_card 8055 EQ=SCX16; run c1 8055 EQ=SCX16` 한 줄 더함 · `bash -n` 지남. 17:23 의 ⑤ 에 '장면 사본 갈래' 라 적은 것은 이 줄이 생겨서야 맞음.
+  - 미리 돌림(rc6wt = `be8869c2` 의 코드 · 장면 사본 · 제 포트 8077 / 5194): `m1_card` exit 0(③ 은 마진 없음으로 건너뜀 — 알던 것) · `c1` exit 0(SCX16 · 근거 수준 1 → 빗금 · 판정이 앞) · page error 0 · 돌린 뒤 rc6wt `git status` 0 줄.
+- 내린 것: 제 서버 8077 · 5194 · 8075 · 5197 · 5198 — 남은 uvicorn · vite 0 · 게이트 · 밤 0 · headless 브라우저 0. 표시는 `.stopped`.
+- 잰 것(18:32): 디스크 11 GB · 스왑 3.4 / 5.1 GB — 20:00 다시 켠 뒤 다시 잼(15 GB 를 봄).
+- 다시 켠 뒤 차례: 디스크 · 스왑 · 남은 프로세스 → 22:00 rc6wt = `be8869c2` · `git status` · ws_check 확인 → 밤(night.sh — 221 점검 + 고친 셋째 갈래) → ZIP `make_bundle.py --ref be8869c2 --version 0.7.0-rc7 --offline`(CHECK_rc7 들었는지 · `--check`) → 05:00 판정 뒤 태그.
+- rc8 가지 끝 = `3709f088`(내일 rc8 게이트는 rc6wt 가 아닌 나무에서).
+
 **12/13 18:29 — S7-200 읽음(rc7 마감 받음 — `be8869c2`) · rc8 게이트 r8a 초록 · 밤 나무 되돌림 확인 셋**
 - rc8 게이트 r8a(`eb77d60b` · rc6wt): unit · build · backend · **e2e 904 passed · 16 skipped · flaky 0**(35.3 분). 그 뒤 rc8 가지: `d6eb8daa` 판 6 · `1afe5645` g6_check(큰 사본 EQ104 4 / 4) · `3709f088` K3 `-0.00`(whatif_m1_check 8 / 8) — 이 셋은 게이트 밖(내일 rc8 게이트에서).
 - **밤 나무(S7-200 §2) 세 줄**: rc6wt HEAD = `be8869c2` · `git status --short` 0 줄 · `ws_check` 있음. rc8 게이트는 오늘 밤부터 rc6wt 가 아닌 다른 나무에서(밤 동안 rc8 게이트 없음).
