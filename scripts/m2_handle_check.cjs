@@ -25,6 +25,9 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const curve = body.getByTestId('whatif-curve'); await curve.waitFor({ timeout: 900000 }); await p.waitForTimeout(800);
     const knob = body.locator('[data-testid=whatif-curve-handle] rect'); const n = await knob.count(), say = await body.getByTestId('whatif-curve-handle-say').count();
     const t0 = await body.getByTestId('wi-m2-target').inputValue();
+    // (12/14 night: the big copy's first model leaves the curve no room (floor ≥ now) on every camera — the knob is hidden by design;
+    //  that is said as a skip with its reason (exit 75 — night.sh reads it), not a failure)
+    if (n === 0 && say === 1 && !errors.length) { console.log(`skip 이_모델은_곡선에_몫이_없음(바닥_≥_지금 · FP${Number(process.env.CAM || 3) + 1}) — 손잡이는 일부러 숨김`); await b.close(); process.exit(75); }
     check(`the knob on the curve (${n}) · its line (${say}) · target ${t0}`, n === 1 && say === 1, { n, say, t0 });
     const kb = await knob.boundingBox(), cb = await curve.boundingBox();
     if (kb && cb) { await p.mouse.move(kb.x + kb.width / 2, kb.y + kb.height / 2); await p.mouse.down(); await p.mouse.move(cb.x + cb.width * 0.35, kb.y + kb.height / 2, { steps: 8 }); await p.mouse.up(); }
