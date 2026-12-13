@@ -19,6 +19,8 @@ import { CamTurnCard, TurnLinesList, type TurnLines } from './cause/camTurn';
 import { SettleCard } from './cause/settleCard';
 import { RadiusCard } from './cause/radiusCard';
 import { SwayCard } from './cause/swayCard';
+import { CauseOnePage } from './cause/causeOnePage';
+import { plateOn } from '../lib/cardPlate';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { outNote, useCardZoom } from '../lib/cardZoom';
@@ -111,6 +113,7 @@ export default function CauseView() {
   useEffect(() => { if (eq) countUse('cause.open'); }, [eq]); // (RC6 8-1: counts only)
   // (1b: in a window the family · tab · candidate chosen are the window's — kept with it; the old frame: the view's state)
   const kept = (k: string) => { const v = host?.keep?.get(k); return typeof v === 'string' && v ? v : null; };
+  const [c1Old, setC1Old] = useState(false); // (S7-193a B: the one-page view's [자세히 ▸] — the old body)
   const [famKey, setFamKey] = useState<string | null>(() => sp.get('focus') ?? kept('fam')); // (U-181: an address that names the family — carried from a map cell — comes first)
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
   const [tab, setTab] = useState<string>(() => { const k = sp.get('tab') ?? kept('tab'); return k ? k : inWindow ? 'evidence' : 'eq_roll'; }); // (U-181: the address's tab first) // (7단계 차례 4 걸음 2: in a window the evidence table is the first tab)
@@ -152,6 +155,20 @@ export default function CauseView() {
     const prod = allRolls.find((x) => x.roll === rolls[0])?.product;
     choose({ eq, ...(prod ? { product: prod } : {}), rolls });
   }, [eq, rolls.join(','), !!list]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (S7-193a B · 판 9: a finding's field card — the very card its tab shows, with the tab's own ways out)
+  const c1Fp = inWindow && host?.toRolls ? (rs: string[], c: string, a: 'x' | 'y', turn?: number) => host.toRolls!(rs, (turn ? host.w?.('baro.card.turn.fpSay', { n: rs.length, cam: c, deg: turn }) : host.w?.('baro.card.flip.fpSay', { n: rs.length, cam: c, ax: a.toUpperCase() })) ?? `롤 ${rs.length}개를 고르고 FP 연속 차트를 엶 · ${c} ${turn ? `${turn}°` : a.toUpperCase()}`, { cam: c, axis: a, turn }) /* (검토 S7-172 §1 ②: a turn card says the turn — not the mirror's words) */ : undefined;
+  const c1Lead = inWindow ? host?.toLead : undefined;
+  const cardFor = (f: CauseFamily) => {
+    if (!d) return null;
+    if (f.key === 'sway') return <SwayCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
+    if (f.key === 'settle') return <SettleCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
+    if (f.key === 'radius') return <RadiusCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
+    if (f.key === 'cam_flip' && f.tests.turn) return <CamTurnCard eq={d.equip_id} f={f} rolls={d.rolls} onFp={c1Fp} onAnim={inWindow && host?.toAnim ? host.toAnim : undefined} onWhatif={inWindow && host?.toWhatif ? host.toWhatif : undefined} />;
+    if (f.key === 'cam_flip' && d.camera) return <CamFlipCard eq={d.equip_id} f={f} bands={d.camera.bands ?? []} channels={d.camera.channels} onFp={c1Fp} />;
+    if (f.key === 'cam_noise') return <ShakeCardFor eq={d.equip_id} cam={Number(f.tests.T15)} loud={(f.tests.rolls as string[] | undefined) ?? []} of={Number(f.tests.of_rolls ?? 0)} />;
+    return null;
+  };
+  const c1On = inWindow && plateOn('cause') && !c1Old;
   if (!eq) return <Shell><div className="empty" data-testid="cause-empty">원인 분석에 넣을 설비와 롤이 없습니다 — ③ 롤 보기에서 설비와 롤을 고른 뒤 오세요{' '}
     {!inWindow && <button type="button" className="btn sm" data-testid="cause-go-roll" onClick={() => nav('/roll')}>③ 롤 보기로</button>}</div></Shell>;
   return (
@@ -167,7 +184,9 @@ export default function CauseView() {
           <button type="button" className="btn sm" data-testid="cause-norolls-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}`)}>롤 보기에서 고르기</button>{' '}</>}
           {allRolls.length > 0 && <button type="button" className="btn sm" data-testid="cause-norolls-recent" onClick={() => setRollList(allRolls.slice(-10).map((r) => r.roll))}>같은 설비의 최근 {Math.min(10, allRolls.length)}개로</button>}
           {list && !allRolls.length && <span className="muted"> — 이 설비에는 롤이 없습니다</span>}</div>
-      ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중…" job={job} /> : (
+      ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중…" job={job} /> : c1On ? (
+        <CauseOnePage d={d} fam={fam} onFam={(k) => { setFamKey(k); setStair(null); }} cardFor={cardFor} onTab={setTab} onOld={() => setC1Old(true)} />
+      ) : (
         <div className="cause-body" style={{ opacity: busy ? 0.55 : 1, display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
           <aside data-testid="cause-found">
             <div className="panel-title small">찾은 것</div>
