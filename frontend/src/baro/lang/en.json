@@ -2912,5 +2912,16 @@
  "baro.wi7.p6foot": "ring = now · dot = assumed · the ten rolls that dropped most",
  "baro.wi7.p6none": "none — no per-bar grades in this answer",
  "baro.wi7.now": "now",
- "baro.wi7.after": "assumed"
+ "baro.wi7.after": "assumed",
+ "baro.g6.title": "Impact — {eq} · {product} · {n} rolls",
+ "baro.g6.glance": "At a glance — what the flow of the rolls changed in the bars",
+ "baro.g6.priority": "Priority — size of the phenomenon × its effect",
+ "baro.g6.priorityNone": "none — the size and effect per equipment × model come after step 0",
+ "baro.g6.pairs": "Paired comparison — a line per roll",
+ "baro.g6.pairsNone": "press a cell of the table — its lines per roll show here",
+ "baro.g6.fall": "Through what — the difference waterfall",
+ "baro.g6.fallNone": "none — re-running the factor analysis per bar comes after step 0",
+ "baro.g6.size": "Spread of the bar size",
+ "baro.g6.sizeNone": "none — no bar size spread in this answer",
+ "baro.g6.src": "from the cause answers and the results per bar already made (margin · grade · shape · size) — nothing new · not a verdict"
 }

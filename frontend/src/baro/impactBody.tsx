@@ -11,6 +11,8 @@ import type { Analysis } from './server';
 import { BoxRows, READ_WORDS, type BoxSum } from '../lib/box';
 import { saveCardPng } from '../lib/cardPng';
 import { OptCarryLine, useOptCarry } from './optCarry';
+import { PLATE_OR } from '../lib/cardPlate';
+import { PlatePanel } from '../views/cause/platePanel';
 
 export const EQVIEW_IMPACT: Analysis = {
   url: (q) => `/eqview/impact?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), product: String(q.cond?.product ?? ''), rolls: ((q.cond?.rolls as string[]) ?? []).join(',') })}`,
@@ -70,28 +72,41 @@ export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProp
         <button type="button" className="core-btn t-body" data-testid="impact-png" onClick={() => { if (box.current) void saveCardPng(box.current, `영향보기_${eq}_${product}`); }}>{t('baro.wi.png')}</button>
         {root && <a className="core-btn t-body" data-testid="impact-xlsx" href={`/api/eqview/impact.xlsx?${new URLSearchParams({ dataset: root, eq, product, rolls: rolls.map((r) => r.split('|').slice(2).join('|')).join(',') })}`} download>{t('baro.wi.xlsx')}</a>}
       </div>
-      <div className="small muted" data-testid="impact-head">{t('baro.impact.head', { r: d.n_rolls, b: d.n_bars })}{d.missing.length ? ` · ${t('baro.impact.left', { n: d.missing.length })}` : ''}</div>
-      <table className="small" data-testid="impact-table" style={{ borderCollapse: 'collapse', margin: '6px 0' }}>
-        <thead><tr><th />{d.ys.map((y) => <th key={y} style={{ padding: '2px 8px' }}>{t(`baro.impact.y.${y}`)}</th>)}</tr></thead>
-        <tbody>{d.order.map((ph) => (
-          <tr key={ph} data-testid="impact-row" data-ph={ph} data-marked={phMark === ph ? 1 : 0} style={phMark === ph ? { outline: '2px solid var(--accent, #1F5FBF)' } : undefined}>
-            <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t(`baro.impact.ph.${ph}`)}</th>
-            {d.ys.map((y) => { const c = cellOf(ph, y); if (!c) return <td key={y} style={{ textAlign: 'center', opacity: 0.4 }}>·</td>;
-              const w = cellWords(c), on = pk?.ph === ph && pk.y === y;
-              return (
-                <td key={y} data-testid="impact-cell" data-ph={ph} data-y={y} data-state={c.state} data-nav-skip="" onClick={() => view.set('impact.cell', on ? null : { ph, y })}
-                  title={t('baro.impact.tip', { n: c.n_rolls, e: c.effect ?? '—', lo: c.lo ?? '—', hi: c.hi ?? '—', rho: c.dose?.rho ?? '—' })}
-                  style={{ padding: '2px 8px', textAlign: 'center', cursor: 'pointer', outline: on ? '2px solid var(--accent, #1F5FBF)' : undefined, opacity: c.state === 'cannot' ? 0.55 : 1 }}>
-                  <span>{w.arrow}{w.glyph}</span> <span className="muted">{w.num}</span>
-                </td>); })}
-          </tr>))}</tbody>
-      </table>
-      <div className="small muted">{t('baro.impact.legend')}</div>
-      {d.size && (d.size.Sx || d.size.Sy) && <SizeSpread s={d.size} />}
-      {pk && <div className="row" style={{ gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} onRoll={(roll) => { if (root) lead?.({ root, kind: 'roll', id: `${eq}|${product}|${roll}` }); }} />
-        <Dose c={cellOf(pk.ph, pk.y)!} />
-      </div>}
+      <div className="row" style={{ gap: 16, alignItems: 'baseline', flexWrap: 'wrap', margin: '4px 0 10px' }}>{/* (rc8 판 6: the head large) */}
+        <b style={{ fontSize: 22 }} data-testid="g6-title">{t('baro.g6.title', { eq, product, n: d.n_rolls })}</b>
+        <span className="small muted" data-testid="impact-head">{t('baro.impact.head', { r: d.n_rolls, b: d.n_bars })}{d.missing.length ? ` · ${t('baro.impact.left', { n: d.missing.length })}` : ''}</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 12 }}>
+        <PlatePanel testid="g6-glance" title={t('baro.g6.glance')}>
+          <table data-testid="impact-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <thead><tr><th />{d.ys.map((y) => <th key={y} className="small" style={{ padding: '4px 6px', fontWeight: 500 }}>{t(`baro.impact.y.${y}`)}</th>)}</tr></thead>
+            <tbody>{d.order.map((ph) => (
+              <tr key={ph} data-testid="impact-row" data-ph={ph} data-marked={phMark === ph ? 1 : 0} style={{ borderTop: '1px solid var(--stroke-1)', ...(phMark === ph ? { outline: '2px solid var(--accent, #1F5FBF)' } : {}) }}>
+                <th style={{ textAlign: 'left', padding: '8px 6px', fontWeight: 600 }}>{t(`baro.impact.ph.${ph}`)}</th>
+                {d.ys.map((y) => { const c = cellOf(ph, y); if (!c) return <td key={y} style={{ textAlign: 'center', opacity: 0.4 }}>·</td>;
+                  const w = cellWords(c), on = pk?.ph === ph && pk.y === y;
+                  return (
+                    <td key={y} data-testid="impact-cell" data-ph={ph} data-y={y} data-state={c.state} data-nav-skip="" onClick={() => view.set('impact.cell', on ? null : { ph, y })}
+                      title={t('baro.impact.tip', { n: c.n_rolls, e: c.effect ?? '—', lo: c.lo ?? '—', hi: c.hi ?? '—', rho: c.dose?.rho ?? '—' })}
+                      style={{ padding: '6px', textAlign: 'center', cursor: 'pointer', outline: on ? '2px solid var(--accent, #1F5FBF)' : undefined, opacity: c.state === 'cannot' ? 0.55 : 1 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }} aria-label={`${w.arrow}${w.glyph}`}>{w.arrow && <span className="small">{w.arrow}</span>}<Mark state={c.state} /></span>
+                      <div className="small muted">{w.num}</div>
+                    </td>); })}
+              </tr>))}</tbody>
+          </table>
+          <div className="small muted" style={{ marginTop: 8 }}>{t('baro.impact.legend')}</div>{/* (one line — the panel's foot would split it at every ' · ') */}
+        </PlatePanel>
+        <PlatePanel testid="g6-priority" title={t('baro.g6.priority')}><div className="small muted">{t('baro.g6.priorityNone')}</div></PlatePanel>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
+        <PlatePanel testid="g6-pairs" title={pk ? `${t('baro.g6.pairs')} — ${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}` : t('baro.g6.pairs')}>
+          {pk ? <><Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} onRoll={(roll) => { if (root) lead?.({ root, kind: 'roll', id: `${eq}|${product}|${roll}` }); }} />
+            <Dose c={cellOf(pk.ph, pk.y)!} /></> : <div className="small muted" data-testid="g6-pairs-none">{t('baro.g6.pairsNone')}</div>}
+        </PlatePanel>
+        <PlatePanel testid="g6-fall" title={t('baro.g6.fall')}><div className="small muted">{t('baro.g6.fallNone')}</div></PlatePanel>
+        <PlatePanel testid="g6-size" title={t('baro.g6.size')}>{d.size && (d.size.Sx || d.size.Sy) ? <SizeSpread s={d.size} /> : <div className="small muted">{t('baro.g6.sizeNone')}</div>}</PlatePanel>
+      </div>
+      <div className="small muted" style={{ marginTop: 8 }}>{t('baro.g6.src')}</div>
     </div>);
 }
 
@@ -146,4 +161,15 @@ function SizeSpread({ s }: { s: Size }) {
         </div>); })}
       {s.model && <div data-testid="impact-size-model" className="muted" style={{ marginTop: 6 }}>{t('baro.impact.sizeModel', { r: s.model.between_roll, w: s.model.within_roll })}</div>}
     </div>);
+}
+
+/** rc8 판 6 ①: the plate's marks — big = a full orange disc · small = half · none = a ring · cannot = a dash. */
+function Mark({ state }: { state: Cell['state'] }) {
+  if (state === 'cannot') return <span className="muted" style={{ fontSize: 16 }}>—</span>;
+  const r = 10;
+  return (
+    <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx={12} cy={12} r={r} fill={state === 'big' ? PLATE_OR : 'none'} stroke={state === 'none' ? 'currentColor' : PLATE_OR} strokeOpacity={state === 'none' ? 0.6 : 1} strokeWidth={1.6} />
+      {(state === 'small' || state === 'yes') && <path d={`M12 ${12 - r} A ${r} ${r} 0 0 0 12 ${12 + r} Z`} fill={PLATE_OR} />}
+    </svg>);
 }

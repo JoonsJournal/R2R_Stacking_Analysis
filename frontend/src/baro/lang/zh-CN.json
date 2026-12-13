@@ -2912,5 +2912,16 @@
  "baro.wi7.p6foot": "空心 = 现在 · 实心 = 假设 · 降幅最大的十个卷",
  "baro.wi7.p6none": "无 — 此结果没有每个 bar 的等级",
  "baro.wi7.now": "现在",
- "baro.wi7.after": "假设后"
+ "baro.wi7.after": "假设后",
+ "baro.g6.title": "影响 — {eq} · {product} · {n} 个卷",
+ "baro.g6.glance": "一览表 — 卷的流向改变了 bar 的什么",
+ "baro.g6.priority": "优先级 — 现象大小 × 影响",
+ "baro.g6.priorityNone": "无 — 各设备 × 型号的大小与影响计算在第 0 步之后",
+ "baro.g6.pairs": "配对比较 — 每卷一条线",
+ "baro.g6.pairsNone": "点击一览表的格 — 该现象 × 结果的每卷线条显示在此",
+ "baro.g6.fall": "经过什么 — 差异瀑布",
+ "baro.g6.fallNone": "无 — 逐 bar 重新做要因分析在第 0 步之后",
+ "baro.g6.size": "bar 尺寸的离散",
+ "baro.g6.sizeNone": "无 — 此结果没有 bar 尺寸离散",
+ "baro.g6.src": "来源：已有的原因结果与每个 bar 的结果（余量 · 等级 · 形状 · 尺寸）— 无新计算 · 非判定"
 }
