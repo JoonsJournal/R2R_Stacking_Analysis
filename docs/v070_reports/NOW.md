@@ -1,3 +1,11 @@
+**12/13 10:47 — S7-193 · 193a: rc7 → `c5a5de53`(u204z 초록) · A 자리 잡기 판 4 `d6afd613`(스위치 settle · 처음 꺼짐) · 게이트 u205a(`7686a5ec`) 도는 중**
+- **u204z**(`c5a5de53`): unit `881` · backend `1351 passed, 9 skipped, 2 xfailed` · e2e `900 passed (36.1m)` · flaky 0 → rc7 `80d58792..c5a5de53`.
+- **제 실수**: 그 앞으로 밀기 직전 `watch_review.sh check` 가 NEW 둘(S7-193 · 193a)을 보였는데 같은 명령 줄에 밀기를 이어 붙여 읽기 전에 밀었음. 읽어 보니 c5a5de53 을 막는 줄은 없음. 앞으로 check 와 밀기를 따로 부름.
+- **A 판 4 자리 잡기**: 장면 스크립트에 이미 **X1 '설비 고정 — 가동 뒤 자리 잡기'**(합성)가 있어 새 장면 없이 그것으로 — `gen_scene_files.py --scenes X1` → 빈 서버(제 포트 8092 · `scratch_set`)에 받아 SCX1 의 원인 답 → 픽스처 `settle_x1.json`. 판 4 대로: 머리(8.0 µm · 4 번째 bar · NG '없음 — 등급 자료 없음') · 필름 띠 여덟(bar 4 · 자리 잡음) · 겹친 선 · 롤 × 12 bar · 쉼 뒤에도 같은가.
+  - **쉼 뒤 패널**: 이 장면은 bar 마다 40 분 간격이라 엔진의 stop_at 이 bar 4 부터 모두 '쉼 뒤'(heat 의 흰 테도 그래서 다 그려짐) → 홀로 선 쉼만 그리고, 없으면 '없음 — 쉼(35 분 안팎)이 거의 bar 마다라 쉼 뒤를 따로 가를 수 없음'. (처음엔 제 60 분 문턱을 써서 heat 과 말이 어긋났음 — 엔진의 것으로 고침.)
+  - 사진 `S7b_settle_plate_{dark,light}_{1920,1366}` · `_export_3x2` · `CMP_G4_Settle_d1920`. `settle_plate_check` 3 / 3 · `settle_card_check`(큰 사본 · 옛 꼴)에 plateOff.
+- 다음: S7-193 §3 CHECK 맨 앞 대목 · K 둘 → §4 build 판 점검 둘(게이트 끝나면) → B 원인 분석 한 장(판 9 · 스위치).
+
 **12/13 09:50 — rc7 → `80d58792`(u204y 초록 · 카드 넷 켬) · 다듬기 a ~ e `8a543d95` · CHECK 완성본 `c5a5de53` · 회전 상태 낱말 `7686a5ec` · 게이트 u204z(`c5a5de53`) 도는 중**
 - **u204y**(`80d58792`): unit `881 passed` · backend `1351 passed, 9 skipped, 2 xfailed` · e2e `16 skipped` · `900 passed (36.1m)` · flaky 0 → rc7 `ac3578ea..80d58792`.
 - **§3 다듬기**: a 사행 '가장 위 / 아래' 는 가장 먼 장면만 · b 회전 축 화살촉 · c 흔들림 값을 막대 끝 옆 · 눈금 0 · 5 · 10 · d 모양의 길 240 · e M1 그림 문자 아래 지수의 수. 사진 `S7b_*_plate_*` 다시. 카드 점검 넷 모두 지남.
