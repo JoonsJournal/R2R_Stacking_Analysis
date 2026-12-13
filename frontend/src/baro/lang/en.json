@@ -2772,5 +2772,17 @@
  "baro.setp.cardPlate.radius": "Changing shape",
  "baro.opt.anim.turnSide": "before · after side by side",
  "baro.an.sideBefore": "before — as it is",
- "baro.an.sideAfter": "after — {c} {d}°"
+ "baro.an.sideAfter": "after — {c} {d}°",
+ "baro.card.turn.state.ok": "right",
+ "baro.card.turn.state.r90": "90°",
+ "baro.card.turn.state.r180": "180°",
+ "baro.card.turn.state.r270": "270°",
+ "baro.card.turn.state.mirror_x": "X only reversed",
+ "baro.card.turn.state.mirror_y": "Y only reversed",
+ "baro.card.turn.state.swap": "X · Y swapped",
+ "baro.card.turn.state.swap_neg": "X · Y swapped and reversed",
+ "baro.card.turn.state.unsure": "cannot tell",
+ "baro.card.turn.state.together": "X · Y move together",
+ "baro.card.turn.state.unread": "unreadable",
+ "baro.card.turn.state.axis": "one axis read"
 }

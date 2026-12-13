@@ -93,9 +93,11 @@ type Arrow = { corner: string; camera: string; actual: (number | null)[]; expect
 
 /** 판 12 (S7-191a §2): the turn card as the plate — the numbers the card already has (tests.turn · tests.states · arrows · the
  *  scores) and the rolls' dates. Nothing is made up: no arrows in the answer → the corners show the installation only. */
+const stateWordKo = stateWord;
 function TurnPlate({ eq, t, arrowsIn, turns, states, rolls, onFp, onAnim, onWhatif }: { eq: string; t: TurnSeg; arrowsIn: Arrow[]; turns: TurnSeg[]; states: TurnStates; rolls?: { roll: string; t0?: string | null }[];
   onFp?: (rolls: string[], cam: string, axis: 'x' | 'y', turn?: number) => void; onAnim?: (rolls: string[], cam: string, turn: number) => void; onWhatif?: (rolls: string[], cam: string, turn: number) => void }) {
   const w = useWinWords();
+  const stateWord = (x: string) => w(`baro.card.turn.state.${x.startsWith('axis:') ? 'axis' : x}`, {}, stateWordKo(x)); // (S7-192 §2-3: the states in the window's language)
   const cam = t.camera, st = t.state, deg = t.turn ?? 0;
   const day = (roll: string) => mmdd(rolls?.find((r) => r.roll === roll)?.t0, roll);
   const band = states.map((r) => ({ roll: r.roll, s: r.cams[cam] ?? 'unread' }));

@@ -2772,5 +2772,17 @@
  "baro.setp.cardPlate.radius": "形状变化",
  "baro.opt.anim.turnSide": "旋转前 · 后并排",
  "baro.an.sideBefore": "旋转前 — 实际",
- "baro.an.sideAfter": "旋转后 — {c} {d}°"
+ "baro.an.sideAfter": "旋转后 — {c} {d}°",
+ "baro.card.turn.state.ok": "正常",
+ "baro.card.turn.state.r90": "90°",
+ "baro.card.turn.state.r180": "180°",
+ "baro.card.turn.state.r270": "270°",
+ "baro.card.turn.state.mirror_x": "仅 X 反向",
+ "baro.card.turn.state.mirror_y": "仅 Y 反向",
+ "baro.card.turn.state.swap": "X · Y 互换",
+ "baro.card.turn.state.swap_neg": "X · Y 互换并反向",
+ "baro.card.turn.state.unsure": "无法区分",
+ "baro.card.turn.state.together": "X · Y 一起移动",
+ "baro.card.turn.state.unread": "无法读取",
+ "baro.card.turn.state.axis": "只读到一个轴"
 }
