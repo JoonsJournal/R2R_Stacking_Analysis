@@ -227,7 +227,7 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     await ctx2.route('**/api/datasets', (route) => route.fulfill({ json: [] }));
     const e = await open(ctx2);
     const empty = await e.locator('[data-testid=explorer-empty]').textContent().catch(() => null);
-    check('E-18: no data — "받아 둔 자료가 없습니다" + [DB 연결] [파일 열기]', !!empty && empty.includes('받아 둔 자료가 없습니다') && empty.includes('DB 연결') && empty.includes('파일 열기'), empty);
+    check('E-18: no data — "받아 둔 자료가 없습니다" + [DB 연결] [파일 불러오기]', !!empty && empty.includes('받아 둔 자료가 없습니다') && empty.includes('DB 연결') && empty.includes('파일 불러오기'), empty);
     await ctx2.close();
 
     // REQ-탐색기-7 — the speed on the data set in use: first rows · open every equipment and model · pick · scroll
