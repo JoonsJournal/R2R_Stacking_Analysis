@@ -2895,5 +2895,20 @@
  "baro.d1.toCause": "Cause analysis with this equipment's other rolls ▸",
  "baro.c1.cannotK": "Cannot tell (found in {k} / {n} rolls)",
  "baro.d1.flat": "no trend",
- "baro.c1.rollGo": "{r} only"
+ "baro.c1.rollGo": "{r} only",
+ "baro.wi7.le": "{g} or worse",
+ "baro.wi7.up": "bars up",
+ "baro.wi7.down": "bars down",
+ "baro.wi7.same": "unchanged {n}",
+ "baro.wi7.p1": "① Grade flow — thickness = bars · blue up · orange down",
+ "baro.wi7.p2": "② Misjudgement table — row = now · column = assumed",
+ "baro.wi7.p2foot": "lower left = bars up {up} · upper right = bars down {down} · diagonal = unchanged {same}",
+ "baro.wi7.p3": "③ Target curve — left is now · reduced to the right",
+ "baro.wi7.p4": "④ Roll matrix",
+ "baro.wi7.p4none": "none — not in this window yet · use [롤 매트릭스에서 보기 ▸]",
+ "baro.wi7.p5": "⑤ What to fix first",
+ "baro.wi7.p5none": "none — the per-assumption count is the next step",
+ "baro.wi7.p6": "⑥ Roll dumbbells — {g}-or-worse share · now → assumed",
+ "baro.wi7.p6foot": "ring = now · dot = assumed · the ten rolls that dropped most",
+ "baro.wi7.p6none": "none — no per-bar grades in this answer"
 }

@@ -2895,5 +2895,20 @@
  "baro.d1.toCause": "与该设备的其他卷一起做原因分析 ▸",
  "baro.c1.cannotK": "无法区分（出现于 {k} / {n} 个卷）",
  "baro.d1.flat": "无趋势",
- "baro.c1.rollGo": "只看 {r}"
+ "baro.c1.rollGo": "只看 {r}",
+ "baro.wi7.le": "{g} 及以下",
+ "baro.wi7.up": "上升 bar",
+ "baro.wi7.down": "下降 bar",
+ "baro.wi7.same": "不变 {n}",
+ "baro.wi7.p1": "① 等级流向图 — 粗细 = bar 数 · 蓝 上升 · 橙 下降",
+ "baro.wi7.p2": "② 误判表 — 行 = 现在 · 列 = 假设",
+ "baro.wi7.p2foot": "左下 = 上升 bar {up} · 右上 = 下降 bar {down} · 对角线 = 不变 {same}",
+ "baro.wi7.p3": "③ 目标值曲线 — 左为现在 · 向右减小",
+ "baro.wi7.p4": "④ 卷矩阵",
+ "baro.wi7.p4none": "无 — 本窗口内尚无 · 请用 [롤 매트릭스에서 보기 ▸]",
+ "baro.wi7.p5": "⑤ 先改什么",
+ "baro.wi7.p5none": "无 — 逐个假设的计算在下一步",
+ "baro.wi7.p6": "⑥ 卷哑铃 — {g} 及以下比例 · 现在 → 假设",
+ "baro.wi7.p6foot": "空心 = 现在 · 实心 = 假设 · 降幅最大的十个卷",
+ "baro.wi7.p6none": "无 — 此结果没有每个 bar 的等级"
 }

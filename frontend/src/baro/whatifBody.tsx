@@ -3,7 +3,8 @@
 // and the assumption's line · ② the grade flow (lines — thickness = bars · up blue · down orange · same faint) · ③ the 4 × 4
 // table (now × assumed) · ④ the target curve (M2: seven targets from now down to the floor). Every picture says
 // '가정 — 실제 판정이 아님'. Read only — the stored grades never change.
-import { plateOn } from '../lib/cardPlate';
+import { PLATE_BL, PLATE_OR, plateOn } from '../lib/cardPlate';
+import { PlatePanel } from '../views/cause/platePanel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { saveCardPng } from '../lib/cardPng';
 import type { Analysis } from './server';
@@ -95,11 +96,11 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
         {d && open && <button type="button" className="core-btn t-body" data-testid="whatif-matrix" onClick={() => open('rollmatrix')}>{t('baro.wi.matrix')}</button>}{/* (⑤: the roll matrix in 지금 · 가정 · 바뀐 것만) */}
       </div>
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
-      <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}><div>
+      <div style={{ display: 'grid', gridTemplateColumns: m2 ? 'minmax(0, 2fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 12, alignItems: 'start' }}><div style={{ minWidth: 0 }}>
       {d && <Result d={d} onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
         const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} />}
       </div>
-      {m2 && <Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} />}</div>
+      {m2 && <PlatePanel testid="wi7-p3" title={t('baro.wi7.p3')}><Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} /></PlatePanel>}</div>
       {d && root && (() => { // (rc7 M1 ⑦: one bar now / turned back — the span's bars)
         const s1 = d.defn?.steps.find((x) => x.kind === 'M1') as Extract<Step, { kind: 'M1' }> | undefined;
         if (!s1) return null;
@@ -125,35 +126,47 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
     {m2 && m2.eq_sigma != null && <div data-testid="whatif-reach" data-reached={reached ?? ''} style={{ margin: '2px 0' }}>{m2.target < (floor ?? 0)
       ? t('baro.wi.reachFloor', { cam: `FP${m2.cam + 1}`, ax: m2.axis ? 'Y' : 'X', a: m2.eq_sigma.toFixed(1), b: (floor ?? 0).toFixed(1), want: m2.target })
       : t('baro.wi.reach', { cam: `FP${m2.cam + 1}`, ax: m2.axis ? 'Y' : 'X', a: m2.eq_sigma.toFixed(1), b: m2.target.toFixed(1) })}</div>}
-    <div data-testid="whatif-head" data-up={d.up} data-down={d.down} data-same={d.same} data-left={left} style={{ fontSize: 14, fontWeight: 600, margin: '4px 0 8px' }}>
+    {!only180 && d.up + d.down > 0 && <div className="row" data-testid="wi7-band" style={{ gap: 28, alignItems: 'baseline', flexWrap: 'wrap', margin: '6px 0 4px' }}>
+      <span><span style={{ fontSize: 15 }}>{t('baro.wi7.le', { g })} {pct(ln[0])} → </span><b style={{ fontSize: 30 }}>{pct(ln[1])}</b>{dd != null && <b style={{ fontSize: 16, marginLeft: 6, color: dd <= 0 ? PLATE_BL : PLATE_OR }}>{`${dd >= 0 ? '+' : '−'}${Math.abs(dd).toFixed(1)} %p`}</b>}</span>
+      <span><span style={{ fontSize: 15 }}>{t('baro.wi7.up')} </span><b style={{ fontSize: 26, color: PLATE_BL }}>{`▲ ${d.up.toLocaleString()}`}</b></span>
+      <span><span style={{ fontSize: 15 }}>{t('baro.wi7.down')} </span><b style={{ fontSize: 26, color: PLATE_OR }}>{`▼ ${d.down.toLocaleString()}`}</b></span>
+      <span style={{ fontSize: 15 }}>{t('baro.wi7.same', { n: d.same.toLocaleString() })}</span>
+    </div>}
+    <div data-testid="whatif-head" data-up={d.up} data-down={d.down} data-same={d.same} data-left={left} style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-2)', margin: '2px 0 8px' }}>{/* (rc8 판 7: the numbers' band above says it large — this line stays for the old readers) */}
       {only180 ? <span data-testid="whatif-m1-180">{t('baro.wi.m1.180', { n: d.n })}</span> : d.up + d.down === 0 ? t('baro.wi.noChange', { n: d.n }) : t('baro.wi.head2', { g, c0: pct(ln[0]), c1: pct(ln[1]), dc: dd == null ? '—' : `${dd >= 0 ? '+' : ''}${dd.toFixed(1)}`, up: d.up, down: d.down, same: d.same })}
       {d.outside ? <>{' · '}<span data-testid="whatif-outside" data-n={d.outside}>{t('baro.wi.outside', { n: d.outside })}</span></> : null}
       {' · '}<span data-testid="whatif-left" title={leftTip} style={{ textDecoration: left ? 'underline dotted' : undefined, cursor: left ? 'help' : undefined }}>{t('baro.wi.left', { n: left })}</span>
     </div>
     {d.between && <Between b={d.between} />}
-    {!only180 && <div className="row" style={{ gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-      <Flow flow={d.flow} onPick={onPick} />
-      <table className="core-table t-body" data-testid="whatif-table" style={{ borderCollapse: 'collapse' }}>
+    {!only180 && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
+      <PlatePanel testid="wi7-p1" title={t('baro.wi7.p1')}><Flow flow={d.flow} onPick={onPick} /></PlatePanel>
+      <PlatePanel testid="wi7-p2" title={t('baro.wi7.p2')} foot={t('baro.wi7.p2foot', { up: d.up, down: d.down, same: d.same })}>
+      <table className="core-table t-body" data-testid="whatif-table" style={{ borderCollapse: 'separate', borderSpacing: 4 }}>
         <thead><tr><th>{t('baro.wi.nowAs')}</th>{GR.map((g) => <th key={g}>{g}</th>)}</tr></thead>
         <tbody>{GR.map((a) => <tr key={a}><th>{a}</th>{GR.map((b) => { const n = d.flow?.[a]?.[b] ?? 0; const up = b < a, down = b > a;
-          return <td key={b} data-testid="whatif-cell" data-nav-skip="" data-from={a} data-to={b} data-n={n} onClick={() => n && onPick(a, b)} style={{ cursor: n ? 'pointer' : undefined, textAlign: 'right', padding: '2px 8px', background: n ? (up ? 'rgba(25,118,210,0.18)' : down ? 'rgba(239,108,0,0.2)' : 'rgba(154,160,166,0.15)') : undefined }}
+          return <td key={b} data-testid="whatif-cell" data-nav-skip="" data-from={a} data-to={b} data-n={n} onClick={() => n && onPick(a, b)} style={{ cursor: n ? 'pointer' : undefined, textAlign: 'right', padding: '10px 14px', minWidth: 48, fontSize: 15, fontWeight: up || down ? 700 : 500, borderRadius: 4, color: n && (up || down) ? '#111827' : undefined, background: n ? (up ? PLATE_BL : down ? PLATE_OR : 'rgba(154,160,166,0.15)') : 'rgba(154,160,166,0.06)' }}
             title={up ? t('baro.wi.upTip') : down ? t('baro.wi.downTip') : ''}>{n || ''}</td>; })}</tr>)}</tbody>
-      </table>
+      </table></PlatePanel>
     </div>}
     <div className="muted" style={{ marginTop: 6 }}>{t('baro.wi.legend')}</div>
+    {!only180 && d.up + d.down > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
+      <PlatePanel testid="wi7-p4" title={t('baro.wi7.p4')}><div className="small muted">{t('baro.wi7.p4none')}</div></PlatePanel>
+      <PlatePanel testid="wi7-p5" title={t('baro.wi7.p5')}><div className="small muted">{t('baro.wi7.p5none')}</div></PlatePanel>
+      <PlatePanel testid="wi7-p6" title={t('baro.wi7.p6', { g })} foot={t('baro.wi7.p6foot')}><Dumbbell bars={d.bars ?? []} g={g} /></PlatePanel>
+    </div>}
   </>);
 }
 
 /** ② the grade flow — now (left) → assumed (right); a line's thickness = its bars (the label on every picture). */
 function Flow({ flow, onPick }: { flow: Answer['flow']; onPick: (from: string, to: string) => void }) {
-  const W = 260, H = 200, top = 18, row = (H - top - 10) / 4;
+  const W = 360, H = 280, top = 18, row = (H - top - 10) / 4; // (rc8 판 7 ①: larger — the panel's width)
   const max = GR.flatMap((a) => GR.map((b) => flow?.[a]?.[b] ?? 0)).reduce((m, v) => Math.max(m, v), 1);
   return (
-    <svg width={W} height={H} data-testid="whatif-flow" role="img" aria-label={t('baro.wi.flowAria')}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W * 1.4 }} data-testid="whatif-flow" role="img" aria-label={t('baro.wi.flowAria')}>
       <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
       {GR.map((g, i) => <g key={g}><text x={4} y={top + row * i + row / 2 + 4} fontSize={12}>{g}</text><text x={W - 14} y={top + row * i + row / 2 + 4} fontSize={12}>{g}</text></g>)}
       {GR.flatMap((a, i) => GR.map((b, j) => { const n = flow?.[a]?.[b] ?? 0; if (!n) return null;
-        const y0 = top + row * i + row / 2, y1 = top + row * j + row / 2, col = j < i ? '#1976D2' : j > i ? '#EF6C00' : 'rgba(154,160,166,0.6)';
+        const y0 = top + row * i + row / 2, y1 = top + row * j + row / 2, col = j < i ? PLATE_BL : j > i ? PLATE_OR : 'rgba(154,160,166,0.6)';
         return <path key={a + b} data-testid="whatif-flowline" data-nav-skip="" style={{ cursor: 'pointer' }} onClick={() => onPick(a, b)} data-from={a} data-to={b} data-n={n} d={`M20 ${y0} C ${W / 2} ${y0}, ${W / 2} ${y1}, ${W - 20} ${y1}`} fill="none" stroke={col} strokeWidth={Math.max(1, (n / max) * 18)} opacity={0.85}><title>{`${a} → ${b}: ${n}`}</title></path>; }))}
     </svg>);
 }
@@ -231,4 +244,23 @@ function Between({ b }: { b: NonNullable<Answer['between']> }) {
       <div className="small" data-testid="whatif-link" data-c={cm ?? ''} title={t('baro.wi.linkTip')} style={{ color: 'var(--text-2)' }}>
         {cm == null ? t('baro.wi.linkNone') : cm < 0.3 ? t('baro.wi.linkLow', { c: cm.toFixed(2) }) : t('baro.wi.linkHigh', { c: cm.toFixed(2) })}</div>
     </div>);
+}
+
+/** rc8 판 7 ⑥: per roll the share of g-or-worse (the head's line) now (ring) → assumed (dot) — counted from the answer's own bars (grade0 · grade1);
+ *  the rolls with the largest drop first. Counting only. */
+function Dumbbell({ bars, g }: { bars: NonNullable<Answer['bars']>; /** the head's line — C, else B */ g: string }) {
+  const by = new Map<string, { n: number; c0: number; c1: number }>();
+  for (const b of bars) { const k = String(b.roll); const x = by.get(k) ?? { n: 0, c0: 0, c1: 0 }; x.n++; if (b.grade0 >= g) x.c0++; if (b.grade1 >= g) x.c1++; by.set(k, x); }
+  const rows = [...by.entries()].map(([roll, x]) => ({ roll, a: x.c0 / x.n, b: x.c1 / x.n })).sort((p, q) => (q.a - q.b) - (p.a - p.b)).slice(0, 10);
+  if (!rows.length) return <div className="small muted">{t('baro.wi7.p6none')}</div>;
+  const W = 300, L = 70, R = 12, hi = Math.max(0.1, rows.reduce((m, r) => Math.max(m, r.a, r.b), 0)), X = (v: number) => L + (v / hi) * (W - L - R), H = 22 * rows.length + 22;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" data-testid="wi7-dumbbell" role="img" aria-label={t('baro.wi7.p6', { g })}>
+      {rows.map((r, i) => { const y = 14 + i * 22; return <g key={r.roll} data-testid="wi7-db-row" data-roll={r.roll}>
+        <text x={L - 6} y={y + 4} fontSize={10} textAnchor="end" fill="currentColor">{r.roll.split('@')[0]}</text>
+        <line x1={X(r.a)} x2={X(r.b)} y1={y} y2={y} stroke={PLATE_BL} strokeWidth={2} />
+        <circle cx={X(r.a)} cy={y} r={5} fill="none" stroke="currentColor" strokeWidth={1.5} /><circle cx={X(r.b)} cy={y} r={5} fill={PLATE_BL} /></g>; })}
+      <text x={L} y={H - 2} fontSize={10} fill="currentColor" opacity={0.7}>0 %</text>
+      <text x={W - R} y={H - 2} fontSize={10} fill="currentColor" opacity={0.7} textAnchor="end">{`${Math.round(hi * 100)} %`}</text>
+    </svg>);
 }
