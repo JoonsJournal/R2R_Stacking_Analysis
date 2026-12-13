@@ -1,3 +1,12 @@
+**12/14 05:03 — rc7 냄: https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc7 (미리 보기)**
+- 판정 S7-204 '내도 됨'(`be8869c2`). 그 차례대로 한 번씩:
+  1. 태그 `v0.7.0-rc7` — annotated · `be8869c2` · 메시지 '…미리 보기 판 · 점검표 docs/v070_reports/CHECK_rc7.md' · `git push origin v0.7.0-rc7`(origin 에 태그 객체 `618cf0d0` → `be8869c2`).
+  2. 묶음 가지 `bundle/v0.7.0-rc7` = `be8869c2`(rc6 때처럼 태그 머리).
+  3. 미리 보기 릴리스(prerelease) · ZIP `Sherlock_BARo_ANDA_0.7.0-rc7.zip` = rc6wt/release 의 그것 그대로(다시 만들지 않음) · 글 짧게(판 · 날짜 · ZIP 안의 `docs\CHECK_rc7.md` 를 보라는 줄) · 흔적 낱말 0.
+  4. 내려받은 ZIP: **106,117,813 B · sha256 `95d26139f6a21f32ecfcd0009f53f877fa24a6f97c248c6f697a12e31fa8daad` = 올린 것과 같음**.
+  5. CHECK_rc7 고치지 않음 · force-push 0 · main 손대지 않음.
+- 그 뒤: rc8 첫날(06:00 뒤) — START_rc8 차례 · rc8 가지 `04b1ad74`. 밤 끝 스왑 7.8 GB 는 오늘 저녁 점검에. 제 서버 0.
+
 **12/14 00:55 — S7-203 받음 · ① ④ 는 00:5x 에 이미 함(위 표) · ② `scratch_l1` 처음 세트 바꿈 · ③ 현장의 꼴 한 번 — 지남**
 - ② (S7-203 허락): `scratch_l1/l1data/registry.json` 의 `active` `dbf2c1c154` → **`0ccb9893d0`**(다섯이 혼자 지난 그 세트) · 백업 `registry.json.bak_1214`. 다음 밤의 첫 단계는 이 세트로.
 - ① ④ 남은 둘: **remount** = 처음 세트 `0ccb9893d0` 에서 혼자 exit 0(창 40 종 · 잃음 0 · 그려지지 않음 0 — 밤의 rollstats '그려지지 않음' 은 SK07 세트 탓) · **anim_side** = 큰 사본에는 SCX16 이 없음(장면 사본의 점검을 큰 사본에서 돌림) → 장면 사본에서 5 / 0 · night.sh 고침.
