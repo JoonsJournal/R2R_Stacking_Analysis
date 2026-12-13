@@ -147,6 +147,7 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
         <span className="chip warn" data-testid="settle-plate-chip">{w('baro.card.settle.p.chip', { k: s.found.length, n: rolls.length }, `롤 ${s.found.length} / ${rolls.length} 에서 나옴`)}</span>
         <div><b style={{ fontSize: 24 }} data-testid="settle-card-a">{Math.abs(s.rep.A).toFixed(1)} µm</b><div className="small muted">{w('baro.card.settle.first', {}, '첫 bar 의 어긋남')}</div></div>
         <div><b style={{ fontSize: 24 }} data-testid="settle-card-n">{s.n != null ? w('baro.card.settle.p.nth', { n: s.n }, `${s.n} 번째 bar`) : '–'}</b><div className="small muted">{w('baro.card.settle.p.nthSub', { k: s.found.length }, `에서 자리 잡음 · 롤 ${s.found.length}개의 가운데`)}</div></div>
+        {s.n === 1 && <span className="chip" data-testid="settle-plate-already">{w('baro.card.settle.p.already', {}, '처음부터 제자리')}</span>}{/* (S7-196b §6 · S7-197 §3: settled at the first bar — the film is all white frames) */}
         <div><b style={{ fontSize: 24 }} data-testid="settle-card-ng">{split2 ? `${pct(split2.first.rate)} %` : '–'}{split2 ? <span className="small muted" style={{ fontWeight: 400 }}>{` ${w('baro.card.settle.p.vs', { r: pct(split2.rest.rate) }, `대 ${pct(split2.rest.rate)} %`)}`}</span> : null}</b>
           <div className="small muted">{split2 ? w('baro.card.settle.ng', { n: split2.n }, `처음 ${split2.n} bar 의 NG 대 나머지`) : w('baro.card.settle.p.noNg', {}, 'NG — 등급 자료 없음')}</div></div>
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>
@@ -182,7 +183,7 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
           <PlatePanel testid="settle-plate-over" title={w('baro.card.settle.p.over', {}, '처음을 맞춘 겹친 선')} foot={w('baro.card.settle.p.overFoot', {}, '옅은 선 = 롤마다 · 점선 = 맞춘 곡선 · 0 = 제 수준')}>
             <Overlay width={380} lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} fit={s.rep.fit} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></PlatePanel>
           <PlatePanel testid="settle-plate-heat" title={s.found.length < rolls.length ? w('baro.card.settle.p.heatFound', { k: s.found.length, n: rolls.length }, `롤 × 처음 12 bar — 나온 롤만(${s.found.length} / ${rolls.length})`) : w('baro.card.settle.p.heat', {}, '롤 × 처음 12 bar')} foot={w('baro.card.settle.p.heatFoot', { top: top.toFixed(1) }, `옅음 0 — 짙음 ${top.toFixed(1)} µm · 흰 테 = 긴 쉼 뒤 · 모든 롤이 처음에 짙음 = 설비의 버릇`)}>{heatSvg}</PlatePanel>
-          <PlatePanel testid="settle-plate-stop" title={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} foot={w('baro.card.settle.p.stopFoot', {}, '점선 = 롤의 처음 · 다시 나오고 쉼이 길수록 큼 = 열 · 안정 쪽 / 안 나옴 = 시트 쪽')}>{stopP}</PlatePanel>
+          <PlatePanel testid="settle-plate-stop" title={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} foot={w('baro.card.settle.p.stopFoot', {}, '점선 = 롤의 처음 · 다시 나오고 쉼이 길수록 큼 = 열·안정 쪽 · 안 나옴 = 시트 쪽')}>{stopP}</PlatePanel>
         </div>
         <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.settle.p.foot', {}, '재료: 이미 셈하는 시작값의 곡선 · 크기 · 쉼 — 새 셈 없음')}</div>
       </div>);

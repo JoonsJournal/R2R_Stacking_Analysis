@@ -227,7 +227,7 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
           {motionP}
         </div>
         <div style={{ marginTop: 12 }}><PlatePanel testid="radius-plate-cmp" title={w('baro.card.radius.p.cmp', {}, '설비 · 모델끼리 견줌 — 바깥의 모양 → 심의 모양 (같은 과장 · 같은 눈금)')}>
-          <div className="small muted" data-testid="radius-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 수가 아직 없음(설비 · 모델 사이의 셈은 걸음 0 뒤)')}</div></PlatePanel></div>
+          <div className="small muted" data-testid="radius-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 설비 · 모델 사이의 견줌은 다음 판에서')}</div></PlatePanel></div>
         <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.radius.p.foot', {}, '가로축은 누적 적층수(롤 길이를 몰라도 됨) · 심 = 0(심 쪽 세 bar 의 가운데) · 재료: 이미 셈하는 Scale X · Y 와 롤마다의 방향 — 새 셈 없음')}</div>
       </div>);
   }

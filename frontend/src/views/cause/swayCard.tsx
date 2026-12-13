@@ -273,7 +273,7 @@ export function SwayCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily;
           {motionP}
         </div>
         <div style={{ marginTop: 12 }}>{panel(w('baro.card.sway.p.cmp', {}, '설비 · 모델끼리 견줌 — 물결의 길이 = 주기 · 높이 = 폭 (같은 눈금)'),
-          <div className="small muted" data-testid="sway-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 수가 아직 없음(설비 · 모델 사이의 셈은 걸음 0 뒤)')}</div>, 'sway-plate-cmp')}</div>
+          <div className="small muted" data-testid="sway-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 설비 · 모델 사이의 견줌은 다음 판에서')}</div>, 'sway-plate-cmp')}</div>
         <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.sway.p.foot', {}, '주기가 늘 같음 = 가이드 · 롤러 쪽 / 풀릴수록 짧아짐 = 감김 쪽 · 재료: 이미 셈하는 이동 CD 와 구간마다의 주기 — 새 셈 없음')}</div>
       </div>);
   }

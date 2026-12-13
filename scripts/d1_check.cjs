@@ -30,11 +30,27 @@ async function open(b, on, th, vw) {
       const over = await c.evaluate((el) => { const r = el.getBoundingClientRect(); let k = 0; el.querySelectorAll('svg, [data-plate-box], b, span, button').forEach((x) => { const q = x.getBoundingClientRect(); if (q.width && q.right > r.right + 1) k++; }); return k; });
       check(`${th} ${vw}: "${title}" · scenes ${scenes} · panels ${panels.join('')} · evidence ${ev} · over ${over}`, scenes === 6 && panels.every((n) => n === 1) && ev > 0 && over === 0, { scenes, panels, ev, over });
       if (OUT) { await p.setViewportSize({ width: vw, height: 2400 }); await p.waitForTimeout(1200); await shot(c, { path: `${OUT}/S7c_d1_${TAG}_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
+      if (th === 'dark') { const band = await c.getByTestId('d1-margin-band').getAttribute('data-pcts').catch(() => null), line = await c.getByTestId('d1-margin-line').innerText().catch(() => '');
+        const srv = [...line.matchAll(/\)\s*(\d+)\s*%/g)].map((m) => m[1]).join(','); // (the server's sentence — for the comparison only)
+        check(`margin counted ${band} · the server's line ${srv} (S7-197 D-1: the same)`, !band || !srv || band === srv, { band, srv }); }
       if (th === 'dark') { await c.getByTestId('d1-old').click(); await p.waitForTimeout(800); check(`[자세히 ▸] → the old panel (${await p.getByTestId('diag-panel').count()})`, (await p.getByTestId('diag-panel').count()) === 1, {}); }
       await p.context().close();
     }
+    { // (S7-197 D-5: three rolls — a tile each · pressed → the page follows that roll)
+      const p = await open(b, true, 'dark', 1920); await p.getByTestId('d1').first().waitFor({ timeout: 300000 });
+      const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+      await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+      await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click(); await p.waitForTimeout(300);
+      await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await row(4, 2).click({ modifiers: ['Meta'] }); await p.waitForTimeout(800);
+      await p.waitForFunction(() => (document.querySelector('[data-testid=diag-body]')?.getAttribute('data-rolls') ?? '').split(',').length === 3, null, { timeout: 120000 });
+      await p.waitForFunction(() => document.querySelectorAll('[data-testid=d1-roll]').length === 3, null, { timeout: 300000 }); await p.waitForTimeout(1500);
+      const c = p.getByTestId('d1').first(), r0 = await c.getAttribute('data-roll'); await c.getByTestId('d1-roll').nth(1).click(); await p.waitForTimeout(800); const r1 = await c.getAttribute('data-roll');
+      const over = await c.evaluate((el) => { const r = el.getBoundingClientRect(); let k = 0; el.querySelectorAll('svg, [data-plate-box], b, span, button').forEach((x) => { const q = x.getBoundingClientRect(); if (q.width && q.right > r.right + 1) k++; }); return k; });
+      check(`three rolls: tiles ${await c.getByTestId('d1-roll').count()} · the second pressed → ${r0} → ${r1} · over ${over}`, r0 && r1 && r0 !== r1 && over === 0, { r0, r1, over });
+      if (OUT) { await p.setViewportSize({ width: 1920, height: 2400 }); await p.waitForTimeout(1200); await shot(c, { path: `${OUT}/S7c_d1_three_dark_1920.png` }); }
+      await p.context().close(); }
   } catch (e) { check('the run', false, { stopped: String(e).split('\n')[0] }); }
   console.log(`page errors: ${errors.length}${errors.length ? ' — ' + errors.join(' | ') : ''}`);
   await b.close();
-  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

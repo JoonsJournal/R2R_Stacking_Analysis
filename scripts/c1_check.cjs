@@ -30,9 +30,16 @@ async function open(b, on, th = 'dark', vw = 1920) {
     for (const [th, vw] of [['dark', 1920], ['light', 1366]]) {
       const p = await open(b, true, th, vw); const c = p.getByTestId('c1').first(); await c.waitFor({ timeout: 180000 }); await p.waitForTimeout(2500);
       const tiles = await c.getByTestId('c1-tile').count(), segs = await c.getByTestId('c1-side-seg').count(), card = await c.getByTestId('c1-picked').locator(`[data-testid=${CARD}]`).count();
-      const grade = await c.getByTestId('c1-grade-none').count(), checks = await c.getByTestId('c1-check').count(), title = (await c.getByTestId('c1-title').innerText()).trim();
-      check(`${th} ${vw}: "${title}" · tiles ${tiles} · sides ${segs} · card ${CARD} ${card} · grade none ${grade} · checks ${checks}`, tiles >= 1 && card === 1 && grade === 1 && new RegExp(EQ).test(title), { tiles, segs, card, grade, checks, title });
+      const grade = await c.getByTestId('c1-grade').count(), hatch = await c.getByTestId('c1-where-hatch').count(), cannot = await c.getByTestId('c1-cannot').count(), checks = await c.getByTestId('c1-check').count(), title = (await c.getByTestId('c1-title').innerText()).trim();
+      check(`${th} ${vw}: "${title}" · tiles ${tiles} · sides ${segs} · card ${CARD} ${card} · grade panel ${grade} (S7-197 B-11: none) · cannot ${cannot} · hatch ${hatch} · checks ${checks}`, tiles >= 1 && card === 1 && grade === 0 && cannot === hatch && new RegExp(EQ).test(title), { tiles, segs, card, grade, checks, title });
       if (OUT) { await p.setViewportSize({ width: vw, height: 3000 }); await p.waitForTimeout(1500); await shot(c, { path: `${OUT}/S7c_c1_${EQ}_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
+      if (th === 'dark' && (await c.locator('[data-testid^=cause-not-raised-go-]').count())) { // (S7-197 B-9: one roll → the verdict leads · the band hatched)
+        await c.locator('[data-testid^=cause-not-raised-go-]').first().click(); await p.waitForTimeout(800);
+        await p.waitForFunction(() => !!document.querySelector('[data-testid=c1-cannot]') || !!document.querySelector('[data-testid=c1-side]'), null, { timeout: 300000 }); await p.waitForTimeout(1500);
+        const c2 = p.getByTestId('c1').first(), cannot1 = await c2.getByTestId('c1-cannot').count(), segs1 = await c2.getByTestId('c1-side-seg').count(), hatch1 = await c2.getByTestId('c1-where-hatch').count(), big = await c2.getByTestId('c1-side').count();
+        check(`one roll (그 롤만으로 보기): the verdict leads ${cannot1} · big side word ${big} · hatched band ${hatch1} (segments ${segs1})`, cannot1 === 0 || (big === 0 && hatch1 === (segs1 ? 1 : 0)), { cannot1, big, hatch1, segs1 });
+        if (OUT) { await p.setViewportSize({ width: vw, height: 3000 }); await p.waitForTimeout(1200); await shot(c2, { path: `${OUT}/S7c_c1_${EQ}_oneroll_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
+        await p.context().close(); continue; }
       if (th === 'dark') { await c.getByTestId('c1-more-evidence').click(); await p.waitForTimeout(1500);
         const old = await p.getByTestId('cause-found').count(), pane = await p.getByTestId('cause-tabpane-evidence').count();
         check(`[더 보기 › 증거의 표] → the old body (찾은 것 ${old}) on that tab (${pane})`, old === 1 && pane === 1, { old, pane }); }
@@ -41,5 +48,5 @@ async function open(b, on, th = 'dark', vw = 1920) {
   } catch (e) { check('the run', false, { stopped: String(e).split('\n')[0] }); }
   console.log(`page errors: ${errors.length}${errors.length ? ' — ' + errors.join(' | ') : ''}`);
   await b.close();
-  process.exit(res.length === 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length >= 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
