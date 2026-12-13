@@ -99,5 +99,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   check('no page error', errors.length === 0, errors);
   await b.close();
-  process.exit(res.length === 6 && res.every((r) => r.ok) ? 0 : 1);
+  process.exit(res.length >= 6 && res.every((r) => r.ok) ? 0 : 1); // (⑦ ⑧ came later — at least the six)
 })();
