@@ -11,8 +11,9 @@ const [VW, VH] = (process.env.VIEW || '1920x1065').split('x').map(Number), FIELD
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
 // (rc7 ②: the scene copy's SCX16 is FP3 turned 180° — the turn card's head in each language (words: 검토 S7-153a terms_work))
-const WANT = { en: { flip: 'SCX16 · FP3 · installed turned 180°', shake: 'SCX17 · FP3 shakes a lot in 1 / 3 rolls', check: FIELD },
-  'zh-CN': { flip: 'SCX16 · FP3 · 安装旋转了 180°', shake: 'SCX17 · FP3 在 1 / 3 卷中抖动大', check: '需要确认' }, ko: { flip: 'SCX16 · FP3 · 180° 돌아가 설치', shake: 'SCX17 · FP3 롤 1 / 3 에서 흔들림 큼', check: '확인 필요' } };
+// (12/13: the words as the term table of U-199 (12/12) has them — the reviewer's en · zh-CN table)
+const WANT = { en: { flip: 'SCX16 · FP3 · installed turned 180°', shake: 'SCX17 · FP3 large jitter in 1 / 3 rolls', check: FIELD },
+  'zh-CN': { flip: 'SCX16 · FP3 · 安装旋转了 180°', shake: 'SCX17 · FP3 在 1 / 3 个卷中抖动大', check: '需确认' }, ko: { flip: 'SCX16 · FP3 · 180° 돌아가 설치', shake: 'SCX17 · FP3 롤 1 / 3 에서 흔들림 큼', check: '확인 필요' } };
 const CMD = { en: 'baro.lang.en', 'zh-CN': 'baro.lang.zh', ko: 'baro.lang.ko' };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
