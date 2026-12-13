@@ -2890,5 +2890,7 @@
  "baro.d1.src2": "from the diagnosis and roll trend this window already gets (what grows · back each bar · each bar's start and end · margin buckets counted) — nothing new",
  "baro.d1.marginNr": "{r} · share of the {n} growing bars counted",
  "baro.d1.marginAll": "all {n} rolls picked — ",
- "baro.card.settle.p.already": "in place from the start"
+ "baro.card.settle.p.already": "in place from the start",
+ "baro.d1.alongFootV2": "{m} · µm · first {n} bars · the same values as the roll trend window",
+ "baro.d1.toCause": "Cause analysis with this equipment's other rolls ▸"
 }

@@ -24,6 +24,7 @@ const LEVELS: EffectLevel[] = ['none', 'small', 'big', 'grade'];
 const LEVEL_FILL: Record<EffectLevel, string> = { none: '#4ade80', small: '#fbbf24', big: '#fca5a5', grade: '#ef4444' }; // (S7-197 D-1: fixed per bucket)
 const HATCH = 'repeating-linear-gradient(135deg, rgba(154,160,166,0.35) 0 6px, rgba(154,160,166,0.15) 6px 12px)';
 const AXIS_X = 36;
+const SAW_N = 8; // (시안 13:55: the first bars only — readable; the whole roll is the roll trend window's)
 const med = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 /** One roll's numbers for the page — read from its series (counting only). */
@@ -44,8 +45,8 @@ function rollNumbers(r: RollTrendRoll | undefined) {
   return { main, rowKey, pcts, total, rho, E, row, n: s?.uids.length ?? 0 };
 }
 
-export function DiagOnePage({ diag, trend, onTab, onBar, onOld }: { diag: Diagnosis; /** the roll trend this window already gets (rt.d) */ trend: RollTrend | null;
-  onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void; onOld: () => void }) {
+export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { diag: Diagnosis; /** the roll trend this window already gets (rt.d) */ trend: RollTrend | null;
+  onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void; onOld: () => void; /** 시안 13:55: the cause analysis window over this equipment */ onCause?: () => void }) {
   const w = useWinWords();
   const Lk = useWinLink(); // (the window's clipboard — as the old panel's [요청서 복사])
   const copy = (text: string): Promise<boolean> => (Lk.hosted ? Lk.copy(text) : Promise.resolve(false)); // (the frame's clipboard — C-3: no secure-only feature outside core/platform)
@@ -105,28 +106,32 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld }: { diag: Diagno
   const saw = (() => {
     const row = N.row; if (!row) return null;
     const pts: { i: number; a: number; b: number }[] = [];
-    row.d.forEach((d, i) => { const g = row.g[i]; if (d != null && g != null) pts.push({ i, a: d, b: d + g }); });
+    row.d.forEach((d, i) => { const g = row.g[i]; if (d != null && g != null && pts.length < SAW_N) pts.push({ i, a: d, b: d + g }); });
     if (pts.length < 2) return null;
+    const i0 = pts[0].i, i1 = pts[pts.length - 1].i;
     const lo = pts.reduce((m, p) => Math.min(m, p.a, p.b), Infinity), hi = pts.reduce((m, p) => Math.max(m, p.a, p.b), -Infinity), span = hi - lo || 1;
-    const W0 = 40, W1 = 350, H0 = 16, H1 = 100, n = row.d.length, step = (W1 - W0) / Math.max(1, n);
-    const X = (i: number) => W0 + i * step, Y = (v: number) => H1 - ((v - lo) / span) * (H1 - H0);
-    const path = pts.map((p) => `M${X(p.i).toFixed(1)},${Y(p.a).toFixed(1)} L${(X(p.i) + step * 0.85).toFixed(1)},${Y(p.b).toFixed(1)}`).join(' ');
-    const L = row.d_line.line, cp = row.d_line.cp;
-    return { path, L: L && { x0: X(L.from), y0: Y(L.y0), x1: X(L.to) + step * 0.85, y1: Y(L.y1) }, cp: cp ? X(cp.at) : null, lo, hi, H0, H1, W0, W1 };
+    const W0 = 40, W1 = 350, H0 = 16, H1 = 100, step = (W1 - W0) / Math.max(1, i1 - i0 + 1);
+    const X = (i: number) => W0 + (i - i0) * step, Y = (v: number) => H1 - ((v - lo) / span) * (H1 - H0);
+    const path = pts.map((p, j) => `${j ? 'L' : 'M'}${X(p.i).toFixed(1)},${Y(p.a).toFixed(1)} L${(X(p.i) + step * 0.85).toFixed(1)},${Y(p.b).toFixed(1)}`).join(' '); // (one line: grows in a bar · drops to the next bar's start)
+    // (the starts' trend over these bars — the d_line's slope, drawn from its own y at i0 → i1)
+    const L = row.d_line.line, at = (i: number) => (L ? L.y0 + ((L.y1 - L.y0) * (i - L.from)) / Math.max(1, L.to - L.from) : 0);
+    const lab = (i: number) => r?.series?.labels[i] ?? `${i + 1}`;
+    return { path, L: L && { x0: X(i0), y0: Y(Math.min(hi, Math.max(lo, at(i0)))), x1: X(i1) + step * 0.85, y1: Y(Math.min(hi, Math.max(lo, at(i1)))) }, first: lab(i0), last: lab(i1), n: pts.length, lo, hi, H0, H1, W0, W1 };
   })();
   const along = (
     <PlatePanel testid="d1-along" title={w('baro.d1.alongT', {}, '롤을 따라 — bar 마다 되풀이되는가 · 롤 전체로 커지는가')}>
       <div className="small" data-testid="d1-along-line" style={{ marginBottom: 6 }}>{diag.head.along}</div>
-      {saw ? <svg viewBox="0 0 360 144" width="100%" height={144} role="img" aria-label={diag.head.along} data-testid="d1-saw" data-values="1">
+      {saw ? <svg viewBox="0 0 360 150" width="100%" height={150} role="img" aria-label={diag.head.along} data-testid="d1-saw" data-values="1">
         <text x={AXIS_X} y={saw.H0 + 4} fontSize={10} fill="currentColor" opacity={0.7} textAnchor="end">{saw.hi.toFixed(1)}</text>
         <text x={AXIS_X} y={saw.H1} fontSize={10} fill="currentColor" opacity={0.7} textAnchor="end">{saw.lo.toFixed(1)}</text>
         <path d={saw.path} fill="none" stroke={PLATE_OR} strokeWidth={1.6} />
         {saw.L && <line x1={saw.L.x0} x2={saw.L.x1} y1={saw.L.y0} y2={saw.L.y1} stroke={PLATE_BL} strokeWidth={1.6} strokeDasharray="5 4" />}
-        {saw.cp != null && <line x1={saw.cp} x2={saw.cp} y1={saw.H0} y2={saw.H1} stroke="currentColor" opacity={0.5} strokeDasharray="2 3" />}
-        <text x={saw.W0} y={118} fontSize={11} fill={PLATE_OR}>{N.rho != null ? w('baro.d1.sawName', { p: Math.round(N.rho * 100) }, `되돌아감 ${Math.round(N.rho * 100)} % — bar 마다 처음으로`) : w('baro.d1.sawName0', {}, 'bar 마다 시작 → 끝')}</text>
-        <text x={saw.W0} y={136} fontSize={11} fill={PLATE_BL}>{w('baro.d1.lineName', { a: diag.head.along }, `롤을 따라: ${diag.head.along}`)}</text>
+        <text x={saw.W0} y={saw.H1 + 10} fontSize={9} fill="currentColor" opacity={0.7}>{saw.first}</text>
+        <text x={saw.W1} y={saw.H1 + 10} fontSize={9} fill="currentColor" opacity={0.7} textAnchor="end">{saw.last}</text>
+        <text x={saw.W0} y={128} fontSize={11} fill={PLATE_OR}>{N.rho != null ? w('baro.d1.sawName', { p: Math.round(N.rho * 100) }, `되돌아감 ${Math.round(N.rho * 100)} % — bar 마다 처음으로`) : w('baro.d1.sawName0', {}, 'bar 마다 시작 → 끝')}</text>
+        <text x={saw.W0} y={144} fontSize={11} fill={PLATE_BL}>{w('baro.d1.lineName', { a: diag.head.along }, `롤을 따라: ${diag.head.along}`)}</text>
       </svg> : <div className="small muted">{w('baro.d1.noSaw', {}, '없음 — 이 롤의 bar 마다 값이 없음')}</div>}
-      {saw && <div className="small muted">{w('baro.d1.alongFootV', { m: modeName ?? '–' }, `${modeName ?? '–'} · µm · 롤 경향 창과 같은 값`)}</div>}
+      {saw && <div className="small muted">{w('baro.d1.alongFootV2', { m: modeName ?? '–', n: saw.n }, `${modeName ?? '–'} · µm · 처음 ${saw.n} bar · 롤 경향 창과 같은 값`)}</div>}
     </PlatePanel>);
   const margin = (
     <PlatePanel testid="d1-margin" title={w('baro.d1.marginT', {}, '자란 양이 쓴 설계 마진')}>
@@ -147,6 +152,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld }: { diag: Diagno
           color: !one && s === top ? '#111827' : 'inherit', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{`${w(`baro.c1.side.${s}`, {}, s)}${one ? '' : ` ${diag.sides[s].pct}`}`}</div>)}
       </div> : <div className="small muted">{w('baro.c1.noSides', {}, '없음 — 고른 것에 쪽의 수가 없음')}</div>}
       <div style={{ marginTop: 8, fontWeight: 600 }} data-testid="d1-verdict">{diag.verdict}</div>
+      {onCause && <button type="button" className="btn sm" style={{ marginTop: 8 }} data-testid="d1-cause" data-png-skip onClick={onCause}>{w('baro.d1.toCause', {}, '이 설비의 다른 롤과 함께 원인 분석 ▸')}</button>}
     </PlatePanel>);
   const ev = (
     <PlatePanel testid="d1-evidence" title={w('baro.d1.evT', { n: diag.evidence.length }, `근거 ${diag.evidence.length} 줄 — ✔ 받침 · ✖ 어긋남 · ? 가를 수 없음 · · 알림 — 누르면 그 창 · 그 bar`)}>

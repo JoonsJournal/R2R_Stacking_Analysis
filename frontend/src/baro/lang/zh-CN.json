@@ -2890,5 +2890,7 @@
  "baro.d1.src2": "来源：此窗口已有的诊断行与卷趋势数值（增长 · 回到 · 每个 bar 的开始与结束 · 余量档计数）— 无新计算",
  "baro.d1.marginNr": "{r} · 按 {n} 个增长 bar 计数的比例",
  "baro.d1.marginAll": "所选 {n} 个卷全部 — ",
- "baro.card.settle.p.already": "从一开始就到位"
+ "baro.card.settle.p.already": "从一开始就到位",
+ "baro.d1.alongFootV2": "{m} · µm · 前 {n} 个 bar · 与卷趋势窗口相同的数值",
+ "baro.d1.toCause": "与该设备的其他卷一起做原因分析 ▸"
 }

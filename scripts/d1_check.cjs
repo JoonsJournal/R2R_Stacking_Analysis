@@ -34,6 +34,9 @@ async function open(b, on, th, vw) {
         const srv = [...line.matchAll(/\)\s*(\d+)\s*%/g)].map((m) => m[1]).join(','); // (the server's sentence — for the comparison only)
         check(`margin counted ${band} · the server's line ${srv} (S7-197 D-1: the same)`, !band || !srv || band === srv, { band, srv }); }
       if (th === 'dark') { await c.getByTestId('d1-old').click(); await p.waitForTimeout(800); check(`[자세히 ▸] → the old panel (${await p.getByTestId('diag-panel').count()})`, (await p.getByTestId('diag-panel').count()) === 1, {}); }
+      if (th === 'light' && await c.getByTestId('d1-cause').count()) { await c.getByTestId('d1-cause').click(); // (시안 13:55: the cause analysis window over this equipment)
+        const ok = await p.getByTestId('cause-body').first().waitFor({ timeout: 120000 }).then(() => true, () => false);
+        check(`[이 설비의 다른 롤과 함께 원인 분석 ▸] → the cause window (${ok ? 1 : 0})`, ok, {}); }
       await p.context().close();
     }
     { // (S7-197 D-5: three rolls — a tile each · pressed → the page follows that roll)
@@ -52,5 +55,5 @@ async function open(b, on, th, vw) {
   } catch (e) { check('the run', false, { stopped: String(e).split('\n')[0] }); }
   console.log(`page errors: ${errors.length}${errors.length ? ' — ' + errors.join(' | ') : ''}`);
   await b.close();
-  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length >= 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
