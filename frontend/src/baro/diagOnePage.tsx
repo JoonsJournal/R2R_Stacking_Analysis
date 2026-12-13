@@ -5,7 +5,7 @@
 // 0 → 100 %) → along the roll (each bar's start → end as the sawtooth · the trend line of the starts) · the margin used (the cells'
 // levels counted) · where (the sides as one band · the verdict) → the evidence grid (✔ ✖ ? · — pressed → its tab · its bar) → trust ·
 // the requests copy · Markdown · [자세히 ▸] (the old panel). Counting only — nothing reckoned here.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Diagnosis, EffectLevel, RollTrend, RollTrendRoll } from '../api';
 import { useWinWords } from '../lib/winStore';
 import { useWinLink } from '../lib/winLink';
@@ -51,6 +51,10 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
   const Lk = useWinLink(); // (the window's clipboard — as the old panel's [요청서 복사])
   const copy = (text: string): Promise<boolean> => (Lk.hosted ? Lk.copy(text) : Promise.resolve(false)); // (the frame's clipboard — C-3: no secure-only feature outside core/platform)
   const [copied, setCopied] = useState(false);
+  // (S8-1 D-10: the evidence grid's columns by the page's own width — under 1400 px four, else six)
+  const box = useRef<HTMLDivElement>(null);
+  const [evCols, setEvCols] = useState(6);
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setEvCols(el.clientWidth < 1400 ? 4 : 6)); ro.observe(el); return () => ro.disconnect(); }, []);
   const rolls = trend?.rolls ?? [];
   const [pick, setPick] = useState(0);
   const r = rolls[Math.min(pick, Math.max(0, rolls.length - 1))];
@@ -76,7 +80,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
       <span className="chip warn" data-testid="d1-chip">{w('baro.d1.chip', { dots: `${'●'.repeat(diag.level)}${'○'.repeat(Math.max(0, 5 - diag.level))}`, n: diag.rolls.length }, `근거 ${'●'.repeat(diag.level)}${'○'.repeat(Math.max(0, 5 - diag.level))} · 롤 ${diag.rolls.length} 개`)}</span>
       <div style={{ maxWidth: 360 }}><b style={{ fontSize: 20 }} data-testid="d1-inside">{r && r.enough === false ? w('baro.d1.notJudged', { why: r.why ?? '–' }, `판정 못 함 — ${r.why ?? '–'}`) : N.flat ? w('baro.d1.flat', {}, '경향 없음') : grows ?? diag.head.inside}</b><div className="small muted">{w('baro.d1.insideSub', {}, 'bar 안에서 자라는 것')}</div></div>
       {!N.flat && <div><b style={{ fontSize: 20 }} data-testid="d1-rho">{N.rho != null ? w('baro.d1.rho', { p: Math.round(N.rho * 100) }, `되돌아감 ${Math.round(N.rho * 100)} %`) : '–'}</b><div className="small muted">{w('baro.d1.rhoSub', {}, 'bar 마다 처음으로')}</div></div>}
-      {bigLvl && N.pcts && <div><b style={{ fontSize: 20 }} data-testid="d1-head-margin">{`${lvlWord(bigLvl)} ${N.pcts[LEVELS.indexOf(bigLvl)]} %`}</b><div className="small muted">{w('baro.d1.marginSub', {}, '쓴 설계 마진 — 가장 큰 갈래')}</div></div>}
+      {bigLvl && N.pcts && !N.flat && <div>{/* (S8-1 D-9: a roll with no trend — no third head number; the band below says what it counts) */}<b style={{ fontSize: 20 }} data-testid="d1-head-margin">{`${lvlWord(bigLvl)} ${N.pcts[LEVELS.indexOf(bigLvl)]} %`}</b><div className="small muted">{w('baro.d1.marginSub', {}, '쓴 설계 마진 — 가장 큰 갈래')}</div></div>}
       <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>
         <button type="button" className="btn sm" data-testid="d1-png" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=d1]'); if (el) void saveCardPng(el, `진단_${diag.equip_id}`, 1.5); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
         <button type="button" className="btn sm" data-testid="d1-old" onClick={onOld}>{w('baro.c1.old', {}, '자세히 ▸')}</button>
@@ -156,7 +160,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
     </PlatePanel>);
   const ev = (
     <PlatePanel testid="d1-evidence" title={w('baro.d1.evT', { n: diag.evidence.length }, `근거 ${diag.evidence.length} 줄 — ✔ 받침 · ✖ 어긋남 · ? 가를 수 없음 · · 알림 — 누르면 그 창 · 그 bar`)}>
-      {diag.evidence.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8 }}>
+      {diag.evidence.length ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${evCols}, minmax(0, 1fr))`, gap: 8 }} data-cols={evCols}>
         {diag.evidence.map((e, i) => { const k = KIND[e.kind] ?? KIND.info, go = e.link && (e.link.tab || e.link.bar);
           return <button key={i} type="button" data-testid="d1-ev" data-id={e.id} data-kind={e.kind} disabled={!go} title={e.need ? `${e.text}\n${e.need}` : e.text}
             onClick={() => { if (e.link?.tab) onTab(e.link.tab, e.link.row); if (e.link?.bar) onBar(e.link.bar); }}
@@ -176,7 +180,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
       </span>
     </div>);
   return (
-    <div className="panel" data-testid="d1" data-level={diag.level} data-roll={r?.roll ?? ''} data-main={N.main ?? ''} data-row={N.rowKey ?? ''} style={{ padding: 16 }}>
+    <div ref={box} className="panel" data-testid="d1" data-level={diag.level} data-roll={r?.roll ?? ''} data-main={N.main ?? ''} data-row={N.rowKey ?? ''} style={{ padding: 16 }}>
       {head}{tiles}{film}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>{along}{margin}{where}</div>
       <div style={{ marginTop: 12 }}>{ev}</div>

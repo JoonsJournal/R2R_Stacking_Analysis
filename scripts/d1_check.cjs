@@ -28,6 +28,8 @@ async function open(b, on, th, vw) {
       const scenes = await c.getByTestId('d1-scene').count(), panels = await Promise.all(['d1-along', 'd1-margin', 'd1-where', 'd1-evidence'].map((t) => c.getByTestId(t).count()));
       const ev = await c.getByTestId('d1-ev').count(), title = (await c.getByTestId('d1-title').innerText()).trim();
       const over = await c.evaluate((el) => { const r = el.getBoundingClientRect(); let k = 0; el.querySelectorAll('svg, [data-plate-box], b, span, button').forEach((x) => { const q = x.getBoundingClientRect(); if (q.width && q.right > r.right + 1) k++; }); return k; });
+      { const w = await c.evaluate((el) => el.clientWidth), cols = Number(await c.getByTestId('d1-evidence').locator('[data-cols]').getAttribute('data-cols'));
+        check(`S8-1 D-10: evidence columns ${cols} at the page's width ${w} px (under 1400 → 4 · else 6)`, cols === (w < 1400 ? 4 : 6), { w, cols }); }
       check(`${th} ${vw}: "${title}" · scenes ${scenes} · panels ${panels.join('')} · evidence ${ev} · over ${over}`, scenes === 6 && panels.every((n) => n === 1) && ev > 0 && over === 0, { scenes, panels, ev, over });
       if (OUT) { await p.setViewportSize({ width: vw, height: 2400 }); await p.waitForTimeout(1200); await shot(c, { path: `${OUT}/S7c_d1_${TAG}_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
       if (th === 'dark') { const band = await c.getByTestId('d1-margin-band').getAttribute('data-pcts').catch(() => null), line = await c.getByTestId('d1-margin-line').innerText().catch(() => '');
@@ -49,6 +51,8 @@ async function open(b, on, th, vw) {
       await p.waitForFunction(() => document.querySelectorAll('[data-testid=d1-roll]').length === 3, null, { timeout: 300000 }); await p.waitForTimeout(1500);
       const c = p.getByTestId('d1').first(), r0 = await c.getAttribute('data-roll'); await c.getByTestId('d1-roll').nth(1).click(); await p.waitForTimeout(800); const r1 = await c.getAttribute('data-roll');
       const over = await c.evaluate((el) => { const r = el.getBoundingClientRect(); let k = 0; el.querySelectorAll('svg, [data-plate-box], b, span, button').forEach((x) => { const q = x.getBoundingClientRect(); if (q.width && q.right > r.right + 1) k++; }); return k; });
+      { const flat = await c.getByTestId('d1-inside').innerText(), third = await c.getByTestId('d1-head-margin').count();
+        if (/경향 없음/.test(flat)) check(`S8-1 D-9: a roll with no trend — no third head number (${third})`, third === 0, { third }); }
       check(`three rolls: tiles ${await c.getByTestId('d1-roll').count()} · the second pressed → ${r0} → ${r1} · over ${over}`, r0 && r1 && r0 !== r1 && over === 0, { r0, r1, over });
       if (OUT) { await p.setViewportSize({ width: 1920, height: 2400 }); await p.waitForTimeout(1200); await shot(c, { path: `${OUT}/S7c_d1_three_dark_1920.png` }); }
       await p.context().close(); }
