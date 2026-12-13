@@ -40,6 +40,10 @@ async function open(b, on, th = 'dark', vw = 1920) {
         check(`one roll (그 롤만으로 보기): the verdict leads ${cannot1} · big side word ${big} · hatched band ${hatch1} (segments ${segs1})`, cannot1 === 0 || (big === 0 && hatch1 === (segs1 ? 1 : 0)), { cannot1, big, hatch1, segs1 });
         if (OUT) { await p.setViewportSize({ width: vw, height: 3000 }); await p.waitForTimeout(1200); await shot(c2, { path: `${OUT}/S7c_c1_${EQ}_oneroll_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
         await p.context().close(); continue; }
+      if (th === 'light' && await c.getByTestId('c1-tile-roll').count()) { // (rc8 K6: a tile's roll square → that roll only)
+        const id = await c.getByTestId('c1-tile-roll').first().getAttribute('data-roll'); await c.getByTestId('c1-tile-roll').first().click();
+        const ok = await p.waitForFunction(() => /롤 1 ·/.test(document.querySelector('[data-testid=c1-chip]')?.textContent ?? ''), null, { timeout: 300000 }).then(() => true, () => false);
+        check(`K6: the tile's first roll square (${id}) → the page over that roll (chip "${(await p.getByTestId('c1-chip').first().innerText().catch(() => '')).trim()}")`, ok, { id }); }
       if (th === 'dark') { await c.getByTestId('c1-more-evidence').click(); await p.waitForTimeout(1500);
         const old = await p.getByTestId('cause-found').count(), pane = await p.getByTestId('cause-tabpane-evidence').count();
         check(`[더 보기 › 증거의 표] → the old body (찾은 것 ${old}) on that tab (${pane})`, old === 1 && pane === 1, { old, pane }); }

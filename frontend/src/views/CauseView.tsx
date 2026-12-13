@@ -188,7 +188,7 @@ export default function CauseView() {
           {allRolls.length > 0 && <button type="button" className="btn sm" data-testid="cause-norolls-recent" onClick={() => setRollList(allRolls.slice(-10).map((r) => r.roll))}>같은 설비의 최근 {Math.min(10, allRolls.length)}개로</button>}
           {list && !allRolls.length && <span className="muted"> — 이 설비에는 롤이 없습니다</span>}</div>
       ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중…" job={job} /> : c1On ? (
-        <CauseOnePage d={d} fam={fam} onFam={(k) => { setFamKey(k); setStair(null); }} cardFor={cardFor} onTab={setTab} onOld={() => setC1Old(true)}
+        <CauseOnePage d={d} fam={fam} onFam={(k) => { setFamKey(k); setStair(null); }} cardFor={cardFor} onTab={setTab} onOld={() => setC1Old(true)} onRolls={inWindow ? setRollList : undefined}
           notRaised={<NotRaised eq={eq} rolls={useRolls} fams={d.families.map((f) => f.key)} onRolls={setRollList} />} />
       ) : (
         <div className="cause-body" style={{ opacity: busy ? 0.55 : 1, display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>

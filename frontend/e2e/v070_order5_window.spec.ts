@@ -13,6 +13,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 test('2판: 품질 사슬 · 롤 경향 · 진단 — model · two rolls · reload', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = watch(page);
+  await page.addInitScript(() => { for (const k of ['diag', 'cause']) localStorage.setItem(`anda.baro.cardPlate.${k}`, '0'); }); // (rc8 S7-198 ③: the old panel's lines — the one pages have their own spec)
   await page.goto('/?shell=v07');
   await settled(page);
   const start = page.getByTestId('start');

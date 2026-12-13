@@ -2894,5 +2894,6 @@
  "baro.d1.alongFootV2": "{m} · µm · 前 {n} 个 bar · 与卷趋势窗口相同的数值",
  "baro.d1.toCause": "与该设备的其他卷一起做原因分析 ▸",
  "baro.c1.cannotK": "无法区分（出现于 {k} / {n} 个卷）",
- "baro.d1.flat": "无趋势"
+ "baro.d1.flat": "无趋势",
+ "baro.c1.rollGo": "只看 {r}"
 }

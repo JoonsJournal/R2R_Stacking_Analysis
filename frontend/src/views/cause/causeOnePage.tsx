@@ -39,8 +39,9 @@ function tileOf(f: CauseFamily, rollIds: string[], w: (k: string, sl: Record<str
   return { line: f.share?.common != null ? `${sg(f.share.common)} µm` : big > 0 ? `${big.toFixed(1)} µm` : null, hits: per };
 }
 
-export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised }: { d: Cause; fam: CauseFamily | null; onFam: (k: string) => void;
-  cardFor: (f: CauseFamily) => ReactNode; onTab: (k: string) => void; onOld: () => void; /** S7-195 B-5: '올리지 않은 것' (U-180) */ notRaised?: ReactNode }) {
+export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised, onRolls }: { d: Cause; fam: CauseFamily | null; onFam: (k: string) => void;
+  cardFor: (f: CauseFamily) => ReactNode; onTab: (k: string) => void; onOld: () => void; /** S7-195 B-5: '올리지 않은 것' (U-180) */ notRaised?: ReactNode;
+  /** rc8 K6: a tile's roll square pressed → the window's rolls = that roll (the same path as '그 롤만으로 보기') */ onRolls?: (r: string[]) => void }) {
   const w = useWinWords();
   const sides = ((fam as unknown as { sides?: Record<string, Side> } | null)?.sides ?? {}) as Record<string, Side>;
   const sideWord = (k: string) => w(`baro.c1.side.${k}`, {}, ({ equip: '설비 쪽', roll: '롤 쪽', camera: '측정 쪽', other: '그 밖' } as Record<string, string>)[k] ?? k);
@@ -88,16 +89,18 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised }
         {fams.map((f) => { const on = f.key === fam?.key, s = ((f as unknown as { sides?: Record<string, Side> }).sides ?? {}) as Record<string, Side>, ts = SIDE_ORDER.filter((k) => s[k]).sort((a, b) => (s[b]?.p ?? 0) - (s[a]?.p ?? 0))[0];
           const tl = tileOf(f, d.rolls.map((r) => r.roll), w), hit = tl.hits, k = hit.filter(Boolean).length;
           return (
-            <button key={f.key} type="button" data-testid="c1-tile" data-key={f.key} aria-pressed={on} onClick={() => onFam(f.key)}
+            <div key={f.key} role="button" tabIndex={0} data-testid="c1-tile" data-key={f.key} aria-pressed={on} onClick={() => onFam(f.key)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFam(f.key); } }}
               style={{ textAlign: 'left', border: `2px solid ${on ? PLATE_OR : 'var(--stroke-1)'}`, borderRadius: 8, padding: '10px 12px', background: 'transparent', color: 'inherit', cursor: 'pointer', minWidth: 0 }}>
               <div className="row" style={{ gap: 8, alignItems: 'center' }}>{GLYPH_KEYS.ph.includes(f.key) && <GlyphPlain set="ph" k={f.key} size={28} />}<b style={{ fontSize: 15 }}>{f.title}</b></div>
               {tl.line != null ? <div style={{ fontSize: 18, fontWeight: 700, margin: '6px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="c1-tile-num">{tl.line}</div> : <div style={{ height: 8 }} />}{/* (S7-198 B-13: no head number — no line) */}
               <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                {hit.length > 0 && <><span style={{ display: 'inline-flex', gap: 2 }}>{hit.map((h, i) => <span key={i} style={{ width: 10, height: 10, borderRadius: 2, background: h ? PLATE_OR : 'rgba(154,160,166,0.35)' }} />)}</span>
+                {hit.length > 0 && <><span style={{ display: 'inline-flex', gap: 2 }}>{hit.map((h, i) => { const id = d.rolls[i]?.roll, sq = { width: 10, height: 10, borderRadius: 2, background: h ? PLATE_OR : 'rgba(154,160,166,0.35)', padding: 0, border: 0 } as const;
+                  return onRolls && id ? <button key={i} type="button" data-testid="c1-tile-roll" data-roll={id} title={w('baro.c1.rollGo', { r: id.split('@')[0] }, `${id.split('@')[0]} 만으로 보기`)} aria-label={w('baro.c1.rollGo', { r: id.split('@')[0] }, `${id.split('@')[0]} 만으로 보기`)}
+                    style={{ ...sq, cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); onRolls([id]); }} /> : <span key={i} style={sq} />; })}</span>
                 <span className="small muted">{w('baro.c1.rollsK', { k, n: hit.length }, `롤 ${k} / ${hit.length}`)}</span></>}
                 {ts && <span className="chip" style={{ marginLeft: 'auto', opacity: one ? 0.6 : 1 }} data-grey={one || undefined}>{sideWord(ts)}</span>}
               </div>
-            </button>); })}
+            </div>); })}
       </div> : <div className="small muted" data-testid="c1-tiles-none">{d.none ? w('baro.c1.none', {}, '찾은 것 없음 — 롤마다 경향이 없음') : w('baro.c1.noCand', {}, '사전에 맞는 후보가 없음 — 찾은 모양이 가설의 기대와 맞지 않음')}</div>}
       {notRaised && <div style={{ marginTop: 8 }} data-testid="c1-notraised">{notRaised}</div>}
     </PlatePanel>);
