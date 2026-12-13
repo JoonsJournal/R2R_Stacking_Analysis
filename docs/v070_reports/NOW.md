@@ -1,3 +1,12 @@
+**12/14 07:18 — S7-205 받음 · rc8 첫날: 게이트 나무 `rc8wt` · 게이트 r8b 도는 중 · 07:45 검토에 쓸 것(한 장 둘의 켬 판정)**
+- **rc8 게이트 나무 = `~/r2r_v070/rc8wt`**(rc8 가지 머리를 detach · rc6wt(ZIP) · e2ewt(밤)와 다른 나무). node_modules = rc6wt 의 것에 링크(잠금 파일 rc7 과 같음 — diff 0) · 설정 링크 ws_check 지남(내용은 읽지 않음) · backend `uv sync` · import 됨 · `git status` 0 줄. **e2e 포트(18010 · 18011)가 밤과 같아 밤 동안 rc8 게이트는 돌리지 않음.**
+- 게이트 **r8b**(`04b1ad74` · rc8wt · 07:15 시작) — r8a 뒤의 다섯(판 6 · g6_check · K3 · explorer_check · whatif_m1_check)을 싣음.
+- **켬 판정에 쓸 것**(rc8 코드 · 큰 사본 · 다시 켠 뒤 다시 찍음 — scratchpad 가 지워져서):
+  - 켠 꼴 e2e `v070_onepage`(진단 · 원인 분석) 6 passed(어제 · r8a 는 904 passed).
+  - `d1_check` **7 / 7** · page error 0 — 마진 셈 0 · 31 · 64 · 6 = 서버의 줄 · 원인 분석 단추 · 롤 셋. 사진 `S8r8_d1_big_{dark_1920,light_1366}` · `S8r8_d1_three_dark_1920`(**D-7**: 가운데 롤 '경향 없음' · 되돌아감 칸 · 주황 이름표 · 필름 그림 없음 / **D-8**: 마진 갈래 색 = 롤 경향 창의 색).
+  - `c1_check` EQ106 **5 / 5** · page error 0 — 빗금(나온 롤 1 / 5) · 롤 하나 · **K6**(타일의 첫 롤 칸 → 그 롤만 '롤 1 · bar 52'). 사진 `S8r8_c1_EQ106_{dark_1920,light_1366,oneroll_dark_1920}`. **B-13**(머리 수 없는 타일은 그 줄 없음)은 oneroll 사진의 '간격' 타일.
+  - 찾은 것 0 의 접힌 꼴: `S7c_c1_big_EQ143_1920`(어제 · '큰 것부터 왼쪽에' 없앰 `08eb7bc4`).
+
 **12/14 05:03 — rc7 냄: https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc7 (미리 보기)**
 - 판정 S7-204 '내도 됨'(`be8869c2`). 그 차례대로 한 번씩:
   1. 태그 `v0.7.0-rc7` — annotated · `be8869c2` · 메시지 '…미리 보기 판 · 점검표 docs/v070_reports/CHECK_rc7.md' · `git push origin v0.7.0-rc7`(origin 에 태그 객체 `618cf0d0` → `be8869c2`).
