@@ -1,3 +1,9 @@
+**12/14 07:56 — S8-1 받음 · D-9 · D-10 `5cb2d931` · 한 장 둘 처음부터 켬 `136ffe77` · r8b e2e 중 → 다음 게이트 r8c**
+- D-9: 경향 없는 롤은 머리 셋째(마진 갈래) 없음. D-10: 근거 칸 열 = 한 장의 너비로(1400 px 아래 4 · 위 6 — 1920 에서 1632 px → 6 · 1366 에서 1118 px → 4). `d1_check` **10 / 10** · page error 0.
+- **켬**(`cardPlate.ts` `cause: true` · `diag: true` · `m2handle` 꺼진 채): 옛 몸(찾은 것 · 탭 · 진단 패널)을 읽는 점검 **25** 개 · e2e **3** 개(rc6_cause_view · rolltrend · v070_ribbon — order5 는 이미)에 그 둘을 끈 꼴로 — `scripts/lib/onePagesOff.cjs`(브라우저의 새 문맥마다 `cause` · `diag` = '0' · sync_sweep 은 `C1=1` 이 아닐 때만).
+  - 켠 처음 값으로 돌려 봄(제 dev 서버 · 큰 사본): causean 8 / 0 · diag 7 / 0 · cause_carry 3 / 0(끈 꼴) · carry_row 1 / 0 · cause_target 6 / 0(그대로 켠 꼴 — 위의 옛 줄이 한 장 위에 있어 지남) · sync_sweep C1 S33 · S34 어긋남 0 / 2(S35 · S36 은 SW_GROUP · S41 · S43 은 장면 사본 — 밤).
+- `CHECK_rc8.md` 시작(0-4 · P8 · P10 — '시험' 없이 '처음부터 켬 · 끄면 옛 꼴').
+
 **12/14 07:18 — S7-205 받음 · rc8 첫날: 게이트 나무 `rc8wt` · 게이트 r8b 도는 중 · 07:45 검토에 쓸 것(한 장 둘의 켬 판정)**
 - **rc8 게이트 나무 = `~/r2r_v070/rc8wt`**(rc8 가지 머리를 detach · rc6wt(ZIP) · e2ewt(밤)와 다른 나무). node_modules = rc6wt 의 것에 링크(잠금 파일 rc7 과 같음 — diff 0) · 설정 링크 ws_check 지남(내용은 읽지 않음) · backend `uv sync` · import 됨 · `git status` 0 줄. **e2e 포트(18010 · 18011)가 밤과 같아 밤 동안 rc8 게이트는 돌리지 않음.**
 - 게이트 **r8b**(`04b1ad74` · rc8wt · 07:15 시작) — r8a 뒤의 다섯(판 6 · g6_check · K3 · explorer_check · whatif_m1_check)을 싣음.
