@@ -1,3 +1,9 @@
+**12/13 20:06 — 다시 켠 뒤(20:05 · 켠 지 9 분) 잰 것 · 밤 준비 확인**
+- 디스크 **23 GB**(15 GB 넘음) · 스왑 0 · 남은 제 프로세스(uvicorn · vite · playwright · 게이트 · 밤) 0 · 새 검토 없음.
+- **밤은 `e2ewt` 나무에서 돎**(night.sh `W=~/r2r_v070/e2ewt` — rc6wt 가 아님; 17:23 ⑥ 의 'rc6wt 를 be8869c2 로' 는 밤에는 e2ewt 가 그 커밋을 checkout 하는 것으로 고쳐 읽음 · night.sh 가 스스로 `checkout --detach <commit>`): e2ewt 지금 `9bfa4107` · `git status` 0 줄 · ws_check 있음 · `be8869c2` 가짐. 시험 DB 컨테이너 둘 healthy(보기만).
+- rc6wt: `be8869c2` · 0 줄 · ws_check 있음(ZIP 을 여기서).
+- 22:00: `night.sh be8869c2 ~/r2r_v070/night_1213` → 밤 끝난 뒤 혼자 ZIP `0.7.0-rc7`. 그 사이 rc8 가지는 게이트 없이 글(걸음 6 대조표)만.
+
 **12/13 18:33 — 멈춤: 다시 켜도 됩니다** (19:40 앞 깨끗한 자리)
 - **밤 목록 결함 하나 고침(tools/night.sh · 백업 `night.sh.bak_1213b`)**: 11 시대에 `X16` 에 `m1_card` · `c1` 을 넣었으나 셋째 갈래(장면 사본)는 제 이름의 줄만 돌리고 둘째 단계는 `X16` 을 건너뜀 → **둘이 밤에 한 번도 돌지 않을 뻔함**(calcline · disp_line 은 2b 에서 돎). 셋째 갈래에 `run m1_card 8055 EQ=SCX16; run c1 8055 EQ=SCX16` 한 줄 더함 · `bash -n` 지남. 17:23 의 ⑤ 에 '장면 사본 갈래' 라 적은 것은 이 줄이 생겨서야 맞음.
   - 미리 돌림(rc6wt = `be8869c2` 의 코드 · 장면 사본 · 제 포트 8077 / 5194): `m1_card` exit 0(③ 은 마진 없음으로 건너뜀 — 알던 것) · `c1` exit 0(SCX16 · 근거 수준 1 → 빗금 · 판정이 앞) · page error 0 · 돌린 뒤 rc6wt `git status` 0 줄.
