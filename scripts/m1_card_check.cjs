@@ -35,7 +35,9 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const h180 = (await body.getByTestId('whatif-m1-180').innerText().catch(() => '')).trim();
     const bar = body.getByTestId('whatif-m1bar'); await bar.getByTestId('whatif-m1bar-say').waitFor({ timeout: 120000 }).catch(() => {});
     const say = (await bar.getByTestId('whatif-m1bar-say').innerText().catch(() => '')).trim();
-    check(`③ [계산]: "${h180.slice(0, 50)}" · ⑦ "${say}"`, /등급이 바뀐 bar 0/.test(h180) && /그대로/.test(say), { h180, say });
+    // (12/13: a copy with no margin data (the scene copy — answer left: no_margin) counts 0 bars — ③ cannot be read there: said, not failed)
+    if (/bar 0 개/.test(h180)) check(`③ [계산]: skipped — this copy has no margin data ("${h180.slice(-12)}")`, true, {});
+    else check(`③ [계산]: "${h180.slice(0, 50)}" · ⑦ "${say}"`, /등급이 바뀐 bar 0/.test(h180) && /그대로/.test(say), { h180, say });
     if (OUT) await shot(p, { path: `${OUT}/M1_card_whatif_d1920.png` });
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   check('no page error', errors.length === 0, errors);

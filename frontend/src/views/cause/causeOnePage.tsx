@@ -33,11 +33,14 @@ function tileOf(f: CauseFamily, rollIds: string[], w: (k: string, sl: Record<str
     return { line: `${t.camera} · ${t.turn ?? '–'}°`, hits: st.length ? st.map((r) => /^r(90|180|270)$/.test(r.cams[t.camera] ?? '')) : per }; }
   if (f.key === 'cam_noise') { const cam = Number(T.T15), loud = new Set((T.rolls as string[] | undefined) ?? []);
     return { line: Number.isFinite(cam) ? `FP${cam + 1}` : null, hits: loud.size ? rollIds.map((r) => loud.has(r)) : per }; }
-  return { line: f.share?.common != null ? `${sg(f.share.common)} µm` : null, hits: per };
+  if (f.key === 'cam_step') { const st = T.step as { signal?: number; at_roll?: number } | undefined; // (S7-195 B-6: the camera and the roll it jumps at)
+    return { line: st?.at_roll != null ? w('baro.c1.tile.step', { cam: `FP${(st.signal ?? 0) + 1}`, r: st.at_roll }, `FP${(st.signal ?? 0) + 1} · 롤 ${st.at_roll} 부터`) : null, hits: st?.at_roll != null ? rollIds.map((_, i) => i + 1 >= st.at_roll!) : per }; }
+  const big = Math.max(0, ...f.per_roll.map((v) => Math.abs(v ?? 0)));
+  return { line: f.share?.common != null ? `${sg(f.share.common)} µm` : big > 0 ? `${big.toFixed(1)} µm` : null, hits: per };
 }
 
-export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld }: { d: Cause; fam: CauseFamily | null; onFam: (k: string) => void;
-  cardFor: (f: CauseFamily) => ReactNode; onTab: (k: string) => void; onOld: () => void }) {
+export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised }: { d: Cause; fam: CauseFamily | null; onFam: (k: string) => void;
+  cardFor: (f: CauseFamily) => ReactNode; onTab: (k: string) => void; onOld: () => void; /** S7-195 B-5: '올리지 않은 것' (U-180) */ notRaised?: ReactNode }) {
   const w = useWinWords();
   const sides = ((fam as unknown as { sides?: Record<string, Side> } | null)?.sides ?? {}) as Record<string, Side>;
   const sideWord = (k: string) => w(`baro.c1.side.${k}`, {}, ({ equip: '설비 쪽', roll: '롤 쪽', camera: '측정 쪽', other: '그 밖' } as Record<string, string>)[k] ?? k);
@@ -89,6 +92,7 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld }: { d: Caus
               </div>
             </button>); })}
       </div> : <div className="small muted" data-testid="c1-tiles-none">{d.none ? w('baro.c1.none', {}, '찾은 것 없음 — 롤마다 경향이 없음') : w('baro.c1.noCand', {}, '사전에 맞는 후보가 없음 — 찾은 모양이 가설의 기대와 맞지 않음')}</div>}
+      {notRaised && <div style={{ marginTop: 8 }} data-testid="c1-notraised">{notRaised}</div>}
     </PlatePanel>);
   const card = fam ? cardFor(fam) : null;
   const picked = fam && (

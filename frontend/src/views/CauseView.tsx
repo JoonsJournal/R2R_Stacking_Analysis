@@ -35,6 +35,8 @@ import { useOfferMany } from '../shell/commandBus';
 import { showPlace } from '../shell/flash';
 import { GlyphPlain } from '../components/GlyphPlain';
 import { GLYPH_KEYS } from '../lib/glyphs';
+/** (S7-195 B-6) a family's tab — where its old body lives. */
+const c1TabOf = (k: string) => (k === 'settle' || k === 'radius' ? 'position' : k === 'sway' ? 'sway' : k.startsWith('cam_') ? 'camera' : k === 'jig' ? 'jig' : 'eq_roll');
 const GLYPH_PH = GLYPH_KEYS.ph; // (U-186 ①: the map's seven phenomena = the cause families of the same keys)
 
 const SIDE = { equip: '설비 쪽', roll: '롤 쪽', camera: '카메라' } as const;
@@ -166,7 +168,8 @@ export default function CauseView() {
     if (f.key === 'cam_flip' && f.tests.turn) return <CamTurnCard eq={d.equip_id} f={f} rolls={d.rolls} onFp={c1Fp} onAnim={inWindow && host?.toAnim ? host.toAnim : undefined} onWhatif={inWindow && host?.toWhatif ? host.toWhatif : undefined} />;
     if (f.key === 'cam_flip' && d.camera) return <CamFlipCard eq={d.equip_id} f={f} bands={d.camera.bands ?? []} channels={d.camera.channels} onFp={c1Fp} />;
     if (f.key === 'cam_noise') return <ShakeCardFor eq={d.equip_id} cam={Number(f.tests.T15)} loud={(f.tests.rolls as string[] | undefined) ?? []} of={Number(f.tests.of_rolls ?? 0)} />;
-    return null;
+    // (S7-195 B-6: a finding with no plate card — its tab's old body in place)
+    return <TabBody tab={c1TabOf(f.key)} d={d} onRolls={inWindow ? setRollList : undefined} onAnim={inWindow && host?.toAnim ? host.toAnim : undefined} onWhatif={inWindow && host?.toWhatif ? host.toWhatif : undefined} onFp={inWindow && host?.toRolls ? (rs, c, a, turn?: number) => host.toRolls!(rs, (turn ? host.w?.('baro.card.turn.fpSay', { n: rs.length, cam: c, deg: turn }) : host.w?.('baro.card.flip.fpSay', { n: rs.length, cam: c, ax: a.toUpperCase() })) ?? `롤 ${rs.length}개를 고르고 FP 연속 차트를 엶 · ${c} ${turn ? `${turn}°` : a.toUpperCase()}`, { cam: c, axis: a, turn }) /* (검토 S7-172 §1 ②: a turn card says the turn — not the mirror's words) */ : undefined} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} />;
   };
   const c1On = inWindow && plateOn('cause') && !c1Old;
   if (!eq) return <Shell><div className="empty" data-testid="cause-empty">원인 분석에 넣을 설비와 롤이 없습니다 — ③ 롤 보기에서 설비와 롤을 고른 뒤 오세요{' '}
@@ -185,7 +188,8 @@ export default function CauseView() {
           {allRolls.length > 0 && <button type="button" className="btn sm" data-testid="cause-norolls-recent" onClick={() => setRollList(allRolls.slice(-10).map((r) => r.roll))}>같은 설비의 최근 {Math.min(10, allRolls.length)}개로</button>}
           {list && !allRolls.length && <span className="muted"> — 이 설비에는 롤이 없습니다</span>}</div>
       ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중…" job={job} /> : c1On ? (
-        <CauseOnePage d={d} fam={fam} onFam={(k) => { setFamKey(k); setStair(null); }} cardFor={cardFor} onTab={setTab} onOld={() => setC1Old(true)} />
+        <CauseOnePage d={d} fam={fam} onFam={(k) => { setFamKey(k); setStair(null); }} cardFor={cardFor} onTab={setTab} onOld={() => setC1Old(true)}
+          notRaised={<NotRaised eq={eq} rolls={useRolls} fams={d.families.map((f) => f.key)} onRolls={setRollList} />} />
       ) : (
         <div className="cause-body" style={{ opacity: busy ? 0.55 : 1, display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
           <aside data-testid="cause-found">

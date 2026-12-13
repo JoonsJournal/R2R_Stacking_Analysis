@@ -2844,5 +2844,6 @@
  "baro.setp.cardPlate.m2handle": "What-if M2 target knob",
  "baro.c1.side.rest": "other · unknown",
  "baro.c1.tile.sway": "every {n} layers · ±{a} µm",
- "baro.c1.tile.settle": "{a} µm · bar {n}"
+ "baro.c1.tile.settle": "{a} µm · bar {n}",
+ "baro.c1.tile.step": "{cam} · from roll {r}"
 }
