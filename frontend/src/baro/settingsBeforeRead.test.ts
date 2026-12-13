@@ -13,6 +13,7 @@ const ALLOWED: Record<string, string> = {
   'barOverlapBody.tsx': 'no render-time read (OverlapView reads none)',
   'causeflowBody.tsx': 'no render-time read (SankeyTab · chartPaint read none)',
   'datasetsPanel.tsx': 'no render-time read (DatasetOps · RecentLoads read none)',
+  'diagOnePage.tsx': 'the parent waits (diagBody — SettingsSay until the settings are ready)',
   'dbSteps.tsx': 'the parent waits (DbRange — lagMinutes · useDbLoad — only inside dbConnect, which waits)',
   'eqcandBody.tsx': 'no render-time read (CompareView reads none)',
   'eqcontrolBody.tsx': 'no render-time read (useChartNav → interaction() guards its own)',

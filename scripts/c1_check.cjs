@@ -15,6 +15,7 @@ async function open(b, on, th = 'dark', vw = 1920) {
   await p.addInitScript(([v, all]) => { try { localStorage.setItem('anda.baro.cardPlate.cause', v); if (all) localStorage.setItem('anda.baro.cardPlate.settle', '1'); } catch { /* */ } }, [on ? '1' : '0', ALL]);
   await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
   if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+  if (th === 'light') { await p.locator('[data-cmd=theme]').first().click(); await p.waitForTimeout(600); } // (the frame's own theme — its toggle at the right of the head)
   await W.closeAll(p);
   await p.locator('input.core-input').first().fill(EQ); await p.waitForTimeout(800);
   await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);

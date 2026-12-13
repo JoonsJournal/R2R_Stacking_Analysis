@@ -4,6 +4,7 @@
 // question, so the store asks once). A candidate pressed stresses it for the group (the group's view `focus` — Q3): the
 // head says "강조: …" and its × lets it go. An evidence line: its bar → the group's current bar (here); a tab only → that
 // window when the tab is a 2판 window now (the frame's open.<kind> — review S5-11 (다)), else the old roll screen's tab.
+import { useState } from 'react';
 import { setOptCarry } from './optCarry';
 import { useEffect, useMemo, useRef } from 'react';
 import { withPeriod } from './period';
@@ -21,6 +22,8 @@ import { WinLinkContext } from '../lib/winLink';
 import { WinHostContext, WinStoreContext, useWinStoreOf, type WinHost } from '../lib/winStore';
 import { WinViewContext, type WinView } from '../lib/winView';
 import { DiagPanel } from '../views/roll/DiagPanel';
+import { DiagOnePage } from './diagOnePage';
+import { plateOn } from '../lib/cardPlate';
 import { useFprunLink } from './fprunLink';
 import { toLegacy } from './legacy/bridge';
 import { useModelRolls } from './modelRolls';
@@ -103,6 +106,7 @@ export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
       if (tree && model) toLegacy({ tree, screen: 'roll', root: model.root, members: rollRefs, params: { tab, ...(row ? { row } : {}) }, say: (s) => say?.(s), words: (n) => t('baro.say.narrowed', n) });
     }, 0);
   };
+  const [d1Old, setD1Old] = useState(false); // (판 10: [자세히 ▸] — the old panel)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-diag-body baro-old" data-testid="diag-body" data-model={model?.id} data-ds={model?.root} data-rolls={rolls.join(',')} data-focus={focus?.label ?? ''} data-cur={resolved.cur.ref?.id ?? ''}
@@ -110,7 +114,7 @@ export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
       {model && rolls.length > 0 && diag && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinStoreContext.Provider value={store}>
-            <DiagPanel diag={diag} err={rt.diagErr} onRetry={rt.diagRetry} onTab={onTab} onBar={onBar} />
+            {plateOn('diag') && !d1Old ? <DiagOnePage diag={diag} onTab={onTab} onBar={onBar} onOld={() => setD1Old(true)} /> : <DiagPanel diag={diag} err={rt.diagErr} onRetry={rt.diagRetry} onTab={onTab} onBar={onBar} />}{/* (S7-196a D · 판 10: the one page — behind its switch) */}
           </WinStoreContext.Provider></WinLinkContext.Provider></WinViewContext.Provider></WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}
