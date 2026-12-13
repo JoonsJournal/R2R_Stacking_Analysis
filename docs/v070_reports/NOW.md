@@ -1,3 +1,8 @@
+**12/13 20:07 — rc7 ZIP 만듦 · 밤 `night_1213` 시작(20:07 · 22:00 를 기다리지 않음 — 다 준비되어 05:00 까지 틈을 둠)**
+- **ZIP**(rc6wt · `make_bundle.py --ref be8869c2 --version 0.7.0-rc7 --offline` · 밤 앞 혼자): `Sherlock_BARo_ANDA_0.7.0-rc7.zip — 275 files, 106.1 MB`(106,117,813 B) · sha256 `95d26139f6a21f32…` · `--check` → OK · VERSION `0.7.0-rc7` · **`docs/CHECK_rc7.md` 들어 있음**(d1213 의 274 + 1) · 흔적 이름 0 · rc6wt `git status` 0 줄. 놓인 곳 `~/r2r_v070/rc6wt/release/`.
+- **밤**: `night.sh be8869c2 ~/r2r_v070/night_1213` — `start 20:07 @ be8869c2 · available 4224M · swap 0` · e2ewt 가 `be8869c2` 로. 차례: 옛 틀 e2e 전체 → 2판 점검 221(dev · 큰 사본 · 2b · 장면 사본 — 고친 셋째 갈래에 m1_card · c1) → sync_sweep. 끝나면 `_summary.txt` 를 NOW 에.
+- 태그 `v0.7.0-rc7` 은 05:00 판정 뒤.
+
 **12/13 20:06 — 다시 켠 뒤(20:05 · 켠 지 9 분) 잰 것 · 밤 준비 확인**
 - 디스크 **23 GB**(15 GB 넘음) · 스왑 0 · 남은 제 프로세스(uvicorn · vite · playwright · 게이트 · 밤) 0 · 새 검토 없음.
 - **밤은 `e2ewt` 나무에서 돎**(night.sh `W=~/r2r_v070/e2ewt` — rc6wt 가 아님; 17:23 ⑥ 의 'rc6wt 를 be8869c2 로' 는 밤에는 e2ewt 가 그 커밋을 checkout 하는 것으로 고쳐 읽음 · night.sh 가 스스로 `checkout --detach <commit>`): e2ewt 지금 `9bfa4107` · `git status` 0 줄 · ws_check 있음 · `be8869c2` 가짐. 시험 DB 컨테이너 둘 healthy(보기만).
