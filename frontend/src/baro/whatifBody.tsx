@@ -166,14 +166,19 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
 
 /** ② the grade flow — now (left) → assumed (right); a line's thickness = its bars (the label on every picture). */
 function Flow({ flow, onPick }: { flow: Answer['flow']; onPick: (from: string, to: string) => void }) {
-  const W = 360, H = 280, top = 18, row = (H - top - 10) / 4; // (rc8 판 7 ①: larger — the panel's width)
+  const W = 360, H = 290, top = 32, row = (H - top - 14) / 4; // (rc8 판 7 ①: larger — the panel's width · room above for the label and the top box's count)
+  const sideMax = GR.reduce((m, g) => Math.max(m, GR.reduce((n, b) => n + (flow?.[g]?.[b] ?? 0), 0), GR.reduce((n, x) => n + (flow?.[x]?.[g] ?? 0), 0)), 1);
   const max = GR.flatMap((a) => GR.map((b) => flow?.[a]?.[b] ?? 0)).reduce((m, v) => Math.max(m, v), 1);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W * 1.4 }} data-testid="whatif-flow" role="img" aria-label={t('baro.wi.flowAria')}>
       <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
       {GR.map((g, i) => { const n0 = GR.reduce((m, b) => m + (flow?.[g]?.[b] ?? 0), 0), n1 = GR.reduce((m, a) => m + (flow?.[a]?.[g] ?? 0), 0), y = top + row * i + row / 2; // (rc8 판 7 ①: the bars per grade now · assumed at the two sides)
-        return <g key={g} data-testid="wi7-flow-side" data-g={g} data-n0={n0} data-n1={n1}><text x={4} y={y + 4} fontSize={12} fill="currentColor">{g}</text><text x={W - 14} y={y + 4} fontSize={12} fill="currentColor">{g}</text>
-          {n0 > 0 && <text x={4} y={y + 18} fontSize={9} fill="currentColor" opacity={0.7}>{n0.toLocaleString()}</text>}{n1 > 0 && <text x={W - 4} y={y + 18} fontSize={9} fill="currentColor" opacity={0.7} textAnchor="end">{n1.toLocaleString()}</text>}</g>; })}
+        const hOf = (n: number) => (n > 0 ? Math.max(14, row * 0.9 * (n / sideMax)) : 14), h0 = hOf(n0), h1 = hOf(n1); // (판 7 ①: a grade's box — its height = its bars)
+        return <g key={g} data-testid="wi7-flow-side" data-g={g} data-n0={n0} data-n1={n1}>
+          <rect x={2} y={y - h0 / 2} width={14} height={h0} rx={2} fill={n0 > 0 ? 'rgba(203,213,225,0.85)' : 'rgba(154,160,166,0.25)'} />
+          <rect x={W - 16} y={y - h1 / 2} width={14} height={h1} rx={2} fill={n1 > 0 ? 'rgba(203,213,225,0.85)' : 'rgba(154,160,166,0.25)'} />
+          <text x={9} y={y + 4} fontSize={11} fontWeight={700} fill="#111827" textAnchor="middle">{g}</text><text x={W - 9} y={y + 4} fontSize={11} fontWeight={700} fill="#111827" textAnchor="middle">{g}</text>
+          {n0 > 0 && <text x={20} y={y - h0 / 2 - 2} fontSize={9} fill="currentColor" opacity={0.75}>{n0.toLocaleString()}</text>}{n1 > 0 && <text x={W - 20} y={y - h1 / 2 - 2} fontSize={9} fill="currentColor" opacity={0.75} textAnchor="end">{n1.toLocaleString()}</text>}</g>; })}
       <text x={20} y={H - 2} fontSize={9} fill="currentColor" opacity={0.7}>{t('baro.wi7.now')}</text><text x={W - 20} y={H - 2} fontSize={9} fill="currentColor" opacity={0.7} textAnchor="end">{t('baro.wi7.after')}</text>
       {GR.flatMap((a, i) => GR.map((b, j) => { const n = flow?.[a]?.[b] ?? 0; if (!n) return null;
         const y0 = top + row * i + row / 2, y1 = top + row * j + row / 2, col = j < i ? PLATE_BL : j > i ? PLATE_OR : 'rgba(154,160,166,0.6)';
