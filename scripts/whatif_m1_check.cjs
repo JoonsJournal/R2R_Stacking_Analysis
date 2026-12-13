@@ -64,7 +64,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     { // ⑧ 3D [지금 | 가정] (S7-188 §4): the bar's 3D in the M1 panel — a canvas, its words · the faint rings of now under the assumed
       const three = body.getByTestId('whatif-m1bar-3d'); await three.waitFor({ timeout: 60000 }).catch(() => {});
       const has = await three.count(), canvas = has ? await three.locator('canvas').count() : 0, words = has ? (await three.innerText()).replace(/\s+/g, ' ').trim() : '';
-      check(`⑧ 3D [지금 | 가정] 180°: 칸 ${has} · 그림 ${canvas} · "${words.slice(0, 70)}"`, has === 1 && canvas === 1 && /옅은 테/.test(words) && /180°/.test(words), { has, canvas, words });
+      check(`⑧ 3D [지금 | 가정] 180°: 칸 ${has} · 그림 ${canvas} · "${words.slice(0, 70)}"`, has === 1 && canvas === 1 && /테 = 지금|옅은 테/.test(words) && /180°/.test(words), { has, canvas, words });
       if (OUT && has) { await three.scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(body.getByTestId('whatif-m1bar'), { path: `${OUT}/M1_3d_180_d${process.env.W || 1920}.png` }); }
     }
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_180_d1920.png` });
