@@ -1,3 +1,11 @@
+**12/13 22:02 — 밤 중간(night_1213 · `_summary.txt` 에서 셈: exit 0 106 · 0 아님 7 · 건너뜀 16)**
+- ① 옛 틀 e2e 전체: **exit 0 · 900 passed · 16 skipped**(36.2 분 · 20:43).
+- 0 아님(지금까지):
+  - **첫 단계(8070 · dev 사본 `scratch_l1`) 다섯 — lead_level · remount · split_open · split_pair · win_close**: 모두 탐색기 줄(`[role=treeitem][aria-level=2]`)을 30 초 기다리다 멈춤(값의 어긋남이 아님 · lead_level 은 ① ~ ③ 지난 뒤). 12/10 밤(80fef6ae)에는 다섯 다 지남. 메모리는 넉넉(available 3 GB 넘음). 밤이 끝나면 혼자 다시 돌리고 그림으로 무엇이 가렸는지 봄.
+  - **anim_side**(새 점검 · 큰 사본): 같은 꼴의 click 30 초 — 함께 다시 돌림.
+  - **explorer_check E-18**: 빈 탐색기의 단추 '[파일 열기]' 를 기다림 — 8단계(`edf38e2b`)에서 '[파일 불러오기]' 로 바뀐 것 · **점검이 낡음**(결함 아님) → rc8 가지 `66cc3b98` 에서 고침(rc7 에는 코드 0).
+- 진 것이 판 카드 · 한 장 · M1 위에서 본 bar 에 닿지 않음(지금까지).
+
 **12/13 20:07 — rc7 ZIP 만듦 · 밤 `night_1213` 시작(20:07 · 22:00 를 기다리지 않음 — 다 준비되어 05:00 까지 틈을 둠)**
 - **ZIP**(rc6wt · `make_bundle.py --ref be8869c2 --version 0.7.0-rc7 --offline` · 밤 앞 혼자): `Sherlock_BARo_ANDA_0.7.0-rc7.zip — 275 files, 106.1 MB`(106,117,813 B) · sha256 `95d26139f6a21f32…` · `--check` → OK · VERSION `0.7.0-rc7` · **`docs/CHECK_rc7.md` 들어 있음**(d1213 의 274 + 1) · 흔적 이름 0 · rc6wt `git status` 0 줄. 놓인 곳 `~/r2r_v070/rc6wt/release/`.
 - **밤**: `night.sh be8869c2 ~/r2r_v070/night_1213` — `start 20:07 @ be8869c2 · available 4224M · swap 0` · e2ewt 가 `be8869c2` 로. 차례: 옛 틀 e2e 전체 → 2판 점검 221(dev · 큰 사본 · 2b · 장면 사본 — 고친 셋째 갈래에 m1_card · c1) → sync_sweep. 끝나면 `_summary.txt` 를 NOW 에.
