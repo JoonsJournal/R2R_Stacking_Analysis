@@ -2893,5 +2893,6 @@
  "baro.card.settle.p.already": "in place from the start",
  "baro.d1.alongFootV2": "{m} · µm · first {n} bars · the same values as the roll trend window",
  "baro.d1.toCause": "Cause analysis with this equipment's other rolls ▸",
- "baro.c1.cannotK": "Cannot tell (found in {k} / {n} rolls)"
+ "baro.c1.cannotK": "Cannot tell (found in {k} / {n} rolls)",
+ "baro.d1.flat": "no trend"
 }

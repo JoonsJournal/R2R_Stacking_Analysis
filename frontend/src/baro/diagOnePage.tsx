@@ -12,7 +12,7 @@ import { useWinLink } from '../lib/winLink';
 import { Glyph } from './glyphs/Glyph';
 import { diagMarkdown, localDay, saveMarkdown } from '../lib/diagMarkdown';
 import { Lko } from '../lib/labels';
-import { LEVEL_KO } from '../lib/effect';
+import { LEVEL_KO, levelColor } from '../lib/effect';
 import { GLYPH_KEYS } from '../lib/glyphs';
 import { PLATE_BL, PLATE_OR } from '../lib/cardPlate';
 import { saveCardPng } from '../lib/cardPng';
@@ -21,7 +21,6 @@ import { PlatePanel } from '../views/cause/platePanel';
 const SIDE_COLOUR: Record<string, string> = { equip: PLATE_OR, roll: PLATE_BL, camera: 'rgba(203,213,225,0.85)' };
 const KIND: Record<string, { mark: string; colour: string }> = { support: { mark: '✔', colour: '#4ade80' }, oppose: { mark: '✖', colour: PLATE_OR }, unknown: { mark: '?', colour: 'currentColor' }, info: { mark: '·', colour: 'currentColor' } }; // (the text's colour — light and dark)
 const LEVELS: EffectLevel[] = ['none', 'small', 'big', 'grade'];
-const LEVEL_FILL: Record<EffectLevel, string> = { none: '#4ade80', small: '#fbbf24', big: '#fca5a5', grade: '#ef4444' }; // (S7-197 D-1: fixed per bucket)
 const HATCH = 'repeating-linear-gradient(135deg, rgba(154,160,166,0.35) 0 6px, rgba(154,160,166,0.15) 6px 12px)';
 const AXIS_X = 36;
 const SAW_N = 8; // (시안 13:55: the first bars only — readable; the whole roll is the roll trend window's)
@@ -42,7 +41,8 @@ function rollNumbers(r: RollTrendRoll | undefined) {
   // (the rows carry Ax · By combined — rot = By − Ax · shear = Ax + By; reset · main are per mode: the row = main's, else the wording's word, else its pair)
   const rowKey = !s ? null : [main, ...(r?.wording?.words ?? []), main === 'Ax' || main === 'By' ? 'rot' : null].find((k): k is string => !!k && !!s.rows[k]) ?? null;
   const row = rowKey ? s?.rows[rowKey] : undefined;
-  return { main, rowKey, pcts, total, rho, E, row, n: s?.uids.length ?? 0 };
+  const flat = !!r && (r.none === true || r.wording?.kind === 'none' || r.wording?.share === 0); // (S7-198 D-7: no trend inside a bar)
+  return { main, rowKey, pcts, total, rho: flat ? null : rho, E: flat ? null : E, row, flat, n: s?.uids.length ?? 0 };
 }
 
 export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { diag: Diagnosis; /** the roll trend this window already gets (rt.d) */ trend: RollTrend | null;
@@ -56,7 +56,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
   const r = rolls[Math.min(pick, Math.max(0, rolls.length - 1))];
   const N = rollNumbers(r);
   const one = diag.level <= 1;
-  const mode = [N.rowKey, N.main].find((k): k is string => !!k && GLYPH_KEYS.mode.includes(k)) ?? null;
+  const mode = N.flat ? null : [N.rowKey, N.main].find((k): k is string => !!k && GLYPH_KEYS.mode.includes(k)) ?? null;
   const mName = (x: string) => { const k = `rtmode_${x}`, ko = Lko(k); return ko && ko !== k ? w(`baro.lbl.${k}`, {}, ko) : x; };
   const modeName = N.rowKey ?? N.main ? mName((N.rowKey ?? N.main)!) : null;
   const rollName = (id: string) => id.split('@')[0];
@@ -74,8 +74,8 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
       <span style={{ display: 'inline-flex' }}><Glyph set={mode ? 'mode' : 'solid'} k={mode ?? 'normal'} size={40} level={2} title={false} /></span>
       <b style={{ fontSize: 24 }} data-testid="d1-title">{w('baro.d1.title', { t: title }, `${title} · 진단`)}</b>
       <span className="chip warn" data-testid="d1-chip">{w('baro.d1.chip', { dots: `${'●'.repeat(diag.level)}${'○'.repeat(Math.max(0, 5 - diag.level))}`, n: diag.rolls.length }, `근거 ${'●'.repeat(diag.level)}${'○'.repeat(Math.max(0, 5 - diag.level))} · 롤 ${diag.rolls.length} 개`)}</span>
-      <div style={{ maxWidth: 360 }}><b style={{ fontSize: 20 }} data-testid="d1-inside">{r && r.enough === false ? w('baro.d1.notJudged', { why: r.why ?? '–' }, `판정 못 함 — ${r.why ?? '–'}`) : grows ?? diag.head.inside}</b><div className="small muted">{w('baro.d1.insideSub', {}, 'bar 안에서 자라는 것')}</div></div>
-      <div><b style={{ fontSize: 20 }} data-testid="d1-rho">{N.rho != null ? w('baro.d1.rho', { p: Math.round(N.rho * 100) }, `되돌아감 ${Math.round(N.rho * 100)} %`) : '–'}</b><div className="small muted">{w('baro.d1.rhoSub', {}, 'bar 마다 처음으로')}</div></div>
+      <div style={{ maxWidth: 360 }}><b style={{ fontSize: 20 }} data-testid="d1-inside">{r && r.enough === false ? w('baro.d1.notJudged', { why: r.why ?? '–' }, `판정 못 함 — ${r.why ?? '–'}`) : N.flat ? w('baro.d1.flat', {}, '경향 없음') : grows ?? diag.head.inside}</b><div className="small muted">{w('baro.d1.insideSub', {}, 'bar 안에서 자라는 것')}</div></div>
+      {!N.flat && <div><b style={{ fontSize: 20 }} data-testid="d1-rho">{N.rho != null ? w('baro.d1.rho', { p: Math.round(N.rho * 100) }, `되돌아감 ${Math.round(N.rho * 100)} %`) : '–'}</b><div className="small muted">{w('baro.d1.rhoSub', {}, 'bar 마다 처음으로')}</div></div>}
       {bigLvl && N.pcts && <div><b style={{ fontSize: 20 }} data-testid="d1-head-margin">{`${lvlWord(bigLvl)} ${N.pcts[LEVELS.indexOf(bigLvl)]} %`}</b><div className="small muted">{w('baro.d1.marginSub', {}, '쓴 설계 마진 — 가장 큰 갈래')}</div></div>}
       <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>
         <button type="button" className="btn sm" data-testid="d1-png" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=d1]'); if (el) void saveCardPng(el, `진단_${diag.equip_id}`, 1.5); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
@@ -89,7 +89,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
         return <button key={x.roll} type="button" data-testid="d1-roll" aria-pressed={on} onClick={() => setPick(i)} title={x.roll}
           style={{ textAlign: 'left', border: `2px solid ${on ? PLATE_OR : 'var(--stroke-1)'}`, borderRadius: 8, padding: '8px 10px', background: 'transparent', color: 'inherit', cursor: 'pointer', minWidth: 0 }}>
           <b style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rollName(x.roll)}</b>
-          <span className="small" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.enough === false ? w('baro.d1.notJudged', { why: x.why ?? '–' }, `판정 못 함 — ${x.why ?? '–'}`) : `${x.wording?.words?.map(mName).join(' · ') || mn || '–'}${x.wording?.share != null ? ` · ${share(x.wording.share)} %` : ''}`}</span>
+          <span className="small" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.enough === false ? w('baro.d1.notJudged', { why: x.why ?? '–' }, `판정 못 함 — ${x.why ?? '–'}`) : n.flat ? w('baro.d1.flat', {}, '경향 없음') : `${x.wording?.words?.map(mName).join(' · ') || mn || '–'}${x.wording?.share != null ? ` · ${share(x.wording.share)} %` : ''}`}</span>
         </button>; })}
     </div>);
   const film = (
@@ -128,7 +128,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
         {saw.L && <line x1={saw.L.x0} x2={saw.L.x1} y1={saw.L.y0} y2={saw.L.y1} stroke={PLATE_BL} strokeWidth={1.6} strokeDasharray="5 4" />}
         <text x={saw.W0} y={saw.H1 + 10} fontSize={9} fill="currentColor" opacity={0.7}>{saw.first}</text>
         <text x={saw.W1} y={saw.H1 + 10} fontSize={9} fill="currentColor" opacity={0.7} textAnchor="end">{saw.last}</text>
-        <text x={saw.W0} y={128} fontSize={11} fill={PLATE_OR}>{N.rho != null ? w('baro.d1.sawName', { p: Math.round(N.rho * 100) }, `되돌아감 ${Math.round(N.rho * 100)} % — bar 마다 처음으로`) : w('baro.d1.sawName0', {}, 'bar 마다 시작 → 끝')}</text>
+        {!N.flat && <text x={saw.W0} y={128} fontSize={11} fill={PLATE_OR}>{N.rho != null ? w('baro.d1.sawName', { p: Math.round(N.rho * 100) }, `되돌아감 ${Math.round(N.rho * 100)} % — bar 마다 처음으로`) : w('baro.d1.sawName0', {}, 'bar 마다 시작 → 끝')}</text>}
         <text x={saw.W0} y={144} fontSize={11} fill={PLATE_BL}>{w('baro.d1.lineName', { a: diag.head.along }, `롤을 따라: ${diag.head.along}`)}</text>
       </svg> : <div className="small muted">{w('baro.d1.noSaw', {}, '없음 — 이 롤의 bar 마다 값이 없음')}</div>}
       {saw && <div className="small muted">{w('baro.d1.alongFootV2', { m: modeName ?? '–', n: saw.n }, `${modeName ?? '–'} · µm · 처음 ${saw.n} bar · 롤 경향 창과 같은 값`)}</div>}
@@ -137,9 +137,9 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
     <PlatePanel testid="d1-margin" title={w('baro.d1.marginT', {}, '자란 양이 쓴 설계 마진')}>
       {N.pcts && <>
         <div style={{ display: 'flex', height: 30, borderRadius: 4, overflow: 'hidden', marginBottom: 4 }} data-testid="d1-margin-band" data-n={N.total} data-pcts={N.pcts.join(',')}>
-          {LEVELS.map((k, j) => N.pcts![j] > 0 && <div key={k} data-testid="d1-margin-seg" data-level={k} title={`${lvlWord(k)} · ${N.pcts![j]} %`} style={{ flex: `${N.pcts![j]} 0 0`, background: LEVEL_FILL[k], color: '#111827', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap' }}>{N.pcts![j] >= 8 ? `${N.pcts![j]} %` : ''}</div>)}
+          {LEVELS.map((k, j) => N.pcts![j] > 0 && <div key={k} data-testid="d1-margin-seg" data-level={k} title={`${lvlWord(k)} · ${N.pcts![j]} %`} style={{ flex: `${N.pcts![j]} 0 0`, background: levelColor(k), color: k === 'none' || k === 'small' ? '#111827' : '#ffffff', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap' }}>{N.pcts![j] >= 8 ? `${N.pcts![j]} %` : ''}</div>)}
         </div>
-        <div className="row small" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>{LEVELS.map((k, j) => <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: LEVEL_FILL[k] }} />{`${lvlWord(k)} ${N.pcts![j]} %`}</span>)}</div>
+        <div className="row small" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>{LEVELS.map((k, j) => <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: levelColor(k) }} />{`${lvlWord(k)} ${N.pcts![j]} %`}</span>)}</div>
         <div className="small muted" style={{ marginBottom: 6 }}>{rolls.length > 1 ? w('baro.d1.marginNr', { n: N.total, r: title }, `${title} · 자란 bar ${N.total} 개를 센 몫`) : w('baro.d1.marginN', { n: N.total }, `자란 bar ${N.total} 개를 센 몫`)}</div>
       </>}
       {diag.margin_line ? <div data-testid="d1-margin-line" style={{ fontSize: 14, marginBottom: 8 }}>{rolls.length > 1 && <span className="small muted">{w('baro.d1.marginAll', { n: rolls.length }, `고른 롤 ${rolls.length} 개 모두 — `)}</span>}{diag.margin_line}</div> : <div className="small muted">{w('baro.d1.noMargin', {}, '없음 — 이 답에 마진의 줄이 없음')}</div>}

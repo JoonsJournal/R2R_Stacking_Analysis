@@ -91,7 +91,7 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised }
             <button key={f.key} type="button" data-testid="c1-tile" data-key={f.key} aria-pressed={on} onClick={() => onFam(f.key)}
               style={{ textAlign: 'left', border: `2px solid ${on ? PLATE_OR : 'var(--stroke-1)'}`, borderRadius: 8, padding: '10px 12px', background: 'transparent', color: 'inherit', cursor: 'pointer', minWidth: 0 }}>
               <div className="row" style={{ gap: 8, alignItems: 'center' }}>{GLYPH_KEYS.ph.includes(f.key) && <GlyphPlain set="ph" k={f.key} size={28} />}<b style={{ fontSize: 15 }}>{f.title}</b></div>
-              <div style={{ fontSize: 18, fontWeight: 700, margin: '6px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="c1-tile-num">{tl.line ?? '–'}</div>
+              {tl.line != null ? <div style={{ fontSize: 18, fontWeight: 700, margin: '6px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="c1-tile-num">{tl.line}</div> : <div style={{ height: 8 }} />}{/* (S7-198 B-13: no head number — no line) */}
               <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 {hit.length > 0 && <><span style={{ display: 'inline-flex', gap: 2 }}>{hit.map((h, i) => <span key={i} style={{ width: 10, height: 10, borderRadius: 2, background: h ? PLATE_OR : 'rgba(154,160,166,0.35)' }} />)}</span>
                 <span className="small muted">{w('baro.c1.rollsK', { k, n: hit.length }, `롤 ${k} / ${hit.length}`)}</span></>}
