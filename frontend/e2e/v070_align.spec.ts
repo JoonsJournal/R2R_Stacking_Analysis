@@ -22,6 +22,7 @@ test('the band · the plan · the run · done — and the band goes', async ({ p
   await expect(run).toHaveAttribute('data-status', 'done', { timeout: 240_000 });
   // (S7-191 ④ -2: once done, each data set is one line of the report — none left below, none partial)
   await expect(run.getByTestId('align-report-line').first()).toBeVisible();
+  await expect(run.getByTestId('align-report-line').first().getByTestId('align-pair')).toHaveCount(3); // (rc8 NOTE_1211 #17: before → after as bar pairs — usable · NG · NG rolls)
   await expect(run.getByTestId('align-line')).toHaveCount(0);
   await expect(run.getByTestId('align-partial')).toHaveCount(0);
   await page.keyboard.press('Escape');

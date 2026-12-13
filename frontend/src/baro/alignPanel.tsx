@@ -117,19 +117,32 @@ function report(r: AlignRow): string {
 }
 
 const ab = (a: number | undefined, b: number | undefined) => (a == null || b == null ? '—' : `${a.toLocaleString()} → ${b.toLocaleString()}`);
+/** rc8 (NOTE_1211 §3 #17): before → after as a pair of bars under the numbers — before grey · after the accent (orange when it grew
+ *  where less is better) · scaled to the column's largest line. */
+function Pair({ a, b, max, lessBetter = false, kind }: { a?: number; b?: number; max: number; lessBetter?: boolean; kind: string }) {
+  if (a == null || b == null || max <= 0) return null;
+  const W = 96, w = (v: number) => Math.max(v > 0 ? 2 : 0, (v / max) * W), worse = lessBetter ? b > a : b < a;
+  return (
+    <svg width={W} height={12} style={{ display: 'block', marginLeft: 'auto', marginTop: 2 }} data-testid="align-pair" data-kind={kind} data-a={a} data-b={b} aria-hidden="true">
+      <rect x={W - w(a)} y={0} width={w(a)} height={4} rx={1} fill="rgba(154,160,166,0.55)" />
+      <rect x={W - w(b)} y={7} width={w(b)} height={4} rx={1} fill={worse ? 'var(--status-warn)' : C.accent} />
+    </svg>);
+}
 
 /** S7-185 §2-1: the report as a table — a data set a line · the NG that went down stands out · the sum below · [열기] goes to it. */
 function ReportTable({ rows, close }: { rows: AlignRow[]; close: () => void }) {
   const done = rows.filter((r) => r.state === 'done' || r.state === 'partial');
   const n = (f: (r: AlignRow) => number | undefined) => done.reduce((a, r) => a + (f(r) ?? 0), 0);
   const cell = { padding: '6px 10px', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
+  const mx = (f: (r: AlignRow) => (number | undefined)[]) => done.reduce((m, r) => f(r).reduce((k: number, v) => Math.max(k, v ?? 0), m), 0);
+  const maxV = mx((r) => [r.before?.bars?.valid, r.after?.bars?.valid]), maxG = mx((r) => [r.before?.bars?.ng, r.after?.bars?.ng]), maxR = mx((r) => [r.before?.bars?.ng_rolls, r.after?.bars?.ng_rolls]);
   const line = (key: string, name: ReactNode, r: { a?: number; b?: number; v0?: number; v1?: number; g0?: number; g1?: number; r0?: number; r1?: number; prep?: number; t?: number; e?: number | null }, id?: string) => (
     <tr key={key} data-testid={id ? 'align-report-line' : 'align-report-sum'} style={{ borderTop: `1px solid ${C.line}`, fontWeight: id ? undefined : 600 }}>
       <td style={{ padding: '6px 10px 6px 0' }}>{name}</td>
       <td style={cell}>{(r.a ?? 0) + (r.b ?? 0) > 0 ? `${((r.a ?? 0) + (r.b ?? 0)).toLocaleString()} (${(r.a ?? 0).toLocaleString()} · ${(r.b ?? 0).toLocaleString()})` : '0'}</td>
-      <td style={cell}>{ab(r.v0, r.v1)}</td>
-      <td style={{ ...cell, fontWeight: r.g0 != null && r.g1 != null && r.g1 < r.g0 ? 700 : undefined, color: r.g0 != null && r.g1 != null && r.g1 < r.g0 ? C.accent : undefined }}>{ab(r.g0, r.g1)}</td>
-      <td style={cell}>{ab(r.r0, r.r1)}</td>
+      <td style={cell}>{ab(r.v0, r.v1)}{id && <Pair a={r.v0} b={r.v1} max={maxV} kind="valid" />}</td>
+      <td style={{ ...cell, fontWeight: r.g0 != null && r.g1 != null && r.g1 < r.g0 ? 700 : undefined, color: r.g0 != null && r.g1 != null && r.g1 < r.g0 ? C.accent : undefined }}>{ab(r.g0, r.g1)}{id && <Pair a={r.g0} b={r.g1} max={maxG} lessBetter kind="ng" />}</td>
+      <td style={cell}>{ab(r.r0, r.r1)}{id && <Pair a={r.r0} b={r.r1} max={maxR} lessBetter kind="ngRolls" />}</td>
       <td style={cell}>{r.prep ?? 0}</td>
       <td style={cell}>{sec(r.t)}{r.e != null ? ` (${sec(r.e)})` : ''}</td>
       <td style={{ ...cell, paddingRight: 0 }}>{id ? <button type="button" className="core-btn t-body" data-testid="align-open" onClick={() => { goRoot(id); close(); }}>{t('baro.dsp.open')}</button> : null}</td>
