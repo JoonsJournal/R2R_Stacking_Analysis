@@ -164,7 +164,7 @@ function SizeSpread({ s }: { s: Size }) {
 }
 
 /** rc8 판 6 ①: the plate's marks — big = a full orange disc · small = half · none = a ring · cannot = a dash. */
-function Mark({ state }: { state: Cell['state'] }) {
+export function Mark({ state }: { state: Cell['state'] }) {
   if (state === 'cannot') return <span className="muted" style={{ fontSize: 16 }}>—</span>;
   const r = 10;
   return (

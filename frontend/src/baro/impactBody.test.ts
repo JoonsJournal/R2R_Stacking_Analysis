@@ -16,3 +16,23 @@ describe('impact cell words', () => {
     expect(cellWords(c('margin', null, 'cannot'))).toEqual({ arrow: '', glyph: '—', num: '' });
   });
 });
+
+// rc8 판 6 ①: the plate's marks — big a full orange disc · small (and 'seen') a half · none a ring · cannot a dash
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { Mark } from './impactBody';
+import { PLATE_OR } from '../lib/cardPlate';
+
+describe('impact cell marks (판 6)', () => {
+  const html = (s: 'big' | 'small' | 'yes' | 'none' | 'cannot') => renderToStaticMarkup(createElement(Mark, { state: s }));
+  it('big = the disc filled · small · yes = a half · none = a ring · cannot = a dash', () => {
+    expect(html('big')).toContain(`fill="${PLATE_OR}"`);
+    expect(html('big')).not.toContain('<path');
+    expect(html('small')).toContain('<path');
+    expect(html('yes')).toContain('<path');
+    expect(html('none')).toContain('fill="none"');
+    expect(html('none')).not.toContain('<path');
+    expect(html('cannot')).toContain('—');
+    expect(html('cannot')).not.toContain('<svg');
+  });
+});
