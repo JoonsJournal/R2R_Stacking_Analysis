@@ -4,6 +4,9 @@
 import { expect, test } from '@playwright/test';
 import { watch } from './util';
 
+// (S8-1 rc8: the cause analysis · diagnosis one pages are on by default — this spec reads the old body: both off in its pages)
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { for (const k of ['cause', 'diag']) { try { localStorage.setItem(`anda.baro.cardPlate.${k}`, '0'); } catch { /* */ } } }); }); // onePagesOff
+
 test('roll-trend tab: rows on the common bar axis, views, values, pick, range, ④', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/roll/E2E?tab=trend');

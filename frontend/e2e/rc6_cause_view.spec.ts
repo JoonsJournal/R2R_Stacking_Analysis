@@ -4,6 +4,9 @@
 import { expect, test } from '@playwright/test';
 import { watch } from './util';
 
+// (S8-1 rc8: the cause analysis · diagnosis one pages are on by default — this spec reads the old body: both off in its pages)
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { for (const k of ['cause', 'diag']) { try { localStorage.setItem(`anda.baro.cardPlate.${k}`, '0'); } catch { /* */ } } }); }); // onePagesOff
+
 test('⑤ 원인 분석: from ③ the diagnosis line hands over equipment and rolls; target line, roll list, tabs', async ({ page }) => {
   test.setTimeout(90_000);
   const problems = watch(page);

@@ -15,6 +15,7 @@ const settle = (p) => p.waitForTimeout(1800);
 (async () => {
   const { shot } = OUT ? require('./shot_guard.cjs') : { shot: null };
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' })).newPage();
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {

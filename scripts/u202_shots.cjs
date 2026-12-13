@@ -10,6 +10,7 @@ const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const ctx = await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));

@@ -10,6 +10,7 @@ const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ
 const errors = [];
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
   await ctx.addInitScript(() => {
     const g = window; g.__frames = 0; g.__lost = 0;

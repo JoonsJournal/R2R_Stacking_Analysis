@@ -21,6 +21,7 @@ const pickEq = async (p, eq) => { await p.getByPlaceholder('이름으로 거르�
 const causeOn = async (p) => { await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200); await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click(); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage(); await plateOff(p); // (the old cards' head icons)
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {

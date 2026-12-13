@@ -12,6 +12,7 @@ const KINDS = [['eqmap', 'tab.eq', 'root'], ['eqmapb', 'tab.eq', 'many'], ['eqco
   .filter(([k]) => !process.env.ONLY || process.env.ONLY.split(',').includes(k)); // (ONLY=eqmap,eqlevels — a few)
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const rows = [], errors = [];
   const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
   p.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));

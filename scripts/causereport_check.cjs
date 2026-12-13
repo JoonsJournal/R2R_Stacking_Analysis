@@ -10,6 +10,7 @@ const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.argv[4
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const res = [], errors = [];
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   try {

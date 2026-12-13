@@ -3,6 +3,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settled, watch } from './util';
 
+// (S8-1 rc8: the cause analysis · diagnosis one pages are on by default — this spec reads the old body: both off in its pages)
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { for (const k of ['cause', 'diag']) { try { localStorage.setItem(`anda.baro.cardPlate.${k}`, '0'); } catch { /* */ } } }); }); // onePagesOff
+
 const ribbon = (page: Page) => page.getByRole('navigation', { name: '리본 탭' });
 const btn = (page: Page, id: string) => page.locator(`.ns-ribbon [data-cmd="${id}"]`).first();
 

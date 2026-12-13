@@ -12,6 +12,7 @@ const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail)}`); };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   for (const [vw, vh] of [[1920, 1065], [1366, 768]]) {
     const p = await (await b.newContext({ viewport: { width: vw, height: vh }, colorScheme: 'dark' })).newPage(); await plateOff(p); // (the old form — S7-193a A: the plate behind its switch)
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));

@@ -11,6 +11,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
 (async () => {
   const { shot } = OUT ? require('./shot_guard.cjs') : { shot: null };
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' })).newPage(); await plateOff(p); // (the old card's lines)
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {

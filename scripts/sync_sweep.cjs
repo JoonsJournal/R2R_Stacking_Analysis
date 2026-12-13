@@ -345,6 +345,7 @@ const CASES = {
 
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  if (!process.env.C1) require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   for (const [id, f] of Object.entries(CASES)) {
     if (ONLY.length && !ONLY.includes(id)) continue;
     if (NOT.includes(id)) continue;

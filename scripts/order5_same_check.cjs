@@ -9,6 +9,7 @@ const BASE = process.argv[2];
 const nums = (s) => (s.match(/-?\d+(\.\d+)?/g) ?? []).join(' ');
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const res = [];
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];

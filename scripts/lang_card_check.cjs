@@ -17,6 +17,7 @@ const WANT = { en: { flip: 'SCX16 · FP3 · installed turned 180°', shake: 'SCX
 const CMD = { en: 'baro.lang.en', 'zh-CN': 'baro.lang.zh', ko: 'baro.lang.ko' };
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage(); await plateOff(p); // (the old card's lines)
   p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   const open = async (eq) => {
