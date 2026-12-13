@@ -162,12 +162,17 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
     const after = s.found.flatMap((x) => alone(g.stop_at?.[x.i] ?? []).map((t) => ({ i: x.i, gap: t.gap_min, d: dev(x.i).slice(t.bar - 1, t.bar - 1 + 12) })));
     const startD = dev(s.rep.i).slice(0, 12);
     const stopP = after.length ? (() => {
-      const all = [...startD, ...after.flatMap((a) => a.d)].filter(Number.isFinite), hi = Math.max(1e-9, ...all.map(Math.abs)), W3 = 360, H3 = 170, X3 = (j: number) => 30 + (j / 11) * (W3 - 50), Y3 = (v: number) => 10 + (1 - (v + hi) / (2 * hi)) * (H3 - 40);
+      // (S7-195 A-1: panel 1's vertical scale — the 95 % of the first 20 bars' sizes, as the overlay opens · longer stops orange · shorter blue · the longest and the shortest named)
+      const v20 = s.found.flatMap((x) => dev(x.i).slice(0, 20).map(Math.abs)).filter(Number.isFinite), hi = Math.max(1e-9, v20.length ? quant(v20, 0.95) : 1), W3 = 360, H3 = 170, X3 = (j: number) => 34 + (j / 11) * (W3 - 120), Y3 = (v: number) => 10 + (1 - (Math.max(-hi, Math.min(hi, v)) + hi) / (2 * hi)) * (H3 - 40);
+      const gaps = after.map((a) => a.gap).sort((p, q) => p - q), midGap = gaps.length ? gaps[gaps.length >> 1] : 0, gMax = Math.max(...gaps), gMin = Math.min(...gaps);
       const line = (d: number[]) => d.map((v, j) => (Number.isFinite(v) ? `${j ? 'L' : 'M'}${X3(j).toFixed(1)},${Y3(v).toFixed(1)}` : '')).join('');
       return (<svg viewBox={`0 0 ${W3} ${H3}`} width="100%" height={H3} role="img" aria-label={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} data-testid="settle-plate-stops">
         <line x1={30} x2={W3 - 20} y1={Y3(0)} y2={Y3(0)} stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 3" />
         <path d={line(startD)} fill="none" stroke="currentColor" strokeOpacity={0.7} strokeDasharray="5 4" />
-        {after.map((a, k) => <path key={k} d={line(a.d)} fill="none" stroke={a.gap >= LONG * 0.75 ? PLATE_OR : PLATE_BL} strokeWidth={2} data-testid="settle-plate-stop-line"><title>{`${Math.round(a.gap)} 분`}</title></path>)}
+        {after.map((a, k) => <path key={k} d={line(a.d)} fill="none" stroke={a.gap >= midGap ? PLATE_OR : PLATE_BL} strokeWidth={2} data-testid="settle-plate-stop-line"><title>{`${Math.round(a.gap)} 분`}</title></path>)}
+        {[gMax, gMin].filter((g, k, xs) => xs.indexOf(g) === k).map((g) => { const a = after.find((x) => x.gap === g)!, lastJ = a.d.reduce((m, v, j) => (Number.isFinite(v) ? j : m), 0);
+          return <text key={g} x={X3(lastJ) + 4} y={Y3(a.d[lastJ]) + 4} fontSize={10} fill={g >= midGap ? PLATE_OR : PLATE_BL} data-testid="settle-plate-stop-name">{w('baro.card.settle.p.afterMin', { m: Math.round(g) }, `${Math.round(g)} 분 쉼 뒤`)}</text>; })}
+        <text x={30} y={Y3(hi) + 4} fontSize={10} textAnchor="end" fill="currentColor">{hi.toFixed(1)}</text><text x={30} y={Y3(-hi) + 4} fontSize={10} textAnchor="end" fill="currentColor">{(-hi).toFixed(1)}</text>
         <text x={30} y={H3 - 8} fontSize={10} fill="currentColor" fillOpacity={0.7}>{w('baro.card.settle.p.stopX', {}, '쉼 뒤 bar 1 → 12')}</text>
       </svg>); })() : <div className="small muted" data-testid="settle-plate-stops-none">{nStops ? w('baro.card.settle.p.tooMany', { m: Math.round(LONG) }, `없음 — 쉼(${Math.round(LONG)} 분 안팎)이 거의 bar 마다라 쉼 뒤를 따로 가를 수 없음`) : w('baro.card.settle.p.noStop2', {}, '없음 — 이 롤들에는 긴 쉼 뒤의 bar 가 없음')}</div>;
     return (
@@ -175,8 +180,8 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
         {headP}{filmP}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
           <PlatePanel testid="settle-plate-over" title={w('baro.card.settle.p.over', {}, '처음을 맞춘 겹친 선')} foot={w('baro.card.settle.p.overFoot', {}, '옅은 선 = 롤마다 · 점선 = 맞춘 곡선 · 0 = 제 수준')}>
-            <Overlay lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} fit={s.rep.fit} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></PlatePanel>
-          <PlatePanel testid="settle-plate-heat" title={w('baro.card.settle.p.heat', {}, '롤 × 처음 12 bar')} foot={w('baro.card.settle.p.heatFoot', { top: top.toFixed(1) }, `옅음 0 — 짙음 ${top.toFixed(1)} µm · 흰 테 = 긴 쉼 뒤 · 모든 롤이 처음에 짙음 = 설비의 버릇`)}>{heatSvg}</PlatePanel>
+            <Overlay width={380} lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} fit={s.rep.fit} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></PlatePanel>
+          <PlatePanel testid="settle-plate-heat" title={s.found.length < rolls.length ? w('baro.card.settle.p.heatFound', { k: s.found.length, n: rolls.length }, `롤 × 처음 12 bar — 나온 롤만(${s.found.length} / ${rolls.length})`) : w('baro.card.settle.p.heat', {}, '롤 × 처음 12 bar')} foot={w('baro.card.settle.p.heatFoot', { top: top.toFixed(1) }, `옅음 0 — 짙음 ${top.toFixed(1)} µm · 흰 테 = 긴 쉼 뒤 · 모든 롤이 처음에 짙음 = 설비의 버릇`)}>{heatSvg}</PlatePanel>
           <PlatePanel testid="settle-plate-stop" title={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} foot={w('baro.card.settle.p.stopFoot', {}, '점선 = 롤의 처음 · 다시 나오고 쉼이 길수록 큼 = 열 · 안정 쪽 / 안 나옴 = 시트 쪽')}>{stopP}</PlatePanel>
         </div>
         <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.settle.p.foot', {}, '재료: 이미 셈하는 시작값의 곡선 · 크기 · 쉼 — 새 셈 없음')}</div>
@@ -191,8 +196,8 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
 
 /** ② with the charts' one set of controls (U-185): bar order across (bars 1 ~ 20 first · zoom · pan to every bar) · the values zoom
  *  (Shift + wheel over the value axis) · Home both back. A line pressed → that roll (동기화 나). */
-function Overlay({ lines, fit, n, nth, aria, onRoll }: { lines: { d: number[]; roll: string }[]; fit?: Fit; n: number | null; nth: (k: number) => string; aria: string; onRoll?: (roll: string) => void }) {
-  const W2 = 420, H2 = 150, L2 = 36, T2 = 8;
+function Overlay({ lines, fit, n, nth, aria, onRoll, width = 420 }: { lines: { d: number[]; roll: string }[]; fit?: Fit; n: number | null; nth: (k: number) => string; aria: string; onRoll?: (roll: string) => void; width?: number /* (S7-195 A-3: the plate's narrower panel) */ }) {
+  const W2 = width, H2 = 150, L2 = 36, T2 = 8;
   const maxN = Math.max(20, ...lines.map((l) => l.d.length));
   const [range, setRange] = useState<[number, number] | null>(null), [vz, setVz] = useState(1), [tool, setTool] = useState<Tool>('select');
   const box = useRef<HTMLDivElement | null>(null);

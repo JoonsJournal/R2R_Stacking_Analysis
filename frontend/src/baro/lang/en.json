@@ -2845,5 +2845,7 @@
  "baro.c1.side.rest": "other · unknown",
  "baro.c1.tile.sway": "every {n} layers · ±{a} µm",
  "baro.c1.tile.settle": "{a} µm · bar {n}",
- "baro.c1.tile.step": "{cam} · from roll {r}"
+ "baro.c1.tile.step": "{cam} · from roll {r}",
+ "baro.card.settle.p.afterMin": "after {m} min stop",
+ "baro.card.settle.p.heatFound": "Rolls × the first 12 bars — the rolls it came out in ({k} / {n})"
 }

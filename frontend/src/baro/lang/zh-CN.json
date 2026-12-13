@@ -2845,5 +2845,7 @@
  "baro.c1.side.rest": "其他 · 未知",
  "baro.c1.tile.sway": "每 {n} 层 · ±{a} µm",
  "baro.c1.tile.settle": "{a} µm · 第 {n} 个 bar",
- "baro.c1.tile.step": "{cam} · 从第 {r} 卷起"
+ "baro.c1.tile.step": "{cam} · 从第 {r} 卷起",
+ "baro.card.settle.p.afterMin": "停 {m} 分钟后",
+ "baro.card.settle.p.heatFound": "卷 × 前 12 个 bar — 仅出现的卷（{k} / {n}）"
 }

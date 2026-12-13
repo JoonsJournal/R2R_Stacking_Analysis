@@ -5,7 +5,7 @@
 // explorer's pick stays) · S20 another data set (the lead let go) · S22 the language there and back (the pick · the bar the same) ·
 // S08b · S08c · S15 (대조표 X3 · X4 — 선택 해제 · 아래 모두 고르기 · 넘기기가 지금 묶음을 놓음).
 // The rest of the table's rows join as CASES (one function each). Big copy · its rep answer: GROUP=EQ077|CM03.
-// Usage: [ONLY=S05,S11] [NOT=S42,S43] [GROUP=EQ077|CM03] node scripts/sync_sweep.cjs <base>
+// Usage: [C1=1 — the cause analysis as one page] [ONLY=S05,S11] [NOT=S42,S43] [GROUP=EQ077|CM03] node scripts/sync_sweep.cjs <base>
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const BASE = process.argv[2], GROUP = process.env.GROUP || 'EQ077|CM03', ONLY = (process.env.ONLY || '').split(',').filter(Boolean), NOT = (process.env.NOT || '').split(',').filter(Boolean); // (NOT: rows another copy runs — the scene copy's SCX16)
@@ -40,14 +40,24 @@ const leadByCell = async (p) => { // (a model picked · the roll matrix · a cel
 };
 const noLead = async (p, name) => { const now = await nowLine(p), h = await heads(p); check(`${name}: 지금 '${now}' · 머리에 '따름:' ${h.filter((x) => /따름:/.test(x.head)).length}`, !now && h.every((x) => !/따름:/.test(x.head)), { now, h }); };
 
+// (S7-195 B-7 · C1=1: the cause analysis as one page — a finding is shown by its tile; else the old body's tab, as before)
+const toOldBody = async (p) => { // (the old body's buttons — the one page's [자세히 ▸] first when it is on)
+  const body = p.getByTestId('cause-body').first();
+  await Promise.race([body.locator('[data-testid=cause-found]').waitFor({ timeout: 180000 }), body.locator('[data-testid=c1]').waitFor({ timeout: 180000 })]).catch(() => {});
+  if (await body.getByTestId('c1').count()) { await body.getByTestId('c1-old').first().click(); await p.waitForTimeout(800); }
+};
+const causeShow = async (p, body, tab, fam) => {
+  await Promise.race([body.locator('[data-testid=cause-found]').waitFor({ timeout: 180000 }), body.locator('[data-testid=c1]').waitFor({ timeout: 180000 })]).catch(() => {});
+  if (await body.getByTestId('c1').count()) { const t = body.locator(`[data-testid=c1-tile][data-key=${fam}]`); if (await t.count()) await t.first().click(); }
+  else await body.locator(`[data-testid=cause-tab-${tab}]`).first().click().catch(() => {});
+  await p.waitForTimeout(800);
+};
 // (U-202 · 검토 S7-163f §2-3: '돌려 보기' is the group's value — the scene copy's turned equipment (EV_EQ=SCX16): its cause card [FP ▸])
 const turnOpen = async (p) => {
   const EV = process.env.EV_EQ || 'SCX16';
   await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EV); await p.waitForTimeout(800);
   await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);
-  await open(p, 'tab.cause', 'causean'); await p.getByTestId('cause-tab-camera').first().waitFor({ timeout: 180000 }).catch(() => {});
-  if (!(await p.getByTestId('cause-tab-camera').count())) return false;
-  await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1500);
+  await open(p, 'tab.cause', 'causean'); await causeShow(p, p.getByTestId('cause-body').first(), 'camera', 'cam_flip'); await p.waitForTimeout(700);
   if (!(await p.getByTestId('cause-card-turn-fp').count())) return false;
   await p.getByTestId('cause-card-turn-fp').first().click();
   await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 180000 }); await p.waitForTimeout(1500);
@@ -181,8 +191,7 @@ const CASES = {
   // (걸음 0 S7 자리 잡기 §4 가 · 라: the settling card on EQ017 · CM31 (big copy) — another equipment picked → not EQ017's card · reload → the card again, its own)
   async S33(p) { await start(p); await p.getByPlaceholder('이름으로 거르기').fill('EQ017'); await p.waitForTimeout(700); await unfold(p, 2);
     await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: 'CM31' }).first().click(); await p.waitForTimeout(800);
-    await open(p, 'tab.cause', 'causean'); const body = p.getByTestId('cause-body').first(); await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 });
-    await body.locator('[data-testid=cause-tab-position]').click(); await p.waitForTimeout(800);
+    await open(p, 'tab.cause', 'causean'); const body = p.getByTestId('cause-body').first(); await causeShow(p, body, 'position', 'settle');
     const t0 = (await body.getByTestId('settle-card-title').innerText().catch(() => '')).trim();
     await p.getByPlaceholder('이름으로 거르기').fill(''); await p.waitForTimeout(700); await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(6000);
     const t1 = (await p.getByTestId('cause-body').first().getByTestId('settle-card-title').innerText().catch(() => '')).trim();
@@ -191,7 +200,7 @@ const CASES = {
   async S34(p) { await CASES.S33(p); res.pop(); await p.getByPlaceholder('이름으로 거르기').fill('EQ017'); await p.waitForTimeout(700); await unfold(p, 2);
     await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: 'CM31' }).first().click(); await p.waitForTimeout(6000);
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(3000); const body = p.getByTestId('cause-body').first();
-    await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 }).catch(() => {}); await body.locator('[data-testid=cause-tab-position]').click().catch(() => {}); await p.waitForTimeout(800);
+    await causeShow(p, body, 'position', 'settle');
     const n = await body.getByTestId('settle-card').count(), t = (await body.getByTestId('settle-card-title').innerText().catch(() => '')).trim();
     check(`S34 (라) 새로 고침 뒤 카드 ${n} '${t}'`, n === 1 && t.startsWith('EQ017 · '), { n, t });
   },
@@ -204,7 +213,7 @@ const CASES = {
   async S43(p) { // (나) the FP chart ↔ the animation — in the page and in a separate window, both ways
     if (!(await turnOpen(p))) return noTurnCard('S43');
     const cam = (await turnHead(p)).cams;
-    await W.winOf(p, 'causean'); await p.getByTestId('cause-tab-camera').first().click(); await p.waitForTimeout(1000);
+    await W.winOf(p, 'causean'); await causeShow(p, p.getByTestId('cause-body').first(), 'camera', 'cam_flip'); await p.waitForTimeout(500);
     await p.getByTestId('cause-card-turn-anim').first().click(); await p.getByTestId('anim-body').last().waitFor({ timeout: 120000 }); await p.waitForTimeout(1500);
     await W.arrange(p, 'tile'); await p.waitForTimeout(2000);
     const fp = p.getByTestId('fprun-body').last(), an = () => p.getByTestId('anim-body').last().getAttribute('data-turn');
@@ -259,7 +268,7 @@ const CASES = {
     const EV = process.env.EV_EQ || 'EQ102'; // (an equipment whose cause analysis finds a family — the big copy's most phenomena: EQ102)
     await start(p); await p.getByPlaceholder('이름으로 거르기').fill(EV); await p.waitForTimeout(800);
     await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(400);
-    await open(p, 'tab.cause', 'causean'); await p.getByTestId('cause-tabs').first().waitFor({ timeout: 180000 });
+    await open(p, 'tab.cause', 'causean'); await toOldBody(p); await p.getByTestId('cause-tabs').first().waitFor({ timeout: 180000 });
     let rolls = [];
     for (const fam of await p.locator('[data-testid^=cause-fam-]').evaluateAll((es) => es.map((e) => e.getAttribute('data-testid')))) {
       await p.getByTestId(fam).first().click(); await p.waitForTimeout(500);
@@ -279,8 +288,7 @@ const CASES = {
   },
   async S35(p) { if (!process.env.SW_GROUP) { console.log('skip S35 · S36 — SW_GROUP 없음(큰 사본 · x16 에 사행 카드가 나오는 설비가 없음 — 장면 보기 sway_card_check 로 봄)'); return; } await start(p); await p.getByPlaceholder('이름으로 거르기').fill(SW_EQ); await p.waitForTimeout(700); await unfold(p, 2);
     await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: SW_MODEL }).first().click(); await p.waitForTimeout(800);
-    await open(p, 'tab.cause', 'causean'); const body = p.getByTestId('cause-body').first(); await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 });
-    await body.locator('[data-testid=cause-tab-sway]').click(); await p.waitForTimeout(800);
+    await open(p, 'tab.cause', 'causean'); const body = p.getByTestId('cause-body').first(); await causeShow(p, body, 'sway', 'sway');
     const t0 = (await body.getByTestId('sway-card-title').innerText().catch(() => '')).trim();
     await p.getByPlaceholder('이름으로 거르기').fill(''); await p.waitForTimeout(700); await p.locator('[role=treeitem][aria-level="2"]').filter({ hasNotText: SW_EQ }).first().click(); await p.waitForTimeout(6000);
     const t1 = (await p.getByTestId('cause-body').first().getByTestId('sway-card-title').innerText().catch(() => '')).trim();
@@ -289,7 +297,7 @@ const CASES = {
   async S36(p) { if (!process.env.SW_GROUP) return; await CASES.S35(p); res.pop(); await p.getByPlaceholder('이름으로 거르기').fill(SW_EQ); await p.waitForTimeout(700); await unfold(p, 2);
     await p.locator('[role=treeitem][aria-level="3"]').filter({ hasText: SW_MODEL }).first().click(); await p.waitForTimeout(6000);
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(3000); const body = p.getByTestId('cause-body').first();
-    await body.locator('[data-testid=cause-found]').waitFor({ timeout: 120000 }).catch(() => {}); await body.locator('[data-testid=cause-tab-sway]').click().catch(() => {}); await p.waitForTimeout(800);
+    await causeShow(p, body, 'sway', 'sway');
     const n = await body.getByTestId('sway-card').count(), t = (await body.getByTestId('sway-card-title').innerText().catch(() => '')).trim();
     check(`S36 (라) 새로 고침 뒤 사행 카드 ${n} '${t}'`, n === 1 && t.startsWith(`${SW_EQ} · `), { n, t });
   },
@@ -341,6 +349,7 @@ const CASES = {
     if (ONLY.length && !ONLY.includes(id)) continue;
     if (NOT.includes(id)) continue;
     const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, ...(process.env.OUT ? { colorScheme: 'dark' } : {}) })).newPage(); // (OUT: pictures — dark)
+    if (process.env.C1) await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.cause', '1'); } catch { /* */ } }); // (S7-195 B-7: the one page on)
     p.on('pageerror', (e) => errors.push(`${id}: ${String(e).slice(0, 160)}`));
     try { await f(p); } catch (e) { check(`${id} 멈춤`, false, String(e).split('\n').filter((l) => /waiting for|Error/.test(l)).slice(0, 2).join(' | ')); }
     await p.close();
