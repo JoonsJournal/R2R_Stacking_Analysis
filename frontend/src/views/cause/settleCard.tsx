@@ -171,8 +171,10 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
         <line x1={30} x2={W3 - 20} y1={Y3(0)} y2={Y3(0)} stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 3" />
         <path d={line(startD)} fill="none" stroke="currentColor" strokeOpacity={0.7} strokeDasharray="5 4" />
         {after.map((a, k) => <path key={k} d={line(a.d)} fill="none" stroke={a.gap >= midGap ? PLATE_OR : PLATE_BL} strokeWidth={2} data-testid="settle-plate-stop-line"><title>{`${Math.round(a.gap)} 분`}</title></path>)}
-        {[gMax, gMin].filter((g, k, xs) => xs.indexOf(g) === k).map((g) => { const a = after.find((x) => x.gap === g)!, lastJ = a.d.reduce((m, v, j) => (Number.isFinite(v) ? j : m), 0);
-          return <text key={g} x={X3(lastJ) + 4} y={Y3(a.d[lastJ]) + 4} fontSize={10} fill={g >= midGap ? PLATE_OR : PLATE_BL} data-testid="settle-plate-stop-name">{w('baro.card.settle.p.afterMin', { m: Math.round(g) }, `${Math.round(g)} 분 쉼 뒤`)}</text>; })}
+        {(() => { // (S7-197 §3: the names in the right margin past every line · pushed 12 apart — they crossed the lines at 1366)
+          const names = [gMax, gMin].filter((g, k, xs) => xs.indexOf(g) === k).map((g) => { const a = after.find((x) => x.gap === g)!, lastJ = a.d.reduce((m, v, j) => (Number.isFinite(v) ? j : m), 0); return { g, y: Y3(a.d[lastJ]) + 4 }; }).sort((p, q) => p.y - q.y);
+          for (let k = 1; k < names.length; k++) if (names[k].y - names[k - 1].y < 12) names[k].y = names[k - 1].y + 12;
+          return names.map(({ g, y }) => <text key={g} x={X3(11) + 8} y={Math.min(H3 - 2, Math.max(10, y))} fontSize={10} fill={g >= midGap ? PLATE_OR : PLATE_BL} data-testid="settle-plate-stop-name">{w('baro.card.settle.p.afterMin', { m: Math.round(g) }, `${Math.round(g)} 분 쉼 뒤`)}</text>); })()}
         <text x={30} y={Y3(hi) + 4} fontSize={10} textAnchor="end" fill="currentColor">{hi.toFixed(1)}</text><text x={30} y={Y3(-hi) + 4} fontSize={10} textAnchor="end" fill="currentColor">{(-hi).toFixed(1)}</text>
         <text x={30} y={H3 - 8} fontSize={10} fill="currentColor" fillOpacity={0.7}>{w('baro.card.settle.p.stopX', {}, '쉼 뒤 bar 1 → 12')}</text>
       </svg>); })() : <div className="small muted" data-testid="settle-plate-stops-none">{nStops ? w('baro.card.settle.p.tooMany', { m: Math.round(LONG) }, `없음 — 쉼(${Math.round(LONG)} 분 안팎)이 거의 bar 마다라 쉼 뒤를 따로 가를 수 없음`) : w('baro.card.settle.p.noStop2', {}, '없음 — 이 롤들에는 긴 쉼 뒤의 bar 가 없음')}</div>;

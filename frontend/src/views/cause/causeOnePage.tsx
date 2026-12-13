@@ -48,13 +48,16 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised }
   const nBars = d.rolls.reduce((a, r) => a + (r.n_bars ?? 0), 0);
   const fams = [...d.families].sort((a, b) => size(b) - size(a));
   // (S7-197 B-9: evidence level ≤ 1 — the rule the diagnosis page keeps (`one`): the verdict leads · the sides stay small and hatched)
-  const one = d.level <= 1;
+  // (+ 12/13 seen on the big copy EQ106: level 2 (5 rolls) but the picked finding is in 1 roll — its verdict 'cannot tell' beside a big
+  //  '롤 쪽 80 %'. The same '3 rolls' rule on the picked finding's own rolls (per_roll — numbers, not its sentence))
+  const famRolls = fam ? fam.per_roll.filter((v) => v != null && v !== 0).length : 0;
+  const one = d.level <= 1 || (!!fam && famRolls < 3);
   const HATCH = 'repeating-linear-gradient(135deg, rgba(154,160,166,0.35) 0 6px, rgba(154,160,166,0.15) 6px 12px)';
   const head = (
     <div className="row" style={{ gap: 22, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }} data-testid="c1-head">
       <b style={{ fontSize: 24 }} data-testid="c1-title">{w('baro.c1.title', { eq: d.equip_id }, `${d.equip_id} · 원인 분석`)}</b>
       <span className="chip warn" data-testid="c1-chip">{w('baro.c1.chip', { n: d.rolls.length, b: nBars.toLocaleString() }, `롤 ${d.rolls.length} · bar ${nBars.toLocaleString()}`)}</span>
-      {one && <div><b style={{ fontSize: 24 }} data-testid="c1-cannot">{w('baro.c1.cannot', { n: d.rolls.length }, `가를 수 없음(롤 ${d.rolls.length}개)`)}</b>
+      {one && <div><b style={{ fontSize: 24 }} data-testid="c1-cannot">{d.level <= 1 ? w('baro.c1.cannot', { n: d.rolls.length }, `가를 수 없음(롤 ${d.rolls.length}개)`) : w('baro.c1.cannotK', { k: famRolls, n: d.rolls.length }, `가를 수 없음(나온 롤 ${famRolls} / ${d.rolls.length})`)}</b>
         <div className="small muted">{top ? w('baro.c1.nearest', { s: `${sideWord(top)} ${sides[top].pct}` }, `가장 가까운 쪽 — ${sideWord(top)} ${sides[top].pct}`) : w('baro.c1.from3', {}, '롤 3 개부터 가름')}</div></div>}
       {!one && top && <div><b style={{ fontSize: 24, color: SIDE_COLOUR[top] }} data-testid="c1-side">{`${sideWord(top)} ${sides[top].pct}`}</b><div className="small muted">{w('baro.c1.sideSub', {}, '고른 것의 가장 그럴듯한 쪽')}</div></div>}
       <div><b style={{ fontSize: 24 }} data-testid="c1-found">{w('baro.c1.found', { n: d.families.length }, `찾은 것 ${d.families.length}`)}</b><div className="small muted">{w('baro.c1.foundSub', {}, '큰 것부터 왼쪽에')}</div></div>
