@@ -63,7 +63,8 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised }
     <PlatePanel testid="c1-where" title={w('baro.c1.where', {}, '어디의 문제인가 — 띠의 길이 = 그쪽일 가능성')}>
       {SIDE_ORDER.some((k) => sides[k]) ? (() => { // (S7-194 B-2: the four sides to 100 % — what the answer leaves = '그 밖 · 모름' grey · only the largest side coloured)
         const segs = SIDE_ORDER.filter((k) => sides[k]).map((k) => ({ k, p: sides[k].p, word: `${sideWord(k)} ${sides[k].pct}` })), rest = Math.max(0, 1 - segs.reduce((a, x) => a + x.p, 0));
-        if (rest > 0.005) segs.push({ k: 'rest' as never, p: rest, word: `${w('baro.c1.side.rest', {}, '그 밖 · 모름')} ${Math.round(rest * 100)} %` });
+        const shown = segs.reduce((a, x) => a + (parseInt(x.word.replace(/^.*?(\d+)\s*%.*$/, '$1'), 10) || 0), 0); // (S7-196 §2: the last piece takes what the shown % leave — the band says 100)
+        if (rest > 0.005) segs.push({ k: 'rest' as never, p: rest, word: `${w('baro.c1.side.rest', {}, '그 밖 · 모름')} ${Math.max(0, 100 - shown)} %` });
         const greys = ['rgba(148,163,184,0.55)', 'rgba(100,116,139,0.55)', 'rgba(71,85,105,0.6)', 'rgba(51,65,85,0.7)'];
         return (<div style={{ display: 'flex', height: 30, borderRadius: 4, overflow: 'hidden' }} data-testid="c1-sides">
           {segs.map((x, j) => <div key={x.k} data-testid="c1-side-seg" data-side={x.k} title={x.word}

@@ -16,9 +16,9 @@ import { SankeyTab } from './cause/SankeyTab';
 import { CamBand, mixedSign } from './cause/camBand';
 import { CamFlipCard, CamGrid, CamShakeCard } from './cause/camCards';
 import { CamTurnCard, TurnLinesList, type TurnLines } from './cause/camTurn';
-import { SettleCard } from './cause/settleCard';
-import { RadiusCard } from './cause/radiusCard';
-import { SwayCard } from './cause/swayCard';
+import { SettleCard, settleRolls } from './cause/settleCard';
+import { RadiusCard, radiusRolls, type Radius } from './cause/radiusCard';
+import { SwayCard, swayRolls, type Sway } from './cause/swayCard'; // (S7-196: a card that draws nothing (its helper finds none) → its tab's old body)
 import { CauseOnePage } from './cause/causeOnePage';
 import { plateOn } from '../lib/cardPlate';
 import { useAsync } from '../hooks';
@@ -162,9 +162,9 @@ export default function CauseView() {
   const c1Lead = inWindow ? host?.toLead : undefined;
   const cardFor = (f: CauseFamily) => {
     if (!d) return null;
-    if (f.key === 'sway') return <SwayCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
-    if (f.key === 'settle') return <SettleCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
-    if (f.key === 'radius') return <RadiusCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
+    if (f.key === 'sway' && swayRolls(f as Sway)) return <SwayCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
+    if (f.key === 'settle' && settleRolls(f as never)) return <SettleCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
+    if (f.key === 'radius' && radiusRolls(f as Radius)) return <RadiusCard eq={d.equip_id} f={f} rolls={d.rolls} onRoll={c1Lead} />;
     if (f.key === 'cam_flip' && f.tests.turn) return <CamTurnCard eq={d.equip_id} f={f} rolls={d.rolls} onFp={c1Fp} onAnim={inWindow && host?.toAnim ? host.toAnim : undefined} onWhatif={inWindow && host?.toWhatif ? host.toWhatif : undefined} />;
     if (f.key === 'cam_flip' && d.camera) return <CamFlipCard eq={d.equip_id} f={f} bands={d.camera.bands ?? []} channels={d.camera.channels} onFp={c1Fp} />;
     if (f.key === 'cam_noise') return <ShakeCardFor eq={d.equip_id} cam={Number(f.tests.T15)} loud={(f.tests.rolls as string[] | undefined) ?? []} of={Number(f.tests.of_rolls ?? 0)} />;
