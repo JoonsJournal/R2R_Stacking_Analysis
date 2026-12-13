@@ -1,3 +1,14 @@
+**12/13 17:23 — 18:00 마감 판정에 쓸 것(S7-199 §2) · u205f 초록 · rc7 = `be8869c2`**
+
+① **rc7 의 끝 커밋 = `be8869c2`**(코드는 `ca4b0d79` — u205f 초록: e2e 899 passed · 1 flaky · 16 skipped · 36.1 분 · flaky = `fp.spec.ts:191`(옛 틀 띠 높이 끌기 — 오늘 손대지 않은 곳 · 다시 돌아 지남) · `ca4b0d79` → `be8869c2` 는 `CHECK_rc7.md` 10 줄뿐). 이 뒤 rc7 가지에 코드 0.
+② **12/10 rc6 뒤에 든 것 = CHECK_rc7 의 줄**(awk 로 셈 — 48 줄): 자료 길 D1 ~ D7(7) · 현장 카드 P1 ~ P10(10 — P6 만약 보기 3D 포함) · 돌려 보기 R1 ~ R4(4) · 만약 보기 W1 ~ W5(5) · 계산 속도 S1 ~ S4(4) · 8단계 E1 ~ E6(6) · 낱말 L1(1) · 알고 있는 것 K(11) + 00 깔기 · 월요일 차례 0-1 ~ 0-4. 커밋으로는 80fef6ae(지난 밤) → be8869c2 165 개(그 가운데 frontend/src · backend 를 건드린 것 151).
+③ **꺼진 채 나가는 것 셋**(`PLATE_DEFAULT` 끔): 원인 분석 한 장(P8 · `cause`) · 진단 한 장(P10 · `diag`) · M2 목표 곡선의 손잡이(P9 · `m2handle`). 켜진 것 여섯: 사행 · 회전 · 흔들림 · 변하는 모양 · 자리 잡기 · M1 위에서 본 bar(`m1top`). 모두 설정 › 지역과 언어 › 현장 카드를 판 대로(CHECK 0-4).
+④ **알고 있는 것 K 11 줄**: K1(맞추기 예상 때 — 기록 없을 때 크게) · K3(M1 표의 `-0.00`) · K4(미리 셈 NotReady → 본 프로세스) · K5(A49 자리) · K6(한 장 타일의 롤 칸 — rc8 가지에 이미 있음) · K7(견줌 '다음 판에서') · K8(맞추기 막대 예상 때 나눔) · K9(rc6 의 만약 보기 카메라 고름 결함 — rc7 에서 고침) · K10(0.6 데이터 세트는 맞추기로) · K11(한 장의 빗금 — 롤이 적거나 고른 것이 나온 롤 < 3) · K12(진단 한 장 필름 띠는 층마다 잰 것이 아님). 밤에 지면 K 에 더함.
+⑤ **밤 목록**: night.sh 는 그 커밋 나무의 `scripts/*_check.cjs` 를 모두 돎 — **221 개**(지난 밤 `night_1210c` @80fef6ae 는 211 · 요약 245 줄). 더해진 10: anim_side · c1 · d1 · m1_3d · m1_card · m2_handle · settle_plate · shake_card · turn_card · whatif_m1(그 가운데 c1 · m1_card 는 장면 사본(X16) 갈래 · 나머지는 큰 사본 · dev 사본 갈래). 바뀐 점검 10(sway · radius · lang_card 등). X16 목록: 지난 밤 4 → 11(turn_view · anim_turn · gl · calcline · disp_line · m1_card · c1 더함).
+   - 판 카드 점검의 꼴: **둘 다 도는 것** — sway_card · radius_card · settle_plate · shake_card · turn_card(처음 값 = 켠 꼴로 판의 줄 + `plateOff` 로 끈 꼴의 옛 줄). **끈 꼴만** — cam_card · lang_card · m1_card · settle_card(옛 카드의 줄을 지키는 점검) · glyph_places(둘). **켠 꼴만(스위치를 '1' 로)** — c1 · d1 · m2_handle(꺼진 채 나가는 셋의 점검).
+   - `whatif_m1` 의 낡은 낱말은 `c736876d` 에서 고침(rc7 에 듦).
+⑥ **22:00 커밋에 할 일**: rc6wt 를 `be8869c2` 로 · 밤(night.sh — 이 커밋) 시작 · ZIP 은 `make_bundle.py --ref be8869c2 --version 0.7.0-rc7 --offline`(rc 판이면 `docs/CHECK_rc7.md` 를 넣는지 make_bundle 이 봄 — 지금 미리 d1213 은 rc 판이 아니라 안 들어감) · VERSION · 흔적 · 크기 · `--check`. **태그 `v0.7.0-rc7` 은 05:00 판정 뒤**(annotated · `git push origin --tags`). 20:00 다시 켠 뒤 디스크(15 GB) · 스왑 · 남은 프로세스를 잼.
+
 **12/13 16:47 — S7-198 읽음 · rc7 = `1b0099d0`(u205e 초록 900) · 마지막 게이트 u205f(`ca4b0d79`) e2e 중 · ZIP 미리 d1213 · rc8 가지 시작**
 - u205e 초록(e2e 900 passed · 36.2 분) → 검토 확인(따로 — S7-198 새로 읽음) → rc7 `1b0099d0`.
 - S7-198 §2(D-7 · D-8 · B-13): 16:30 앞에 안 되어 **u205f 에 싣지 않음**(게이트를 늦추지 않음 — 16:27 에 `ca4b0d79` 로 시작) → rc8 가지에서 함(아래).
