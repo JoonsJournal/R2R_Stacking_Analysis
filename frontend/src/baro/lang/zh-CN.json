@@ -2910,5 +2910,7 @@
  "baro.wi7.p5none": "无 — 逐个假设的计算在下一步",
  "baro.wi7.p6": "⑥ 卷哑铃 — {g} 及以下比例 · 现在 → 假设",
  "baro.wi7.p6foot": "空心 = 现在 · 实心 = 假设 · 降幅最大的十个卷",
- "baro.wi7.p6none": "无 — 此结果没有每个 bar 的等级"
+ "baro.wi7.p6none": "无 — 此结果没有每个 bar 的等级",
+ "baro.wi7.now": "现在",
+ "baro.wi7.after": "假设后"
 }

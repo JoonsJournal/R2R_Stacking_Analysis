@@ -164,7 +164,10 @@ function Flow({ flow, onPick }: { flow: Answer['flow']; onPick: (from: string, t
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W * 1.4 }} data-testid="whatif-flow" role="img" aria-label={t('baro.wi.flowAria')}>
       <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
-      {GR.map((g, i) => <g key={g}><text x={4} y={top + row * i + row / 2 + 4} fontSize={12}>{g}</text><text x={W - 14} y={top + row * i + row / 2 + 4} fontSize={12}>{g}</text></g>)}
+      {GR.map((g, i) => { const n0 = GR.reduce((m, b) => m + (flow?.[g]?.[b] ?? 0), 0), n1 = GR.reduce((m, a) => m + (flow?.[a]?.[g] ?? 0), 0), y = top + row * i + row / 2; // (rc8 판 7 ①: the bars per grade now · assumed at the two sides)
+        return <g key={g} data-testid="wi7-flow-side" data-g={g} data-n0={n0} data-n1={n1}><text x={4} y={y + 4} fontSize={12} fill="currentColor">{g}</text><text x={W - 14} y={y + 4} fontSize={12} fill="currentColor">{g}</text>
+          {n0 > 0 && <text x={4} y={y + 18} fontSize={9} fill="currentColor" opacity={0.7}>{n0.toLocaleString()}</text>}{n1 > 0 && <text x={W - 4} y={y + 18} fontSize={9} fill="currentColor" opacity={0.7} textAnchor="end">{n1.toLocaleString()}</text>}</g>; })}
+      <text x={20} y={H - 2} fontSize={9} fill="currentColor" opacity={0.7}>{t('baro.wi7.now')}</text><text x={W - 20} y={H - 2} fontSize={9} fill="currentColor" opacity={0.7} textAnchor="end">{t('baro.wi7.after')}</text>
       {GR.flatMap((a, i) => GR.map((b, j) => { const n = flow?.[a]?.[b] ?? 0; if (!n) return null;
         const y0 = top + row * i + row / 2, y1 = top + row * j + row / 2, col = j < i ? PLATE_BL : j > i ? PLATE_OR : 'rgba(154,160,166,0.6)';
         return <path key={a + b} data-testid="whatif-flowline" data-nav-skip="" style={{ cursor: 'pointer' }} onClick={() => onPick(a, b)} data-from={a} data-to={b} data-n={n} d={`M20 ${y0} C ${W / 2} ${y0}, ${W / 2} ${y1}, ${W - 20} ${y1}`} fill="none" stroke={col} strokeWidth={Math.max(1, (n / max) * 18)} opacity={0.85}><title>{`${a} → ${b}: ${n}`}</title></path>; }))}

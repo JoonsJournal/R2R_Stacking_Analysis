@@ -2910,5 +2910,7 @@
  "baro.wi7.p5none": "none — the per-assumption count is the next step",
  "baro.wi7.p6": "⑥ Roll dumbbells — {g}-or-worse share · now → assumed",
  "baro.wi7.p6foot": "ring = now · dot = assumed · the ten rolls that dropped most",
- "baro.wi7.p6none": "none — no per-bar grades in this answer"
+ "baro.wi7.p6none": "none — no per-bar grades in this answer",
+ "baro.wi7.now": "now",
+ "baro.wi7.after": "assumed"
 }
