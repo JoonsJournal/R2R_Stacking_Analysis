@@ -2926,5 +2926,9 @@
  "baro.g6.src": "from the cause answers and the results per bar already made (margin · grade · shape · size) — nothing new · not a verdict",
  "baro.wi7.drop": "remove this assumption",
  "baro.wi7.add": "+ add an assumption",
- "baro.wi7.addClose": "fold the assumptions ▴"
+ "baro.wi7.addClose": "fold the assumptions ▴",
+ "baro.d1.dotsNone": "no dot plot — fewer than three bars have both a margin and a growth",
+ "baro.d1.dotsAria": "MARGIN × growth",
+ "baro.d1.dotsX": "growth → {v} µm",
+ "baro.d1.dotsY": "↑ MARGIN %"
 }

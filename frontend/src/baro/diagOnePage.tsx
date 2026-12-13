@@ -45,7 +45,8 @@ function rollNumbers(r: RollTrendRoll | undefined) {
   return { main, rowKey, pcts, total, rho: flat ? null : rho, E: flat ? null : E, row, flat, n: s?.uids.length ?? 0 };
 }
 
-export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { diag: Diagnosis; /** the roll trend this window already gets (rt.d) */ trend: RollTrend | null;
+export function DiagOnePage({ diag, trend, barRes, onTab, onBar, onOld, onCause }: { diag: Diagnosis; /** the roll trend this window already gets (rt.d) */ trend: RollTrend | null;
+  /** rc8: the same rolls' bar results (uid → … margin % …) — the MARGIN × growth dots */ barRes?: { cols: string[]; bars: Record<string, unknown[]> } | null;
   onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void; onOld: () => void; /** 시안 13:55: the cause analysis window over this equipment */ onCause?: () => void }) {
   const w = useWinWords();
   const Lk = useWinLink(); // (the window's clipboard — as the old panel's [요청서 복사])
@@ -137,6 +138,27 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
       </svg> : <div className="small muted">{w('baro.d1.noSaw', {}, '없음 — 이 롤의 bar 마다 값이 없음')}</div>}
       {saw && <div className="small muted">{w('baro.d1.alongFootV2', { m: modeName ?? '–', n: saw.n }, `${modeName ?? '–'} · µm · 처음 ${saw.n} bar · 롤 경향 창과 같은 값`)}</div>}
     </PlatePanel>);
+  // (rc8 · S7-200: MARGIN × growth — a dot a bar of the shown roll: its growth E (the roll trend) · its margin % (the bar results), paired by uid)
+  const dots = (() => {
+    if (!barRes || !r?.series) return null;
+    const mi = barRes.cols.indexOf('margin') >= 0 ? barRes.cols.indexOf('margin') : 3;
+    const pts: { e: number; m: number; uid: string }[] = [];
+    r.series.uids.forEach((uid, i) => { const c = r.series!.cell[i]; const row = barRes.bars[uid]; const m = row ? Number(row[mi]) : NaN;
+      if (c && c.kind === 'grow' && Number.isFinite(c.E) && Number.isFinite(m)) pts.push({ e: Math.abs(c.E), m, uid }); });
+    if (pts.length < 3) return <div className="small muted" data-testid="d1-dots-none" style={{ marginTop: 8 }}>{w('baro.d1.dotsNone', {}, '점 그림 없음 — 마진과 자란 양이 함께 있는 bar 가 셋보다 적음')}</div>;
+    const W = 300, H = 120, L = 34, B = 18, ex = pts.reduce((a, p) => Math.max(a, p.e), 0) || 1, m0 = pts.reduce((a, p) => Math.min(a, p.m), Infinity), m1 = pts.reduce((a, p) => Math.max(a, p.m), -Infinity), ms = m1 - m0 || 1;
+    const X = (v: number) => L + (v / ex) * (W - L - 6), Y = (v: number) => 6 + (1 - (v - m0) / ms) * (H - B - 6);
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: 360, marginTop: 8 }} data-testid="d1-dots" data-n={pts.length} role="img" aria-label={w('baro.d1.dotsAria', {}, 'MARGIN × 자란 양')}>
+        <line x1={L} x2={W - 6} y1={H - B} y2={H - B} stroke="currentColor" strokeOpacity={0.3} />
+        <line x1={L} x2={L} y1={6} y2={H - B} stroke="currentColor" strokeOpacity={0.3} />
+        <text x={L - 4} y={10} fontSize={9} textAnchor="end" fill="currentColor" opacity={0.7}>{`${m1.toFixed(1)}`}</text>
+        <text x={L - 4} y={H - B} fontSize={9} textAnchor="end" fill="currentColor" opacity={0.7}>{`${m0.toFixed(1)}`}</text>
+        <text x={W - 6} y={H - 4} fontSize={9} textAnchor="end" fill="currentColor" opacity={0.7}>{w('baro.d1.dotsX', { v: ex.toFixed(1) }, `자란 양 → ${ex.toFixed(1)} µm`)}</text>
+        <text x={L} y={H - 4} fontSize={9} fill="currentColor" opacity={0.7}>{w('baro.d1.dotsY', {}, '↑ MARGIN %')}</text>
+        {pts.map((p) => <circle key={p.uid} cx={X(p.e)} cy={Y(p.m)} r={3} fill={PLATE_OR} fillOpacity={0.75} data-nav-skip="" style={{ cursor: 'pointer' }} onClick={() => onBar(p.uid)}><title>{p.uid}</title></circle>)}
+      </svg>);
+  })();
   const margin = (
     <PlatePanel testid="d1-margin" title={w('baro.d1.marginT', {}, '자란 양이 쓴 설계 마진')}>
       {N.pcts && <>
@@ -148,6 +170,7 @@ export function DiagOnePage({ diag, trend, onTab, onBar, onOld, onCause }: { dia
       </>}
       {diag.margin_line ? <div data-testid="d1-margin-line" style={{ fontSize: 14, marginBottom: 8 }}>{rolls.length > 1 && <span className="small muted">{w('baro.d1.marginAll', { n: rolls.length }, `고른 롤 ${rolls.length} 개 모두 — `)}</span>}{diag.margin_line}</div> : <div className="small muted">{w('baro.d1.noMargin', {}, '없음 — 이 답에 마진의 줄이 없음')}</div>}
       <div className="small muted" data-testid="d1-impact">{diag.impact}</div>
+      {dots}
     </PlatePanel>);
   const where = (
     <PlatePanel testid="d1-where" title={w('baro.c1.where', {}, '어디의 문제인가 — 띠의 길이 = 그쪽일 가능성')} foot={one && sides.length ? w('baro.d1.whereFoot', {}, '빗금 = 가를 수 없음 · 롤 3 개부터 색 띠') : undefined}>

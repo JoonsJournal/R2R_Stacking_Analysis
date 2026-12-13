@@ -32,6 +32,8 @@ async function open(b, on, th, vw) {
         check(`S8-1 D-10: evidence columns ${cols} at the page's width ${w} px (under 1400 → 4 · else 6)`, cols === (w < 1400 ? 4 : 6), { w, cols }); }
       check(`${th} ${vw}: "${title}" · scenes ${scenes} · panels ${panels.join('')} · evidence ${ev} · over ${over}`, scenes === 6 && panels.every((n) => n === 1) && ev > 0 && over === 0, { scenes, panels, ev, over });
       if (OUT) { await p.setViewportSize({ width: vw, height: 2400 }); await p.waitForTimeout(1200); await shot(c, { path: `${OUT}/S7c_d1_${TAG}_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
+      if (th === 'dark') { const dots = await c.getByTestId('d1-dots').getAttribute('data-n').catch(() => null), none = await c.getByTestId('d1-dots-none').count();
+        check(`rc8 MARGIN × growth: dots ${dots} · none ${none}`, !!dots || none === 1, { dots, none }); }
       if (th === 'dark') { const band = await c.getByTestId('d1-margin-band').getAttribute('data-pcts').catch(() => null), line = await c.getByTestId('d1-margin-line').innerText().catch(() => '');
         const srv = [...line.matchAll(/\)\s*(\d+)\s*%/g)].map((m) => m[1]).join(','); // (the server's sentence — for the comparison only)
         check(`margin counted ${band} · the server's line ${srv} (S7-197 D-1: the same)`, !band || !srv || band === srv, { band, srv }); }

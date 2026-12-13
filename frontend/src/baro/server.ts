@@ -123,6 +123,8 @@ export const ANALYSES: Record<string, Analysis> = {
     url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/roll-diagnosis?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },
   },
   // the roll trend under the analysis condition (step 7 — the run chart's rows · the outlier bars; prepared as a job too)
+  // (rc8 · S7-200 '진단의 MARGIN 점 그림': the rolls' bars as the equipment's bar results — uid → label · roll · grade · margin % …)
+  eqbarres: { url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/bar-results?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}`; } },
   rolltrend: {
     prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=rolltrend&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },
     url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/roll-trend?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },

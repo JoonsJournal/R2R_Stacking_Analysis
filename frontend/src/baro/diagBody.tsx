@@ -4,14 +4,13 @@
 // question, so the store asks once). A candidate pressed stresses it for the group (the group's view `focus` — Q3): the
 // head says "강조: …" and its × lets it go. An evidence line: its bar → the group's current bar (here); a tab only → that
 // window when the tab is a 2판 window now (the frame's open.<kind> — review S5-11 (다)), else the old roll screen's tab.
-import { useState } from 'react';
 import { setOptCarry } from './optCarry';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
-import type { Question } from '../core/results';
+import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
@@ -56,6 +55,11 @@ export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
   const qR = useMemo<Pick<Question, 'root' | 'target'> | null>(() => (model && rollRefs.length ? { root: model.root, target: `ok|whole|${rollRefs.map((x) => `${keyOf(x)}[]`).join(',')}` } : null), [rollRefs, model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const setO = useRef(setOpt); setO.current = setOpt;
   const rt = useRtHost({ win, q: qR, o: opt, setOpt: (k, v) => setO.current(k, v) });
+  // (rc8: the one page's MARGIN × growth dots — the same rolls' bar results; asked only while the one page is shown)
+  const [d1Old, setD1Old] = useState(false); // (판 10: [자세히 ▸] — the old panel)
+  const qBr = useMemo<Question | null>(() => (qR && plateOn('diag') && !d1Old ? { what: 'eqbarres', root: qR.root, target: qR.target } : null), [qR?.root, qR?.target, d1Old]); // eslint-disable-line react-hooks/exhaustive-deps
+  const br = useResult(`${win}:br`, qBr, 'sum');
+  const barRes = br.cell && (br.cell.state === 'ready' || br.cell.state === 'stale') ? (br.cell.data as { cols: string[]; bars: Record<string, unknown[]> }) : null;
   // (the part's handlers — its `handle` replaces them — and this body's own, merged when a command runs)
   const partH = useRef<Record<string, () => boolean | void>>({}), ownH = useRef<Record<string, () => boolean | void>>({});
   const handlers = useMemo(() => ({ get current() { return { ...partH.current, ...ownH.current }; } }), []);
@@ -106,7 +110,6 @@ export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
       if (tree && model) toLegacy({ tree, screen: 'roll', root: model.root, members: rollRefs, params: { tab, ...(row ? { row } : {}) }, say: (s) => say?.(s), words: (n) => t('baro.say.narrowed', n) });
     }, 0);
   };
-  const [d1Old, setD1Old] = useState(false); // (판 10: [자세히 ▸] — the old panel)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-diag-body baro-old" data-testid="diag-body" data-model={model?.id} data-ds={model?.root} data-rolls={rolls.join(',')} data-focus={focus?.label ?? ''} data-cur={resolved.cur.ref?.id ?? ''}
@@ -114,7 +117,7 @@ export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
       {model && rolls.length > 0 && diag && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinStoreContext.Provider value={store}>
-            {plateOn('diag') && !d1Old ? <DiagOnePage diag={diag} trend={rt.d} onTab={onTab} onBar={onBar} onOld={() => setD1Old(true)} onCause={open ? () => { window.setTimeout(() => open('causean'), 0); } : undefined} /> : <DiagPanel diag={diag} err={rt.diagErr} onRetry={rt.diagRetry} onTab={onTab} onBar={onBar} />}{/* (S7-196a D · 판 10: the one page — behind its switch) */}
+            {plateOn('diag') && !d1Old ? <DiagOnePage diag={diag} trend={rt.d} barRes={barRes} onTab={onTab} onBar={onBar} onOld={() => setD1Old(true)} onCause={open ? () => { window.setTimeout(() => open('causean'), 0); } : undefined} /> : <DiagPanel diag={diag} err={rt.diagErr} onRetry={rt.diagRetry} onTab={onTab} onBar={onBar} />}{/* (S7-196a D · 판 10: the one page — behind its switch) */}
           </WinStoreContext.Provider></WinLinkContext.Provider></WinViewContext.Provider></WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}
