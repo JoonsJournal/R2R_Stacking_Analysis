@@ -23,6 +23,8 @@ async function open(b, w, h, scheme) {
   await p.getByTestId('bar3d-body').first().waitFor({ timeout: 60000 }); await p.getByTestId('b3-scale').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
   return p;
 }
+const rowOf = (p) => p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), l = r('[data-testid=layer-ctl]'), c = r('[data-testid=b3-scale]'), w = r('[data-testid=bar3d-body]');
+  return { one: Math.abs((l.top + l.height / 2) - (c.top + c.height / 2)) < 12, win: Math.round(w.width) }; }); // (S8-5 §2: one row over 1400 px)
 const setRange = (loc, v) => loc.evaluate((el, x) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, String(x)); el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -40,6 +42,7 @@ const setRange = (loc, v) => loc.evaluate((el, x) => { const s = Object.getOwnPr
     const x1 = await exag();
     check(`the factor slider moved (half way) → drawn ×${x1} (≈ √500 = 22) · 자동 off`, x1 === 22 && !(await autoOn()), { x1 });
     await openDetail(p); await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
+    { const g = await rowOf(p); check(`1920 · the detail pane open: window ${g.win} px → ${g.one ? 'one row' : 'the scales above'} (one row whenever over 1400 px)`, g.one || g.win <= 1400, g); }
     const dAuto = p.locator('[data-testid=detail-options] input[data-opt="auto"]').first(), dF = p.locator('[data-testid=detail-options] input[data-opt="factor"]').first();
     check(`the detail pane moves with it (자동 ${await dAuto.isChecked() ? '켬' : '끔'} · 편차 배율 ${await dF.inputValue()})`, !(await dAuto.isChecked()) && (await dF.inputValue()) === '22', {});
     const num = p.getByTestId('b3-factor-num').first();
@@ -70,6 +73,7 @@ const setRange = (loc, v) => loc.evaluate((el, x) => { const s = Object.getOwnPr
       check(`a floating window: the slider there → drawn ×${xf} (≈ 500^¼ = 5)`, xf === 5, { xf }); }
     else check('a floating window: the slider there', false, { none: true });
     await p.context().close();
+    { const m = await open(b, 1680, 1050, 'dark'); const g = await rowOf(m); check(`1680: window ${g.win} px → ${g.one ? 'one row' : 'the scales above'}`, g.one && g.win > 1400, g); await m.context().close(); }
     const q = await open(b, 1366, 768, 'light');
     const geo = await q.evaluate(() => { const bd = document.querySelector('[data-testid=bar3d-body]').getBoundingClientRect(), r = (s) => document.querySelector(s)?.getBoundingClientRect();
       const bt = r('[data-testid=b3-bottom]'), sc2 = r('[data-testid=b3-scale]'), lc2 = r('[data-testid=layer-ctl]');
@@ -82,5 +86,5 @@ const setRange = (loc, v) => loc.evaluate((el, x) => { const s = Object.getOwnPr
   } catch (e) { check('the run', false, { stopped: String(e).split('\n')[0] }); }
   console.log(`page errors: ${errors.length}${errors.length ? ' — ' + errors.join(' | ') : ''}`);
   await b.close();
-  process.exit(res.length >= 14 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length >= 16 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

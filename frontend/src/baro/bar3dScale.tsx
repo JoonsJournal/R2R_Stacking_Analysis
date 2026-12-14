@@ -30,10 +30,10 @@ function LogField({ id, label, value, range, nice, onChange, tipText }: {
   return (
     <span className="row" style={{ gap: 4, whiteSpace: 'nowrap' }} title={tipText}>
       <label className="small" htmlFor={id}>{label}</label>
-      <input type="range" min={0} max={1000} value={toPos(value, range)} style={{ width: 96 }} aria-label={label} data-testid={`${id}-slider`}
+      <input type="range" min={0} max={1000} value={toPos(value, range)} style={{ width: 84 }} aria-label={label} data-testid={`${id}-slider`}
         onChange={(e) => onChange(nice(fromPos(Number(e.target.value), range)))} />
       <span className="small">×</span>
-      <input ref={box} id={id} type="number" className="select sm" style={{ width: 58 }} step="any" min={range[0]} max={range[1]} value={text} data-testid={`${id}-num`}
+      <input ref={box} id={id} type="number" className="select sm" style={{ width: 54 }} step="any" min={range[0]} max={range[1]} value={text} data-testid={`${id}-num`}
         onChange={(e) => setText(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') commit(); }} />
     </span>

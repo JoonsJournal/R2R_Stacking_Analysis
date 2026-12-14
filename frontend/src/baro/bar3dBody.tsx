@@ -79,6 +79,9 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
   //  turned 자동 off when a factor was set (ScaleControl: xyAuto false). The same here: the factor changed by hand → 자동 off, so the
   //  number shows when the field is left (or on Enter) — as 층 높이 배율)
   // (and a press in the window — the 3D canvas too — makes an open number field elsewhere let go, after the bar menu's own press)
+  // (S8-5 §2: the bottom-left legend's width — the slider row starts after it, so one row fits from ~1400 px; 60 px right for the axis marker; the badges' own width — the overlay box itself stretches)
+  const legEl = useRef<HTMLDivElement>(null); const [legW, setLegW] = useState(0);
+  useEffect(() => { const el = legEl.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => { const l = el.getBoundingClientRect().left; setLegW(Math.ceil([...el.children].reduce((m, c) => Math.max(m, c.getBoundingClientRect().right - l), 0))); }); ro.observe(el); return () => ro.disconnect(); }, [detail]);
   const lastFactor = useRef(opt.factor);
   useEffect(() => { if (opt.factor !== lastFactor.current) { lastFactor.current = opt.factor; if (opt.auto !== false && opt.factor != null) setO.current('auto', false); } }, [opt.factor]); // eslint-disable-line react-hooks/exhaustive-deps
   const optKey = JSON.stringify(opt);
@@ -197,14 +200,14 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
                 <button type="button" className={`btn sm${closedView ? ' on' : ''}`} data-testid="split-close" aria-pressed={closedView} onClick={() => setClosedView((v) => !v)}>{t('baro.b3.closeBtn')}</button>
               </span>)}
           </div>
-          <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
+          <div ref={legEl} className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
           {detail && section === 'full' && lr && (lr[0] > 0 || lr[1] < detail.layers.layer_idx.length - 1) && ( // (검토 S7-134a: 'full' with the group's range — all drawn, the range marked · say it, and the two ways)
             <span className="badge" data-testid="range-chip" data-range={`${lr[0]}-${lr[1]}`} style={{ position: 'absolute', right: 12, bottom: 56, gap: 6, pointerEvents: 'auto' }}>
               <span>{t('baro.b3.rangeChip', { a: shownLayer(detail.layers.layer_idx[Math.max(0, lr[0])], detail.dummy ?? 0), b: shownLayer(detail.layers.layer_idx[Math.min(detail.layers.layer_idx.length - 1, lr[1])], detail.dummy ?? 0) })}</span>
               <button type="button" className="btn sm" data-testid="range-show" onClick={() => setOpt('section', 'range')}>{t('baro.b3.rangeShow')}</button>
               <button type="button" className="btn sm" data-testid="range-clear" onClick={() => host.set?.({ sectionMode: 'full' })}>{t('baro.b3.rangeClear')}</button>
             </span>)}
-          {detail && (<span data-testid="b3-bottom" style={{ position: 'absolute', left: '50%', bottom: 12, transform: 'translateX(-50%)', display: 'flex', flexWrap: 'wrap-reverse', justifyContent: 'center', alignItems: 'center', gap: 8, width: 'max-content', maxWidth: 'calc(100% - 600px)', minWidth: 300, pointerEvents: 'none' }}>{/* (S8-4e: the layer slider and rc8's 편차 · 층 높이 배율 sliders — one row; narrow → the scales go above) */}
+          {detail && (<span data-testid="b3-bottom" style={{ position: 'absolute', left: legW ? legW + 24 : 12, right: 60, bottom: 12, display: 'flex', flexWrap: 'wrap-reverse', justifyContent: 'center', alignItems: 'center', gap: 8, pointerEvents: 'none' }}>{/* (S8-4e: the layer slider and rc8's 편차 · 층 높이 배율 sliders — one row right of the legend (S8-5 §2: the room it leaves); narrow → the scales go above) */}
           {vis.length > 0 && (() => { // (검토 S7-57 §2 · rc8 LayerControl: the chosen layer — a slider over the shown layers · ◀ ▶ · its number · ×)
             const L = detail.layers, pos = k >= 0 ? Math.max(0, vis.indexOf(nearestVisible(vis, k, L.layer_idx) ?? vis[0])) : 0;
             const go = (i: number | null) => host.set?.({ selectedLayer: i });
