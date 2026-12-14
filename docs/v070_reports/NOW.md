@@ -1,3 +1,46 @@
+**12/14 14:40 — 급함 끝(S8-4e): 3D 보기 편차 배율 · 층 높이 배율 슬라이드 바 되살림 — 현장 파일 준비 · rc8 에도 넣음**
+
+**현장에 넣을 파일**: `docs/v070_reports/hotfix_1214/` 아래, rc7 ZIP 을 푼 폴더와 같은 상대 경로(커밋하지 않음 — `.git/info/exclude`). rc7 ZIP 과 sha256 으로 견준 결과는 바뀐 것 1 · 새 것 9 · 서버 쪽 0 · `VERSION` 그대로:
+
+| 파일(풀린 폴더 기준) | 크기 B | sha256 | |
+|---|---|---|---|
+| `frontend/dist/assets/AnimWindow-h0rFSq1t.js` | 31,762 | `273f15c85cf991dc9da955497c760a17cdb74bc620853e990a8df2544a8a3375` | 새 파일 |
+| `frontend/dist/assets/BarView-BQTD6oW_.js` | 48,711 | `bff5f8d9d354d719b2eab717a364f2beff284b02de77cb967989b61c65fa9ac3` | 새 파일 |
+| `frontend/dist/assets/CauseView-bI1eRyfF.js` | 219,819 | `08b8079771039d788200d6f543116319ce46dd51c19bfdcd4f33dde0fbc4ea01` | 새 파일 |
+| `frontend/dist/assets/ChartDetached-BZmz3Id-.js` | 2,255 | `f7bff2de267055000b48f36bfbc5e5a0c0822cd1c2fd89de76012e2bf6acdaec` | 새 파일 |
+| `frontend/dist/assets/EventRail-Da-VSPAT.js` | 1,018,640 | `0771a27da74e8b7a00abbe52ed25fe20f58f22dacb72ebe15122cfe4f88937eb` | 새 파일 |
+| `frontend/dist/assets/FpDetached-Bwlh22mx.js` | 2,020 | `372bd0b9c425f8fa53c3504185500b907b4f4956337992c729140472e30305ca` | 새 파일 |
+| `frontend/dist/assets/FprunDetached-DAtpO9Z7.js` | 2,371 | `2d65f1598874399c761be4262d67ffce6fec876ce57264d22c58d7ead5448cf6` | 새 파일 |
+| `frontend/dist/assets/index-DKR2qywH.js` | 1,989,317 | `2b57055e3c114f8f6c3825ab140a0191e3092dfe498cda20c17d87ec258d7368` | 새 파일 |
+| `frontend/dist/assets/mount-TuGCjak8.js` | 800,094 | `1226df80a2c7913e0d0d253d2c15028ce16a8a557e7e3fa9ed8edd08699dd2c0` | 새 파일 |
+| `frontend/dist/index.html` | 749 | `c0193d43f6104def1a4cd0af1960a13bda8173f55b1adb5644e267abcc7ed668` | 덮어씀 |
+
+- 없어지는 파일 9 개(옛 js)는 그대로 둬도 됨 — 새 `index.html` 이 부르지 않음.
+- **현장 차례**: ① 지금 쓰는 `frontend\dist\index.html` 을 다른 곳에 복사해 둠(되돌릴 것) ② 위 10 개를 rc7 을 푼 폴더에 같은 경로로 덮어씀(js 9 개는 `frontend\dist\assets\` 에 더해짐) ③ 브라우저에서 **Ctrl+F5**.
+  - **서버는 다시 켜지 않아도 됨**: 켜 둔 rc7 서버에 파일을 바꿔 끼우고 바로 받아 보니 새 `index.html` 이 나옴. 마음이 놓이지 않으면 run.bat 창을 닫고 `.\run.bat 8010 8011 0.0.0.0` 으로 다시 켜도 같음.
+- **되돌리는 법**: 복사해 둔 `index.html` 을 제자리에 넣고 Ctrl+F5(더해진 js 9 개는 남아도 쓰이지 않음).
+- **무엇이 보이나**: 3D 보기 아래쪽 층 슬라이드 바 옆에 `편차 배율 [슬라이드 바] × [숫자] [자동]` · `층 높이 배율 [슬라이드 바] × [숫자] [실제 비율]`. 범위와 로그 눈금은 0.6.0 rc8 그대로(×1~×500 · ×0.1~×20).
+  - 편차 배율을 움직이면 자동이 꺼짐. [자동] 이면 bar 마다 맞추고, 그때 슬라이드 바는 맞춘 값을 보임.
+  - 값은 창 옵션 그대로라 상세 창 옵션과 같이 움직임. 숫자는 Enter 로도, 칸을 떠나도(3D 그림을 눌러도) 들어감.
+  - 창이 좁으면(1366 · 상세 창을 연 때) 배율 둘이 층 슬라이드 바 위 줄로 감 — 넘침 없음.
+
+**시험**:
+- 새 점검 `bar3d_scale_slider_check` **14 / 14** · page error 0. 덮는 것: 슬라이드 바 → `data-exag` · 자동 꺼짐 · 상세 창이 같이 움직임 · 숫자(Enter · 3D 를 눌러 떠남 · 탐색기를 눌러 떠남) · 숫자 칸의 ↑ 가 층을 움직이지 않음 · [자동] 으로 돌아옴 · 층 높이 슬라이드 바와 숫자 · 상세 창 → 슬라이드 바 · 띄운 창 · 1366 밝게(창 안 · 왼쪽 범례와 겹침 없음 · 넘침 없음).
+- 같은 점검 결과가 세 곳에서 나옴: rc7 고침 나무(dev) · **rc7 ZIP 을 풀고 위 10 개를 덮어 run.bat 과 같은 split 꼴로 띄운 사본** · rc8.
+- 걸린 점검: `bar3d` 15 / 15 · `bar3d_layer` 2 / 2 · `bar_menu` 19 / 19 · rc8 의 `bar3d_factor_blur` 9 / 9. 단위 시험 881(rc7) · 882(rc8) · tsc · eslint 0.
+- 3D 의 층 줄을 보는 e2e 는 없음(grep). r8h 의 e2e 포트가 비는 대로 rc8 머리 게이트에서 함께 돎.
+- 사진 `shots_1212/S8e_b3scale_dark_1920` · `S8e_b3scale_light_1366`(shot_guard 지남).
+
+**가지**:
+- `hotfix/rc7-scale` = `be8869c2` + 고침 `43aeed2b`(+90 −2 · 5 파일: `baro/bar3dScale.tsx` 새로 · `bar3dBody.tsx` 아래 줄 · 세 말) + 점검 `8b3e9d87`(따로 커밋). 올림 · 태그 없음 · main · rc7 그대로.
+- rc8: `00ae04f5` · `f4eb6bd0`(cherry-pick — 겹침 없이) · CHECK_rc8 H2 `1b712949`. 점검은 night.sh 가 glob 으로 모아 밤에 저절로 돎.
+- 나무 rc6wt 는 `hotfix/rc7-scale` 에 둠(`git status` 0 줄).
+
+**그사이 나온 것**:
+- r8h 초록(`73b3b066` — e2e **904** passed · flaky 0 · 14:26).
+- **rc7 에도 영향 보기 'missing' 결함이 있음 — 확인함**: rc7 빌드 · 큰 사본 · EQ006 에서 'missing' → [원인 분석 ▸] → 같은 페이지에서는 계속 'missing', 페이지를 새로 열면 'ready'. CHECK_rc7 '알고 있는 것' 에 넣을지 검토 바람(현장 말: '원인 분석을 한 뒤 영향 보기가 비면 F5').
+- 멈춤 자리: 판 11 C-4 ~ C-6 · 켬은 12:35 에 끝났음(14:1x 줄의 'C-4 ~ C-6 차례로' 는 틀린 말). 남은 rc8 일은 검토자의 다음 차례 기다림(12:46 '다음에 무엇을'). 그동안 rc8 머리(`1b712949`) 게이트 r8i 를 돌림.
+
 **12/14 14:10 — S8-4b · 4c · 4d 읽음: 급함 거둠(사용자 13:50 '지금은 제대로 작동') — 뒷정리 끝 · rc8 일로 돌아감**
 
 - 4d 를 읽은 때(14:09)에는 아래 14:00 줄의 일이 이미 다 되어 있었음 — 교체 ZIP · 가지 push · rc8 cherry-pick 모두. 4d §2 대로 정리:
