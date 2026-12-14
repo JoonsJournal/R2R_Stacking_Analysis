@@ -14,13 +14,13 @@ const clamp = (v: number, [a, b]: Range) => Math.min(b, Math.max(a, v));
 const xyNice = (v: number) => Math.round(clamp(v, XY)); // (the option's step: 1)
 const zNice = (v: number) => Math.round(clamp(v, Z) * 10) / 10; // (the option's step: 0.1)
 
-function LogField({ id, label, value, range, nice, onChange, tipText }: {
-  id: string; label: string; value: number; range: Range; nice: (v: number) => number; onChange: (v: number) => void; tipText: string;
+function LogField({ id, label, value, range, nice, onChange, tipText, sameToo }: {
+  id: string; label: string; value: number; range: Range; nice: (v: number) => number; onChange: (v: number) => void; tipText: string; sameToo?: boolean;
 }) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
-  const box = useRef<HTMLInputElement>(null);
-  const commit = () => { const v = Number(text); if (text.trim() !== '' && Number.isFinite(v) && v > 0) { const n = nice(v); setText(String(n)); if (n !== value) onChange(n); } else setText(String(value)); };
+  const box = useRef<HTMLInputElement>(null), typed = useRef(false);
+  const commit = () => { const v = Number(text); if (text.trim() !== '' && Number.isFinite(v) && v > 0) { const n = nice(v); setText(String(n)); if (n !== value || (sameToo && typed.current)) onChange(n); } else setText(String(value)); typed.current = false; }; // (S8-6a ⓓ: sameToo — the shown number typed while 자동 is on still fixes it) // (S8-6a ⓓ: sameToo — the shown number typed while 자동 is on still fixes it)
   // (a press anywhere else lets the field go — the 3D canvas keeps the press to itself, so the field would stay open)
   useEffect(() => {
     const away = (e: PointerEvent) => { if (box.current && document.activeElement === box.current && e.target !== box.current) box.current.blur(); };
@@ -34,7 +34,7 @@ function LogField({ id, label, value, range, nice, onChange, tipText }: {
         onChange={(e) => onChange(nice(fromPos(Number(e.target.value), range)))} />
       <span className="small">×</span>
       <input ref={box} id={id} type="number" className="select sm" style={{ width: 54 }} step="any" min={range[0]} max={range[1]} value={text} data-testid={`${id}-num`}
-        onChange={(e) => setText(e.target.value)} onBlur={commit}
+        onChange={(e) => { typed.current = true; setText(e.target.value); }} onBlur={commit}
         onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') commit(); }} />
     </span>
   );
@@ -47,10 +47,10 @@ export function Bar3DScale({ factor, auto, autoX, z, thickness, set }: {
   return (
     <span className="badge" data-testid="b3-scale" data-auto={String(auto)} style={{ gap: 10, flexWrap: 'wrap', justifyContent: 'center', pointerEvents: 'auto' }}>
       <span className="row" style={{ gap: 4 }}>
-        <LogField id="b3-factor" label={t('baro.b3.sc.factor')} value={shown} range={XY} nice={xyNice} tipText={t('baro.b3.sc.factorTip')}
+        <LogField id="b3-factor" label={t('baro.b3.sc.factor')} value={shown} range={XY} nice={xyNice} tipText={t('baro.b3.sc.factorTip')} sameToo={auto}
           onChange={(v) => { set('factor', v); if (auto) set('auto', false); }} />
         <button type="button" className={`btn sm${auto ? ' on' : ''}`} aria-pressed={auto} data-testid="b3-auto" title={t('baro.b3.sc.autoTip')}
-          onClick={() => set('auto', !auto)}>{t('baro.b3.sc.auto')}</button>
+          onClick={() => { if (auto) { set('factor', shown); set('auto', false); } else set('auto', true); }}>{/* (S8-6a ⓒ: 자동 off keeps the fitted factor — no jump, as 0.6.0) */}{t('baro.b3.sc.auto')}</button>
       </span>
       <span className="row" style={{ gap: 4 }}>
         <LogField id="b3-z" label={t('baro.b3.sc.z')} value={z} range={Z} nice={zNice} onChange={(v) => set('z', v)}
