@@ -2947,7 +2947,7 @@
  "baro.g11.segAt": "{m} layers {a} ~ {b} {d} — the largest trend segment",
  "baro.g11.dummy": "dummy {n}",
  "baro.g11.top": "top {n}",
- "baro.g11.bandNone": "none — no grade per layer for this bar",
+ "baro.g11.bandNone": "none — no grade for this bar (file data etc.)",
  "baro.g11.usualT": "Against the usual — this bar on the band of this equipment's bars",
  "baro.g11.usualFoot": "band = the middle half of this equipment × model's bars · white tick = median · orange dot = over 2× · engine criteria {n}",
  "baro.g11.few": "few samples",
@@ -2968,5 +2968,7 @@
  "baro.setp.cardPlate.concl": "One-page conclusion",
  "baro.g11.grp.trend": "shape · trend",
  "baro.g11.grp.jitter": "layer jitter",
- "baro.g11.grp.datum": "Datum"
+ "baro.g11.grp.datum": "Datum",
+ "baro.g11.usedT0": "What used the margin",
+ "baro.g11.noGradeSub": "no grade in this data (file data etc.)"
 }

@@ -2947,7 +2947,7 @@
  "baro.g11.segAt": "{m} 第 {a} ~ {b} 层 {d} — 最大趋势区间",
  "baro.g11.dummy": "虚拟 {n}",
  "baro.g11.top": "顶部 {n} 层",
- "baro.g11.bandNone": "无 — 此 bar 没有逐层等级",
+ "baro.g11.bandNone": "无 — 此 bar 没有等级（文件数据等）",
  "baro.g11.usualT": "与平常比较 — 本设备 bar 的带上的此 bar",
  "baro.g11.usualFoot": "带 = 本设备 × 型号 bar 的中间一半 · 白线 = 中位 · 橙点 = 超过 2 倍 · 引擎基准 {n}",
  "baro.g11.few": "样本少",
@@ -2968,5 +2968,7 @@
  "baro.setp.cardPlate.concl": "结论一页",
  "baro.g11.grp.trend": "形状 · 趋势",
  "baro.g11.grp.jitter": "层间抖动",
- "baro.g11.grp.datum": "Datum"
+ "baro.g11.grp.datum": "Datum",
+ "baro.g11.usedT0": "用掉余量的类别",
+ "baro.g11.noGradeSub": "此数据无等级（文件数据等）"
 }

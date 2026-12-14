@@ -31,7 +31,8 @@ const facts = (c) => c.evaluate((el) => ({ uid: el.dataset.uid, grade: el.queryS
       const p = await open(b, th, vw); const c = p.getByTestId('g11').first(); await c.waitFor({ timeout: 120000 });
       await p.waitForFunction(() => !!document.querySelector('[data-testid=g11-band-svg], [data-testid=g11-band-none]') && !!document.querySelector('[data-testid=g11-roll], [data-testid=g11-place] .muted'), null, { timeout: 180000 }); await p.waitForTimeout(1500);
       const f0 = await facts(c);
-      check(`${th} ${vw}: first bar ${f0.uid?.split('|')[3]} · grade "${f0.grade}" · band cells ${f0.cells} · panels ${f0.panels} · roll dots ${f0.roll}`, f0.cells > 0 && f0.panels === '11111', f0);
+      const none0 = await c.getByTestId('g11-band-none').count();
+      check(`${th} ${vw}: first bar ${f0.uid?.split('|')[3]} · grade "${f0.grade}" · band cells ${f0.cells}${none0 ? ' (no grade — said)' : ''} · panels ${f0.panels} · roll dots ${f0.roll}`, (f0.cells > 0 || (none0 === 1 && /등급 없음/.test(f0.grade))) && f0.panels === '11111', f0);
       if (OUT) { await p.setViewportSize({ width: vw, height: 2000 }); await p.waitForTimeout(1000); await shot(c, { path: `${OUT}/S8_g11_first_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
       let fc = null;
       for (let i = 0; i < 44 && !fc; i++) { await p.getByTestId('barconcl-body').first().click({ position: { x: 5, y: 5 } }).catch(() => {}); await p.keyboard.press('PageDown'); await p.waitForTimeout(1500);

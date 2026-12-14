@@ -35,10 +35,11 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
   const L = res?.layers;
   const letter = (v: unknown): string | null => { if (v == null || v === '') return null; const x = String(v); if (/^[A-E]$/.test(x)) return x; const k = Number(x); return Number.isFinite(k) && k >= 1 && k <= 5 ? LETTERS[k - 1] : null; }; // (the store keeps 1 ~ 5)
   const grades: (string | null)[] = L ? L.layer_idx.map((_, i) => letter(L.grade?.[i]) ?? letter(L.grade_calc?.[i])) : [];
-  const hasGrade = grades.some((g) => g != null);
+  const fin0 = letter(res?.grade.final);
+  const hasGrade = fin0 != null && grades.some((g) => g != null); // (no final grade (file data): no grade — the per-layer column is not a grade history then)
   const changes = res?.grade.changes ?? [];
   const last = changes.length ? changes[changes.length - 1] : null;
-  const fin = letter(res?.grade.final) ?? null;
+  const fin = fin0;
   // (the margin's groups — their shares of the sum, the largest first)
   const groups = Object.entries(res?.cause.groups ?? {}).filter(([, v]) => Number.isFinite(v) && v > 0).sort((a, b) => b[1] - a[1]);
   const gSum = groups.reduce((a, [, v]) => a + v, 0);
@@ -55,8 +56,8 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
       {(() => { const k = res?.indices.shape_label; return k && GLYPH_KEYS.solid.includes(k) ? <span style={{ display: 'inline-flex', color: PLATE_OR }} data-testid="g11-glyph" data-k={k}><Glyph set="solid" k={k} size={40} level={2} title={false} /></span> : null; })()}
       <b style={{ fontSize: 24 }} data-testid="g11-title">{t('baro.g11.title', { bar: label })}</b>
       {keys && <span className="chip warn" data-testid="g11-chip">{t('baro.g11.chip', { roll: String(keys.roll_id).split('@')[0], k: keys.position, n: keys.n_in_roll })}</span>}
-      <div><b style={{ fontSize: 24 }} data-testid="g11-grade">{!hasGrade && !fin ? t('baro.g11.noGrade') : last ? `${last.from ?? '–'} → ${last.to ?? '–'}` : t('baro.g11.sameGrade', { g: fin ?? '–' })}</b>
-        <div className="small muted">{last ? t('baro.g11.gradeSub', { layer: last.layer }) : t('baro.g11.gradeSub0')}</div></div>
+      <div><b style={{ fontSize: 24 }} data-testid="g11-grade">{!hasGrade ? t('baro.g11.noGrade') : last ? `${last.from ?? '–'} → ${last.to ?? '–'}` : t('baro.g11.sameGrade', { g: fin ?? '–' })}</b>
+        <div className="small muted">{!hasGrade ? t('baro.g11.noGradeSub') : last ? t('baro.g11.gradeSub', { layer: last.layer }) : t('baro.g11.gradeSub0')}</div></div>
       {groups.length > 0 && <div><b style={{ fontSize: 24 }} data-testid="g11-group">{`${groupName(groups[0][0])} ${pctOf(groups[0][1])} %`}</b><div className="small muted">{t('baro.g11.groupSub')}</div></div>}
       {top && <div><b style={{ fontSize: 24, color: PLATE_OR }} data-testid="g11-usual">{`${top.name} ${(top.ratio ?? 0).toFixed(1)} ${t('baro.g11.times')}`}</b><div className="small muted">{t('baro.g11.usualSub')}</div></div>}
       <span style={{ marginLeft: 'auto' }} data-png-skip><button type="button" className="core-btn t-body" data-testid="g11-old" onClick={onOld}>{t('baro.g11.old')}</button></span>
@@ -93,7 +94,7 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
       </div> : <div className="small muted">{t('baro.g11.usualNone')}</div>}
     </PlatePanel>);
   const used = (
-    <PlatePanel testid="g11-used" title={t('baro.g11.usedT', { g: fin ?? '–' })}>
+    <PlatePanel testid="g11-used" title={fin ? t('baro.g11.usedT', { g: fin }) : t('baro.g11.usedT0')}>
       {groups.length ? <>
         <div style={{ display: 'flex', height: 30, borderRadius: 4, overflow: 'hidden' }} data-testid="g11-groups">
           {groups.map(([k, v]) => <div key={k} data-testid="g11-group-seg" data-key={k} title={`${groupName(k)} ${pctOf(v)} %`} style={{ flex: `${Math.max(2, pctOf(v))} 0 0`, background: GROUP_COLOUR[k] ?? 'rgba(100,116,139,0.6)', color: '#111827', fontWeight: 700, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{pctOf(v) >= 8 ? `${pctOf(v)} %` : ''}</div>)}
