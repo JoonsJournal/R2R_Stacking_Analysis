@@ -1,7 +1,7 @@
 // rc8 판 6 (START_rc8 §2 · 시안 S7b G6_Impact): the 영향 보기 window on the big copy — EQ (EQ104 at first: its cause answers made) ·
 // its first model → open.impact → the head large · ① 한눈표 panel (a row a phenomenon · a cell a result · the plate's marks) ·
 // 우선순위 · 차이 폭포 said '없음' · 짝지은 견줌 · bar 크기의 산포 · a cell pressed → its pairs in ③ · page errors 0 · a picture (OUT).
-// Usage: [EQ=EQ104] [MODEL=CM09] node scripts/g6_check.cjs <base> [outDir]
+// Usage: [EQ=EQ104] [MODEL=CM09] [MAKE=0] node scripts/g6_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3], EQ = process.env.EQ || 'EQ104';
@@ -23,7 +23,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.locator('.core-ribbon [data-cmd="open.impact"]').first().click();
     let body = p.getByTestId('impact-body').last();
     await p.waitForFunction(() => !!document.querySelector('[data-testid=impact-body][data-state]'), null, { timeout: 900000 }); await p.waitForTimeout(1200);
-    if (process.env.MAKE && (await body.getAttribute('data-state')) === 'missing') { // (the window's own way: [원인 분석 ▸] → the cause answers made → 영향 보기 again)
+    if (process.env.MAKE !== '0' && (await body.getAttribute('data-state')) === 'missing') { // (12/15: on by default — the cause answers live in the server's memory, so a restarted server (the night) has none; MAKE=0 off) // (the window's own way: [원인 분석 ▸] → the cause answers made → 영향 보기 again)
       await body.getByTestId('impact-cause').click();
       await p.locator('[data-testid=c1], [data-testid=cause-found]').first().waitFor({ timeout: 900000 }); await p.waitForTimeout(2000);
       await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.locator('.core-ribbon [data-cmd="open.impact"]').first().click(); await p.waitForTimeout(1500);
