@@ -1,0 +1,48 @@
+// rc8 S8-2a 판 11 (switch '결론 한 장' — off at first): the conclusion window as one page — the roll's first bar (the big copy:
+// first equipment · first model · first roll) → the head · the grade chain band (a cell a layer) · the three panels · the chain ·
+// the foot · then PageDown until a bar whose grade changes (the head 'A → B' · the band's line) · [자세히 ▸] → the old list ·
+// page errors 0 · pictures (OUT: S8_g11_{first,change}_{dark_1920,light_1366}).
+// Usage: node scripts/g11_check.cjs <base> [outDir]
+const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs');
+const { rollToBars } = require('./lib/pickBars.cjs');
+const BASE = process.argv[2], OUT = process.argv[3];
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
+async function open(b, th, vw) {
+  const p = await (await b.newContext({ viewport: { width: vw, height: 1200 }, colorScheme: th })).newPage();
+  p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+  await p.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.concl', '1'); } catch { /* */ } });
+  await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+  if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
+  if (th === 'light') { await p.locator('[data-cmd=theme]').first().click(); await p.waitForTimeout(500); }
+  const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+  await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+  await row(4, 0).click(); await p.waitForTimeout(300); await rollToBars(p);
+  await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barconcl"]');
+  return p;
+}
+const facts = (c) => c.evaluate((el) => ({ uid: el.dataset.uid, grade: el.querySelector('[data-testid=g11-grade]')?.textContent ?? '', cells: Number(el.querySelector('[data-testid=g11-band-svg]')?.getAttribute('data-n') ?? 0),
+  panels: ['g11-usual-p', 'g11-used', 'g11-place', 'g11-chain', 'g11-foot'].map((t) => el.querySelectorAll(`[data-testid=${t}]`).length).join(''), roll: el.querySelector('[data-testid=g11-roll]')?.getAttribute('data-n') ?? null }));
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  try {
+    for (const [th, vw] of [['dark', 1920], ['light', 1366]]) {
+      const p = await open(b, th, vw); const c = p.getByTestId('g11').first(); await c.waitFor({ timeout: 120000 });
+      await p.waitForFunction(() => !!document.querySelector('[data-testid=g11-band-svg], [data-testid=g11-band-none]') && !!document.querySelector('[data-testid=g11-roll], [data-testid=g11-place] .muted'), null, { timeout: 180000 }); await p.waitForTimeout(1500);
+      const f0 = await facts(c);
+      check(`${th} ${vw}: first bar ${f0.uid?.split('|')[3]} · grade "${f0.grade}" · band cells ${f0.cells} · panels ${f0.panels} · roll dots ${f0.roll}`, f0.cells > 0 && f0.panels === '11111', f0);
+      if (OUT) { await p.setViewportSize({ width: vw, height: 2000 }); await p.waitForTimeout(1000); await shot(c, { path: `${OUT}/S8_g11_first_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
+      let fc = null;
+      for (let i = 0; i < 44 && !fc; i++) { await p.getByTestId('barconcl-body').first().click({ position: { x: 5, y: 5 } }).catch(() => {}); await p.keyboard.press('PageDown'); await p.waitForTimeout(1500);
+        const f = await facts(p.getByTestId('g11').first()).catch(() => null); if (f && /→/.test(f.grade)) fc = f; }
+      check(`${th} ${vw}: a bar whose grade changes — ${fc ? `${fc.uid?.split('|')[3]} "${fc.grade}" · line ${await p.getByTestId('g11-band-change').count()}` : 'none in this roll'}`, !fc || (await p.getByTestId('g11-band-change').count()) === 1, fc);
+      if (fc && OUT) { await p.waitForTimeout(1500); await p.setViewportSize({ width: vw, height: 2000 }); await p.waitForTimeout(1000); await shot(p.getByTestId('g11').first(), { path: `${OUT}/S8_g11_change_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
+      if (th === 'dark') { await p.getByTestId('g11-old').click(); await p.waitForTimeout(800); check(`[자세히 ▸] → the old list (${await p.getByTestId('barconcl-list').count()})`, (await p.getByTestId('barconcl-list').count()) === 1, {}); }
+      await p.context().close();
+    }
+  } catch (e) { check('the run', false, { stopped: String(e).split('\n')[0] }); }
+  console.log(`page errors: ${errors.length}${errors.length ? ' — ' + errors.join(' | ') : ''}`);
+  await b.close();
+  process.exit(res.length >= 4 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+})();

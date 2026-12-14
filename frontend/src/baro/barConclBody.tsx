@@ -5,7 +5,10 @@
 // U-140 (PRECHECK_6 §4 ① (나)): the sentences stay the server's; the rules that judge by the engine's own usual or class
 // (R0 · R3 · R4 · R8's ratio) are marked "엔진 기준" and the window says so — changed at step 7 with the field's k.
 import { shownLayer } from '../lib/layerName';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { plateOn } from '../lib/cardPlate';
+import { ConclOnePage, type RollBar } from './conclOnePage';
+import type { BarContext, BarResults } from '../api';
 import { MemoryRouter } from 'react-router-dom';
 import { api, type ConclusionFragment } from '../api';
 import { useAsync } from '../hooks';
@@ -73,6 +76,21 @@ export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
     const r1 = d.fragments.find((f) => f.rule === 'R1' && f.link?.layer != null); if (r1) go(r1);
   }, [d, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const anyEngine = !!d?.fragments.some(byEngine);
+  // (rc8 S8-2a 판 11: the conclusion as one page — behind '결론 한 장' (off at first) · the answers it reads asked only while it shows)
+  const [g11Old, setG11Old] = useState(false);
+  const g11 = plateOn('concl') && !g11Old;
+  const qRes = useMemo<Question | null>(() => (g11 && uid && dataset ? { what: 'barresults', root: dataset, target } : null), [g11, uid, dataset, target]);
+  const rRes = useResult(`${win}:g11r`, qRes, 'sum');
+  const res = (rRes.cell?.state === 'ready' || rRes.cell?.state === 'stale' ? rRes.cell.data : null) as BarResults | null;
+  const qCtx = useMemo<Question | null>(() => (g11 && uid && dataset ? { what: 'barctx', root: dataset, target } : null), [g11, uid, dataset, target]);
+  const rCtx = useResult(`${win}:g11c`, qCtx, 'sum');
+  const ctx = (rCtx.cell?.state === 'ready' || rCtx.cell?.state === 'stale' ? rCtx.cell.data : null) as BarContext | null;
+  const ck = res?.context_keys;
+  const rollTarget = ck && dataset ? `ok|whole|${keyOf({ root: dataset, kind: 'roll', id: `${ck.equip_id}|${ck.product}|${ck.roll_id}` })}[]` : '';
+  const qRoll = useMemo<Question | null>(() => (g11 && rollTarget && dataset ? { what: 'eqbarres', root: dataset, target: rollTarget } : null), [g11, rollTarget, dataset]);
+  const rRoll = useResult(`${win}:g11b`, qRoll, 'sum');
+  const rb = (rRoll.cell?.state === 'ready' || rRoll.cell?.state === 'stale' ? rRoll.cell.data : null) as { cols: string[]; bars: Record<string, unknown[]> } | null;
+  const rollBars: RollBar[] | null = rb ? Object.entries(rb.bars).map(([u, row]) => ({ uid: u, label: String(row[0]), grade: row[2] == null ? null : String(row[2]) })) : null;
   return (
     <div className="baro-concl-body baro-old" data-testid="barconcl-body" {...barMenu} data-uid={uid ?? undefined} data-ds={dataset ?? undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
@@ -80,7 +98,16 @@ export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
         <div className="t-body" data-testid="barconcl-u140" data-n={nm.labels?.length ?? 0} style={{ fontWeight: 600, marginBottom: 6 }}>
           {u140Line(nm)}
         </div>)}
-      {d && (
+      {d && uid && g11 && (
+        <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
+          <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <ConclOnePage uid={uid} res={res} ctx={ctx} rollBars={rollBars} fragments={d.fragments} dummy={detail?.dummy ?? 0} engineN={d.fragments.filter(byEngine).length} onOld={() => setG11Old(true)}
+              onLayer={() => { const r1 = d.fragments.find((f) => f.rule === 'R1' && f.link?.layer != null); if (r1) go(r1); }}
+              chain={detail ? <ChainHere detail={detail} fragments={d.fragments} onCam={() => open?.('fpchart')} /> : null} />
+          </MemoryRouter>
+        </BarHostContext.Provider></WinOptContext.Provider>
+      )}
+      {d && !g11 && (
         <>
           <ul className="t-body" data-testid="barconcl-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
             {d.fragments.map((f, i) => {
@@ -102,7 +129,7 @@ export function BarConclBody({ resolved, win, view, open, menu }: BodyProps) {
           {anyEngine && <div className="t-label" data-testid="barconcl-note" style={{ marginTop: 8, color: 'var(--text-2)' }}>{t('baro.bc.engine')}</div>}
         </>
       )}
-      {d && detail && (
+      {d && detail && !g11 && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's LoadState navigates) */}
             <ChainHere detail={detail} fragments={d.fragments} onCam={() => open?.('fpchart')} />

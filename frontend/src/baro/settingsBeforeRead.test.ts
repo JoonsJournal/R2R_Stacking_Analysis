@@ -14,6 +14,7 @@ const ALLOWED: Record<string, string> = {
   'causeflowBody.tsx': 'no render-time read (SankeyTab · chartPaint read none)',
   'datasetsPanel.tsx': 'no render-time read (DatasetOps · RecentLoads read none)',
   'impactBody.tsx': 'PlatePanel only (a titled box — reads no settings) · rc8 판 6',
+  'conclOnePage.tsx': 'the parent waits (barConclBody — its chain part is the old ChainPanel as before) · PlatePanel only',
   'whatifBody.tsx': 'PlatePanel only (a titled box — reads no settings) · rc8 판 7',
   'diagOnePage.tsx': 'the parent waits (diagBody — SettingsSay until the settings are ready)',
   'dbSteps.tsx': 'the parent waits (DbRange — lagMinutes · useDbLoad — only inside dbConnect, which waits)',
