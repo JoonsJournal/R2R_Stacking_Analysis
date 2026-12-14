@@ -4,7 +4,7 @@
 // the largest trend segment below) → three panels (against the usual · the groups that used the margin · the place in the roll)
 // → the explanation chain (as now) → trust chips · Markdown · [자세히 ▸]. Every number from the answers this window already
 // asks (the bar's results bundle · its context · the roll's bars) — the conclusion's sentences are not cut; nothing reckoned.
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BarContext, BarResults, ConclusionFragment } from '../api';
 import { t } from '../core/terms';
 import { gradeColor, type Grade } from '../lib/grade';
@@ -33,6 +33,10 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
   /** fragments that rest on the engine's own criteria (U-140) */ engineN: number; onOld: () => void; /** a layer pressed (the band's) */ onLayer?: (layer: number) => void;
 }) {
   const label = res?.label ?? uid;
+  // (the band drawn at the panel's own width — its words keep their size at 1920 · 1366)
+  const bandBox = useRef<HTMLDivElement>(null);
+  const [bw, setBw] = useState(1000);
+  useEffect(() => { const el = bandBox.current; if (!el) return; const ro = new ResizeObserver(() => setBw(Math.max(400, Math.round(el.clientWidth)))); ro.observe(el); return () => ro.disconnect(); }, []);
   const keys = res?.context_keys;
   // (grades per layer — the DB's, else ours (1 ~ 5))
   const L = res?.layers;
@@ -66,10 +70,10 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
     </div>
       <span style={{ flex: '0 0 auto' }} data-png-skip><button type="button" className="core-btn t-body" data-testid="g11-old" onClick={onOld}>{t('baro.g11.old')}</button></span>{/* (S8-4 C-6: at the head's end always) */}
     </div>);
-  const W = 1000, H = 120, X0 = 20, X1 = W - 20, step = n ? (X1 - X0) / n : 0, Xl = (i: number) => X0 + i * step;
+  const W = bw, H = 120, X0 = 20, X1 = W - 20, step = n ? (X1 - X0) / n : 0, Xl = (i: number) => X0 + i * step;
   const idxOf = (layer: number) => (L ? Math.max(0, L.layer_idx.indexOf(layer)) : 0);
   const band = (
-    <PlatePanel testid="g11-band" title={t('baro.g11.bandT')}>
+    <PlatePanel testid="g11-band" title={t('baro.g11.bandT')}><div ref={bandBox}>
       {hasGrade ? <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMinYMid meet" data-testid="g11-band-svg" data-n={n} role="img" aria-label={t('baro.g11.bandT')}>
         {grades.map((g, i) => <rect key={i} x={Xl(i)} y={40} width={Math.max(0.5, step + 0.3)} height={22} fill={i < dummy ? HATCH : g ? gradeColor(g as Grade) : 'rgba(154,160,166,0.2)'} />)}
         {(() => { const runs: { g: string; a: number; b: number }[] = []; grades.forEach((g, i) => { if (i < dummy || !g) return; const r = runs[runs.length - 1]; if (r && r.g === g && r.b === i - 1) r.b = i; else runs.push({ g, a: i, b: i }); });
@@ -83,7 +87,7 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
         {dummy > 0 && <text x={X0} y={112} fontSize={11} fill="currentColor" opacity={0.7}>{t('baro.g11.dummy', { n: dummy })}</text>}
         <text x={X1} y={112} fontSize={11} textAnchor="end" fill="currentColor" opacity={0.7}>{t('baro.g11.top', { n: L?.layer_idx[n - 1] ?? n })}</text>
       </svg> : <div className="small muted" data-testid="g11-band-none">{t('baro.g11.bandNone')}</div>}
-    </PlatePanel>);
+    </div></PlatePanel>);
   const usual = (
     <PlatePanel testid="g11-usual-p" title={t('baro.g11.usualT')} foot={t('baro.g11.usualFoot', { n: engineN })}>
       {base.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
