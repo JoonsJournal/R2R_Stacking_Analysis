@@ -1,3 +1,12 @@
+**12/14 16:58 — S8-5b: 현장 고침 1 을 GitHub 미리 보기 릴리스로 올림 · 다시 멈춤**
+
+- **릴리스**: https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc7-patch1 — 제목 'Sherlock BARo ANDA 0.7.0-rc7 patch1 (12/14)' · prerelease(초안 아님).
+  - 태그 `v0.7.0-rc7-patch1` → `8b3e9d87`(`hotfix/rc7-scale` 의 끝). **annotated 로 먼저 만들어 올린 뒤** `gh release create --verify-tag` 로 걸었음 — `--target` 은 가벼운 태그를 만들어서(태그는 늘 annotated 규칙).
+  - 자산 하나 `Sherlock_BARo_ANDA_0.7.0-rc7_patch1.zip` — 1,261,282 B · sha256 `9c59c2b3c1fac89dccee83226e995c8468f874b5d2376c9b9641120391830801`.
+- **맞춤**: 올리기 앞에 sha256 같음 · `unzip -l` 14 항목(4,116,628 B) · 안의 10 파일이 `hotfix_1214/frontend/` 의 것과 바이트까지 같음 · `교체_방법.txt` 와 릴리스 글에 흔적 낱말 0. **올린 뒤 내려받아 sha256 같음.**
+- **작은 것 하나(고치지 않음 — sha256 이 정해진 ZIP)**: ZIP 안 `교체_방법.txt` 의 이름에 UTF-8 표시가 없음 → 한국어 Windows 탐색기에서 풀면 **파일 이름이 깨져 보일 수 있음**(내용은 그대로 · 메모장으로 열면 읽힘). 다음 ZIP 은 UTF-8 표시를 켜거나 영문 이름으로.
+- 그대로: main `1dc56ad4` · rc7 태그 `be8869c2` · rc8 머리 `1fa64560` · force-push 0. 밤 시험(`night_1214`) 도는 중. 표시 `.stopped`(화 06:00).
+
 **12/14 15:37 — 여기까지(S8-5a · 주간 한도) · 화 06:00 부터 이 차례**
 
 - **r8i 초록**(`1b712949` — 3D 배율 슬라이드 바 · factor): unit 882 · backend 1351 · e2e **904** passed · flaky 0 · 15:36.
