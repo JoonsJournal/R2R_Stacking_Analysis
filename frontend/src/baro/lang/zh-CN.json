@@ -2976,5 +2976,7 @@
  "baro.g11.over10": "超过 10 倍 · 本设备 bar 中前 {p} %",
  "baro.g11.usedTmost": "用掉余量最多的",
  "baro.g11.over10short": "超过 10 倍",
- "baro.g11.usualSubTop": "本设备平常的 — bar 中前 {p} %"
+ "baro.g11.usualSubTop": "本设备平常的 — bar 中前 {p} %",
+ "baro.impact.again": "重新查看",
+ "baro.impact.againNote": "原因分析完成后会自动重新查看（每 10 秒）"
 }

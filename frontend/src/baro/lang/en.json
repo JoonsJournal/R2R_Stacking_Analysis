@@ -2976,5 +2976,7 @@
  "baro.g11.over10": "over 10× · top {p} % of this equipment's bars",
  "baro.g11.usedTmost": "What used the margin most",
  "baro.g11.over10short": "over 10×",
- "baro.g11.usualSubTop": "of this equipment's usual — top {p} % of its bars"
+ "baro.g11.usualSubTop": "of this equipment's usual — top {p} % of its bars",
+ "baro.impact.again": "look again",
+ "baro.impact.againNote": "looks again by itself when the cause analysis is done (every 10 s)"
 }

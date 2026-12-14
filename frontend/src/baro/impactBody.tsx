@@ -3,8 +3,8 @@
 // bar 크기 X · Y) · a cell = ▼ worse / ▲ better + ● big · ◐ small (or 'seen' — no mark) · ○ none · — cannot, and the effect.
 // ③ 짝지은 견줌: the cell picked — per roll a line from its bars that went through little to much (Y's middle), the rolls'
 // middle thick. The server's numbers only (app/impact — the rolls' cause answer already made · never started here).
-import { useEffect, useMemo, useRef } from 'react';
-import { useResult, type Question } from '../core/results';
+import { useContext, useEffect, useMemo, useRef } from 'react';
+import { ResultsContext, useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { Analysis } from './server';
@@ -53,6 +53,11 @@ export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProp
   const d = (r.cell?.data ?? null) as Answer | null;
   useEffect(() => { report?.({ line: t('baro.impact.trial') }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- ('시험' in the head)
   const picked = (view.get('impact.cell') as { ph: string; y: string } | null) ?? null;
+  // (rc8 · 12/14: 'missing — 원인 분석부터' was kept as the answer — after the cause answers were made elsewhere the window still said it.
+  //  While it says so, ask again every 10 s (and on [다시 보기]) — the server answers ready once the rolls' cause answers exist)
+  const missing = d?.state === 'missing', results = useContext(ResultsContext);
+  const again = () => { results?.settingsChanged('eqview.impact'); r.start(); }; // (the kept 'missing' answer made stale — asked again)
+  useEffect(() => { if (!missing) return; const id = window.setInterval(again, 10000); return () => window.clearInterval(id); }, [missing]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rolls.length) return <div className="empty small" data-testid="impact-body">{t('baro.impact.pick')}</div>;
   if (!d) return <div className="empty small" data-testid="impact-body">{t('baro.impact.wait')}</div>;
   if (d.state === 'missing') {
@@ -60,6 +65,8 @@ export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProp
       <div className="small" data-testid="impact-body" data-state="missing" style={{ padding: 12 }}>
         <div>{t('baro.impact.missing', { n: d.n_rolls })}</div>
         {open && <button type="button" className="core-btn t-body" data-testid="impact-cause" onClick={() => open('causean')}>{t('baro.impact.toCause')}</button>}
+        <button type="button" className="core-btn t-body" data-testid="impact-again" style={{ marginLeft: 8 }} onClick={again}>{t('baro.impact.again')}</button>
+        <div className="small muted" style={{ marginTop: 6 }}>{t('baro.impact.againNote')}</div>
       </div>);
   }
   const cellOf = (ph: string, y: string) => d.cells.find((c) => c.ph === ph && c.y === y);
