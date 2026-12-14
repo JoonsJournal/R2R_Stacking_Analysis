@@ -1,0 +1,111 @@
+{
+ "lead": "이 판의 해설 · 지수의 정의 · 분석 해설 · 조작. 문서는 판과 함께 바뀝니다 — 화면의 낱말과 다르면 화면이 맞습니다.",
+ "groups": [
+  {
+   "id": "start",
+   "title": "처음 읽기"
+  },
+  {
+   "id": "index",
+   "title": "지수의 정의"
+  },
+  {
+   "id": "analysis",
+   "title": "분석 해설"
+  },
+  {
+   "id": "use",
+   "title": "조작"
+  },
+  {
+   "id": "check",
+   "title": "점검"
+  }
+ ],
+ "sources": [
+  {
+   "file": "R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md",
+   "group": "start",
+   "title": "설계서 — bar 의 3D 형상 분석"
+  },
+  {
+   "file": "GLOSSARY.md",
+   "group": "start",
+   "title": "용어"
+  },
+  {
+   "file": "D1_data_schema.md",
+   "group": "index",
+   "title": "D1 자료의 꼴"
+  },
+  {
+   "file": "D2_shape_index_spec.md",
+   "group": "index",
+   "title": "D2 형상 지수의 정의"
+  },
+  {
+   "file": "D3_conclusion_rules.md",
+   "group": "index",
+   "title": "D3 결론의 규칙"
+  },
+  {
+   "file": "indicators/01_coordinates_datum_layer.md",
+   "group": "index",
+   "title": "지수 01 — 좌표 · Datum · 층"
+  },
+  {
+   "file": "indicators/02_bar_profile_indices.md",
+   "group": "index",
+   "title": "지수 02 — bar 형상 지수"
+  },
+  {
+   "file": "indicators/03_composite_parity_shapes.md",
+   "group": "index",
+   "title": "지수 03 — 합친 꼴 · 홀짝"
+  },
+  {
+   "file": "RC6_DESIGN_ROLL_TREND.md",
+   "group": "analysis",
+   "title": "롤 경향"
+  },
+  {
+   "file": "RC6_CAUSE_ANALYSIS.md",
+   "group": "analysis",
+   "title": "원인 분석"
+  },
+  {
+   "file": "RC6_ANIMATION.md",
+   "group": "analysis",
+   "title": "애니메이션"
+  },
+  {
+   "file": "RC7_MATRIX.md",
+   "group": "analysis",
+   "title": "롤 매트릭스"
+  },
+  {
+   "file": "ANALYSIS_STATS_LAYOUT.md",
+   "group": "analysis",
+   "title": "통계 · 배치"
+  },
+  {
+   "file": "RC6_INTERACTION.md",
+   "group": "use",
+   "title": "조작"
+  },
+  {
+   "file": "RC6_MULTIWINDOW.md",
+   "group": "use",
+   "title": "창 여럿"
+  },
+  {
+   "file": "OPERATIONS_CHECK.md",
+   "group": "check",
+   "title": "운영 점검"
+  }
+ ],
+ "replace": [],
+ "drop_block": [],
+ "drop_section": [],
+ "allow": []
+}

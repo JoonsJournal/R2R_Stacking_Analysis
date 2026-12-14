@@ -1,0 +1,134 @@
+{
+ "sources": {
+  "R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md": "bc1b0f42a1b8b46c07bb9a927e624d2a3f0057b64c003446515b31c942f134b8",
+  "GLOSSARY.md": "ee7f40e727e0a549416523d68d0d23954ce73d348185bcdf36bf4f918b85dbcc",
+  "D1_data_schema.md": "52bc04e5562dab950d55d4e2b8245bda2ca82c0a0d2f63326fec17f93e130667",
+  "D2_shape_index_spec.md": "1ad768a9af692f9661e907ad8ac4306a590563ef8892d2235428d6d798a38f62",
+  "D3_conclusion_rules.md": "1392b4ce7e758e6f0d37e713ba6a366f2514e7aa1de09f83d93c0999d0ad6c2e",
+  "indicators/01_coordinates_datum_layer.md": "895ecd6b9b553870ae4f59557221e18e773eafc35500377abd82bd2b25d9a49f",
+  "indicators/02_bar_profile_indices.md": "18045cd51be75fc0b2967bd533ba05fd8e9b0830dd067a028a98e86bec90ffe7",
+  "indicators/03_composite_parity_shapes.md": "66fe5cbe73079a8c9078b7462f5d9b6206975e9e6cd7d4dd73e3d4a2a4a8665d",
+  "RC6_DESIGN_ROLL_TREND.md": "94171f8c7e33347e548e0ce2a0c7e2a08470e47de3192acb0cee32d8109e446d",
+  "RC6_CAUSE_ANALYSIS.md": "aa37e98de4b4a1433d006728aff754dd205c889c7144f50ff71f62f993538506",
+  "RC6_ANIMATION.md": "3a57d063d637010c6fa3e7a4484657ef347187487cd978df57330b02c5033265",
+  "RC7_MATRIX.md": "fa2c584813bba3879cbd98a443adfe00a960ca76cd1e6d123c7b2bc827780801",
+  "ANALYSIS_STATS_LAYOUT.md": "4ac8a19e4ae1bf429c642c019ae200e69c718eb73aa8187f7dfdaafa14e32e20",
+  "RC6_INTERACTION.md": "774ae4778c4de5a1a2ca3f1fd2da9d0cdb9a0ec15b4a1756f863bbd1af8aaf42",
+  "RC6_MULTIWINDOW.md": "5f7e6d43705dc6509bc6e3a54f553e77310dba3c8aa5b242d052d9b2ac638417",
+  "OPERATIONS_CHECK.md": "49ec0beab2126bebd6302aec79ed05a652a0e9fc9098dbe15d5a2899e257cba0"
+ },
+ "chapters": [
+  {
+   "slug": "r2r_mlcc_stacking_bar_analysis_design_v0_3",
+   "file": "R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md",
+   "group": "start",
+   "title": "설계서 — bar 의 3D 형상 분석",
+   "ready": false
+  },
+  {
+   "slug": "glossary",
+   "file": "GLOSSARY.md",
+   "group": "start",
+   "title": "용어",
+   "ready": false
+  },
+  {
+   "slug": "d1_data_schema",
+   "file": "D1_data_schema.md",
+   "group": "index",
+   "title": "D1 자료의 꼴",
+   "ready": false
+  },
+  {
+   "slug": "d2_shape_index_spec",
+   "file": "D2_shape_index_spec.md",
+   "group": "index",
+   "title": "D2 형상 지수의 정의",
+   "ready": false
+  },
+  {
+   "slug": "d3_conclusion_rules",
+   "file": "D3_conclusion_rules.md",
+   "group": "index",
+   "title": "D3 결론의 규칙",
+   "ready": false
+  },
+  {
+   "slug": "01_coordinates_datum_layer",
+   "file": "indicators/01_coordinates_datum_layer.md",
+   "group": "index",
+   "title": "지수 01 — 좌표 · Datum · 층",
+   "ready": false
+  },
+  {
+   "slug": "02_bar_profile_indices",
+   "file": "indicators/02_bar_profile_indices.md",
+   "group": "index",
+   "title": "지수 02 — bar 형상 지수",
+   "ready": false
+  },
+  {
+   "slug": "03_composite_parity_shapes",
+   "file": "indicators/03_composite_parity_shapes.md",
+   "group": "index",
+   "title": "지수 03 — 합친 꼴 · 홀짝",
+   "ready": false
+  },
+  {
+   "slug": "rc6_design_roll_trend",
+   "file": "RC6_DESIGN_ROLL_TREND.md",
+   "group": "analysis",
+   "title": "롤 경향",
+   "ready": false
+  },
+  {
+   "slug": "rc6_cause_analysis",
+   "file": "RC6_CAUSE_ANALYSIS.md",
+   "group": "analysis",
+   "title": "원인 분석",
+   "ready": false
+  },
+  {
+   "slug": "rc6_animation",
+   "file": "RC6_ANIMATION.md",
+   "group": "analysis",
+   "title": "애니메이션",
+   "ready": false
+  },
+  {
+   "slug": "rc7_matrix",
+   "file": "RC7_MATRIX.md",
+   "group": "analysis",
+   "title": "롤 매트릭스",
+   "ready": false
+  },
+  {
+   "slug": "analysis_stats_layout",
+   "file": "ANALYSIS_STATS_LAYOUT.md",
+   "group": "analysis",
+   "title": "통계 · 배치",
+   "ready": true
+  },
+  {
+   "slug": "rc6_interaction",
+   "file": "RC6_INTERACTION.md",
+   "group": "use",
+   "title": "조작",
+   "ready": false
+  },
+  {
+   "slug": "rc6_multiwindow",
+   "file": "RC6_MULTIWINDOW.md",
+   "group": "use",
+   "title": "창 여럿",
+   "ready": false
+  },
+  {
+   "slug": "operations_check",
+   "file": "OPERATIONS_CHECK.md",
+   "group": "check",
+   "title": "운영 점검",
+   "ready": false
+  }
+ ]
+}

@@ -28,7 +28,7 @@ type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
   // (7단계 차례 0 걸음 1: `level` — the analysis an old-frame line is, read against what is picked: baro/levels; none = any level)
   // (차례 8 걸음 1: `win` — a window with that handler takes the line first; else the old frame's)
-  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { panel: 'changes' | 'about' | 'db' | 'datasets' | 'file' | 'tune' | 'settings' | 'keys' }
+  & ({ old: OldScreen; params?: Record<string, string>; level?: OldLevel; win?: string } | { later: string } | { href: string } | { panel: 'changes' | 'about' | 'db' | 'datasets' | 'file' | 'tune' | 'settings' | 'keys' }
     // (걸음 2-3: a 넘기기 line of the 2판 — it changes the pick: baro/pass)
     | { go: 'bars' | 'roll' | 'cause' | 'eq'; level: OldLevel }
     // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
@@ -90,7 +90,7 @@ export const ROWS: Row[] = [
   { id: 'tool.tune', term: 'baro.c.tool.tune', one: 'baro.c1.tool.tune', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'tune' }, // (8단계 §2-5: the 2판 modal)
   { id: 'tool.settings', term: 'baro.c.tool.settings', one: 'baro.c1.tool.settings', icon: 'gear', places: [o('baro.g.tune')], panel: 'settings' }, // (8단계 §2-4)
   { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
-  { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], later: 'baro.off.docsRc8' }, // (S7-174a: rc8)
+  { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], href: 'manual/index.html' }, // (S7-174a · U-203: rc8 — the manual made from docs (scripts/make_manual.py), a browser tab)
   { id: 'help.keys', term: 'baro.c.help.keys', one: 'baro.c1.help.keys', icon: 'kbd', places: [hp('baro.g.help')], panel: 'keys' }, // (S7-174a)
   { id: 'help.changes', term: 'baro.c.help.changes', one: 'baro.c1.help.changes', icon: 'book', places: [hp('baro.g.build')], panel: 'changes' },
   { id: 'help.about', term: 'baro.c.help.about', one: 'baro.c1.help.about', icon: 'info', places: [f('baro.g.info'), hp('baro.g.build')], panel: 'about' },
@@ -132,7 +132,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
     // (걸음 2-3: a 넘기기 line is in the quick menus' 넘기기 ▸ too — the frame leaves the off ones out)
     place: { ribbon: x.places, search: true, ...(x.id === 'help.keys' ? { key: '?' } : {}), // (S7-174a: '?' opens the key help — the frame's one key map)
       ...('level' in x && x.level?.pass ? { menu: 'pass' as const, at: PASS_AT } : {}) },
-    ...('later' in x ? { later: x.later, run: () => {} } : 'view' in x ? {
+    ...('later' in x ? { later: x.later, run: () => {} } : 'href' in x ? { run: () => { window.open(new URL(x.href as string, document.baseURI).href, '_blank', 'noopener'); } } : 'view' in x ? {
       when: (cx) => (cx.can?.(x.view) ? null : x.off), run: (cx) => { cx.view?.(x.view); },
     } : 'go' in x ? {
       ...(x.go === 'bars' ? goBars(tree, unitOf) : x.go === 'roll' ? goRoll(tree, unitOf) : goWindow(tree, unitOf, x.go)),
