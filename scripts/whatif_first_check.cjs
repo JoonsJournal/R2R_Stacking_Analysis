@@ -35,6 +35,9 @@ const listed = (body) => body.getByTestId('wi7-f-list').waitFor({ timeout: 60000
     await listed(panel);
     const rows0 = panel.getByTestId('wi7-f-row'), kinds0 = await rows0.evaluateAll((xs) => xs.map((x) => `${x.dataset.kind}:${x.dataset.src}`));
     check(`1 rows ${kinds0.join(' · ')} (M4 there)${had ? ' — a kept answer' : ''}`, kinds0.some((k) => k.startsWith('M4:auto')), kinds0);
+    { const g = await panel.evaluate((el) => { const pw = el.getBoundingClientRect().width, bs = [...el.querySelectorAll('[data-testid=wi7-f-bar]:not([data-zero])')].map((b) => b.getBoundingClientRect());
+        return { h: bs.map((r) => Math.round(r.height)), wmax: bs.length ? Math.round(Math.max(...bs.map((r) => r.width)) / pw * 100) : null }; });
+      check(`F-1 bars ${g.h.join(' · ')} px high · the longest ${g.wmax} % of the panel`, g.h.every((h) => h >= 16 && h <= 20) && g.wmax != null && g.wmax >= 35 && g.wmax <= 55, g); }
     const notes = await panel.getByTestId('wi7-f-note').evaluateAll((xs) => xs.map((x) => x.dataset.note));
     // 8 — a chip added → '가정이 바뀜' · no job
     const n8 = posts.length;
@@ -53,7 +56,7 @@ const listed = (body) => body.getByTestId('wi7-f-list').waitFor({ timeout: 60000
     // 6 — [+ 가정에 넣기] on M4 → a chip · no job
     const m4 = panel.locator('[data-testid=wi7-f-row][data-kind=M4][data-src=auto]'), c4 = [await m4.getAttribute('data-c0'), await m4.getAttribute('data-c1'), await m4.getAttribute('data-b0'), await m4.getAttribute('data-b1')], chips0 = await body.getByTestId('wi7-chip').count(), n6 = posts.length;
     await m4.getByTestId('wi7-f-add').click(); await p.waitForTimeout(1200);
-    check(`6 [+ 가정에 넣기] on M4 → chips ${chips0} → ${await body.getByTestId('wi7-chip').count()} · no job (${posts.length - n6})`, (await body.getByTestId('wi7-chip').count()) === chips0 + 1 && posts.length === n6, {});
+    check(`6 [+ 가정에 넣기] on M4 → chips ${chips0} → ${await body.getByTestId('wi7-chip').count()} · no job (${posts.length - n6}) · F-4 the M4 line's button gone (${await m4.getByTestId('wi7-f-add').count()})`, (await body.getByTestId('wi7-chip').count()) === chips0 + 1 && posts.length === n6 && (await m4.getByTestId('wi7-f-add').count()) === 0, {});
     // 2 — M4 alone by [계산] = the line
     await body.locator('[data-testid=wi7-chip][data-kind=M1] [data-testid=wi7-chip-x]').click(); await p.waitForTimeout(500);
     await body.getByTestId('whatif-go').click(); await body.getByTestId('whatif-head').waitFor({ timeout: 600000 }); await p.waitForTimeout(800);
@@ -63,6 +66,9 @@ const listed = (body) => body.getByTestId('wi7-f-list').waitFor({ timeout: 60000
     const same = ans && ans.every((v, i) => Number(v).toFixed(6) === Number(c4[i]).toFixed(6));
     check(`2 M4 alone by [계산]: C · B-or-worse now / after ${JSON.stringify(ans)} = the line [${c4.join(', ')}]`, !!same, { ans, c4 });
     await shotOf(p, 'S8e_wi7_first_dark_1920');
+    { const g = await body.evaluate((el) => { const r = (s) => el.querySelector(s)?.getBoundingClientRect(); const band = r('[data-testid=wi7-band]') || r('[data-testid=whatif-head]'), p5 = r('[data-testid=wi7-p5]'), p6 = r('[data-testid=wi7-p6]');
+        return { below: !!(band && p5 && p5.top > band.bottom), beside: !!(p5 && p6 && Math.abs(p5.top - p6.top) < 4), w: p5 && Math.round(p5.width), w6: p6 && Math.round(p6.width) }; });
+      check(`F-2 with a result: ⑤ below the head's band (${g.below}) · beside ⑥ (${g.beside} · ${g.w} / ${g.w6} px)`, g.below && (g.beside || !g.w6), g); }
     // 5 — a bar pressed (last on this page: the pick moves the window's target, as ② ③) → that many bars picked
     const withBars = panel.locator('[data-testid=wi7-f-row]:not([data-changed="0"])').first();
     if (await withBars.count()) { const nc = Number(await withBars.getAttribute('data-changed')), kd = await withBars.getAttribute('data-kind'); await withBars.getByTestId('wi7-f-bar').click(); // (the pick may move the window's target — read first) await p.waitForTimeout(1500);
