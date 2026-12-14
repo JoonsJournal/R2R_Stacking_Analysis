@@ -5,6 +5,7 @@
 // '가정 — 실제 판정이 아님'. Read only — the stored grades never change.
 import { PLATE_BL, PLATE_OR, plateOn } from '../lib/cardPlate';
 import { PlatePanel } from '../views/cause/platePanel';
+import { WhatifFirst } from './whatifFirst';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { saveCardPng } from '../lib/cardPng';
 import type { Analysis } from './server';
@@ -104,6 +105,8 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
         {d && open && <button type="button" className="core-btn t-body" data-testid="whatif-matrix" onClick={() => open('rollmatrix')}>{t('baro.wi.matrix')}</button>}{/* (⑤: the roll matrix in 지금 · 가정 · 바뀐 것만) */}
       </div>
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
+      {plateOn('first') && <WhatifFirst scope={scope} chips={steps as unknown as { kind: string; [k: string]: unknown }[]} root={root} name={(x) => stepWord(x as unknown as Step)} onAdd={(x) => put(x as unknown as Step)}
+        onPick={(us) => { if (!root) return; const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} />}{/* (S8-6a §2: ⑤ — always, its own button · above the result: the window is read from here) */}
       <div style={{ minWidth: 0 }}>
       {d && <Result d={d} onMatrix={open ? () => open('rollmatrix') : undefined}
         third={m2 ? <PlatePanel testid="wi7-p3" title={t('baro.wi7.p3')}><Curve auto scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} /></PlatePanel> : undefined}

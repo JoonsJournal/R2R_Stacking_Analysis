@@ -16,6 +16,7 @@ const ALLOWED: Record<string, string> = {
   'impactBody.tsx': 'PlatePanel only (a titled box — reads no settings) · rc8 판 6',
   'conclOnePage.tsx': 'the parent waits (barConclBody — its chain part is the old ChainPanel as before) · PlatePanel only',
   'whatifBody.tsx': 'PlatePanel only (a titled box — reads no settings) · rc8 판 7',
+  'whatifFirst.tsx': 'PlatePanel only (a titled box — reads no settings) · rc8 판 7 ⑤',
   'diagOnePage.tsx': 'the parent waits (diagBody — SettingsSay until the settings are ready)',
   'dbSteps.tsx': 'the parent waits (DbRange — lagMinutes · useDbLoad — only inside dbConnect, which waits)',
   'eqcandBody.tsx': 'no render-time read (CompareView reads none)',
