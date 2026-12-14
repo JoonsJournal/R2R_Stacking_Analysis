@@ -190,3 +190,52 @@ def curve(bars: list[dict], cam: int, axis: int, targets: list[float], eq_s: flo
         pt["le_b"] = round(pt["le_b"] / n, 6) if n else None
         pt["le_c"] = round(pt["le_c"] / n, 6) if n else None
     return {"n": n, "now": {"le_b": round(b0 / n, 6) if n else None, "le_c": round(c0 / n, 6) if n else None}, "points": pts, "left": left}
+
+
+def first(bars: list[dict], cands: list[dict], inputs: Callable[[str], dict | None], ours: Callable[[str], str | None],
+          stop: Callable[[], bool] | None = None, progress: Callable[[int, int], None] | None = None, keep_uids: int = 200) -> list[dict]:
+    """판 7 ⑤ '무엇부터 고칠까' (S8-6a §2-2): each candidate (a canonical one-step scenario) judged ALONE over the same bars — one
+    pass: a bar's inputs read once, then per candidate the very rule of run() (its own left-out · 'now' must equal ours) → per
+    candidate its n · left · le_b / le_c [now, after] over ITS bars (the denominators differ — M4's under_40, M2's no_sigma …) ·
+    up / down · the changed bars' uids (keep_uids). A candidate's numbers equal run() + summary() of it alone."""
+    ds = [canonical(c) for c in cands]
+    acc = [{"n": 0, "left": {}, "b0": 0, "b1": 0, "c0": 0, "c1": 0, "up": 0, "down": 0, "changed": []} for _ in ds]
+    for i, b in enumerate(bars):
+        if stop and stop():
+            break
+        if progress:
+            progress(i, len(bars))
+        x = inputs(b["uid"])
+        mine = ours(b["uid"])
+        base = left_out(x, mine)
+        for d, a in zip(ds, acc):
+            why, r = base, None
+            if why is None:
+                try:
+                    r = _m4_trend(x) if _is_trend(d) else judge.judge(x, transforms.apply(x, d, roll=b.get("roll")) if d["steps"] else None)
+                except transforms.LeftOut as e:
+                    why = str(e)
+            if why is None and r["grade0"] != mine:
+                why = "now_differs"
+            if why:
+                a["left"][why] = a["left"].get(why, 0) + 1
+                continue
+            g0, g1 = r["grade0"], r["grade1"]
+            a["n"] += 1
+            a["b0"] += bool(g0 and g0 >= "B")
+            a["c0"] += bool(g0 and g0 >= "C")
+            a["b1"] += bool(g1 and g1 >= "B")
+            a["c1"] += bool(g1 and g1 >= "C")
+            if g1 and g0 and g1 != g0:
+                a["up" if g1 < g0 else "down"] += 1
+                if len(a["changed"]) < keep_uids:
+                    a["changed"].append(str(b["uid"]))
+    if progress:
+        progress(len(bars), len(bars))
+    out = []
+    for d, a in zip(ds, acc):
+        n = a["n"]
+        sh = (lambda v: round(v / n, 6) if n else None)  # noqa: E731
+        out.append({"defn": d, "n": n, "left": a["left"], "le_b": [sh(a["b0"]), sh(a["b1"])], "le_c": [sh(a["c0"]), sh(a["c1"])],
+                    "up": a["up"], "down": a["down"], "changed": a["changed"]})
+    return out

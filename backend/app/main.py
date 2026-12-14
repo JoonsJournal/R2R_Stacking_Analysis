@@ -1514,14 +1514,15 @@ def _assume_ours(uid: str) -> str | None:
     return "ABCD"[int(g[ok][-1]) - 1] if ok.any() and 1 <= int(g[ok][-1]) <= 4 else None
 
 
-def _p1_getter(bars: list[dict], getx):
-    """만약 보기 P1: each bar's inputs with its roll's wave (assume.sway) — the roll's layers read once (the sway card's way)."""
+def _p1_getter(bars: list[dict], getx, models: dict | None = None):
+    """만약 보기 P1: each bar's inputs with its roll's wave (assume.sway) — the roll's layers read once (the sway card's way).
+    `models` (판 7 ⑤): a dict shared with the caller — the waves read once for both the first candidates and the run."""
     from .assume import sway
     from . import fprun
     from .causeanalysis.analyze import settings as csettings
     from .rolltrend import heavy
     roll_of = {str(b["uid"]): (str(b["eq"]), str(b["product"]), str(b["roll"])) for b in bars}
-    models: dict = {}
+    models = {} if models is None else models
     win = int(csettings()["sway"]["window_bars"])
 
     def model(key):
@@ -1540,6 +1541,8 @@ def _p1_getter(bars: list[dict], getx):
         x = getx(u)
         key = roll_of.get(str(u))
         return x if x is None or key is None else {**x, "sway": {"model": model(key), "uid": str(u)}}
+    get.model = model  # type: ignore[attr-defined]  # (판 7 ⑤: a roll's wave — the P1 candidate's 'now')
+    get.rolls = sorted(set(roll_of.values()))  # type: ignore[attr-defined]
     return get
 
 
@@ -1782,6 +1785,140 @@ def assume_curve(key: str):
     if d.get("stamp") != st:
         raise HTTPException(404, "made under another data set")
     return d
+
+
+# ── 판 7 ⑤ '무엇부터 고칠까' (검토 S8-6a §2): what ONE fix lowers C-or-worse most — the chips each alone + the server's first
+#    values (M2 the camera that shakes most against its other three · P1 half the rolls' wave · M4) · one pass · a job · a file ──
+
+FIRST_V = 1  # (the candidates' rule — in the key: a changed rule makes new files)
+FIRST_M2_RATIO = 1.5  # (S8-6a §2-1: the most shaking camera must be ≥ 1.5 × its other three — else no M2 line · 검토자의 처음 값)
+FIRST_P1_SHARE = 0.5  # (P1's target = half the rolls' median wave ± · 검토자의 처음 값)
+
+
+def _first_key(scope: dict, chips: dict) -> str:
+    from .assume import scenario as sc
+    from .eqview import job as l1job
+    return sc.key({}, _assume_engine(scope), l1job.stamp(), scope, {"first": sc.canonical(chips), "v": FIRST_V})
+
+
+def _first_cands(scope: dict, chips: dict, bars: list[dict], inputs, waves) -> tuple[list[dict], list[str]]:
+    """The candidates: [{defn (as a chip — M2 without eq_sigma), run (eq_sigma filled), src, group, say}] · notes (why a first value
+    is not there)."""
+    from .assume import scenario as sc
+    steps = sc.canonical(chips)["steps"]
+    kinds = {x["kind"] for x in steps}
+    out, notes = [], []
+
+    def add(step: dict, src: str, say: dict | None = None):
+        run = dict(step)
+        if run["kind"] == "M2":
+            es = sc.eq_sigma(bars, inputs, int(run["cam"]), int(run["axis"]))
+            if not es["sigma"]:
+                notes.append("m2_nobars")
+                return
+            run["eq_sigma"] = es["sigma"]
+            say = {**(say or {}), "now": round(es["sigma"], 2)}
+        out.append({"defn": {"steps": [step]}, "run": {"steps": [run]}, "src": src, "group": "measure" if step["kind"].startswith("M") else "process", "say": say or {}})
+
+    for x in steps:
+        add(dict(x), "chip")
+    eq = str(scope.get("eq") or "")
+    if "M2" not in kinds:
+        try:
+            cs = eqview_camsigma(frm=None, to=None, eq=eq)  # (called directly: the Query defaults are not values)
+        except Exception:  # noqa: BLE001 — no table: no line, said
+            cs = {"off": True}
+        row = (cs.get("eqs") or {}).get(eq) if not cs.get("off") else None
+        if row is None or not row.get("cams"):
+            notes.append("m2_notable")
+        elif row.get("stale"):
+            notes.append("m2_stale")
+        else:
+            best = max((c for c in row["cams"] if c.get("sigma") and c.get("others")), key=lambda c: c["sigma"] / c["others"], default=None)
+            if best is None or best["sigma"] / best["others"] < FIRST_M2_RATIO:
+                notes.append("m2_none")
+            else:
+                cam, axis = int(str(best["camera"])[2:]) - 1, "XY".index(best["axis"])
+                es = sc.eq_sigma(bars, inputs, cam, axis)
+                if es["sigma"]:
+                    add({"kind": "M2", "cam": cam, "axis": axis, "target": round(es["sigma"] * best["others"] / best["sigma"], 1)}, "auto",
+                        {"ratio": round(best["sigma"] / best["others"], 2)})
+                else:
+                    notes.append("m2_nobars")
+    if "P1" not in kinds:
+        nows = [m["now"] for m in (waves.model(k) for k in waves.rolls) if m and m.get("now") and m["now"] > 0]
+        if nows:
+            now = float(np.median(nows))
+            add({"kind": "P1", "target": round(now * FIRST_P1_SHARE, 1)}, "auto", {"now": round(now, 1)})
+        else:
+            notes.append("p1_none")
+    if "M4" not in kinds:
+        add({"kind": "M4", "base": "mid"}, "auto")
+    return out, notes
+
+
+@data.post("/assume/first")
+def assume_first_run(body: AssumeIn, waiter: str | None = None):
+    """판 7 ⑤ — POST {scope, scenario (the chips)} → {job, key}: the candidates each alone over the scope's bars (one pass · a
+    compjob 'assume' · kept as <key>.first.json). Never started by the window by itself (U-166 ④ — its button)."""
+    _assume_on()
+    import json as _json
+    from . import assume, compjobs
+    from .assume import scenario as sc, store as ast
+    from .eqview import job as l1job
+    try:
+        sc.canonical(body.scenario)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    p, st = l1job.ds_path(), l1job.stamp()
+    if p is None:
+        raise HTTPException(404, "no data set")
+    k = _first_key(body.scope, body.scenario)
+    f = p / ast.DIR / f"{k}.first.json"
+    if f.exists():
+        return {"job": None, "key": k, "status": "done", "label": assume.LABEL}
+    bars = _assume_bars(body.scope)
+    inputs = lambda u: store_cause_inputs(u, store.key)  # noqa: E731
+
+    def work(job):
+        job.enter("prep", 1)
+        waves = _p1_getter(bars, inputs, {})
+        cands, notes = _first_cands(body.scope, body.scenario, bars, inputs, waves)
+        job.check()
+        job.enter("judge", len(bars))
+        getx = waves if any(c["run"]["steps"][0]["kind"] == "P1" for c in cands) else inputs
+        res = sc.first(bars, [c["run"] for c in cands], getx, _assume_ours, stop=lambda: job.cancel_ev.is_set(), progress=lambda i, n: job.step(i))
+        job.check()
+        rows = [{**{x: c[x] for x in ("defn", "src", "group", "say")}, **{x: r[x] for x in ("n", "left", "le_b", "le_c", "up", "down", "changed")}} for c, r in zip(cands, res)]
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(_json.dumps({"key": k, "stamp": st, "scope": body.scope, "chips": sc.canonical(body.scenario), "n_bars": len(bars), "rows": rows, "notes": notes}, ensure_ascii=False), encoding="utf-8")
+        job.result = {"key": k, "rows": len(rows)}
+
+    job = compjobs.start("assume", f"assume|{k}", [("prep", "후보 고르기"), ("judge", "하나씩 혼자")], work, _job_ctx(), [0.15, 0.85],
+                         root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    return {"job": job.id, "key": k, "status": job.status, "label": assume.LABEL}
+
+
+@data.get("/assume/first")
+def assume_first(scope: str = "", scenario: str = ""):
+    """판 7 ⑤ — the kept answer of a scope × chips ({state: ready, …}) or {state: none, key, n_bars} (the button · its 'bar n')."""
+    _assume_on()
+    from .assume import store as ast
+    from .eqview import job as l1job
+    sc_, sn = _assume_q(scope, scenario)
+    p, st = l1job.ds_path(), l1job.stamp()
+    if p is None:
+        raise HTTPException(404, "no data set")
+    try:
+        k = _first_key(sc_, sn)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    f = p / ast.DIR / f"{k}.first.json"
+    if f.exists():
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if d.get("stamp") == st:
+            return {"state": "ready", **d}
+    return {"state": "none", "key": k, "n_bars": len(_assume_bars(sc_))}
 
 
 @data.get("/eqview/impact")
