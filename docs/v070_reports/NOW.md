@@ -1,3 +1,8 @@
+**12/14 12:35 — S8-4 받음 · 결론 한 장 C-4 ~ C-6 · 처음부터 켬 `ab9fcee6` · r8g 시작**
+- **C-4** 배수가 10 을 넘으면(평소가 0 에 가까움) 머리 '비틀림 (Twist) **10 배 넘음**' · 아래 '이 설비 평소의 — bar 가운데 위 17 %'(답의 `percentile`) · 평소와 견줌 이름표 '10 배 넘음 · 이 설비 bar 가운데 위 n %' · 정확한 배수는 풍선. **C-5** 바뀜 없는 bar 의 갈래 패널 = '마진을 가장 많이 쓴 것'. **C-6** [자세히 ▸] 는 머리 줄 끝에 고정(큰 수 셋만 줄바꿈) · **흰 조각 = 틀의 알림 줄 '창을 닫았습니다 · 되돌리기'(`#say-line` — 점검이 bar 로 내려가며 창을 닫아 뜬 것 · 한 장의 것 아님)** → g11_check 가 그 줄이 사라진 뒤 찍고 머리 윗변에 다른 부품이 없음을 셈.
+- **켬**(`concl: true`): 옛 목록을 읽는 점검 barconcl 12 / 0 · u140 2 / 0 은 끈 꼴(`onePagesOff` 에 concl) · bar_menu 19 / 0 은 켠 꼴 그대로 지남 · CHECK_rc8 P11.
+- 사진(1920 어둡게 · 1366 밝게): 끝까지 A `S8r8_g11_first_*` · 바뀐 bar(Bar6 568 층 A → B) `S8r8_g11_change_*` · 등급 없음(장면 사본) `S8r8_g11_nograde_*` · `CMP_G11_Concl_d1920` 다시.
+
 **12/14 12:00 — r8f 초록(`af0272fa` — S8-3 · e2e 903 passed · 1 flaky: [utc] › v070_dbconnect.spec.ts:46:1 › [연결] → the range of that site in the modal)**
 
 **12/14 11:04 — S8-3 받음 · C-1 ~ C-3 · W-f `af0272fa` · r8e 초록(e2e 902 passed · 2 flaky — 아래) · r8f(`af0272fa`) 시작**
