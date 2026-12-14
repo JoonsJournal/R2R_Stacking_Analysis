@@ -1,0 +1,6 @@
+/* rc8 판 11: the explanation chain as five cells in a row (the plate) — the old ChainPanel itself unchanged; only inside the one page */
+.g11-chain .chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.g11-chain .chain > :not(details) { grid-column: 1 / -1; }
+.g11-chain .chain > details.chain-step { border: 1px solid var(--stroke-1); border-radius: 6px; padding: 8px 10px; min-width: 0; overflow-x: auto; }
+.g11-chain .chain > details.chain-step > summary { font-size: 13px; }
+.g11-chain .chain-bar { gap: 4px; }

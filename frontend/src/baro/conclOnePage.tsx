@@ -10,6 +10,7 @@ import { t } from '../core/terms';
 import { gradeColor, type Grade } from '../lib/grade';
 import { PLATE_BL, PLATE_OR } from '../lib/cardPlate';
 import { PlatePanel } from '../views/cause/platePanel';
+import './g11.css';
 import { saveMarkdown, localDay } from '../lib/diagMarkdown';
 import { Lshort } from '../lib/labels';
 import { GLYPH_KEYS } from '../lib/glyphs';
@@ -121,7 +122,7 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
     <div className="panel" data-testid="g11" data-uid={uid} style={{ padding: 16 }}>
       {head}{band}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>{usual}{used}{place}</div>
-      <div style={{ marginTop: 12 }} data-testid="g11-chain">{chain}</div>
+      <div className="g11-chain" style={{ marginTop: 12 }} data-testid="g11-chain">{chain}</div>
       <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }} data-testid="g11-foot">
         <b>{t('baro.g11.trust')}</b>
         {(ctx?.flags ?? []).map((f) => <span key={f.key} className={`chip${f.tone === 'warn' ? ' warn' : ''}`} data-testid="g11-flag" title={`${f.why} — ${f.affects}`}>{f.text}</span>)}
