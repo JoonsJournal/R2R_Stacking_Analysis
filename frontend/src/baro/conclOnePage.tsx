@@ -69,6 +69,8 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
     <PlatePanel testid="g11-band" title={t('baro.g11.bandT')}>
       {hasGrade ? <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMinYMid meet" data-testid="g11-band-svg" data-n={n} role="img" aria-label={t('baro.g11.bandT')}>
         {grades.map((g, i) => <rect key={i} x={Xl(i)} y={40} width={Math.max(0.5, step + 0.3)} height={22} fill={i < dummy ? HATCH : g ? gradeColor(g as Grade) : 'rgba(154,160,166,0.2)'} />)}
+        {(() => { const runs: { g: string; a: number; b: number }[] = []; grades.forEach((g, i) => { if (i < dummy || !g) return; const r = runs[runs.length - 1]; if (r && r.g === g && r.b === i - 1) r.b = i; else runs.push({ g, a: i, b: i }); });
+          return runs.filter((r) => (r.b - r.a + 1) * step > 24).map((r) => <text key={r.a} data-testid="g11-band-letter" x={Xl(r.a) + ((r.b - r.a + 1) * step) / 2} y={56} fontSize={13} fontWeight={700} textAnchor="middle" fill="#111827">{r.g}</text>); })()}{/* (S8-3 C-1: the grade's letter in its run) */}
         {last && <g data-testid="g11-band-change"><line x1={Xl(idxOf(last.layer))} x2={Xl(idxOf(last.layer))} y1={30} y2={70} stroke="currentColor" strokeWidth={2} />
           <text x={Xl(idxOf(last.layer))} y={24} fontSize={13} textAnchor="middle" fill="currentColor" fontWeight={700} style={{ cursor: onLayer ? 'pointer' : undefined }} onClick={() => onLayer?.(last.layer)}>{t('baro.g11.changeAt', { layer: last.layer, from: letter(last.from) ?? '–', to: letter(last.to) ?? '–' })}</text></g>}
         {rec && <g data-testid="g11-band-rec"><path d={`M${Xl(idxOf(rec.layer)) - 6} 32 L${Xl(idxOf(rec.layer)) + 6} 32 L${Xl(idxOf(rec.layer))} 38 Z`} fill={PLATE_OR} />
@@ -97,10 +99,13 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
   const used = (
     <PlatePanel testid="g11-used" title={fin ? t('baro.g11.usedT', { g: fin }) : t('baro.g11.usedT0')}>
       {groups.length ? <>
-        <div style={{ display: 'flex', height: 30, borderRadius: 4, overflow: 'hidden' }} data-testid="g11-groups">
-          {groups.map(([k, v]) => <div key={k} data-testid="g11-group-seg" data-key={k} title={`${groupName(k)} ${pctOf(v)} %`} style={{ flex: `${Math.max(2, pctOf(v))} 0 0`, background: GROUP_COLOUR[k] ?? 'rgba(100,116,139,0.6)', color: '#111827', fontWeight: 700, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{pctOf(v) >= 8 ? `${pctOf(v)} %` : ''}</div>)}
+        <div style={{ display: 'flex' }} data-testid="g11-groups">{/* (S8-3 C-2: a name under its own piece · narrow ones in the line below) */}
+          {groups.map(([k, v], j) => <div key={k} style={{ flex: `${Math.max(2, pctOf(v))} 0 0`, minWidth: 0 }}>
+            <div data-testid="g11-group-seg" data-key={k} title={`${groupName(k)} ${pctOf(v)} %`} style={{ height: 30, background: GROUP_COLOUR[k] ?? 'rgba(100,116,139,0.6)', color: '#111827', fontWeight: 700, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: j === 0 ? '4px 0 0 4px' : j === groups.length - 1 ? '0 4px 4px 0' : 0 }}>{pctOf(v) >= 8 ? `${pctOf(v)} %` : ''}</div>
+            {pctOf(v) >= 15 && <div className="small" style={{ textAlign: 'center', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{groupName(k)}</div>}
+          </div>)}
         </div>
-        <div className="row small" style={{ gap: 12, marginTop: 4, flexWrap: 'wrap' }}>{groups.map(([k]) => <span key={k}>{groupName(k)}</span>)}</div>
+        {groups.some(([, v]) => pctOf(v) < 15) && <div className="row small" style={{ gap: 12, marginTop: 4, flexWrap: 'wrap' }}>{groups.filter(([, v]) => pctOf(v) < 15).map(([k, v]) => <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: GROUP_COLOUR[k] ?? 'rgba(100,116,139,0.6)' }} />{`${groupName(k)} ${pctOf(v)} %`}</span>)}</div>}
       </> : <div className="small muted">{t('baro.g11.usedNone')}</div>}
       {res?.cause.main_factor && <div style={{ marginTop: 10 }} data-testid="g11-main"><b>{t('baro.g11.main', { f: nameOf(res.cause.main_factor) })}</b>
         {ctx?.equipment?.some((e) => e.index === res.cause.main_factor || e.index === `f_${res.cause.main_factor}`) && <div className="small muted">{t('baro.g11.mainEq')}</div>}</div>}
@@ -108,14 +113,18 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
     </PlatePanel>);
   const place = (
     <PlatePanel testid="g11-place" title={t('baro.g11.placeT')} foot={t('baro.g11.placeFoot')}>
-      {rollBars && rollBars.length > 1 ? (() => { const m = rollBars.length, gap = 12, RW = Math.max(300, m * gap + 20), at = rollBars.findIndex((b) => b.uid === uid);
+      {rollBars && rollBars.length > 1 ? (() => { const m = rollBars.length, per = m > 30 ? Math.ceil(m / 2) : m, gap = 16, RW = per * gap + 20, RH = m > per ? 92 : 60, at = rollBars.findIndex((b) => b.uid === uid);
+        const pos = (i: number) => ({ x: 12 + (i % per) * gap, y: 30 + Math.floor(i / per) * 34 }); // (S8-3 C-3: 10 px dots · two rows over 30)
         const stopAt = ctx?.stop?.position != null && (ctx.stop.restarted || (ctx.stop.pause_before_min ?? 0) > 0) ? ctx.stop.position - 1 : null, chAt = ctx?.change?.position != null && (ctx.change.hits ?? []).length > 0 ? ctx.change.position - 1 : null;
-        return <svg viewBox={`0 0 ${RW} 64`} width={RW} style={{ maxWidth: '100%' }} data-testid="g11-roll" data-n={m} data-at={at} role="img" aria-label={t('baro.g11.placeT')}>
-          {chAt != null && chAt >= 0 && <><line x1={10 + chAt * gap - gap / 2} x2={10 + chAt * gap - gap / 2} y1={12} y2={52} stroke={PLATE_BL} strokeDasharray="3 3" /><text x={10 + chAt * gap - gap / 2} y={9} fontSize={9} textAnchor="middle" fill={PLATE_BL}>{t('baro.g11.change')}</text></>}
-          {rollBars.map((b, i) => <circle key={b.uid} cx={10 + i * gap} cy={32} r={5} fill={b.grade ? gradeColor(b.grade as Grade) : 'rgba(154,160,166,0.4)'}><title>{`${b.label} · ${b.grade ?? '–'}`}</title></circle>)}
-          {at >= 0 && <circle cx={10 + at * gap} cy={32} r={8} fill="none" stroke="currentColor" strokeWidth={2} data-testid="g11-roll-this" />}
-          {stopAt != null && stopAt >= 0 && <text x={10 + stopAt * gap} y={58} fontSize={9} textAnchor="middle" fill="currentColor" opacity={0.8}>{t('baro.g11.stop', { m: Math.round(ctx?.stop?.pause_before_min ?? 0) })}</text>}
-        </svg>; })() : <div className="small muted">{t('baro.g11.placeNone')}</div>}
+        return <>
+          <svg viewBox={`0 0 ${RW} ${RH}`} width={RW} style={{ maxWidth: '100%' }} data-testid="g11-roll" data-n={m} data-at={at} role="img" aria-label={t('baro.g11.placeT')}>
+            {chAt != null && chAt >= 0 && <><line x1={pos(chAt).x - gap / 2} x2={pos(chAt).x - gap / 2} y1={pos(chAt).y - 16} y2={pos(chAt).y + 14} stroke={PLATE_BL} strokeDasharray="3 3" /><text x={pos(chAt).x - gap / 2} y={pos(chAt).y - 19} fontSize={10} textAnchor="middle" fill={PLATE_BL}>{t('baro.g11.change')}</text></>}
+            {rollBars.map((b, i) => <circle key={b.uid} cx={pos(i).x} cy={pos(i).y} r={5} fill={b.grade ? gradeColor(b.grade as Grade) : 'rgba(154,160,166,0.4)'}><title>{`${b.label} · ${b.grade ?? '–'}`}</title></circle>)}
+            {at >= 0 && <circle cx={pos(at).x} cy={pos(at).y} r={8} fill="none" stroke="currentColor" strokeWidth={2} data-testid="g11-roll-this"><title>{rollBars[at].label}</title></circle>}
+            {stopAt != null && stopAt >= 0 && <text x={pos(stopAt).x} y={pos(stopAt).y + 20} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.85}>{t('baro.g11.stop', { m: Math.round(ctx?.stop?.pause_before_min ?? 0) })}</text>}
+          </svg>
+          {stopAt == null && chAt == null && <div className="small muted" data-testid="g11-roll-calm" style={{ marginTop: 4 }}>{t('baro.g11.calm')}</div>}
+        </>; })() : <div className="small muted">{t('baro.g11.placeNone')}</div>}
     </PlatePanel>);
   const md = () => saveMarkdown([`# ${label} · 결론`, '', ...fragments.map((f) => `- ${f.text}`)].join('\n'), `결론_${label}_${localDay()}.md`);
   return (

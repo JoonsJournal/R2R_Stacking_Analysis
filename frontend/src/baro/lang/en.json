@@ -2970,5 +2970,7 @@
  "baro.g11.grp.jitter": "layer jitter",
  "baro.g11.grp.datum": "Datum",
  "baro.g11.usedT0": "What used the margin",
- "baro.g11.noGradeSub": "no grade in this data (file data etc.)"
+ "baro.g11.noGradeSub": "no grade in this data (file data etc.)",
+ "baro.wi7.flat": "no curve — this camera is already at its floor ({v} µm), nothing left to reduce",
+ "baro.g11.calm": "no stop · no change point"
 }

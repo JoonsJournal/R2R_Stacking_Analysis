@@ -211,7 +211,7 @@ function Curve({ scope, cam, axis, root, target, onTarget, auto = false }: { sco
   };
   const want = `${JSON.stringify(scope)}|${cam}|${axis}`, asked = useRef('');
   useEffect(() => { if (auto && asked.current !== want) { asked.current = want; setC(null); void go(); } }, [auto, want]); // eslint-disable-line react-hooks/exhaustive-deps
-  const W = 380, H = 190, L = 40, R = 56, B = 24, T = 18;
+  const W = 380, H = 196, L = 40, R = 56, B = 24, T = 26; // (S8-3 W-f: room above the top tick for the '가정' line)
   const pts = c?.points ?? [];
   const xs = pts.map((p) => p.target), hi = xs.reduce((m, v) => Math.max(m, v), 0.001), lo0 = xs.reduce((m, v) => Math.min(m, v), hi), lo = hi - lo0 < 1e-6 ? hi - 1 : lo0;
   const x = (v: number) => L + ((hi - v) / Math.max(1e-9, hi - lo)) * (W - L - R); // (left = now)
@@ -227,7 +227,8 @@ function Curve({ scope, cam, axis, root, target, onTarget, auto = false }: { sco
     <div data-testid="whatif-curve-box">
       <button type="button" className="core-btn t-body" data-testid="whatif-curve-go" disabled={busy} onClick={() => void go()}>{busy ? t('baro.wi.wait') : t('baro.wi.curveGo', { cam: `FP${cam + 1}`, ax: axis ? 'Y' : 'X' })}</button>
       {c && below && <div data-testid="whatif-curve-floor" className="small" style={{ marginTop: 6 }}>{t('baro.wi.floor', { want: target })}</div>}{/* (검토 S7-145 §2: a line above the picture — inside it met the 30 % tick) */}
-      {c && <svg viewBox={`0 0 ${W} ${H}`} width="100%" data-testid="whatif-curve" data-n={c.n} role="img" aria-label={t('baro.wi.curveAria')} style={{ display: 'block', marginTop: 6 }}>
+      {c && new Set(pts.map((q) => q.target)).size < 2 && <div className="small muted" data-testid="whatif-curve-flat" style={{ marginTop: 8 }}>{t('baro.wi7.flat', { v: (c.eq.sigma_c ?? c.eq.sigma).toFixed(1) })}</div>}{/* (S8-3 W-f: a curve of one point — no axes, the reason) */}
+      {c && new Set(pts.map((q) => q.target)).size >= 2 && <svg viewBox={`0 0 ${W} ${H}`} width="100%" data-testid="whatif-curve" data-n={c.n} role="img" aria-label={t('baro.wi.curveAria')} style={{ display: 'block', marginTop: 6 }}>
         <text x={0} y={11} fontSize={10} fill="var(--status-warn)">{t('baro.wi.label')}</text>
         {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={v ? 0.12 : 0.4} /><text x={L - 4} y={y(v) + 4} fontSize={10} textAnchor="end">{`${Math.round(v * 100)}%`}</text></g>)}
         <path d={line('le_b')} fill="none" stroke={gradeColor('B')} strokeWidth={2} /><path d={line('le_c')} fill="none" stroke={gradeColor('C')} strokeWidth={2} />
@@ -248,7 +249,7 @@ function Curve({ scope, cam, axis, root, target, onTarget, auto = false }: { sco
           </g>; })()}
       </svg>}
       {c && onTarget && <div className="small" data-testid="whatif-curve-handle-say" style={{ color: 'var(--text-2)' }}>{t('baro.wi.handleSay')}</div>}
-      {c && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveAxis')}{flat && first && last ? ` · ${t('baro.wi.flat', { a: pct(first.le_b), b: pct(last.le_b) })}` : ''}</div>}
+      {c && new Set(pts.map((q) => q.target)).size >= 2 && <div className="muted" style={{ fontSize: 11 }}>{t('baro.wi.curveAxis')}{flat && first && last ? ` · ${t('baro.wi.flat', { a: pct(first.le_b), b: pct(last.le_b) })}` : ''}</div>}
     </div>);
 }
 

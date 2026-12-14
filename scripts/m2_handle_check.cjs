@@ -22,7 +22,9 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const body = p.getByTestId('whatif-body').last(); await body.waitFor({ timeout: 60000 });
     await body.getByTestId('wi-m2').check(); await body.getByTestId('wi-m2-cam').selectOption(process.env.CAM || '3'); await p.waitForTimeout(300);
     await body.getByTestId('whatif-curve-go').click();
-    const curve = body.getByTestId('whatif-curve'); await curve.waitFor({ timeout: 900000 }); await p.waitForTimeout(800);
+    await body.locator('[data-testid=whatif-curve], [data-testid=whatif-curve-flat]').first().waitFor({ timeout: 900000 }); await p.waitForTimeout(800);
+    if (await body.getByTestId('whatif-curve-flat').count()) { console.log(`skip 이_카메라는_이미_바닥(곡선이_한_점 · FP${Number(process.env.CAM || 3) + 1}) — 손잡이 없음`); await b.close(); process.exit(75); } // (S8-3 W-f)
+    const curve = body.getByTestId('whatif-curve');
     const knob = body.locator('[data-testid=whatif-curve-handle] rect'); const n = await knob.count(), say = await body.getByTestId('whatif-curve-handle-say').count();
     const t0 = await body.getByTestId('wi-m2-target').inputValue();
     // (12/14 night: the big copy's first model leaves the curve no room (floor ≥ now) on every camera — the knob is hidden by design;
