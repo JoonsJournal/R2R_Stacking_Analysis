@@ -29,8 +29,18 @@ const BASE = process.argv[2], OUT = process.argv[3];
       JSON.stringify(seen) === JSON.stringify(wantCells), { seen: seen.slice(0, 3), want: wantCells.slice(0, 3) });
     const head = ((await body.locator('[data-testid=relation-head]').textContent()) ?? '') + ((await body.textContent()) ?? '').includes('함께 나온다 ≠ 때문이다');
     check(`② the head: "${head.slice(0, 70)}" · '함께 나온다 ≠ 때문이다' shown`, head.includes(`롤 ${api.n_points}`) && head.endsWith('true'), head);
-    const hatched = await body.locator('[data-testid=relation-cell][data-state=cannot]').evaluateAll((l) => l.filter((e) => !getComputedStyle(e).backgroundImage.includes('gradient')).length);
+    const hatched = await body.locator('[data-testid=relation-cell][data-state=cannot]').evaluateAll((l) => l.filter((e) => !(getComputedStyle(e).backgroundImage.includes('gradient') || /^url\(#/.test(e.querySelector('[data-testid=relation-fig-whisker]')?.getAttribute('fill') ?? ''))).length); // (rc8 relfig: the interval drawn as a hatched bar in the cell's picture · off: the cell's hatch)
     check(`③ every '판단 불가' cell is hatched (not hatched: ${hatched})`, hatched === 0, hatched);
+    if (await body.getByTestId('relation-fig-axis').count()) { // (rc8 relfig — S8-6 §4 · S8-6a §3: a picture per cell · part: a point, no whisker · the 0 lines under the head's 0)
+      const g = await body.evaluate((el) => { const cells = [...el.querySelectorAll('[data-testid=relation-cell]')], figs = cells.filter((c) => c.querySelector('[data-testid=relation-fig]'));
+        const part = [...el.querySelectorAll('[data-testid=relation-cell][data-state=part] [data-testid=relation-fig-whisker]')].length;
+        const zeroX = (c) => { const l = c.querySelector('[data-testid=relation-fig] line:nth-of-type(2)'); return l ? Math.round(l.getBoundingClientRect().left) : null; };
+        const heads = [...el.querySelectorAll('[data-testid=relation-fig-axis] th span')].filter((s) => s.textContent === '0').map((s) => Math.round(s.getBoundingClientRect().left + s.getBoundingClientRect().width / 2));
+        const cols = ['all', 'within', 'layers'].map((k) => [...new Set(cells.filter((c) => c.dataset.view === k).map(zeroX))]);
+        return { n: cells.length, figs: figs.length, part, cols, heads }; });
+      const lined = g.cols.every((xs, i) => xs.length === 1 && Math.abs(xs[0] - g.heads[i]) <= 2);
+      check(`relfig: a picture in every cell (${g.figs} / ${g.n}) · part rows without a whisker (${g.part}) · each column's 0 line one x, under the head's 0 (${JSON.stringify(g.cols)} · ${g.heads})`, g.figs === g.n && g.part === 0 && lined, g);
+    }
     // ④ S7-51 §3-1: Y = 최종 마진 — the factors (its parts) are the last group under their head, no state, out of BH (q none)
     { const parts = api.rows.filter((r) => r.part), head = await body.locator('[data-testid=relation-parts-head]').count();
       const lastStates = seen.slice(seen.length - parts.length).map((r) => r[1]);
@@ -57,5 +67,5 @@ const BASE = process.argv[2], OUT = process.argv[3];
   await b.close();
   for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — got ${JSON.stringify(r.got).slice(0, 300)}`}`);
   console.log(`page errors: ${errors.length}${errors.length ? ` — ${JSON.stringify(errors.slice(0, 3))}` : ''}`);
-  process.exit(res.length === 7 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
+  process.exit(res.length >= 7 && res.every((r) => r.ok) && errors.length === 0 ? 0 : 1);
 })();
