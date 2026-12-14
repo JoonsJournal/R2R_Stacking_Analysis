@@ -5,7 +5,7 @@
 // '가정 — 실제 판정이 아님'. Read only — the stored grades never change.
 import { PLATE_BL, PLATE_OR, plateOn } from '../lib/cardPlate';
 import { PlatePanel } from '../views/cause/platePanel';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { saveCardPng } from '../lib/cardPng';
 import type { Analysis } from './server';
 import { useResult, type Question } from '../core/results';
@@ -16,6 +16,7 @@ import { OptCarryLine, useOptCarry } from './optCarry';
 import { WhatifM1Bar } from './whatifM1Bar';
 
 const GR = ['A', 'B', 'C', 'D'] as const;
+const SR_ONLY = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const; // (seen by checks and screen readers · not by the eye)
 type Step = { kind: 'M1'; cam: number; turn: 90 | 180 | 270; rolls?: string[] } | { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P4'; keep: number } | { kind: 'P2'; factors: string[]; keep: number };
 type Answer = { key: string; label: string; n: number; defn?: { steps: (Step & { eq_sigma?: number; sigma_c?: number | null })[] }; flow: Record<string, Record<string, number>>; le_b: [number | null, number | null]; le_c: [number | null, number | null];
   up: number; down: number; same: number; left: Record<string, number>; outside?: number;
@@ -62,7 +63,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
   const p1 = steps.find((s) => s.kind === 'P1') as Extract<Step, { kind: 'P1' }> | undefined;
   const p2 = steps.find((s) => s.kind === 'P2') as Extract<Step, { kind: 'P2' }> | undefined;
   const box = useRef<HTMLDivElement>(null);
-  const [showSteps, setShowSteps] = useState(true); // (the list under the chips — open at first, so every way in stays as it was)
+  const [showSteps, setShowSteps] = useState(() => steps.length === 0); // (S8-2 W-c: the list under the chips — folded when an assumption is chosen · open when none)
   if (!eq) return <div className="small muted" data-testid="whatif-body" style={{ padding: 12 }}>{t('baro.wi.pick')}</div>;
   return (
     <div ref={box} className="small" data-testid="whatif-body" data-key={d?.key ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
@@ -103,11 +104,13 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
         {d && open && <button type="button" className="core-btn t-body" data-testid="whatif-matrix" onClick={() => open('rollmatrix')}>{t('baro.wi.matrix')}</button>}{/* (⑤: the roll matrix in 지금 · 가정 · 바뀐 것만) */}
       </div>
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: m2 ? 'minmax(0, 2fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 12, alignItems: 'start' }}><div style={{ minWidth: 0 }}>
-      {d && <Result d={d} onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
+      <div style={{ minWidth: 0 }}>
+      {d && <Result d={d} onMatrix={open ? () => open('rollmatrix') : undefined}
+        third={m2 ? <PlatePanel testid="wi7-p3" title={t('baro.wi7.p3')}><Curve auto scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} /></PlatePanel> : undefined}
+        onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
         const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} />}
       </div>
-      {m2 && <PlatePanel testid="wi7-p3" title={t('baro.wi7.p3')}><Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} /></PlatePanel>}</div>
+      {m2 && !d && <PlatePanel testid="wi7-p3" title={t('baro.wi7.p3')}><Curve scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} /></PlatePanel>}{/* (before [계산]: the curve alone — its button) */}
       {d && root && (() => { // (rc7 M1 ⑦: one bar now / turned back — the span's bars)
         const s1 = d.defn?.steps.find((x) => x.kind === 'M1') as Extract<Step, { kind: 'M1' }> | undefined;
         if (!s1) return null;
@@ -118,7 +121,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
     </div>);
 }
 
-function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) => void }) {
+function Result({ d, onPick, third, onMatrix }: { d: Answer; onPick: (from: string, to: string) => void; /** S8-2 W-a: ③ in ① ②'s row */ third?: ReactNode; /** W-b: ④'s way — the roll matrix window */ onMatrix?: () => void }) {
   const left = Object.values(d.left ?? {}).reduce((a, b) => a + b, 0);
   // (검토 S7-143 §3-2: the lowest line that has bars — C, else B; nothing moved: said)
   const useC = (d.le_c[0] ?? 0) > 0 || (d.le_c[1] ?? 0) > 0, ln = useC ? d.le_c : d.le_b, g = useC ? 'C' : 'B';
@@ -139,13 +142,13 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
       <span><span style={{ fontSize: 15 }}>{t('baro.wi7.down')} </span><b style={{ fontSize: 26, color: PLATE_OR }}>{`▼ ${d.down.toLocaleString()}`}</b></span>
       <span style={{ fontSize: 15 }}>{t('baro.wi7.same', { n: d.same.toLocaleString() })}</span>
     </div>}
-    <div data-testid="whatif-head" data-up={d.up} data-down={d.down} data-same={d.same} data-left={left} style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-2)', margin: '2px 0 8px' }}>{/* (rc8 판 7: the numbers' band above says it large — this line stays for the old readers) */}
+    <div data-testid="whatif-head" data-up={d.up} data-down={d.down} data-same={d.same} data-left={left} style={!only180 && d.up + d.down > 0 ? SR_ONLY : { fontSize: 12, fontWeight: 500, color: 'var(--text-2)', margin: '2px 0 8px' }}>{/* (rc8 판 7: the numbers' band above says it large — this line stays for the old readers) */}
       {only180 ? <span data-testid="whatif-m1-180">{t('baro.wi.m1.180', { n: d.n })}</span> : d.up + d.down === 0 ? t('baro.wi.noChange', { n: d.n }) : t('baro.wi.head2', { g, c0: pct(ln[0]), c1: pct(ln[1]), dc: dd == null ? '—' : `${dd >= 0 ? '+' : ''}${dd.toFixed(1)}`, up: d.up, down: d.down, same: d.same })}
       {d.outside ? <>{' · '}<span data-testid="whatif-outside" data-n={d.outside}>{t('baro.wi.outside', { n: d.outside })}</span></> : null}
       {' · '}<span data-testid="whatif-left" title={leftTip} style={{ textDecoration: left ? 'underline dotted' : undefined, cursor: left ? 'help' : undefined }}>{t('baro.wi.left', { n: left })}</span>
     </div>
     {d.between && <Between b={d.between} />}
-    {!only180 && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
+    {!only180 && <div style={{ display: 'grid', gridTemplateColumns: third ? 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 8 }}>
       <PlatePanel testid="wi7-p1" title={t('baro.wi7.p1')}><Flow flow={d.flow} onPick={onPick} /></PlatePanel>
       <PlatePanel testid="wi7-p2" title={t('baro.wi7.p2')} foot={t('baro.wi7.p2foot', { up: d.up, down: d.down, same: d.same })}>
       <table className="core-table t-body" data-testid="whatif-table" style={{ borderCollapse: 'separate', borderSpacing: 4 }}>
@@ -154,12 +157,13 @@ function Result({ d, onPick }: { d: Answer; onPick: (from: string, to: string) =
           return <td key={b} data-testid="whatif-cell" data-nav-skip="" data-from={a} data-to={b} data-n={n} onClick={() => n && onPick(a, b)} style={{ cursor: n ? 'pointer' : undefined, textAlign: 'right', padding: '10px 14px', minWidth: 48, fontSize: 15, fontWeight: up || down ? 700 : 500, borderRadius: 4, color: n && (up || down) ? '#111827' : undefined, background: n ? (up ? PLATE_BL : down ? PLATE_OR : 'rgba(154,160,166,0.15)') : 'rgba(154,160,166,0.06)' }}
             title={up ? t('baro.wi.upTip') : down ? t('baro.wi.downTip') : ''}>{n || ''}</td>; })}</tr>)}</tbody>
       </table></PlatePanel>
+      {third}
     </div>}
     <div className="muted" style={{ marginTop: 6 }}>{t('baro.wi.legend')}</div>
-    {!only180 && d.up + d.down > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
-      <PlatePanel testid="wi7-p4" title={t('baro.wi7.p4')}><div className="small muted">{t('baro.wi7.p4none')}</div></PlatePanel>
-      <PlatePanel testid="wi7-p5" title={t('baro.wi7.p5')}><div className="small muted">{t('baro.wi7.p5none')}</div></PlatePanel>
-      <PlatePanel testid="wi7-p6" title={t('baro.wi7.p6', { g })} foot={t('baro.wi7.p6foot')}><Dumbbell bars={d.bars ?? []} g={g} /></PlatePanel>
+    {!only180 && d.up + d.down > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>{/* (S8-2 W-b: ④ ⑤ drawn only with their numbers — ⑤ after step 0 · ④'s way is the button in ⑥) */}
+      <PlatePanel testid="wi7-p6" title={t('baro.wi7.p6', { g })} foot={t('baro.wi7.p6foot')}>
+        {onMatrix && <div style={{ marginBottom: 6 }}><button type="button" className="core-btn t-body" data-testid="wi7-matrix" onClick={onMatrix}>{t('baro.wi.matrix')}</button></div>}
+        <Dumbbell bars={d.bars ?? []} g={g} /></PlatePanel>
     </div>}
   </>);
 }
@@ -190,7 +194,7 @@ type CurveD = { n: number; now: { le_b: number | null; le_c: number | null }; po
 
 /** ④ the target curve (M2) — seven targets from the equipment's σ now down to its floor σ_c (the part left with no fast shake):
  *  the B- and C-or-worse shares (a job · its file kept). The person's target: a line — below the floor it is said 'floor'. */
-function Curve({ scope, cam, axis, root, target, onTarget }: { scope: Record<string, unknown>; cam: number; axis: number; root: string | null; target: number; /** S7-193a C · 판 7 ③: the handle — drag sets the target (0.1 µm) */ onTarget?: (v: number) => void }) {
+function Curve({ scope, cam, axis, root, target, onTarget, auto = false }: { scope: Record<string, unknown>; cam: number; axis: number; root: string | null; target: number; /** S8-2 W-a: asked at once (beside a result) */ auto?: boolean; /** S7-193a C · 판 7 ③: the handle — drag sets the target (0.1 µm) */ onTarget?: (v: number) => void }) {
   const [c, setC] = useState<CurveD | null>(null);
   const [busy, setBusy] = useState(false);
   const ds = root ? `?dataset=${encodeURIComponent(root)}` : '';
@@ -205,6 +209,8 @@ function Curve({ scope, cam, axis, root, target, onTarget }: { scope: Record<str
       }
     } finally { setBusy(false); }
   };
+  const want = `${JSON.stringify(scope)}|${cam}|${axis}`, asked = useRef('');
+  useEffect(() => { if (auto && asked.current !== want) { asked.current = want; setC(null); void go(); } }, [auto, want]); // eslint-disable-line react-hooks/exhaustive-deps
   const W = 380, H = 190, L = 40, R = 56, B = 24, T = 18;
   const pts = c?.points ?? [];
   const xs = pts.map((p) => p.target), hi = xs.reduce((m, v) => Math.max(m, v), 0.001), lo0 = xs.reduce((m, v) => Math.min(m, v), hi), lo = hi - lo0 < 1e-6 ? hi - 1 : lo0;
@@ -268,14 +274,14 @@ function Dumbbell({ bars, g }: { bars: NonNullable<Answer['bars']>; /** the head
   for (const b of bars) { const k = String(b.roll); const x = by.get(k) ?? { n: 0, c0: 0, c1: 0 }; x.n++; if (b.grade0 >= g) x.c0++; if (b.grade1 >= g) x.c1++; by.set(k, x); }
   const rows = [...by.entries()].map(([roll, x]) => ({ roll, a: x.c0 / x.n, b: x.c1 / x.n })).sort((p, q) => (q.a - q.b) - (p.a - p.b)).slice(0, 10);
   if (!rows.length) return <div className="small muted">{t('baro.wi7.p6none')}</div>;
-  const W = 300, L = 70, R = 12, hi = Math.max(0.1, rows.reduce((m, r) => Math.max(m, r.a, r.b), 0)), X = (v: number) => L + (v / hi) * (W - L - R), H = 22 * rows.length + 22;
+  const W = 320, L = 92, R = 12, hi = Math.max(0.1, rows.reduce((m, r) => Math.max(m, r.a, r.b), 0)), X = (v: number) => L + 8 + (v / hi) * (W - L - 8 - R), H = 22 * rows.length + 22; // (S8-2 W-e: the names a fixed column · the dots from 8 px right of it)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: 420 }} data-testid="wi7-dumbbell" role="img" aria-label={t('baro.wi7.p6', { g })}>
       {rows.map((r, i) => { const y = 14 + i * 22; return <g key={r.roll} data-testid="wi7-db-row" data-roll={r.roll}>
         <text x={L - 6} y={y + 4} fontSize={10} textAnchor="end" fill="currentColor">{r.roll.split('@')[0]}</text>
         <line x1={X(r.a)} x2={X(r.b)} y1={y} y2={y} stroke={PLATE_BL} strokeWidth={2} />
         <circle cx={X(r.a)} cy={y} r={5} fill="none" stroke="currentColor" strokeWidth={1.5} /><circle cx={X(r.b)} cy={y} r={5} fill={PLATE_BL} /></g>; })}
-      <text x={L} y={H - 2} fontSize={10} fill="currentColor" opacity={0.7}>0 %</text>
+      <text x={L + 8} y={H - 2} fontSize={10} fill="currentColor" opacity={0.7}>0 %</text>
       <text x={W - R} y={H - 2} fontSize={10} fill="currentColor" opacity={0.7} textAnchor="end">{`${Math.round(hi * 100)} %`}</text>
     </svg>);
 }
