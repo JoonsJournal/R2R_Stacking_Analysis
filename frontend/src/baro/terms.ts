@@ -1484,6 +1484,7 @@ registerTerms({
   'baro.bi.cardLine': '규칙 라벨: {rule} · 평소 대비 — {u}',
   'baro.b3.tipLayer': '층 {n} ({p})', 'baro.b3.odd': '홀수층', 'baro.b3.even': '짝수층', 'baro.b3.tipMove': '회전 변위 {r} µm · 간격 변화 Δx {x} · Δy {y} µm', 'baro.b3.tipSuspect': '측정의심: {c}',
   'baro.b3.prev': '아래 층', 'baro.b3.next': '위 층', 'baro.b3.slider': '고른 층', 'baro.b3.layerN': '{n}층', 'baro.b3.noLayer': '층 고르지 않음', 'baro.b3.clear': '고른 층 놓기 (상세 창 비움 · 3D 전체)',
+  'baro.b3.sc.factor': "편차 배율", 'baro.b3.sc.z': "층 높이 배율", 'baro.b3.sc.auto': "자동", 'baro.b3.sc.real': "실제 비율", 'baro.b3.sc.factorTip': "3D = 표시용 설계 사각형 + 편차 × 배율(카메라 오프셋은 그리지 않음). 움직이면 자동이 꺼짐 · 눈금자가 실제 µm 크기", 'baro.b3.sc.autoTip': "bar 마다 최대 편차가 사각형 폭의 약 15 % 가 되도록 맞춤", 'baro.b3.sc.zTip': "×1 = 실제 층 두께 {um} µm", 'baro.b3.sc.zTipNone': "×1 = 표시 기본값(bar 높이 = 설계 폭의 3배) — 실제 층 두께 미확인", 'baro.b3.sc.realTip': "층 두께 {um} µm 실척 (층 높이 ×1)", 'baro.b3.sc.realNone': "설계값에 층 두께가 없어 쓸 수 없습니다",
   'baro.b3.compWait': '추세 구간을 불러오는 중 — 다 오면 다시 그림', 'baro.b3.range': '범위(층)',
   'baro.opt.bar3d.ghost': "나머지 층 흐리게 겹치기",
   'baro.opt.bar3d.perspective': "원근(등각에서)",

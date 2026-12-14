@@ -24,6 +24,7 @@ import type { RangeMode } from '../lib/analysisSettings';
 import { cornerArms } from '../lib/geometry';
 import { camsOf } from '../lib/cameraLines';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
+import { Bar3DScale } from './bar3dScale';
 import { Legend } from '../views/bar/ColorLegend';
 import { useUI, type LayerColor } from '../store';
 import Bar3D, { type ViewState } from '../views/bar/Bar3D';
@@ -203,11 +204,12 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
               <button type="button" className="btn sm" data-testid="range-show" onClick={() => setOpt('section', 'range')}>{t('baro.b3.rangeShow')}</button>
               <button type="button" className="btn sm" data-testid="range-clear" onClick={() => host.set?.({ sectionMode: 'full' })}>{t('baro.b3.rangeClear')}</button>
             </span>)}
-          {detail && vis.length > 0 && (() => { // (검토 S7-57 §2 · rc8 LayerControl: the chosen layer — a slider over the shown layers · ◀ ▶ · its number · ×)
+          {detail && (<span data-testid="b3-bottom" style={{ position: 'absolute', left: '50%', bottom: 12, transform: 'translateX(-50%)', display: 'flex', flexWrap: 'wrap-reverse', justifyContent: 'center', alignItems: 'center', gap: 8, width: 'max-content', maxWidth: 'calc(100% - 600px)', minWidth: 300, pointerEvents: 'none' }}>{/* (S8-4e: the layer slider and rc8's 편차 · 층 높이 배율 sliders — one row; narrow → the scales go above) */}
+          {vis.length > 0 && (() => { // (검토 S7-57 §2 · rc8 LayerControl: the chosen layer — a slider over the shown layers · ◀ ▶ · its number · ×)
             const L = detail.layers, pos = k >= 0 ? Math.max(0, vis.indexOf(nearestVisible(vis, k, L.layer_idx) ?? vis[0])) : 0;
             const go = (i: number | null) => host.set?.({ selectedLayer: i });
             return (
-              <span className="badge" data-testid="layer-ctl" data-k={k >= 0 ? k : undefined} style={{ position: 'absolute', left: '50%', bottom: 12, transform: 'translateX(-50%)', gap: 6, pointerEvents: 'auto' }}>
+              <span className="badge" data-testid="layer-ctl" data-k={k >= 0 ? k : undefined} style={{ gap: 6, pointerEvents: 'auto' }}>
                 <button type="button" className="btn sm" data-testid="layer-prev" aria-label={t('baro.b3.prev')} disabled={k < 0} onClick={() => go(stepVisible(vis, k, -1, L.layer_idx))}>◀</button>
                 <input type="range" data-testid="layer-slider" min={0} max={vis.length - 1} value={pos} style={{ width: 240 }} aria-label={t('baro.b3.slider')}
                   onChange={(e) => go(vis[Number(e.target.value)] ?? null)} />
@@ -216,6 +218,8 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
                 {k >= 0 && <button type="button" className="btn sm" data-testid="layer-clear" aria-label={t('baro.b3.clear')} onClick={() => go(null)}>×</button>}
               </span>);
           })()}
+          <Bar3DScale factor={o.factor} auto={o.auto} autoX={autoX} z={o.z} thickness={detail.nominal.layer_thickness_um} set={setOpt} />
+          </span>)}
           <div className="overlay tr" style={{ pointerEvents: 'auto', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
             {compOn && <span className="badge" data-testid="comp3d" data-comp={comp.join(',')} data-part={part}>{t('baro.b3.comp', { c: (comp.length ? comp.map((c) => COMPONENT_KO[c].split(' ')[0]).join('+') : t('baro.b3.compAll')) + (part === 'both' ? '' : ` · ${PART_KO[part]}`) })}</span>}{/* (NOTE_1201b §1: the setting is the tool row's · 옵션 › 성분 — on the drawing only what it shows) */}
             {compOn && part !== 'both' && !segs && <span className="badge" data-testid="comp3d-wait">{t('baro.b3.compWait')}</span>}
