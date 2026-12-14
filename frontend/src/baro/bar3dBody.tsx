@@ -82,6 +82,11 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
   // (S8-5 §2: the bottom-left legend's width — the slider row starts after it, so one row fits from ~1400 px; 60 px right for the axis marker; the badges' own width — the overlay box itself stretches)
   const legEl = useRef<HTMLDivElement>(null); const [legW, setLegW] = useState(0);
   useEffect(() => { const el = legEl.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => { const l = el.getBoundingClientRect().left; setLegW(Math.ceil([...el.children].reduce((m, c) => Math.max(m, c.getBoundingClientRect().right - l), 0))); }); ro.observe(el); return () => ro.disconnect(); }, [detail]);
+  // (12/15 night section_full: in a narrow window the slider row wraps up and covered the range chips at bottom 56 — they now sit
+  //  above the row's own height)
+  const rowEl = useRef<HTMLSpanElement>(null); const [rowH, setRowH] = useState(0);
+  useEffect(() => { const el = rowEl.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => setRowH(Math.ceil(el.getBoundingClientRect().height))); ro.observe(el); return () => ro.disconnect(); }, [detail]);
+  const chipBottom = rowH ? 12 + rowH + 8 : 56;
   const lastFactor = useRef(opt.factor);
   useEffect(() => { if (opt.factor !== lastFactor.current) { lastFactor.current = opt.factor; if (opt.auto !== false && opt.factor != null) setO.current('auto', false); } }, [opt.factor]); // eslint-disable-line react-hooks/exhaustive-deps
   const optKey = JSON.stringify(opt);
@@ -202,12 +207,12 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
           </div>
           <div ref={legEl} className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
           {detail && section === 'full' && lr && (lr[0] > 0 || lr[1] < detail.layers.layer_idx.length - 1) && ( // (검토 S7-134a: 'full' with the group's range — all drawn, the range marked · say it, and the two ways)
-            <span className="badge" data-testid="range-chip" data-range={`${lr[0]}-${lr[1]}`} style={{ position: 'absolute', right: 12, bottom: 56, gap: 6, pointerEvents: 'auto' }}>
+            <span className="badge" data-testid="range-chip" data-range={`${lr[0]}-${lr[1]}`} style={{ position: 'absolute', right: 12, bottom: chipBottom, gap: 6, pointerEvents: 'auto' }}>
               <span>{t('baro.b3.rangeChip', { a: shownLayer(detail.layers.layer_idx[Math.max(0, lr[0])], detail.dummy ?? 0), b: shownLayer(detail.layers.layer_idx[Math.min(detail.layers.layer_idx.length - 1, lr[1])], detail.dummy ?? 0) })}</span>
               <button type="button" className="btn sm" data-testid="range-show" onClick={() => setOpt('section', 'range')}>{t('baro.b3.rangeShow')}</button>
               <button type="button" className="btn sm" data-testid="range-clear" onClick={() => host.set?.({ sectionMode: 'full' })}>{t('baro.b3.rangeClear')}</button>
             </span>)}
-          {detail && (<span data-testid="b3-bottom" style={{ position: 'absolute', left: legW ? legW + 24 : 12, right: 60, bottom: 12, display: 'flex', flexWrap: 'wrap-reverse', justifyContent: 'center', alignItems: 'center', gap: 8, pointerEvents: 'none' }}>{/* (S8-4e: the layer slider and rc8's 편차 · 층 높이 배율 sliders — one row right of the legend (S8-5 §2: the room it leaves); narrow → the scales go above) */}
+          {detail && (<span ref={rowEl} data-testid="b3-bottom" style={{ position: 'absolute', left: legW ? legW + 24 : 12, right: 60, bottom: 12, display: 'flex', flexWrap: 'wrap-reverse', justifyContent: 'center', alignItems: 'center', gap: 8, pointerEvents: 'none' }}>{/* (S8-4e: the layer slider and rc8's 편차 · 층 높이 배율 sliders — one row right of the legend (S8-5 §2: the room it leaves); narrow → the scales go above) */}
           {vis.length > 0 && (() => { // (검토 S7-57 §2 · rc8 LayerControl: the chosen layer — a slider over the shown layers · ◀ ▶ · its number · ×)
             const L = detail.layers, pos = k >= 0 ? Math.max(0, vis.indexOf(nearestVisible(vis, k, L.layer_idx) ?? vis[0])) : 0;
             const go = (i: number | null) => host.set?.({ selectedLayer: i });
@@ -229,7 +234,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
           </div>
           {/* (S7-56b §1-1 · B12: 범위 — the group's layer range (the FP charts' zoom is the same value), its two ends) */}
             {section === 'range' && detail && (
-              <span className="badge" data-testid="section-range" style={{ gap: 4, position: 'absolute', right: 12, bottom: 56, pointerEvents: 'auto' }}>{t('baro.b3.range')}
+              <span className="badge" data-testid="section-range" style={{ gap: 4, position: 'absolute', right: 12, bottom: chipBottom, pointerEvents: 'auto' }}>{t('baro.b3.range')}
                 <input type="number" data-testid="section-lo" style={{ width: 64 }} value={shownLayer(detail.layers.layer_idx[lr?.[0] ?? 0], detail.dummy ?? 0)}
                   onChange={(e) => { const i = detail.layers.layer_idx.findIndex((n) => shownLayer(n, detail.dummy ?? 0) >= Number(e.target.value)); setRange(i < 0 ? 0 : i, lr?.[1] ?? detail.layers.layer_idx.length - 1); }} />
                 ~
