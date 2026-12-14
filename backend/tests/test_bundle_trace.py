@@ -176,7 +176,7 @@ def test_the_word_file_is_not_shipped_and_the_shipped_sources_are_clean():
 
 # ---------------------------------------------------------------- S5-10b an rc's zip: how to install · what to test
 def test_rc_number_and_check_doc():
-    assert [mb.rc_number(v) for v in ("0.7.0-rc2", "0.7.0-rc12", "0.7.0-d1124", "0.7.0")] == [2, 12, None, None]
+    assert [mb.rc_number(v) for v in ("0.7.0-rc2", "0.7.0-rc12", "0.7.0-d1124", "0.7.0", "0.7.0-rc7.1", "0.7.0-rc7p1")] == [2, 12, None, None, 7, None]  # (rc7.1: a fix of rc7 — S8-5c)
     text = "1. 연결 → ● 연결됨. ![](../v070_review/img/RC1_DB_2.png)\n   ![사진](x.png)\n2. 끝\n"
     assert mb.check_doc(text) == "1. 연결 → ● 연결됨.\n\n2. 끝\n"  # (the pictures' links out — no pictures in the zip)
 

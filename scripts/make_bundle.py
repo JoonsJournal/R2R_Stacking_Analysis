@@ -92,7 +92,7 @@ def clean_version(v: str | None) -> str:
     return v
 
 
-RC_RE = re.compile(r"-rc(\d+)$")
+RC_RE = re.compile(r"-rc(\d+)(?:\.\d+)?$")  # (12/14 S8-5c: 0.7.0-rc7.1 — a fix of rc7 carries CHECK_rc7 too)
 CHECK_SRC = "docs/v070_reports/CHECK_rc{n}.md"  # (RULE_rc_릴리스 · S5-10b: what the user tests in that rc — shipped in the zip)
 INSTALL = "설치와_실행.txt"  # (S5-10b: the zip's top — how to install · run; packaging/INSTALL_AND_RUN.txt through the manifest's map)
 
