@@ -2923,6 +2923,7 @@
  "baro.wi7.f.changed": "假设已变 —",
  "baro.wi7.f.again": "重新计算",
  "baro.wi7.f.zero": "0 — 等级不变",
+ "baro.wi7.f.worse": "变差",
  "baro.wi7.f.zeroMoved": "0 %p — {g} 及以下不变 · 变化 bar {n}",
  "baro.wi7.f.m2": "{cam} {ax} 抖动 {now} → {v} µm(与其他三个相同)",
  "baro.wi7.f.p1": "蛇行 ±{now} → ±{v} µm",

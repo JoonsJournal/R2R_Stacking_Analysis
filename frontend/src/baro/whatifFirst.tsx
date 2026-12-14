@@ -13,6 +13,11 @@ type Row = { defn: { steps: Step[] }; src: 'chip' | 'auto'; group: 'measure' | '
   n: number; left: Record<string, number>; le_b: [number | null, number | null]; le_c: [number | null, number | null]; up: number; down: number; changed: string[] };
 type Ans = { state: 'ready'; key: string; n_bars: number; rows: Row[]; notes: string[] } | { state: 'none'; key: string; n_bars: number };
 
+// (the measurement hatch · the worse cross hatch — CSS, so the bar takes the panel's width)
+const HATCH = `repeating-linear-gradient(45deg, ${PLATE_BL} 0 4px, #0f172a 4px 6px)`;
+const WORSE = 'repeating-linear-gradient(45deg, var(--status-warn) 0 1.5px, transparent 1.5px 6px), repeating-linear-gradient(-45deg, var(--status-warn) 0 1.5px, transparent 1.5px 6px)';
+// (S8-7 F-2: the panel moves beside ⑥ once there is a result — a new mount; its last picture per scope kept here)
+const LAST = new Map<string, { state: 'ready'; key: string; n_bars: number; rows: Row[]; notes: string[] }>();
 const pp = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} %p`;
 const pc = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(1)} %`);
 const lineOf = (r: Row, g: 'B' | 'C') => (g === 'C' ? r.le_c : r.le_b);
@@ -25,7 +30,9 @@ export function WhatifFirst({ scope, chips, root, name, onPick, onAdd }: {
   const ds = root ? `dataset=${encodeURIComponent(root)}` : '';
   const q = useMemo(() => `${ds}&scope=${encodeURIComponent(JSON.stringify(scope))}&scenario=${encodeURIComponent(JSON.stringify({ steps: chips }))}`, [ds, scope, chips]);
   const [ans, setAns] = useState<Ans | null>(null);
-  const [drawn, setDrawn] = useState<Extract<Ans, { state: 'ready' }> | null>(null); // (the last picture — kept faint when the chips change)
+  const scopeKey = `${root}|${JSON.stringify(scope)}`;
+  const [drawn, setDrawn0] = useState<Extract<Ans, { state: 'ready' }> | null>(() => LAST.get(scopeKey) ?? null); // (the last picture — kept faint when the chips change)
+  const setDrawn = (a: Extract<Ans, { state: 'ready' }>) => { LAST.set(scopeKey, a); setDrawn0(a); };
   const [busy, setBusy] = useState<{ n: number; total: number } | null>(null);
   const [fail, setFail] = useState<string | null>(null);
   const live = useRef(q); live.current = q;
@@ -38,7 +45,7 @@ export function WhatifFirst({ scope, chips, root, name, onPick, onAdd }: {
       setAns(a); if (a.state === 'ready') setDrawn(a);
     } catch (e) { setFail(String(e)); }
   };
-  useEffect(() => { setFail(null); void peek(q); }, [q]); // (a kept answer only — GET, no job)
+  useEffect(() => { setFail(null); void peek(q); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps -- (a kept answer only — GET, no job)
   const go = async () => {
     const want = q; setFail(null); setBusy({ n: 0, total: ans?.n_bars ?? 0 });
     try {
@@ -70,48 +77,44 @@ export function WhatifFirst({ scope, chips, root, name, onPick, onAdd }: {
     if (r.src === 'auto' && s.kind === 'P1') return t('baro.wi7.f.p1', { now: (r.say.now ?? 0).toFixed(1), v: Number(s.target).toFixed(1) });
     if (r.src === 'auto' && s.kind === 'M4') return t('baro.wi7.f.m4');
     return name(s); };
-  const W = 420, NAMEW = 0, BARX = 0, BARW = 260, LH = 34;
   return (
     <PlatePanel testid="wi7-p5" title={t('baro.wi7.f.title', { g })}>
       <div className="small" style={{ color: 'var(--text-2)', marginBottom: 6 }} data-testid="wi7-f-head">{t('baro.wi7.f.head')}</div>
       {!drawn && ans?.state === 'none' && <div className="row" style={{ gap: 8, alignItems: 'center' }}>
         <button type="button" className="core-btn t-body" data-testid="wi7-f-go" disabled={!!busy} onClick={() => void go()}>{t('baro.wi7.f.go')}</button>
         <span className="small muted" data-testid="wi7-f-est">{busy ? t('baro.wi7.f.busy', { n: busy.n, t: busy.total }) : t('baro.wi7.f.est', { n: ans.n_bars })}</span></div>}
-      {stale && <div className="row small" data-testid="wi7-f-stale" style={{ gap: 6, alignItems: 'center', marginBottom: 6 }}>{t('baro.wi7.f.changed')}
+      {stale && <div className="row" data-testid="wi7-f-stale" style={{ gap: 8, alignItems: 'center', margin: '0 0 8px', padding: '4px 8px', border: '1.5px solid var(--status-warn)', borderRadius: 6 }}>{t('baro.wi7.f.changed')}
         <button type="button" className="core-btn t-body" data-testid="wi7-f-again" disabled={!!busy} onClick={() => void go()}>{t('baro.wi7.f.again')}</button>
-        {busy && <span className="muted">{t('baro.wi7.f.busy', { n: busy.n, t: busy.total })}</span>}</div>}
+        {busy && <span className="muted">{t('baro.wi7.f.busy', { n: busy.n, t: busy.total })}</span>}</div>}{/* (S8-7 F-3: said out loud · the bars alone faint) */}
       {fail && <div className="small" data-testid="wi7-f-fail" style={{ color: 'var(--status-bad)' }}>{t('baro.wi7.f.fail', { why: fail })}</div>}
-      {drawn && <div data-testid="wi7-f-list" data-key={drawn.key} data-rows={rows.length} style={{ opacity: stale ? 0.45 : 1 }}>
-        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden><defs>
-          <pattern id="wi7fhb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill={PLATE_BL} /><line x1="0" y1="0" x2="0" y2="5" stroke="#0f172a" strokeWidth="1.6" /></pattern>
-          <pattern id="wi7fx" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none" /><path d="M0 0 L6 6 M6 0 L0 6" stroke="var(--status-warn)" strokeWidth="1.2" /></pattern></defs></svg>
-        {rows.map((r, i) => { const dv = delta(r), w = Math.max(2, (Math.abs(dv) / big) * BARW), s = r.defn.steps[0];
+      {drawn && <div data-testid="wi7-f-list" data-key={drawn.key} data-rows={rows.length} data-stale={stale ? 1 : 0}>
+        {rows.map((r, i) => { const dv = delta(r), w = (Math.abs(dv) / big) * 50, s = r.defn.steps[0]; // (S8-7 F-1: the longest bar half the panel)
           const leftWords = Object.entries(r.left).map(([k, v]) => `${t(`baro.wi.why.${k}`)} ${v}`).join(' · ');
           const tip = t('baro.wi7.f.tip', { g, c0: pc(lineOf(r, g)[0]), c1: pc(lineOf(r, g)[1]), up: r.up, down: r.down, n: r.n }) + (leftWords ? ` · ${leftWords}` : '');
           const odd = nMid > 0 && Math.abs(r.n - nMid) / nMid > 0.05;
+          const canAdd = r.src === 'auto' && !chips.some((c) => c.kind === s.kind); // (S8-7 F-4: only when the chips now have no such kind)
           return (
             <div key={i} data-testid="wi7-f-row" data-kind={s.kind} data-src={r.src} data-group={r.group} data-d={dv} data-g={g} data-c0={r.le_c[0] ?? ''} data-c1={r.le_c[1] ?? ''} data-b0={r.le_b[0] ?? ''} data-b1={r.le_b[1] ?? ''} data-n={r.n} data-changed={r.changed.length} data-up={r.up} data-down={r.down}
-              data-step={JSON.stringify(s)} title={tip} style={{ marginBottom: 6, maxWidth: W }}>
-              <div className="row small" style={{ gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
+              data-step={JSON.stringify(s)} title={tip} style={{ marginBottom: 10 }}>
+              <div className="row t-body" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap', color: 'var(--text-1)' }}>
                 {r.src === 'chip' && <span aria-label={t('baro.wi7.f.chipMark')} title={t('baro.wi7.f.chipMark')} style={{ color: PLATE_BL }}>●</span>}
-                <span>{words(r)}</span>
-                {odd && <span className="muted" data-testid="wi7-f-barn">{t('baro.wi7.f.barN', { n: r.n })}</span>}
-                {r.src === 'auto' && <button type="button" className="core-btn t-body" data-testid="wi7-f-add" style={{ padding: '0 6px' }} onClick={() => onAdd(s)}>{t('baro.wi7.f.add')}</button>}
+                <span data-testid="wi7-f-name">{words(r)}</span>
+                {odd && <span className="small muted" data-testid="wi7-f-barn">{t('baro.wi7.f.barN', { n: r.n })}</span>}
+                {canAdd && <button type="button" className="core-btn t-body" data-testid="wi7-f-add" style={{ padding: '0 6px' }} onClick={() => onAdd(s)}>{t('baro.wi7.f.add')}</button>}
               </div>
               {/* (Δ 0 with bars moved (A ↔ B): not '등급 그대로' — the moved bars, pressable) */}
-              {dv === 0 && !r.changed.length ? <div className="small" data-testid="wi7-f-zero" style={{ color: 'var(--text-2)', fontWeight: 700, paddingLeft: 6 }}>{t('baro.wi7.f.zero')}</div>
-                : dv === 0 ? <button type="button" className="core-btn t-body" data-testid="wi7-f-bar" data-zero="" style={{ fontWeight: 700, padding: '0 6px' }} onClick={() => onPick(r.changed)}>{t('baro.wi7.f.zeroMoved', { g, n: r.up + r.down })}</button>
-                : <svg width="100%" height={LH - 18} viewBox={`0 0 ${NAMEW + BARX + BARW + 70} ${LH - 18}`} preserveAspectRatio="xMinYMid meet" style={{ display: 'block', maxWidth: W }}>
-                  <rect data-testid="wi7-f-bar" x={BARX} y={2} width={w} height={11} rx={2} style={{ cursor: r.changed.length ? 'pointer' : undefined }}
-                    fill={dv > 0 ? 'url(#wi7fx)' : r.group === 'measure' ? 'url(#wi7fhb)' : PLATE_BL} stroke={dv > 0 ? 'var(--status-warn)' : undefined}
-                    onClick={() => r.changed.length && onPick(r.changed)} />
-                  <text x={BARX + w + 7} y={12} fontSize={12} fontWeight={700} fill={dv > 0 ? 'var(--status-warn)' : 'currentColor'}>{pp(dv)}</text>
-                </svg>}
+              {dv === 0 && !r.changed.length ? <div data-testid="wi7-f-zero" style={{ color: 'var(--text-2)', fontWeight: 700, fontSize: 14, marginTop: 2 }}>{t('baro.wi7.f.zero')}</div>
+                : dv === 0 ? <button type="button" className="core-btn t-body" data-testid="wi7-f-bar" data-zero="" style={{ fontWeight: 700, padding: '0 6px', marginTop: 2 }} onClick={() => onPick(r.changed)}>{t('baro.wi7.f.zeroMoved', { g, n: r.up + r.down })}</button>
+                : <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 3 }}>
+                  <div data-testid="wi7-f-bar" role="button" tabIndex={0} aria-label={tip} onClick={() => r.changed.length && onPick(r.changed)} onKeyDown={(e) => { if (e.key === 'Enter' && r.changed.length) onPick(r.changed); }}
+                    style={{ width: `${Math.max(1, w)}%`, height: 18, borderRadius: 3, cursor: r.changed.length ? 'pointer' : undefined, opacity: stale ? 0.4 : 1, background: dv > 0 ? WORSE : r.group === 'measure' ? HATCH : PLATE_BL, border: dv > 0 ? '1px solid var(--status-warn)' : undefined }} />
+                  <span data-testid="wi7-f-num" style={{ fontSize: 14, fontWeight: 700, color: dv > 0 ? 'var(--status-warn)' : 'var(--text-1)' }}>{pp(dv)}{dv > 0 ? ` ${t('baro.wi7.f.worse')}` : ''}</span>
+                </div>}
             </div>);
         })}
         <div className="row small muted" data-testid="wi7-f-legend" style={{ gap: 14, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-          <span className="row" style={{ gap: 4, alignItems: 'center' }}><svg width="14" height="9"><rect width="14" height="9" rx="2" fill="url(#wi7fhb)" /></svg>{t('baro.wi7.f.meas')}</span>
-          <span className="row" style={{ gap: 4, alignItems: 'center' }}><svg width="14" height="9"><rect width="14" height="9" rx="2" fill={PLATE_BL} /></svg>{t('baro.wi7.f.proc')}</span>
+          <span className="row" style={{ gap: 4, alignItems: 'center' }}><span style={{ width: 16, height: 10, borderRadius: 2, background: HATCH, display: 'inline-block' }} />{t('baro.wi7.f.meas')}</span>
+          <span className="row" style={{ gap: 4, alignItems: 'center' }}><span style={{ width: 16, height: 10, borderRadius: 2, background: PLATE_BL, display: 'inline-block' }} />{t('baro.wi7.f.proc')}</span>
         </div>
         {(drawn.notes ?? []).map((k) => <div key={k} className="small muted" data-testid="wi7-f-note" data-note={k}>{t(`baro.wi7.f.note.${k}`)}</div>)}
       </div>}
