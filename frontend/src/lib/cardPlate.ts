@@ -2,7 +2,7 @@
 // The first values are the reviewer's: a card is on at first only once its pictures are accepted · off = the old card (the floor's way back).
 export type PlateCard = 'sway' | 'turn' | 'shake' | 'radius' | 'settle' | 'cause' | 'm1top' | 'm2handle' | 'diag' | 'concl'; // (m1top · m2handle: S7-193a C — 판 8 · 7 의 빠진 패널 · cause: S7-193a B — the one-page cause analysis · 판 9)
 export const PLATE_CARDS: PlateCard[] = ['sway', 'turn', 'shake', 'radius', 'settle', 'cause', 'm1top', 'm2handle', 'diag', 'concl'];
-export const PLATE_DEFAULT: Record<PlateCard, boolean> = { sway: true, turn: true, shake: true, radius: true, settle: true, cause: true, m1top: true, m2handle: false, diag: true, concl: false }; // (S8-1 rc8: the two one pages on from the start — off = the old body · plateOff / onePagesOff keep the old form checked) // (m1top on 12/13 S7-195 §1) // (settle on 12/13 S7-194 §3 — the big copy's pictures: no overflow · no page error) // (S7-192: four accepted 12/13 08:35 · settle (S7-193a A) off until its pictures are accepted)
+export const PLATE_DEFAULT: Record<PlateCard, boolean> = { sway: true, turn: true, shake: true, radius: true, settle: true, cause: true, m1top: true, m2handle: false, diag: true, concl: true }; // (S8-1 rc8: the two one pages on from the start — off = the old body · plateOff / onePagesOff keep the old form checked) // (m1top on 12/13 S7-195 §1) // (settle on 12/13 S7-194 §3 — the big copy's pictures: no overflow · no page error) // (S7-192: four accepted 12/13 08:35 · settle (S7-193a A) off until its pictures are accepted)
 export const plateKey = (c: PlateCard) => `anda.baro.cardPlate.${c}`;
 /** On: this PC's choice ('1' · '0'), else the first value. */
 export function plateOn(c: PlateCard): boolean {

@@ -12,6 +12,7 @@ const BASE = process.argv[2];
 const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' && /배$/.test(f.text));
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-4: this check reads the old conclusion list — the one pages off)
   const res = [];
   const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
   const errors = [];

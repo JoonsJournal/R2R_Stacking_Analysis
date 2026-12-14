@@ -2972,5 +2972,9 @@
  "baro.g11.usedT0": "用掉余量的类别",
  "baro.g11.noGradeSub": "此数据无等级（文件数据等）",
  "baro.wi7.flat": "无曲线 — 此相机已在底部（{v} µm），没有可再减的余量",
- "baro.g11.calm": "无停机 · 无变化点"
+ "baro.g11.calm": "无停机 · 无变化点",
+ "baro.g11.over10": "超过 10 倍 · 本设备 bar 中前 {p} %",
+ "baro.g11.usedTmost": "用掉余量最多的",
+ "baro.g11.over10short": "超过 10 倍",
+ "baro.g11.usualSubTop": "本设备平常的 — bar 中前 {p} %"
 }

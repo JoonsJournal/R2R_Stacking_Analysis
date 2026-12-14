@@ -30,7 +30,12 @@ const facts = (c) => c.evaluate((el) => ({ uid: el.dataset.uid, grade: el.queryS
     for (const [th, vw] of [['dark', 1920], ['light', 1366]]) {
       const p = await open(b, th, vw); const c = p.getByTestId('g11').first(); await c.waitFor({ timeout: 120000 });
       await p.waitForFunction(() => !!document.querySelector('[data-testid=g11-band-svg], [data-testid=g11-band-none]') && !!document.querySelector('[data-testid=g11-roll], [data-testid=g11-place] .muted'), null, { timeout: 180000 }); await p.waitForTimeout(1500);
+      const sayText = await p.locator('#say-line, [data-testid=say-line]').first().innerText().catch(() => '');
+      if (sayText) console.log(`  (the frame's message line before the picture: "${sayText.replace(/\s+/g, ' ').slice(0, 60)}" — waited for it to go)`);
+      await p.waitForFunction(() => !document.querySelector('[data-testid=say-line]'), null, { timeout: 15000 }).catch(() => {});
       const f0 = await facts(c);
+      { const over = await c.evaluate((el) => { const r = el.getBoundingClientRect(), out = []; for (const x of [r.left + 300, r.left + 500, r.left + 700]) { const e = document.elementFromPoint(x, r.top + 3); if (e && !el.contains(e)) out.push(`${e.tagName.toLowerCase()}${e.getAttribute('data-testid') ? '#' + e.getAttribute('data-testid') : ''}.${String(e.className).slice(0, 40)}`); } return out; });
+        check(`S8-4 C-6: nothing of another part over the head's top edge (${over.join(' | ') || 'none'})`, over.length === 0, { over }); }
       const none0 = await c.getByTestId('g11-band-none').count();
       check(`${th} ${vw}: first bar ${f0.uid?.split('|')[3]} · grade "${f0.grade}" · band cells ${f0.cells}${none0 ? ' (no grade — said)' : ''} · panels ${f0.panels} · roll dots ${f0.roll}`, (f0.cells > 0 || (none0 === 1 && /등급 없음/.test(f0.grade))) && f0.panels === '11111', f0);
       if (OUT) { await p.setViewportSize({ width: vw, height: 2000 }); await p.waitForTimeout(1000); await shot(c, { path: `${OUT}/S8_g11_first_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }

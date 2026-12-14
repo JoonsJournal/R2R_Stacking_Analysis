@@ -2972,5 +2972,9 @@
  "baro.g11.usedT0": "What used the margin",
  "baro.g11.noGradeSub": "no grade in this data (file data etc.)",
  "baro.wi7.flat": "no curve — this camera is already at its floor ({v} µm), nothing left to reduce",
- "baro.g11.calm": "no stop · no change point"
+ "baro.g11.calm": "no stop · no change point",
+ "baro.g11.over10": "over 10× · top {p} % of this equipment's bars",
+ "baro.g11.usedTmost": "What used the margin most",
+ "baro.g11.over10short": "over 10×",
+ "baro.g11.usualSubTop": "of this equipment's usual — top {p} % of its bars"
 }

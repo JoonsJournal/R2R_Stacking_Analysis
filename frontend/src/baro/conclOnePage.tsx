@@ -21,6 +21,8 @@ const GROUP_COLOUR: Record<string, string> = { group_trend: PLATE_OR, group_jitt
 const HATCH = 'rgba(154,160,166,0.35)';
 const GROUP_WORD: Record<string, string> = { group_trend: 'baro.g11.grp.trend', group_jitter: 'baro.g11.grp.jitter', group_datum: 'baro.g11.grp.datum' };
 const groupName = (k: string) => (GROUP_WORD[k] ? t(GROUP_WORD[k]) : k);
+/** S8-4 C-4: a ratio over 10 (the usual near 0) is said as '10 배 넘음 · 위 n %' — the exact number in the tooltip */
+const ratioWord = (r: number | null | undefined, pct: number | null | undefined) => (r == null ? '' : r > 10 ? t('baro.g11.over10', { p: Math.max(0, Math.round(100 - (pct ?? 100))) }) : `${r.toFixed(1)} ${t('baro.g11.times')}`);
 const nameOf = (k: string | null | undefined): string => { if (!k) return '–'; const a = Lshort(k); return a !== k ? a : Lshort(k.replace(/^f_/, '')); };
 
 export type RollBar = { uid: string; label: string; grade: string | null };
@@ -53,15 +55,16 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
   const seg = [...(res?.segments ?? [])].sort((a, b) => Math.abs(b.delta_um) - Math.abs(a.delta_um))[0] ?? null;
   const rec = (ctx?.recurring ?? []).slice().sort((a, b) => b.n_bars - a.n_bars)[0] ?? null;
   const head = (
-    <div className="row" style={{ gap: 26, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }} data-testid="g11-head">
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}><div className="row" style={{ gap: 26, alignItems: 'center', flexWrap: 'wrap', flex: 1, minWidth: 0 }} data-testid="g11-head">
       {(() => { const k = res?.indices.shape_label; return k && GLYPH_KEYS.solid.includes(k) ? <span style={{ display: 'inline-flex', color: PLATE_OR }} data-testid="g11-glyph" data-k={k}><Glyph set="solid" k={k} size={40} level={2} title={false} /></span> : null; })()}
       <b style={{ fontSize: 24 }} data-testid="g11-title">{t('baro.g11.title', { bar: label })}</b>
       {keys && <span className="chip warn" data-testid="g11-chip">{t('baro.g11.chip', { roll: String(keys.roll_id).split('@')[0], k: keys.position, n: keys.n_in_roll })}</span>}
       <div><b style={{ fontSize: 24 }} data-testid="g11-grade">{!hasGrade ? t('baro.g11.noGrade') : last ? `${last.from ?? '–'} → ${last.to ?? '–'}` : t('baro.g11.sameGrade', { g: fin ?? '–' })}</b>
         <div className="small muted">{!hasGrade ? t('baro.g11.noGradeSub') : last ? t('baro.g11.gradeSub', { layer: last.layer }) : t('baro.g11.gradeSub0')}</div></div>
       {groups.length > 0 && <div><b style={{ fontSize: 24 }} data-testid="g11-group">{`${groupName(groups[0][0])} ${pctOf(groups[0][1])} %`}</b><div className="small muted">{t('baro.g11.groupSub')}</div></div>}
-      {top && <div><b style={{ fontSize: 24, color: PLATE_OR }} data-testid="g11-usual">{`${top.name} ${(top.ratio ?? 0).toFixed(1)} ${t('baro.g11.times')}`}</b><div className="small muted">{t('baro.g11.usualSub')}</div></div>}
-      <span style={{ marginLeft: 'auto' }} data-png-skip><button type="button" className="core-btn t-body" data-testid="g11-old" onClick={onOld}>{t('baro.g11.old')}</button></span>
+      {top && <div title={`${top.name} ${(top.ratio ?? 0).toFixed(1)} ${t('baro.g11.times')}`}><b style={{ fontSize: 24, color: PLATE_OR }} data-testid="g11-usual">{`${top.name} ${(top.ratio ?? 0) > 10 ? t('baro.g11.over10short') : ratioWord(top.ratio, top.percentile)}`}</b><div className="small muted">{(top.ratio ?? 0) > 10 ? t('baro.g11.usualSubTop', { p: Math.max(0, Math.round(100 - top.percentile)) }) : t('baro.g11.usualSub')}</div></div>}
+    </div>
+      <span style={{ flex: '0 0 auto' }} data-png-skip><button type="button" className="core-btn t-body" data-testid="g11-old" onClick={onOld}>{t('baro.g11.old')}</button></span>{/* (S8-4 C-6: at the head's end always) */}
     </div>);
   const W = 1000, H = 120, X0 = 20, X1 = W - 20, step = n ? (X1 - X0) / n : 0, Xl = (i: number) => X0 + i * step;
   const idxOf = (layer: number) => (L ? Math.max(0, L.layer_idx.indexOf(layer)) : 0);
@@ -91,13 +94,14 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
               <line x1={6} x2={254} y1={18} y2={18} stroke="currentColor" strokeOpacity={0.25} />
               <rect x={P(b.q1)} y={12} width={Math.max(2, P(b.q3) - P(b.q1))} height={12} rx={3} fill="rgba(148,163,184,0.35)" />
               <line x1={P(b.median)} x2={P(b.median)} y1={10} y2={26} stroke="currentColor" strokeWidth={2} />
+              <title>{b.ratio != null ? `${b.ratio.toFixed(1)} ${t('baro.g11.times')} · ${Math.round(b.percentile)} %` : ''}</title>
               <circle cx={P(b.value)} cy={18} r={6} fill={b.few ? 'none' : big ? PLATE_OR : 'rgba(226,232,240,0.9)'} stroke={big ? PLATE_OR : 'currentColor'} strokeWidth={1.5} />
-              <text x={P(b.value) > 200 ? P(b.value) - 10 : P(b.value) + 10} y={10} fontSize={11} textAnchor={P(b.value) > 200 ? 'end' : 'start'} fill={big ? PLATE_OR : 'currentColor'}>{b.ratio != null ? `${b.ratio.toFixed(1)} ${t('baro.g11.times')}` : ''}{b.few ? ` · ${t('baro.g11.few')}` : ''}</text>
+              <text x={P(b.value) > 200 ? P(b.value) - 10 : P(b.value) + 10} y={10} fontSize={11} textAnchor={P(b.value) > 200 ? 'end' : 'start'} fill={big ? PLATE_OR : 'currentColor'}>{ratioWord(b.ratio, b.percentile)}{b.few ? ` · ${t('baro.g11.few')}` : ''}</text>
             </svg></div>; })}
       </div> : <div className="small muted">{t('baro.g11.usualNone')}</div>}
     </PlatePanel>);
   const used = (
-    <PlatePanel testid="g11-used" title={fin ? t('baro.g11.usedT', { g: fin }) : t('baro.g11.usedT0')}>
+    <PlatePanel testid="g11-used" title={fin && last ? t('baro.g11.usedT', { g: fin }) : fin ? t('baro.g11.usedTmost') : t('baro.g11.usedT0')}>
       {groups.length ? <>
         <div style={{ display: 'flex' }} data-testid="g11-groups">{/* (S8-3 C-2: a name under its own piece · narrow ones in the line below) */}
           {groups.map(([k, v], j) => <div key={k} style={{ flex: `${Math.max(2, pctOf(v))} 0 0`, minWidth: 0 }}>
