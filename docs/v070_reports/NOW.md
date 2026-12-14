@@ -1,3 +1,39 @@
+**12/14 14:00 — 급함 끝(S8-4a): 3D 보기 편차 배율 — rc7 고침 1 · 교체 파일 준비됨 · rc8 에도 넣음**
+
+**까닭(재현으로 가름)** — 2판 3D 창의 숫자 칸은 상세 창 › 옵션 하나뿐(리본에는 숫자 칸이 없음 — 편차 배율 자동 단추만). 편차 배율 · 층 높이 배율은 **같은 칸 부품**(`OptionForm` NumberField — Enter · 떠남 둘 다 들어감). 다른 것은 **'자동'**: 처음 값이 켜짐 → 숫자를 넣으면 값은 저장되나 **자동 배율이 계속 그려 숫자가 보이지 않음**(층 높이 배율은 자동이 없어 늘 보임). 재현 표(큰 사본 · 고치기 앞 · `bar3d_factor_blur_check`):
+
+| 칸 | 자동 | 떠나는 곳 = 3D 그림 · 창의 빈 곳 · 탐색기 · (Enter) | 그려진 배율 |
+|---|---|---|---|
+| 편차 배율 | 끔 | 셋 다 · Enter | **들어감** |
+| 층 높이 배율 | (없음) | 셋 다 · Enter | **들어감** |
+| 편차 배율 | **켬(처음 값)** | 셋 다 · **Enter 도** | **안 들어감**(×60 자동 그대로) |
+
+→ 현장의 'Enter 를 쳐야' 는 이 표로는 나오지 않음(Enter 도 같았음) — 아마 자동을 끈 뒤 Enter 를 친 차례였을 것. 어느 쪽이든 아래 고침으로 같아짐.
+
+**고침**(`bar3dBody.tsx` 한 곳 · core 0 · 판정 · 숫자 0): ① 편차 배율을 손으로 바꾸면 **자동을 끔**(rc8 의 옛 Bar 화면 ScaleControl 과 같음 — 자동 칸의 체크도 꺼져 보임) → 칸을 떠나면(어디를 누르든) · Enter 면 곧 그 숫자 ② 3D 창 안을 누르면(3D 그림 위 포함) 다른 곳에 열린 숫자 칸이 놓임(막대 메뉴의 누름은 그대로 먼저).
+
+**시험**: `bar3d_factor_blur_check` **9 / 9**(편차 배율 · 층 높이 배율 × 떠나는 곳 셋 × 자동 켬 · 끔) · `bar3d_check` 15 / 15 · `bar_menu_check` 19 / 19 · 단위 시험 881 · build — rc7 고침 나무(rc6wt `hotfix/rc7-factor`)의 빌드로. **rc7 ZIP 을 풀고 아래 교체 ZIP 을 덮은 사본을 그대로 띄워 다시 9 / 9**(판 표시 `0.7.0-rc7p1`). 걸린 e2e(v070_tabs · 리본)는 rc8 게이트 r8h 가 e2e 포트를 쓰는 중이라 그 뒤 돌림(아래에 결과).
+
+**교체 파일** — `~/r2r_v070/hotfix_1214/Sherlock_BARo_ANDA_0.7.0-rc7_patch1.zip`(1,257,583 B · sha256 `332d0f62bd5237220b4eb6059f716e5de29269af2feb07c4652dff40495377f8`) · 안에 `교체_방법.txt`(rc7 을 푼 폴더에 그대로 풀어 덮어씀 · 서버 다시 켬 · Ctrl+F5 · 되돌리는 법) · 서버 쪽 파일 0:
+
+| 파일(rc7 을 푼 폴더 기준) | 크기 B | sha256 |
+|---|---|---|
+| `VERSION` | 12 | `08e066452e462d14cf79f191a67f245b5508f3f223b37dddd0c01bf6b24a640e` |
+| `frontend/dist/assets/AnimWindow-DxyfwdED.js` | 31,762 | `9f678f42ddcce99733794a9dcf0ed5eb970471d1ca8d75a16ea6607bacc401c5` |
+| `frontend/dist/assets/BarView-4m3Ye7Ym.js` | 48,711 | `7d558985756556c9b65df1665a1a85150cc491bfa1f2f58338f0867d5b92c13c` |
+| `frontend/dist/assets/CauseView-BC_SCLLB.js` | 219,819 | `7f13c1c2c3282d4a3cc6b7871ce9a41b5fef2e56aff6309c5ba8de80a4911541` |
+| `frontend/dist/assets/ChartDetached-BV4KRXap.js` | 2,255 | `99e51bad06bc417a40cd76f387d0e5893b4919f7223c36efeff4c413e1ad19cb` |
+| `frontend/dist/assets/EventRail-CLp2JfRm.js` | 1,018,640 | `c76c3d9406acd958138c81b08d16c56b3e95069d3301e73abc580d512ec0511d` |
+| `frontend/dist/assets/FpDetached-DFSF6MEG.js` | 2,020 | `0f29161068d3f7060bc6979107398c2614556ebbb23fb51a1d13830452b0c937` |
+| `frontend/dist/assets/FprunDetached-Cz9yeJqz.js` | 2,371 | `95b1a0b224e08e65bb26cefc1cd5a62d6cf6e8cb07296349b8e870aaad9e0c43` |
+| `frontend/dist/assets/index-vKMZz9hU.js` | 1,987,265 | `ae6deb97b2fae9ee62c91008212dcef8c69d359648508dd1cc0fe6aa096cdaae` |
+| `frontend/dist/assets/mount-B0JNUMSF.js` | 797,637 | `c68a99c8c81116f21589eea50bf7ea6d5bf46f95fd0b41d619084a38ba62166f` |
+| `frontend/dist/index.html` | 749 | `bb762dd4d01a7555829d1804b9d075ccc6093b08d50b6868285eb3e9f604866f` |
+
+- `index.html` 이 새 js 9 개를 부름(Vite 가 내용이 바뀐 조각의 이름을 바꿈 — 옛 조각은 남아도 쓰이지 않음). `VERSION` = `0.7.0-rc7p1`(정보 창 · 바뀐 점 고르기에만 쓰임 — 'rc7' 로 시작해 rc7 의 바뀐 점이 그대로 나옴. make_bundle 은 붙임 하나만 받아 `rc7-p1` 대신 `rc7p1`).
+- 가지: `hotfix/rc7-factor`(`be8869c2` + 고침 `1e5b52fa`) 올림 · 태그 없음 · rc7 · main 그대로. rc8: `d743ce90`(같은 고침) · CHECK_rc8 H1 · 점검은 *_check 라 밤 목록에 저절로.
+- rc8 일은 판 11 의 C-4 ~ C-6 · 켬까지 끝난 자리에서 멈춤(멈춤 자리 = r8h 게이트 · NOW 12:56 · 13:30).
+
 **12/14 13:31 — r8g 초록(`ab9fcee6` — 결론 한 장 켬 · e2e 904 · flaky 0) · 영향 보기 'missing' 붙잡기 고침 `73b3b066` · r8h 시작**
 - 까닭(코드에서 봄): 틀의 결과 저장소 `start()`([다시 계산])는 낡음 · 실패일 때만 다시 묻고, 'missing' 은 '받은 답' 이라 그대로 보임 → 원인 답이 생겨도 그 창은 모름.
 - 고침(baro 만 · core 0 줄): 영향 보기가 missing 을 보이는 동안 10 초마다 `settingsChanged('eqview.impact')`(그 분석의 답을 낡음으로 — 틀에 이미 있는 길) + `start()` · [다시 보기] 단추 · '원인 분석이 끝나면 저절로 다시 봅니다'.
