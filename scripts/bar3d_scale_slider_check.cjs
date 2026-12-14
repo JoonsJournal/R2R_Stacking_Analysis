@@ -65,15 +65,39 @@ const setRange = (loc, v) => loc.evaluate((el, x) => { const s = Object.getOwnPr
     if (await dAuto.isChecked()) { await dAuto.click(); await p.waitForTimeout(400); }
     await dF.click(); await dF.fill('150'); await dF.press('Enter'); await p.waitForTimeout(800);
     check(`the detail pane's 150 → the slider's number ${await num.inputValue()} · drawn ×${await exag()}`, (await num.inputValue()) === '150' && (await exag()) === 150, {});
+    { // (S8-6a §1: d743ce90 kept — 자동 must stay as set when the factor did not change by hand · ⓒ ⓓ as 0.6.0)
+      const au = p.getByTestId('b3-auto').first(), dAttr = async () => body.getByTestId('b3-scale').getAttribute('data-auto');
+      await au.click(); await p.waitForTimeout(1500);
+      check(`ⓐ [자동] on → stays on (data-auto ${await dAttr()} after 1.5 s)`, (await dAttr()) === 'true', {});
+      const xa = await exag(); await au.click(); await p.waitForTimeout(900); const xb = await exag();
+      check(`ⓒ [자동] off → no jump (×${xa} → ×${xb}) · 자동 ${await dAttr()}`, xa === xb && (await dAttr()) === 'false', { xa, xb });
+      await au.click(); await p.waitForTimeout(900); const shownN = await num.inputValue();
+      await num.click(); await num.fill(''); await num.pressSequentially(shownN); await num.press('Enter'); // (typed as a person would — fill() of the same text changes nothing) await p.waitForTimeout(900);
+      check(`ⓓ the shown number ${shownN} typed again + Enter (자동 on) → 자동 off · ×${await exag()}`, (await dAttr()) === 'false' && String(await exag()) === shownN, {});
+      await au.click(); await p.waitForTimeout(900); // (자동 on · the stored factor ${shownN} — not 200)
+      await p.reload({ waitUntil: 'networkidle' }); await p.getByTestId('b3-scale').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
+      check(`ⓑ-1 F5 with 자동 on and a stored factor ≠ 200 → 자동 still on (${await p.getByTestId('b3-scale').first().getAttribute('data-auto')})`, (await p.getByTestId('b3-scale').first().getAttribute('data-auto')) === 'true', {});
+    }
     await shotOf(p, 'S8e_b3scale_dark_1920');
     const id = await p.locator(W).first().getAttribute('data-win');
     await p.locator(`section.core-win[data-win="${id}"] [data-cmd="win.float"]`).click(); await p.waitForTimeout(1500);
+    check(`ⓑ-2 floated → 자동 still on (${await p.locator(`section.core-win[data-win="${id}"] [data-testid=b3-scale]`).first().getAttribute('data-auto')})`, (await p.locator(`section.core-win[data-win="${id}"] [data-testid=b3-scale]`).first().getAttribute('data-auto')) === 'true', {});
     const fs = p.locator(`section.core-win[data-win="${id}"] [data-testid=b3-factor-slider]`).first();
     if (await fs.count()) { await setRange(fs, 250); await p.waitForTimeout(900); const xf = Number(await p.locator(`section.core-win[data-win="${id}"] [data-testid=bar3d-body]`).getAttribute('data-exag'));
       check(`a floating window: the slider there → drawn ×${xf} (≈ 500^¼ = 5)`, xf === 5, { xf }); }
     else check('a floating window: the slider there', false, { none: true });
     await p.context().close();
-    { const m = await open(b, 1680, 1050, 'dark'); const g = await rowOf(m); check(`1680: window ${g.win} px → ${g.one ? 'one row' : 'the scales above'}`, g.one && g.win > 1400, g); await m.context().close(); }
+    { const m = await open(b, 1680, 1050, 'dark'); const g = await rowOf(m); check(`1680: window ${g.win} px → ${g.one ? 'one row' : 'the scales above'}`, g.one && g.win > 1400, g);
+      // (S8-6a ⓑ-4: two 3D windows — the kind's option: one slider moves both, 자동 off in both)
+      const w1 = await m.locator('section.core-win:has([data-testid=bar3d-body])').first().getAttribute('data-win');
+      await m.locator(`section.core-win[data-win="${w1}"] .core-win-name`).click({ button: 'right' }); await m.waitForTimeout(200); await m.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click(); // (the window's quick menu)
+      await m.waitForTimeout(1500); await m.click('.core-ribbon-tabs [data-tab="tab.home"]'); await m.click('[data-cmd="arrange.tile"]'); // (both shown — a tab's body is mounted only when shown)
+      await m.waitForTimeout(3000); const bodies = m.locator('[data-testid=bar3d-body]');
+      if ((await bodies.count()) >= 2) { await setRange(m.locator(`section.core-win[data-win="${w1}"] [data-testid=b3-factor-slider]`).first(), 750); await m.waitForTimeout(1200);
+        const st = await m.evaluate(() => [...document.querySelectorAll('[data-testid=bar3d-body]')].map((x) => [x.getAttribute('data-exag'), x.querySelector('[data-testid=b3-scale]')?.getAttribute('data-auto')]));
+        check(`ⓑ-4 two 3D windows: one slider → both ${JSON.stringify(st)} (same factor · 자동 off)`, st.length >= 2 && st.every((x) => x[0] === st[0][0] && x[1] === 'false'), st); }
+      else check('ⓑ-4 two 3D windows (a clone)', false, { bodies: await bodies.count() });
+      await m.context().close(); }
     const q = await open(b, 1366, 768, 'light');
     const geo = await q.evaluate(() => { const bd = document.querySelector('[data-testid=bar3d-body]').getBoundingClientRect(), r = (s) => document.querySelector(s)?.getBoundingClientRect();
       const bt = r('[data-testid=b3-bottom]'), sc2 = r('[data-testid=b3-scale]'), lc2 = r('[data-testid=layer-ctl]');
@@ -86,5 +110,5 @@ const setRange = (loc, v) => loc.evaluate((el, x) => { const s = Object.getOwnPr
   } catch (e) { check('the run', false, { stopped: String(e).split('\n')[0] }); }
   console.log(`page errors: ${errors.length}${errors.length ? ' — ' + errors.join(' | ') : ''}`);
   await b.close();
-  process.exit(res.length >= 16 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length >= 22 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
