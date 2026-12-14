@@ -1,7 +1,7 @@
 // rc8 판 6 (START_rc8 §2 · 시안 S7b G6_Impact): the 영향 보기 window on the big copy — EQ (EQ104 at first: its cause answers made) ·
 // its first model → open.impact → the head large · ① 한눈표 panel (a row a phenomenon · a cell a result · the plate's marks) ·
 // 우선순위 · 차이 폭포 said '없음' · 짝지은 견줌 · bar 크기의 산포 · a cell pressed → its pairs in ③ · page errors 0 · a picture (OUT).
-// Usage: [EQ=EQ104] node scripts/g6_check.cjs <base> [outDir]
+// Usage: [EQ=EQ104] [MODEL=CM09] node scripts/g6_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3], EQ = process.env.EQ || 'EQ104';
@@ -18,10 +18,19 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const eq = p.locator('[role=treeitem][aria-level="2"]', { hasText: EQ }).first(); await eq.locator('.core-fold').click(); await p.waitForTimeout(500);
     const eb = await eq.boundingBox(), kids = p.locator('[role=treeitem][aria-level="3"]'); let m = null;
     for (let i = 0; i < await kids.count(); i++) { const bx = await kids.nth(i).boundingBox(); if (bx && eb && bx.y > eb.y) { m = kids.nth(i); break; } }
+    if (process.env.MODEL) { const mm = p.locator('[role=treeitem][aria-level="3"]', { hasText: process.env.MODEL }).first(); if (await mm.count()) m = mm; } // (a model by name — roll count matters for the marks)
     await m.click(); await p.waitForTimeout(500);
     await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.locator('.core-ribbon [data-cmd="open.impact"]').first().click();
-    const body = p.getByTestId('impact-body').last();
+    let body = p.getByTestId('impact-body').last();
     await p.waitForFunction(() => !!document.querySelector('[data-testid=impact-body][data-state]'), null, { timeout: 900000 }); await p.waitForTimeout(1200);
+    if (process.env.MAKE && (await body.getAttribute('data-state')) === 'missing') { // (the window's own way: [원인 분석 ▸] → the cause answers made → 영향 보기 again)
+      await body.getByTestId('impact-cause').click();
+      await p.locator('[data-testid=c1], [data-testid=cause-found]').first().waitFor({ timeout: 900000 }); await p.waitForTimeout(2000);
+      await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.locator('.core-ribbon [data-cmd="open.impact"]').first().click(); await p.waitForTimeout(1500);
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-testid=impact-body]')].some((x) => x.getAttribute('data-state') === 'ready'), null, { timeout: 900000 }).catch(() => {});
+    }
+    const body2 = p.locator('[data-testid=impact-body][data-state=ready]').last();
+    if (await body2.count()) body = body2;
     const st = await body.getAttribute('data-state');
     check(`${EQ}: the answer is ready (${st})`, st === 'ready', { st });
     if (st === 'ready') {
