@@ -1,3 +1,18 @@
+**12/14 18:00 — S8-5c: 0.7.0-rc7.1 전체 묶음을 미리 보기 릴리스로 · 다시 멈춤**
+
+- **릴리스**: https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc7.1 — 'Sherlock BARo ANDA 0.7.0-rc7.1 (12/14)' · prerelease(초안 아님).
+  - 태그 `v0.7.0-rc7.1`(annotated) → `8b3e9d87`.
+  - 자산 `Sherlock_BARo_ANDA_0.7.0-rc7.1.zip`: **106,120,513 B** · sha256 `5354071e46c80265b59b9233d958d3eafd3ebba967882c44ad1daf5affda8230` · 275 파일.
+- **묶음**: rc6wt(`hotfix/rc7-scale` = `8b3e9d87` · 0 줄)에서 `make_bundle.py --ref 8b3e9d87 --version 0.7.0-rc7.1 --offline` · `--check` OK.
+- **rc7 ZIP 과 견줌**: 바뀜 `VERSION` · `frontend/dist/index.html` · 새 js 9(옛 js 9 는 빠짐) — 서버 쪽 0 · 흔적 이름 0 · 겹친 이름 0 · `testzip` 이상 없음.
+- **§2 의 '다른 것' 하나 — 사용자께 여쭈고 넣음**:
+  - 처음 묶음에 `docs/CHECK_rc7.md` 가 빠져 있었음(274 파일). make_bundle 은 판 이름이 `-rcN` 꼴일 때만 CHECK 를 넣는데 `rc7.1` 은 그 꼴이 아님(그래서 `--check` 도 찾지 않음).
+  - §2 대로 멈추고 사용자께 여쭘 → **'넣고 올림'**: rc7 ZIP 의 `docs/CHECK_rc7.md`(14,768 B · 바이트 그대로)를 rc7.1 ZIP 에 더함 → 275 파일 · `--check` OK 다시.
+  - 다음에 `-rcN.M` 꼴을 쓰려면 make_bundle 의 `rc_number` 가 그 꼴도 읽게 고칠 것(rc8 에서 — 지금은 손대지 않음).
+- **글**: run.bat 이 이미 '공유 폴더(r2r_home.txt) · 없으면 data\ 와 config\ 를 옮기라' 고 말함을 읽고 그대로 맞춤. 처음 켤 때 wheels\ 에서 꾸러미를 까는 한 줄을 더함. 흔적 낱말 0.
+- **올린 뒤 내려받아 sha256 · 크기 같음.** `v0.7.0-rc7-patch1` 릴리스는 그대로 둠.
+- 그대로: main `1dc56ad4` · rc7 태그 `be8869c2` · rc8 머리 `1fa64560` · force-push 0 · 밤 시험 `night_1214` 손대지 않음(rc6wt 만 씀). 표시 `.stopped`(화 06:00).
+
 **12/14 16:58 — S8-5b: 현장 고침 1 을 GitHub 미리 보기 릴리스로 올림 · 다시 멈춤**
 
 - **릴리스**: https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc7-patch1 — 제목 'Sherlock BARo ANDA 0.7.0-rc7 patch1 (12/14)' · prerelease(초안 아님).
