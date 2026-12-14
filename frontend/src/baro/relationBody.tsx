@@ -14,6 +14,7 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { fmt } from '../lib/format';
+import { plateOn } from '../lib/cardPlate';
 import type { Analysis } from './server';
 
 export type RelView = { state: 'strong' | 'weak' | 'none' | 'cannot' | 'part'; rho: number | null; lo: number | null; hi: number | null; n: number; n_eff: number | null; units?: number;
@@ -37,6 +38,30 @@ export function relationQuestion(root: string, target: string, eqs: string[], y:
 }
 
 const ORDER = { strong: 0, weak: 1, none: 2, cannot: 3, part: 4 } as const;
+
+/** 12/15 S8-6 §4 · S8-6a §3 (걸음 6 — rc8): a cell's picture — −1 … +1 · the 0 line · the point = ρ · the whisker = lo ~ hi. The
+ *  state by its SHAPE, one colour: strong = a filled point · weak = a hollow point · none = a small point (its whisker narrow about
+ *  0) · cannot = the interval as a hatched bar with the 0.6 width (the rule's threshold) faint on the axis — why it cannot be said ·
+ *  part = a faint point, no whisker. The three columns share the scale, their 0 lines one above the other. */
+const REL_FIG_W = 150, REL_WIDE = 0.6;
+export function RelFig({ v, ink, faint, hatchId }: { v: RelView; ink: string; faint: string; hatchId: string }) {
+  const W = REL_FIG_W, H = 16, P = 6, x = (r: number) => P + ((Math.max(-1, Math.min(1, r)) + 1) / 2) * (W - 2 * P), y = H / 2;
+  const has = v.lo != null && v.hi != null && v.state !== 'part';
+  const mid = v.rho ?? (has ? (v.lo! + v.hi!) / 2 : null);
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} data-testid="relation-fig" data-state={v.state} role="img" aria-label={`ρ ${v.rho == null ? '—' : fmt(v.rho, 2)}`} style={{ display: 'block' }}>
+      <line x1={P} x2={W - P} y1={y} y2={y} stroke={faint} strokeWidth={1} />
+      <line x1={x(0)} x2={x(0)} y1={1} y2={H - 1} stroke={faint} strokeWidth={1} />
+      {v.state === 'cannot' && mid != null && <rect data-testid="relation-fig-wide" x={x(mid - REL_WIDE / 2)} width={x(mid + REL_WIDE / 2) - x(mid - REL_WIDE / 2)} y={y - 6} height={12} fill={faint} opacity={0.35} />}
+      {v.state === 'cannot' && !has && <rect data-testid="relation-fig-whisker" data-open="" x={x(-1)} width={x(1) - x(-1)} y={y - 3} height={6} fill={`url(#${hatchId})`} stroke={ink} strokeWidth={0.8} opacity={0.7} />}{/* (no interval at all — anything possible) */}
+      {has && (v.state === 'cannot'
+        ? <rect data-testid="relation-fig-whisker" x={x(v.lo!)} width={Math.max(1, x(v.hi!) - x(v.lo!))} y={y - 3} height={6} fill={`url(#${hatchId})`} stroke={ink} strokeWidth={0.8} />
+        : <g data-testid="relation-fig-whisker"><line x1={x(v.lo!)} x2={x(v.hi!)} y1={y} y2={y} stroke={ink} strokeWidth={1.6} /><line x1={x(v.lo!)} x2={x(v.lo!)} y1={y - 3} y2={y + 3} stroke={ink} /><line x1={x(v.hi!)} x2={x(v.hi!)} y1={y - 3} y2={y + 3} stroke={ink} /></g>)}
+      {v.rho != null && v.state !== 'cannot' && (v.state === 'strong' ? <circle data-testid="relation-fig-point" cx={x(v.rho)} cy={y} r={4} fill={ink} />
+        : v.state === 'weak' ? <circle data-testid="relation-fig-point" cx={x(v.rho)} cy={y} r={3.6} fill="var(--surface-1)" stroke={ink} strokeWidth={1.6} />
+          : <circle data-testid="relation-fig-point" cx={x(v.rho)} cy={y} r={v.state === 'part' ? 3 : 2.4} fill={ink} opacity={v.state === 'part' ? 0.45 : 1} />)}
+    </svg>);
+}
 /** The rows in the table's order: by the whole view's state, then the larger |ρ| — the margin's own parts (S7-51 §3-1) last (pure). */
 export function relOrder(rows: RelRow[]): RelRow[] {
   return [...rows].sort((a, b) => Number(!!a.part) - Number(!!b.part) || ORDER[a.views.all.state] - ORDER[b.views.all.state] || Math.abs(b.views.all.rho ?? 0) - Math.abs(a.views.all.rho ?? 0));
@@ -83,7 +108,15 @@ export function RelationBody({ resolved, win, opt, report, say, view }: BodyProp
   const hatch = `repeating-linear-gradient(45deg, color-mix(in srgb, ${col('stroke-3')} 40%, transparent) 0 2px, transparent 2px 8px)`;
   const tone: Record<RelView['state'], string> = { strong: col('text-1'), weak: col('text-1'), none: col('text-3'), cannot: col('text-3'), part: col('text-3') };
   const mixedY = d.y_layers_rho != null && Math.abs(d.y_layers_rho) >= 0.3;
-  const cell = (v: RelView, key: string) => (
+  const fig = plateOn('relfig'); // (S8-6 §4: the cells as pictures — off: the words as rc7)
+  const figCell = (v: RelView, key: string) => (
+    <td key={key} data-testid="relation-cell" data-view={key} data-state={v.state} data-fig="" title={viewWords(v) + (v.q != null ? ` · q ${fmt(v.q, 3)}` : '') + (v.bands ? ` · ${t('baro.relation.bands', { b: v.bands.map(([a, b]) => `${a}~${b}`).join(' · ') })}` : '')}
+      style={{ padding: '3px 8px', verticalAlign: 'top', minWidth: REL_FIG_W + 16 }}>
+      <div style={{ color: tone[v.state], fontWeight: v.state === 'strong' ? 700 : 400 }}>{t(`baro.relation.state.${v.state}`)}{v.dir ? ` · ${t(`baro.relation.dir.${v.dir}`)}` : ''}</div>
+      <RelFig v={v} ink={col('text-1')} faint={col('text-3')} hatchId="relfig-hatch" />
+      {v.state === 'cannot' && <div style={{ color: col('text-3') }}>{whyWords(v)}</div>}
+    </td>);
+  const cell = (v: RelView, key: string) => fig ? figCell(v, key) : (
     <td key={key} data-testid="relation-cell" data-view={key} data-state={v.state} style={{ padding: '3px 8px', verticalAlign: 'top', background: v.state === 'cannot' ? hatch : undefined, minWidth: 170 }}>
       <div style={{ color: tone[v.state], fontWeight: v.state === 'strong' ? 700 : 400 }}>{t(`baro.relation.state.${v.state}`)}{v.dir ? ` · ${t(`baro.relation.dir.${v.dir}`)}` : ''}</div>
       {v.rho != null && <div style={{ color: col('text-2') }}>ρ {fmt(v.rho, 2)}{v.lo != null && v.hi != null && v.state !== 'part' ? ` (${fmt(v.lo, 2)} ~ ${fmt(v.hi, 2)})` : ''}{v.q != null ? ` · q ${fmt(v.q, 3)}` : ''}</div>}
@@ -96,10 +129,14 @@ export function RelationBody({ resolved, win, opt, report, say, view }: BodyProp
       <div data-testid="relation-head" style={{ color: col('text-2') }}>{t('baro.relation.head', { y: t(yTerm(y)), n: d.n_points, g: d.n_cells, a: d.cells_big })}</div>
       <div style={{ color: col('text-2') }}><b>{t('baro.relation.notCause')}</b> · <span data-testid="relation-layers-word" style={{ fontWeight: mixedY ? 700 : 400 }}>{t('baro.relation.layersMixed')}{d.y_layers_rho != null ? ` (${t(yTerm(y))} ~ 층 수 ρ ${fmt(d.y_layers_rho, 2)})` : ''}</span></div>
       {px && <RelationPoints win={win} root={root} target={resolved.key} eqs={eqKey ? eqKey.split(',') : []} y={y} x={px} xName={name(px)} yName={t(yTerm(y))} onClose={() => setPx(null)} />}
+      {fig && <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden><defs><pattern id="relfig-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke={col('text-2')} strokeWidth="1.4" /></pattern></defs></svg>}
       <table style={{ borderCollapse: 'collapse', marginTop: 6 }} data-testid="relation-table"><thead><tr style={{ color: col('text-2') }}>
         <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.col.x')}</th><th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.all')}</th>
         <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.within')}</th><th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.layers')}</th>
-        <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.col.layers')}</th></tr></thead><tbody>
+        <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.col.layers')}</th></tr>
+        {fig && <tr data-testid="relation-fig-axis" style={{ color: col('text-3') }}><th />{['all', 'within', 'layers'].map((k) => <th key={k} style={{ padding: '0 8px', fontWeight: 400 }}>
+          <div style={{ position: 'relative', width: REL_FIG_W, height: 14 }}>{[-1, 0, 1].map((r) => <span key={r} style={{ position: 'absolute', left: 6 + ((r + 1) / 2) * (REL_FIG_W - 12), transform: 'translateX(-50%)', fontSize: 11 }}>{r > 0 ? '+1' : r < 0 ? '−1' : '0'}</span>)}</div></th>)}<th /></tr>}
+        </thead><tbody>
         {rows.map((row, i) => (<Fragment key={row.x}>
           {row.part && !rows[i - 1]?.part && <tr key={`${row.x}-head`} data-testid="relation-parts-head"><td colSpan={5} style={{ padding: '8px 8px 2px', color: col('text-2'), fontWeight: 700 }}>{t('baro.relation.partsHead', { y: t(yTerm(y)) })}</td></tr>}
           <tr key={row.x} data-testid="relation-row" data-x={row.x} data-state={row.views.all.state} data-picked={px === row.x ? 1 : 0} onClick={() => setPx((p) => (p === row.x ? null : row.x))}

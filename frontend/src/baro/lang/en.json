@@ -3001,6 +3001,7 @@
  "baro.g11.engineN": "engine criteria {n} — against the usual of the same equipment × model",
  "baro.g11.src": "from what this window already gets — the bar's grade per layer · trend segments · cause groups · its context (usual band · stops · recurring · change point · equipment-wide) · the roll's bar grades — sentences not cut · nothing new · the conclusion's list is behind [details ▸]",
  "baro.setp.cardPlate.concl": "One-page conclusion",
+ "baro.setp.cardPlate.relfig": "Relation view — a picture per cell (point · whisker)",
  "baro.g11.grp.trend": "shape · trend",
  "baro.g11.grp.jitter": "layer jitter",
  "baro.g11.grp.datum": "Datum",

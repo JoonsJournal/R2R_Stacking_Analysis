@@ -3001,6 +3001,7 @@
  "baro.g11.engineN": "引擎基准 {n} — 与同设备 × 型号的平常相比",
  "baro.g11.src": "来源：本窗口已有的 — bar 逐层等级 · 趋势区间 · 原因类别 · bar 背景（平常带 · 停机 · 重复 · 变化点 · 设备共有）· 卷内 bar 等级 — 不拆分句子 · 无新计算 · 结论列表在 [详情 ▸]",
  "baro.setp.cardPlate.concl": "结论一页",
+ "baro.setp.cardPlate.relfig": "关系视图 — 每格一图(点 · 须)",
  "baro.g11.grp.trend": "形状 · 趋势",
  "baro.g11.grp.jitter": "层间抖动",
  "baro.g11.grp.datum": "Datum",
