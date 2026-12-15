@@ -2557,7 +2557,7 @@
  "baro.dsp.recomputedJob": "重新计算完成 — 已打开的窗口将重新读取",
  "baro.dsp.tip.default": "首次访问的浏览器打开的数据集(最后加载的)",
  "baro.dsp.tip.reload": "在 rc5 计算规则之前加载的数据库数据集 — 请将同一期间重新加载为新数据集(有服务器缓存时不再读取数据库)",
- "baro.dsp.unusedBy": "(卷文件 {r} · 假设分析结果 {w} — 保留最近 {keep} 个)",
+ "baro.dsp.unusedBy": "(卷文件 {r} · 假设分析结果 {w} — 保留最近 {keep} 个 · 原因分析结果 {c})",
  "baro.dsp.unusedFailed": "未能删除 {n}",
  "baro.keys.title": "快捷键 · 操作帮助",
  "baro.load.cancelled": "已取消",

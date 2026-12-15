@@ -375,7 +375,7 @@ registerTerms({
   'baro.dbs.logCut': '앞의 {n}줄은 줄임 — 마지막 500줄',
   'baro.dbs.targetChip': "'{name}' · {period} · bar {n} 에 더함", 'baro.dbs.nextCut': '(지금 −{m}분에서 자름)', 'baro.dbs.nextNone': '다음 1시간이 아직 DB 에 없습니다(반영 지연 {m}분)',
   'baro.dbs.cutTip': 'DB 에 늦게 들어오는 행을 기다리는 구간', 'baro.dbs.splitDone': '첫 1/{n} 기간으로 줄였습니다 — 나머지 기간은 새 데이터 세트로 따로 받으세요(같은 데이터 세트에 더하면 그 데이터 세트 전부를 메모리에 둡니다)',
-  'baro.dsp.unusedBy': '(롤 파일 {r} · 만약 보기 결과 {w} — 최근 {keep} 개는 남김)',
+  'baro.dsp.unusedBy': '(롤 파일 {r} · 만약 보기 결과 {w} — 최근 {keep} 개는 남김 · 원인 분석 답 {c})',
   'baro.rl.title': '최근 받기', 'baro.rl.sub': '이 서버의 최근 받기 20건(모든 사람) — 받는 창을 닫은 뒤에도 요약을 다시 볼 수 있습니다. 줄을 누르면 경고 · 마진율 재현까지 펼칩니다.', 'baro.rl.none': '아직 받은 기록이 없습니다', 'baro.rl.already': '이미 받음',
   'baro.dsp.rebuild': '받은 행부터 다시 만들기', 'baro.dsp.rebuildTip': '받아 둔 DB 행을 지금의 규칙(두 번 들어간 행 · 더미 · 켠 카메라)으로 다시 갈라 bar 를 새로 만듦 — DB 에 묻지 않음 · 같은 데이터 세트 · 사용자의 기록은 그대로',
   'baro.dsp.recomputedJob': '다시 계산 끝 — 열린 창은 다시 읽음',

@@ -130,7 +130,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
 
 /** 대조표 D33 ~ D35: the calculation files no key of today uses (the data set shown) — [계산 파일 정리]. */
 function Unused({ ds }: { ds: string }) {
-  const [u, setU] = useState<{ n: number; bytes: number; by?: { rolltrend: number; whatif: number }; keep_whatif?: number } | null>(null);
+  const [u, setU] = useState<{ n: number; bytes: number; by?: { rolltrend: number; whatif: number; cause?: number }; keep_whatif?: number } | null>(null);
   const [busy, setBusy] = useState(false); // (재대조 D34: one press — the clean runs once)
   const [said, setSaid] = useState<string | null>(null);
   const [k, setK] = useState(0);
@@ -138,7 +138,7 @@ function Unused({ ds }: { ds: string }) {
   if (!u) return null;
   return (
     <div className="row small" data-testid="dsp-unused" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
-      <span style={{ color: C.sub }}>{t('baro.dsp.unused', { n: u.n.toLocaleString(), size: mb(u.bytes) })}{u.by ? ` ${t('baro.dsp.unusedBy', { r: u.by.rolltrend.toLocaleString(), w: u.by.whatif.toLocaleString(), keep: u.keep_whatif ?? 0 })}` : ''}</span>
+      <span style={{ color: C.sub }}>{t('baro.dsp.unused', { n: u.n.toLocaleString(), size: mb(u.bytes) })}{u.by ? ` ${t('baro.dsp.unusedBy', { r: u.by.rolltrend.toLocaleString(), w: u.by.whatif.toLocaleString(), keep: u.keep_whatif ?? 0, c: (u.by.cause ?? 0).toLocaleString() })}` : ''}</span>
       <button type="button" className="core-btn t-body" data-testid="tidy-go" disabled={!u.n || busy} onClick={() => { setBusy(true); void api.unusedClean(ds).finally(() => setBusy(false)).then((r) => { setSaid(`${t('baro.dsp.unusedDone', { n: r.n, size: mb(r.bytes) })}${r.failed ? ` · ${t('baro.dsp.unusedFailed', { n: r.failed })}` : ''}`); setK((x) => x + 1); }).catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e))); }}>계산 파일 정리</button>
       {said && <span>{said}</span>}
     </div>);

@@ -2557,7 +2557,7 @@
  "baro.dsp.recomputedJob": "Recalculation finished — open windows read again",
  "baro.dsp.tip.default": "The dataset a browser opens on its first visit (the last one loaded)",
  "baro.dsp.tip.reload": "A DB dataset loaded before the rc5 calculation rules — load the same period again into a new dataset (with the server cache the DB is not read again)",
- "baro.dsp.unusedBy": "(roll files {r} · What-if results {w} — the latest {keep} are kept)",
+ "baro.dsp.unusedBy": "(roll files {r} · What-if results {w} — the latest {keep} are kept · cause answers {c})",
  "baro.dsp.unusedFailed": "could not delete {n}",
  "baro.keys.title": "Shortcuts · controls help",
  "baro.load.cancelled": "Cancelled",
