@@ -30,7 +30,7 @@ def _roll_keys() -> set[str]:
 def unused(ds: Path) -> dict:
     """{n, bytes, by: {rolltrend, whatif}, files} — the files [정리] would delete (nothing deleted here)."""
     out: list[Path] = []
-    by = {"rolltrend": 0, "whatif": 0, "cause": 0}
+    by = {"rolltrend": 0, "whatif": 0, "cause": 0, "impact": 0}
     rt = ds / "rolltrend"
     if rt.is_dir():
         keep = _roll_keys()
@@ -49,6 +49,7 @@ def unused(ds: Path) -> dict:
             out.extend(stems[s])
             by["whatif"] += len(stems[s])
     out.extend(_cause_unused(ds, by))
+    out.extend(_impact_unused(ds, by))
     size = 0
     for f in out:
         try:
@@ -78,6 +79,30 @@ def _cause_unused(ds: Path, by: dict) -> list[Path]:
         if not ok:
             out.append(f)
             by["cause"] += 1
+    return out
+
+
+def _impact_unused(ds: Path, by: dict) -> list[Path]:
+    """걸음 0 영향보기 ② ④ §1-3: the kept impact summaries whose cause answer's key today is another (their rolls changed · gone)."""
+    from . import impactfile
+    from .main import _cause_fkey
+    from .rolltrend.settings import digest
+    d = ds / impactfile.DIR
+    if not d.is_dir():
+        return []
+    out: list[Path] = []
+    ix = impactfile.index(ds)
+    for f in d.glob("*.json"):
+        if f.name == "index.json":
+            continue
+        of = ix.get(f.stem)
+        try:
+            ok = isinstance(of, dict) and of.get("eq") and of.get("rolls") and impactfile.key(_cause_fkey(str(of["eq"]), [str(r) for r in of["rolls"]], frozenset()), digest()) == f.stem
+        except Exception:  # noqa: BLE001
+            ok = False
+        if not ok:
+            out.append(f)
+            by["impact"] += 1
     return out
 
 

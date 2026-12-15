@@ -25,11 +25,11 @@ def file_key(eq: str, rolls: list[str], left_out: frozenset | set | list, engine
     return hashlib.sha1(json.dumps(parts, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
 
-def read(ds: Path | None, key: str) -> dict | None:
+def read(ds: Path | None, key: str, *, dir_: str = DIR) -> dict | None:
     """The kept answer, or None (no folder · no file · a file not read). A read marks it used (its time — the pruning's order)."""
     if ds is None:
         return None
-    f = Path(ds) / DIR / f"{key}.json"
+    f = Path(ds) / dir_ / f"{key}.json"
     try:
         got = json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -46,12 +46,12 @@ def read(ds: Path | None, key: str) -> dict | None:
 INDEX = "index.json"
 
 
-def index(ds: Path | None) -> dict:
+def index(ds: Path | None, *, dir_: str = DIR) -> dict:
     """key → {eq, rolls, ex} of the kept answers (what each is OF — the windows that list an equipment's answers find them)."""
     if ds is None:
         return {}
     try:
-        got = json.loads((Path(ds) / DIR / INDEX).read_text(encoding="utf-8"))
+        got = json.loads((Path(ds) / dir_ / INDEX).read_text(encoding="utf-8"))
         return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -63,22 +63,22 @@ def _put_index(d: Path, ix: dict) -> None:
     os.replace(tmp, d / INDEX)
 
 
-def write(ds: Path | None, key: str, answer: dict, of: dict | None = None) -> Path | None:
+def write(ds: Path | None, key: str, answer: dict, of: dict | None = None, *, dir_: str = DIR, max_: int | None = None) -> Path | None:
     """Keep the answer (whole — a temporary file renamed, never half a file) and what it is of (the index) · prune past MAX (the
     least recently read first — the index with them)."""
     if ds is None:
         return None
-    d = Path(ds) / DIR
+    d = Path(ds) / dir_
     try:
         d.mkdir(parents=True, exist_ok=True)
         f, tmp = d / f"{key}.json", d / f".{key}.json.tmp"
         tmp.write_text(json.dumps({"v": FILE_V, "key": key, "of": of or {}, "answer": jsonable_encoder(answer)}, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, f)
         files = sorted((x for x in d.glob("*.json") if x.name != INDEX), key=lambda p: p.stat().st_mtime)
-        gone = files[: max(0, len(files) - MAX)]
+        gone = files[: max(0, len(files) - (MAX if max_ is None else max_))]
         for old in gone:
             old.unlink(missing_ok=True)
-        ix = index(ds)
+        ix = index(ds, dir_=dir_)
         ix[key] = of or {}
         for old in gone:
             ix.pop(old.stem, None)
@@ -88,17 +88,17 @@ def write(ds: Path | None, key: str, answer: dict, of: dict | None = None) -> Pa
         return None
 
 
-def has(ds: Path | None, key: str) -> bool:
+def has(ds: Path | None, key: str, *, dir_: str = DIR) -> bool:
     """A kept answer is there (a peek — read nothing, start nothing)."""
-    return ds is not None and (Path(ds) / DIR / f"{key}.json").is_file()
+    return ds is not None and (Path(ds) / dir_ / f"{key}.json").is_file()
 
 
-def clear(ds: Path | None) -> int:
+def clear(ds: Path | None, *, dir_: str = DIR) -> int:
     """[계산 파일 정리]: the kept answers go — their count."""
     if ds is None:
         return 0
     n = 0
-    for f in (Path(ds) / DIR).glob("*.json"):  # (the index too)
+    for f in (Path(ds) / dir_).glob("*.json"):  # (the index too)
         try:
             f.unlink()
             n += 1

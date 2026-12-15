@@ -2117,8 +2117,14 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
             rr = [{"roll": p["roll"], "e": p["E"][ph][0], "y": p["Y"][y], "settled_at": p["E"][ph][1], "groups": p["G"], "factors": p["F"], "margin": p["Y"]["margin"]}
                   for p in per if ph in p["E"] and p["E"][ph][0] is not None]
             falls.setdefault(ph, {})[y] = fl.fall(rr, f"{stamp}|{ph}|{y}|fall")
-    return {"state": "ready", "level": "EP", "n_rolls": len(per), "n_bars": sum(len(p["Y"]["margin"]) for p in per), "order": order_ph, "ys": ys, "marks": marks,
-            "cells": cp.cells(rows, marks), "pairs": pairs, "missing": missing, "stamp": stamp, "fall": falls,
+    out = {"state": "ready", "level": "EP", "n_rolls": len(per), "n_bars": sum(len(p["Y"]["margin"]) for p in per), "order": order_ph, "ys": ys, "marks": marks,
+           "cells": cp.cells(rows, marks), "fall": falls}
+    try:  # (② 의 재료 — the summary kept beside the cause answer it came from; a failure never fails the window)
+        from . import impactfile
+        impactfile.write(_ds_now(), impactfile.key(_cause_fkey(eq, rl, frozenset()), digest()), out, {"eq": eq, "product": product, "rolls": list(rl)})
+    except Exception:  # noqa: BLE001
+        pass
+    return {**out, "pairs": pairs, "missing": missing, "stamp": stamp,
             # (⑤ the bar size's spread — the same function as 만약 보기 P4 at k = 0: actual · the roll position taken out · both)
             "size": flow.size_answer(flow.flows(frs, res.get("families") or [], _cause_cfg(eq, rl)[0]))}
 
