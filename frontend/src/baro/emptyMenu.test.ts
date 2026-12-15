@@ -22,6 +22,6 @@ describe('a right click no part took → the window\'s empty-place quick menu (�
     const ks = [{ id: 'a', term: 't', Body }, { id: 'b', term: 't', Body }] as unknown as WindowKind[];
     const out = withEmptyMenus(ks, ['b']);
     expect([out[0].Body === Body, out[1].Body === Body]).toEqual([true, false]);
-    expect(KINDS.list.filter((k) => S7_KINDS.includes(k.id) && !String((k.Body as { displayName?: string }).displayName ?? '').startsWith('EmptyMenu(')).map((k) => k.id)).toEqual([]);
+    expect(KINDS.list.filter((k) => S7_KINDS.includes(k.id) && !String((k.Body as { displayName?: string }).displayName ?? '').includes('EmptyMenu(') /* (검토 S8-8 R-1: every body is then wrapped by DoubleLook(…)) */).map((k) => k.id)).toEqual([]);
   });
 });

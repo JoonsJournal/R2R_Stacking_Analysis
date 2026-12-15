@@ -47,7 +47,18 @@ export function Bar3DBody(p: BodyProps) {
   return <Bar3DInner {...p} />;
 }
 
-function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open }: BodyProps) {
+function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open, look }: BodyProps) {
+  // 검토 S8-8 R-1 (field 12/15): a double click on the 3D (two presses that did not drag — a turn or a move is a drag) → the detail
+  // pane on this bar (U-43 · U-129), its layer the one pressed (the first press chose it); the camera kept as it is
+  const press = useRef<{ x: number; y: number; moved: boolean[] }>({ x: 0, y: 0, moved: [] });
+  const onDown3 = (e: React.PointerEvent) => { press.current.x = e.clientX; press.current.y = e.clientY; };
+  const onUp3 = (e: React.PointerEvent) => { const m = Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 4; press.current.moved = [...press.current.moved.slice(-1), m]; };
+  const onDbl3 = (e: React.MouseEvent) => {
+    if (!(e.target instanceof HTMLCanvasElement)) return;
+    if (press.current.moved.some(Boolean)) { e.preventDefault(); return; } // (a turn · a move — not a double click: the window's wrapper looks at nothing either)
+    const ref = resolved.units[0]?.ref;
+    if (ref && look) look(ref);
+  };
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
     // (S7-14 §2: 층 재생 — rc8's ▶: from the layer in use · pressed again: stopped)
     more: { 'bar3d.stop': () => { useUI.getState().set({ playing: false, playLayer: null }); }, // (rc5 #6: rc8's ■)
@@ -172,6 +183,7 @@ function Bar3DInner({ resolved, win, view, opt, setOpt, menu, tip, report, open 
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div ref={bodyEl} className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-fpoff={String(opts?.get('fpOff') ?? '')} {...barMenu} tabIndex={-1} onKeyDown={layerKeys}
+      onPointerDown={onDown3} onPointerUp={onUp3} onDoubleClick={onDbl3}
       onPointerDownCapture={(e) => { barMenu.onPointerDownCapture?.(e); const a = document.activeElement as HTMLElement | null; if (a && a.tagName === 'INPUT' && !bodyEl.current?.contains(a)) a.blur(); }} data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-range={(view.get('layerRange') as number[] | null | undefined)?.join('-') ?? undefined} data-ds={dataset ?? undefined} data-dev={shown ? maxDeviation(shown.layers.d).toFixed(2) : undefined} data-comp={comp.join(',') || undefined} data-part={part} data-section={section} data-paint={detail ? (section === 'range' && lr ? Math.min(lr[1], (detail?.layers.layer_idx.length ?? 0) - 1) - Math.max(0, lr[0]) + 1 : (detail?.layers.layer_idx.length ?? 0)) : undefined} data-marked={detail && section === 'full' && lr && (lr[0] > 0 || lr[1] < (detail?.layers.layer_idx.length ?? 0) - 1) ? `${lr[0]}-${lr[1]}` : undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} data-parity={parity} data-shown={shownMask ? vis.length : undefined} data-face={vs?.face} data-front={vs ? vs.front.join(',') : undefined} data-drawn={vs ? vs.drawn.join(',') : undefined}
       data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>

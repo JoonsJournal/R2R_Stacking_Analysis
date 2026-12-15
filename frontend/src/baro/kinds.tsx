@@ -5,6 +5,7 @@ import { EQ_DETAIL } from './eqDetailParts';
 /** 원인 분석's tabs in a window (views/CauseView — the evidence table first). */
 const CAUSE_TABS = ['evidence', 'fishbone', 'sankey', 'eq_roll', 'position', 'sway', 'camera', 'timeline', 'restart', 'jig', 'similar', 'impact', 'data'];
 import { FprunBody } from './fprunBody';
+import { withDoubleLooks } from './doubleLook';
 import { FpchartBody } from './fpchartBody';
 import { FPRUN_COMMANDS, FPRUN_MAP } from './fprunCommands';
 import { rollsOf } from './fprunRolls';
@@ -104,7 +105,7 @@ function withRollTarget<K extends WindowKind>(list: K[]): K[] {
   return list.map((k) => (k.unit === 'baro-unit-roll' && k.id !== 'rollsum' && !k.detail?.target ? { ...k, detail: { ...ROLL_DETAIL, ...(k.detail ?? {}) } } : k));
 }
 
-export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
+export const KINDS = defineKinds(withDoubleLooks(withRollTarget(withEmptyMenus([
   {
     id: 'fprun',
     term: 'baro.kind.fprun',
@@ -505,4 +506,4 @@ export const KINDS = defineKinds(withRollTarget(withEmptyMenus([
     done: true, // (차례 4 걸음 1 — 검토 S7-46 §2: 켬 · rc4 에 듦; toOld stays for 옛 틀로)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'cause', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   },
-], Object.keys(KIND_LEVEL))));
+], Object.keys(KIND_LEVEL)))));
