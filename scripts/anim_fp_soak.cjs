@@ -5,7 +5,9 @@
 // 검토 S8-8 R-5 라: SHOWN=1 — the installed Chrome shown with its GPU on (headless draws in software) · MODE=pop (the two
 // separate windows — as before) · hosted (the animation in its 2판 window, in the page) · old (the old screen's /roll-anim page) ·
 // ⑦ the animation's draws (window.__animDraws — the app's own count, 0 on a build before R-5).
-// Usage: [SHOWN=1 MODE=pop|hosted|old EQ=SCX16 DUR=1800 SPEED=240] node scripts/anim_fp_soak.cjs <base> [out.json]
+// 검토 S8-12 §3: PROBE=<out.json> — outside drawing (lib/gfxProbe) at the start (20 s) · 10 min · the end, each window of the mode;
+// MODE=old with PROBE: the main page let go (about:blank) once the rolls are read — the old screen alone, as 0.6's.
+// Usage: [SHOWN=1 MODE=pop|hosted|old EQ=SCX16 DUR=1800 SPEED=240 PROBE=out.json] node scripts/anim_fp_soak.cjs <base> [out.json]
 const { chromium } = require('playwright');
 const fs = require('fs');
 const W = require('./lib/win.cjs');
@@ -15,6 +17,8 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
   const b = await chromium.launch({ headless: !SHOWN, channel: 'chrome', ...(SHOWN ? { args: ['--ignore-gpu-blocklist'] } : {}) });
   require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
+  const probe = require('./lib/gfxProbe.cjs'), probes = [];
+  if (process.env.PROBE) await ctx.addInitScript(probe.init);
   await ctx.addInitScript(() => {
     const g = window; g.__frames = 0; g.__lost = 0;
     const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
@@ -52,10 +56,11 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
     if (MODE === 'old') { // (the old screen's animation page — the rolls the card opened)
       const rl = await p.getByTestId('anim-body').last().getAttribute('data-rolls');
       // (its own context: shell=old is remembered in the browser's storage — the main page keeps its frame)
-      const octx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); await octx.addInitScript(() => { const g = window; g.__frames = 0; g.__lost = 0; const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); for (const ev of ['webglcontextlost', 'contextlost']) document.addEventListener(ev, () => { g.__lost += 1; }, true); });
+      const octx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); if (process.env.PROBE) await octx.addInitScript(probe.init); await octx.addInitScript(() => { const g = window; g.__frames = 0; g.__lost = 0; const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); for (const ev of ['webglcontextlost', 'contextlost']) document.addEventListener(ev, () => { g.__lost += 1; }, true); });
       anw = await octx.newPage(); anw.on('pageerror', (e) => errors.push(`old: ${String(e).slice(0, 200)}`));
       await anw.goto(`${BASE}/roll-anim?shell=old&eq=${encodeURIComponent(EQ)}&rolls=${encodeURIComponent(rl)}`, { waitUntil: 'networkidle' });
       await anw.getByTestId('anim').first().waitFor({ timeout: 120000 });
+      if (process.env.PROBE) await p.goto('about:blank');
     }
     await anw.waitForTimeout(2000);
     const sp = anw.getByTestId('anim-speed').first(); await sp.fill(SPEED); await sp.press('Enter'); await anw.waitForTimeout(500);
@@ -71,15 +76,20 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
       try { await g.goto('chrome://gpu'); await g.waitForTimeout(2500); fs.writeFileSync(`${process.env.GPULOG}_${tag}.txt`, await g.evaluate(() => { const deep = (n) => [n.innerText ?? '', ...[...(n.querySelectorAll?.('*') ?? [])].filter((e) => e.shadowRoot).map((e) => deep(e.shadowRoot))].join('\n'); return deep(document.body); })); await g.screenshot({ path: `${process.env.GPULOG}_${tag}.png`, fullPage: true }); }
       catch (e) { fs.writeFileSync(`${process.env.GPULOG}_${tag}.txt`, `chrome://gpu not opened: ${String(e).slice(0, 200)}`); } await g.close().catch(() => {}); };
     await gpuLog('before');
-    let prev = await read(), prevF = fetches; const t0 = Date.now();
+    let prev = await read(), prevF = fetches; const t0 = Date.now(), marks = [20, 600];
+    const probed = MODE === 'old' ? { anim: anw } : pages;
+    const mark = async (label) => { if (process.env.PROBE) probes.push({ t: Math.round((Date.now() - t0) / 1000), ...(await probe.at(label, probed, b)) }); };
+    await probe.at('zero', {}, b);
     while ((Date.now() - t0) / 1000 < DUR) {
       await p.waitForTimeout(10000); await play().catch(() => {});
+      if (marks.length && (Date.now() - t0) / 1000 >= marks[0]) await mark(marks.shift() === 20 ? 'start' : '10min');
       const now = await read(), d = (k, f) => (now[k] && prev[k] ? now[k][f] - prev[k][f] : null);
       rows.push({ t: Math.round((Date.now() - t0) / 1000), sentPerS: d('anim', 'sent') / 10, resized: { main: d('main', 'resized'), fp: d('fp', 'resized'), anim: d('anim', 'resized') },
         fetches: fetches - prevF, heapMB: { fp: now.fp?.heap, anim: now.anim?.heap }, lost: (now.fp?.lost ?? 0) + (now.anim?.lost ?? 0) + (now.main?.lost ?? 0),
         fps: { fp: d('fp', 'frames') / 10, anim: d('anim', 'frames') / 10 }, drawsPerS: d('anim', 'draws') / 10 });
       prev = now; prevF = fetches;
     }
+    await mark('end');
     await gpuLog('after');
   } catch (e) { errors.push(String(e).slice(0, 300)); }
   await b.close();
@@ -90,5 +100,6 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
   console.log(JSON.stringify(summary));
   if (errors.length) console.log('errors:', errors.slice(0, 3));
   if (OUT) fs.writeFileSync(OUT, JSON.stringify({ summary, rows }, null, 1));
+  if (process.env.PROBE) fs.writeFileSync(process.env.PROBE, JSON.stringify(probes, null, 1));
   process.exit(errors.length ? 1 : 0);
 })();

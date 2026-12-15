@@ -2,7 +2,9 @@
 // own) and 0.7 (shell=old) — the installed Chrome shown with its GPU on · played at SPEED layers a second (again when it ends) · every
 // 10 s: draws (CanvasRenderingContext2D.save calls — the frame's draw calls it once; the same hook on both builds) · frames · canvas
 // backings set · contexts lost · JS heap · messages (BroadcastChannel · storage). GPULOG=<stem>: chrome://gpu before · after (picture).
-// Usage: [DUR=1800 SPEED=240 EQ=SCX16 ROLLS=R1,R2,R3 SHELL=old] node scripts/anim_soak_v06.cjs <base> [out.json]
+// 검토 S8-12 §3: PROBE=<out.json> — outside drawing (lib/gfxProbe: compositing layers · the GPU process's CPU · canvases · CSS
+// effects) at the start (20 s) · 10 min · the end.
+// Usage: [DUR=1800 SPEED=240 EQ=SCX16 ROLLS=R1,R2,R3 SHELL=old PROBE=out.json] node scripts/anim_soak_v06.cjs <base> [out.json]
 const { chromium } = require('playwright');
 const fs = require('fs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, DUR = Number(process.env.DUR || 1800), SPEED = process.env.SPEED || '240';
@@ -11,6 +13,8 @@ const errors = [];
 (async () => {
   const b = await chromium.launch({ headless: false, channel: 'chrome', args: ['--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
+  const probe = require('./lib/gfxProbe.cjs'), probes = [];
+  if (process.env.PROBE) await ctx.addInitScript(probe.init);
   await ctx.addInitScript(() => {
     const g = window; g.__frames = 0; g.__lost = 0; g.__msgs = 0; g.__sets = 0; g.__saves = 0;
     const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
@@ -34,13 +38,17 @@ const errors = [];
     const play = async () => { const b2 = p.getByTestId('anim-play').first(); if ((await b2.getAttribute('aria-pressed')) !== 'true') await b2.click(); };
     await play();
     const read = () => p.evaluate(() => ({ saves: window.__saves, frames: window.__frames, sets: window.__sets, lost: window.__lost, msgs: window.__msgs, heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6) }));
-    let prev = await read(); const t0 = Date.now();
+    let prev = await read(); const t0 = Date.now(), marks = [20, 600];
+    const mark = async (label) => { if (process.env.PROBE) probes.push({ t: Math.round((Date.now() - t0) / 1000), ...(await probe.at(label, { anim: p }, b)) }); };
+    await probe.at('zero', {}, b);
     while ((Date.now() - t0) / 1000 < DUR) {
       await p.waitForTimeout(10000); await play().catch(() => {});
+      if (marks.length && (Date.now() - t0) / 1000 >= marks[0]) await mark(marks.shift() === 20 ? 'start' : '10min');
       const now = await read();
       rows.push({ t: Math.round((Date.now() - t0) / 1000), drawsPerS: (now.saves - prev.saves) / 10, fps: (now.frames - prev.frames) / 10, sets: now.sets - prev.sets, lost: now.lost, msgsPerS: (now.msgs - prev.msgs) / 10, heap: now.heap });
       prev = now;
     }
+    await mark('end');
     await gpuLog('after');
   } catch (e) { errors.push(String(e).slice(0, 300)); }
   await b.close();
@@ -49,5 +57,6 @@ const errors = [];
   console.log(JSON.stringify(summary));
   if (errors.length) console.log('errors:', errors.slice(0, 3));
   if (OUT) fs.writeFileSync(OUT, JSON.stringify({ summary, rows }, null, 1));
+  if (process.env.PROBE) fs.writeFileSync(process.env.PROBE, JSON.stringify(probes, null, 1));
   process.exit(errors.length ? 1 : 0);
 })();
