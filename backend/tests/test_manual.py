@@ -56,3 +56,18 @@ def test_contents_link_only_pages_there():
         if not c["ready"]:
             assert not (OUT / f"{c['slug']}.html").exists() and c["title"] in index  # ('준비 중' — listed, no page, no link)
     assert index.count("준비 중") >= sum(1 for c in made["chapters"] if not c["ready"])
+
+
+def test_the_rules_file_is_not_shipped():
+    """검토 S8-9 §4-④: the rules file (its replace table holds the words kept out — '회사' as a `from`) never goes into a
+    release ZIP; the made manual goes, through the frontend build (dist) — only the made pages are traced."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("make_bundle", ROOT / "scripts" / "make_bundle.py")
+    mb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mb)
+    m = mb.manifest()
+    for rel in ("scripts/manual_rules.json", "scripts/make_manual.py", "scripts/manual.css", "frontend/public/manual/index.html"):
+        assert not mb.included(rel, m), rel
+        assert rel not in m.get("map", {}), rel
+    assert mb.included("frontend/dist/manual/index.html", m, made=True)
