@@ -13,6 +13,11 @@ import numpy as np
 
 from . import ASSUME_V, judge, transforms
 
+
+def _sway_v() -> int:  # (검토 S8-15 §3: swayClean on → P1's wave is another — the results' key)
+    from ..causeanalysis.analyze import sway_v
+    return sway_v()
+
 GR = "ABCDE"
 
 
@@ -38,7 +43,7 @@ def key(defn: dict | None, engine_key: str, ds_stamp: str, scope: dict | None = 
     """sha1(the definition (sorted) · the scope (equipment · model · rolls) · extra (a curve's camera · axis) · the engine key · the
     data set's stamp · ASSUME_V) — the first 16. (12/6: without the scope, two equipments' runs shared one file — found by the curve.)"""
     sc_ = {"eq": (scope or {}).get("eq"), "product": (scope or {}).get("product"), "rolls": sorted(str(r) for r in (scope or {}).get("rolls") or [])}
-    s = json.dumps({"d": canonical(defn), "scope": sc_, "x": extra or {}, "e": engine_key, "s": ds_stamp, "v": ASSUME_V}, sort_keys=True, ensure_ascii=False)
+    s = json.dumps({"d": canonical(defn), "scope": sc_, "x": extra or {}, "e": engine_key, "s": ds_stamp, "v": ASSUME_V, "sw": _sway_v()}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha1(s.encode()).hexdigest()[:16]
 
 

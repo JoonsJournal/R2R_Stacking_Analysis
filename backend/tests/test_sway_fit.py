@@ -94,3 +94,33 @@ def test_scene_x23_reads_its_true_wave():
     rolls = [{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]} for f in sy.scene_rolls("X23", size=10, seed=0)]
     f = ca._sway(rolls, S, {**ca.settings(), "roll_dims": {"core_mm": 1.0, "outer_mm": 3.0}})
     assert f is not None and 37.2 <= f["period"] <= 39.6 and all(4.8 <= a <= 7.2 for a in f["per_roll"])
+
+
+def _scene_sway(sid: str):
+    import sys
+    import warnings
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    import rolltrend_synth as sy
+    from app.rolltrend.cases import analyse
+    warnings.simplefilter("ignore")
+    S = {**settings(), "min_effect_um": 1.0}
+    rolls = [{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]} for f in sy.scene_rolls(sid, size=10, seed=0)]
+    return ca._sway(rolls, S, {**ca.settings(), "roll_dims": {"core_mm": 1.0, "outer_mm": 3.0}})
+
+
+def test_sway_clean_off_is_as_before_and_on_reads_the_short_ones(monkeypatch):
+    """검토 S8-15 §3 (S-4 · S-6 ~ S-8 behind swayClean): off — the answers as now (X24 · X28 · X29 none · version 2). On — X24 (3.4
+    layers ±1.5) found 3.3 ~ 3.5 · ± 1.2 ~ 1.8 · 'short' / X28 (a parity split growing in the bar, no meander) none / X29 (a 4-layer
+    step) 4.0 / X23 · X5 as before ('long') · version 3."""
+    monkeypatch.setattr(ca, "SWAY_CLEAN", False)
+    assert _scene_sway("X24") is None and _scene_sway("X28") is None and _scene_sway("X29") is None and ca.sway_v() == 2
+    off23 = _scene_sway("X23")
+    monkeypatch.setattr(ca, "SWAY_CLEAN", True)
+    f = _scene_sway("X24")
+    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 3
+    assert _scene_sway("X28") is None
+    g = _scene_sway("X29")
+    assert g is not None and abs(g["period"] - 4.0) <= 0.1
+    on23 = _scene_sway("X23")
+    assert on23["kind"] == "long" and abs(on23["period"] - off23["period"]) <= 0.2 and abs(np.median(on23["per_roll"]) - np.median(off23["per_roll"])) <= 0.3

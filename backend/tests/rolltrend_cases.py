@@ -786,6 +786,12 @@ scene("X26", "bar 210 개 롤 · bar 크기 흐름 50 µm (검토 S8-13a §5 · 
 scene("X27", "쓸 수 있는 bar 없음 — 모든 bar 가 15 층에서 끝남 (검토 S8-13b §2-2)", lambda sc, r, b, u: {"tx": 0.25 * u},
       n_rolls=2, nb=8, layers=200)
 SCENES["X27"]["file_layers"] = 15  # (gen_scene_files: the files keep the first 15 layers — under the engine's 20: too_short)
+_STEP4 = [1.2, -0.4, -1.2, 0.4]  # (X29: a 4-layer step — µm)
+scene("X28", "사행 없음 — 홀짝 차가 bar 안에서 0 → ± 2 µm 로 자람 (검토 S8-15 §3 · 걸음 0 §6 의 거짓 사행)", lambda sc, r, b, u: {"tx": 0.25 * u},
+      n_rolls=4, nb=16, layers=240)
+SCENES["X28"]["parity_grow"] = 0.2  # (rolltrend_synth: Y of the odd layers + 0.2·u·size · the even − — the split grows 0 → ±2 µm in each bar)
+scene("X29", "4 층 걸음 되풀이 — +1.2 · −0.4 · −1.2 · +0.4 µm (검토 S8-15 §3)", lambda sc, r, b, u: {"ty": _STEP4[int(round((b + u) * (sc["layers"] - 1))) % 4] / 10.0, "tx": 0.25 * u},
+      n_rolls=4, nb=16, layers=240)
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
       expect=dict(side="none"))
 scene("X15", "사전에 없는 것", _x15,

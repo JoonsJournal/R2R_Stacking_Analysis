@@ -11,8 +11,9 @@ import numpy as np
 def roll_wave(layers: list[dict], win: int, period: float | None = None) -> dict | None:
     """layers: the roll's bars in order ({uid, v [L × cam × axis], odd}) → {P, wins [{a, b, P, A, ph}], now, starts {uid: place}}
     | None. `period` given (the tests): every window fitted from it."""
-    from ..causeanalysis.analyze import _period_top, _roll_ratio, _unwind_fits, _win_fits
-    ty, starts, at = [], {}, 0
+    from ..causeanalysis import analyze as ca
+    from ..causeanalysis.analyze import _ridge, _roll_ratio, _unwind_fits, _win_fits
+    ty, odds, starts, at = [], [], {}, 0
     for b in layers:
         v = np.asarray(b["v"], float)
         y = np.nanmean(v[:, :4, 1], axis=1) if v.shape[1] >= 4 else np.nanmean(v[:, :, 1], axis=1)
@@ -22,17 +23,17 @@ def roll_wave(layers: list[dict], win: int, period: float | None = None) -> dict
         starts[str(b["uid"])] = at
         at += len(y)
         ty.append(y)
+        odds.append(odd)
     if not ty:
         return None
-    ridge = []
-    for i in range(0, max(1, len(ty) - win + 1), max(1, win // 2)):
-        seg = np.concatenate(ty[i:i + win])
-        lag, h = (period, 1.0) if period else _period_top(seg, 2, min(len(seg) // 3, 400))
-        ridge.append(lag if lag and h >= 0.3 else None)
-    wins = _win_fits(ty, ridge, win)
+    if period:  # (the tests' fold: every window from it)
+        ridge, fit = [period for _ in range(0, max(1, len(ty) - win + 1), max(1, win // 2))], ty
+    else:  # (the cause step's own windows — swayClean as there)
+        ridge, fit, _ = _ridge(ty, odds, win, ca.SWAY_CLEAN)
+    wins = _win_fits(fit, ridge, win)
     rr = _roll_ratio(ridge)
     if not period and rr is not None and rr < 0.75:  # (unwind: 2-bar windows — as the card)
-        w2 = _unwind_fits(ty, wins, win)
+        w2 = _unwind_fits(fit, wins, win)
         wins = w2 if any(w2) else wins
     fw = [w for w in wins if w]
     if not fw:

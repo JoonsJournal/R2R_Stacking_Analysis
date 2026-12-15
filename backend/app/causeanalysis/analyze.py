@@ -35,7 +35,7 @@ def settings() -> dict:
                 s[k] = {**s.get(k, {}), **v} if isinstance(v, dict) and isinstance(s.get(k), dict) else v
     except Exception:  # noqa: BLE001 — a broken override never stops the analysis (the base stays)
         pass
-    s["sway_v"] = SWAY_V  # (S-3: the meander answer's version in the cause key and its file's — an old answer is made again)
+    s["sway_v"] = sway_v()  # (S-3: the meander answer's version in the cause key and its file's — an old answer is made again)
     return s
 
 
@@ -378,6 +378,67 @@ def _period(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
 
 
 SWAY_V = 2  # (걸음 0 사행 셈 S-1 · S-2 · S-3 — the meander answer's version: in the cause · what-if keys, so the old answers are made again)
+SWAY_CLEAN = False  # (검토 S8-15 §3 · 걸음 0 사행 셈 S-4 · S-6 ~ S-8 — switch swayClean, off first: on = the growth inside each bar taken
+# out per parity (cubic) before the period and the fit · period 2 left out (the parity's) · the bar-division filter only for a period
+# ≥ the bar ÷ 5 · under 13 layers the period from the window's spectrum peak. On → the answer's version 3.)
+
+
+def sway_v() -> int:
+    return 3 if SWAY_CLEAN else SWAY_V
+
+
+SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from it up, the first lobe's top — S-1)
+
+
+def _clean_bar(y: np.ndarray, odd: np.ndarray) -> np.ndarray:
+    """S-4: one bar's flow less its own growth — a cubic over the bar's place (−1 … 1) per parity (odd · even apart: a parity
+    split that grows inside the bar is not a meander). NaN layers kept."""
+    out = np.array(y, dtype=float, copy=True)
+    j = np.linspace(-1.0, 1.0, len(y))
+    for m in (odd, ~odd):
+        ok = m & np.isfinite(y)
+        if ok.sum() > 8:
+            out[m] = y[m] - np.polyval(np.polyfit(j[ok], y[ok], 3), j[m])
+    return out
+
+
+def _spectrum_peak(x: np.ndarray) -> tuple[float | None, float]:
+    """S-8: the window's spectrum peak (Hanning) → (period in layers, its share of the power) — the survey tool's `peak`."""
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < 16:
+        return None, 0.0
+    F = np.abs(np.fft.rfft((x - x.mean()) * np.hanning(n))) ** 2
+    F[:max(3, n // 400)] = 0
+    tot = float(F.sum())
+    if tot <= 0:
+        return None, 0.0
+    k = int(np.argmax(F))
+    return (n / k if k else None), float(F[max(0, k - 1):k + 2].sum() / tot)
+
+
+def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) -> tuple[list, list[np.ndarray], bool]:
+    """A roll's windows → (the periods per window · the flow the fit reads · whether a period of 2 was seen). Off: S-1 on the flow
+    as it is. On (swayClean): each bar cleaned (S-4) · period 2 ± 0.1 dropped (S-6) · under 13 the spectrum peak (S-8)."""
+    fit = [_clean_bar(t, o) for t, o in zip(ty, odds)] if clean else ty
+    hi_bar = float(np.median([len(t) for t in ty])) / 2 if ty else 400
+    per, two = [], False
+    for i in range(0, max(1, len(fit) - win + 1), max(1, win // 2)):
+        seg = np.concatenate(fit[i:i + win])
+        if not clean:
+            lag, h = _period_top(seg, 2, min(len(seg) // 3, 400))
+            per.append(lag if lag and h >= 0.3 else None)
+            continue
+        pk, share = _spectrum_peak(seg)
+        if pk is not None and pk < SHORT_P and share >= 0.1:
+            lag = round(pk, 1)
+        else:
+            k, h = _period_top(seg, 2, int(min(len(seg) // 3, 400, hi_bar)))
+            lag = k if k and h >= 0.3 and k >= SHORT_P else None
+        if lag is not None and abs(lag - 2.0) <= 0.1:
+            two, lag = True, None
+        per.append(lag)
+    return per, fit, two
 
 
 def _period_top(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
@@ -474,25 +535,25 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     if not all(r.get("layers") for r in rolls):
         return None
     win = cfg["sway"]["window_bars"]
-    amps, ridges, tys = [], [], []
+    clean = SWAY_CLEAN
+    amps, ridges, tys, fits, parity = [], [], [], [], False
     for r in rolls:
         L = r["layers"]
-        ty = []
+        ty, odds = [], []
         for b in L:
             v = np.asarray(b["v"], float)  # [L × cam × axis]
             y = np.nanmean(v[:, :4, 1], axis=1) if v.shape[1] >= 4 else np.nanmean(v[:, :, 1], axis=1)
             odd = np.asarray(b["odd"], bool)
             y = y - np.where(odd, np.nanmean(y[odd][:10]), np.nanmean(y[~odd][:10]))  # (the parity's own start: no sawtooth of odd / even)
             ty.append(y)
-        per_win = []
-        for i in range(0, max(1, len(ty) - win + 1), max(1, win // 2)):
-            seg = np.concatenate(ty[i:i + win])
-            lag, h = _period_top(seg, 2, min(len(seg) // 3, 400))
-            per_win.append(lag if lag and h >= 0.3 else None)
+            odds.append(odd)
+        per_win, fit, two = _ridge(ty, odds, win, clean)
+        parity = parity or two
         ridges.append(per_win)
         tys.append(ty)
+        fits.append(fit)
     wins, approx = [], []
-    for ty, rd in zip(tys, ridges):
+    for ty, rd in zip(fits, ridges):
         f = _win_fits(ty, rd, win)
         rr = _roll_ratio(rd)
         un = rr is not None and rr < 0.75
@@ -519,22 +580,29 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             facts["period_" + tests["T12"]] = True
     periods = [x for rd in ridges for x in rd if x]
     bar_len = float(np.median([len(b["layer"]) for r in rolls for b in r["layers"]]))
-    if periods and tests.get("T12") != "unwind":  # a fixed period that divides the bar (locked to the bar's start) is a repeating shape inside the bars, not a meander
+    short_ok = clean and periods and float(np.median(periods)) < bar_len / 5  # (S-7: the bar-division filter only for a period ≥ the bar ÷ 5 — under it, chance)
+    if periods and tests.get("T12") != "unwind" and not short_ok:  # a fixed period that divides the bar (locked to the bar's start) is a repeating shape inside the bars, not a meander
         q = bar_len / float(np.median(periods))
         if round(q) >= 1 and abs(q - round(q)) < 0.08:
             return None
     fP = [w["P"] for f in wins for w in f if w]
-    out = {"key": "sway", "v": SWAY_V, "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(np.median(periods)) if periods else None, "ridges": ridges,
-           "period": round(float(np.median(fP)), 1) if fP else None, "windows": wins, "approx": approx}
+    med_p = float(np.median(fP)) if fP else None
+    out = {"key": "sway", "v": sway_v(), "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(round(float(np.median(periods)))) if periods else None, "ridges": ridges,
+           "period": round(med_p, 1) if med_p else None, "windows": wins, "approx": approx}
+    if clean:  # (S-8: the kind — the screens draw a short period and a long one apart · S-6: a period of 2 seen too)
+        out["kind"] = None if med_p is None else "short" if med_p < SHORT_P else "long"
+        if parity:
+            out["parity_seen"] = True
     if SWAY_CARD:
-        out.update(_sway_card(tys, ridges, win, wins))
+        out.update(_sway_card(tys, ridges, win, wins, fits if clean else None))  # (S-4: the flow drawn as it is · the wave folded from the cleaned one)
     return out
 
 
 SWAY_CARD = True  # 걸음 0 S7 사행 §B-1 (switch swayCard): the card's pieces from the flow _sway already made — off → not sent
 
 
-def _sway_card(tys: list[list[np.ndarray]], ridges: list[list[int | None]], win: int, wins: list[list[dict | None]] | None = None) -> dict:
+def _sway_card(tys: list[list[np.ndarray]], ridges: list[list[int | None]], win: int, wins: list[list[dict | None]] | None = None,
+               fold: list[list[np.ndarray]] | None = None) -> dict:
     """Per roll, from its CD flow (the bars joined, as _sway made it): `flow` = the flow cut to ≤ 1,500 bins' medians
     {x: the layer's place in the roll (bars joined, from 0) · y µm} · `ridge_x` = each window's middle place (as `ridges`)
     · `wave` = the flow folded on the roll's period (the median of its windows' periods; the slow drift over one period
@@ -560,12 +628,13 @@ def _sway_card(tys: list[list[np.ndarray]], ridges: list[list[int | None]], win:
         starts.append(off[:-1].tolist())
         step = max(1, win // 2)
         rx.append([int((off[i] + off[min(i + win, len(ty))]) // 2) for i in range(0, max(1, len(ty) - win + 1), step)][:len(rd)])
+        yf = np.concatenate(fold[len(waves)]) if fold is not None and fold[len(waves)] else y  # (swayClean: the fit's flow)
         fw = [w for w in (wins[len(waves)] if wins is not None else _win_fits(ty, rd, win)) if w]
         if not fw:
             waves.append(None); pps.append(None); continue
         bins: list[list[float]] = [[] for _ in range(24)]
         for w in fw:
-            seg = y[w["a"]:w["b"]]
+            seg = yf[w["a"]:w["b"]]
             t = np.flatnonzero(np.isfinite(seg))
             if len(t) < 8:
                 continue
