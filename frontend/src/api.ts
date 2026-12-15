@@ -299,7 +299,7 @@ export interface TimeSplit { download_s: number; analysis_s: number }
 /** One finished load (backend app.jobs.load_record). */
 export interface LoadRecord {
   job_id: string; uploaded_at: string; finished_at: string; dataset_id: string | null; dataset_name: string | null;
-  source: 'file' | 'db'; site: string | null; filter: { from: string; to: string; equips: string[]; models: string[]; boundary: string } | null;
+  source: 'file' | 'db' | 'dispfix'; site: string | null; filter: { from: string; to: string; equips: string[]; models: string[]; boundary: string } | null;
   merge: MergeCount | null; elapsed_s: number | null; split: TimeSplit | null; n_valid_bars: number | null; n_ng_segments: number | null;
   n_layer_mismatch: number | null; n_duplicates: number | null; n_already_loaded: number | null; n_equipments: number;
   margin_check: LoadSummary['margin_check']; cache?: CacheUse | null; waits?: WaitSummary | null; n_warnings: number; warnings: string[];

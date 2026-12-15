@@ -12,7 +12,7 @@ export function TunePanel({ root }: { root: string | null }) {
   const [tab, setTab] = useState<'load' | 'tune'>('load');
   const [rec, setRec] = useState<LoadRecord | null | undefined>(undefined);
   const [err, setErr] = useState<string | null>(null), [tries, setTries] = useState(0); // (§9-2: waits and fails in the old form — a failure is not 'no record')
-  useEffect(() => { let live = true; api.recentLoads(50).then((l) => { if (live) setRec(l.find((x) => x.dataset_id === root) ?? null); }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); }); return () => { live = false; }; }, [root, tries]);
+  useEffect(() => { let live = true; api.recentLoads(50).then((l) => { if (live) setRec(l.find((x) => x.dataset_id === root && x.source !== 'dispfix') ?? null); /* (rc9 A: a recompute is not a load) */ }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); }); return () => { live = false; }; }, [root, tries]);
   setApiDataset(root); // (rc8's summary reads the data set the frame shows)
   const row = (k: string, v: ReactNode) => (
     <tr key={k} data-key={k}><td style={{ padding: '3px 12px 3px 0', color: 'var(--text-2)' }}>{t(`baro.tune.${k}`)}</td><td style={{ textAlign: 'right' }}>{v == null ? '—' : typeof v === 'number' ? v.toLocaleString() : v}</td></tr>);

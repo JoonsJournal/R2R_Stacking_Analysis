@@ -2,6 +2,7 @@
 // 국가 · 사이트 · 자료의 때(현지) · bar · 크기 · 상태) and on the right the one picked: its site · time zone (mine and the difference) ·
 // the way it came · its numbers · [열기] (the explorer's own go — sync '라') · [더 받기…] · [다시 계산] · [이름 바꾸기] · [조정 요약] ·
 // [지우기…] (asked once more · not the one shown — said why). '한 데이터 세트는 한 사이트의 자료' at the foot.
+import { DispLine } from './DispLine';
 import { useEffect, useState } from 'react';
 import { api, type DatasetInfo, type DiskInfo, type QJob } from '../api';
 import { t } from '../core/terms';
@@ -113,6 +114,7 @@ export function DatasetsPanel({ root }: { root: string | null }) {
             <button type="button" className="core-btn t-body" data-testid="dsp-rename" onClick={() => setRename(d.name)}>{t('baro.dsp.rename')}</button>
             <button type="button" className="core-btn t-body" data-testid="dsp-tune" onClick={() => openPanel('tune', d.id)}>{t('baro.c.tool.tune')}</button>
           </div>
+          <DispLine root={d.id} testid="dsp-disp" />{/* (rc9 A: the same [다시 셈 ▸] — shown only when an equipment lost its displacement table) */}
           {d.id === root && <Unused ds={d.id} />}
           <span style={{ flex: 1 }} />
           {ask ? <div data-testid="dsp-ask" className="small" style={{ padding: 8, border: '1px solid var(--status-warn, #c90)', borderRadius: 6 }}>

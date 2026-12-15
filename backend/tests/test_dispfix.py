@@ -122,4 +122,7 @@ def test_the_plan_the_job_and_the_folder(lost_client):
     back = dataset.load(p)
     ua = set(d.segments.loc[d.segments["equip_id"] == "EQA", "uid"])
     pd.testing.assert_frame_equal(_rows(back.layer_disp, ua), _rows(d.layer_disp, ua), check_dtype=False)
+    import json as _json
+    rec = _json.loads((p / "loads.json").read_text(encoding="utf-8"))[-1]
+    assert rec["source"] == "dispfix" and rec["dispfix"]["bars_back"] == 5  # (§A-2 ⑤: the report in the record of loads)
     assert c.post(f"/datasets/{ds}/dispfix?dataset={ds}").status_code == 409  # (nothing left to do)

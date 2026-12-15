@@ -54,8 +54,8 @@ REMADE = ("cause_ledger.json", "engine_refused.json", "bar_summary.parquet", "ro
 
 
 REFUSED = "engine_refused.json"
-REFUSED_SAY = "다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈하면 셈한 층 값이 빠지는 설비가 있어 다시 셈하지 않고 저장된 셈 그대로 엶(rc8 에서 고침)"
-NOT_DONE_SAY = "다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈이 끝나지 않아({why}) 저장된 셈 그대로 엶 — [다시 셈]은 rc8"
+REFUSED_SAY = "다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈하면 셈한 층 값이 빠지는 설비가 있어 다시 셈하지 않고 저장된 셈 그대로 엶 — 설비 지도 위 또는 데이터 세트 창의 [다시 셈 ▸] 로 빠진 설비만 되살림"
+NOT_DONE_SAY = "다른 판이 셈한 데이터 세트 — 이 판으로 다시 셈이 끝나지 않아({why}) 저장된 셈 그대로 엶 — 셈한 층 값이 빠진 설비는 설비 지도 위 또는 데이터 세트 창의 [다시 셈 ▸] 로"
 
 
 def _stored_storage(path: Path):

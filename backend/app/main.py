@@ -3747,6 +3747,24 @@ def dispfix_plan(ds_id: str):
     return {"n": miss["n"], "of": miss["of"], "eqs": miss["eqs"], "rows": (p / "db_rows.parquet").exists(), "eta": guess}
 
 
+def _dispfix_record(ds_id: str, job, rep: dict, data) -> None:
+    """rc9 A §A-2 ⑤: the report kept in the data set's record of loads (<dataset>/loads.json — '최근 로드' lists it · the DB plans read
+    only source 'db'). A failure never fails the job."""
+    from datetime import datetime as _dt
+
+    from .jobs import LOADS_KEPT
+    try:
+        f = store.registry.path(ds_id) / "loads.json"
+        old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
+        rec = {"job_id": job.id, "uploaded_at": _dt.fromtimestamp(job.started).isoformat(timespec="seconds"), "finished_at": _dt.now().isoformat(timespec="seconds"),
+               "dataset_id": ds_id, "dataset_name": data.info.get("name"), "source": "dispfix", "site": None, "filter": None,
+               "elapsed_s": round(time.time() - job.started, 2), "n_valid_bars": int(data.info.get("n_bars") or 0), "n_equipments": len(rep.get("eqs") or []),
+               "warnings": [], "merge": None, "dispfix": rep}  # (the fields the recent-loads list reads)
+        f.write_text(json.dumps([*old, rec][-LOADS_KEPT:], ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("r2r.dispfix").warning("받은 기록에 남기지 못함: %s", type(e).__name__)
+
+
 @app.post("/datasets/{ds_id}/dispfix")
 def dispfix_job(ds_id: str):
     """rc9 A: 층 변위 [다시 셈] as a job — the equipments of /dispfix/plan only: their segments' active cameras found again (① the same
@@ -3785,6 +3803,7 @@ def dispfix_job(ds_id: str):
                 store.drop(ds_id)
         job.enter("open")
         logging.getLogger("r2r.dispfix").info("층 변위 다시 셈: %s — %s", ds_id, json.dumps(rep, ensure_ascii=False))
+        _dispfix_record(ds_id, job, rep, new if new is not data else data)
         job.result = {"dataset": ds_id, **rep}
     job = compjobs.start("dispfix", f"dispfix|{ds_id}", DISPFIX_STAGES, fn, weights=DISPFIX_WEIGHTS, reuse_done=False, root=ds_id, steady=True)
     return {"job_id": job.id}

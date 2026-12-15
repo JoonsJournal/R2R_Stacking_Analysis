@@ -44,7 +44,7 @@ function Row({ r, open, onToggle, already }: { r: LoadRecord; open: boolean; onT
       <tr className="click-row" onClick={onToggle} data-testid="recent-load" aria-expanded={open}>
         <td>{open ? '▾' : '▸'} {at(r.finished_at)}</td>
         <td>{r.dataset_name ?? r.dataset_id ?? '–'}</td>
-        <td>{r.source === 'db' ? `DB ${r.site ?? ''}${r.filter ? ` · ${at(r.filter.from)} ~ ${at(r.filter.to)}` : ''}` : '파일'}</td>
+        <td>{r.source === 'db' ? `DB ${r.site ?? ''}${r.filter ? ` · ${at(r.filter.from)} ~ ${at(r.filter.to)}` : ''}` : r.source === 'dispfix' ? '층 변위 다시 셈' : '파일'}</td>{/* (rc9 A: the recompute's record) */}
         <td data-testid="recent-merge">{m ? `${m.new} / ${m.updated} / ${m.skipped}` : '–'}</td>
         <td>{r.n_valid_bars ?? '–'} · {r.n_ng_segments ?? 0}</td>
         <td>{sec(r.elapsed_s)}{r.split ? ` (${sec(r.split.download_s)} / ${sec(r.split.analysis_s)})` : ''}</td>
