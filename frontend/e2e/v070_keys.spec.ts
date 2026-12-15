@@ -13,7 +13,7 @@ test("'?' opens the key help · find · Esc · the ribbon's button", async ({ pa
   const m = page.getByTestId('keys');
   await expect(m).toBeVisible();
   await expect(m.getByTestId('keys-app').getByTestId('keys-row').first()).toBeVisible();
-  await expect(m.getByTestId('keys-chart').getByTestId('keys-row')).toHaveCount(14);
+  await expect(m.getByTestId('keys-chart').getByTestId('keys-row')).toHaveCount(15); // (검토 S8-8 R-3: + 'Z' 고른 구간으로 확대 — lib/chartKeys)
   await m.getByTestId('keys-find').fill('Home');
   await expect(m.getByTestId('keys-chart').getByTestId('keys-row')).toHaveCount(1);
   await page.keyboard.press('Escape');
