@@ -49,6 +49,7 @@ def test_a_refused_recompute_is_marked_and_the_next_open_skips_it(tmp_path, monk
     assert S._refused(ds, None) is None
     say = S._refuse(ds, None, "저장하지 않음 — 설비 3")
     assert "다시 셈하지 않고" in say and "설비 3" in say
+    assert "[다시 셈 ▸]" in say and "rc8" not in say  # (rc9 A: the open line points to the button)
     assert S._refused(ds, None) == say
     monkeypatch.setattr(S.dataset, "engine_key", lambda meta, fmt: "newer")
     assert S._refused(ds, None) is None  # (another engine: asked again)
@@ -66,4 +67,5 @@ def test_a_recompute_that_did_not_finish_is_marked_with_its_own_words(tmp_path, 
     monkeypatch.setattr(S.dataset, "engine_key", lambda meta, fmt: "new")
     say = S._refuse(ds, None, "30분 넘김", S.NOT_DONE_SAY.format(why="30분 넘김"))
     assert "끝나지 않아(30분 넘김)" in say and S._refused(ds, None) == say
+    assert "[다시 셈 ▸]" in say and "rc8" not in say
     assert S._stored_storage(ds) == 3
