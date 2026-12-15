@@ -2,6 +2,7 @@
 // the fixture) — dark and light: one card · the numbers ±5.9 µm (pp ÷ 2 · the rolls' median) · '약 38 층' · '늘 같음' · 6 / 6 ·
 // ① six plates · ② a line per found roll (6) + the period's dots · ③ a folded wave per found roll (6) + the band · value rows 6 ·
 // U-185 on ② (the zoom key + wheel narrows the layers · Home back) · page errors 0 · pictures (shot_guard).
+// rc9 (걸음 0 사행 셈 §3): the fixture made again by scripts/sway_fixture.py (the new _sway) · 물결 ± 80 ~ 120 % of the true ±6.
 // Usage: node scripts/sway_card_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
 const { plateOff } = require('./lib/plateOff.cjs');
@@ -22,6 +23,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         plates: await c.getByTestId('sway-film-plate').count(), lines: await c.getByTestId('sway-flow-line').count(), dots: await c.getByTestId('sway-dot').count(),
         fold: await c.getByTestId('sway-fold-roll').count(), band: await c.getByTestId('sway-fold-band').count(), rows: await c.getByTestId('sway-value-row').count() } : null;
       check(`${th}: card ${n} · ${JSON.stringify(v)}`, n === 1 && v.amp === '±5.9 µm' && v.per === '약 38 층' && v.t12 === '늘 같음' && v.n === '6 / 6' && v.plates === 6 && v.lines === 6 && v.dots > 6 && v.fold === 6 && v.band === 1 && v.rows === 6, v);
+      if (n) { const a = Number(v.amp.replace(/[^\d.]/g, '')); check(`${th}: 물결 ±${a} — 참 ±6 µm 의 ${Math.round(a / 6 * 100)} %(80 ~ 120 % · 걸음 0 사행 셈 §3)`, a >= 4.8 && a <= 7.2, v.amp); }
       if (OUT && n) await shot(c, { path: `${OUT}/S7_sway_card_${th}.png` });
       if (th === 'dark' && n) { // (U-191: the card's [그림으로] · [PDF 로] — a PNG about twice the card · one A4 page with its JPEG)
         const dl = async (id) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), c.getByTestId(id).click()]); return { name: d.suggestedFilename(), buf: require('fs').readFileSync(await d.path()) }; };
@@ -51,5 +53,5 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.context().close(); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
