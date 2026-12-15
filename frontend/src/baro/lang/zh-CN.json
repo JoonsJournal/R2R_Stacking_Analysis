@@ -3086,5 +3086,12 @@
  "baro.g14.dDiff": "等级随基准不同({g}) — 怀疑 Datum",
  "baro.g14.dNone": "无 Datum 重取结果",
  "baro.g14.back": "◂ 一页",
- "baro.setp.cardPlate.barcause": "因素瀑布一页(板 14)"
+ "baro.setp.cardPlate.barcause": "因素瀑布一页(板 14)",
+ "baro.disp.fix": "重新计算 ▸",
+ "baro.disp.plan": "设备 {n} · 约 {m} 分钟 —",
+ "baro.disp.rows": "此数据集保留了 DB 行 — 数据集窗口的 [从保留的行重建] 更好",
+ "baro.disp.now": "现在",
+ "baro.disp.later": "稍后",
+ "baro.disp.running": "重新计算中 — {s} {p} %",
+ "baro.disp.report": "重新计算完成 — 设备 {e} · 恢复 bar {b}(找回相机 ① {w1} · ② {w2} · ③ {w3} · 未找回 {x})"
 }

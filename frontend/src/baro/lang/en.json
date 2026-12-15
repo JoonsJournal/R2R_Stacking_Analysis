@@ -3086,5 +3086,12 @@
  "baro.g14.dDiff": "The grade differs by basis ({g}) — suspect the Datum",
  "baro.g14.dNone": "No Datum rebase answer",
  "baro.g14.back": "◂ One page",
- "baro.setp.cardPlate.barcause": "Factor waterfall one page (plate 14)"
+ "baro.setp.cardPlate.barcause": "Factor waterfall one page (plate 14)",
+ "baro.disp.fix": "Recompute ▸",
+ "baro.disp.plan": "{n} equipment · about {m} min —",
+ "baro.disp.rows": "This set keeps its DB rows — [Rebuild from kept rows] in the data set window is the better way",
+ "baro.disp.now": "Now",
+ "baro.disp.later": "Later",
+ "baro.disp.running": "Recomputing — {s} {p} %",
+ "baro.disp.report": "Recompute done — {e} equipment · {b} bars back (cameras found ① {w1} · ② {w2} · ③ {w3} · not found {x})"
 }
