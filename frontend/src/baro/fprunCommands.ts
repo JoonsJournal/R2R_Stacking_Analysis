@@ -23,6 +23,10 @@ export const FPRUN_COMMANDS: CommandDef[] = [
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
   { id: 'fprun.options', term: 'baro.cmd.fprun.options', one: 'baro.cmd.fprun.optionsOne', icon: 'sbr', scope: 'window', needs: 'model',
     place: { tools: 80, toolsFixed: true, search: true }, run: (c) => { c.detail?.('option'); } }, // (UI_05 3장 #8 · Q7 · 걸음 2-6: kept in the row — never inside ⋯)
+  // 검토 S8-8 R-3 (field 12/15): '고른 구간으로 확대' — the window's ribbon tab (by 전체 보기) · the quick menu (first group) · the
+  // search (the tool row stays at ten — R2: the frame's '고른 구간으로 확대' (보기 · Z) and the [⤢ 확대] at the span's end do it too)
+  { id: 'fprun.spanZoom', term: 'baro.cmd.fprun.spanZoom', one: 'baro.cmd.fprun.spanZoomOne', icon: 'fit', scope: 'window', needs: 'view',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'open', search: true }, when: (c) => (c.can?.('fprun.spanZoom') ? null : 'baro.off.spanZoom') },
   // S4-50: the analysis on the chosen span's bars only (rc8's [이 bar 들만] of the span) — off until a span is chosen
   { id: 'fprun.onlySel', term: 'baro.cmd.fprun.onlySel', scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
     when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel') },

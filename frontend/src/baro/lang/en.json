@@ -3027,5 +3027,12 @@
  "baro.an.safeLost": "Graphics acceleration was lost — drawing in safe mode",
  "baro.an.safeOn": "Drawing in safe mode (CPU)",
  "baro.setp.animSafe": "Animation safe mode (CPU)",
- "baro.setp.animSafeNote": "Turn on if the animation goes white — draws without the graphics card (this PC only)"
+ "baro.setp.animSafeNote": "Turn on if the animation goes white — draws without the graphics card (this PC only)",
+ "baro.c.span.zoom": "Zoom to span",
+ "baro.c1.span.zoom": "Zoom the chosen span across — Z · same as [⤢ Zoom] at the span end",
+ "baro.off.spanZoom": "Choose a span first",
+ "baro.g.zoom": "Zoom",
+ "baro.cmd.fprun.spanZoom": "Zoom to span",
+ "baro.cmd.fprun.spanZoomOne": "Zoom the chosen span across — Z",
+ "baro.keys.c.spanZoom": "Zoom to the chosen span (same as [⤢ Zoom] at its end)"
 }

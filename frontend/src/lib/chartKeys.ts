@@ -16,4 +16,5 @@ export const CHART_KEYS: ChartKey[] = [
   { keys: 'right click', term: 'baro.keys.c.context', on: ['onContext'] },
   { keys: 'Shift + F10', term: 'baro.keys.c.menu', on: ['onMenuKey'] },
   { keys: 'zoom + C', term: 'baro.keys.c.copy', on: ['onCopy'] },
+  { keys: 'Z', term: 'baro.keys.c.spanZoom', on: ['onSpanZoom'] }, // (검토 S8-8 R-3: the span chosen by a drag → zoomed to it · [⤢ 확대] at its end)
 ];

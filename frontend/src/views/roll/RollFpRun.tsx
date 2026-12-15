@@ -258,6 +258,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     ...(sel ? { 'fprun.onlySel': () => { RTr.current.set({ only: selBars().map((i) => d!.bars[i].uid), drop: [] }); setSel(null); } } : {}),
     // (rc5 #6 · S9f 7: the span chip's buttons as the window's commands — each the chip's own action, as it is)
     ...(sel && selBar && selBar[0] === selBar[1] ? { 'fprun.spanStitch': () => { setStitch(`${ends(sel)[0]}-${ends(sel)[1]}`); setZoom(null); setSel(null); } } : {}),
+    ...(sel ? { 'fprun.spanZoom': () => { zoomToCols(sel.a, sel.b); }, 'span.zoom': () => { zoomToCols(sel.a, sel.b); } } : {}), // (R-3: the span chosen — here or elsewhere)
     ...(sel ? { 'fprun.spanFit': () => { fitSpan(sel.a, sel.b); },
       'fprun.spanCause': () => { RTr.current.set({ only: selBars().map((i) => d!.bars[i].uid), drop: [] }); setSel(null); toCause(); } } : {}),
     ...(sel && Lr.current.anim ? { 'fprun.spanPlay': () => { Lr.current.anim?.open(animCtx(), animSpan(sel)); } } : {}),
@@ -934,6 +935,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (timeAxis && tv ? uOfCol(timeOf!.back(tv[0] + (px / CW) * (tv[1] - tv[0]))) : ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     panPx: timeAxis && zoom ? panTime : undefined, // (R-4: the time axis pans in time)
+    spanZoom: sel ? () => zoomToCols(sel.a, sel.b) : undefined, // (R-3: the button at the span's end — the same as the command)
     hasSel: () => !!(sel || point),
     onEnter: Lr.current.hosted ? (col: number, cam?: string) => openAt(snap(col), cam) : undefined, // (step 10 · U-43: a 2판 window — Enter opens the bar; the double click is the detail pane)
     ...(Lr.current.hosted ? { // (review S4-23 (나) · U-80: UI_02's keys in a 2판 window)
@@ -1133,7 +1135,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
 
 interface ChartNav {  // (units: the common bar axis — u; the chart's columns through colOfU)
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
-  uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number; panPx?: (dPx: number) => void;
+  uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number; panPx?: (dPx: number) => void; spanZoom?: () => void;
   onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean;
   onEnter?: (col: number, cam?: string) => void; // (step 10 · U-43)
   onLayer?: (dir: -1 | 1, big: boolean) => void; onSpanStep?: (dir: -1 | 1) => void; onHomeAll?: () => void; // (S4-23 (나))
@@ -1365,7 +1367,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   }, [cams, d, s, xs, parity]); // eslint-disable-line react-hooks/exhaustive-deps
   const colAtClient = (cx: number) => nav.colAt(px(cx));
   const { ref: navRef, drag: dragU } = useChartNav({
-    axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS, panPx: nav.panPx,
+    axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS, panPx: nav.panPx, onSpanZoom: nav.spanZoom,
     tool: nav.tool, setTool: nav.setTool, name: 'fprun',
     onPoint: (u) => {  // (a press on a thinned dot: that dot's bar · layer — RC7 B18)
       const p = down.current;

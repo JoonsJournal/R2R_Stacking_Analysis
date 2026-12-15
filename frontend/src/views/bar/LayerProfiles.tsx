@@ -230,7 +230,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
     return true;
   };
   const { ref: navRef } = useChartNav({
-    axis: 'y', full: [l1, lN], range: range3d, minSpan: 3, name: 'profile',
+    axis: 'y', full: [l1, lN], range: range3d, minSpan: 3, name: 'profile', spanIsRange: true, // (R-3: the span is the range — no '구간으로 확대')
     setRange: (r) => setR(r ? [Math.round(r[0]), Math.round(r[1])] : null),
     unitAt: (_cx, cy) => layerAt(cy - ((box.current?.getBoundingClientRect().top ?? 0) + HEAD)),
     tool, setTool,

@@ -3027,5 +3027,12 @@
  "baro.an.safeLost": "图形加速中断 — 以安全模式绘制",
  "baro.an.safeOn": "以安全模式(CPU)绘制",
  "baro.setp.animSafe": "动画安全模式(CPU)",
- "baro.setp.animSafeNote": "动画变白时打开 — 不使用显卡绘制(仅此电脑)"
+ "baro.setp.animSafeNote": "动画变白时打开 — 不使用显卡绘制(仅此电脑)",
+ "baro.c.span.zoom": "放大到所选区间",
+ "baro.c1.span.zoom": "仅横向放大所选区间 — Z · 与区间末端的 [⤢ 放大] 相同",
+ "baro.off.spanZoom": "请先选择区间",
+ "baro.g.zoom": "放大",
+ "baro.cmd.fprun.spanZoom": "放大到所选区间",
+ "baro.cmd.fprun.spanZoomOne": "仅横向放大所选区间 — Z",
+ "baro.keys.c.spanZoom": "放大到所选区间(与区间末端的 [⤢ 放大] 相同)"
 }

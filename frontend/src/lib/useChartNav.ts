@@ -24,6 +24,10 @@ export interface NavSpec {
   /** 검토 S8-8 R-4: a pan along the main axis given in pixels (the chart moves its own window — e.g. the FP run's time axis, where
    *  the units are not even in pixels); none: the range moved by the units under the pointer, as before. */
   panPx?: (dPx: number) => void;
+  /** R-3: '구간으로 확대' done by the chart itself (its span in its own columns — the FP run's); none: the range set to the drag's units. */
+  onSpanZoom?: () => void;
+  /** R-3: the chart's span IS its range (④ 층 프로파일 — the drag already shows only the span): no '구간으로 확대' there. */
+  spanIsRange?: boolean;
   minSpan?: number;
   tool: Tool;
   setTool: (t: Tool) => void;
@@ -60,6 +64,30 @@ if (typeof window !== 'undefined') window.addEventListener('pointermove', (e) =>
 /** The chart under the mouse now (by the pointer's last place — enter / leave events miss a re-drawn chart). */
 const under = (el: HTMLElement) => { if (active === el) return true; if (!last) return false; const r = el.getBoundingClientRect(); return last.x >= r.left && last.x <= r.right && last.y >= r.top && last.y <= r.bottom; };
 const keysHeld = { zoom: false, shift: false };
+// 검토 S8-8 R-3 (field 12/15 — '구간 선택 확대' was lost moving to 2판): every chart that picks a span here can zoom to it — the
+// command '고른 구간으로 확대' (Z · the ribbon's 보기 · the search) asks the chart under the pointer (else the one used last) and a
+// small [⤢ 확대] stands at the span's end right after the drag (gone on Esc · a press elsewhere · its own press).
+const spans = new Map<HTMLElement, { span: () => [number, number] | null; zoom: () => void }>();
+let lastUsed: HTMLElement | null = null;
+const spanChart = () => { const a = active && spans.get(active)?.span() ? active : null; return a ?? (lastUsed && spans.get(lastUsed)?.span() ? lastUsed : null); };
+/** A chart (under the pointer, else the one used last) has a span chosen by its own drag. */
+export const spanZoomReady = (): boolean => !!spanChart();
+/** Zoom that chart to its span (false: none). */
+export function spanZoomNow(): boolean { const el = spanChart(); if (!el) return false; spans.get(el)!.zoom(); return true; }
+let zoomBtn: HTMLButtonElement | null = null;
+const dropZoomBtn = () => { zoomBtn?.remove(); zoomBtn = null; };
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', (e) => { if (zoomBtn && e.target !== zoomBtn) dropZoomBtn(); }, { capture: true });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') dropZoomBtn(); });
+}
+function showZoomBtn(x: number, y: number, run: () => void) {
+  dropZoomBtn();
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'btn sm span-zoom-btn'; b.dataset.testid = 'span-zoom-btn'; b.textContent = '⤢ 확대'; b.title = '고른 구간으로 확대 (Z)';
+  Object.assign(b.style, { position: 'fixed', left: `${Math.min(window.innerWidth - 80, x + 8)}px`, top: `${Math.max(4, y - 30)}px`, zIndex: '70' });
+  b.addEventListener('click', () => { dropZoomBtn(); run(); });
+  document.body.appendChild(b); zoomBtn = b;
+}
 type Mode = Tool | 'shiftpan';
 if (typeof window !== 'undefined') {
   // RC6 1: a zoom-key wheel never zooms the whole page over the analysis screens (③ ④ and their windows, data-zoom-guard) —
@@ -84,6 +112,9 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
     let zoomOutUntil = 0;
     if (el.matches(':hover')) active = el;
     let lastPoint: number | null = null, lastPointAt = 0;
+    let span: [number, number] | null = null; // (R-3: the span this chart's own drag chose — what '구간으로 확대' zooms to)
+    const zoomSpan = () => { const c = s.current; if (!span) return; count('span.zoom'); if (c.onSpanZoom) c.onSpanZoom(); else c.setRange(clampRange([span[0], span[1]], c.full, c.minSpan)); };
+    spans.set(el, { span: () => span, zoom: zoomSpan });
     const along = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientX : e.clientY);
     const across = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientY : e.clientX);
     const count = (k: string) => countUse(`${s.current.name ?? 'chart'}.${k}`);
@@ -164,14 +195,14 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       if (d.moved && Math.abs(along(e) - along(d)) > 4 && (d.mode === 'zoom' || d.mode === 'select')) {
         count(`drag.${d.mode}`);
         if (d.mode === 'zoom') c.setRange(clampRange([a, b], c.full, c.minSpan));
-        else c.onSpan?.(a, b);
+        else if (c.onSpan) { c.onSpan(a, b); if (!c.spanIsRange) { span = [a, b]; lastUsed = el; showZoomBtn(e.clientX, e.clientY, zoomSpan); } }
         return;
       }
       if (d.moved) { count(`drag.${d.mode}`); return; } // a pan
       if (d.mode === 'pan' && (e.button === 1 || spaceHeld)) return;
-      if (e.shiftKey && lastPoint != null) { count('key.shift+click'); c.onSpan?.(Math.min(lastPoint, u), Math.max(lastPoint, u)); return; }
+      if (e.shiftKey && lastPoint != null) { count('key.shift+click'); if (c.onSpan) { c.onSpan(Math.min(lastPoint, u), Math.max(lastPoint, u)); if (!c.spanIsRange) { span = [Math.min(lastPoint, u), Math.max(lastPoint, u)]; lastUsed = el; } } return; }
       if (d.mode === 'zoom' && c.tool === 'zoom' && !zoomHeld(e)) { count('click.zoom'); c.setRange(zoomAt(c.range, c.full, u, 0.5, c.minSpan)); return; }
-      lastPoint = u; lastPointAt = Date.now();
+      lastPoint = u; lastPointAt = Date.now(); span = null; // (a point: the span let go)
       c.onPoint?.(u); // selected at once; the same point again stays selected (no toggle: no clash with a double click)
     };
     const ctx = (e: MouseEvent) => {  // RC6 3: on the chart only (text and inputs keep the browser's menu)
@@ -205,6 +236,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       }
       if (e.key === 'Escape') {  // one step a press: the selection, then the tool back to [선택] (a menu closes itself first)
         count('key.esc');
+        span = null;
         if (c.hasSelection?.()) c.onClear?.(); else { c.onClear?.(); c.setTool('select'); }
         return;
       }
@@ -264,6 +296,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       window.removeEventListener('keydown', keyLook);
       window.removeEventListener('keyup', keyLook);
       if (active === el) active = null;
+      spans.delete(el); if (lastUsed === el) lastUsed = null;
     };
   }, [el]);
   return { ref, drag };

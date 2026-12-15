@@ -36,6 +36,7 @@ import { CtxBand } from '../CtxBand';
 
 const CTX_LEVEL: Record<string, 'roll' | 'bar'> = { 'baro-unit-roll': 'roll', 'baro-unit-bar': 'bar' }; // (7-나 걸음 2: the windows that show the context strip)
 import { SEP_WIN } from '../sepWin';
+import { spanZoomNow, spanZoomReady } from '../../lib/useChartNav';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
 function where(m: TargetRef[]): string {
@@ -221,6 +222,9 @@ export function baroApp(): AppDef {
       ...langCommands(), // (U-184: 보기 › 언어 · 낱말 다시 읽기 · 낱말 표 내보내기)
       resetOptsCommand((k) => KINDS.get(k)?.options), // (U-176 ⑤: rc8's 처음 상태로 — the window's options)
       // 걸음 2-5 ② (review S7-10 §1): a Bar window's menu on a layer — the window does them (baro/barShared useBarMenu)
+      // 검토 S8-8 R-3: '고른 구간으로 확대' — the window's own span (its handler 'span.zoom'), else a chart's drag span (lib/useChartNav)
+      { id: 'baro.span.zoom', term: 'baro.c.span.zoom', one: 'baro.c1.span.zoom', icon: 'fit', scope: 'app', place: { ribbon: { tab: 'tab.view', group: 'baro.g.zoom' }, key: 'Z', search: true },
+        when: (c) => (c.can?.('span.zoom') || spanZoomReady() ? null : 'baro.off.spanZoom'), run: (c) => { if (c.can?.('span.zoom')) c.view?.('span.zoom'); else spanZoomNow(); } },
       { id: 'baro.layer.pick', term: 'baro.barmenu.layer.pick', scope: 'window', needs: 'view', place: { menu: 'pick', placeOnly: true, at: ['layer'] } },
       { id: 'baro.layer.clear', term: 'baro.barmenu.layer.clear', scope: 'window', needs: 'view', when: (c) => (c.can?.('baro.layer.clear') ? null : 'baro.barmenu.noLayer'), place: { menu: 'pick', placeOnly: true, at: ['layer'] } },
       { id: 'baro.factor.focus', term: 'baro.barmenu.factor.focus', scope: 'window', needs: 'view', place: { menu: 'pick', placeOnly: true, at: ['factor'] } },
