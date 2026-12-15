@@ -48,7 +48,10 @@ export function radiusRolls(f: Radius) {
   if (!found.length) return null;
   const mid = median(found.map((r) => Math.abs(r.d.dx) + Math.abs(r.d.dy)));
   const rep = found.reduce((b, r) => (Math.abs(Math.abs(r.d.dx) + Math.abs(r.d.dy) - mid) < Math.abs(Math.abs(b.d.dx) + Math.abs(b.d.dy) - mid) ? r : b), found[0]);
-  return { found, rep, dx: median(found.map((r) => r.d.dx)), dy: median(found.map((r) => r.d.dy)), byCum: !!f.cum?.[found[0].i] && f.cum[found[0].i].length === f.sx![found[0].i].length + 1 };
+  // (검토 S8-14 ①: the head = the outer end → the core end of the flow (as the film strip · the cause answer's per_roll) — the rolls'
+  //  median; dx · dy (the middle thirds' difference, `dxy`) kept for the tooltip)
+  const endOf = (v: number[]) => -median(v.slice(0, 2)); // (the film strip's 0 % plate: the first two bars · the core = the last three — 0)
+  return { found, rep, ex: median(found.map((r) => endOf(r.x))), ey: median(found.map((r) => endOf(r.y))), dx: median(found.map((r) => r.d.dx)), dy: median(found.map((r) => r.d.dy)), byCum: !!f.cum?.[found[0].i] && f.cum[found[0].i].length === f.sx![found[0].i].length + 1 };
 }
 
 /** ② with the charts' one set of controls (U-185): the stacked layers across (zoom · pan · Home) · the values zoom (Shift + wheel over
@@ -136,13 +139,13 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   const band = (
     <RollBand cols={rolls.map((r) => ({ key: r.roll, t0: r.t0 ?? null }))} rows={[{ key: 'radius', name: '' }]} testid="radius-card-band" cellTestid="radius-card-band-cell"
       title={w('baro.card.settle.band', { k: s.found.length, n: rolls.length }, `롤 ${s.found.length} / ${rolls.length}`)} aria={w('baro.card.radius.bandAria', {}, '롤마다 변하는 모양 — 주황 찾음 · 잿빛 안 나옴 · 빗금 볼 수 없음')}
-      cell={(_r, c, i) => ((g.sx?.[i]?.length ?? 0) < 8 ? { state: 'cannot', fill: BAND_HATCH, tip: `${c.key}` } : isFound(i) ? { state: 'found', fill: OR(0.75), tip: `${c.key} · X ${sgn(g.dxy?.[i]?.dx ?? 0)} · Y ${sgn(g.dxy?.[i]?.dy ?? 0)} µm` } : { state: 'none', fill: 'rgba(154,160,166,0.35)', tip: `${c.key}` })}
+      cell={(_r, c, i) => ((g.sx?.[i]?.length ?? 0) < 8 ? { state: 'cannot', fill: BAND_HATCH, tip: `${c.key}` } : isFound(i) ? { state: 'found', fill: OR(0.75), tip: `${c.key} · X ${sgn(g.dxy?.[i]?.dx ?? 0)} · Y ${sgn(g.dxy?.[i]?.dy ?? 0)} µm (1/3 끼리)` } : { state: 'none', fill: 'rgba(154,160,166,0.35)', tip: `${c.key}` })}
       onCell={onRoll ? (_r, c) => onRoll(c.key) : undefined} />
   );
   const nums = (
     <div className="row" style={{ gap: 18, margin: '6px 0', flexWrap: 'wrap' }} data-testid="radius-card-nums">
-      <div><div className="small muted">{w('baro.card.radius.x', {}, 'X 바깥 → 심')}</div><b data-testid="radius-card-dx" style={{ fontSize: 18 }}>{sgn(s.dx)} µm</b></div>
-      <div><div className="small muted">{w('baro.card.radius.y', {}, 'Y 바깥 → 심')}</div><b data-testid="radius-card-dy" style={{ fontSize: 18 }}>{sgn(s.dy)} µm</b></div>
+      <div><div className="small muted">{w('baro.card.radius.x', {}, 'X 바깥 → 심')}</div><b data-testid="radius-card-dx" data-thirds={s.dx} title={w('baro.card.radius.thirds', { v: sgn(s.dx) }, `가운데 1/3 끼리의 차 ${sgn(s.dx)} µm`)} style={{ fontSize: 18 }}>{sgn(s.ex)} µm</b></div>
+      <div><div className="small muted">{w('baro.card.radius.y', {}, 'Y 바깥 → 심')}</div><b data-testid="radius-card-dy" data-thirds={s.dy} title={w('baro.card.radius.thirds', { v: sgn(s.dy) }, `가운데 1/3 끼리의 차 ${sgn(s.dy)} µm`)} style={{ fontSize: 18 }}>{sgn(s.ey)} µm</b></div>
       <div><div className="small muted">{w('baro.card.radius.way', {}, '방향')}</div><b data-testid="radius-card-way" style={{ fontSize: 18 }}>{usual ? '↖ ' : rev ? '↘ ' : ''}{usual ? w('baro.card.radius.usual', {}, '보통') : rev ? w('baro.card.radius.reverse', {}, '반대') : w('baro.card.radius.mixed', {}, '섞임')} {wa?.n ?? 0} / {wa?.of ?? 0}</b>
         <div className="small muted">{usual ? w('baro.card.radius.usualTip', {}, '풀릴수록 X 줄고 Y 늚') : rev ? w('baro.card.radius.reverseTip', {}, '풀릴수록 X 늘고 Y 줆') : ''}</div></div>
     </div>
@@ -191,7 +194,7 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   const value = nt ? (
     <div data-testid="radius-value" style={{ marginTop: 6 }}>
       {bar(w('baro.card.radius.tOut', {}, '바깥 ⅓'), nt.outside)}{bar(w('baro.card.radius.tMid', {}, '가운데 ⅓'), nt.middle)}{bar(w('baro.card.radius.tCore', {}, '심 ⅓'), nt.core)}
-      <div className="small muted">{w('baro.card.radius.note', { x: Math.abs(s.dx).toFixed(1), y: Math.abs(s.dy).toFixed(1) }, `bar 크기 차이 X ${Math.abs(s.dx).toFixed(1)} · Y ${Math.abs(s.dy).toFixed(1)} µm — 절단 공정의 편차가 될 수 있음 · 같은 롤 안 견줌 · 크기 산포는 영향 보기(rc6)`)}</div>
+      <div className="small muted">{w('baro.card.radius.note', { x: Math.abs(s.ex).toFixed(1), y: Math.abs(s.ey).toFixed(1) }, `bar 크기 차이 X ${Math.abs(s.ex).toFixed(1)} · Y ${Math.abs(s.ey).toFixed(1)} µm — 절단 공정의 편차가 될 수 있음 · 같은 롤 안 견줌 · 크기 산포는 영향 보기(rc6)`)}</div>
     </div>
   ) : <div data-testid="radius-value" className="small muted" style={{ marginTop: 6 }}>{w('baro.card.radius.noGrade', {}, '⅓ 셋의 NG — 등급 자료 없음')}</div>; // (검토 S7-116 §2-4: its place kept)
   if (plateOn('radius')) { // (S7-191a ③ · 판 3: the same numbers laid out as the plate)
@@ -203,8 +206,8 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
         <span style={{ display: 'inline-flex', width: 40, height: 40, flex: '0 0 40px' }}><GlyphPlain set="ph" k="radius" size={40} /></span>
         <b style={{ fontSize: 24 }} data-testid="radius-card-title">{w('baro.card.radius.title', { eq }, `${eq} · 롤이 풀리며 변하는 모양`)}</b>
         <span className="chip warn" data-testid="radius-plate-chip">{wa ? w('baro.card.radius.p.chip', { k: wa.n, n: wa.of }, `롤 ${wa.n} / ${wa.of} 이 같은 방향`) : w('baro.card.settle.band', { k: s.found.length, n: rolls.length }, `롤 ${s.found.length} / ${rolls.length}`)}</span>
-        <div><b style={{ fontSize: 24, color: PLATE_OR }} data-testid="radius-card-dx">{w('baro.card.radius.p.x', { v: sgn(s.dx) }, `가로 ${sgn(s.dx)} µm`)}</b><div className="small muted">{w('baro.card.radius.p.xSub', {}, 'Scale X — 바깥에서 심까지 바뀐 만큼')}</div></div>
-        <div><b style={{ fontSize: 24, color: PLATE_BL }} data-testid="radius-card-dy">{w('baro.card.radius.p.y', { v: sgn(s.dy) }, `세로 ${sgn(s.dy)} µm`)}</b><div className="small muted">{w('baro.card.radius.p.ySub', {}, 'Scale Y — 바깥에서 심까지 바뀐 만큼')}</div></div>
+        <div><b style={{ fontSize: 24, color: PLATE_OR }} data-testid="radius-card-dx" data-thirds={s.dx} title={w('baro.card.radius.thirds', { v: sgn(s.dx) }, `가운데 1/3 끼리의 차 ${sgn(s.dx)} µm`)}>{w('baro.card.radius.p.x', { v: sgn(s.ex) }, `가로 ${sgn(s.ex)} µm`)}</b><div className="small muted">{w('baro.card.radius.p.xSub', {}, 'Scale X — 바깥에서 심까지 바뀐 만큼')}</div></div>
+        <div><b style={{ fontSize: 24, color: PLATE_BL }} data-testid="radius-card-dy" data-thirds={s.dy} title={w('baro.card.radius.thirds', { v: sgn(s.dy) }, `가운데 1/3 끼리의 차 ${sgn(s.dy)} µm`)}>{w('baro.card.radius.p.y', { v: sgn(s.ey) }, `세로 ${sgn(s.ey)} µm`)}</b><div className="small muted">{w('baro.card.radius.p.ySub', {}, 'Scale Y — 바깥에서 심까지 바뀐 만큼')}</div></div>
         <div><b style={{ fontSize: 24 }} data-testid="radius-card-way">{usual ? '↖ ' : rev ? '↘ ' : ''}{usual ? w('baro.card.radius.usual', {}, '보통') : rev ? w('baro.card.radius.reverse', {}, '반대') : '–'}</b>
           <div className="small muted">{usual ? w('baro.card.radius.usualTip', {}, '풀릴수록 X 줄고 Y 늚') : rev ? w('baro.card.radius.reverseTip', {}, '풀릴수록 X 늘고 Y 줆') : ''}</div></div>
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>

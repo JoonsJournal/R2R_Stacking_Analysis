@@ -1642,6 +1642,7 @@
  "baro.card.radius.tMid": "中间 ⅓",
  "baro.card.radius.tCore": "卷芯 ⅓",
  "baro.card.radius.note": "bar 尺寸差 X {x} · Y {y} µm — 可能是切割工序的偏差 · 在同一卷内比较 · 尺寸离散见影响分析(rc6)",
+ "baro.card.radius.thirds": "中间三分之一之间的差 {v} µm",
  "baro.card.radius.layers": "层 · 卷芯 →",
  "baro.card.radius.bars": "bar · 卷芯 →",
  "baro.card.radius.noGrade": "三段中 ⅓ 的 NG — 无等级数据",

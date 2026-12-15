@@ -15,9 +15,10 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     try {
       await p.goto(`${BASE}/?shell=v07&cardsheet=radius&theme=${th}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       const c = p.getByTestId('radius-card'), n = await c.count();
-      const v = n ? { dx: (await c.getByTestId('radius-card-dx').innerText()).trim(), dy: (await c.getByTestId('radius-card-dy').innerText()).trim(), way: (await c.getByTestId('radius-card-way').innerText()).replace(/\s+/g, ' ').trim(),
+      const v = n ? { dx: (await c.getByTestId('radius-card-dx').innerText()).trim(), dy: (await c.getByTestId('radius-card-dy').innerText()).trim(), tip: await c.getByTestId('radius-card-dx').getAttribute('title'), // (검토 S8-14 ①: the head = the flow's outer end → core end · the thirds in the tooltip)
+        way: (await c.getByTestId('radius-card-way').innerText()).replace(/\s+/g, ' ').trim(),
         plates: await c.getByTestId('radius-film-plate').count(), sc: await c.getByTestId('radius-sc-roll').count(), path: await c.getByTestId('radius-path-roll').count() } : null;
-      check(`${th}: card ${n} · ${JSON.stringify(v)}`, n === 1 && v.dx === '+3.0 µm' && v.dy === '−1.1 µm' && /반대 5 \/ 6/.test(v.way) && v.plates === 6 && v.sc === 6 && v.path === 6, v);
+      check(`${th}: card ${n} · ${JSON.stringify(v)}`, n === 1 && v.dx === '+3.3 µm' && v.dy === '−1.2 µm' && v.tip === '가운데 1/3 끼리의 차 +3.0 µm' && /반대 5 \/ 6/.test(v.way) && v.plates === 6 && v.sc === 6 && v.path === 6, v);
       if (OUT && n) await shot(c, { path: `${OUT}/S7_radius_card_${th}.png` });
       if (th === 'dark' && n) { // (U-191: the card's [그림으로] · [PDF 로] — a PNG about twice the card · one A4 page with its JPEG)
         const dl = async (id) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), c.getByTestId(id).click()]); return { name: d.suggestedFilename(), buf: require('fs').readFileSync(await d.path()) }; };

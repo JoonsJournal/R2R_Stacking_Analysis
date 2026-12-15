@@ -1642,6 +1642,7 @@
  "baro.card.radius.tMid": "Middle ⅓",
  "baro.card.radius.tCore": "Core ⅓",
  "baro.card.radius.note": "bar size difference X {x} · Y {y} µm — may be cutting process variation · compared within the same roll · size spread is in Impact (rc6)",
+ "baro.card.radius.thirds": "Difference of the middle thirds {v} µm",
  "baro.card.radius.layers": "layer · core →",
  "baro.card.radius.bars": "bar · core →",
  "baro.card.radius.noGrade": "⅓ of three NG — no grade data",
