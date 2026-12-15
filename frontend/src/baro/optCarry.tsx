@@ -19,6 +19,11 @@ export function m1Carry(cam: string, turn: number, rolls: string[], from: string
   return setOptCarry({ kinds: ['whatif'], opts: { steps: JSON.stringify([{ kind: 'M1', cam: c, turn, rolls }]) }, from, what: t('baro.wi.m1.what', { cam, deg: turn }) });
 }
 
+/** 검토 S8-9a Q-3: the 요인 폭포's 만약 → the 만약 보기 window — P2 with the factors taken out (keep 0 %) as its chip (computed on [계산]). */
+export function p2Carry(factors: string[], from: string): OptCarry {
+  return setOptCarry({ kinds: ['whatif'], opts: { steps: JSON.stringify([{ kind: 'P2', factors, keep: 0 }]) }, from, what: t('baro.wf.carry', { f: factors.map((f) => f.replace(/^f_/, '')).join(' · ') }) });
+}
+
 /** A metric of the equipment windows (관리도 · 타임라인 · 레벨 기여) → the roll matrix's (its group option `metric` — MX_GROUPS). */
 export const MATRIX_METRIC: Record<string, string> = {
   final_grade: 'final_grade', le_c: 'r_le_c', le_b: 'r_le_b', d_bars: 'r_D', a_bars: 'r_A', score: 'quality_score', final_margin: 'final_margin', first_drop: 'first_drop',

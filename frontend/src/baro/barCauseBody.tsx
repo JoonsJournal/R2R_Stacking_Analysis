@@ -13,13 +13,15 @@ import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 /** (a 2판 window — rc8's part draws as hosted) */
 const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import { CausePanel } from '../views/bar/CausePanel';
+import { p2Carry } from './optCarry';
+import { t } from '../core/terms';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { useBarDetail, useBarHost, useBarMenu } from './barShared';
 import './oldParts.css';
 
 
-export function BarCauseBody({ resolved, win, view, menu }: BodyProps) {
+export function BarCauseBody({ resolved, win, view, menu, open }: BodyProps) {
   const causeFocus = useRef<(key: string) => void>(() => {}); // (set once the host is there — below)
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, view, uid: resolved.units[0]?.ref.kind === 'bar' ? resolved.units[0].ref.id : null, name: (n) => `${shownLayer(n, detail?.dummy ?? 0)}층`,
     placeOf: (el) => { const f = el.closest('[data-testid=cause-factor], [data-testid=cause-group]'); const key = f?.getAttribute('data-col') ?? f?.getAttribute('data-key'); return f && key ? { place: 'factor', key, head: f.getAttribute('data-name') ?? key } : null; },
@@ -34,7 +36,7 @@ export function BarCauseBody({ resolved, win, view, menu }: BodyProps) {
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
-          <CausePanel key={uid ?? ''} detail={detail} />
+          <CausePanel key={uid ?? ''} detail={detail} onWhole={open ? (fs) => { p2Carry(fs, t('baro.kind.barcause')); open('whatif'); } : undefined} /* (S8-9a Q-3: the two 만약 joined) */ />
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />

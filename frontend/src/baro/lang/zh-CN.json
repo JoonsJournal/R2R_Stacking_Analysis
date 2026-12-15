@@ -3035,5 +3035,18 @@
  "baro.cmd.fprun.spanZoom": "放大到所选区间",
  "baro.cmd.fprun.spanZoomOne": "仅横向放大所选区间 — Z",
  "baro.keys.c.spanZoom": "放大到所选区间(与区间末端的 [⤢ 放大] 相同)",
- "baro.bi.cardPress": "点击 — 在右侧详情窗显示此指数的说明"
+ "baro.bi.cardPress": "点击 — 在右侧详情窗显示此指数的说明",
+ "baro.wf.title": "假如 — 去掉此因素",
+ "baro.wf.assume": "假设 — 非实际判定",
+ "baro.wf.hint": "勾选因素可查看去掉后的裕度 · 等级 — 瀑布行前的勾选相同",
+ "baro.wf.changed": "等级改变的层",
+ "baro.wf.layerN": "{n} 层",
+ "baro.wf.none": "无",
+ "baro.wf.after": "改善后瀑布",
+ "baro.wf.moved": "· 决定层 {a} → {b} · {p} → {q}",
+ "baro.wf.same": "· 决定层 · 相机不变",
+ "baro.wf.whole": "在此设备 × 型号全体 ▸",
+ "baro.wf.wholeTip": "此一个 bar → 设备 × 型号的所有 bar",
+ "baro.wf.wholeOff": "请先选择因素",
+ "baro.wf.carry": "因素瀑布的假如 — {f} 为 0 %"
 }

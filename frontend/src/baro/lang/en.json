@@ -3035,5 +3035,18 @@
  "baro.cmd.fprun.spanZoom": "Zoom to span",
  "baro.cmd.fprun.spanZoomOne": "Zoom the chosen span across — Z",
  "baro.keys.c.spanZoom": "Zoom to the chosen span (same as [⤢ Zoom] at its end)",
- "baro.bi.cardPress": "Click — this index's story in the detail pane on the right"
+ "baro.bi.cardPress": "Click — this index's story in the detail pane on the right",
+ "baro.wf.title": "What if — this factor were gone",
+ "baro.wf.assume": "An assumption — not an actual judgment",
+ "baro.wf.hint": "Check a factor to see the margin · grade without it — the checks before the waterfall rows are the same",
+ "baro.wf.changed": "Layer the grade changed",
+ "baro.wf.layerN": "layer {n}",
+ "baro.wf.none": "none",
+ "baro.wf.after": "Waterfall after",
+ "baro.wf.moved": "· decisive layer {a} → {b} · {p} → {q}",
+ "baro.wf.same": "· decisive layer · camera unchanged",
+ "baro.wf.whole": "Across this equipment × model ▸",
+ "baro.wf.wholeTip": "This one bar → every bar of the equipment × model",
+ "baro.wf.wholeOff": "Choose a factor first",
+ "baro.wf.carry": "What if from the waterfall — {f} at 0 %"
 }

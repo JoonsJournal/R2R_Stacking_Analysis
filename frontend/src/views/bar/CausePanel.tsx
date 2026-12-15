@@ -10,18 +10,25 @@ import { fmt } from '../../lib/format';
 import { gradeColor, gradeFromDb } from '../../lib/grade';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 import { useWinHosted } from '../../lib/winOpt';
+import { useWinWords } from '../../lib/winStore';
 import { chipLayout, camsOf } from '../../lib/cameraLines';
 import { L as name, Lshort, Ltip } from '../../lib/labels';
 
 const W0 = 320, ROW = 18, LABEL = 118;
 
-export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail; onClose?: () => void; flow?: BarContext['datum'] }) {
+export function CausePanel({ detail, onClose, flow = null, onWhole }: { detail: BarDetail; onClose?: () => void; flow?: BarContext['datum'];
+  /** 검토 S8-9a Q-3: [이 설비 × 모델 전체에서 ▸] — the 만약 보기 window with these factors (P2 · 0 %) as its chip (a 2판 window gives it) */
+  onWhole?: (factors: string[]) => void }) {
+  // (검토 S8-9a Q-3 · U-162: the factors taken out — one value for the waterfall's checks and the section's)
+  const [drop, setDrop] = useState<string[]>([]);
+  const toggleDrop = (k: string) => setDrop((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
   const [layer, setLayer] = useState<number | null>(null);
   const ds = useBarDataset(); // (6단계 요인 폭포: the window's data set in a 2판 window — none in the old frame)
   const [r, err] = useAsync(() => api.marginCause(detail.uid, layer, ds), [detail.uid, layer, ds]);
   const [lv] = useAsync(() => api.factorLevels(detail.uid, ds).catch(() => null), [detail.uid, ds]); // (7-나 걸음 3 · R2: the factors at their level)
   const levels = useMemo(() => Object.fromEntries((lv?.factors ?? []).map((f) => [f.key, f])), [lv]);
   const set = useBarSet();
+  const hostedP = useWinHosted();
   const focusCol = useBarUI('focusCol');
   const focusCam = useBarUI('focusCam');
   const cams = useMemo(() => camsOf((detail.nominal.cameras?.points ?? []).map((p) => ({ channel: p.channel, pos: p.pos, xy: p.xy_um as [number, number], off: p.off }))
@@ -71,7 +78,7 @@ export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail
               ))}
             </div>
           )}
-          {!r.e_grade && <Waterfall r={r} levels={levels} focus={focusCol} onFactor={(col) => set({ focusCol: focusCol === col ? null : col })} />}
+          {!r.e_grade && <Waterfall r={r} levels={levels} focus={focusCol} onFactor={(col) => set({ focusCol: focusCol === col ? null : col })} drop={hostedP ? drop : undefined} onDrop={hostedP ? toggleDrop : undefined} />}
           <div className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
             <div>
               <div className="muted">결정 카메라 · {r.decisive.lw} 방향</div>
@@ -96,7 +103,7 @@ export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail
             </div>
           </div>
           {!r.e_grade && r.rates && r.rates.length > 0 && <WhyCam r={r} />}
-          {!r.e_grade && <WhatIfBox detail={detail} r={r} />}
+          {!r.e_grade && <WhatIfBox detail={detail} r={r} drop={drop} toggle={toggleDrop} onWhole={onWhole} />}
           {r.rebase && <DatumBox r={r} flow={flow} />}
         </>
       )}
@@ -120,9 +127,9 @@ function spanOf(rs: MarginCause[]): [number, number] {
   return [lo - 2, hi + 1];
 }
 
-function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
+function WhatIfBox({ detail, r, drop, toggle, onWhole }: { detail: BarDetail; r: MarginCause; drop: string[]; toggle: (k: string) => void; onWhole?: (factors: string[]) => void }) {
   const hosted = useWinHosted();
-  const [drop, setDrop] = useState<string[]>([]);
+  const wd = useWinWords();
   const set = useBarSet();
   const w = useBarUI('whatIf');
   const ds = useBarDataset();
@@ -142,7 +149,7 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
     api.whatIfCause(detail.uid, drop, ds).then((x) => { if (live) setAfter(x.status === 'ok' ? x : null); }).catch(() => live && setAfter(null));
     return () => { live = false; };
   }, [drop.join(','), detail.uid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toggle = (k: string) => setDrop((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
+  if (hosted) return <WhatIfSection r={r} drop={drop} toggle={toggle} w={w} after={after} err={err} onWhole={onWhole} wd={wd} />;
   return (
     <div className="small whatif" data-testid="whatif">
       <div className="muted">{name('what_if')} — 체크한 요인을 모든 층·카메라에서 빼고 마진을 다시 계산 (마진율 칸에 점선)</div>
@@ -182,6 +189,55 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
       {drop.length === 0 && <div className="muted" data-testid="whatif-after-none">요인을 고르면 여기에 개선 뒤 폭포</div>}
     </div>
   );
+}
+
+/** 검토 S8-9a Q-3 (U-162's line left — field 12/15b: the what-if hid under small words): in a 2판 window the section stands at the
+ *  level of '원인 — 등급 변화' — its title · '가정 — 실제 판정이 아님' · the groups' checks at body size (a line a group · 28 px to
+ *  press — the waterfall's rows carry the same checks) · the result as big numbers (grade boxes · MARGIN · the layer the grade
+ *  changed) · the waterfall after (same scale · same width) · [이 설비 × 모델 전체에서 ▸]. Words from the terms. */
+function WhatIfSection({ r, drop, toggle, w, after, err, onWhole, wd }: { r: MarginCause; drop: string[]; toggle: (k: string) => void; w: ReturnType<typeof useBarUI<'whatIf'>>;
+  after: MarginCause | null; err: string | null; onWhole?: (factors: string[]) => void; wd: ReturnType<typeof useWinWords> }) {
+  const big = (p: number | null | undefined) => p != null && Math.abs(p) >= 0.05;
+  const groups = (r.groups ?? []).filter((g) => big(g.pct_p));
+  const factorsOut = [...new Set([...drop.filter((k) => r.factors.some((f) => f.key === k)), ...groups.filter((g) => drop.includes(g.key)).flatMap((g) => r.factors.filter((f) => f.group === g.key).map((f) => f.key))])];
+  const box = (g: string | null | undefined) => <span className="grade-box" data-grade={g ?? ''} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 36, height: 36, borderRadius: 4, fontSize: 22, fontWeight: 700, color: '#fff', background: g ? gradeColor(g as 'A') : 'var(--stroke-2)' }}>{g ?? '–'}</span>;
+  const layers = (xs: { layer: number }[]) => (xs.length ? xs.map((x) => wd('baro.wf.layerN', { n: x.layer }, `${x.layer} 층`)).join(', ') : wd('baro.wf.none', {}, '없음'));
+  return (
+    <div className="whatif whatif-section" data-testid="whatif" data-level="section" style={{ marginTop: 16 }}>
+      <div className="row" style={{ alignItems: 'baseline', gap: 12 }}>
+        <span className="panel-title" data-testid="whatif-title">{wd('baro.wf.title', {}, '만약 — 이 요인을 없애면')}</span>
+        <span className="t-body" style={{ color: 'var(--status-warn)' }} data-testid="whatif-assume">{wd('baro.wf.assume', {}, '가정 — 실제 판정이 아님')}</span>
+      </div>
+      <div className="t-body" data-testid="whatif-groups" style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: '6px 0' }}>
+        {groups.map((g) => (
+          <div key={g.key} className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center', minHeight: 28 }}>
+            <label className="row" style={{ gap: 6, fontWeight: 700, minHeight: 28, alignItems: 'center' }}>
+              <input type="checkbox" data-testid="whatif-group" data-key={g.key} checked={drop.includes(g.key)} onChange={() => toggle(g.key)} style={{ width: 18, height: 18 }} />{g.name}</label>
+            {r.factors.filter((f) => f.group === g.key && big(f.pct_p)).filter((f, _i, fs) => !(fs.length === 1 && f.name === g.name)).map((f) => (
+              <label key={f.key} className="row" style={{ gap: 6, minHeight: 28, alignItems: 'center' }}>
+                <input type="checkbox" data-testid="whatif-factor" data-key={f.key} disabled={drop.includes(g.key)} checked={drop.includes(f.key) || drop.includes(g.key)} onChange={() => toggle(f.key)} style={{ width: 18, height: 18 }} />{f.name}</label>))}
+          </div>))}
+      </div>
+      {drop.length === 0 && <div className="t-body muted" data-testid="whatif-after-none">{wd('baro.wf.hint', {}, '요인의 체크를 켜면 그 요인을 뺀 마진 · 등급을 봄 — 폭포의 줄 앞 체크도 같음')}</div>}
+      {w && drop.length > 0 && (
+        <div data-testid="whatif-result" className="row" style={{ gap: 28, alignItems: 'center', flexWrap: 'wrap', margin: '8px 0' }}>
+          <span className="row" style={{ gap: 8, alignItems: 'center' }} data-testid="whatif-grades" data-from={w.final_grade_orig ?? ''} data-to={w.final_grade ?? ''}>{box(w.final_grade_orig)}<span style={{ fontSize: 22 }}>→</span>{box(w.final_grade)}</span>
+          <span className="t-body" data-testid="whatif-margin">MARGIN <b style={{ fontSize: 22 }}>{fmt([...w.margin_orig].reverse().find((v) => v != null) ?? null, 1)} → {fmt(w.final_margin, 1)} %</b></span>
+          <span className="t-body" data-testid="whatif-layers">{wd('baro.wf.changed', {}, '등급이 바뀐 층')} <b style={{ fontSize: 18 }}>{layers(w.drops_orig)} → {layers(w.drops)}</b></span>
+        </div>)}
+      {err && <div className="warn-txt">{err}</div>}
+      {drop.length > 0 && after && (
+        <div data-testid="whatif-after" data-layer={after.layer} data-point={`${after.decisive.point}${after.decisive.lw}`} style={{ marginTop: 6 }}>
+          <div className="t-body"><b>{wd('baro.wf.after', {}, '개선 뒤 폭포')}</b>{' '}
+            {after.layer !== r.layer || after.decisive.point !== r.decisive.point || after.decisive.lw !== r.decisive.lw
+              ? wd('baro.wf.moved', { a: r.layer, b: after.layer, p: `${r.decisive.point}${r.decisive.lw}`, q: `${after.decisive.point}${after.decisive.lw}` }, `· 결정 층 ${r.layer} → ${after.layer} · ${r.decisive.point}${r.decisive.lw} → ${after.decisive.point}${after.decisive.lw}`)
+              : wd('baro.wf.same', {}, '· 결정 층 · 카메라 그대로')}</div>
+          <Waterfall r={after} focus={null} onFactor={() => {}} span={spanOf([r])} testid="whatif-after-waterfall" ghost={{ r, drop }} />
+        </div>)}
+      {onWhole && <button type="button" className="core-btn t-body" data-testid="whatif-whole" disabled={!factorsOut.length} style={{ marginTop: 8 }}
+        title={factorsOut.length ? wd('baro.wf.wholeTip', {}, '이 bar 하나 → 설비 × 모델의 모든 bar') : wd('baro.wf.wholeOff', {}, '요인을 먼저 고르세요')}
+        onClick={() => onWhole(factorsOut)}>{wd('baro.wf.whole', {}, '이 설비 × 모델 전체에서 ▸')}</button>}
+    </div>);
 }
 
 /** 7-나 걸음 5 (§4-1 · U-162 ⑥): why this camera — the eight margin rates at the decisive layer as small bars (the smallest = the
@@ -280,7 +336,8 @@ function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
 /** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
 const LEVEL_WORD: Record<string, string> = { eq: '설비 공통', roll: '이 롤만', bar: '이 bar 만' }; // (R2's chip — a mark, not a verdict)
 
-function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall', ghost }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string; ghost?: { r: MarginCause; drop: string[] } }) {
+function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall', ghost, drop, onDrop }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string; ghost?: { r: MarginCause; drop: string[] };
+  /** 검토 S8-9a Q-3: a check before each row's name — the 만약 section's value (a 2판 window) */ drop?: string[]; onDrop?: (key: string) => void }) {
   const [open, setOpen] = useState<string[]>([]);
   // (6단계 걸음 12 — S6-4 §4: a 2판 window gives the values their own column right of the bars — they lay over the bars; rc8's 320 px as it was)
   const hosted = useWinHosted();
@@ -300,7 +357,7 @@ function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-wate
   const big = (p: number | null) => p != null && Math.abs(p) >= 0.05;
   const groups = (r.groups ?? []).filter((g) => big(g.pct_p)).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0));
   // a: where the row's step starts. An open group's factors walk its step below it; the next group starts at its end.
-  type Row = { kind: 'group' | 'factor'; key: string; name: string; um: number; share: number; pct: number; a: number; column?: string; open?: boolean; ghost?: boolean };
+  type Row = { kind: 'group' | 'factor'; key: string; name: string; um: number; share: number; pct: number; a: number; column?: string; open?: boolean; ghost?: boolean; group?: string };
   const rows: Row[] = [];
   let at = 100;
   for (const g of groups) {
@@ -309,7 +366,7 @@ function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-wate
     if (isOpen) {
       let fa = at;
       r.factors.filter((f) => f.group === g.key && big(f.pct_p)).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0)).forEach((f) => {
-        rows.push({ kind: 'factor', key: f.key, name: f.name, um: f.um, share: f.share, pct: f.pct_p ?? 0, a: fa, column: f.column });
+        rows.push({ kind: 'factor', key: f.key, name: f.name, um: f.um, share: f.share, pct: f.pct_p ?? 0, a: fa, column: f.column, group: g.key });
         fa -= f.pct_p ?? 0;
       });
     }
@@ -358,7 +415,12 @@ function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-wate
         return (
           <g key={f.key} data-testid={f.kind === 'group' ? 'cause-group' : 'cause-factor'} data-key={f.key} data-name={f.name}
             data-col={f.column} data-open={f.kind === 'group' ? (f.open ? 1 : 0) : undefined} style={{ cursor: 'pointer' }} onClick={click}>
-            <text x={f.kind === 'factor' ? 8 : 0} y={TY(y)} fontSize={f.kind === 'group' ? FS : FS2} fontWeight={on || f.kind === 'group' ? 700 : 400}>{label}</text>
+            {onDrop && drop && (() => { const ck = drop.includes(f.key) || (!!f.group && drop.includes(f.group)), dis = !!f.group && drop.includes(f.group), cy = TY(y) - FS + 2, cx = f.kind === 'factor' ? 8 : 0;
+              return <g data-testid="wf-check" data-key={f.key} data-on={ck ? 1 : 0} style={{ cursor: dis ? 'default' : 'pointer' }} onClick={(e) => { e.stopPropagation(); if (!dis) onDrop(f.key); }}>
+                <rect x={cx} y={cy} width={14} height={14} rx={2} fill={ck ? 'var(--accent)' : 'none'} stroke="currentColor" strokeOpacity={dis ? 0.3 : 0.8} />
+                {ck && <path d={`M${cx + 3} ${cy + 7} l3 3 l5 -6`} fill="none" stroke="#fff" strokeWidth={2} />}
+                <rect x={cx - 6} y={cy - 7} width={26} height={28} fill="transparent" /><title>만약 — 이 요인을 빼 봄</title></g>; })()}
+            <text x={(f.kind === 'factor' ? 8 : 0) + (onDrop && drop ? 20 : 0)} y={TY(y)} fontSize={f.kind === 'group' ? FS : FS2} fontWeight={on || f.kind === 'group' ? 700 : 400}>{label}</text>
             <rect x={x(Math.min(a, b))} y={hosted ? y + (RW - BH) / 2 : y + 3} width={Math.max(1, Math.abs(x(a) - x(b)))} height={BH}
               fill={gave ? '#2E7D32' : '#D9480F'} opacity={f.kind === 'group' ? (f.open ? 0.35 : 0.85) : on ? 1 : 0.7} stroke={on ? '#1C1F24' : 'none'} />
             <title>{`${f.kind === 'factor' ? Ltip(f.key) : f.name}: ${fmt(f.um, 2)} µm · ${gave ? '되돌림 ' : ''}${fmt(Math.abs(f.pct), 1)} %p · 변위의 ${fmt(f.share * 100, 0)} %${f.kind === 'group' ? ' — 눌러 세부 요인 펼치기' : ''}`}</title>
