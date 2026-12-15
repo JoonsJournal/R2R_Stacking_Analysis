@@ -12,7 +12,7 @@ export function withDoubleLook(Body: ComponentType<BodyProps>): ComponentType<Bo
   const Wrapped = (p: BodyProps) => {
     const looked = useRef(0);
     const pl = useRef(p.look); pl.current = p.look;
-    const look = useCallback((ref: TargetRef) => { looked.current = Date.now(); pl.current(ref); }, []);
+    const look = useCallback((ref: TargetRef, tab?: Parameters<BodyProps['look']>[1]) => { looked.current = Date.now(); pl.current(ref, tab); }, []);
     return createElement('div', {
       style: { display: 'contents' }, 'data-dbl-look': '',
       onDoubleClick: (e: MouseEvent) => {

@@ -22,8 +22,8 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   pickMany?: (refs: TargetRef[]) => void;
   /** The frame's quick menu for this target at the point (step 6 — never a menu of the window's own). */
   menu: (at: TargetRef | MenuAt, x: number, y: number) => void;
-  /** A double click (U-43): the detail pane looks at this target (step 8). */
-  look: (ref: TargetRef) => void;
+  /** A double click (U-43): the detail pane looks at this target (step 8) · 검토 S8-9a Q-1: on that tab (none: 대상). */
+  look: (ref: TargetRef, tab?: 'target' | 'picked' | 'result' | 'option') => void;
   /** 5단계 (review S5-11 (다)): open a window of another kind for what is chosen — as its ribbon command `open.<kind>`. */
   open?: (kind: string, at?: Record<string, unknown>) => void; // (at: the group's view values the window opens on — review S7-57b #6)
   /** F2 ④: the window is bound to its own set (opened side by side with others of its group) — what only such windows share. */

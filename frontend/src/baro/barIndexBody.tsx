@@ -6,7 +6,7 @@
 // current bar's row marked, a last row of the median and the range of each column (PRECHECK_6 §2 ②).
 import { useOldSettings } from './oldSettings';
 import { useBarDetail, useBarHost, useBarMenu } from './barShared';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { BarHostContext } from '../lib/barHost';
 import { cumulativeFromPrefix } from '../lib/stats';
@@ -48,7 +48,7 @@ export function u140Line(n: { clean?: boolean; why?: string | null; k?: number; 
   return n.labels?.length ? t('baro.bi.labels', { w: n.labels.map((l) => `${l.words} ${l.z_mad > 0 ? t('baro.bi.more') : t('baro.bi.less')}`).join(' · '), k, m }) : t('baro.bi.usualRange', { k, m });
 }
 
-export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
+export function BarIndexBody({ resolved, win, view, opt, menu, look }: BodyProps) {
   const barMenu = useBarMenu(menu, resolved.units[0]?.ref, { win, placeOf: (el) => { const tr = el.closest('tr[data-key]'); if (!tr) return null; const td = tr.querySelectorAll('td');
     return { place: 'cell', key: tr.getAttribute('data-key') ?? '', head: (td[0]?.textContent ?? '').trim(), value: (td[1]?.textContent ?? '').trim() }; } }); // (② a row of the bar's table — 이 값 복사) // (걸음 2-5: the frame's menu of this bar — a right press that was not a drag)
   const settingsOld = useOldSettings(); // (검토 S7-140 · 밤 barindex · scenario_walk: rc8's cards read the old settings — asked here, drawn when they are in; it threw and took the app down)
@@ -69,6 +69,12 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
   const vw = (opt.view as string) ?? 'auto', cards = vw === 'card' || (vw === 'auto' && !many);
   const { detail } = useBarDetail(cards ? resolved : { ...resolved, units: [] }, `${win}:bar`); // (its own result slot — the window's is the table's question)
   const { host } = useBarHost(view, cards ? uid : null, cards ? detail : null, win, dataset);
+  // 검토 S8-9a Q-1 (field 12/15b): a card pressed → its story shows — the detail pane opened on '결과' (the story is drawn there only)
+  const lookR = useRef(look); lookR.current = look;
+  const refR = useRef(resolved.units[0]?.ref); refR.current = resolved.units[0]?.ref;
+  const hostL = useMemo(() => (host.set ? { ...host, set: (patch: Parameters<NonNullable<typeof host.set>>[0]) => {
+    const rest = host.set!(patch); if (typeof patch.storyIndex === 'string' && refR.current) lookR.current(refR.current, 'result'); return rest; } } : host), [host]);
+  const storyAt = (k: string) => { host.set?.({ storyIndex: k, showAnalysis: true, explain: null }); if (refR.current) lookR.current(refR.current, 'result'); };
   const cum = useMemo(() => cumulativeFromPrefix(null, detail?.layers.layer_idx.length ?? 0), [detail]);
   const groupWords = (x: NormIndex) => (x.level === 'model' ? t('baro.bi.levelModel', { n: x.n }) : x.level === 'equip' ? t('baro.bi.levelEquip', { n: x.n, min: d?.min_group ?? 20 }) : x.level === 'all' ? t('baro.bi.levelAll', { n: x.n, min: d?.min_group ?? 20 }) : t('baro.bi.levelNone'));
   return (
@@ -88,7 +94,9 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
             <thead><tr className="t-label"><th style={{ textAlign: 'left' }}>{t('baro.bi.bar')}</th>{head.map((x) => { // (review S6-3 §3 ①: the column's MAD said — a column all one colour is a tight group)
               const mads = all.bars.map((b) => zOf(b, x.key)?.mad).filter((m): m is number => m != null); const m = median(mads);
               const tip = `${m == null || m === 0 ? t('baro.bi.colFlat', { w: x.words }) : t('baro.bi.colTip', { w: x.words, mad: fmt(m * x.scale) })}${INDEX_GROUP[x.key] ? ` · ${t('baro.bi.colGroup')} ${t(`baro.opt.barindex.cols.${INDEX_GROUP[x.key]}`)}` : ''}`;
-              return <th key={x.key} data-key={x.key} data-mad={m ?? ''} style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title={tip}>{x.words}</th>; })}</tr></thead>
+              const ck = CARD_OF[x.key]; // (S8-9a Q-1: a column head of a card's index → the story in the detail pane, as the card)
+              return <th key={x.key} data-key={x.key} data-mad={m ?? ''} data-story={ck ?? undefined} style={{ textAlign: 'right', whiteSpace: 'nowrap', cursor: ck ? 'pointer' : undefined }} title={ck ? `${tip} · ${t('baro.bi.cardPress')}` : tip}
+                onClick={ck ? () => storyAt(ck) : undefined}>{x.words}</th>; })}</tr></thead>
             <tbody>
               {all.bars.map((b) => (
                 <tr key={b.uid} data-uid={b.uid} data-clean={b.clean ? '1' : '0'} className={b.uid === uid ? 'baro-index-cur' : undefined} aria-current={b.uid === uid || undefined}>
@@ -121,7 +129,7 @@ export function BarIndexBody({ resolved, win, view, opt, menu }: BodyProps) {
         <div data-testid="barindex-cards" className="baro-old baro-index-cards">
           {d && <style>{d.indices.filter((x) => x.out && CARD_OF[x.key]).map((x) => `.baro-index-cards [data-testid=card-${CARD_OF[x.key]}] { outline: 2px solid var(--text-1); outline-offset: -2px; }`).join('\n')}</style>}{/* (S7-58 §2-1: a card off the usual marked as the table marks it) */}
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts use the router's hooks — as the 원인 분석 window) */}
-            <BarHostContext.Provider value={host}><IndexCards detail={detail} cum={cum} head={null} /></BarHostContext.Provider>
+            <BarHostContext.Provider value={hostL}><IndexCards detail={detail} cum={cum} head={null} /></BarHostContext.Provider>
           </MemoryRouter>
         </div>)}
       {d && !cards && (
@@ -174,12 +182,14 @@ export function BarIndexResult(p: BodyProps) {
 function BarIndexResultInner({ resolved, win, view }: BodyProps) {
   const { uid, dataset, detail } = useBarDetail(resolved, `${win}:bar`);
   const { host } = useBarHost(view, uid, detail, win, dataset);
+  const story = host.get('storyIndex'), box = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (story) box.current?.querySelector('[data-testid=index-story], .index-story')?.scrollIntoView({ block: 'start' }); }, [story]); // (S8-9a Q-1: the story in view)
   const ref = resolved.units[0]?.ref;
   const qn = useMemo<Question | null>(() => (uid && dataset && ref?.kind === 'bar' ? { what: 'barnorm', root: dataset, target: `ok|whole|${keyOf(ref)}[]` } : null), [uid, dataset, ref]);
   const n = useResult(win, qn, 'sum'); const nd = (n.cell?.state === 'ready' ? n.cell.data : null) as Norm | null; // (the body's own question — asked once)
   if (!detail) return null;
   return (
-    <div className="baro-old baro-detail-part" data-testid="barindex-result">
+    <div ref={box} className="baro-old baro-detail-part" data-testid="barindex-result" data-story={story ?? ''}>
       {nd && <div className="t-label" style={{ marginBottom: 8 }} data-testid="barindex-note">{t('baro.bi.note')} · {t('baro.bi.kNote', { k: nd.k ?? 3, m: (nd.k_mad ?? 4.45).toFixed(2) })}</div>}{/* (S7-58 §2-3: the long note left the body) */}
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <BarHostContext.Provider value={host}><IndexStory detail={detail} /></BarHostContext.Provider>

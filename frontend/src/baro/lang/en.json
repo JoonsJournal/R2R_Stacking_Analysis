@@ -3034,5 +3034,6 @@
  "baro.g.zoom": "Zoom",
  "baro.cmd.fprun.spanZoom": "Zoom to span",
  "baro.cmd.fprun.spanZoomOne": "Zoom the chosen span across — Z",
- "baro.keys.c.spanZoom": "Zoom to the chosen span (same as [⤢ Zoom] at its end)"
+ "baro.keys.c.spanZoom": "Zoom to the chosen span (same as [⤢ Zoom] at its end)",
+ "baro.bi.cardPress": "Click — this index's story in the detail pane on the right"
 }

@@ -25,6 +25,6 @@ export function useDetail(W: World, S: Selection) {
     toggle: () => put({ open: !dt.open }),
     close: () => { put({ open: false }); setPin(null); },
     /** Open on this (a double click · the menu's 상세 보기 — D-2 · D-3); kept until the set changes. */
-    lookAt: (ref: TargetRef | undefined) => { setLook(ref ? { ref, of: S.membersKey } : null); put({ open: true, tab: 'target' }); },
+    lookAt: (ref: TargetRef | undefined, tab: DetailTab = 'target') => { setLook(ref ? { ref, of: S.membersKey } : null); put({ open: true, tab }); }, // (S8-9a Q-1: a tab asked)
   };
 }

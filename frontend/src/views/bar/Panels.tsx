@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import { AXIS } from '../../lib/palette';
 import type { BarDetail, BaselineEntry, CamSeries, MarginCause, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
@@ -13,7 +14,7 @@ import { useUI } from '../../store';
 import { shownLayer } from '../../lib/layerName';
 import { useWinHosted, useWinOpt } from '../../lib/winOpt';
 import { useWinWords } from '../../lib/winStore';
-import { useBarUI, useBarSet } from '../../lib/barHost';
+import { BarHostContext, useBarUI, useBarSet } from '../../lib/barHost';
 import { LayerSplit } from './LayerSplit';
 import { openFp } from '../../lib/fpWindows';
 import { appSettings } from '../../lib/appSettings';
@@ -70,6 +71,8 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
 }) {
   const story = useBarUI('storyIndex'); // (6단계 설명 사슬: the group's in a 2판 window)
   const setUI = useBarSet();
+  const wd = useWinWords(), hosted = useContext(BarHostContext) != null; // (검토 S8-9a Q-1: in a 2판 window the story is in the detail pane — the tip says where)
+  const pressTip = hosted ? wd('baro.bi.cardPress', {}, '누르면 오른쪽 상세 창에 이 지수의 풀이') : '누르면 이 지수의 결론';
   const f = detail.features;
   const live = head != null;
   const k = head ?? 0;
@@ -154,7 +157,7 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
           return (
             <div key={c.key} data-testid={`card-${c.key}`} className={`card clickable${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}${on ? ' on' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }}
-              title={`${tip ? `${tip} · ` : ''}누르면 이 지수의 결론`} role="button" tabIndex={0} aria-pressed={on}
+              title={`${tip ? `${tip} · ` : ''}${pressTip}`} role="button" tabIndex={0} aria-pressed={on}
               onClick={() => setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null })}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null }); } }}>
               <div className="k"><span>{c.title}</span>

@@ -3034,5 +3034,6 @@
  "baro.g.zoom": "放大",
  "baro.cmd.fprun.spanZoom": "放大到所选区间",
  "baro.cmd.fprun.spanZoomOne": "仅横向放大所选区间 — Z",
- "baro.keys.c.spanZoom": "放大到所选区间(与区间末端的 [⤢ 放大] 相同)"
+ "baro.keys.c.spanZoom": "放大到所选区间(与区间末端的 [⤢ 放大] 相同)",
+ "baro.bi.cardPress": "点击 — 在右侧详情窗显示此指数的说明"
 }

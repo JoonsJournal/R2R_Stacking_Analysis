@@ -34,7 +34,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   /** What each window's body says for its frame (step 11 — kept by the frame: the detail pane reads it too, S4-25). */
   reports: Record<string, WinReport>; setReports: (f: (m: Record<string, WinReport>) => Record<string, WinReport>) => void;
   /** The frame's quick menu (a window's body asks it for a target — step 6; the window it came from — S4-55). */ onMenu?: (at: TargetRef | MenuAt, x: number, y: number, win?: string) => void;
-  /** The detail pane looks at a target (a double click in a window — U-43, step 8). */ onLook?: (ref: TargetRef) => void;
+  /** The detail pane looks at a target (a double click in a window — U-43, step 8) · on a tab (S8-9a Q-1). */ onLook?: (ref: TargetRef, tab?: 'target' | 'picked' | 'result' | 'option') => void;
   /** A body opens a window of another kind (review S5-11 (다) — the ribbon's open.<kind>); `from` — that body's window. */ onOpen?: (kind: string, at?: Record<string, unknown>, from?: string) => void;
   /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
   /** What covers the board (the start panel · a dialog — UI_08 4장). */ cover?: ReactNode }): ReactNode {
@@ -124,7 +124,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
                 pickMany={(refs) => S.pickAll(refs)}
-                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, mods); }} /* (rc5 #2: a press in a window is the frame's '지금 묶음') */ menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k, at) => onOpen?.(k, at, id)} bound={!!win.binding && win.binding.set !== 'follow'}
+                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); W.act([...(c ?? []), putLead(W.host, { ref, win: id })]); if (!c) S.pick(ref, mods); }} /* (rc5 #2: a press in a window is the frame's '지금 묶음') */ menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref, tab) => onLook?.(ref, tab)} open={(k, at) => onOpen?.(k, at, id)} bound={!!win.binding && win.binding.set !== 'follow'}
                 lead={(ref) => W.act([putLead(W.host, ref ? { ref, win: id } : null)])}
                 leadRef={ledBy ? lead!.ref : null}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
