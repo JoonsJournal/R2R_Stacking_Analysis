@@ -355,6 +355,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
         {!q && !V.hosted && <RangeSelect id="lhr" autoNote="p2–p98, 선택 롤 전체" fixedNote={`${c.kind === 'diverging' ? '±' : '0…'}${c.max} ${c.unit}`} />}
         {q && view !== 'diff' ? <QualityBar q={q} limits={grids.find((g) => g.bars.some((b) => b?.limits))?.bars.find((b) => b?.limits)?.limits ?? null} />
           : <ColorBar scale={sc} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />}
+        {data && data.length > 0 && data.every((d) => d.bars.length > 0 && !d.max_layer) && <span className="small warn-txt" data-testid="lh-nolayers">고른 롤에 셈한 층 값이 없음 — bar 모두 쓸 수 있는 bar 가 아님(층 수 모자람 따위 · 롤 매트릭스의 줄)</span>}{/* (검토 S8-13b §2-2: not 1-layer columns with no word) */}
         {noQuality && <span className="small warn-txt" data-testid="lh-quality-none">{wd('baro.hm.qualityNone', {}, 'GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)')}</span>}
         {!V.hosted && <ChartTools name="heatmap" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} onValueFit={() => setFitVis(true)} noParity />}
         {!V.hosted && view !== 'diff' && <button type="button" className={`btn sm${fitVis ? ' on' : ''}`} aria-pressed={fitVis} data-testid="lh-fit" title="색 범위를 보이는 칸(확대한 bar · 층)에 맞춤 — 다시 누르면 고른 롤 전체" onClick={() => setFitVis(!fitVis)}>색 맞춤</button>}
