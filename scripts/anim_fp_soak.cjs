@@ -51,8 +51,10 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
     if (MODE === 'pop') { fpw = await out('fprun'); anw = await out('rollanim'); await anw.getByTestId('anim-body').first().waitFor({ timeout: 120000 }); }
     if (MODE === 'old') { // (the old screen's animation page — the rolls the card opened)
       const rl = await p.getByTestId('anim-body').last().getAttribute('data-rolls');
-      anw = await ctx.newPage(); anw.on('pageerror', (e) => errors.push(`old: ${String(e).slice(0, 200)}`));
-      await anw.goto(`${BASE}/roll-anim?eq=${encodeURIComponent(EQ)}&rolls=${encodeURIComponent(rl)}`, { waitUntil: 'networkidle' });
+      // (its own context: shell=old is remembered in the browser's storage — the main page keeps its frame)
+      const octx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); await octx.addInitScript(() => { const g = window; g.__frames = 0; g.__lost = 0; const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); for (const ev of ['webglcontextlost', 'contextlost']) document.addEventListener(ev, () => { g.__lost += 1; }, true); });
+      anw = await octx.newPage(); anw.on('pageerror', (e) => errors.push(`old: ${String(e).slice(0, 200)}`));
+      await anw.goto(`${BASE}/roll-anim?shell=old&eq=${encodeURIComponent(EQ)}&rolls=${encodeURIComponent(rl)}`, { waitUntil: 'networkidle' });
       await anw.getByTestId('anim').first().waitFor({ timeout: 120000 });
     }
     await anw.waitForTimeout(2000);
@@ -64,6 +66,11 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
     const read = async () => Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([k, pg]) => [k, await pg.evaluate(() => ({
       sent: window.__msgs ?? 0, resized: window.__sets ?? 0, frames: window.__frames ?? 0, lost: window.__lost ?? 0,
       heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6), draws: window.__animDraws ?? 0 })).catch(() => null)])));
+    // (검토 S8-8 R-5 라: chrome://gpu's log before · after — GPULOG=<path stem>: its text and a picture, kept out of the repository)
+    const gpuLog = async (tag) => { if (!process.env.GPULOG || !SHOWN) return; const g = await ctx.newPage();
+      try { await g.goto('chrome://gpu'); await g.waitForTimeout(2500); fs.writeFileSync(`${process.env.GPULOG}_${tag}.txt`, await g.evaluate(() => { const deep = (n) => [n.innerText ?? '', ...[...(n.querySelectorAll?.('*') ?? [])].filter((e) => e.shadowRoot).map((e) => deep(e.shadowRoot))].join('\n'); return deep(document.body); })); await g.screenshot({ path: `${process.env.GPULOG}_${tag}.png`, fullPage: true }); }
+      catch (e) { fs.writeFileSync(`${process.env.GPULOG}_${tag}.txt`, `chrome://gpu not opened: ${String(e).slice(0, 200)}`); } await g.close().catch(() => {}); };
+    await gpuLog('before');
     let prev = await read(), prevF = fetches; const t0 = Date.now();
     while ((Date.now() - t0) / 1000 < DUR) {
       await p.waitForTimeout(10000); await play().catch(() => {});
@@ -73,6 +80,7 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
         fps: { fp: d('fp', 'frames') / 10, anim: d('anim', 'frames') / 10 }, drawsPerS: d('anim', 'draws') / 10 });
       prev = now; prevF = fetches;
     }
+    await gpuLog('after');
   } catch (e) { errors.push(String(e).slice(0, 300)); }
   await b.close();
   const sum = (f) => rows.reduce((s, r) => s + (f(r) ?? 0), 0), n = rows.length || 1;
