@@ -21,7 +21,8 @@ const BAR = new Set(['bar3d', 'barindex', 'barfpall', 'baroverlap', 'barprof', '
     await W.closeAll(p);
     const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
     await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
-    await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(600); await row(5, 0).click(); await p.waitForTimeout(400); // (one bar)
+    if (process.env.START === 'root') { await row(1, 0).click(); await p.waitForTimeout(400); } // (S8-9 §2-2: the data set picked — the grids that want two equipments or more open on it)
+    else { await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(600); await row(5, 0).click(); await p.waitForTimeout(400); } // (one bar)
     const openKind = async (k) => {
       for (const tab of ['tab.bar', 'tab.roll', 'tab.eq', 'tab.cause']) {
         await p.click(`.core-ribbon-tabs [data-tab="${tab}"]`).catch(() => {}); await p.waitForTimeout(100);
@@ -72,5 +73,5 @@ const BAR = new Set(['bar3d', 'barindex', 'barfpall', 'baroverlap', 'barprof', '
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 2 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit((process.env.KINDS ? table.every((x) => x[1] === '됨') : res.length === 2 && res.every((r) => r.ok)) && !errors.length ? 0 : 1); // (KINDS given: every one of them 됨)
 })();

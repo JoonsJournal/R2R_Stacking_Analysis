@@ -74,9 +74,10 @@ const SWEEP = ['fpchart', 'rollcmp', 'rolloverlay', 'rollchain', 'rolltrend', 'b
         if (!(await openKind(k))) return '리본에 없음';
         await p.waitForTimeout(4000);
         const wn = p.locator('section.core-win').last();
-        const el = await wn.evaluateHandle((w) => { const cs = [...w.querySelectorAll('canvas, svg')].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 200 && x.r.height > 80).sort((a, c) => c.r.width * c.r.height - a.r.width * a.r.height); return cs[0]?.e ?? null; });
-        const bb = el ? await el.asElement()?.boundingBox() : null;
-        if (!bb) return '그림 없음';
+        // (S8-9 §2-1: the largest drawing, else the window's body — two answers only: 됨 · 구간 고름 없음)
+        const el = await wn.evaluateHandle((w) => { const body = w.querySelector('.core-win-body') ?? w; const cs = [...body.querySelectorAll('canvas, svg')].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 150 && x.r.height > 60).sort((a, c) => c.r.width * c.r.height - a.r.width * a.r.height); return cs[0]?.e ?? body; });
+        const bb = await el.asElement()?.boundingBox();
+        if (!bb) return '구간 고름이 없음';
         const y = bb.y + bb.height / 2; await p.mouse.move(bb.x + bb.width * 0.3, y); await p.mouse.down(); await p.mouse.move(bb.x + bb.width * 0.5, y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(700);
         if (!(await p.getByTestId('span-zoom-btn').count())) { // (a chart whose main axis is up — ④'s layers: the drag along it)
           const x = bb.x + bb.width / 2; await p.mouse.move(x, bb.y + bb.height * 0.3); await p.mouse.down(); await p.mouse.move(x, bb.y + bb.height * 0.6, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(700); }
@@ -94,7 +95,7 @@ const SWEEP = ['fpchart', 'rollcmp', 'rolloverlay', 'rollchain', 'rolltrend', 'b
     await row(4, 0).locator('.core-fold').click().catch(() => {}); await p.waitForTimeout(400); await row(5, 0).click().catch(() => {}); await p.waitForTimeout(300); // (a bar)
     for (const k of SWEEP.filter((x) => barKinds.has(x))) table.push([k, await sweep(k)]);
     console.log('| 창 | 구간으로 확대 |\n|---|---|\n' + table.map(([k, s]) => `| ${k} | ${s} |`).join('\n'));
-    check(`⑥ 훑기 ${table.length} 창 — 단추가 나오면 확대가 됨(${table.filter((x) => x[1] === '됨').length} 됨 · barprof 는 구간 = 범위)`, table.every((x) => x[1] !== '단추만(바뀜 없음)') && table.filter((x) => x[1] === '됨').length >= 6, table);
+    check(`⑥ 훑기 ${table.length} 창 — 단추가 나오면 확대가 됨(${table.filter((x) => x[1] === '됨').length} 됨 · barprof 는 구간 = 범위)`, table.every((x) => x[1] === '됨' || x[1] === '구간 고름이 없음') && table.filter((x) => x[1] === '됨').length >= 6, table);
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
