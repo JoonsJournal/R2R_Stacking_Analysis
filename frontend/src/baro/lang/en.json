@@ -3050,5 +3050,15 @@
  "baro.wf.wholeOff": "Choose a factor first",
  "baro.wf.carry": "What if from the waterfall — {f} at 0 %",
  "baro.ov.area": "Overlap area −{x}",
- "baro.ov.tip": "The area all layers share is MD {md} · CD {cd} µm narrower than the design — the larger is the card's number"
+ "baro.ov.tip": "The area all layers share is MD {md} · CD {cd} µm narrower than the design — the larger is the card's number",
+ "baro.opt.anim.safe": "Safe mode (CPU) — turn on if it goes white",
+ "baro.an.safeKeep": "Keep safe mode",
+ "baro.an.safeKeepTip": "Always draw the animation in safe mode (CPU) on this PC — the same switch as Settings › Graphics",
+ "baro.setp.gfx": "Graphics",
+ "baro.setp.gfxGl": "Graphics card",
+ "baro.wf.noChange": "No grade change (as it was)",
+ "baro.g11.lgBand": "middle half of this equipment × model's bars",
+ "baro.g11.lgMed": "median",
+ "baro.g11.lgOver": "over 2×",
+ "baro.g11.lgEngine": "engine basis {n}"
 }

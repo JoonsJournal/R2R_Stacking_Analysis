@@ -4,6 +4,7 @@
 // not an option (START_S5: "애니메이션의 구간 = 묶음의 고름"). rc8's session keys anim.* map one to one (animBody — next step).
 import type { OptionDef } from '../core/windows/kind';
 import { FPRUN_OPTIONS } from './fprunOptions';
+import { animSafeOn } from '../lib/animSafe';
 
 const v = (key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.anim.${key}.${id}` }));
 const T = (key: string) => `baro.opt.anim.${key}`;
@@ -37,6 +38,8 @@ export const ANIM_OPTIONS: OptionDef[] = [
   // (S7-190b ④ · U-200 '되면': before and after the turn side by side — one play position · off at first)
   { key: 'turnSide', term: T('turnSide'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   num('factor', 1, 5000, 1, 200),
+  // 검토 S8-10 §2-1: '안전 모드(CPU)' in the window itself (detail '옵션' · ⋯) — this PC's switch (설정 › 그래픽) is the same value
+  { key: 'safe', term: T('safe'), scope: 'kind', type: 'flag', initial: false, firstFrom: () => animSafeOn(), calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   // the group's — the FP run chart's very one
   ...FPRUN_OPTIONS.filter((o) => o.key === 'parity'),
 ];
@@ -45,4 +48,4 @@ export const ANIM_OPTIONS: OptionDef[] = [
 export const ANIM_KEYS: Record<string, string> = { 'anim.kind': 'value', 'anim.unit': 'unit', 'anim.ng': 'ng', 'anim.speed': 'speedLayer',
   'anim.speedBar': 'speedBar', 'anim.loop': 'loop', 'anim.nStart': 'nStart', 'anim.nSame': 'nSame', 'anim.trailSec': 'trailSec',
   'anim.join': 'join', 'anim.arrows': 'arrows', 'anim.smooth': 'smooth', 'anim.square': 'square', 'anim.modes': 'modes',
-  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turnGhost': 'turnGhost', 'anim.turnSide': 'turnSide' };
+  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turnGhost': 'turnGhost', 'anim.turnSide': 'turnSide', 'anim.safe': 'safe' };

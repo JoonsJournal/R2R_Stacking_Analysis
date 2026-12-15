@@ -148,14 +148,15 @@ function FactorBars({ fs }: { fs: NonNullable<ExplainChain['steps'][2]['factors'
 /** 검토 S8-9a Q-4 ④: MARGIN before → after on the grade thresholds' scale (A · B · C) — ○ before · ● after · an arrow; the threshold
  *  crossed shows. */
 function MarginBand({ a, b, used, limits }: { a: number; b: number; used: number | null; limits: [number, number, number] | null }) {
-  const W = 420, H = 46, P = 14, lims = limits ? ([['A', limits[0]], ['B', limits[1]], ['C', limits[2]]] as [Grade, number][]).filter(([, v]) => Number.isFinite(v)) : [];
+  const W = 320, H = 58, P = 16, // (S8-10 §2-3: drawn at the cell's own width — not scaled down, so the words keep their size ·: the thresholds' words at tick size · the band taller)
+    lims = limits ? ([['A', limits[0]], ['B', limits[1]], ['C', limits[2]]] as [Grade, number][]).filter(([, v]) => Number.isFinite(v)) : [];
   const lo = Math.min(a, b, ...lims.map(([, v]) => v)) - 3, hi = Math.max(a, b, 100) + 1, x = (v: number) => P + ((v - lo) / (hi - lo)) * (W - 2 * P);
   const crossed = lims.filter(([, v]) => (a - v) * (b - v) < 0).map(([g]) => g);
   return (
     <div data-testid="chain-margin-band" data-before={a} data-after={b} data-crossed={crossed.join(',')}>
       <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" style={{ maxWidth: W, display: 'block' }} role="img" aria-label={`MARGIN ${fmt(a, 1)} → ${fmt(b, 1)} %`}>
-        <line x1={P} x2={W - P} y1={22} y2={22} stroke="var(--stroke-2)" strokeWidth={6} strokeLinecap="round" />
-        {lims.map(([g, v]) => <g key={g}><line x1={x(v)} x2={x(v)} y1={12} y2={32} stroke={gradeColor(g)} strokeWidth={2} /><text x={x(v)} y={44} fontSize={11} textAnchor="middle" fill="var(--text-2)">{g} {v}</text></g>)}
+        <line x1={P} x2={W - P} y1={22} y2={22} stroke="var(--stroke-2)" strokeWidth={10} strokeLinecap="round" />
+        {lims.map(([g, v]) => <g key={g}><line x1={x(v)} x2={x(v)} y1={10} y2={34} stroke={gradeColor(g)} strokeWidth={2} /><text x={x(v)} y={52} fontSize={13} fontWeight={600} textAnchor="middle" fill="var(--text-2)">{g} {v}</text></g>)}
         <line x1={x(a)} x2={x(b) + (b < a ? 7 : -7)} y1={22} y2={22} stroke="var(--text-1)" strokeWidth={2} markerEnd="url(#chain-arrow2)" />
         <circle data-testid="chain-margin-before" cx={x(a)} cy={22} r={6} fill="var(--panel)" stroke="var(--text-1)" strokeWidth={2} />
         <circle data-testid="chain-margin-after" cx={x(b)} cy={22} r={6} fill="var(--text-1)" />

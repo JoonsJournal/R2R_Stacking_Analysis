@@ -3050,5 +3050,15 @@
  "baro.wf.wholeOff": "请先选择因素",
  "baro.wf.carry": "因素瀑布的假如 — {f} 为 0 %",
  "baro.ov.area": "重叠面积 −{x}",
- "baro.ov.tip": "所有层共同重叠的区域比设计窄 MD {md} · CD {cd} µm — 较大者为卡片数值"
+ "baro.ov.tip": "所有层共同重叠的区域比设计窄 MD {md} · CD {cd} µm — 较大者为卡片数值",
+ "baro.opt.anim.safe": "安全模式(CPU) — 变白时打开",
+ "baro.an.safeKeep": "保持安全模式",
+ "baro.an.safeKeepTip": "在此电脑上动画始终以安全模式(CPU)绘制 — 与 设置 › 图形 相同的开关",
+ "baro.setp.gfx": "图形",
+ "baro.setp.gfxGl": "显卡",
+ "baro.wf.noChange": "等级无变化(保持)",
+ "baro.g11.lgBand": "此设备 × 型号 bar 的中间一半",
+ "baro.g11.lgMed": "中位",
+ "baro.g11.lgOver": "超过 2 倍",
+ "baro.g11.lgEngine": "引擎基准 {n}"
 }

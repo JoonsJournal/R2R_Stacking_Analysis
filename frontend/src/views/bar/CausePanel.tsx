@@ -221,9 +221,10 @@ function WhatIfSection({ r, drop, toggle, w, after, err, onWhole, wd }: { r: Mar
       {drop.length === 0 && <div className="t-body muted" data-testid="whatif-after-none">{wd('baro.wf.hint', {}, '요인의 체크를 켜면 그 요인을 뺀 마진 · 등급을 봄 — 폭포의 줄 앞 체크도 같음')}</div>}
       {w && drop.length > 0 && (
         <div data-testid="whatif-result" className="row" style={{ gap: 28, alignItems: 'center', flexWrap: 'wrap', margin: '8px 0' }}>
-          <span className="row" style={{ gap: 8, alignItems: 'center' }} data-testid="whatif-grades" data-from={w.final_grade_orig ?? ''} data-to={w.final_grade ?? ''}>{box(w.final_grade_orig)}<span style={{ fontSize: 22 }}>→</span>{box(w.final_grade)}</span>
+          <span className="row" style={{ gap: 8, alignItems: 'center' }} data-testid="whatif-grades" data-from={w.final_grade_orig ?? ''} data-to={w.final_grade ?? ''}>{box(w.final_grade_orig)}<span style={{ fontSize: 22, opacity: w.final_grade === w.final_grade_orig ? 0.35 : 1 }}>→</span>{box(w.final_grade)}</span>{/* (S8-10 §2-2: the same grade — the arrow faint) */}
           <span className="t-body" data-testid="whatif-margin">MARGIN <b style={{ fontSize: 22 }}>{fmt([...w.margin_orig].reverse().find((v) => v != null) ?? null, 1)} → {fmt(w.final_margin, 1)} %</b></span>
-          <span className="t-body" data-testid="whatif-layers">{wd('baro.wf.changed', {}, '등급이 바뀐 층')} <b style={{ fontSize: 18 }}>{layers(w.drops_orig)} → {layers(w.drops)}</b></span>
+          <span className="t-body" data-testid="whatif-layers">{!w.drops_orig.length && !w.drops.length ? wd('baro.wf.noChange', {}, '등급 변화 없음(그대로)') /* (S8-10 §2-2: '없음 → 없음' in one word) */
+            : <>{wd('baro.wf.changed', {}, '등급이 바뀐 층')} <b style={{ fontSize: 18 }}>{layers(w.drops_orig)} → {layers(w.drops)}</b></>}</span>
         </div>)}
       {err && <div className="warn-txt">{err}</div>}
       {drop.length > 0 && after && (

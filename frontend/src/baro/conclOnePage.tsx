@@ -89,7 +89,11 @@ export function ConclOnePage({ uid, res, ctx, rollBars, fragments, dummy, chain,
       </svg> : <div className="small muted" data-testid="g11-band-none">{t('baro.g11.bandNone')}</div>}
     </div></PlatePanel>);
   const usual = (
-    <PlatePanel testid="g11-usual-p" title={t('baro.g11.usualT')} foot={t('baro.g11.usualFoot', { n: engineN })}>
+    <PlatePanel testid="g11-usual-p" title={t('baro.g11.usualT')} foot={t('baro.g11.usualFoot', { n: engineN })} legend={<>
+      <span className="row" style={{ gap: 4, alignItems: 'center' }}><svg width={22} height={12} aria-hidden="true"><rect x={1} y={1} width={20} height={10} rx={3} fill="rgba(148,163,184,0.35)" /></svg>{t('baro.g11.lgBand')}</span>
+      <span className="row" style={{ gap: 4, alignItems: 'center' }}><svg width={6} height={14} aria-hidden="true"><line x1={3} x2={3} y1={0} y2={14} stroke="currentColor" strokeWidth={2} /></svg>{t('baro.g11.lgMed')}</span>
+      <span className="row" style={{ gap: 4, alignItems: 'center' }}><svg width={12} height={12} aria-hidden="true"><circle cx={6} cy={6} r={5} fill="#fb923c" /></svg>{t('baro.g11.lgOver')}</span>
+      <span>{t('baro.g11.lgEngine', { n: engineN })}</span></>}>
       {base.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {base.map((b) => { const lo = Math.min(b.q1, b.value, b.median), hi = Math.max(b.q3, b.value, b.median), sp = hi - lo || 1, P = (v: number) => 6 + ((v - lo) / sp) * 248, big = (b.ratio ?? 0) > 2;
           return <div key={b.k} className="row" style={{ gap: 8, alignItems: 'center' }} data-testid="g11-usual-row" data-ratio={b.ratio ?? ''}>

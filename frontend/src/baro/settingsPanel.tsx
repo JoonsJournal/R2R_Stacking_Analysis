@@ -16,7 +16,7 @@ import { countryName, myCountry, myTz, WHERE_EVENT } from './whereChips';
 import './oldParts.css';
 
 const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site', ...PLATE_CARDS.map(plateKey), ANIM_SAFE_KEY]; // (the plate cards: S7-190b ② · S7-191a §4)
-const SECTIONS = ['region', 'criteria', 'shared', 'pc'] as const;
+const SECTIONS = ['region', 'criteria', 'shared', 'gfx', 'pc'] as const; // (검토 S8-10 §2-1: 그래픽 — the animation's safe mode)
 const SHARED = new Set<string>(['criteria', 'shared']); // (the sections that hold for everyone using this server — 시안 6 '모두')
 const ZONES: Record<string, string> = { KR: 'KST · UTC+9', CN: 'CST · UTC+8', PH: 'PHT · UTC+8' };
 const LANG_NAME: Record<Lang, string> = { ko: '한국어', en: 'English', 'zh-CN': '中文' };
@@ -69,16 +69,20 @@ export function SettingsPanel({ root }: { root: string | null }) {
               <span className="t-body">{t(`baro.setp.cardPlate.${c}`)}</span></label>)}
             <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.cardPlateNote')}</span>
           </div>
-          <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.animSafe')}</span>
-          <label className="row" style={{ gap: 6, alignItems: 'center' }}>
-            <input type="checkbox" data-testid="setp-anim-safe" checked={animSafe} onChange={(e) => { setAnimSafe(e.target.checked); setAnimSafeS(e.target.checked); }} />
-            <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.animSafeNote')}</span></label>
           <span className="t-body" style={{ fontWeight: 600, alignSelf: 'start' }}>{t('baro.setp.time')}</span>
           <div className="small" data-testid="setp-time" style={{ color: 'var(--text-2)' }}>{t('baro.setp.timeSite')}</div>
           <div style={{ gridColumn: '1 / -1', border: '1px solid var(--stroke-2)', borderRadius: 6, padding: '10px 14px' }} data-testid="setp-where-help">
             <div className="t-body" style={{ fontWeight: 600, marginBottom: 4 }}>{t('baro.setp.whereHelpTitle')}</div>
             <div className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.whereHelp')}</div>
           </div>
+        </div>}
+        {sec === 'gfx' && <div data-testid="setp-gfx-body" style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: '14px 12px', alignItems: 'center' }}>
+          <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.animSafe')}</span>
+          <label className="row" style={{ gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" data-testid="setp-anim-safe" checked={animSafe} onChange={(e) => { setAnimSafe(e.target.checked); setAnimSafeS(e.target.checked); }} />
+            <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.animSafeNote')}</span></label>
+          <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.gfxGl')}</span>
+          <span className="small" data-testid="gfx-renderer" style={{ color: isSoftwareRenderer(rendererName()) ? 'var(--status-warn)' : 'var(--text-2)' }}>{t('baro.setp.gl', { name: rendererName() ?? '—' })}{isSoftwareRenderer(rendererName()) ? t('baro.setp.glSoft') : ''}</span>
         </div>}
         {sec === 'criteria' && <div data-testid="setp-criteria-body" className="small">
           <div style={{ color: 'var(--text-2)', marginBottom: 6 }}>{t('baro.setp.critNote')}</div>

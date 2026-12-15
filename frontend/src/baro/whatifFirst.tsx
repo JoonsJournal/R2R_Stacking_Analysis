@@ -112,11 +112,11 @@ export function WhatifFirst({ scope, chips, root, name, onPick, onAdd }: {
                 </div>}
             </div>);
         })}
-        <div className="row small muted" data-testid="wi7-f-legend" style={{ gap: 14, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
+        <div className="row" data-testid="wi7-f-legend" style={{ gap: 14, alignItems: 'center', marginTop: 6, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-2)' }}>{/* (S8-10 §2-4: a step under the body · the second colour — not faint) */}
           <span className="row" style={{ gap: 4, alignItems: 'center' }}><span style={{ width: 16, height: 10, borderRadius: 2, background: HATCH, display: 'inline-block' }} />{t('baro.wi7.f.meas')}</span>
           <span className="row" style={{ gap: 4, alignItems: 'center' }}><span style={{ width: 16, height: 10, borderRadius: 2, background: PLATE_BL, display: 'inline-block' }} />{t('baro.wi7.f.proc')}</span>
         </div>
-        {(drawn.notes ?? []).map((k) => <div key={k} className="small muted" data-testid="wi7-f-note" data-note={k}>{t(`baro.wi7.f.note.${k}`)}</div>)}
+        {(drawn.notes ?? []).map((k) => <div key={k} data-testid="wi7-f-note" data-note={k} style={{ fontSize: 13, color: 'var(--text-2)' }}>{t(`baro.wi7.f.note.${k}`)}</div>)}
       </div>}
     </PlatePanel>);
 }

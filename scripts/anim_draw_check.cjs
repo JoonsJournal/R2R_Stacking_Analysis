@@ -51,6 +51,12 @@ async function openAnim(p, q = '') {
     await p.waitForTimeout(2000);
     const d1 = await draws(p), q1 = Number(await body.getByTestId('anim-pos').first().getAttribute('data-pos'));
     check(`④ 캔버스를 잃음 → 안전 모드 ${sf.safe} · '${sf.line}' · 그림 ${d1 - sf.d0} · 재생 ${sf.q0} → ${q1}`, sf.safe === '1' && /그래픽 가속이 끊겨/.test(sf.line) && d1 - sf.d0 > 10 && q1 > sf.q0, { sf, d1, q1 });
+    // ④b (S8-10 §2-1) the line's [계속 안전 모드로] → this PC's switch on
+    const keep = body.getByTestId('anim-safe-keep').first(), keepN = await keep.count();
+    if (keepN) { await keep.click(); await p.waitForTimeout(500); }
+    const pc = await p.evaluate(() => localStorage.getItem('anda.baro.animSafe'));
+    check(`④b [계속 안전 모드로] ${keepN} → 이 PC 의 스위치 '${pc}' · 창의 옵션과 같음`, keepN === 1 && pc === '1', { keepN, pc });
+    await p.evaluate(() => localStorage.removeItem('anda.baro.animSafe'));
     await body.getByTestId('anim-play').first().click().catch(() => {});
     // ⑤ ?animdbg=cpu
     const b2 = await openAnim(p, '&animdbg=cpu');
@@ -64,6 +70,7 @@ async function openAnim(p, q = '') {
       if (await p.locator('.core-ribbon [data-cmd="baro.tool.settings"]').count()) { await p.locator('.core-ribbon [data-cmd="baro.tool.settings"]').first().click(); break; }
     }
     await p.getByTestId('setp').first().waitFor({ timeout: 10000 }).catch(() => {});
+    await p.getByTestId('setp-gfx').first().click().catch(() => {}); await p.waitForTimeout(300); // (S8-10 §2-1: 설정 › 그래픽)
     const sw = p.getByTestId('setp-anim-safe').first(), was = await sw.isChecked().catch(() => null);
     if (was === false) await sw.check();
     const b3 = await openAnim(p);
@@ -74,5 +81,5 @@ async function openAnim(p, q = '') {
   await b.close();
   if (errors.length) console.log('errors:', errors);
   console.log(`${res.filter((r) => r.ok).length} / ${res.length} ok`);
-  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

@@ -47,7 +47,7 @@ const shot = async (target, path) => { if (!OUT) return; const { shot: s } = req
     const g = body.getByTestId('whatif-grades').first(), gr = { from: await g.getAttribute('data-from').catch(() => null), to: await g.getAttribute('data-to').catch(() => null), boxes: await g.locator('.grade-box').count() };
     const mg = (await body.getByTestId('whatif-margin').first().innerText().catch(() => '')).trim(), ly = (await body.getByTestId('whatif-layers').first().innerText().catch(() => '')).trim();
     const wA = await body.getByTestId('whatif-after-waterfall').first().evaluate((e) => Math.round(e.getBoundingClientRect().width)).catch(() => null), w0 = await body.getByTestId('cause-waterfall').first().evaluate((e) => Math.round(e.getBoundingClientRect().width));
-    check(`③ 등급 상자 ${gr.boxes} (${gr.from} → ${gr.to}) · '${mg}' · '${ly}' · 개선 뒤 폭포 너비 ${wA} = ${w0}`, gr.boxes === 2 && /→/.test(mg) && /→/.test(ly) && wA === w0, { gr, mg, ly, wA, w0 });
+    check(`③ 등급 상자 ${gr.boxes} (${gr.from} → ${gr.to}) · '${mg}' · '${ly}' · 개선 뒤 폭포 너비 ${wA} = ${w0}`, gr.boxes === 2 && /→/.test(mg) && (/→/.test(ly) || /등급 변화 없음/.test(ly)) && wA === w0 /* (S8-10 §2-2: none before and after — one word) */, { gr, mg, ly, wA, w0 });
     await body.getByTestId('whatif').first().scrollIntoViewIfNeeded(); await shot(p, 'S8g_Q3_barcause_whatif_dark_1920');
     // ④ the two 만약 joined
     const n0 = posts.length, wb = body.getByTestId('whatif-whole').first();

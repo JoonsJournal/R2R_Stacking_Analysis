@@ -91,7 +91,10 @@ const settle = (p) => p.waitForTimeout(1800);
     for (const deg of [90, 180, 270]) {
       await p.getByTestId(`turn-deg-${deg}`).first().click(); await settle(p);
       const r = await rows(p), [fx, fy, fdx, fdy] = want[deg];
-      if (deg === 90) { await p.getByTestId('turn-head').first().scrollIntoViewIfNeeded().catch(() => {}); await fp3('S8g_R2_turn_FP3_raw_90'); }
+      if (deg === 90) { await p.getByTestId('turn-head').first().scrollIntoViewIfNeeded().catch(() => {}); await fp3('S8g_R2_turn_FP3_raw_90');
+        if (OUT) { await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(1200); const h = p.getByTestId('turn-head').first(); await h.scrollIntoViewIfNeeded().catch(() => {}); // (S8-10 §2-6: the rule's line at 1366 — not cut)
+          const cut = await h.evaluate((e) => { const r = e.getBoundingClientRect(), rr = e.querySelector('[data-testid=turn-rule]')?.getBoundingClientRect(); return !rr || rr.right > r.right + 1 || rr.right > window.innerWidth; });
+          console.log(`(1366: the rule's line ${cut ? 'CUT' : 'whole'})`); await shot(h, { path: `${OUT}/S8g_R2_turn_head_1366.png` }); await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(1200); } }
       const rule = (await p.getByTestId('turn-rule').first().innerText().catch(() => '')).trim();
       got[deg] = { x: fvOf(r.FP3x).v, y: fvOf(r.FP3y).v, dx: Number(r.FP3x?.dt), dy: Number(r.FP3y?.dt), rule, ok: near(fvOf(r.FP3x).v, fx(o)) && near(fvOf(r.FP3y).v, fy(o)) && near(Number(r.FP3x?.dt), fdx(o)) && near(Number(r.FP3y?.dt), fdy(o)) && rule.startsWith(`${deg}°`) };
     }

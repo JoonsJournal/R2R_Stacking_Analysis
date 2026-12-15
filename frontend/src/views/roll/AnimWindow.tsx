@@ -32,7 +32,7 @@ import { LAYER, PLAYHEAD } from '../../lib/palette';
 import { useUI } from '../../store';
 import { useRememberWindow } from '../../lib/windowLayout';
 import { canvasLost, useCanvasEpoch } from '../../lib/canvasKeep';
-import { animContext, animDbg, animSafeOn, drawKey } from '../../lib/animSafe';
+import { animContext, animDbg, animSafeOn, drawKey, setAnimSafe } from '../../lib/animSafe';
 
 type State = 'stopped' | 'playing' | 'paused';
 /** 5단계 차례 7 · 애니메이션 걸음 7: the group's span (a 2판 window — the FP run chart's span is the group's choice) → the
@@ -147,6 +147,11 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const dbg = useMemo(() => animDbg(), []);
   // 검토 S8-8 R-5 나: safe mode (CPU) — this PC's switch · ?animdbg=cpu · or the canvas lost once (a new canvas, said in a line)
   const [safe, setSafe] = useState(() => animSafeOn() || dbg.has('cpu'));
+  // (검토 S8-10 §2-1: the window's option '안전 모드(CPU)' = this PC's switch — set here, set there · turned off: back to the GPU canvas)
+  const [optSafe, setOptSafe] = useWinOpt<boolean>('roll', 'anim.safe', animSafeOn());
+  const optSeen = useRef(optSafe);
+  useEffect(() => { if (optSeen.current === optSafe) return; optSeen.current = optSafe; setAnimSafe(optSafe); setSafe(optSafe || dbg.has('cpu')); if (!optSafe) setLostSafe(false); }, [optSafe]); // eslint-disable-line react-hooks/exhaustive-deps
+  const keepSafe = () => { setAnimSafe(true); setOptSafe(true); setLostSafe(false); };
   const [lostSafe, setLostSafe] = useState(false);
   const lostHere = useRef(0);
   // (the canvases' css size — read when they resize, never in a frame · R-5 가 5)
@@ -553,7 +558,8 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         title="휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · bar · Home · End">
         {keyName()}+휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · {keyName()}+← → bar · Home · End</div>
       </>}
-      {safe && <div className="small" data-testid="anim-safe" style={{ color: lostSafe ? 'var(--status-warn)' : 'var(--text-2)' }}>{lostSafe ? wd('baro.an.safeLost', {}, '그래픽 가속이 끊겨 안전 모드로 그림') : wd('baro.an.safeOn', {}, '안전 모드(CPU)로 그림')}</div>}
+      {safe && <div className="small" data-testid="anim-safe" style={{ color: lostSafe ? 'var(--status-warn)' : 'var(--text-2)' }}>{lostSafe ? wd('baro.an.safeLost', {}, '그래픽 가속이 끊겨 안전 모드로 그림') : wd('baro.an.safeOn', {}, '안전 모드(CPU)로 그림')}
+        {lostSafe && <button type="button" className="btn sm" data-testid="anim-safe-keep" style={{ marginLeft: 8 }} title={wd('baro.an.safeKeepTip', {}, '이 PC 에서 애니메이션을 늘 안전 모드(CPU)로 — 설정 › 그래픽 과 같은 스위치')} onClick={keepSafe}>{wd('baro.an.safeKeep', {}, '계속 안전 모드로')}</button>}</div>}
       <div className="row small" style={{ gap: 8, minHeight: 24 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
         <span ref={gfx} data-testid="anim-gfx" className="muted" style={{ cursor: 'help' }} aria-label={wd('baro.an.gfxAria', {}, '그리기 상태')}>ⓘ</span>
         <span ref={diagEl} className="chip" data-testid="anim-diag" />
