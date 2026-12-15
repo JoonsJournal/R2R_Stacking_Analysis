@@ -729,6 +729,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   if (!d.bars.length) return ( // (RC7 묶음 7 S-G3: rolls with no bar here — a renamed or hand-typed roll — said, not an empty chart)
     <div className="empty small" data-testid="fprun-empty">{d.hidden_ng > 0
       ? <>고른 롤의 bar 가 모두 NG 라 숨겨져 있습니다 <button type="button" className="btn sm" data-testid="fprun-empty-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 보이기</button></>
+      : d.no_cams ? <span data-testid="fprun-empty-nocams">고른 롤의 bar {d.no_cams} 개 모두 셈한 층 값이 없음 — 쓸 수 있는 bar 가 아님(층 수 모자람 · 켠 카메라 모자람 따위 · 롤 매트릭스의 칸 설명)</span>
       : <>고른 롤({rolls.join(', ') || '없음'})에 이 설비 · 제품 모델의 bar 가 없습니다 — ③ 롤 보기에서 롤을 고르세요</>}</div>);
   const showMenu = (
     <>

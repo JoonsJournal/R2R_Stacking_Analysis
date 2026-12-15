@@ -755,6 +755,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   }, [inFrame]);
   return (
     <div className="mx" onPointerEnter={() => { overR.current = true; }} onPointerMove={() => { overR.current = true; }} onPointerDown={() => { overR.current = true; }} onPointerLeave={() => { overR.current = false; }}>
+      {m.cells.shape.length > 0 && m.cells.shape.every((x) => x === 'unusable') && <div className="small" data-testid="mx-nousable" style={{ padding: '4px 8px', color: 'var(--status-warn)' }}>
+        {w('baro.mx.noUsable', { n: m.cells.shape.length, max: Math.max(0, ...m.cells.n_layers.map((x) => Number(x) || 0)) }, '쓸 수 있는 bar 없음')}</div>}{/* (검토 S8-13b §2-2: not grey cells with no word) */}
       <div className="mx-grid" style={{ gridTemplateColumns: `${HW}px minmax(0, 1fr) 110px` }}>
         <div className="mx-headcols"><span>{w('baro.mx.headRoll', {}, '롤 코드 · 시작')}</span><span>bar</span></div>
         <div ref={wrap} style={{ minWidth: 0 }}>

@@ -47,7 +47,7 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised, 
   const sideWord = (k: string) => w(`baro.c1.side.${k}`, {}, ({ equip: '설비 쪽', roll: '롤 쪽', camera: '측정 쪽', other: '그 밖' } as Record<string, string>)[k] ?? k);
   const top = SIDE_ORDER.filter((k) => sides[k]).sort((a, b) => (sides[b]?.p ?? 0) - (sides[a]?.p ?? 0))[0];
   const nBars = d.rolls.reduce((a, r) => a + (r.n_bars ?? 0), 0);
-  const fams = [...d.families].sort((a, b) => size(b) - size(a));
+  const fams = nBars > 0 ? [...d.families].sort((a, b) => size(b) - size(a)) : []; // (검토 S8-13b §2-2: no usable bar — the empty families not shown as found)
   // (S7-197 B-9: evidence level ≤ 1 — the rule the diagnosis page keeps (`one`): the verdict leads · the sides stay small and hatched)
   // (+ 12/13 seen on the big copy EQ106: level 2 (5 rolls) but the picked finding is in 1 roll — its verdict 'cannot tell' beside a big
   //  '롤 쪽 80 %'. The same '3 rolls' rule on the picked finding's own rolls (per_roll — numbers, not its sentence))
@@ -59,9 +59,9 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised, 
       <b style={{ fontSize: 24 }} data-testid="c1-title">{w('baro.c1.title', { eq: d.equip_id }, `${d.equip_id} · 원인 분석`)}</b>
       <span className="chip warn" data-testid="c1-chip">{w('baro.c1.chip', { n: d.rolls.length, b: nBars.toLocaleString() }, `롤 ${d.rolls.length} · bar ${nBars.toLocaleString()}`)}</span>
       {one && <div><b style={{ fontSize: 24 }} data-testid="c1-cannot">{d.level <= 1 ? w('baro.c1.cannot', { n: d.rolls.length }, `가를 수 없음(롤 ${d.rolls.length}개)`) : w('baro.c1.cannotK', { k: famRolls, n: d.rolls.length }, `가를 수 없음(나온 롤 ${famRolls} / ${d.rolls.length})`)}</b>
-        <div className="small muted">{top ? w('baro.c1.nearest', { s: `${sideWord(top)} ${sides[top].pct}` }, `가장 가까운 쪽 — ${sideWord(top)} ${sides[top].pct}`) : w('baro.c1.from3', {}, '롤 3 개부터 가름')}</div></div>}
+        <div className="small muted">{top && nBars > 0 ? w('baro.c1.nearest', { s: `${sideWord(top)} ${sides[top].pct}` }, `가장 가까운 쪽 — ${sideWord(top)} ${sides[top].pct}`) : w('baro.c1.from3', {}, '롤 3 개부터 가름')}</div></div>}
       {!one && top && <div><b style={{ fontSize: 24, color: SIDE_COLOUR[top] }} data-testid="c1-side">{`${sideWord(top)} ${sides[top].pct}`}</b><div className="small muted">{w('baro.c1.sideSub', {}, '고른 것의 가장 그럴듯한 쪽')}</div></div>}
-      <div><b style={{ fontSize: 24 }} data-testid="c1-found">{w('baro.c1.found', { n: d.families.length }, `찾은 것 ${d.families.length}`)}</b>{d.families.length > 0 && <div className="small muted">{w('baro.c1.foundSub', {}, '큰 것부터 왼쪽에')}</div>}</div>
+      <div><b style={{ fontSize: 24 }} data-testid="c1-found">{w('baro.c1.found', { n: fams.length }, `찾은 것 ${fams.length}`)}</b>{fams.length > 0 && <div className="small muted">{w('baro.c1.foundSub', {}, '큰 것부터 왼쪽에')}</div>}</div>
       {fam && !one && <div><b style={{ fontSize: 20 }} data-testid="c1-verdict">{fam.verdict}</b><div className="small muted">{w('baro.c1.verdictSub', {}, '고른 것의 판정')}</div></div>}
       <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }} data-png-skip>
         <button type="button" className="btn sm" data-testid="c1-png" onClick={(e) => { const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-testid=c1]'); if (el) void saveCardPng(el, `원인분석_${d.equip_id}`); }}>{w('baro.c.export.img', {}, '그림으로')}</button>
@@ -129,7 +129,7 @@ export function CauseOnePage({ d, fam, onFam, cardFor, onTab, onOld, notRaised, 
   if (!fams.length) return (
     <div className="panel" data-testid="c1" data-folded="1" style={{ padding: 16, marginTop: 8 }}>
       {head}
-      <div data-testid="c1-tiles-none" style={{ fontSize: 15 }}>{d.none ? w('baro.c1.none', {}, '찾은 것 없음 — 롤마다 경향이 없음') : w('baro.c1.noCand', {}, '사전에 맞는 후보가 없음 — 찾은 모양이 가설의 기대와 맞지 않음')}</div>
+      <div data-testid="c1-tiles-none" data-why={nBars === 0 ? 'no_bars' : undefined} style={{ fontSize: 15 }}>{nBars === 0 ? d.verdict : d.none ? w('baro.c1.none', {}, '찾은 것 없음 — 롤마다 경향이 없음') : w('baro.c1.noCand', {}, '사전에 맞는 후보가 없음 — 찾은 모양이 가설의 기대와 맞지 않음')}</div>
       {notRaised && <div style={{ marginTop: 8 }} data-testid="c1-notraised">{notRaised}</div>}
       {more}
     </div>);

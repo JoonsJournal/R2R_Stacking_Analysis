@@ -1329,6 +1329,7 @@
  "baro.opt.matrix.col.norm": "卷长度归一化",
  "baro.opt.matrix.col.time": "经过时间",
  "baro.mx.profOff": "无列平均 — {why}",
+ "baro.mx.noUsable": "没有可用 bar — 这些卷的 {n} 个 bar 层数都不足(最长 {max} 层) · 层值见 FP 连续图",
  "baro.mx.noTime": "无时间的 bar {n} 个 (不放在经过时间上)",
  "baro.opt.matrix.overlay": "叠加",
  "baro.opt.matrix.overlay.none": "无",

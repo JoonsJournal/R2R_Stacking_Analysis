@@ -598,7 +598,7 @@ export interface FpRunSeries {
 }
 export interface FpRun {
   equip_id: string; product: string; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number;
-  x: number; window: [number, number]; step: number; bars: FpRunBar[]; hidden_ng: number; missing_range: number;
+  x: number; window: [number, number]; step: number; bars: FpRunBar[]; hidden_ng: number; /** 검토 S8-13b §2-2: bars with no computed layer table (too short …) */ no_cams?: number; missing_range: number;
   dummy?: string; dummy_have?: { rec: number; est: number }; dummy_cols?: boolean[]; // U-136 (asked only)
   series: FpRunSeries[]; components?: FpRunComponent[]; layer_of: { bar: number[]; layer: number[]; odd: boolean[]; grade?: (number | null)[]; corrected?: boolean[] }; // RC5 3
 }

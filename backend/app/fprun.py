@@ -149,7 +149,7 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
         extra = {"dummy": dummy, "dummy_have": a.get("dummy_have", {"rec": 0, "est": 0}),
                  "dummy_cols": [any(cd[i:i + step]) for i in range(0, len(cd), step)] if step > 1 else cd}
     return {**extra, "equip_id": eq, "product": product, "rolls": rolls, "value": value, "ng": ng, "layers": layers, "ma": ma, "rows": rows, "part": part,
-            "x": total, "window": [lo, hi], "step": step, "bars": bars, "hidden_ng": a["hidden_ng"], "missing_range": a["missing"],
+            "x": total, "window": [lo, hi], "step": step, "bars": bars, "hidden_ng": a["hidden_ng"], "no_cams": a.get("no_cams", 0), "missing_range": a["missing"],
             "series": out_series, "components": comps,
             "layer_of": {"bar": cb, "layer": cl, "odd": co, "grade": [None if not np.isfinite(x) else int(x) for x in g], "corrected": cc}}
 
@@ -287,6 +287,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
     slope: dict[tuple[str, str], list] = {}
     spread: dict[tuple[str, str], list] = {}
     hidden_ng, prev_end, pos, missing = 0, None, 0, 0
+    no_cams = 0  # (검토 S8-13b §2-2: bars with no computed layer table — e.g. too short: counted, said by the screen)
     cams_seen: list[str] = []
     corner_sign: dict[str, list[float]] = {}  # RC6 4-2: the corner cameras' (ξ, η) for the mode rows
     # U-136 (S5_U136_걸음0 §3): asked, a bar's dummy layers take columns in front of its product layers — the product's
@@ -305,6 +306,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
             continue
         c = bar_cams(r.uid, None, key, False)  # (no margin rates: the run chart does not draw them)
         if c is None:
+            no_cams += 1
             continue
         z = np.asarray(c["layer_idx"])
         odd = np.asarray(c["odd"], dtype=bool)
@@ -408,7 +410,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
                 if xs:
                     dv[st:st + len(xs)] = np.asarray([np.nan if x is None else x for x in xs], float)
             s0["dv"] = dv
-    return {"x": pos, "bars": bars, "hidden_ng": hidden_ng, "missing": missing, "series": series,
+    return {"x": pos, "bars": bars, "hidden_ng": hidden_ng, "no_cams": no_cams, "missing": missing, "series": series,
             "cols_bar": cols_bar, "cols_layer": cols_layer, "cols_odd": cols_odd, "cols_corr": cols_corr, "cols_dummy": cols_dummy, "dummy_have": dhave,
             "cols_grade": np.concatenate(cols_grade) if cols_grade else np.zeros(0), "corner_sign": corner_sign,
             "components": [{"key": k, "name": nm, "v": np.concatenate(comp[k]) if comp[k] else np.zeros(0),

@@ -1185,7 +1185,7 @@ registerTerms({
   'baro.opt.matrix.col.cum': '누적 층수',
   'baro.opt.matrix.col.norm': '롤 길이 정규화',
   'baro.opt.matrix.col.time': '경과 시간',
-  'baro.mx.profOff': '열 평균 없음 — {why}',
+  'baro.mx.profOff': '열 평균 없음 — {why}', 'baro.mx.noUsable': '쓸 수 있는 bar 없음 — 이 롤들의 bar {n} 모두 층 수가 모자람(가장 긴 bar {max} 층) · 층 값은 FP 연속 차트에서',
   'baro.mx.noTime': '시각 없는 bar {n}개 (경과 시간에 놓지 않음)',
   'baro.opt.matrix.overlay': '겹치기',
   'baro.opt.matrix.overlay.none': '없음',

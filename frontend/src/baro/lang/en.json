@@ -1329,6 +1329,7 @@
  "baro.opt.matrix.col.norm": "Roll length normalized",
  "baro.opt.matrix.col.time": "Elapsed time",
  "baro.mx.profOff": "No column mean — {why}",
+ "baro.mx.noUsable": "No usable bar — all {n} bars of these rolls have too few layers (longest {max}) · the layer values in the FP trace chart",
  "baro.mx.noTime": "{n} bars without time (not placed on elapsed time)",
  "baro.opt.matrix.overlay": "Overlay",
  "baro.opt.matrix.overlay.none": "None",
