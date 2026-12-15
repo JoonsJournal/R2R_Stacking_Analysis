@@ -27,6 +27,9 @@ export type Radius = CauseFamily & { sx?: number[][]; sy?: number[][]; dxy?: ({ 
 
 const OR = (a: number) => `rgba(234,88,12,${a})`, BL = (a: number) => `rgba(59,130,246,${a})`;
 const median = (xs: number[]) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); if (!s.length) return NaN; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+/** 검토 S8-13a §3-5: the scale's half-height — the largest value (+5 %) unless it stands over twice the 95 % (a lone outlier: the
+ *  95 % then). It was the 95 % always: a straight flow to the core (the field's 44 µm · scene X26's 25) had its outer end cut flat. */
+export const fitLim = (xs: number[]) => { const q = quant(xs, 0.95), m = Math.max(0, ...xs.filter(Number.isFinite)); return Number.isFinite(q) ? (m <= 2 * q ? m : q) * 1.05 : NaN; };
 const quant = (xs: number[], q: number) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); if (!s.length) return NaN; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
 const pct = (r: number | null | undefined) => (r == null ? '–' : `${Math.round(r * 1000) / 10}`);
 const ticksOf = (lo: number, hi: number, n = 4) => { const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(Math.max(1e-9, raw))), st = [1, 2, 5, 10].map((m) => m * p).find((x) => x >= raw) ?? 10 * p; const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6)); return out; }; // (검토 S7-116 §2-3: 1 · 2 · 5 × 10ⁿ)
@@ -60,7 +63,7 @@ function Scissors({ found, rolls, onRoll, aria, axis }: { found: NonNullable<Ret
     setRange: (r) => setRange(r ? [Math.max(0, r[0]), Math.min(xMax, r[1])] : null), onHomeAll: () => { setRange(null); setVz(1); },
     valueZone: (_t, cx) => { const r = box.current?.getBoundingClientRect(); return !!r && cx - r.left < L2; }, onValueZoom: (f) => setVz((v) => Math.max(0.05, Math.min(20, v * f))) });
   const vis = found.flatMap((r) => r.at.flatMap((x, j) => (x >= a && x <= b ? [Math.abs(r.x[j]), Math.abs(r.y[j])] : []))).filter(Number.isFinite);
-  const lim = Math.max(1e-9, vis.length ? quant(vis, 0.95) : 1) * vz; // (the 95 % of the shown values)
+  const lim = Math.max(1e-9, vis.length ? fitLim(vis) : 1) * vz; // (the shown values — fitLim)
   const X2 = (x: number) => L2 + ((x - a) / Math.max(1e-9, b - a)) * (W2 - L2 - 8), Y2 = (v: number) => T2 + (1 - (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * (H2 - T2 - 18);
   const path = (at: number[], v: number[]) => v.map((y, j) => (Number.isFinite(y) ? `${j ? 'L' : 'M'}${X2(at[j]).toFixed(1)},${Y2(y).toFixed(1)}` : '')).join('');
   const BINS = 50, midOf = (key: 'x' | 'y') => Array.from({ length: BINS }, (_, k) => { const a0 = (k / BINS) * xMax, a1 = ((k + 1) / BINS) * xMax; const v = found.flatMap((r) => r.at.map((x, j) => (x >= a0 && x < a1 ? r[key][j] : NaN))); return { a: (a0 + a1) / 2, v: median(v) }; }).filter((q) => Number.isFinite(q.v));
@@ -165,11 +168,11 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
   const H2 = 160; // (③ is as tall as ②)
   // ── ③ the shape's path: Sx · Sy against the core (square) — ○ outside → ▶ core · reversed rolls bold orange ──
   // (S7-192 §3 d: the plate's panel is taller — the path fills it)
-  const S3 = plateOn('radius') ? 240 : H2, M3 = 16, lim3 = Math.max(1e-9, quant(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite), 0.95));
+  const S3 = plateOn('radius') ? 240 : H2, M3 = 16, lim3 = Math.max(1e-9, fitLim(s.found.flatMap((r) => [...r.x, ...r.y]).map(Math.abs).filter(Number.isFinite)));
   const P3 = (x: number, y: number) => [M3 + ((Math.max(-lim3, Math.min(lim3, x)) + lim3) / (2 * lim3)) * (S3 - 2 * M3), M3 + (1 - (Math.max(-lim3, Math.min(lim3, y)) + lim3) / (2 * lim3)) * (S3 - 2 * M3)];
   const down = (v: number[]) => Array.from({ length: Math.ceil(v.length / 5) }, (_, b) => median(v.slice(b * 5, b * 5 + 5)));
   const pathSvg = (
-      <svg width={S3} height={S3} role="img" aria-label={w('baro.card.radius.pathAria', {}, '롤마다 모양이 심으로 가는 길')}>
+      <svg width={S3} height={S3} style={{ overflow: 'visible' }} role="img" aria-label={w('baro.card.radius.pathAria', {}, '롤마다 모양이 심으로 가는 길')}>
         <line x1={M3} x2={S3 - M3} y1={P3(0, 0)[1]} y2={P3(0, 0)[1]} stroke="currentColor" strokeOpacity={0.3} /><line x1={P3(0, 0)[0]} x2={P3(0, 0)[0]} y1={M3} y2={S3 - M3} stroke="currentColor" strokeOpacity={0.3} />
         {s.found.map((r) => { const xs = down(r.x), ys = down(r.y), pts = xs.map((x, j) => P3(x, ys[j])), bad = g.way?.[r.i] === 'reverse'; // (검토 S7-116 §2-1: reverse = bold orange · usual grey — whatever the most)
           const d = pts.map(([a, b], j) => `${j ? 'L' : 'M'}${a.toFixed(1)},${b.toFixed(1)}`).join(''), [a0, b0] = pts[0] ?? [0, 0], [a1, b1] = pts[pts.length - 1] ?? [0, 0];
