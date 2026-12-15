@@ -7,6 +7,7 @@ day = a new roll, D1 §5). The layer values are the scene's own (rolltrend_synth
 X · Y) — no new shape model; to them: a camera offset per equipment (the camera centre is not at its design place) and the
 design even-layer offset (−1100 µm in X), as gen_stacker_like.py. Times: a bar every 40 min from 06:00, 1.5 s a layer.
 
+rc9 (검토 S8-13a §5 · S8-13b §2-2 · 걸음 0 사행 셈 §3): X23 · X24 (meander 38.4 · 3.4) · X25 (1,200 layers) · X26 (210 bars) · X27 (no usable bar).
 Usage (backend's python — the scenes import app.*):
   cd backend && env -u VIRTUAL_ENV uv run python ../scripts/gen_scene_files.py --out DIR [--scenes X16,X17,X20,X21,X22] [--seed N]
 Then load DIR's zips into a scratch copy (POST /load · new_dataset_name). Ground truth: DIR/scene_files_manifest.json
@@ -50,8 +51,9 @@ def write(out: Path, scenes=DEFAULT_SCENES, seed: int = 20261210, size: float = 
             members = []
             t = day + timedelta(hours=6)
             for b, bar in enumerate(roll["bars"]):
-                lay = np.asarray(bar["layers"]["layer"])
-                v = np.asarray(bar["layers"]["v"], float)  # [layers × FP1..FP4 × X · Y]
+                keep = rc.SCENES[sid].get("file_layers")  # (X27: the bar ends early — the engine's too_short)
+                lay = np.asarray(bar["layers"]["layer"])[:keep]
+                v = np.asarray(bar["layers"]["v"], float)[:keep]  # [layers × FP1..FP4 × X · Y]
                 fp = v + cam[None] + np.where((lay % 2 == 0)[:, None, None], np.array([G.DESIGN_EVEN_DX, 0.0]), 0.0)
                 times = [t + timedelta(seconds=G.LAYER_S * (k + 1)) for k in range(len(lay))]
                 members.append((G.csv_name(eq, PRODUCT, t, b + 1), G.render([(lay, fp, times)], rng)))

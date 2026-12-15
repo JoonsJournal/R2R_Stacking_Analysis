@@ -79,3 +79,18 @@ def test_p1_takes_the_window_waves_to_half():
     assert m2 is not None and 0.35 * m["now"] <= m2["now"] <= 0.65 * m["now"]
     w = sway.wave_at({**m, "wins": [{"a": 0, "b": 10, "P": 20.0, "A": 1.0, "ph": 0.0}]}, lay[0]["uid"], 30)
     assert np.all(w[10:] == 0) and np.any(w[:10] != 0)
+
+
+def test_scene_x23_reads_its_true_wave():
+    """The screens' scene X23 (gen_scene_files — 사행 38.4층 · ±6 µm): the period 38.4 ± 3 % · '물결 ±' 80 ~ 120 % of 6."""
+    import sys
+    import warnings
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    import rolltrend_synth as sy
+    from app.rolltrend.cases import analyse
+    warnings.simplefilter("ignore")
+    S = {**settings(), "min_effect_um": 1.0}
+    rolls = [{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]} for f in sy.scene_rolls("X23", size=10, seed=0)]
+    f = ca._sway(rolls, S, {**ca.settings(), "roll_dims": {"core_mm": 1.0, "outer_mm": 3.0}})
+    assert f is not None and 37.2 <= f["period"] <= 39.6 and all(4.8 <= a <= 7.2 for a in f["per_roll"])

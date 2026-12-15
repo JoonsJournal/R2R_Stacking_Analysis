@@ -774,6 +774,18 @@ scene("X22", "가를 수 없음 — 판이 X 로만 움직여 FP3 의 180° 와 
       lambda sc, r, b, u: {"tx": 0.6 * u}, n_rolls=3, post=_turn180, expect=dict(no="cam_flip"))
 scene("X19", "롤 1개 · FP3 흔들림만 8배, 뒤집힘 없음 (검토 R4-1)", _x9, n_rolls=1, jitter=lambda r: [1, 1, 8, 1, 1, 1, 1, 1],
       expect=dict(no="cam_flip"))
+# 검토 S8-13a §5 · S8-13b §2-2 · 걸음 0 사행 셈 §3 (rc9): the field's sizes and the field's meander — for the screens (gen_scene_files)
+scene("X23", "사행 — 소수 주기 38.4층 · ±6 µm (걸음 0 사행 셈 §3)", lambda sc, r, b, u: {"ty": 0.6 * math.sin(2 * math.pi * (b + u) * sc["layers"] / 38.4), "tx": 0.25 * u},
+      n_rolls=4, nb=16, layers=240, expect=dict(tests={"T12": "fixed"}))
+scene("X24", "사행 — 짧은 주기 3.4층 · ±1.5 µm (현장의 꼴 · 걸음 0 사행 셈 §6)", lambda sc, r, b, u: {"ty": 0.15 * math.sin(2 * math.pi * (b + u) * sc["layers"] / 3.4), "tx": 0.25 * u},
+      n_rolls=4, nb=16, layers=240)
+scene("X25", "큰 bar — 층 1,200 · bar 크기 흐름 50 µm (검토 S8-13a §5)", lambda sc, r, b, u: {"sx": 2.5 * (b + u) / sc["nb"], "sy": 1.5 * (b + u) / sc["nb"], "tx": 0.25 * u},
+      n_rolls=2, nb=12, layers=1200)
+scene("X26", "bar 210 개 롤 · bar 크기 흐름 50 µm (검토 S8-13a §5 · §3-5 눈금)", lambda sc, r, b, u: {"sx": 2.5 * (b + u) / sc["nb"], "sy": 1.5 * (b + u) / sc["nb"], "tx": 0.25 * u},
+      n_rolls=2, nb=210, layers=200)
+scene("X27", "쓸 수 있는 bar 없음 — 모든 bar 가 15 층에서 끝남 (검토 S8-13b §2-2)", lambda sc, r, b, u: {"tx": 0.25 * u},
+      n_rolls=2, nb=8, layers=200)
+SCENES["X27"]["file_layers"] = 15  # (gen_scene_files: the files keep the first 15 layers — under the engine's 20: too_short)
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
       expect=dict(side="none"))
 scene("X15", "사전에 없는 것", _x15,
