@@ -26,7 +26,7 @@ from barshape import cause as _cause, decompose, margin, whatif
 from ..rolltrend.features import _jitter
 
 KINDS = ("none", "M1", "M2", "M4", "P1", "P4", "P2")
-ORDER = {"M1": 0, "M2": 1, "M4": 2, "P1": 3, "P4": 4, "P2": 5}  # (P4 · rc7: between the bars only — its inside share waits for the linking rate (§5-3); the bars as they are)  # (§2-5: measurement first, then process · rc7 M1 first of all)
+ORDER = {"M1": 0, "M2": 1, "M4": 2, "P1": 3, "P4": 4, "P2": 5}  # (P4 · rc7: between the bars only — its inside share not built (U-209 ①, 검토 S8-13a §3); the bars as they are)  # (§2-5: measurement first, then process · rc7 M1 first of all)
 # (rc7 M1: the value a turned camera shows once turned back — axis ← sign × (its own | its partner's) — the screen's turnedSource)
 TURN_BACK = {90: {"x": ("partner", -1), "y": ("partner", 1)}, 180: {"x": ("own", -1), "y": ("own", -1)}, 270: {"x": ("partner", 1), "y": ("partner", -1)}}
 SLOW_W = 9

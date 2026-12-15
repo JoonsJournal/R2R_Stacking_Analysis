@@ -6,7 +6,8 @@ k = 0 ('the flow taken out'), the what-if at its kept share k.
              the settling fit (A·e^(−j/τ)) on its own mode; fitted as causeanalysis.contrib fits them (the same basis · order)
   c          the linking rate: inside-bar growth E_j against the flow's step ΔF_j = F_{j+1} − F_j over the usable pairs — a
              Theil–Sen slope through the origin, clipped to 0 … 1; fewer than MIN_PAIRS pairs with |ΔF| ≥ ¼ min_effect → None
-             ('cannot be told' — the inside share is then not applied)
+             ('cannot be told') · the ratios' middle half (IQR) wider than calc.link_iqr_max → None ('scatter' — 검토 S8-13a §3).
+             Shown only — the inside share is not built (U-209 ①, user 12/15)
   spread     in each roll: the deviations of D_j − (1 − k)·F_j from the roll's median, pooled over the rolls → 1.4826 × MAD
              (σ) · the 5 ~ 95 % width; the model's split: between rolls · within rolls (sums of squares of the start values)
 Pure: the rolls' features and the cause answer's families in; numbers out.
@@ -65,8 +66,17 @@ def flows(rolls: list[dict], fams: list[dict], cfg: dict) -> list[dict]:
     return out
 
 
-def linking(per: list[dict], kind: str, mode: str, me: float) -> float | None:
-    """c — the inside-bar growth against the flow's step between neighbouring bars (0 … 1 · None: too few pairs)."""
+LINK_IQR_MAX = 1.0  # (검토 S8-13a §3: the first value — the server's calc.link_iqr_max)
+
+
+def linking(per: list[dict], kind: str, mode: str, me: float, iqr_max: float = LINK_IQR_MAX) -> float | None:
+    """c — the inside-bar growth against the flow's step between neighbouring bars (0 … 1 · None: too few pairs or scattered)."""
+    return linking_why(per, kind, mode, me, iqr_max)["c"]
+
+
+def linking_why(per: list[dict], kind: str, mode: str, me: float, iqr_max: float = LINK_IQR_MAX) -> dict:
+    """c with its reason (검토 S8-13a §3 — the field's c spread −4 … +4 roll to roll): {c, why: None · 'few' · 'scatter', iqr, n}.
+    'few': fewer than MIN_PAIRS pairs · 'scatter': the middle half of the ratios E ÷ ΔF wider than iqr_max (no number given)."""
     xs, ys = [], []
     for p in per:
         f = p["F"].get(kind, {}).get(mode)
@@ -77,9 +87,13 @@ def linking(per: list[dict], kind: str, mode: str, me: float) -> float | None:
         ok = np.isfinite(dF) & np.isfinite(e) & (np.abs(dF) >= me / 4)
         xs.extend(dF[ok].tolist()), ys.extend(e[ok].tolist())
     if len(xs) < MIN_PAIRS:
-        return None
-    x, y = np.asarray(xs), np.asarray(ys)
-    return float(np.clip(np.median(y / x), 0.0, 1.0))  # (through the origin: the median of the ratios — Theil–Sen's slope there)
+        return {"c": None, "why": "few", "iqr": None, "n": len(xs)}
+    r = np.asarray(ys) / np.asarray(xs)
+    q1, q3 = np.percentile(r, [25, 75])
+    iqr = float(q3 - q1)
+    if iqr > iqr_max:
+        return {"c": None, "why": "scatter", "iqr": iqr, "n": len(xs)}
+    return {"c": float(np.clip(np.median(r), 0.0, 1.0)), "why": None, "iqr": iqr, "n": len(xs)}  # (through the origin: the median of the ratios — Theil–Sen's slope there)
 
 
 def spread(per: list[dict], mode: str, take: dict[str, float] | None = None) -> dict | None:

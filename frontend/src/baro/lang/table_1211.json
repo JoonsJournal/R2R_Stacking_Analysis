@@ -2237,9 +2237,9 @@
    "zh-CN": "此数据集的现场时区 {tz} — 数据时间以此为准"
   },
   "baro.wi.linkHigh": {
-   "ko": "이음률 {c} — bar 안에서도 이어짐(bar 안의 몫은 다음 판에서 등급에 입힘)",
-   "en": "Link rate {c} — carries on inside the bar too (the in-bar share is applied to grades in the next version)",
-   "zh-CN": "连接率 {c} — 在 bar 内也延续(bar 内部分将在下一版本作用于等级)"
+   "ko": "이음률 {c} — bar 안에서도 이어짐(등급에는 입히지 않음 · 보이기만)",
+   "en": "Link rate {c} — carries on inside the bar too (shown only · not applied to grades)",
+   "zh-CN": "连接率 {c} — 在 bar 内也延续(仅显示 · 不作用于等级)"
   },
   "baro.wi.linkLow": {
    "ko": "이음률 {c} — 이 흐름은 주로 bar 사이에서 일어남: 등급은 거의 그대로 · 달라지는 것은 bar 사이의 차이",
@@ -2250,6 +2250,11 @@
    "ko": "이음률을 잴 수 없음 — 롤 · bar 가 모자람(등급은 그대로 둠)",
    "en": "Link rate cannot be measured — not enough rolls · bars (grades left as is)",
    "zh-CN": "无法测量连接率 — 卷 · bar 不足(等级保持不变)"
+  },
+  "baro.wi.linkScatter": {
+   "ko": "이음률을 잴 수 없음 — 값이 흩어짐(등급은 그대로 둠)",
+   "en": "Link rate cannot be measured — the values scatter (grades left as is)",
+   "zh-CN": "无法测量连接率 — 数值分散(等级保持不变)"
   },
   "baro.wi.linkTip": {
    "ko": "이음률 = bar 안의 자람이 흐름의 bar 사이 걸음을 얼마나 잇는가(0 = bar 사이에서만 · 1 = bar 안에서 그대로)",

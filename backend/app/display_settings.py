@@ -20,6 +20,7 @@ from . import paths
 
 BASE = Path(__file__).with_name("display.json")
 EDIT_TOP = ("metrics", "quality_weights", "compare_levels", "interaction", "calc")
+CALC_NUM = {"link_iqr_max": (0.2, 5.0)}  # (검토 S8-13a §3: the linking rate's scatter limit)
 CALC = {"precompute_phenom": (True, False)}  # (U-201 ② · 검토 S7-163a: the phenomena labels made in the background when a load ends)
 INTERACTION = {"zoom_key": ("auto", "ctrl", "meta"), "wheel_plain": ("scroll",), "default_tool": ("select", "pan", "zoom", "bar"),  # (bar: an rc5 setting, read as select)
                "dblclick": ("open_bar",), "auto_value_fit": (True, False),
@@ -87,6 +88,11 @@ def validate(ov: dict) -> list[str]:
         if k not in INTERACTION or v not in INTERACTION[k] or (isinstance(v, bool) != isinstance(INTERACTION[k][0], bool)):
             bad.append(f"interaction.{k}: {INTERACTION.get(k, '없는 항목')} 중 하나 ({v!r})")
     for k, v in (ov.get("calc") or {}).items():
+        if k in CALC_NUM:  # (a number in its range)
+            lo, hi = CALC_NUM[k]
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi:
+                bad.append(f"calc.{k}: {lo:g} ~ {hi:g} 사이의 숫자 ({v!r})")
+            continue
         if k not in CALC or v not in CALC[k] or not isinstance(v, bool):
             bad.append(f"calc.{k}: {CALC.get(k, '없는 항목')} 중 하나 ({v!r})")
     for path, v in _flat({k: ov[k] for k in ov if k in EDIT_TOP and k not in ("interaction", "calc")}).items():

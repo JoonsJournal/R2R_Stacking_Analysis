@@ -21,7 +21,7 @@ const SR_ONLY = { position: 'absolute', width: 1, height: 1, overflow: 'hidden',
 type Step = { kind: 'M1'; cam: number; turn: 90 | 180 | 270; rolls?: string[] } | { kind: 'M2'; cam: number; axis: number; target: number } | { kind: 'M4' } | { kind: 'P1'; target: number } | { kind: 'P4'; keep: number } | { kind: 'P2'; factors: string[]; keep: number };
 type Answer = { key: string; label: string; n: number; defn?: { steps: (Step & { eq_sigma?: number; sigma_c?: number | null })[] }; flow: Record<string, Record<string, number>>; le_b: [number | null, number | null]; le_c: [number | null, number | null];
   up: number; down: number; same: number; left: Record<string, number>; outside?: number;
-  between?: { state: string; why?: string; keep?: number; x0?: number | null; x1?: number | null; y0?: number | null; y1?: number | null; c_x?: number | null; c_y?: number | null }; bars?: { uid: string; roll: string; grade0: string; grade1: string }[] };
+  between?: { state: string; why?: string; keep?: number; x0?: number | null; x1?: number | null; y0?: number | null; y1?: number | null; c_x?: number | null; c_y?: number | null; c_x_why?: string | null; c_y_why?: string | null }; bars?: { uid: string; roll: string; grade0: string; grade1: string }[] };
 const FACTORS = ['f_tilt', 'f_bow', 'f_zigzag', 'f_scale_drift', 'f_scale_profile', 'f_twist', 'f_envelope', 'f_scale_jitter', 'f_rotation_jitter', 'f_residual'];
 
 const qs = (o: Record<string, unknown>) => new URLSearchParams(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, JSON.stringify(v)]))).toString();
@@ -268,8 +268,8 @@ function Between({ b }: { b: NonNullable<Answer['between']> }) {
   return (
     <div data-testid="whatif-between" data-state="ready" data-x0={b.x0 ?? ''} data-x1={b.x1 ?? ''} style={{ margin: '-4px 0 8px' }}>
       <div style={{ fontWeight: 600 }}>{t('baro.wi.p4line', { x0: f(b.x0), x1: f(b.x1), y0: f(b.y0), y1: f(b.y1) })}</div>
-      <div className="small" data-testid="whatif-link" data-c={cm ?? ''} title={t('baro.wi.linkTip')} style={{ color: 'var(--text-2)' }}>
-        {cm == null ? t('baro.wi.linkNone') : cm < 0.3 ? t('baro.wi.linkLow', { c: cm.toFixed(2) }) : t('baro.wi.linkHigh', { c: cm.toFixed(2) })}</div>
+      <div className="small" data-testid="whatif-link" data-c={cm ?? ''} data-why={cm == null ? (b.c_x_why === 'scatter' || b.c_y_why === 'scatter' ? 'scatter' : 'few') : ''} title={t('baro.wi.linkTip')} style={{ color: 'var(--text-2)' }}>
+        {cm == null ? t(b.c_x_why === 'scatter' || b.c_y_why === 'scatter' ? 'baro.wi.linkScatter' : 'baro.wi.linkNone') : cm < 0.3 ? t('baro.wi.linkLow', { c: cm.toFixed(2) }) : t('baro.wi.linkHigh', { c: cm.toFixed(2) })}</div>
     </div>);
 }
 

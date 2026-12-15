@@ -349,7 +349,7 @@ registerTerms({
   'baro.impact.size.now': '실제', 'baro.impact.size.radius': '롤 위치 흐름 뺌', 'baro.impact.size.both': '자리 잡기도 뺌', 'baro.impact.sizeModel': '시작값의 몫(Sx) — 롤 사이 {r} % · 롤 안 {w} %',
   'baro.wi.p4h': 'P4 롤 위치(bar 사이) →', 'baro.wi.p4': '롤 위치의 흐름 {k} % 남김', 'baro.wi.p4none': '롤 위치의 bar 사이 몫을 셀 수 없음 — {why}', 'baro.wi.p4line': 'bar 크기 산포 X {x0} → {x1} · Y {y0} → {y1} µm(절단 편차의 후보)',
   'baro.wi.linkTip': '이음률 = bar 안의 자람이 흐름의 bar 사이 걸음을 얼마나 잇는가(0 = bar 사이에서만 · 1 = bar 안에서 그대로)', 'baro.wi.linkNone': '이음률을 잴 수 없음 — 롤 · bar 가 모자람(등급은 그대로 둠)',
-  'baro.wi.linkLow': '이음률 {c} — 이 흐름은 주로 bar 사이에서 일어남: 등급은 거의 그대로 · 달라지는 것은 bar 사이의 차이', 'baro.wi.linkHigh': '이음률 {c} — bar 안에서도 이어짐(bar 안의 몫은 다음 판에서 등급에 입힘)',
+  'baro.wi.linkLow': '이음률 {c} — 이 흐름은 주로 bar 사이에서 일어남: 등급은 거의 그대로 · 달라지는 것은 bar 사이의 차이', 'baro.wi.linkHigh': '이음률 {c} — bar 안에서도 이어짐(등급에는 입히지 않음 · 보이기만)', 'baro.wi.linkScatter': '이음률을 잴 수 없음 — 값이 흩어짐(등급은 그대로 둠)',
   'baro.dsp.wait': '데이터 세트를 읽는 중…', 'baro.dsp.scan': '다시 읽기', 'baro.dsp.scanned': '데이터 세트 목록을 다시 읽음', 'baro.dsp.recomputeAll': '모두 다시 계산', 'baro.dsp.allStarted': '모두 다시 계산을 시작함 — 상태 줄의 일 목록',
   'baro.dsp.col.name': '이름', 'baro.dsp.col.where': '나라 · 사이트', 'baro.dsp.col.time': '자료의 때(사이트 현지)', 'baro.dsp.col.bars': 'bar', 'baro.dsp.col.size': '크기', 'baro.dsp.col.state': '상태',
   'baro.dsp.file': '파일', 'baro.dsp.st.open': '지금 엶', 'baro.dsp.st.calc': '계산 필요', 'baro.dsp.st.ready': '준비됨', 'baro.dsp.open': '열기', 'baro.dsp.recompute': '다시 계산', 'baro.dsp.recomputed': '{name} — 다시 계산함',

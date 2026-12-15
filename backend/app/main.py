@@ -2021,6 +2021,7 @@ def _p4_between(eq: str, product: str, rl: list[str], keep: float) -> dict:
     """만약 보기 P4 (걸음 0 M1 · P3 · P4 §3-3): the between-bar result — the bar size's spread X · Y now and with the roll position's
     flow kept at `keep` (flow.spread — 영향 보기 ⑤'s own) · the linking rate c per mode. Needs the made cause answer (else said)."""
     from .assume import flow
+    from .display_settings import display  # noqa: PLC0415
     from .rolltrend import heavy
     from .rolltrend.settings import settings
     res = _made_cause(eq, rl)
@@ -2036,7 +2037,8 @@ def _p4_between(eq: str, product: str, rl: list[str], keep: float) -> dict:
     for m, ax in (("Sx", "x"), ("Sy", "y")):
         a, b = flow.spread(per, m), flow.spread(per, m, {"radius": keep})
         out[f"{ax}0"], out[f"{ax}1"] = (a or {}).get("sigma"), (b or {}).get("sigma")
-        out[f"c_{ax}"] = flow.linking(per, "radius", m, me)
+        lk = flow.linking_why(per, "radius", m, me, float((display().get("calc") or {}).get("link_iqr_max", flow.LINK_IQR_MAX)))
+        out[f"c_{ax}"], out[f"c_{ax}_why"] = lk["c"], lk["why"]  # (검토 S8-13a §3: 'scatter' · 'few')
     return out
 
 

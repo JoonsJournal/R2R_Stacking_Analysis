@@ -7,11 +7,11 @@ import pytest
 from app.assume import flow
 
 
-def _roll(n=20, slope=10.0, noise=1.0, inside=0.0, seed=0, flowed=True):
+def _roll(n=20, slope=10.0, noise=1.0, inside=0.0, seed=0, flowed=True, enoise=0.01):
     rng = np.random.default_rng(seed)
     F = slope * (np.arange(n) + 0.5) / n
     D = F + rng.normal(0, noise, n)
-    E = inside * np.append(np.diff(F), np.diff(F)[-1]) + rng.normal(0, 0.01, n)  # (the growth inside bar j = c × the flow's next step)
+    E = inside * np.append(np.diff(F), np.diff(F)[-1]) + rng.normal(0, enoise, n)  # (the growth inside bar j = c × the flow's next step)
     return {"roll": f"R{seed}", "D": {"Sx": D, "Sy": D * 0.5}, "E": {"Sx": E, "Sy": E * 0.5}, "F": {"radius": {"Sx": F, "Sy": F * 0.5}} if flowed else {}}
 
 
@@ -34,6 +34,16 @@ def test_the_flow_taken_out_leaves_the_noise():
 def test_the_linking_rate_is_read_from_the_inside_growth(c):
     per = [_roll(seed=i, inside=c, noise=0.2) for i in range(4)]
     assert flow.linking(per, "radius", "Sx", me=1.0) == pytest.approx(c, abs=0.05)
+
+
+def test_scattered_ratios_give_no_number():
+    """검토 S8-13a §3: c = 0.5 with a small noise → 0.5 ± 0.1 · three times the noise → none ('scatter' — the field's −4 … +4)."""
+    small = flow.linking_why([_roll(seed=i, inside=0.5, noise=0.2, enoise=0.15) for i in range(4)], "radius", "Sx", me=1.0)
+    assert small["why"] is None and small["c"] == pytest.approx(0.5, abs=0.1) and small["iqr"] < 1.0
+    big = flow.linking_why([_roll(seed=i, inside=0.5, noise=0.2, enoise=0.45) for i in range(4)], "radius", "Sx", me=1.0)
+    assert big["c"] is None and big["why"] == "scatter" and big["iqr"] > 1.0
+    assert flow.linking_why([_roll(seed=i, inside=0.5, noise=0.2, enoise=0.45) for i in range(4)], "radius", "Sx", me=1.0, iqr_max=5.0)["c"] is not None
+    assert flow.linking_why([_roll(n=6)], "radius", "Sx", me=1.0)["why"] == "few"
 
 
 def test_too_few_pairs_cannot_be_told():
