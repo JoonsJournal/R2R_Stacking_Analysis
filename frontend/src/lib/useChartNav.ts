@@ -21,6 +21,9 @@ export interface NavSpec {
   range: Range | null; // the zoomed window (null = the whole)
   setRange: (r: Range | null) => void;
   unitAt: (clientX: number, clientY: number) => number; // a pointer → main-axis units
+  /** 검토 S8-8 R-4: a pan along the main axis given in pixels (the chart moves its own window — e.g. the FP run's time axis, where
+   *  the units are not even in pixels); none: the range moved by the units under the pointer, as before. */
+  panPx?: (dPx: number) => void;
   minSpan?: number;
   tool: Tool;
   setTool: (t: Tool) => void;
@@ -139,8 +142,9 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       }
       if (down.mode === 'pan' || down.mode === 'shiftpan') {
         if (down.mode === 'pan' || down.lock === 'main') {
+          if (c.panPx) { const dp = along(e) - along({ clientX: down.lastX, clientY: down.lastY }); if (dp) c.panPx(dp); } else {
           const du = c.unitAt(down.lastX, down.lastY) - c.unitAt(e.clientX, e.clientY);
-          if (du) c.setRange(panBy(c.range, c.full, du, c.minSpan));
+          if (du) c.setRange(panBy(c.range, c.full, du, c.minSpan)); }
         }
         if (c.onValuePan && (down.mode === 'pan' || down.lock === 'value')) c.onValuePan(across(e) - across({ clientX: down.lastX, clientY: down.lastY }));
         down.lastX = e.clientX; down.lastY = e.clientY;

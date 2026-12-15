@@ -289,12 +289,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   // covered shows the whole run's thinned values at once instead of the old window's (the sharp ones follow).
   const aheadKey = [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, full?.x, lim, rowsKind, partQ].join('|');
   const [ahead, setAhead] = useState<{ key: string; d: FpRun } | null>(null);
-  const aheadOk = !playWin && xMode !== 'time' && ahead?.key === aheadKey; // (and of this zoom's step: a zoom in asks again)
+  const aheadOk = !playWin && ahead?.key === aheadKey; // (검토 S8-8 R-4: on the time axis too — it was off there, so every move asked the server) // (and of this zoom's step: a zoom in asks again)
   const covers = (r: FpRun | null | undefined, a: number | null | undefined, b: number | null | undefined) => !!r && a != null && b != null && r.window[0] <= a && r.window[1] >= b;
   const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? (aheadOk && covers(ahead.d, win[0], win[1]) && ahead.d.window[1] - ahead.d.window[0] <= 3.5 * (win[1] - win[0]) ? Promise.resolve(ahead.d) : api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2 * (playWin && zoom ? Math.max(1, Math.round((playWin[1] - playWin[0]) / Math.max(1e-6, zoom[1] - zoom[0]))) : 1), x0: win[0], x1: win[1], limits: lim, rows: rowsKind, part: partQ })) : Promise.resolve(null)),
     [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, win?.[0], win?.[1], full?.x, lim, rowsKind, partQ]);
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { dataset: V.dataset, product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
-  const partFits = !!part && (playWin != null || xMode === 'time' || covers(part, win?.[0], win?.[1]));
+  const partFits = !!part && (playWin != null || covers(part, win?.[0], win?.[1])); // (R-4: the time axis too — a view not yet covered draws the whole run's thinned values at once)
   const dMeasured: FpRun | null = (zoom && part && partFits) ? part : full;
   // U-202 (검토 S7-163f §1-2): the group's '돌려 보기' — the chosen cameras' X · Y rows drawn turned back in place (every value
   // the chart reads from here on is the shown one: scales · moving average · guides · export); shown only
@@ -316,8 +316,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (gone.length) { vref.current = n; setVaxes(n); }
   }, [turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const ph = useMemo(() => (d ? phColumns(phSpans, d.bars) : []), [phSpans, d]); // (7-나 걸음 4 · R4)
-  useEffect(() => {  // (RC8 묶음 D: fetch ahead — after the view's own values, never while playing or on the time axis)
-    if (!part || !partFits || !full || !win || win[0] == null || win[1] == null || playWin || xMode === 'time') return undefined;
+  useEffect(() => {  // (RC8 묶음 D: fetch ahead — after the view's own values, never while playing · R-4: the time axis too)
+    if (!part || !partFits || !full || !win || win[0] == null || win[1] == null || playWin) return undefined;
     const w = win[1] - win[0], a = Math.max(0, win[0] - w), b = Math.min(full.x, win[1] + w);
     if (aheadOk && ahead.d.window[1] - ahead.d.window[0] <= 3.5 * w && covers(ahead.d, Math.max(0, win[0] - w / 2), Math.min(full.x, win[1] + w / 2))) return undefined;
     let live = true;
@@ -425,6 +425,14 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return { at, back };
   }, [d]);
   const timeAxis = xMode === 'time' && timeOf != null;
+  // 검토 S8-8 R-4 (field 12/15 — on the time axis a sideways move was slow): the time axis shows the zoom's own columns (not the
+  // answer's window — that is wider once fetched ahead); a pan there moves in time (the point pressed stays under the hand · a
+  // stop is crossed at the same speed) — its time window kept while the zoom is the one it set
+  const zc = zoom && full ? [colOfU(zoom[0], full.bars), colOfU(zoom[1], full.bars)] as const : null;
+  const [tzoom, setTzoom] = useState<{ t: [number, number]; z: [number, number] } | null>(null);
+  const tz = tzoom && zoom && tzoom.z[0] === zoom[0] && tzoom.z[1] === zoom[1] ? tzoom.t : null;
+  const tv: [number, number] | null = !timeAxis ? null : tz ?? (zc && zc[0] != null && zc[1] != null ? [timeOf!.at(zc[0]), timeOf!.at(zc[1])] : [timeOf!.at(x0), timeOf!.at(x1)]);
+  const tvRef = useRef(tv); tvRef.current = tv;
   const uOfCol = (col: number) => {  // a column → common axis units (its bar's slot, the column's share of the bar)
     if (!d || !ax) return 0;
     let lo = 0, hi = d.bars.length - 1;
@@ -434,13 +442,25 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   };
   const xs = useCallback((col: number) => {  // (the same function until the axis changes: the rows' fits keep across a hover)
     if (!timeAxis) return ax ? ax.x(uOfCol(col)) : ((col - x0) / Math.max(1, x1 - x0)) * CW; // RC5 4: on the common axis
-    const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1); // 실제 시각: this chart's own axis (the other tabs keep the common one)
+    const [t0, t1] = tv!; // 실제 시각: this chart's own axis (the other tabs keep the common one) · R-4: the zoom's time window
     return ((timeOf!.at(col) - t0) / Math.max(1, t1 - t0)) * CW;
-  }, [timeAxis, ax, d, x0, x1, CW, timeOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timeAxis, ax, d, x0, x1, CW, timeOf, tv?.[0], tv?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const colAt = (px: number) => {
     if (!timeAxis) { const c = ax && d ? colOfU(ax.u(px), d.bars) : null; return c ?? Math.round(x0 + (px / CW) * (x1 - x0)); }
-    const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1);
+    const [t0, t1] = tv!;
     return Math.round(timeOf!.back(t0 + (px / CW) * (t1 - t0)));
+  };
+  /** R-4: a pan on the time axis — the time window moved by the pixels (clamped to the run), the zoom (bar units) from it. */
+  const panTime = (dPx: number) => {
+    const t = tvRef.current;
+    if (!t || !timeOf || !full || !d) return;
+    const span = t[1] - t[0], lo = timeOf.at(0), hi = timeOf.at(full.x);
+    let a = t[0] - (dPx / Math.max(1, CW)) * span;
+    a = Math.max(lo, Math.min(hi - span, a));
+    const n: [number, number] = [a, a + span], u0 = uOfCol(timeOf.back(n[0])), u1 = uOfCol(timeOf.back(n[1]));
+    if (!(u1 > u0)) return;
+    const z: [number, number] = [u0, u1];
+    setTzoom({ t: n, z }); setZoom(z);
   };
   const barOf = (col: number) => (d ? d.bars.findIndex((b) => col >= b.i0 && col < b.i1) : -1);
   // (RC6 7's separate-window path from ④ — `onBarSel` — is replaced by the one selection, RC7 2-1: it put a bar chosen
@@ -912,7 +932,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return { name: rowName(c), text: parts.map(([w, v]) => `${parts.length > 1 ? `${w} ` : ''}${say(v)}`).join(' | ') };
   })();
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
-    uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
+    uAt: (px: number) => (timeAxis && tv ? uOfCol(timeOf!.back(tv[0] + (px / CW) * (tv[1] - tv[0]))) : ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
+    panPx: timeAxis && zoom ? panTime : undefined, // (R-4: the time axis pans in time)
     hasSel: () => !!(sel || point),
     onEnter: Lr.current.hosted ? (col: number, cam?: string) => openAt(snap(col), cam) : undefined, // (step 10 · U-43: a 2판 window — Enter opens the bar; the double click is the detail pane)
     ...(Lr.current.hosted ? { // (review S4-23 (나) · U-80: UI_02's keys in a 2판 window)
@@ -943,7 +964,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const frameKey = frameBits ? JSON.stringify(frameBits) : '';
   const own = chrome !== 'frame';
   return (
-    <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-view={zoom && win ? `${win[0]}-${win[1]}` : ''} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
+    <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-view={zoom && win ? `${win[0]}-${win[1]}` : ''} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'} data-tv={tv ? `${Math.round(tv[0])}|${Math.round(tv[1])}|${CW}` : ''} /* (R-4: the time window on screen · the canvas width — the pan check reads it) */
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
       {frameBits && <FrameReport bits={frameBits} k={frameKey} onFrame={onFrame} />}
       {own ? (RT.diagSay ?? <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" err={diagErr} onRetry={diagRetry} />) : RT.diagSay /* (step 11: the verdict goes to the head; waiting · failed stay here) */}
@@ -1112,7 +1133,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
 
 interface ChartNav {  // (units: the common bar axis — u; the chart's columns through colOfU)
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
-  uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
+  uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number; panPx?: (dPx: number) => void;
   onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean;
   onEnter?: (col: number, cam?: string) => void; // (step 10 · U-43)
   onLayer?: (dir: -1 | 1, big: boolean) => void; onSpanStep?: (dir: -1 | 1) => void; onHomeAll?: () => void; // (S4-23 (나))
@@ -1344,7 +1365,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   }, [cams, d, s, xs, parity]); // eslint-disable-line react-hooks/exhaustive-deps
   const colAtClient = (cx: number) => nav.colAt(px(cx));
   const { ref: navRef, drag: dragU } = useChartNav({
-    axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS,
+    axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS, panPx: nav.panPx,
     tool: nav.tool, setTool: nav.setTool, name: 'fprun',
     onPoint: (u) => {  // (a press on a thinned dot: that dot's bar · layer — RC7 B18)
       const p = down.current;
