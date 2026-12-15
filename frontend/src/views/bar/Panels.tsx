@@ -110,8 +110,9 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
       sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · 간격 변화 Δ̄ 가운데 − 양 끝 · t ${fmt(sS.t, 1)}${refNote(sp, 'ppm', size)}${live ? '' : marginNote(cause, 'f_scale_profile')}`,
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
     { key: 'overlap', title: L('overlap_loss'), color: 'var(--accent)', unit: 'µm', value: ov,
-      sub: live ? '전 층 교집합이 설계보다 좁아진 폭' : `MD ${fmt(num(f, 'overlap_loss_md_um'), 1)} · CD ${fmt(num(f, 'overlap_loss_cd_um'), 1)} µm`,
-      extra: live ? undefined : <OverlapArea md={num(f, 'overlap_loss_md_um')} cd={num(f, 'overlap_loss_cd_um')} a={detail.nominal.a_um} b={detail.nominal.b_um} />,
+      // (S8-9a Q-2: a 2판 window — the area as a second number with its picture · the old frame keeps its height (bar_layout): the area in the small line)
+      sub: live ? '전 층 교집합이 설계보다 좁아진 폭' : `MD ${fmt(num(f, 'overlap_loss_md_um'), 1)} · CD ${fmt(num(f, 'overlap_loss_cd_um'), 1)} µm${hosted ? '' : (() => { const x = overlapAreaLoss(num(f, 'overlap_loss_md_um'), num(f, 'overlap_loss_cd_um'), detail.nominal.a_um, detail.nominal.b_um); return x == null ? '' : ` · 겹치는 면적 −${shareWords(x)}`; })()}`,
+      extra: live || !hosted ? undefined : <OverlapArea md={num(f, 'overlap_loss_md_um')} cd={num(f, 'overlap_loss_cd_um')} a={detail.nominal.a_um} b={detail.nominal.b_um} />,
       hit: ov >= (appSettings().metrics.Overlap?.caution ?? 5) },
   ];
   return (
