@@ -14,6 +14,7 @@ import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 const HOSTED: WinOptHost = { get: () => undefined, set: () => {} };
 import { CausePanel } from '../views/bar/CausePanel';
 import { p2Carry } from './optCarry';
+import { plateOn } from '../lib/cardPlate';
 import { t } from '../core/terms';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
@@ -36,7 +37,7 @@ export function BarCauseBody({ resolved, win, view, menu, open }: BodyProps) {
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {detail && (
         <WinOptContext.Provider value={HOSTED}><BarHostContext.Provider value={host}>
-          <CausePanel key={uid ?? ''} detail={detail} onWhole={open ? (fs) => { p2Carry(fs, t('baro.kind.barcause')); open('whatif'); } : undefined} /* (S8-9a Q-3: the two 만약 joined) */ />
+          <CausePanel key={uid ?? ''} detail={detail} onePage={plateOn('barcause')} onWhole={open ? (fs) => { p2Carry(fs, t('baro.kind.barcause')); open('whatif'); } : undefined} /* (S8-9a Q-3: the two 만약 joined) */ />
         </BarHostContext.Provider></WinOptContext.Provider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />

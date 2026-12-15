@@ -11,24 +11,27 @@ import { gradeColor, gradeFromDb } from '../../lib/grade';
 import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 import { useWinHosted } from '../../lib/winOpt';
 import { useWinWords } from '../../lib/winStore';
+import { CauseOnePage } from './CauseOnePage';
 import { chipLayout, camsOf } from '../../lib/cameraLines';
 import { L as name, Lshort, Ltip } from '../../lib/labels';
 
 const W0 = 320, ROW = 18, LABEL = 118;
 
-export function CausePanel({ detail, onClose, flow = null, onWhole }: { detail: BarDetail; onClose?: () => void; flow?: BarContext['datum'];
+export function CausePanel({ detail, onClose, flow = null, onWhole, onePage = false }: { detail: BarDetail; onClose?: () => void; flow?: BarContext['datum'];
+  /** 판 14 (검토 S8-10 §3): the window drawn as one plate (a 2판 window · its switch) — [자세히 ▸] shows this panel's own form */ onePage?: boolean;
   /** 검토 S8-9a Q-3: [이 설비 × 모델 전체에서 ▸] — the 만약 보기 window with these factors (P2 · 0 %) as its chip (a 2판 window gives it) */
   onWhole?: (factors: string[]) => void }) {
   // (검토 S8-9a Q-3 · U-162: the factors taken out — one value for the waterfall's checks and the section's)
   const [drop, setDrop] = useState<string[]>([]);
   const toggleDrop = (k: string) => setDrop((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
+  const [more, setMore] = useState(false); // (판 14: [자세히 ▸] — the panel's own form · [한 장으로] back)
   const [layer, setLayer] = useState<number | null>(null);
   const ds = useBarDataset(); // (6단계 요인 폭포: the window's data set in a 2판 window — none in the old frame)
   const [r, err] = useAsync(() => api.marginCause(detail.uid, layer, ds), [detail.uid, layer, ds]);
   const [lv] = useAsync(() => api.factorLevels(detail.uid, ds).catch(() => null), [detail.uid, ds]); // (7-나 걸음 3 · R2: the factors at their level)
   const levels = useMemo(() => Object.fromEntries((lv?.factors ?? []).map((f) => [f.key, f])), [lv]);
   const set = useBarSet();
-  const hostedP = useWinHosted();
+  const hostedP = useWinHosted(), wdP = useWinWords();
   const focusCol = useBarUI('focusCol');
   const focusCam = useBarUI('focusCam');
   const cams = useMemo(() => camsOf((detail.nominal.cameras?.points ?? []).map((p) => ({ channel: p.channel, pos: p.pos, xy: p.xy_um as [number, number], off: p.off }))
@@ -44,8 +47,13 @@ export function CausePanel({ detail, onClose, flow = null, onWhole }: { detail: 
     const k = detail.layers.layer_idx.length - 1;
     return { margin: m.margin_db[k], grade: gradeFromDb(detail.layers.grade?.[k] ?? null) };
   })();
+  if (onePage && hostedP && !more && r && r.status === 'ok' && !r.e_grade) return (
+    <div className="panel cause-panel" data-testid="cause-panel" data-one-page="1">
+      <CauseOnePage detail={detail} r={r} levels={levels} focus={focusCol} onFactor={(col) => set({ focusCol: focusCol === col ? null : col })} drop={drop} toggle={toggleDrop} cams={cams} onWhole={onWhole} onMore={() => setMore(true)} />
+    </div>);
   return (
     <div className="panel cause-panel" data-testid="cause-panel">
+      {onePage && hostedP && more && <button type="button" className="core-btn t-body" data-testid="g14-back" style={{ float: 'right' }} onClick={() => setMore(false)}>{wdP('baro.g14.back', {}, '◂ 한 장으로')}</button>}
       <div className="row">
         <span className="panel-title">원인 — 등급 변화</span>
         {onClose && <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} aria-label="원인 패널 닫기" onClick={onClose}>✕</button>}
@@ -116,7 +124,7 @@ const DIAG_NOTE = '진단용, 판정은 표준 Datum';
 /** A8 만약 분석 (What-if): check groups / factors → the bar's margin without them (GET …/whatif), drawn dashed in the
  *  profile's margin column (ui.whatIf); the new final grade and grade-drop layers next to the original. */
 /** 7-나 §4-2: the span both waterfalls share — every rate · limit · the steps' ends of either answer (as Waterfall's own rule). */
-function spanOf(rs: MarginCause[]): [number, number] {
+export function spanOf(rs: MarginCause[]): [number, number] {
   let lo = Infinity, hi = 100;
   for (const r of rs) {
     const gs = (r.groups ?? []).filter((g) => g.pct_p != null && Math.abs(g.pct_p) >= 0.05);
@@ -127,9 +135,9 @@ function spanOf(rs: MarginCause[]): [number, number] {
   return [lo - 2, hi + 1];
 }
 
-function WhatIfBox({ detail, r, drop, toggle, onWhole }: { detail: BarDetail; r: MarginCause; drop: string[]; toggle: (k: string) => void; onWhole?: (factors: string[]) => void }) {
-  const hosted = useWinHosted();
-  const wd = useWinWords();
+/** The what-if answers for the factors taken out (A8 · 7-나 §4-2): the margin without them (the group's whatIf — the profile's dashed
+ *  line) and the waterfall after. One hook for the panel's section and 판 14 (검토 S8-10 §3). */
+export function useWhatIf(uid: string, drop: string[]) {
   const set = useBarSet();
   const w = useBarUI('whatIf');
   const ds = useBarDataset();
@@ -137,18 +145,25 @@ function WhatIfBox({ detail, r, drop, toggle, onWhole }: { detail: BarDetail; r:
   useEffect(() => {
     if (!drop.length) { set({ whatIf: null }); return; }
     let live = true;
-    api.whatIf(detail.uid, drop, ds).then((x) => { if (live) { set({ whatIf: x }); setErr(null); } }).catch((e) => live && setErr(String(e)));
+    api.whatIf(uid, drop, ds).then((x) => { if (live) { set({ whatIf: x }); setErr(null); } }).catch((e) => live && setErr(String(e)));
     return () => { live = false; };
-  }, [drop.join(','), detail.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [drop.join(','), uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => set({ whatIf: null }), [set]); // the panel closes: the dashed line goes
   // (7-나 걸음 5 · §4-2: the waterfall after — the decisive layer · camera · factors once the chosen ones are out; same scale)
   const [after, setAfter] = useState<MarginCause | null>(null);
   useEffect(() => {
     if (!drop.length) { setAfter(null); return; }
     let live = true;
-    api.whatIfCause(detail.uid, drop, ds).then((x) => { if (live) setAfter(x.status === 'ok' ? x : null); }).catch(() => live && setAfter(null));
+    api.whatIfCause(uid, drop, ds).then((x) => { if (live) setAfter(x.status === 'ok' ? x : null); }).catch(() => live && setAfter(null));
     return () => { live = false; };
-  }, [drop.join(','), detail.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [drop.join(','), uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { w, after, err };
+}
+
+function WhatIfBox({ detail, r, drop, toggle, onWhole }: { detail: BarDetail; r: MarginCause; drop: string[]; toggle: (k: string) => void; onWhole?: (factors: string[]) => void }) {
+  const hosted = useWinHosted();
+  const wd = useWinWords();
+  const { w, after, err } = useWhatIf(detail.uid, drop);
   if (hosted) return <WhatIfSection r={r} drop={drop} toggle={toggle} w={w} after={after} err={err} onWhole={onWhole} wd={wd} />;
   return (
     <div className="small whatif" data-testid="whatif">
@@ -307,7 +322,7 @@ function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
 }
 
 /** F5: ● odd ○ even layers 1…20 (actual FP, µm), ✕ the two Datums, ◇ the stable position (the later trend at the Datum centre). */
-function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
+export function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
   const S = 60;
   const xs = [...c.points.map((p) => p.x), ...[c.datum.odd, c.datum.even, c.stable].flatMap((v) => (v ? [v[0]] : []))];
   const ys = [...c.points.map((p) => p.y), ...[c.datum.odd, c.datum.even, c.stable].flatMap((v) => (v ? [v[1]] : []))];
@@ -337,7 +352,7 @@ function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
 /** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
 const LEVEL_WORD: Record<string, string> = { eq: '설비 공통', roll: '이 롤만', bar: '이 bar 만' }; // (R2's chip — a mark, not a verdict)
 
-function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall', ghost, drop, onDrop }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string; ghost?: { r: MarginCause; drop: string[] };
+export function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall', ghost, drop, onDrop }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string; ghost?: { r: MarginCause; drop: string[] };
   /** 검토 S8-9a Q-3: a check before each row's name — the 만약 section's value (a 2판 window) */ drop?: string[]; onDrop?: (key: string) => void }) {
   const [open, setOpen] = useState<string[]>([]);
   // (6단계 걸음 12 — S6-4 §4: a 2판 window gives the values their own column right of the bars — they lay over the bars; rc8's 320 px as it was)
