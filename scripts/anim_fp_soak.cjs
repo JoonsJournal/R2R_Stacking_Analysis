@@ -2,14 +2,17 @@
 // playing at 240 layers a second (played again when it ends), for DUR seconds — every 10 s: ① the play places sent (the
 // animation's window — every message to the other windows) ② canvas width · height sets (every window) ③ the chart's range requests (/fp-run) ④ JS heap ⑤ contexts lost
 // ⑥ frames drawn. Before / after a change: the same build, the same copy. The scene copy (EQ=SCX16 — its cause card opens both).
-// Usage: [EQ=SCX16 DUR=1800 SPEED=240] node scripts/anim_fp_soak.cjs <base> [out.json]
+// 검토 S8-8 R-5 라: SHOWN=1 — the installed Chrome shown with its GPU on (headless draws in software) · MODE=pop (the two
+// separate windows — as before) · hosted (the animation in its 2판 window, in the page) · old (the old screen's /roll-anim page) ·
+// ⑦ the animation's draws (window.__animDraws — the app's own count, 0 on a build before R-5).
+// Usage: [SHOWN=1 MODE=pop|hosted|old EQ=SCX16 DUR=1800 SPEED=240] node scripts/anim_fp_soak.cjs <base> [out.json]
 const { chromium } = require('playwright');
 const fs = require('fs');
 const W = require('./lib/win.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || 'SCX16', DUR = Number(process.env.DUR || 1800), SPEED = process.env.SPEED || '240';
-const errors = [];
+const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN === '1';
 (async () => {
-  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const b = await chromium.launch({ headless: !SHOWN, channel: 'chrome', ...(SHOWN ? { args: ['--ignore-gpu-blocklist'] } : {}) });
   require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
   await ctx.addInitScript(() => {
@@ -44,22 +47,30 @@ const errors = [];
       const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), (async () => { await p.mouse.move(bb.x + 30, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + 60, bb.y + 40, { steps: 4 }); await p.mouse.move(-80, 300, { steps: 6 }); await p.waitForTimeout(200); await p.mouse.up(); })()]);
       pop.on('pageerror', (e) => errors.push(`${kind}: ${String(e).slice(0, 200)}`)); await pop.waitForTimeout(3000); return pop;
     };
-    const fpw = await out('fprun'), anw = await out('rollanim');
-    await anw.getByTestId('anim-body').first().waitFor({ timeout: 120000 }); await anw.waitForTimeout(2000);
+    let fpw = p, anw = p;
+    if (MODE === 'pop') { fpw = await out('fprun'); anw = await out('rollanim'); await anw.getByTestId('anim-body').first().waitFor({ timeout: 120000 }); }
+    if (MODE === 'old') { // (the old screen's animation page — the rolls the card opened)
+      const rl = await p.getByTestId('anim-body').last().getAttribute('data-rolls');
+      anw = await ctx.newPage(); anw.on('pageerror', (e) => errors.push(`old: ${String(e).slice(0, 200)}`));
+      await anw.goto(`${BASE}/roll-anim?eq=${encodeURIComponent(EQ)}&rolls=${encodeURIComponent(rl)}`, { waitUntil: 'networkidle' });
+      await anw.getByTestId('anim').first().waitFor({ timeout: 120000 });
+    }
+    await anw.waitForTimeout(2000);
     const sp = anw.getByTestId('anim-speed').first(); await sp.fill(SPEED); await sp.press('Enter'); await anw.waitForTimeout(500);
     const play = async () => { const b2 = anw.getByTestId('anim-play').first(); if ((await b2.getAttribute('aria-pressed')) !== 'true') await b2.click(); };
     await play();
-    const pages = { main: p, fp: fpw, anim: anw };
+    const pages = MODE === 'pop' ? { main: p, fp: fpw, anim: anw } : MODE === 'old' ? { main: p, anim: anw } : { main: p };
+    if (MODE === 'hosted') pages.anim = p;
     const read = async () => Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([k, pg]) => [k, await pg.evaluate(() => ({
       sent: window.__msgs ?? 0, resized: window.__sets ?? 0, frames: window.__frames ?? 0, lost: window.__lost ?? 0,
-      heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6) })).catch(() => null)])));
+      heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6), draws: window.__animDraws ?? 0 })).catch(() => null)])));
     let prev = await read(), prevF = fetches; const t0 = Date.now();
     while ((Date.now() - t0) / 1000 < DUR) {
       await p.waitForTimeout(10000); await play().catch(() => {});
       const now = await read(), d = (k, f) => (now[k] && prev[k] ? now[k][f] - prev[k][f] : null);
       rows.push({ t: Math.round((Date.now() - t0) / 1000), sentPerS: d('anim', 'sent') / 10, resized: { main: d('main', 'resized'), fp: d('fp', 'resized'), anim: d('anim', 'resized') },
         fetches: fetches - prevF, heapMB: { fp: now.fp?.heap, anim: now.anim?.heap }, lost: (now.fp?.lost ?? 0) + (now.anim?.lost ?? 0) + (now.main?.lost ?? 0),
-        fps: { fp: d('fp', 'frames') / 10, anim: d('anim', 'frames') / 10 } });
+        fps: { fp: d('fp', 'frames') / 10, anim: d('anim', 'frames') / 10 }, drawsPerS: d('anim', 'draws') / 10 });
       prev = now; prevF = fetches;
     }
   } catch (e) { errors.push(String(e).slice(0, 300)); }
@@ -67,7 +78,7 @@ const errors = [];
   const sum = (f) => rows.reduce((s, r) => s + (f(r) ?? 0), 0), n = rows.length || 1;
   const summary = { rows: rows.length, sentPerS: +(sum((r) => r.sentPerS) / n).toFixed(1), resizedPer10s: +(sum((r) => (r.resized.fp ?? 0) + (r.resized.anim ?? 0) + (r.resized.main ?? 0)) / n).toFixed(1),
     fetchesPer10s: +(sum((r) => r.fetches) / n).toFixed(1), heapEnd: rows.at(-1)?.heapMB, heapStart: rows[0]?.heapMB, lost: rows.at(-1)?.lost ?? null,
-    fps: { fp: +(sum((r) => r.fps.fp) / n).toFixed(1), anim: +(sum((r) => r.fps.anim) / n).toFixed(1) }, errors: errors.length };
+    fps: { fp: +(sum((r) => r.fps.fp) / n).toFixed(1), anim: +(sum((r) => r.fps.anim) / n).toFixed(1) }, drawsPerS: +(sum((r) => r.drawsPerS) / n).toFixed(1), mode: MODE, shown: SHOWN, errors: errors.length };
   console.log(JSON.stringify(summary));
   if (errors.length) console.log('errors:', errors.slice(0, 3));
   if (OUT) fs.writeFileSync(OUT, JSON.stringify({ summary, rows }, null, 1));
