@@ -1985,6 +1985,53 @@ def eqview_impact(eq: str, product: str, rolls: str):
     return _impact(eq, product, rolls)
 
 
+def _impact_summary(eq: str, product: str, rt: pd.DataFrame) -> dict | None:
+    """걸음 0 영향보기 ② ④ §1-3: a group's kept impact summary — ① its latest CAP rolls' (the map's) · ② else the one of that
+    equipment × model with the most rolls (the newest when equal) · None: not made (셈 전)."""
+    from . import impactfile
+    from .eqview.phenom import CAP
+    from .rolltrend.settings import digest
+    ds = _ds_now()
+    g = rt[(rt["eq"] == str(eq)) & (rt["product"] == str(product))].sort_values("t0")
+    rl = g["roll"].astype(str).tolist()[-CAP:]
+    if rl:
+        try:
+            got = impactfile.read(ds, impactfile.key(_cause_fkey(str(eq), rl, frozenset()), digest()))
+        except Exception:  # noqa: BLE001
+            got = None
+        if got is not None:
+            return got
+    best = None
+    for k, of in impactfile.index(ds).items():
+        if isinstance(of, dict) and of.get("eq") == str(eq) and of.get("product") == str(product):
+            n = len(of.get("rolls") or [])
+            if best is None or n >= best[0]:
+                best = (n, k)
+    return impactfile.read(ds, best[1]) if best else None
+
+
+@data.get("/eqview/impact/plane")
+def eqview_impact_plane(ph: str = "settle", y: str = "margin", scope: str = "product", product: str = ""):
+    """영향 보기 ② 우선순위 평면 (걸음 0 영향보기 ② ④ §1-5): the points of the equipment × model groups (impact/plane) — scope
+    'product' = that model's groups (the same design margin) · 'all' = every group. Read only — nothing reckoned (the summaries
+    kept · the map's rows)."""
+    from .eqview import job as l1job
+    from .eqview import phenom as ph_
+    from .impact import plane as pl
+    from .rolltrend.settings import settings
+    if ph not in pl.PHS:
+        raise HTTPException(422, f"ph: {pl.PHS} 가운데 하나")
+    rt = ph_.roll_table(store.bf)
+    groups = rt[["eq", "product"]].drop_duplicates()
+    if scope == "product" and product:
+        groups = groups[groups["product"] == str(product)]
+    ds = l1job.ds_path()
+    rows = ph_.read(ds, l1job.stamp()) if ds is not None else pd.DataFrame()
+    marks = {"margin": 2.0, "bad": 5.0, "Sx": settings()["min_effect_um"], "Sy": settings()["min_effect_um"]}
+    out = pl.plane(groups, rows, lambda e, p: _impact_summary(e, p, rt), ph, y, marks)
+    return {**out, "scope": scope, "product": product or None, "stamp": l1job.stamp()}
+
+
 @data.get("/eqview/impact.xlsx")
 def eqview_impact_xlsx(eq: str, product: str, rolls: str):
     """영향 보기 §8-4 (검토 S7-152a §1-4): the answer as a file — 한눈표 · 짝(롤마다) · 클수록, every sheet headed '시험 — 본 것 · 판정 아님'."""
