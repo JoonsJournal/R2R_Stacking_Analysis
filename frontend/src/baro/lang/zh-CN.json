@@ -3015,5 +3015,9 @@
  "baro.g11.over10short": "超过 10 倍",
  "baro.g11.usualSubTop": "本设备平常的 — bar 中前 {p} %",
  "baro.impact.again": "重新查看",
- "baro.impact.againNote": "原因分析完成后会自动重新查看（每 10 秒）"
+ "baro.impact.againNote": "原因分析完成后会自动重新查看（每 10 秒）",
+ "baro.turn.rule.90": "90°: X ← −Y · Y ← X",
+ "baro.turn.rule.180": "180°: X ← −X · Y ← −Y",
+ "baro.turn.rule.270": "270°: X ← Y · Y ← −X",
+ "baro.turn.freed": "已解除 {n} 条旋转行的手动数值范围并重新适配"
 }

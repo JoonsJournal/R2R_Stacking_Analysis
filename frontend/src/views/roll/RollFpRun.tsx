@@ -301,6 +301,20 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const turnOn = V.turn && V.turn.deg && V.turn.cams.length ? V.turn : null;
   const turnKey = turnOn ? `${turnOn.cams.join(',')}@${turnOn.deg}` : '';
   const d: FpRun | null = useMemo(() => turnRun(dMeasured, turnOn), [dMeasured, turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 검토 S8-8 R-2: a turned row moves to its partner axis's height → its hand-made value axis (수동 · 🔒) is let go and the row
+  // fitted again (said in one line under the head); '같은 눈금' keeps the width only, as ever
+  const [turnFreed, setTurnFreed] = useState(0);
+  const turnCamsWas = useRef<string>('');
+  useEffect(() => {
+    const was = turnCamsWas.current.split(',').filter(Boolean), now = turnOn ? turnOn.cams : [];
+    const moved = turnKey !== turnCamsWas.current ? [...new Set([...was.map((x) => x.split('@')[0]), ...now])] : [];
+    turnCamsWas.current = turnKey;
+    if (!moved.length) return;
+    const n = { ...vref.current }, gone = Object.keys(n).filter((k) => moved.some((c) => k.startsWith(`${c}x`) || k.startsWith(`${c}y`) || k.startsWith(`__s|${c}x`) || k.startsWith(`__s|${c}y`)));
+    gone.forEach((k) => delete n[k]);
+    setTurnFreed(gone.filter((k) => !k.startsWith('__s|')).length);
+    if (gone.length) { vref.current = n; setVaxes(n); }
+  }, [turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const ph = useMemo(() => (d ? phColumns(phSpans, d.bars) : []), [phSpans, d]); // (7-나 걸음 4 · R4)
   useEffect(() => {  // (RC8 묶음 D: fetch ahead — after the view's own values, never while playing or on the time axis)
     if (!part || !partFits || !full || !win || win[0] == null || win[1] == null || playWin || xMode === 'time') return undefined;
@@ -1021,6 +1035,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         off={flipAx !== 'off' ? w('baro.turn.mirrorOn', {}, '뒤집어 보기가 켜져 있음 — 끄면 돌려 볼 수 있음') : null} />
       {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!(turnOn.cams, 0)} w={w} whatif={V.turnWhatif ?? null}
         hidden={lim || camOn ? w('baro.turn.hidden', {}, '돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정') : null} />}
+      {turnOn && turnFreed > 0 && <div className="small muted" data-testid="turn-freed" style={{ padding: '0 8px' }}>{w('baro.turn.freed', { n: turnFreed }, `돌린 줄 ${turnFreed} 개의 손으로 정한 값 범위를 풀고 다시 맞춤`)}</div>}
       </div>}
       {(othersOn || flipAx !== 'off') && <div className="fprun-guide-head small" data-testid="fprun-guide-head" style={{ padding: '2px 8px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         {!oneCam ? <span className="muted">{w('baro.fprun.guide.oneCam', {}, '카메라를 하나만 보이면 그려짐 (다른 셋의 가운데 값 · 뒤집어 보기)')}</span>
@@ -1755,6 +1770,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   return (
     <div className={`fprun-chart${lane ? ` lane-${lane}` : ''}${(s as TurnedSeries).turned ? ' fprun-turned' : ''}`} ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`} data-lane={lane ?? ''}
       data-turned={(s as TurnedSeries).turned ?? 0}
+      data-first-v={(() => { const a = s.v ?? s.ma; const k = a.findIndex((x) => x != null); return k < 0 ? '' : `${k}|${a[k]!.toFixed(4)}`; })()}
+      data-datum-first={s.datum[0]?.odd != null ? s.datum[0].odd.toFixed(4) : ''} /* (검토 S8-8 R-2: the checks read a value and the datum line as drawn) */
       data-limits={limits && s.axis !== 'm' && d.bars.some((b) => b.limits?.[s.axis as 'x' | 'y']) ? 1 : 0} data-yz={manual ? 'manual' : '1'}
       data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="vertical" data-parity={par}
       data-fit-min={fitted ? fitted.vis.min.toFixed(4) : ''} data-fit-max={fitted ? fitted.vis.max.toFixed(4) : ''} data-fit-n={fitted?.vis.n ?? 0}

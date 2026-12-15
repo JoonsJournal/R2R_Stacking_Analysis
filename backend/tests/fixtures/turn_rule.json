@@ -1,5 +1,41 @@
 {
- "about": "rc7 만약 보기 M1 · U-200 (검토 걸음 0 M1 §2-2): a camera turned θ — its (x, y) turned back. One table for the server (app/assume/transforms.TURN_BACK — pytest) and the screen (lib/fpGuides.turnedSource · lib/turnView — vitest).",
- "point": [3, 5],
- "back": {"90": [-5, 3], "180": [-3, -5], "270": [5, -3]}
+ "about": "rc7 만약 보기 M1 · U-200 (검토 걸음 0 M1 §2-2): a camera turned θ — its (x, y) turned back. One table for the server (app/assume/transforms.TURN_BACK — pytest) and the screen (lib/fpGuides.turnedSource · lib/turnView — vitest). 검토 S8-8 R-2: about the origin of the camera's frame (its image centre) — the same for every value kind (measured · corrected · Datum-relative); 'absolute' = the field's table (12/15).",
+ "point": [
+  3,
+  5
+ ],
+ "back": {
+  "90": [
+   -5,
+   3
+  ],
+  "180": [
+   -3,
+   -5
+  ],
+  "270": [
+   5,
+   -3
+  ]
+ },
+ "absolute": {
+  "point": [
+   10,
+   3
+  ],
+  "back": {
+   "90": [
+    -3,
+    10
+   ],
+   "180": [
+    -10,
+    -3
+   ],
+   "270": [
+    3,
+    -10
+   ]
+  }
+ }
 }

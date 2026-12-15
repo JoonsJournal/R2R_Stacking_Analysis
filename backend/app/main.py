@@ -993,21 +993,17 @@ def _turn_arg(turn: str | None) -> tuple[frozenset, int] | None:
     return (cs, d) if d and cs else None
 
 
-def _turned_xy(sx: dict, sy: dict, i: int, bar: int, odd: bool, deg: int, key: str) -> tuple[float | None, float | None]:
-    """U-202 (검토 S7-163f §1-2 내보내기): one camera's X · Y at column i turned back about each row's own datum (the screen's
-    table — app.assume.transforms.TURN_BACK · tests/fixtures/turn_rule.json)."""
+def _turned_xy(sx: dict, sy: dict, i: int, deg: int, key: str) -> tuple[float | None, float | None]:
+    """U-202 · 검토 S8-8 R-2 (field 12/15): one camera's X · Y at column i turned back about the origin of its image frame (the
+    screen's table — app.assume.transforms.TURN_BACK · tests/fixtures/turn_rule.json) — the same for every value kind."""
     import numpy as np  # noqa: PLC0415
 
     from .assume.transforms import turn_back  # noqa: PLC0415
     vx, vy = sx[key][i], sy[key][i]
     if vx is None or vy is None:
         return None, None
-    side = "odd" if odd else "even"
-    dat = lambda s: next(((d.get(side) if d.get(side) is not None else (d.get("even") if side == "odd" else d.get("odd"))) or 0.0  # noqa: E731
-                          for d in s.get("datum", []) if d.get("bar") == bar), 0.0)
-    dx, dy = dat(sx), dat(sy)
-    t = turn_back(np.array([[vx - dx, vy - dy]], dtype=float), deg)[0]
-    return float(dx + t[0]), float(dy + t[1])
+    t = turn_back(np.array([[vx, vy]], dtype=float), deg)[0]
+    return float(t[0]), float(t[1])
 
 
 def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool, layers: str | None, ma: int, parity: str,
@@ -1042,8 +1038,8 @@ def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool,
             if turn:
                 on = cam in turn[0] and sx is not None and sy is not None
                 if on:
-                    row[6], row[7] = _turned_xy(sx, sy, i, lo["bar"][i], bool(lo["odd"][i]), turn[1], "v")
-                    row[8], row[9] = _turned_xy(sx, sy, i, lo["bar"][i], bool(lo["odd"][i]), turn[1], "ma")
+                    row[6], row[7] = _turned_xy(sx, sy, i, turn[1], "v")
+                    row[8], row[9] = _turned_xy(sx, sy, i, turn[1], "ma")
                 row.append(f"⟳ {turn[1]}°" if on else "")
             rows.append(row)
     if job is not None:

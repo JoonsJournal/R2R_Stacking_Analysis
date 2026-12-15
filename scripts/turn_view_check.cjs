@@ -2,6 +2,7 @@
 // FP3's two rows change (turned · marked · the head says it) and the other six stay → FP1 on too → four change → off → the
 // first values again. The scene copy's SCX16 (a camera turned 180°): the turn card's [FP ▸] opens it with FP3 · 180° and all
 // eight rows. Values compared by the rows' data- attributes (value-min · value-max).
+// 검토 S8-8 R-2: ⑥ the turn about the origin on the measured values (a value · the datum line · the rule's line).
 // Usage: [EQ=SCX16] node scripts/turn_view_check.cjs <base> [out]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
@@ -9,7 +10,11 @@ const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 500)}`); };
 const rows = (p) => p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').evaluateAll((es) => Object.fromEntries(es.filter((e) => !e.getAttribute('data-lane'))
-  .map((e) => [e.getAttribute('data-key'), { t: Number(e.getAttribute('data-turned') || 0), lo: e.getAttribute('data-value-min'), hi: e.getAttribute('data-value-max') }])));
+  .map((e) => [e.getAttribute('data-key'), { t: Number(e.getAttribute('data-turned') || 0), lo: e.getAttribute('data-value-min'), hi: e.getAttribute('data-value-max'),
+    fv: e.getAttribute('data-first-v') || '', dt: e.getAttribute('data-datum-first') || '' }])));
+// (검토 S8-8 R-2: a row's first value 'k|v' and its datum line — the turn about the origin: 90° X ← −Y · Y ← X …)
+const fvOf = (r) => { const [k, v] = (r?.fv || '|').split('|'); return { k, v: Number(v) }; };
+const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-3;
 const same = (a, b, keys) => keys.every((k) => a[k] && b[k] && a[k].lo === b[k].lo && a[k].hi === b[k].hi);
 const settle = (p) => p.waitForTimeout(1800);
 (async () => {
@@ -68,9 +73,29 @@ const settle = (p) => p.waitForTimeout(1800);
     await p.getByTestId('turn-deg-0').first().click(); await settle(p);
     const back = await rows(p);
     check(`④ off again: the eight rows as at first`, same(off, back, KEYS) && KEYS.every((k) => !back[k].t), { off, back });
+    // ⑥ (검토 S8-8 R-2 · field 12/15) 값 종류 = 측정값 · FP3 alone: 90° X ← −Y · Y ← X · 180° X ← −X · Y ← −Y · 270° X ← Y · Y ← −X
+    //   — the value itself (not about its datum) · the datum line moved with it · the rule's line in the head
+    const fw = p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).last();
+    await fw.locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().click().catch(() => {}); await p.waitForTimeout(300);
+    const rawN = await p.locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.raw"]').count();
+    if (rawN) { await p.locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.raw"]').first().click(); await fw.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 }); await settle(p); }
+    await p.getByTestId('turn-cam-FP1').first().click().catch(() => {}); await settle(p); // (FP1 let go — FP3 alone)
+    const m0 = await rows(p);
+    const want = { 90: [(o) => -o.y, (o) => o.x, (o) => -o.dy, (o) => o.dx], 180: [(o) => -o.x, (o) => -o.y, (o) => -o.dx, (o) => -o.dy], 270: [(o) => o.y, (o) => -o.x, (o) => o.dy, (o) => -o.dx] };
+        const o = { x: fvOf(m0.FP3x).v, y: fvOf(m0.FP3y).v, dx: Number(m0.FP3x?.dt), dy: Number(m0.FP3y?.dt) };
+    const got = {};
+    for (const deg of [90, 180, 270]) {
+      await p.getByTestId(`turn-deg-${deg}`).first().click(); await settle(p);
+      const r = await rows(p), [fx, fy, fdx, fdy] = want[deg];
+      const rule = (await p.getByTestId('turn-rule').first().innerText().catch(() => '')).trim();
+      got[deg] = { x: fvOf(r.FP3x).v, y: fvOf(r.FP3y).v, dx: Number(r.FP3x?.dt), dy: Number(r.FP3y?.dt), rule, ok: near(fvOf(r.FP3x).v, fx(o)) && near(fvOf(r.FP3y).v, fy(o)) && near(Number(r.FP3x?.dt), fdx(o)) && near(Number(r.FP3y?.dt), fdy(o)) && rule.startsWith(`${deg}°`) };
+    }
+    await p.getByTestId('turn-deg-0').first().click(); await settle(p);
+    check(`⑥ 측정값(${rawN}) FP3 (x, y) = (${o.x}, ${o.y}) · Datum (${o.dx}, ${o.dy}) → 90° (${got[90]?.x}, ${got[90]?.y}) · 180° (${got[180]?.x}, ${got[180]?.y}) · 270° (${got[270]?.x}, ${got[270]?.y}) · Datum 선 함께 · 머리 '${got[90]?.rule}'`,
+      rawN > 0 && Number.isFinite(o.x) && [90, 180, 270].every((dg) => got[dg]?.ok), { o, got });
   } catch (e) { errors.push(String(e).slice(0, 300)); }
   await b.close();
   if (errors.length) console.log('errors:', errors);
   console.log(`${res.filter((r) => r.ok).length} / ${res.length} ok`);
-  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

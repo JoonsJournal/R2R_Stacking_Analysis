@@ -208,10 +208,11 @@ def test_xlsx_turned_cameras_say_so_and_carry_the_shown_values(client):
         if b[5] != "FP1":
             assert b[:10] == a[:10]  # (the other cameras as measured)
     assert rule == [-5, 3]  # (90°: X gets −Y · Y gets X — the direction checked below)
-    # (about each row's own datum: between two rows of one bar and parity the datums cancel — X moves as −Y moved · Y as X)
+    # (검토 S8-8 R-2: about the origin of the camera's frame — the turned value itself is −Y · X, whatever the value kind)
     f = float
     rows = [(a, b) for a, b in zip(plain[1:], turned[1:], strict=True) if b[5] == "FP1" and a[6] not in ("", None) and a[7] not in ("", None)]
-    (a1, b1), (a2, b2) = next(((p, q2) for i, p in enumerate(rows) for q2 in rows[i + 1:] if p[0][1] == q2[0][1] and p[0][3] == q2[0][3]))  # (one bar · one parity: next layer but one)
-    assert f(b2[6]) - f(b1[6]) == pytest.approx(-(f(a2[7]) - f(a1[7])), abs=1e-6)  # (X moves as −Y moved)
-    assert f(b2[7]) - f(b1[7]) == pytest.approx(f(a2[6]) - f(a1[6]), abs=1e-6)  # (Y moves as X moved)
+    assert rows
+    for a, b in rows:
+        assert f(b[6]) == pytest.approx(-f(a[7]), abs=1e-6)  # (X ← −Y)
+        assert f(b[7]) == pytest.approx(f(a[6]), abs=1e-6)  # (Y ← X)
     assert ("FP1", "x") in by and c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1@45").status_code == 422

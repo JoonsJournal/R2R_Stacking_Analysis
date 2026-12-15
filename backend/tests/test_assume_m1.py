@@ -113,3 +113,13 @@ def test_m2_after_m1_reckons_the_own_part_on_the_turned_values():
     out = tf.apply(x, {"steps": [{"kind": "M2", "cam": 2, "axis": 0, "target": 0.0, "eq_sigma": 1.0}, {"kind": "M1", "cam": 2, "turn": 90}]})
     by_hand, _ = tf.m2_apply(act, tf.m2_parts(x1, 2, 0), 2, 0, 0.0, 1.0)
     assert np.allclose(out, by_hand, atol=1e-12)
+
+
+def test_s8_8_r2_the_field_table_and_about_a_datum_is_the_same_grade():
+    """검토 S8-8 R-2 (field 12/15): the screen now turns about the origin of the camera's frame, as M1 always did — the field's
+    table on absolute values · about any datum the Datum-relative values are the same (so M1's grades do not move)."""
+    p = np.array([RULE["absolute"]["point"]], float)
+    for t, want in RULE["absolute"]["back"].items():
+        assert tf.turn_back(p, int(t))[0].tolist() == want
+        d = np.array([[4.0, -9.0]])
+        assert np.allclose(tf.turn_back(p, int(t)) - tf.turn_back(d, int(t)), tf.turn_back(p - d, int(t)))

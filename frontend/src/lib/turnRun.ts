@@ -50,21 +50,16 @@ const ATS = ['lo_at', 'hi_at', 'lo_at_odd', 'hi_at_odd', 'lo_at_even', 'hi_at_ev
 const other = <K extends string>(k: K): K => k.replace(/lo|hi/, (m) => (m === 'lo' ? 'hi' : 'lo')) as K;
 type Arr = (number | null)[] | undefined;
 
-/** A row's datum at a column (parity given · or that column's own · or both averaged for a thinned column of both). */
-function datumOf(s: FpRunSeries, bar: number, side: 'odd' | 'even' | 'both'): number {
-  const d = s.datum.find((x) => x.bar === bar);
-  if (!d) return 0;
-  if (side === 'odd') return d.odd ?? d.even ?? 0;
-  if (side === 'even') return d.even ?? d.odd ?? 0;
-  return d.odd != null && d.even != null ? (d.odd + d.even) / 2 : d.odd ?? d.even ?? 0;
-}
-
 /** The run with the chosen cameras' X · Y rows turned back (a new object · the input kept · null / off → the same run).
- *  value = own datum + sign·(source − source's datum): 90° X gets −Y · Y gets X; 270° the other way; 180° both negated.
- *  A negated min / max swap. What the server computed on the measured values (slope) is emptied on a turned row. */
+ *  검토 S8-8 R-2 (field 12/15): a camera's value is a point in its own image frame (origin = the image centre), so the turn is
+ *  that (x, y) turned about the origin — the same for every value kind: value′ = sign · source (90° X gets −Y · Y gets X;
+ *  270° X gets Y · Y gets −X; 180° both negated). Everything drawn on a row follows the one rule — its datum too
+ *  (datum′ = sign · the source's datum), so the corrected values keep their gap to the measured ones and the Datum-relative
+ *  values are the same as before (the animation's turnMove). A negated min / max swap. What the server computed on the
+ *  measured values (slope) is emptied on a turned row. */
 export function turnRun(d: FpRun | null, t: { cams: string[]; deg: TurnDeg } | null): FpRun | null {
   if (!d || !t || !t.deg || !t.cams.length) return d;
-  const turn = turnOfDeg(t.deg), bars = d.layer_of.bar, odd = d.layer_of.odd, full = d.step === 1;
+  const turn = turnOfDeg(t.deg);
   const byKey = new Map(d.series.map((s) => [`${s.cam}|${s.axis}`, s]));
   const series = d.series.map((s): TurnedSeries => {
     if (s.axis === 'm' || !t.cams.includes(s.cam)) return s;
@@ -72,33 +67,21 @@ export function turnRun(d: FpRun | null, t: { cams: string[]; deg: TurnDeg } | n
     if (!how) return s;
     const src = how.from === 'own' ? s : byKey.get(`${s.cam}|${s.axis === 'x' ? 'y' : 'x'}`);
     if (!src) return s; // (no partner row in the answer — left as measured; the chart says nothing was turned on it)
-    const one = (a: Arr, b: Arr, side: (k: number) => 'odd' | 'even' | 'both'): Arr => {
+    const one = (a: Arr, b: Arr): Arr => {
       if (!b) return a && a.map(() => null);
-      return b.map((x, k) => {
-        if (x == null) return null;
-        const sd = side(k), bar = bars[k];
-        return datumOf(s, bar, sd) + how.sign * (x - datumOf(src, bar, sd));
-      });
+      return b.map((x) => (x == null ? null : how.sign * x));
     };
-    const out: TurnedSeries = { ...s, turned: t.deg, slope: [] };
-    const sideAny = (k: number) => (full ? (odd[k] ? 'odd' : 'even') : 'both') as 'odd' | 'even' | 'both';
+    const neg = (x: number | null) => (x == null ? null : how.sign * x);
+    const datum = src.datum.map((e) => ({ ...e, odd: neg(e.odd), even: neg(e.even) })); // (the datum line moves with the values · its SD as is)
+    const out: TurnedSeries = { ...s, turned: t.deg, slope: [], datum };
     const swap = how.sign < 0;
     for (const k of ARRS_ANY) {
       const from = swap && /lo|hi/.test(k) ? other(k) : k;
-      if (s[k] !== undefined || src[from] !== undefined) (out as unknown as Record<string, unknown>)[k] = one(s[k], src[from], sideAny);
+      if (s[k] !== undefined || src[from] !== undefined) (out as unknown as Record<string, unknown>)[k] = one(s[k], src[from]);
     }
-    for (const [arrs, side] of [[ARRS_ODD, 'odd'], [ARRS_EVEN, 'even']] as const) for (const k of arrs) {
+    for (const arrs of [ARRS_ODD, ARRS_EVEN]) for (const k of arrs) {
       const from = swap && /^(lo|hi)/.test(k) ? other(k) : k;
-      if (s[k] !== undefined || src[from] !== undefined) (out as unknown as Record<string, unknown>)[k] = one(s[k], src[from], () => side);
-    }
-    if (!full) { // (a thinned column of both parities: its min · max · average from the turned parities — one datum for both
-      //  would put the row's scale between two far datums and its parity lines out of it)
-      const pair = (o: Arr, e: Arr, f: (a: number, b: number) => number): Arr => (o || e) ? (o ?? e)!.map((_, k) => {
-        const a = o?.[k] ?? null, b = e?.[k] ?? null; return a == null ? b : b == null ? a : f(a, b); }) : undefined;
-      const lo = pair(out.lo_odd, out.lo_even, Math.min), hi = pair(out.hi_odd, out.hi_even, Math.max), ma = pair(out.ma_odd, out.ma_even, (a, b) => (a + b) / 2);
-      if (lo) out.lo = lo;
-      if (hi) out.hi = hi;
-      if (ma) out.ma = ma;
+      if (s[k] !== undefined || src[from] !== undefined) (out as unknown as Record<string, unknown>)[k] = one(s[k], src[from]);
     }
     for (const k of ATS) { const from = swap ? other(k) : k; if (s[k] !== undefined || src[from] !== undefined) (out as unknown as Record<string, unknown>)[k] = src[from]; }
     return out;

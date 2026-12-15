@@ -34,28 +34,64 @@ describe('turnRun — several cameras, the one rule', () => {
     }
   });
 
-  it('about each row\'s own datum · a negated min / max swap (180°)', () => {
-    const d0 = run([ser('FP3', 'x', [10], 4), ser('FP3', 'y', [7], 2)]);
-    d0.layer_of = { bar: [1], layer: [1], odd: [true] };
-    const d = turnRun(d0, { cams: ['FP3'], deg: 180 });
-    expect(at(d, 'FP3', 'x').v).toEqual([4 - (10 - 4)]);
-    expect(at(d, 'FP3', 'x').lo).toEqual([4 - (11 - 4)]); // (lo from hi)
-    expect(at(d, 'FP3', 'x').lo_at).toEqual([1]); // (where the min lies = where the measured max lay)
-    const d9 = turnRun(d0, { cams: ['FP3'], deg: 90 });
-    expect(at(d9, 'FP3', 'x').v).toEqual([4 - (7 - 2)]); // (X gets −Y about Y's datum, laid on X's)
+  it('검토 S8-8 R-2: about the origin — the field\'s table on absolute values, whatever the datum', () => {
+    const A = rule.absolute.point as [number, number];
+    for (const deg of [90, 180, 270] as TurnDeg[]) for (const dat of [0, 4, -1500]) { // (Datum-relative · measured · corrected)
+      const d0 = run([ser('FP3', 'x', [A[0]], dat), ser('FP3', 'y', [A[1]], dat + 7)]);
+      d0.layer_of = { bar: [1], layer: [1], odd: [true] };
+      const d = turnRun(d0, { cams: ['FP3'], deg });
+      expect([at(d, 'FP3', 'x').v![0], at(d, 'FP3', 'y').v![0]]).toEqual((rule.absolute.back as Record<string, number[]>)[String(deg)]);
+    }
   });
 
-  it('a thinned column, two far datums: min · max of both = of the turned parities (the scale holds the lines)', () => {
-    const x: FpRunSeries = { cam: 'FP1', axis: 'x', ma: [0], lo: [0], hi: [0], ma_odd: [-100], lo_odd: [-101], hi_odd: [-99], ma_even: [-1500], lo_even: [-1501], hi_even: [-1499],
+  it('every value kind × angle: X′ · Y′ from the partner (or own) row · the datum line moves with them · min / max swap', () => {
+    const X = [10, -2, 7], Y = [3, 5, -8], dx = 4, dy = -9;
+    const d0 = run([ser('FP1', 'x', X, dx), ser('FP1', 'y', Y, dy)]);
+    d0.layer_of = { bar: [1, 1, 1], layer: [1, 2, 3], odd: [true, false, true] };
+    const want: Record<number, [(k: number) => number, (k: number) => number, number, number]> = {
+      90: [(k) => -Y[k], (k) => X[k], -dy, dx], 180: [(k) => -X[k], (k) => -Y[k], -dx, -dy], 270: [(k) => Y[k], (k) => -X[k], dy, -dx] };
+    for (const deg of [90, 180, 270] as TurnDeg[]) {
+      const d = turnRun(d0, { cams: ['FP1'], deg }), x = at(d, 'FP1', 'x'), y = at(d, 'FP1', 'y'), [fx, fy, ddx, ddy] = want[deg];
+      X.forEach((_, k) => { expect(x.v![k]).toBe(fx(k)); expect(y.v![k]).toBe(fy(k)); expect(x.ma[k]).toBe(fx(k)); });
+      expect(x.datum[0].odd).toBe(ddx); expect(y.datum[0].even).toBe(ddy);
+      // (Datum-relative values are those of the animation's turnMove — v − datum turned)
+      X.forEach((_, k) => expect([x.v![k]! - ddx, y.v![k]! - ddy]).toEqual(turnMove([X[k] - dx, Y[k] - dy], deg === 90 ? 'r90' : deg === 180 ? 'r180' : 'r270')));
+      const lo = x.lo!, hi = x.hi!;
+      X.forEach((_, k) => expect(lo[k]!).toBeLessThan(hi[k]!)); // (a negated min / max swap)
+    }
+  });
+
+  it('corrected follows measured: the gap after the turn = sign × the partner row\'s gap', () => {
+    const meas = { x: [10, 12], y: [3, 1] }, corr = { x: [10.5, 12], y: [2, 1.25] };
+    const mk = (v: { x: number[]; y: number[] }) => { const d = run([ser('FP2', 'x', v.x, 100), ser('FP2', 'y', v.y, -50)]); return d; };
+    for (const [deg, f] of [[90, (g: { x: number; y: number }) => ({ x: -g.y, y: g.x })], [180, (g: { x: number; y: number }) => ({ x: -g.x, y: -g.y })], [270, (g: { x: number; y: number }) => ({ x: g.y, y: -g.x })]] as const) {
+      const m = turnRun(mk(meas), { cams: ['FP2'], deg: deg as TurnDeg }), c = turnRun(mk(corr), { cams: ['FP2'], deg: deg as TurnDeg });
+      [0, 1].forEach((k) => {
+        const g = f({ x: corr.x[k] - meas.x[k], y: corr.y[k] - meas.y[k] });
+        expect(at(c, 'FP2', 'x').v![k]! - at(m, 'FP2', 'x').v![k]!).toBeCloseTo(g.x, 9);
+        expect(at(c, 'FP2', 'y').v![k]! - at(m, 'FP2', 'y').v![k]!).toBeCloseTo(g.y, 9);
+      });
+    }
+  });
+
+  it('two 90° = 180° · 90° then 270° = the start', () => {
+    const d0 = four();
+    const twice = turnRun(turnRun(d0, { cams: ['FP2'], deg: 90 }), { cams: ['FP2'], deg: 90 }), once = turnRun(d0, { cams: ['FP2'], deg: 180 });
+    for (const ax of ['x', 'y']) { expect(at(twice, 'FP2', ax).v).toEqual(at(once, 'FP2', ax).v); expect(at(twice, 'FP2', ax).datum).toEqual(at(once, 'FP2', ax).datum); }
+    const back = turnRun(turnRun(d0, { cams: ['FP2'], deg: 90 }), { cams: ['FP2'], deg: 270 });
+    for (const ax of ['x', 'y']) { expect(at(back, 'FP2', ax).v).toEqual(at(d0, 'FP2', ax).v); expect(at(back, 'FP2', ax).lo).toEqual(at(d0, 'FP2', ax).lo); }
+  });
+
+  it('a thinned column: every array from the partner\'s own (min ↔ max when negated) — no average of the parities made here', () => {
+    const x: FpRunSeries = { cam: 'FP1', axis: 'x', ma: [-700], lo: [-1501], hi: [-99], ma_odd: [-100], lo_odd: [-101], hi_odd: [-99], ma_even: [-1500], lo_even: [-1501], hi_even: [-1499],
       datum: [{ bar: 1, odd: -100, even: -1500, sd: null }], slope: [] };
-    const y: FpRunSeries = { cam: 'FP1', axis: 'y', ma: [0], lo: [0], hi: [0], ma_odd: [-200], lo_odd: [-205], hi_odd: [-195], ma_even: [-210], lo_even: [-215], hi_even: [-205],
+    const y: FpRunSeries = { cam: 'FP1', axis: 'y', ma: [-207], lo: [-215], hi: [-195], ma_odd: [-200], lo_odd: [-205], hi_odd: [-195], ma_even: [-210], lo_even: [-215], hi_even: [-205],
       datum: [{ bar: 1, odd: -200, even: -210, sd: null }], slope: [] };
     const d0 = run([x, y]); d0.step = 4; d0.layer_of = { bar: [1], layer: [1], odd: [true] };
     const t = at(turnRun(d0, { cams: ['FP1'], deg: 90 }), 'FP1', 'x');
-    expect(t.lo_odd).toEqual([-100 - (-195 + 200)]); // (X gets −Y: −hi of Y about its datum)
-    expect(t.lo).toEqual([Math.min(t.lo_odd![0]!, t.lo_even![0]!)]);
-    expect(t.hi).toEqual([Math.max(t.hi_odd![0]!, t.hi_even![0]!)]);
-    expect(t.hi![0]! - t.lo![0]!).toBeGreaterThan(1300); // (both parities' places — not one averaged datum)
+    expect(t.lo_odd).toEqual([195]); // (X gets −Y: −hi of Y)
+    expect(t.lo).toEqual([195]); expect(t.hi).toEqual([215]); expect(t.ma).toEqual([207]);
+    expect(t.datum[0]).toMatchObject({ odd: 200, even: 210 }); // (the datum line moves with the values)
   });
 
   it('off · no camera · null: the same run (the very object)', () => {

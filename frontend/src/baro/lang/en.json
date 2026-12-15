@@ -3015,5 +3015,9 @@
  "baro.g11.over10short": "over 10×",
  "baro.g11.usualSubTop": "of this equipment's usual — top {p} % of its bars",
  "baro.impact.again": "look again",
- "baro.impact.againNote": "looks again by itself when the cause analysis is done (every 10 s)"
+ "baro.impact.againNote": "looks again by itself when the cause analysis is done (every 10 s)",
+ "baro.turn.rule.90": "90°: X ← −Y · Y ← X",
+ "baro.turn.rule.180": "180°: X ← −X · Y ← −Y",
+ "baro.turn.rule.270": "270°: X ← Y · Y ← −X",
+ "baro.turn.freed": "Hand-set value ranges of {n} turned rows released and fitted again"
 }
