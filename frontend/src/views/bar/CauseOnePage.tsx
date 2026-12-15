@@ -25,7 +25,7 @@ function GBox({ g, big = false, id }: { g: string | null | undefined; big?: bool
 
 /** A head number: the big value and its line under it. */
 function HeadNum({ v, sub, color, id }: { v: ReactNode; sub: ReactNode; color?: string; id: string }) {
-  return <div data-testid={id} style={{ minWidth: 0 }}><div style={{ fontSize: 30, fontWeight: 700, color, whiteSpace: 'nowrap' }}>{v}</div><div style={{ color: 'var(--text-2)', fontSize: 14 }}>{sub}</div></div>;
+  return <div data-testid={id} style={{ minWidth: 0 }}><div style={{ fontSize: 30, lineHeight: 1.3, fontWeight: 700, color, whiteSpace: 'nowrap' }}>{v}</div><div style={{ color: 'var(--text-2)', fontSize: 14 }}>{sub}</div></div>;
 }
 
 /** A panel of the plate. */
@@ -66,7 +66,7 @@ export function CauseOnePage({ detail, r, levels, focus, onFactor, drop, toggle,
   return (
     <div className="cause-one-page" data-testid="g14" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* the head */}
-      <div className="row" data-testid="g14-head" style={{ gap: 36, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+      <div data-testid="g14-head" style={{ display: 'flex', gap: 36, alignItems: 'flex-end', flexWrap: 'wrap', paddingTop: 4 }}>{/* (not .row — its fixed height cut the two lines) */}
         <HeadNum id="g14-grade" v={from && grade && from !== grade ? `${from} → ${grade}` : grade ?? '–'} sub={r.kind === 'drop' ? wd('baro.g14.gradeSub', { n: r.layer }, `${r.layer} 층에서 — 최종 등급`) : wd('baro.g14.gradeSame', {}, '등급 변화 없음 — 마진을 가장 많이 쓴 층')} />
         {topG && <HeadNum id="g14-branch" v={`${topG.name} ${fmt(used > 0 ? (100 * (topG.pct_p ?? 0)) / used : 0, 0)} %`} sub={wd('baro.g14.branch', {}, '마진을 쓴 갈래')} />}
         {topF && <HeadNum id="g14-main" color={ORANGE} v={`${topF.name.replace(/\s*\(.*\)$/, '')} −${fmt(topF.pct_p ?? 0, 1)} %p`} sub={wd('baro.g14.main', { um: fmt(topF.um, 1) }, `주 요인 · ${fmt(topF.um, 1)} µm`)} />}
