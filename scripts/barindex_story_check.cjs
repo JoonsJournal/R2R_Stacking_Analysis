@@ -30,6 +30,13 @@ const pane = async (p) => ({ open: await p.locator('[data-testid=detail]').count
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barindex"]').first().click();
     const body = p.getByTestId('barindex-body').last(); await body.getByTestId('card-tilt').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(1200);
     await closePane(p);
+    { // ⑥ 검토 S8-9a Q-2: the overlap card — µm as the big number · '겹치는 면적 −x' (ppm under 0.1 %) · a 40 px picture · the tip's MD · CD
+      const ov = body.getByTestId('card-overlap').first(), ar = ov.getByTestId('card-overlap-area').first();
+      const q2 = { big: (await ov.locator('.v').first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim(), area: (await ar.innerText().catch(() => '')).trim(), share: Number(await ar.getAttribute('data-share').catch(() => NaN)),
+        pic: await ov.getByTestId('card-overlap-pic').count(), tip: (await ar.getAttribute('title').catch(() => '')) ?? '', fs: await ar.evaluate((e) => getComputedStyle(e).fontSize).catch(() => '') };
+      const unitOk = Number.isFinite(q2.share) && (q2.share < 0.001 ? /ppm/.test(q2.area) : /%/.test(q2.area));
+      check(`⑥ 겹침 손실 카드 '${q2.big}' · '${q2.area}' (${q2.fs}) · 그림 ${q2.pic} · 풍선 '${q2.tip.slice(0, 40)}…'`, /µm/.test(q2.big) && /겹치는 면적 −/.test(q2.area) && unitOk && q2.pic === 1 && /MD .* CD .* µm/.test(q2.tip), q2);
+    }
     const card = body.getByTestId('card-tilt').first(), tip = await card.getAttribute('title');
     await card.click(); await p.waitForTimeout(1500);
     const a = await pane(p), pressed = await card.getAttribute('aria-pressed');
@@ -79,5 +86,5 @@ const pane = async (p) => ({ open: await p.locator('[data-testid=detail]').count
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 5 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 6 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

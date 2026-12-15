@@ -20,3 +20,17 @@ export function overlapPct(lossMd: number, lossCd: number, sizeMm: number | null
   const w = sizeMm * 1000;
   return 100 * (1 - lossMd / w) * (1 - lossCd / w);
 }
+
+/** 검토 S8-9a Q-2 (field 12/15b — '26.6 µm: is it a share of the area?'): the overlap loss is a length (the all-layer overlap narrower
+ *  than the design rectangle, MD · CD). Its area: the share of the design rectangle (2a × 2b — the FP lever arms) the overlap lost,
+ *  1 − (2a − MD)(2b − CD) ÷ (2a · 2b). No new reckoning — the answer's MD · CD and the nominal a · b. null: not known. */
+export function overlapAreaLoss(lossMd: number, lossCd: number, aUm: number | null | undefined, bUm: number | null | undefined): number | null {
+  if (!aUm || !bUm || !Number.isFinite(lossMd) || !Number.isFinite(lossCd)) return null;
+  const A = 2 * aUm, B = 2 * bUm;
+  return 1 - (Math.max(0, A - lossMd) * Math.max(0, B - lossCd)) / (A * B);
+}
+/** A share in words: under 0.1 % in ppm, else in % — three significant digits. */
+export function shareWords(x: number): string {
+  const sig3 = (v: number) => (v === 0 ? '0' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toPrecision(3));
+  return x < 0.001 ? `${sig3(x * 1e6)} ppm` : `${sig3(x * 100)} %`;
+}

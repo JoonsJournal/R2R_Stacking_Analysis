@@ -18,7 +18,7 @@ import { BarHostContext, useBarUI, useBarSet } from '../../lib/barHost';
 import { LayerSplit } from './LayerSplit';
 import { openFp } from '../../lib/fpWindows';
 import { appSettings } from '../../lib/appSettings';
-import { overlapPct, refNote } from '../../lib/sizeRef';
+import { overlapAreaLoss, refNote, shareWords } from '../../lib/sizeRef';
 
 const lab = () => appSettings().labels; // t 값 3 / 2 and the practical floors (GET /settings)
 
@@ -29,6 +29,7 @@ interface CardDef {
   ci?: number; // 95% CI half-width (display units), symmetric scalar indices
   ciRange?: [number, number]; // asymmetric 95% CI (profile likelihood) for vector magnitudes
   tier?: 'confirmed' | 'weak' | 'none'; // two-tier label state; 'none' → greyed out
+  extra?: React.ReactNode; // (검토 S8-9a Q-2: a second number at body size under the value — the overlap's area)
 }
 
 /** Significance of an engine index: |t| > t_min, and its 95% CI half-width scaled to display units. */
@@ -109,8 +110,8 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
       sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · 간격 변화 Δ̄ 가운데 − 양 끝 · t ${fmt(sS.t, 1)}${refNote(sp, 'ppm', size)}${live ? '' : marginNote(cause, 'f_scale_profile')}`,
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
     { key: 'overlap', title: L('overlap_loss'), color: 'var(--accent)', unit: 'µm', value: ov,
-      sub: live ? '전 층 교집합이 설계보다 좁아진 폭' : `MD ${fmt(num(f, 'overlap_loss_md_um'), 1)} · CD ${fmt(num(f, 'overlap_loss_cd_um'), 1)} µm${
-        (() => { const p = overlapPct(num(f, 'overlap_loss_md_um'), num(f, 'overlap_loss_cd_um'), size); return p == null ? '' : ` (면적 ${fmt(p, 3)} %)`; })()}`,
+      sub: live ? '전 층 교집합이 설계보다 좁아진 폭' : `MD ${fmt(num(f, 'overlap_loss_md_um'), 1)} · CD ${fmt(num(f, 'overlap_loss_cd_um'), 1)} µm`,
+      extra: live ? undefined : <OverlapArea md={num(f, 'overlap_loss_md_um')} cd={num(f, 'overlap_loss_cd_um')} a={detail.nominal.a_um} b={detail.nominal.b_um} />,
       hit: ov >= (appSettings().metrics.Overlap?.caution ?? 5) },
   ];
   return (
@@ -170,6 +171,7 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
                 {fmt(c.value, d)}
                 <span className="u">{c.unit}</span>
               </div>
+              {c.extra}
               {c.ciRange ? <div className="ci" title="95% CI (프로파일 우도)">CI [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</div>
                 : c.ci != null && isFinite(c.ci) ? <div className="ci" title="95% CI (HAC)">± {fmt(c.ci, d)} (95%)</div> : <div className="ci">&nbsp;</div>}
               <div className="s" title={c.sub}>{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>
@@ -179,6 +181,25 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
       </div>
     </div>
   );
+}
+
+/** 검토 S8-9a Q-2: the overlap's area lost — a second number at body size ('겹치는 면적 −x' · ppm under 0.1 %) and a 40 px picture: the
+ *  design rectangle (faint edge) and the all-layer overlap (filled) — the narrowed side drawn exaggerated, the true numbers in the tip. */
+function OverlapArea({ md, cd, a, b }: { md: number; cd: number; a: number; b: number }) {
+  const wd = useWinWords();
+  const x = overlapAreaLoss(md, cd, a, b);
+  if (x == null) return null;
+  const W = 40, H = Math.max(16, Math.min(40, Math.round((40 * b) / Math.max(1, a)))), k = 600; // (exaggeration — the picture says which side, not how much)
+  const sx = Math.min(W / 2 - 2, (W * k * md) / (2 * a) / 2), sy = Math.min(H / 2 - 2, (H * k * cd) / (2 * b) / 2);
+  const tip = wd('baro.ov.tip', { md: fmt(md, 1), cd: fmt(cd, 1) }, `모든 층이 겹치는 영역이 설계보다 MD ${fmt(md, 1)} · CD ${fmt(cd, 1)} µm 좁음 — 큰 쪽이 카드의 수`);
+  return (
+    <div className="row t-body" data-testid="card-overlap-area" data-share={x} title={tip} style={{ gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+      <span>{wd('baro.ov.area', { x: shareWords(x) }, `겹치는 면적 −${shareWords(x)}`)}</span>
+      <svg width={W} height={H} data-testid="card-overlap-pic" role="img" aria-label={tip}>
+        <rect x={0.5} y={0.5} width={W - 1} height={H - 1} fill="none" stroke="currentColor" strokeOpacity={0.45} />
+        <rect x={0.5 + sx} y={0.5 + sy} width={Math.max(2, W - 1 - 2 * sx)} height={Math.max(2, H - 1 - 2 * sy)} fill="var(--accent)" fillOpacity={0.7} />
+      </svg>
+    </div>);
 }
 
 /** Secondary indices (collapsible "상세 지수"). */

@@ -3048,5 +3048,7 @@
  "baro.wf.whole": "Across this equipment × model ▸",
  "baro.wf.wholeTip": "This one bar → every bar of the equipment × model",
  "baro.wf.wholeOff": "Choose a factor first",
- "baro.wf.carry": "What if from the waterfall — {f} at 0 %"
+ "baro.wf.carry": "What if from the waterfall — {f} at 0 %",
+ "baro.ov.area": "Overlap area −{x}",
+ "baro.ov.tip": "The area all layers share is MD {md} · CD {cd} µm narrower than the design — the larger is the card's number"
 }

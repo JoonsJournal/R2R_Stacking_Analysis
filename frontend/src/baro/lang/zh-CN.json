@@ -3048,5 +3048,7 @@
  "baro.wf.whole": "在此设备 × 型号全体 ▸",
  "baro.wf.wholeTip": "此一个 bar → 设备 × 型号的所有 bar",
  "baro.wf.wholeOff": "请先选择因素",
- "baro.wf.carry": "因素瀑布的假如 — {f} 为 0 %"
+ "baro.wf.carry": "因素瀑布的假如 — {f} 为 0 %",
+ "baro.ov.area": "重叠面积 −{x}",
+ "baro.ov.tip": "所有层共同重叠的区域比设计窄 MD {md} · CD {cd} µm — 较大者为卡片数值"
 }
