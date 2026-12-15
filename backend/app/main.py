@@ -2032,6 +2032,48 @@ def eqview_impact_plane(ph: str = "settle", y: str = "margin", scope: str = "pro
     return {**out, "scope": scope, "product": product or None, "stamp": l1job.stamp()}
 
 
+class PlaneMakeIn(_BaseModel):
+    scope: str = "product"
+    product: str = ""
+
+
+@data.post("/eqview/impact/plane/make")
+def eqview_impact_plane_make(body: PlaneMakeIn, waiter: str | None = None):
+    """영향 보기 ② [셈 전 n 묶음 셈하기 ▸] (걸음 0 영향보기 ② ④ §1-4 — only when the user presses · U-166 ④): for each group with no
+    kept summary — its latest CAP rolls' roll files · the cause answer (kept as a file — rc9 B) · ① (the summary kept). One job ·
+    a step a group · stop between groups · the points come as they are made (the plane reads the files)."""
+    from . import compjobs
+    from .eqview import phenom as ph_
+    from .eqview.phenom import CAP
+    from .rolltrend import heavy
+    rt = ph_.roll_table(store.bf)
+    groups = rt[["eq", "product"]].drop_duplicates()
+    if body.scope == "product" and body.product:
+        groups = groups[groups["product"] == str(body.product)]
+    todo = [(str(e), str(p)) for e, p in groups.itertuples(index=False) if _impact_summary(str(e), str(p), rt) is None]
+    if not todo:
+        return {"job_id": None, "status": "done", "n": 0}
+
+    def work(job) -> None:
+        job.enter("group", len(todo))
+        for i, (eq, prod) in enumerate(todo):
+            job.check()
+            job.note = f"{eq} · {prod}"
+            rl = rt[(rt["eq"] == eq) & (rt["product"] == prod)].sort_values("t0")["roll"].astype(str).tolist()[-CAP:]
+            try:
+                for r in rl:
+                    heavy.features(eq, prod, r)
+                _cause(eq, rl, frozenset())
+                _impact(eq, prod, ",".join(rl))
+            except Exception as e:  # noqa: BLE001 — that group stays '셈 전' · the rest go on
+                logging.getLogger("r2r.impact").warning("평면 셈: %s · %s 못 함 — %s", eq, prod, f"{type(e).__name__}: {e}"[:200])
+            job.step(i + 1, f"{eq} · {prod}")
+    key = f"plane|{store.key}|{body.scope}|{body.product}"
+    job = compjobs.start("plane", key, [("group", "묶음마다 원인 · 영향")], work, _job_ctx(), [1.0],
+                         root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    return {**job.snapshot(), "n": len(todo)}
+
+
 @data.get("/eqview/impact.xlsx")
 def eqview_impact_xlsx(eq: str, product: str, rolls: str):
     """영향 보기 §8-4 (검토 S7-152a §1-4): the answer as a file — 한눈표 · 짝(롤마다) · 클수록, every sheet headed '시험 — 본 것 · 판정 아님'."""
