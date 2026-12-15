@@ -62,13 +62,17 @@ const OUT = fs.mkdtempSync('/tmp/fprun_export_');
     await xl.click(); await p.waitForTimeout(400);
     await p.click('[data-cmd="status.jobs"]'); await p.waitForTimeout(300);
     const leave = p.locator('[data-testid=jobs-dialog] [data-cmd="jobs.leave"]').first();
-    await leave.waitFor({ timeout: 10000 }); await leave.click(); // (the first export of this file — the job runs a few seconds)
+    // (night 12/15 · 검토 S8-15 §1: [기다리지 않기] is there only while the job runs — a job done before the dialog opened gave its
+    //  file itself: that too passes, said)
+    const left = await leave.waitFor({ timeout: 10000 }).then(() => true, () => false); // (the first export of this file — the job runs a few seconds)
+    if (left) await leave.click();
     const getB = p.locator('[data-testid=jobs-dialog] [data-cmd="jobs.get"]').first();
-    const hasGet = await getB.waitFor({ timeout: 60000 }).then(() => true, () => false);
+    const hasGet = left ? await getB.waitFor({ timeout: 60000 }).then(() => true, () => false) : false;
     await p.waitForTimeout(1500);
     const auto = gotAuto; p.off('download', onDl);
     const d4 = hasGet ? (await Promise.all([p.waitForEvent('download', { timeout: 30000 }), getB.click()]))[0] : null;
-    check(`S4-25 (다): let go — no file by itself (${auto}) · made → [받기] gives it (${d4?.suggestedFilename() ?? 'no [받기]'})`, auto === 0 && !!d4 && /\.xlsx$/.test(d4.suggestedFilename()), { auto, hasGet });
+    if (left) check(`S4-25 (다): let go — no file by itself (${auto}) · made → [받기] gives it (${d4?.suggestedFilename() ?? 'no [받기]'})`, auto === 0 && !!d4 && /\.xlsx$/.test(d4.suggestedFilename()), { auto, hasGet });
+    else check(`S4-25 (다): the job ended before [기다리지 않기] could be pressed — its file came by itself (${auto})`, auto === 1, { auto });
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     await maIn.fill('31'); await maIn.press('Enter'); await p.waitForTimeout(2500); // (back to rc8's — the comparison below)
     const [d1] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), xl.click()]);
