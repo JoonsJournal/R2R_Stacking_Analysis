@@ -24,6 +24,8 @@ export function CausePanel({ detail, onClose, flow = null, onWhole, onePage = fa
   // (검토 S8-9a Q-3 · U-162: the factors taken out — one value for the waterfall's checks and the section's)
   const [drop, setDrop] = useState<string[]>([]);
   const toggleDrop = (k: string) => setDrop((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
+  const seeded = useRef(false); // (검토 S8-13e G-9: 판 14 turns the main factor on once per bar — taken off by the user, it stays off)
+  const seedDrop = (k: string) => { if (seeded.current) return; seeded.current = true; setDrop((d) => (d.length ? d : [k])); };
   const [more, setMore] = useState(false); // (판 14: [자세히 ▸] — the panel's own form · [한 장으로] back)
   const [layer, setLayer] = useState<number | null>(null);
   const ds = useBarDataset(); // (6단계 요인 폭포: the window's data set in a 2판 window — none in the old frame)
@@ -49,7 +51,7 @@ export function CausePanel({ detail, onClose, flow = null, onWhole, onePage = fa
   })();
   if (onePage && hostedP && !more && r && r.status === 'ok' && !r.e_grade) return (
     <div className="panel cause-panel" data-testid="cause-panel" data-one-page="1">
-      <CauseOnePage detail={detail} r={r} levels={levels} focus={focusCol} onFactor={(col) => set({ focusCol: focusCol === col ? null : col })} drop={drop} toggle={toggleDrop} cams={cams} onWhole={onWhole} onMore={() => setMore(true)} />
+      <CauseOnePage detail={detail} r={r} levels={levels} focus={focusCol} onFactor={(col) => set({ focusCol: focusCol === col ? null : col })} drop={drop} toggle={toggleDrop} seed={seedDrop} cams={cams} onWhole={onWhole} onMore={() => setMore(true)} />
     </div>);
   return (
     <div className="panel cause-panel" data-testid="cause-panel">

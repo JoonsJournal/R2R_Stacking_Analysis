@@ -2,7 +2,7 @@
 // changes ① the head's four (grade · branch · main factor · decisive point) ② a waterfall row's check = ② 만약's chip (one value) ·
 // the grade boxes · ○ → ● ③ ① 결정 카메라: the decisive corner = the head's decisive point · the rates smallest first (eight) ④ ③ Datum:
 // three dots · one line ⑤ [자세히 ▸] → the panel's own form · [◂ 한 장으로] back ⑥ 1366: the three panels fold (two rows) · no side
-// scroll · switch off → the panel as before. 검토 S8-12 G-1 · G-2 · G-3 · G-4 · G-6 · G-7 (G-5: the usual words only with a usual tick). Pictures (OUT): CMP_G14 dark 1920 · light 1366.
+// scroll · switch off → the panel as before. 검토 S8-12 G-1 · G-2 · G-3 · G-4 · G-6 · G-7 (G-5: the usual words only with a usual tick). 검토 S8-13e G-9 (the main factor on at the first open) · G-5 (no "흰 금"). Pictures (OUT): CMP_G14 dark 1920 · light 1366.
 // Usage: node scripts/g14_check.cjs <base> [out]   (the big copy)
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
@@ -11,7 +11,7 @@ const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 async function open(b, w, h, scheme, on = true) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme });
-  await ctx.addInitScript((v) => { if (v) localStorage.setItem('anda.baro.cardPlate.barcause', '1'); else localStorage.removeItem('anda.baro.cardPlate.barcause'); }, on);
+  await ctx.addInitScript((v) => { if (v) localStorage.removeItem('anda.baro.cardPlate.barcause'); else localStorage.setItem('anda.baro.cardPlate.barcause', '0'); }, on); // (검토 S8-13e §1: on = the first value now · off = this PC's '0')
   const p = await ctx.newPage(); p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
   await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
   for (let i = 0; i < 2 && (await p.evaluate(() => document.documentElement.dataset.theme)) !== scheme; i++) { await p.click('[data-cmd="theme"]').catch(() => {}); await p.waitForTimeout(400); }
@@ -32,9 +32,20 @@ const shot = async (target, name) => { if (!OUT) return; const p = target.page()
     const p = await open(b, 1920, 1200, 'dark'), g = p.getByTestId('g14').first();
     const head = await g.evaluate((el) => ['g14-grade', 'g14-branch', 'g14-main', 'g14-point'].map((k) => (el.querySelector(`[data-testid=${k}]`)?.textContent ?? '').replace(/\s+/g, ' ').trim()));
     check(`① 머리 넷: ${head.join(' | ')}`, head.every((x) => x.length > 0) && /→|[A-E]/.test(head[0]), head);
-    const wc = g.locator('[data-testid=g14-wf] [data-testid=wf-check]').first(); await wc.click(); await p.waitForTimeout(4000);
-    const wi = { chips: await g.getByTestId('g14-wi-chip').count(), on: await wc.getAttribute('data-on'), from: await g.getByTestId('g14-wi-from').count(), to: await g.getByTestId('g14-wi-to').count(), scale: await g.getByTestId('g14-wi-scale').count() };
-    check(`② 폭포 줄 체크 → 만약의 칩 ${wi.chips} · 등급 상자 ${wi.from + wi.to} · 눈금 ${wi.scale}`, wi.on === '1' && wi.chips === 1 && wi.from === 1 && wi.to === 1 && wi.scale === 1, wi);
+    // 검토 S8-13e G-9: at the first open the main factor's line is on — the 만약 shows its grade at once (no empty panel)
+    await p.waitForTimeout(4000);
+    const wiNow = async () => ({ chips: await g.getByTestId('g14-wi-chip').count(), from: await g.getByTestId('g14-wi-from').count(), to: await g.getByTestId('g14-wi-to').count(), scale: await g.getByTestId('g14-wi-scale').count(),
+      on: await g.locator('[data-testid=g14-wf] [data-testid=wf-check][data-on="1"]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-key'))) });
+    const w0 = await wiNow(), mainName = (head[2] ?? '').split(' −')[0];
+    const chip0 = (await g.getByTestId('g14-wi-chip').first().innerText().catch(() => '')).trim();
+    check(`G-9 처음 열 때 주 요인 켬 — 칩 '${chip0}' · 머리 '${mainName}' · 등급 상자 ${w0.from + w0.to}`, w0.chips === 1 && w0.from === 1 && w0.to === 1 && w0.scale === 1 && !!mainName && chip0.includes(mainName), { w0, mainName, chip0 });
+    const k2 = await g.locator('[data-testid=g14-wf] [data-testid=wf-check][data-on="0"]').first().getAttribute('data-key'); // (held by its key — the 'off' list changes on the click)
+    const wc = g.locator(`[data-testid=g14-wf] [data-testid=wf-check][data-key="${k2}"]`); await wc.click(); await p.waitForTimeout(4000);
+    const wi = { ...(await wiNow()), clicked: await wc.getAttribute('data-on') };
+    await wc.click(); await p.waitForTimeout(4000); const wBack = await wiNow();
+    check(`② 폭포 줄 체크 → 만약의 칩 ${wi.chips} · 등급 상자 ${wi.from + wi.to} · 눈금 ${wi.scale} · 다시 끄면 칩 ${wBack.chips}`, wi.clicked === '1' && wi.chips === 2 && wi.from === 1 && wi.to === 1 && wi.scale === 1 && wBack.chips === 1, { wi, wBack });
+    const white = await g.evaluate((el) => (el.textContent ?? '').includes('흰 금'));
+    check(`G-5 머리글에 '흰 금' 없음(세로 금)`, !white, {});
     await shot(g, 'CMP_G14_BarCause_dark_1920');
     const cam = await g.evaluate((el) => ({ dec: el.querySelector('[data-testid=g14-cam-corner][data-dec="1"]')?.getAttribute('data-ch') ?? null, n: Number(el.querySelector('[data-testid=g14-cam-rates]')?.getAttribute('data-n') ?? 0),
       head: (el.querySelector('[data-testid=g14-point]')?.textContent ?? '').trim() }));
@@ -85,5 +96,5 @@ const shot = async (target, name) => { if (!OUT) return; const p = target.page()
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 13 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 15 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

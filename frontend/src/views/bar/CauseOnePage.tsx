@@ -6,7 +6,7 @@
 // 모델 전체에서 ▸]) · ③ Datum 진단 (the first 20 layers' cloud · the three bases' final margin as dots on the grade scale, the
 // standard one with its uncertainty) → the foot. Words and tables stay in [자세히 ▸] and the detail pane. No new reckoning —
 // everything from the answers the panel already has (MarginCause · the what-if). Words from the terms (a 2판 window only).
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { BarDetail, FactorLevel, MarginCause } from '../../api';
 import { fmt } from '../../lib/format';
 import { gradeColor, type Grade } from '../../lib/grade';
@@ -67,9 +67,9 @@ function GradeScale({ limits, lo, hi, width = 360, children, height = 44, top = 
     </svg>);
 }
 
-export function CauseOnePage({ detail, r, levels, focus, onFactor, drop, toggle, cams, onWhole, onMore, trust }: {
+export function CauseOnePage({ detail, r, levels, focus, onFactor, drop, toggle, seed, cams, onWhole, onMore, trust }: {
   detail: BarDetail; r: MarginCause; levels: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void;
-  drop: string[]; toggle: (k: string) => void; cams: Cam[]; onWhole?: (factors: string[]) => void; onMore: () => void; trust?: ReactNode;
+  drop: string[]; toggle: (k: string) => void; /** G-9: the main factor's 만약 on at the first open (once a bar) */ seed?: (k: string) => void; cams: Cam[]; onWhole?: (factors: string[]) => void; onMore: () => void; trust?: ReactNode;
 }) {
   const wd = useWinWords();
   const { w, after } = useWhatIf(detail.uid, drop);
@@ -78,6 +78,7 @@ export function CauseOnePage({ detail, r, levels, focus, onFactor, drop, toggle,
   const used = groups.reduce((s, g) => s + Math.max(0, g.pct_p ?? 0), 0);
   const topG = groups[0], topF = [...r.factors].filter((f) => big(f.pct_p)).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0))[0];
   const from = r.drops[0]?.from ?? null, grade = r.grade ?? null;
+  useEffect(() => { if (topF && seed) seed(topF.key); }, [topF?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const lims = (['A', 'B', 'C'] as Grade[]).map((g) => [g, r.limits[g as 'A']] as [Grade, number | null]).filter((x): x is [Grade, number] => x[1] != null);
   const nextUp = lims.filter(([, v]) => v > r.rate).sort((a, b) => a[1] - b[1])[0]; // (the threshold just above the decisive rate)
   const factorsOut = [...new Set([...drop.filter((k) => r.factors.some((f) => f.key === k)), ...groups.filter((g) => drop.includes(g.key)).flatMap((g) => r.factors.filter((f) => f.group === g.key).map((f) => f.key))])];
