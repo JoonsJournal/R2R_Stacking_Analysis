@@ -43,6 +43,13 @@ const facts = (c) => c.evaluate((el) => ({ uid: el.dataset.uid, grade: el.queryS
       for (let i = 0; i < 44 && !fc; i++) { await p.getByTestId('barconcl-body').first().click({ position: { x: 5, y: 5 } }).catch(() => {}); await p.keyboard.press('PageDown'); await p.waitForTimeout(1500);
         const f = await facts(p.getByTestId('g11').first()).catch(() => null); if (f && /→/.test(f.grade)) fc = f; }
       check(`${th} ${vw}: a bar whose grade changes — ${fc ? `${fc.uid?.split('|')[3]} "${fc.grade}" · line ${await p.getByTestId('g11-band-change').count()}` : 'none in this roll'}`, !fc || (await p.getByTestId('g11-band-change').count()) === 1, fc);
+      if (fc) { // (검토 S8-9a Q-4: the chain's ③ ④ ⑤ as pictures — ③ bars · ④ the band's ○ before · ● after · ⑤ two boxes · words in a cell ≤ 2 lines)
+        await p.getByTestId('chain-step-grade').first().waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1500);
+        const q4 = await p.getByTestId('g11-chain').first().evaluate((el) => ({ bars: el.querySelectorAll('[data-testid=chain-factor-bar]').length, before: el.querySelectorAll('[data-testid=chain-margin-before]').length, after: el.querySelectorAll('[data-testid=chain-margin-after]').length,
+          boxes: el.querySelectorAll('[data-testid=chain-grade-from], [data-testid=chain-grade-to]').length, chips: el.querySelectorAll('[data-testid=chain-cam]').length,
+          words: ['shape', 'margin', 'grade'].map((k) => [...(el.querySelector(`[data-testid=chain-step-${k}]`)?.children ?? [])].filter((c) => c.tagName !== 'SUMMARY' && /\S/.test(c.textContent ?? '') && !c.querySelector('svg, [data-testid=chain-factor-bar], [data-testid=chain-grade-to]') && c.tagName === 'DIV').length) }));
+        check(`${th} ${vw}: Q-4 사슬 — ③ 막대 ${q4.bars} · ④ 띠 ○ ${q4.before} ● ${q4.after} · ⑤ 상자 ${q4.boxes} · ① FP 칩 ${q4.chips} · 칸의 글 줄 ${q4.words.join(' / ')}`, q4.bars >= 1 && q4.before === 1 && q4.after === 1 && q4.boxes === 2 && q4.chips === 0 && q4.words.every((n) => n <= 2), q4);
+      }
       if (fc && OUT) { await p.waitForTimeout(1500); await p.setViewportSize({ width: vw, height: 2000 }); await p.waitForTimeout(1000); await shot(p.getByTestId('g11').first(), { path: `${OUT}/S8_g11_change_${th}_${vw}.png` }); await p.setViewportSize({ width: vw, height: 1200 }); }
       if (th === 'dark') { await p.getByTestId('g11-old').click(); await p.waitForTimeout(800); check(`[자세히 ▸] → the old list (${await p.getByTestId('barconcl-list').count()})`, (await p.getByTestId('barconcl-list').count()) === 1, {}); }
       await p.context().close();

@@ -189,7 +189,7 @@ def _margin_grade(mg, z, focus, of, shape, before, after) -> tuple[dict, dict]:
         g = np.asarray(gc, float)
         for i in range(1, len(li)):
             if np.isfinite(g[i]) and np.isfinite(g[i - 1]) and g[i] > g[i - 1] and lo - WINDOW <= li[i] <= hi + WINDOW:
-                changes.append({"layer": int(li[i]), "to": "ABCDE"[int(g[i]) - 1]})
+                changes.append({"layer": int(li[i]), "from": "ABCDE"[int(g[i - 1]) - 1], "to": "ABCDE"[int(g[i]) - 1]})  # (검토 S8-9a Q-4 ⑤: the box before)
     last = next((int(v) for v in np.asarray(gc, float)[::-1] if np.isfinite(v)), None) if gc is not None else None
     return margin, {"available": True, "final": "ABCDE"[last - 1] if last else None, "changes": changes}
 

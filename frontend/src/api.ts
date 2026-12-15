@@ -473,7 +473,7 @@ export interface ExplainChain {
       factors?: { key: string; name: string; contrib_um: number; pct_p: number | null; column: string }[]; decisive?: { point: string; axis: string; lw: string };
       index?: string; segments?: TrendSegment[]; values?: Record<string, number> },
     { key: 'margin'; title: string; available: boolean; note?: string; before?: number | null; after?: number | null; used_pp?: number | null; segment_pp?: number },
-    { key: 'grade'; title: string; available: boolean; note?: string; final?: string | null; changes?: { layer: number; to: string }[] },
+    { key: 'grade'; title: string; available: boolean; note?: string; final?: string | null; changes?: { layer: number; from?: string; to: string }[] },
   ];
 }
 /** PLAN W (bar 3.10): a bar's FP values per camera for the FP chart window (GET /bars/u/{uid}/fp-series). */
