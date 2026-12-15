@@ -6,7 +6,7 @@ import { api } from '../api';
 const mb = (b: number) => `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
 
 export function TidyPanel({ ds }: { ds: string | null }) {
-  const [u, setU] = useState<{ n: number; bytes: number; by: { rolltrend: number; whatif: number }; keep_whatif: number } | null>(null);
+  const [u, setU] = useState<{ n: number; bytes: number; by: { rolltrend: number; whatif: number; cause?: number }; keep_whatif: number } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [n, setN] = useState(0);
@@ -15,7 +15,7 @@ export function TidyPanel({ ds }: { ds: string | null }) {
   return (
     <div className="panel small row" data-testid="tidy" data-n={u.n} style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       <span data-testid="tidy-line">안 쓰는 계산 파일 {u.n.toLocaleString()} 개 · {mb(u.bytes)}
-        <span className="muted"> (롤 파일 {u.by.rolltrend.toLocaleString()} · 만약 보기 결과 {u.by.whatif.toLocaleString()} — 최근 {u.keep_whatif} 개는 남김)</span></span>
+        <span className="muted"> (롤 파일 {u.by.rolltrend.toLocaleString()} · 만약 보기 결과 {u.by.whatif.toLocaleString()} — 최근 {u.keep_whatif} 개는 남김 · 원인 분석 답 {(u.by.cause ?? 0).toLocaleString()})</span></span>
       <button type="button" className="btn sm" data-testid="tidy-go" disabled={busy || u.n === 0}
         onClick={() => { setBusy(true); api.unusedClean(ds).then((r) => setSaid(`${r.n.toLocaleString()} 개 · ${mb(r.bytes)} 지움${r.failed ? ` · 못 지움 ${r.failed}` : ''}`))
           .catch((e: unknown) => setSaid(e instanceof Error ? e.message : String(e))).finally(() => { setBusy(false); setN((k) => k + 1); }); }}>계산 파일 정리</button>

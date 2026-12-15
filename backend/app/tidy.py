@@ -4,6 +4,8 @@ file a load behind it; what-if results pile up too.
 
   rolltrend/<key>.json   a roll file whose key is no current roll's key (content · settings · version) — unused
   whatif/<key>.*         all but the latest KEEP_WHATIF results (by time) — the recent what-ifs are kept
+  cause/<key>.json       rc9 B: a kept cause answer whose key is no longer what its rolls · settings make today (a roll grew ·
+                         a setting changed · its rolls left the data set) — unused
 
 Kept: the files of today's keys · the phenomena label file (its own stamp drops it) · everything else in the folder. Only the
 data set asked for (the request selects it — each browser its own; the keys are read from its bar table)."""
@@ -28,7 +30,7 @@ def _roll_keys() -> set[str]:
 def unused(ds: Path) -> dict:
     """{n, bytes, by: {rolltrend, whatif}, files} — the files [정리] would delete (nothing deleted here)."""
     out: list[Path] = []
-    by = {"rolltrend": 0, "whatif": 0}
+    by = {"rolltrend": 0, "whatif": 0, "cause": 0}
     rt = ds / "rolltrend"
     if rt.is_dir():
         keep = _roll_keys()
@@ -46,6 +48,7 @@ def unused(ds: Path) -> dict:
         for s in order[KEEP_WHATIF:]:
             out.extend(stems[s])
             by["whatif"] += len(stems[s])
+    out.extend(_cause_unused(ds, by))
     size = 0
     for f in out:
         try:
@@ -53,6 +56,29 @@ def unused(ds: Path) -> dict:
         except OSError:
             pass
     return {"n": len(out), "bytes": size, "by": by, "files": out}
+
+
+def _cause_unused(ds: Path, by: dict) -> list[Path]:
+    """rc9 B: the kept cause answers whose key today is another (or cannot be made — their rolls are gone)."""
+    from . import causefile
+    from .main import _cause_fkey  # (the one key — never a copy)
+    d = ds / causefile.DIR
+    if not d.is_dir():
+        return []
+    out: list[Path] = []
+    ix = causefile.index(ds)
+    for f in d.glob("*.json"):
+        if f.name == causefile.INDEX:
+            continue
+        of = ix.get(f.stem)
+        try:
+            ok = isinstance(of, dict) and of.get("eq") and of.get("rolls") and _cause_fkey(str(of["eq"]), [str(r) for r in of["rolls"]], frozenset(of.get("ex") or [])) == f.stem
+        except Exception:  # noqa: BLE001 — (a roll no longer in the data set)
+            ok = False
+        if not ok:
+            out.append(f)
+            by["cause"] += 1
+    return out
 
 
 def clean(ds: Path) -> dict:

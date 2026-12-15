@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 
 from barshape import pipeline, pooling
 
+from . import causefile
 from . import aggregate as agg
 from . import jobs as jobmod
 from . import db as dbapi
@@ -1449,10 +1450,71 @@ def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
 
     key = _cause_key(eq, rl, ex, cfg)
     had = store.view is not None and key in store.view.agg
+    if not had:  # (rc9 B: an answer kept in the data set's folder — read, not reckoned · the context stamp not moved: the same answer)
+        fk, ds = _cause_fkey(eq, rl, ex, cfg), _ds_now()
+        got = causefile.read(ds, fk)
+        if got is not None:
+            return store.memo(key, lambda: got)
     out = store.memo(key, make)
     if not had:
         _CAUSE_MADE["n"] += 1  # (검토 S7-125 ③: a new cause answer moves the windows' context stamp — even when the ledger is not written again)
+        causefile.write(_ds_now(), _cause_fkey(eq, rl, ex, cfg), out, {"eq": eq, "rolls": list(rl), "ex": sorted(str(x) for x in ex)})
     return out
+
+
+def _ds_now():
+    """The data set's folder in use (None: none) — the registry's path of the view in use (as the bar norms read it)."""
+    v = store.view
+    if v is None:
+        return None
+    try:
+        return store.registry.path(v.id)
+    except Exception:  # noqa: BLE001 — (a view not in the registry: nothing kept)
+        return None
+
+
+def _cause_fkey(eq: str, rl: list[str], ex: frozenset, cfg: dict | None = None) -> str:
+    """rc9 B: the kept answer's file key — the rolls' content stamps (not the data set's state), the settings, the cases."""
+    from .causeanalysis import records as rec
+    from .rolltrend import heavy
+    from .rolltrend.settings import digest
+    if cfg is None:
+        cfg, _ = _cause_cfg(eq, rl)
+    bf = store.frame(eq, None)
+    prod_of = {str(r): str(p) for r, p in bf[["roll_id", "product"]].drop_duplicates().itertuples(index=False)} if bf is not None and len(bf) else {}
+    # (each roll's file key — its content · the heavy step's settings · the engine: the very key the roll files use, stable over
+    #  a grown data set; heavy.content alone was not — the bar table's state moved it)
+    stamps = [heavy.key(eq, prod_of.get(str(r)) or _product(eq, None), r) for r in rl]
+    return causefile.file_key(eq, rl, ex, "", digest(), json.dumps(cfg, sort_keys=True), rec.digest(), stamps)
+
+
+_CAUSE_FILES_UP: set = set()
+
+
+def _cause_files_up(eq: str) -> None:
+    """rc9 B: the answers kept for this equipment put in memory (read only — nothing reckoned), once a data set state: the windows
+    that only peek (영향 보기 · 맥락 띠 · 결론) see them after the server was started again. A file whose key no longer matches
+    (a roll changed · a setting changed) is not taken."""
+    v = store.view
+    if v is None or (store.key, eq) in _CAUSE_FILES_UP:
+        return
+    _CAUSE_FILES_UP.add((store.key, eq))
+    ds = _ds_now()
+    for k, of in causefile.index(ds).items():
+        if not isinstance(of, dict) or of.get("eq") != eq:
+            continue
+        rl, ex = [str(r) for r in of.get("rolls") or []], frozenset(of.get("ex") or [])
+        try:
+            if not rl or _cause_fkey(eq, rl, ex) != k:
+                continue
+        except Exception:  # noqa: BLE001 — (a roll no longer in the data set: not taken)
+            continue
+        mk = _cause_key(eq, rl, ex)
+        if mk in v.agg:
+            continue
+        got = causefile.read(ds, k)
+        if got is not None:
+            store.memo(mk, lambda got=got: got)
 
 
 def _cause_key(eq: str, rl: list[str], ex: frozenset, cfg: dict | None = None) -> tuple:
@@ -1945,6 +2007,7 @@ def _made_cause(eq: str, rl: list[str]) -> dict | None:
     """The cause answer already made for these rolls (never started here — U-166 ④): its own key, or a made answer over more rolls
     that holds them (검토 S7-152a §1-4 — its fits per roll, the others left out). None: not made."""
     v = store.view
+    _cause_files_up(eq)  # (rc9 B: the kept answers too — read only)
     res = v.agg.get(_cause_key(eq, rl, frozenset())) if v is not None else None
     if not isinstance(res, dict) and v is not None:
         want = {str(r) for r in rl}
@@ -2074,6 +2137,8 @@ def eqview_ctx(eq: str = "", product: str = "", rolls: str = "", bar: str = ""):
         return out if out.get("found") else None
 
     v = store.view
+    if eq:
+        _cause_files_up(eq)  # (rc9 B: the kept answers too — read only)
     made = [(k, a) for k, a in (list(v.agg.items()) if v is not None else []) if isinstance(k, tuple) and k and k[0] == "cause" and len(k) > 3 and k[1] == eq and isinstance(a, dict)]
     g = store.frame(eq) if eq and made else None
 

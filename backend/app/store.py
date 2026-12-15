@@ -45,7 +45,7 @@ STAGING_AGE_S = 12 * 3600  # a load's staging files (its DB rows, its spilled pi
 # 검토 S7-164 ⑤ ①: the files the app makes in a data set's folder that are keyed by what the rolls ARE (U-201 ⑤ — rollstamp) —
 # the engine's dataset.save writes a new folder and carries only its KEEP_FILES (loads.json), so every append dropped them all:
 # every roll file · every label row was made again after each DB pull. save_keeping carries these into the new folder.
-DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase")
+DERIVED = ("rolltrend", "phenom.parquet", "whatif", "partsbase", "cause")  # (rc9 B: the cause answers — keyed by the rolls' content)
 # 검토 S7-181a §1-1: what the user put into a data set's folder by hand — 확정 사례 · 설비 기록 · 롤 이력 · 보기 기본값. Kept across
 # every save as the derived ones are (the engine's save replaced the folder and they were lost — since 0.6). A file the app writes
 # into a data set's folder is on one of these lists (test_user_files_kept reads the code).

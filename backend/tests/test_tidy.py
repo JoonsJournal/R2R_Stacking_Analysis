@@ -54,7 +54,8 @@ def test_unused_counted_then_cleaned_only_on_press(client):
             f.write_bytes(b"x" * 10)
             os.utime(f, (1_000_000 + i, 1_000_000 + i))  # (w000 the oldest)
     u = client.get(f"/datasets/{ds}/unused").json()
-    assert u["by"] == {"rolltrend": 1, "whatif": 6} and u["n"] == 7 and u["bytes"] > 0
+    assert u["by"] == {"rolltrend": 1, "whatif": 6, "cause": 0}  # (rc9 B: + the kept cause answers)
+    assert u["n"] == 7 and u["bytes"] > 0
     assert (p / "rolltrend" / "deadbeefdeadbeef.json").exists()  # (counting deletes nothing)
     r = client.post(f"/datasets/{ds}/unused/clean").json()
     assert r["n"] == 7 and r["failed"] == 0
