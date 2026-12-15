@@ -1,17 +1,17 @@
 """만약 보기 P1 (§2-3): a roll's meander as the sway card reads it — the CD flow (the four cameras' Y mean less the parity's
-own start, bars joined in the roll's order) · the period (the median of the windows' ridges — _sway's) · the flow folded on
-it (24 phase bins' median, the slow drift of one period taken out) · now = the wave's top − bottom ÷ 2 (the card's '물결 ±').
-Each bar's first place in the roll is kept: its layer j sits at place start + j. No period: None (the roll left as it is)."""
+own start, bars joined in the roll's order) · each window's period (the first positive lobe's top — _sway's) and its sine
+fitted on it (걸음 0 사행 셈 S-2 · S-3: {a, b, P, A, ph} per window) · now = the roll's amplitude (the median of the windows'
+A — the card's '물결 ±'). Each bar's first place in the roll is kept: its layer j sits at place start + j. No window with a
+period: None (the roll left as it is). (It folded the whole roll on one integer period — the wave wiped itself out.)"""
 from __future__ import annotations
 
 import numpy as np
 
-BINS = 24
 
-
-def roll_wave(layers: list[dict], win: int, period: int | None = None) -> dict | None:
-    """layers: the roll's bars in order ({uid, v [L × cam × axis], odd}) → {P, wave [24], now, starts {uid: place}} | None."""
-    from ..causeanalysis.analyze import _period
+def roll_wave(layers: list[dict], win: int, period: float | None = None) -> dict | None:
+    """layers: the roll's bars in order ({uid, v [L × cam × axis], odd}) → {P, wins [{a, b, P, A, ph}], now, starts {uid: place}}
+    | None. `period` given (the tests): every window fitted from it."""
+    from ..causeanalysis.analyze import _period_top, _roll_ratio, _unwind_fits, _win_fits
     ty, starts, at = [], {}, 0
     for b in layers:
         v = np.asarray(b["v"], float)
@@ -24,34 +24,37 @@ def roll_wave(layers: list[dict], win: int, period: int | None = None) -> dict |
         ty.append(y)
     if not ty:
         return None
-    per = []
+    ridge = []
     for i in range(0, max(1, len(ty) - win + 1), max(1, win // 2)):
         seg = np.concatenate(ty[i:i + win])
-        lag, h = _period(seg, 2, min(len(seg) // 3, 400))
-        if lag and h >= 0.3:
-            per.append(lag)
-    y = np.concatenate(ty)
-    n = len(y)
-    P = int(period) if period else int(round(float(np.median(per)))) if per else 0  # (period given: the tests' fold)
-    if P < 2 or n < 2 * P:
+        lag, h = (period, 1.0) if period else _period_top(seg, 2, min(len(seg) // 3, 400))
+        ridge.append(lag if lag and h >= 0.3 else None)
+    wins = _win_fits(ty, ridge, win)
+    rr = _roll_ratio(ridge)
+    if not period and rr is not None and rr < 0.75:  # (unwind: 2-bar windows — as the card)
+        w2 = _unwind_fits(ty, wins, win)
+        wins = w2 if any(w2) else wins
+    fw = [w for w in wins if w]
+    if not fw:
         return None
-    ok = np.isfinite(y)
-    if not ok.any():
-        return None
-    filled = np.interp(np.arange(n), np.flatnonzero(ok), y[ok])
-    d = np.where(ok, y, np.nan) - np.convolve(filled, np.ones(P) / P, mode="same")
-    d[:P // 2] = np.nan
-    d[n - P // 2:] = np.nan
-    ph = ((np.arange(n) % P) / P * BINS).astype(int)
-    wave = np.array([np.nanmedian(d[(ph == k) & np.isfinite(d)]) if ((ph == k) & np.isfinite(d)).any() else 0.0 for k in range(BINS)])
-    wave = wave - np.mean(wave)
-    return {"P": P, "wave": wave.tolist(), "now": float(np.ptp(wave) / 2), "starts": starts}
+    return {"P": round(float(np.median([w["P"] for w in fw])), 2), "wins": fw, "now": float(np.median([w["A"] for w in fw])), "starts": starts}
 
 
 def wave_at(model: dict, uid: str, n: int) -> np.ndarray | None:
-    """The wave's value on a bar's n layers (its place in the roll → the phase bin)."""
+    """S-3: the wave on a bar's n layers — each layer's place in the roll → the window that holds it (where windows overlap,
+    the one whose middle is nearest) → that window's sine · a layer in no window with a period: 0 (left as it is)."""
     s = model["starts"].get(str(uid))
     if s is None:
         return None
-    P, w = model["P"], np.asarray(model["wave"], float)
-    return w[(((s + np.arange(n)) % P) / P * BINS).astype(int)]
+    x = s + np.arange(n)
+    out = np.zeros(n)
+    best = np.full(n, np.inf)
+    for w in model["wins"]:
+        inside = (x >= w["a"]) & (x < w["b"])
+        dist = np.abs(x - (w["a"] + w["b"]) / 2)
+        take = inside & (dist < best)
+        if take.any():
+            t = x[take] - w["a"]  # (the window's own place — as fitted)
+            out[take] = w["A"] * np.sin(2 * np.pi * t / w["P"] + w["ph"])
+            best[take] = dist[take]
+    return out

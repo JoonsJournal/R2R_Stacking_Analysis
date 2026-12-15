@@ -1848,7 +1848,7 @@ def assume_curve(key: str):
 # ── 판 7 ⑤ '무엇부터 고칠까' (검토 S8-6a §2): what ONE fix lowers C-or-worse most — the chips each alone + the server's first
 #    values (M2 the camera that shakes most against its other three · P1 half the rolls' wave · M4) · one pass · a job · a file ──
 
-FIRST_V = 1  # (the candidates' rule — in the key: a changed rule makes new files)
+FIRST_V = 2  # (2: 걸음 0 사행 셈 — P1's 'now' = the roll's window amplitude · the candidates' rule — in the key: a changed rule makes new files)
 FIRST_M2_RATIO = 1.5  # (S8-6a §2-1: the most shaking camera must be ≥ 1.5 × its other three — else no M2 line · 검토자의 처음 값)
 FIRST_P1_SHARE = 0.5  # (P1's target = half the rolls' median wave ± · 검토자의 처음 값)
 

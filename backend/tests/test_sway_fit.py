@@ -1,0 +1,81 @@
+"""걸음 0 사행 셈 (U-210 · rc9) §3: the meander's period and amplitude on synthetic rolls (no names) — 5 rolls × 20 bars ·
+bar layers 150 ~ 400 · jitter 2.1 µm. S-1 the first positive lobe's top · S-2 a sine per window (its own period · phase) ·
+S-3 P1's wave per window. Before (the reviewer's numbers): true ±5 → '물결 ±' 0.3 ~ 1.2 · period 150 → 133 ~ 140."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from app.causeanalysis import analyze as ca
+from app.rolltrend.settings import settings
+
+
+def _roll(P=38.4, A=5.0, nb=20, L=None, dummy=0, unwind=None, growth=0.0, jit=2.1, seed=0, sway=True):
+    rng = np.random.default_rng(seed)
+    bars, ph = [], 0.0
+    for i in range(nb):
+        n = L or int(rng.integers(150, 400))
+        p = P if unwind is None else P + (unwind - P) * i / (nb - 1)
+        idx = np.arange(n)
+        if sway:
+            ang = ph + 2 * np.pi * np.arange(1, n + 1) / p
+            y = A * np.sin(ang)
+            ph = ang[-1] + 2 * np.pi * dummy / p  # (dummy layers between the bars: the sheet went on, unmeasured)
+        else:
+            y = np.zeros(n)
+        y = y + growth * idx / n + rng.normal(0, jit, n)
+        v = np.zeros((n, 4, 2))
+        v[:, :, 1] = y[:, None] + rng.normal(0, 0.01, (n, 4))
+        bars.append({"uid": f"b{seed}_{i}", "v": v, "odd": idx % 2 == 0, "layer": idx + 1})
+    return {"roll": f"R{seed}", "layers": bars, "feat": {}}
+
+
+def _sway(**k):
+    return ca._sway([_roll(seed=s, **k) for s in range(5)], settings(), ca.settings())
+
+
+@pytest.mark.parametrize("P, lo, hi", [(38.4, 37.2, 39.6), (150.0, 145.0, 155.0)])
+def test_a_decimal_and_a_long_period_with_their_amplitude(P, lo, hi):
+    f = _sway(P=P)
+    assert f is not None and f["v"] == ca.SWAY_V and lo <= f["period"] <= hi
+    assert all(4.0 <= a <= 6.0 for a in f["per_roll"]) and all(8.0 <= pp <= 12.0 for pp in f["pp"])  # ('물결 ±' = pp ÷ 2 · 80 ~ 120 %)
+    w = f["windows"][0]
+    assert all({"a", "b", "P", "A", "ph"} <= set(x) for x in w if x)
+    med = np.asarray([np.nan if x is None else x for x in f["wave"][0]["med"]], float)
+    assert int(np.nanargmax(med)) == 6  # (each window folded on its own phase — the top at 90°)
+
+
+def test_dummy_layers_between_the_bars_keep_the_amplitude():
+    f = _sway(P=38.0, dummy=3)
+    assert f is not None and min(f["per_roll"]) >= 4.0
+
+
+def test_an_unwinding_period_is_said_and_its_amplitude_kept():
+    f = _sway(P=38.0, unwind=13.0)
+    assert f is not None and f["tests"]["T12"] == "unwind" and all(f["approx"]) and min(f["per_roll"]) >= 3.0
+
+
+@pytest.mark.parametrize("k", [{"growth": 20.0}, {"L": 1000}])
+def test_no_meander_is_not_made(k):
+    assert _sway(sway=False, **k) is None
+
+
+def test_period_top_not_the_first_bump():
+    rng = np.random.default_rng(3)
+    x = 5 * np.sin(2 * np.pi * np.arange(1500) / 150) + rng.normal(0, 2.1, 1500)
+    k, h = ca._period_top(x, 2, 400)
+    assert k is not None and 145 <= k <= 155 and h >= 0.3
+    assert ca._period_top(5 * np.sin(2 * np.pi * np.arange(900) / 400), 2, 300) == (None, 0.0)  # (the lobe cut by the range's end)
+
+
+def test_p1_takes_the_window_waves_to_half():
+    """S-3: the roll's wave per window → P1 at half the amplitude: measured again, about half · a layer in no window: unchanged."""
+    from app.assume import sway, transforms as T
+    lay = _roll(P=38.4, seed=1)["layers"]
+    m = sway.roll_wave(lay, 4)
+    assert m is not None and 4.0 <= m["now"] <= 6.0 and 37.2 <= m["P"] <= 39.6
+    new = [{**b, "v": T.p1_apply({"sway": {"model": m, "uid": b["uid"]}}, b["v"], m["now"] / 2)} for b in lay]
+    m2 = sway.roll_wave(new, 4)
+    assert m2 is not None and 0.35 * m["now"] <= m2["now"] <= 0.65 * m["now"]
+    w = sway.wave_at({**m, "wins": [{"a": 0, "b": 10, "P": 20.0, "A": 1.0, "ph": 0.0}]}, lay[0]["uid"], 30)
+    assert np.all(w[10:] == 0) and np.any(w[:10] != 0)
