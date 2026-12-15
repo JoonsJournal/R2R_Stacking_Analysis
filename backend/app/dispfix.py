@@ -89,7 +89,7 @@ def recover(data, eqs: list[str] | None = None) -> dict[str, tuple[list[str] | N
     return out
 
 
-def recompute(data, meta, eqs: list[str], n_workers: int = 0, progress: Callable | None = None,
+def recompute(data, meta, eqs: list[str], n_workers: int | None = None, progress: Callable | None = None,
               cancelled: Callable[[], bool] | None = None):
     """The lost displacement tables back for these equipments → (new Data, report). The input `data` is not changed."""
     from barshape import dataset, formats
@@ -110,7 +110,7 @@ def recompute(data, meta, eqs: list[str], n_workers: int = 0, progress: Callable
     spec = formats.formats()[data.fmt]
     fallback = spec.get("nominal_fallback", "default")
     jobs = [(seg, ch, use[seg.uid], resolve(meta.nominals, seg.product, fallback)) for seg, ch, _ in dataset.rebuild_segments(new, list(use))]
-    results = dataset.analyze_all(jobs, n_workers, progress, cancelled)
+    results = dataset.analyze_all(jobs, dataset.loader_settings()["n_workers"] if n_workers is None else n_workers, progress, cancelled)  # (None: the loader's — as ingest)
     rows = [r for r, _ in results]
     lds = [ld for _, ld in results if ld is not None]
     segs_new, evs_new = dataset._trend_tables(rows)  # (the engine's own table maker — the same rows a load makes)

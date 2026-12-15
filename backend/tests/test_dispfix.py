@@ -44,7 +44,7 @@ def test_found_again_and_reckoned_the_same(meta):
     assert set(dispfix.blank_segments(lost)["uid"]) == ua and not len(lost.layer_disp[lost.layer_disp["uid"].isin(ua)])
     found = dispfix.recover(lost, ["EQA"])
     assert set(found) == ua and all(a for a, _ in found.values())
-    new, rep = dispfix.recompute(lost, meta, ["EQA"], n_workers=1)
+    new, rep = dispfix.recompute(lost, meta, ["EQA"], n_workers=None)  # (None — the server's setting unset: the loader's own, as ingest)
     pd.testing.assert_frame_equal(_rows(new.layer_disp, ua), _rows(d.layer_disp, ua), check_dtype=False)  # (as the first reckoning)
     ub = set(d.segments.loc[d.segments["equip_id"] == "EQB", "uid"])
     pd.testing.assert_frame_equal(_rows(new.layer_disp, ub), _rows(d.layer_disp, ub), check_dtype=False)  # (the other untouched)
