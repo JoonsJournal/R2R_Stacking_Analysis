@@ -322,7 +322,8 @@ function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
 }
 
 /** F5: ● odd ○ even layers 1…20 (actual FP, µm), ✕ the two Datums, ◇ the stable position (the later trend at the Datum centre). */
-export function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
+export function Cloud({ c, split = false }: { c: NonNullable<MarginCause['cloud']>; split?: boolean }) {
+  if (split) return <CloudSplit c={c} />;
   const S = 60;
   const xs = [...c.points.map((p) => p.x), ...[c.datum.odd, c.datum.even, c.stable].flatMap((v) => (v ? [v[0]] : []))];
   const ys = [...c.points.map((p) => p.y), ...[c.datum.odd, c.datum.even, c.stable].flatMap((v) => (v ? [v[1]] : []))];
@@ -334,7 +335,7 @@ export function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
       aria-label="초기 20층 점 구름 — ●홀 ○짝, ✕ Datum, ◇ 안정 위치">
       <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="var(--line)" />
       {c.points.map((p) => (
-        <circle key={p.layer} cx={X(p.x)} cy={Y(p.y)} r={2.5} fill={p.odd ? '#1C1F24' : 'none'} stroke="#1C1F24" data-testid="cloud-pt" data-odd={p.odd ? 1 : 0}>
+        <circle key={p.layer} cx={X(p.x)} cy={Y(p.y)} r={2.5} fill={p.odd ? 'var(--text-1, #1C1F24)' : 'none'} stroke="var(--text-1, #1C1F24)" data-testid="cloud-pt" data-odd={p.odd ? 1 : 0}>
           <title>{`층 ${p.layer} (${p.odd ? '홀' : '짝'}) (${fmt(p.x, 2)}, ${fmt(p.y, 2)}) µm`}</title>
         </circle>
       ))}
@@ -342,6 +343,7 @@ export function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
         <text key={k} x={X(v[0])} y={Y(v[1]) + 4} fontSize={12} textAnchor="middle" fill="#D9480F" data-testid="cloud-datum">✕<title>{`${k === 'odd' ? '홀' : '짝'} Datum`}</title></text>
       ))}
       {c.stable && <text x={X(c.stable[0])} y={Y(c.stable[1]) + 4} fontSize={12} textAnchor="middle" fill="#1F5FBF" data-testid="cloud-stable">◇<title>안정 위치(21층 이후 추세의 역연장)</title></text>}
+      {!c.points.length && <text x={0} y={4} fontSize={11} textAnchor="middle" fill="var(--muted)" data-testid="cloud-none">층 점 없음</text>}
       <text x={S + 6} y={-S + 10} fontSize={9} fill="var(--muted)">● 홀 ○ 짝</text>
       <text x={S + 6} y={-S + 22} fontSize={9} fill="#D9480F">✕ Datum</text>
       <text x={S + 6} y={-S + 34} fontSize={9} fill="#1F5FBF">◇ 안정 위치</text>
@@ -349,12 +351,39 @@ export function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
   );
 }
 
+/** 검토 S8-12 G-3 (판 14): the odd and the even layers each sit tight round their own Datum while the two Datums are far apart — on one
+ *  scale every point hides under its ✕. Two boxes, each centred on its Datum, on one scale (the farthest point from its Datum) ·
+ *  under them the distance between the two Datums. */
+function CloudSplit({ c }: { c: NonNullable<MarginCause['cloud']> }) {
+  const S = 46, G = 16;
+  const mean = (ps: { x: number; y: number }[]) => (ps.length ? [ps.reduce((a, p) => a + p.x, 0) / ps.length, ps.reduce((a, p) => a + p.y, 0) / ps.length] as [number, number] : [0, 0] as [number, number]);
+  const sides = ([[true, c.datum.odd, '홀'], [false, c.datum.even, '짝']] as const).map(([odd, d, word]) => { const ps = c.points.filter((p) => !!p.odd === odd); return { odd, word, ps, ctr: d ?? mean(ps), has: !!d }; });
+  const span = Math.max(0.2, ...sides.flatMap((q) => q.ps.flatMap((p) => [Math.abs(p.x - q.ctr[0]), Math.abs(p.y - q.ctr[1])]))) * 1.15;
+  const gap = c.datum.odd && c.datum.even ? Math.hypot(c.datum.odd[0] - c.datum.even[0], c.datum.odd[1] - c.datum.even[1]) : null;
+  const W = 4 * S + G + 8, H = 2 * S + 48;
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} data-testid="datum-cloud" data-split={1} data-span={span} role="img" aria-label="초기 20층 점 — 홀 · 짝 따로, 각 Datum 을 가운데로">
+      {sides.map((q, i) => { const ox = 4 + i * (2 * S + G) + S, oy = S + 4, X = (v: number) => ox + ((v - q.ctr[0]) / span) * S, Y = (v: number) => oy - ((v - q.ctr[1]) / span) * S;
+        return <g key={q.word} data-testid="cloud-side" data-odd={q.odd ? 1 : 0}>
+          <rect x={ox - S} y={oy - S} width={2 * S} height={2 * S} fill="none" stroke="var(--line, var(--stroke-1))" />
+          {q.ps.map((p) => <circle key={p.layer} cx={X(p.x)} cy={Y(p.y)} r={2.8} fill={p.odd ? 'var(--text-1, #1C1F24)' : 'none'} stroke="var(--text-1, #1C1F24)" strokeWidth={1.2} data-testid="cloud-pt" data-odd={p.odd ? 1 : 0}>
+            <title>{`층 ${p.layer} (${q.word}) (${fmt(p.x, 2)}, ${fmt(p.y, 2)}) µm`}</title></circle>)}
+          {q.has && <text x={ox} y={oy + 4} fontSize={12} fontWeight={700} textAnchor="middle" fill="#D9480F" data-testid="cloud-datum">✕<title>{`${q.word} Datum`}</title></text>}
+          <text x={ox} y={oy + S + 14} fontSize={11} textAnchor="middle" fill="var(--muted, var(--text-2))">{q.word} {q.ps.length}</text>
+        </g>; })}
+      <text x={W / 2} y={H - 16} fontSize={11} textAnchor="middle" fill="var(--muted, var(--text-2))" data-testid="cloud-scale">{`칸 반 = ${fmt(span, 2)} µm`}</text>
+      {gap != null && <text x={W / 2} y={H - 2} fontSize={11} textAnchor="middle" fill="var(--muted, var(--text-2))" data-testid="cloud-gap">{`홀 ↔ 짝 Datum ${gap.toLocaleString(undefined, { maximumFractionDigits: 1 })} µm`}</text>}
+      {!c.points.length && <text x={W / 2} y={S + 8} fontSize={11} textAnchor="middle" fill="var(--muted)" data-testid="cloud-none">층 점 없음</text>}
+    </svg>);
+}
+
 /** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
 const LEVEL_WORD: Record<string, string> = { eq: '설비 공통', roll: '이 롤만', bar: '이 bar 만' }; // (R2's chip — a mark, not a verdict)
 
-export function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall', ghost, drop, onDrop }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string; ghost?: { r: MarginCause; drop: string[] };
-  /** 검토 S8-9a Q-3: a check before each row's name — the 만약 section's value (a 2판 window) */ drop?: string[]; onDrop?: (key: string) => void }) {
-  const [open, setOpen] = useState<string[]>([]);
+export function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cause-waterfall', ghost, drop, onDrop, openFirst, rateNote }: { r: MarginCause; levels?: Record<string, FactorLevel>; focus: string | null; onFactor: (col: string) => void; span?: [number, number]; testid?: string; ghost?: { r: MarginCause; drop: string[] };
+  /** 검토 S8-9a Q-3: a check before each row's name — the 만약 section's value (a 2판 window) */ drop?: string[]; onDrop?: (key: string) => void;
+  /** 검토 S8-12 G-4 · G-6 (판 14): the groups open at first (the main factor's) · a note after the decisive rate */ openFirst?: string[]; rateNote?: string }) {
+  const [open, setOpen] = useState<string[]>(openFirst ?? []);
   // (6단계 걸음 12 — S6-4 §4: a 2판 window gives the values their own column right of the bars — they lay over the bars; rc8's 320 px as it was)
   const hosted = useWinHosted();
   // (검토 S7-56b §1-5 · B5 · B7: in a 2판 window the chart takes the window's width and ≥ 45 % of its height — rows taller, words 12 ~ 14 px;
@@ -449,7 +478,7 @@ export function Waterfall({ r, levels = {}, focus, onFactor, span, testid = 'cau
       })}
       <text x={0} y={TY((rows.length + 1) * RW)} fontSize={FS} fontWeight={700}>결정 점 마진율</text>
       <rect x={x(lo)} y={EY((rows.length + 1) * RW)} width={Math.max(1, x(r.rate) - x(lo))} height={EH} fill={gradeColor((r.grade ?? null) as 'A' | null)} />
-      <text x={x(r.rate) + 3} y={TY((rows.length + 1) * RW)} fontSize={FS} data-testid="cause-rate">{fmt(r.rate, 1)} %</text>
+      <text x={x(r.rate) + 3} y={TY((rows.length + 1) * RW)} fontSize={FS} data-testid="cause-rate">{fmt(r.rate, 1)} %{rateNote && <tspan dx={14} fill="#fbbf24" fontWeight={600} data-testid="g14-gap">{rateNote}</tspan>}</text>
     </svg></div>
   );
 }

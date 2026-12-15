@@ -37,14 +37,33 @@ function Plate({ title, extra, id, children }: { title: ReactNode; extra?: React
     </div>);
 }
 
-/** A grade scale (C · B · A thresholds) with points on it — the 만약's ○ → ● and the Datum's three dots share it. */
-function GradeScale({ limits, lo, hi, width = 360, children, height = 44 }: { limits: [Grade, number][]; lo: number; hi: number; width?: number; height?: number; children: (x: (v: number) => number) => ReactNode }) {
-  const P = 16, x = (v: number) => P + ((v - lo) / Math.max(1e-9, hi - lo)) * (width - 2 * P);
+/** The grade a value falls in on these thresholds — the dots' colour and the lines come from the same limits (검토 S8-12 G-1). */
+export function gradeAt(v: number, lims: [Grade, number][]): Grade | null {
+  return [...lims].sort((a, b) => b[1] - a[1]).find(([, t]) => v >= t)?.[0] ?? null;
+}
+
+/** The span of a few values on the grade scale: the values (± se) and the threshold just above · just below them when near
+ *  (within 5 %p) — so 0.7 %p to the A line is seen (검토 S8-12 G-1 · G-2). */
+export function spanOf3(ms: number[], se: number | null, lims: [Grade, number][]): [number, number] {
+  const e = se ?? 0, mn = Math.min(...ms), mx = Math.max(...ms);
+  let lo = mn - e, hi = mx + e;
+  const above = lims.map(([, v]) => v).filter((v) => v > mx).sort((a, b) => a - b)[0];
+  const below = lims.map(([, v]) => v).filter((v) => v <= mn).sort((a, b) => b - a)[0];
+  if (above != null && above - hi < 5) hi = Math.max(hi, above);
+  if (below != null && lo - below < 5) lo = Math.min(lo, below);
+  const pad = Math.max(0.5, (hi - lo) * 0.12);
+  return [lo - pad, hi + pad];
+}
+
+/** A grade scale (C · B · A thresholds) with points on it — the 만약's ○ → ● and the Datum's three dots share it. `top`: room over
+ *  the bar for the words above the dots (검토 S8-12 G-7). */
+function GradeScale({ limits, lo, hi, width = 360, children, height = 44, top = 0, lines = true }: { limits: [Grade, number][]; lo: number; hi: number; width?: number; height?: number; top?: number; lines?: boolean; children: (x: (v: number) => number, cy: number) => ReactNode }) {
+  const P = 16, x = (v: number) => P + ((v - lo) / Math.max(1e-9, hi - lo)) * (width - 2 * P), cy = top + height / 2;
   return (
-    <svg width="100%" height={height + 18} viewBox={`0 0 ${width} ${height + 18}`} style={{ maxWidth: width, display: 'block' }} role="img">
-      <rect x={P} y={height / 2 - 6} width={width - 2 * P} height={12} rx={6} fill="var(--stroke-1)" />
-      {limits.map(([g, v]) => v >= lo && v <= hi && <g key={g}><line x1={x(v)} x2={x(v)} y1={4} y2={height - 4} stroke={gradeColor(g)} strokeDasharray="3 3" strokeWidth={1.5} /><text x={x(v)} y={height + 14} fontSize={13} textAnchor="middle" fill="var(--text-2)">{g} {v}</text></g>)}
-      {children(x)}
+    <svg width="100%" height={top + height + 18} viewBox={`0 0 ${width} ${top + height + 18}`} style={{ maxWidth: width, display: 'block' }} role="img">
+      <rect x={P} y={cy - 6} width={width - 2 * P} height={12} rx={6} fill="var(--stroke-1)" />
+      {limits.map(([g, v]) => v >= lo && v <= hi && <g key={g} data-testid="g14-lim" data-g={g} data-x={x(v)}>{lines && <line x1={x(v)} x2={x(v)} y1={top + 4} y2={top + height - 4} stroke={gradeColor(g)} strokeDasharray="3 3" strokeWidth={1.5} />}<text x={x(v)} y={top + height + 14} fontSize={13} textAnchor="middle" fill="var(--text-2)">{g} {v}</text></g>)}
+      {children(x, cy)}
     </svg>);
 }
 
@@ -62,6 +81,7 @@ export function CauseOnePage({ detail, r, levels, focus, onFactor, drop, toggle,
   const lims = (['A', 'B', 'C'] as Grade[]).map((g) => [g, r.limits[g as 'A']] as [Grade, number | null]).filter((x): x is [Grade, number] => x[1] != null);
   const nextUp = lims.filter(([, v]) => v > r.rate).sort((a, b) => a[1] - b[1])[0]; // (the threshold just above the decisive rate)
   const factorsOut = [...new Set([...drop.filter((k) => r.factors.some((f) => f.key === k)), ...groups.filter((g) => drop.includes(g.key)).flatMap((g) => r.factors.filter((f) => f.group === g.key).map((f) => f.key))])];
+  const usualShown = !!topF?.group && r.factors.some((f) => f.group === topF.group && big(f.pct_p) && levels[f.key]?.eqm != null); // (G-5: the open group's usual ticks)
   const dropNames = drop.map((k) => r.factors.find((f) => f.key === k)?.name ?? groups.find((g) => g.key === k)?.name ?? k);
   return (
     <div className="cause-one-page" data-testid="g14" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -73,9 +93,10 @@ export function CauseOnePage({ detail, r, levels, focus, onFactor, drop, toggle,
         <HeadNum id="g14-point" v={`${r.decisive.point} · ${r.decisive.lw}`} sub={wd('baro.g14.point', { r: fmt(r.rate, 1) }, `결정 점 — 마진율 ${fmt(r.rate, 1)} %`)} />
       </div>
       {/* the waterfall */}
-      <Plate id="g14-wf" title={wd('baro.g14.wfT', {}, "마진이 어디서 쓰였나 — 설계 마진에서 요인마다 뺀 것 · 줄 앞의 □ 를 켜면 그 요인을 뺀 '만약' · 흰 금 = 이 설비 평소")}>
-        <Waterfall r={r} levels={levels} focus={focus} onFactor={onFactor} drop={drop} onDrop={toggle} />
-        {nextUp && grade && <div className="row" data-testid="g14-gap" style={{ justifyContent: 'flex-end', color: '#fbbf24', fontWeight: 600 }}>{wd('baro.g14.gap', { g: grade, u: nextUp[0], p: fmt(nextUp[1] - r.rate, 1) }, `${grade} — ${nextUp[0]} 문턱까지 ${fmt(nextUp[1] - r.rate, 1)} %p`)}</div>}
+      <Plate id="g14-wf" title={usualShown ? wd('baro.g14.wfT', {}, "마진이 어디서 쓰였나 — 설계 마진에서 요인마다 뺀 것 · 줄 앞의 □ 를 켜면 그 요인을 뺀 '만약' · 세로 금 = 이 설비 평소")
+        : wd('baro.g14.wfT2', {}, "마진이 어디서 쓰였나 — 설계 마진에서 요인마다 뺀 것 · 줄 앞의 □ 를 켜면 그 요인을 뺀 '만약'")}>
+        <Waterfall r={r} levels={levels} focus={focus} onFactor={onFactor} drop={drop} onDrop={toggle} openFirst={topF?.group ? [topF.group] : []}
+          rateNote={nextUp && grade ? wd('baro.g14.gap', { g: grade, u: nextUp[0], p: fmt(nextUp[1] - r.rate, 1) }, `${grade} — ${nextUp[0]} 문턱까지 ${fmt(nextUp[1] - r.rate, 1)} %p`) : undefined} />
       </Plate>
       {/* the three panels */}
       <div data-testid="g14-panels" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 16 }}>
@@ -87,10 +108,12 @@ export function CauseOnePage({ detail, r, levels, focus, onFactor, drop, toggle,
               {w && <><GBox g={w.final_grade_orig} id="g14-wi-from" /><span style={{ fontSize: 22, opacity: w.final_grade === w.final_grade_orig ? 0.35 : 1 }}>→</span><GBox g={w.final_grade} id="g14-wi-to" /></>}
             </div>
             {after && (() => { const a = r.rate, b = after.rate, lo = Math.min(a, b, ...lims.map(([, v]) => v)) - 3, hi = Math.max(a, b, 100);
-              return <div data-testid="g14-wi-scale" data-before={a} data-after={b}><GradeScale limits={lims} lo={lo} hi={hi}>{(x) => <>
-                <line x1={x(a)} x2={x(b)} y1={22} y2={22} stroke={BLUE} strokeWidth={3} />
-                <circle cx={x(a)} cy={22} r={7} fill="var(--panel)" stroke="var(--text-1)" strokeWidth={2} /><circle cx={x(b)} cy={22} r={7} fill={BLUE} />
-                <text x={x(a)} y={8} fontSize={13} textAnchor="middle" fill="var(--text-1)">{fmt(a, 1)}</text><text x={x(b)} y={8} fontSize={13} fontWeight={700} textAnchor="middle" fill="var(--text-1)">{fmt(b, 1)} %</text></>}</GradeScale></div>; })()}
+              return <div data-testid="g14-wi-scale" data-before={a} data-after={b}><GradeScale limits={lims} lo={lo} hi={hi} top={18}>{(x, cy) => { const near = Math.abs(x(b) - x(a)) < 56, lw = a <= b; // (near: the lower one's word to its left, the higher one's to its right)
+                return <>
+                <line x1={x(a)} x2={x(b)} y1={cy} y2={cy} stroke={BLUE} strokeWidth={3} />
+                <circle cx={x(a)} cy={cy} r={7} fill="var(--panel)" stroke="var(--text-1)" strokeWidth={2} /><circle cx={x(b)} cy={cy} r={7} fill={BLUE} />
+                <text data-testid="g14-wi-a" x={x(a)} y={cy - 11} fontSize={13} textAnchor={near ? (lw ? 'end' : 'start') : 'middle'} fill="var(--text-1)">{fmt(a, 1)}</text>
+                <text data-testid="g14-wi-b" x={x(b)} y={cy - 11} fontSize={13} fontWeight={700} textAnchor={near ? (lw ? 'start' : 'end') : 'middle'} fill="var(--text-1)">{fmt(b, 1)} %</text></>; }}</GradeScale></div>; })()}
             {after && <div data-testid="g14-wi-line">{wd('baro.g14.wiLine', { a: r.kind === 'drop' ? `${r.layer}` : '—', b: after.kind === 'drop' ? `${after.layer}` : wd('baro.wf.none', {}, '없음'), p: `${r.decisive.point} · ${r.decisive.lw}`, q: `${after.decisive.point} · ${after.decisive.lw}` },
               `등급이 바뀐 층 ${r.kind === 'drop' ? r.layer : '—'} → ${after.kind === 'drop' ? after.layer : '없음'} · 결정 점 ${r.decisive.point} · ${r.decisive.lw} → ${after.decisive.point} · ${after.decisive.lw}`)}</div>}
           </>}
@@ -159,18 +182,20 @@ function DatumPanel({ r, lims, wd }: { r: MarginCause; lims: [Grade, number][]; 
     .map(([k, n]) => ({ k, n, m: rb[k]?.final_margin ?? null, g: rb[k]?.final_grade ?? null })) : [];
   const ms = rows.map((x) => x.m).filter((v): v is number => v != null), se = r.datum_quality?.datum_se_pp ?? null;
   const gs = [...new Set(rows.map((x) => x.g).filter(Boolean))];
-  const lo = Math.min(...ms, ...lims.map(([, v]) => v)) - 3, hi = Math.max(...ms, 100);
+  const [lo, hi] = ms.length ? spanOf3(ms, se, lims) : [0, 100];
   return (
     <Plate id="g14-datum" title={wd('baro.g14.dT', {}, 'Datum 진단 — 기준을 바꿔도 같은가')}>
       <div className="row" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        {r.cloud && r.cloud.points.length > 0 && <div data-testid="g14-cloud"><Cloud c={r.cloud} /><div style={{ fontSize: 12, color: 'var(--text-2)' }}>{wd('baro.g14.cloudLg', {}, '처음 20 층의 자리 · ● 홀 ○ 짝 · ✕ Datum')}</div></div>}
+        {r.cloud && <div data-testid="g14-cloud" data-n={r.cloud.points.length}><Cloud c={r.cloud} split /><div style={{ fontSize: 12, color: 'var(--text-2)', maxWidth: 210 }}>{r.cloud.points.length ? wd('baro.g14.cloudLg', {}, '처음 20 층의 자리 — 홀 · 짝 따로, 각 Datum(✕)을 가운데로') : wd('baro.g14.cloudNone', {}, '층 점 없음')}</div></div>}
         {ms.length > 0 && <div style={{ flex: 1, minWidth: 200 }} data-testid="g14-bases" data-n={ms.length}>
           {rows.map((x, i) => <div key={x.k} className="row" style={{ gap: 8, alignItems: 'center' }}>
             <span style={{ width: 150, textAlign: 'right', whiteSpace: 'nowrap', fontWeight: i === 0 ? 700 : 400 }}>{x.n} <span style={{ color: 'var(--text-2)', fontWeight: 400 }}>{x.m == null ? '—' : `${fmt(x.m, 1)} %`}</span></span>
-            {x.m != null && <GradeScale limits={i === rows.length - 1 ? lims : []} lo={lo} hi={hi} width={240} height={24}>{(X) => <>
-              {i === 0 && se != null && <line data-testid="g14-se" x1={X(x.m! - se)} x2={X(x.m! + se)} y1={14} y2={14} stroke="var(--text-1)" strokeWidth={2} />}
-              {lims.map(([g, v]) => <line key={g} x1={X(v)} x2={X(v)} y1={2} y2={26} stroke={gradeColor(g)} strokeDasharray="3 3" />)}
-              <circle data-testid="g14-base-dot" cx={X(x.m!)} cy={14} r={7} fill={x.g ? gradeColor(x.g as Grade) : 'var(--text-2)'} stroke="var(--panel)" /></>}</GradeScale>}
+            {x.m != null && <GradeScale limits={i === rows.length - 1 ? lims : []} lines={false} lo={lo} hi={hi} width={240} height={28}>{(X, cy) => { const g = gradeAt(x.m!, lims);
+              return <>
+              {lims.filter(([, v]) => v >= lo && v <= hi).map(([gg, v]) => <line key={gg} data-testid="g14-base-lim" data-g={gg} data-x={X(v)} x1={X(v)} x2={X(v)} y1={cy - 12} y2={cy + 12} stroke={gradeColor(gg)} strokeDasharray="3 3" strokeWidth={1.5} />)}
+              {i === 0 && se != null && <g data-testid="g14-se" data-x1={X(x.m! - se)} data-x2={X(x.m! + se)}><line x1={X(x.m! - se)} x2={X(x.m! + se)} y1={cy} y2={cy} stroke="var(--text-1)" strokeWidth={2} />
+                <line x1={X(x.m! - se)} x2={X(x.m! - se)} y1={cy - 5} y2={cy + 5} stroke="var(--text-1)" strokeWidth={2} /><line x1={X(x.m! + se)} x2={X(x.m! + se)} y1={cy - 5} y2={cy + 5} stroke="var(--text-1)" strokeWidth={2} /></g>}
+              <circle data-testid="g14-base-dot" data-x={X(x.m!)} data-v={x.m!} data-g={g ?? ''} cx={X(x.m!)} cy={cy} r={6} fill={g ? gradeColor(g) : 'var(--text-2)'} stroke="var(--panel)" strokeWidth={1.5} /></>; }}</GradeScale>}
           </div>)}
           {se != null && <div style={{ fontSize: 12, color: 'var(--text-2)', textAlign: 'right' }}>{wd('baro.g14.seLg', { p: fmt(se, 2) }, `수염 = Datum 불확도 ± ${fmt(se, 2)} %p`)}</div>}
         </div>}

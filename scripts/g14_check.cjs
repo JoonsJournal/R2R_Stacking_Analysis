@@ -2,7 +2,7 @@
 // changes ① the head's four (grade · branch · main factor · decisive point) ② a waterfall row's check = ② 만약's chip (one value) ·
 // the grade boxes · ○ → ● ③ ① 결정 카메라: the decisive corner = the head's decisive point · the rates smallest first (eight) ④ ③ Datum:
 // three dots · one line ⑤ [자세히 ▸] → the panel's own form · [◂ 한 장으로] back ⑥ 1366: the three panels fold (two rows) · no side
-// scroll · switch off → the panel as before. Pictures (OUT): CMP_G14 dark 1920 · light 1366.
+// scroll · switch off → the panel as before. 검토 S8-12 G-1 · G-2 · G-3 · G-4 · G-6 · G-7 (G-5: the usual words only with a usual tick). Pictures (OUT): CMP_G14 dark 1920 · light 1366.
 // Usage: node scripts/g14_check.cjs <base> [out]   (the big copy)
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
@@ -41,6 +41,33 @@ const shot = async (target, name) => { if (!OUT) return; const p = target.page()
     check(`③ 결정 카메라 ${cam.dec} = 머리 '${cam.head.slice(0, 12)}' · 마진율 ${cam.n} 개`, !!cam.dec && cam.head.startsWith(cam.dec) && cam.n >= 4, cam);
     const dt = { dots: await g.getByTestId('g14-base-dot').count(), line: (await g.getByTestId('g14-datum-line').first().innerText().catch(() => '')).trim() };
     check(`④ Datum 점 ${dt.dots} · '${dt.line}'`, dt.dots === 3 && dt.line.length > 0, dt);
+    // 검토 S8-12 G-1 ~ G-7: the dots on the same scale as the lines · the whisker seen · the cloud's points · the main factor's group open ·
+    // the gap at the rate's end · the 만약's words inside their box
+    const s12 = await g.evaluate((el) => {
+      const dots = [...el.querySelectorAll('[data-testid=g14-base-dot]')].map((d) => { const row = d.closest('svg'); const lim = (gg) => Number(row.querySelector(`[data-testid=g14-base-lim][data-g="${gg}"]`)?.getAttribute('data-x') ?? NaN);
+        return { v: Number(d.getAttribute('data-v')), x: Number(d.getAttribute('data-x')), g: d.getAttribute('data-g'), xA: lim('A'), xB: lim('B'), xC: lim('C') }; });
+      const lims = {}; for (const t of el.querySelectorAll('[data-testid=g14-wf] .waterfall text')) { const m = /^([ABC]) (\d+(\.\d+)?)$/.exec(t.textContent.trim()); if (m) lims[m[1]] = Number(m[2]); }
+      const side = (d) => ['A', 'B', 'C'].every((gg) => lims[gg] == null || Number.isNaN(d['x' + gg]) || (d.v >= lims[gg]) === (d.x >= d['x' + gg]));
+      const se = el.querySelector('[data-testid=g14-se]'), seW = se ? Number(se.getAttribute('data-x2')) - Number(se.getAttribute('data-x1')) : null;
+      const main = (el.querySelector('[data-testid=g14-main]')?.textContent ?? '').replace(/\s*[−-][\d.]+\s*%p.*/, '').trim();
+      const openG = [...el.querySelectorAll('[data-testid=g14-wf] [data-testid=cause-group][data-open="1"]')].length;
+      const facts = [...el.querySelectorAll('[data-testid=g14-wf] [data-testid=cause-factor]')].map((f) => f.getAttribute('data-name') ?? '');
+      const gap = el.querySelector('[data-testid=g14-wf] [data-testid=cause-rate] [data-testid=g14-gap]');
+      const wiBox = el.querySelector('[data-testid=g14-wi-scale] svg')?.getBoundingClientRect();
+      const wiIn = ['g14-wi-a', 'g14-wi-b'].every((k) => { const t = el.querySelector(`[data-testid=${k}]`)?.getBoundingClientRect(); return !t || !wiBox || (t.top >= wiBox.top - 0.5 && t.bottom <= wiBox.bottom + 0.5); });
+      const [ra, rb] = ['g14-wi-a', 'g14-wi-b'].map((k) => el.querySelector(`[data-testid=${k}]`)?.getBoundingClientRect());
+      const apart = !ra || !rb || ra.right <= rb.left + 0.5 || rb.right <= ra.left + 0.5;
+      return { dots, side: dots.every(side), seW, pts: el.querySelectorAll('[data-testid=g14-cloud] [data-testid=cloud-pt]').length,
+        spread: Math.max(0, ...[...el.querySelectorAll('[data-testid=g14-cloud] [data-testid=cloud-side]')].map((sd) => { const d = sd.querySelector('[data-testid=cloud-datum]')?.getBoundingClientRect(); if (!d) return 0;
+          const cx = d.left + d.width / 2, cy = d.top + d.height / 2; return Math.max(0, ...[...sd.querySelectorAll('[data-testid=cloud-pt]')].map((c) => { const r = c.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy); })); })), ptsNone: el.querySelectorAll('[data-testid=g14-cloud] [data-testid=cloud-none]').length,
+        main, openG, mainShown: facts.some((n) => main && n.includes(main)), gap: gap?.textContent ?? null, wiIn, apart };
+    });
+    check(`G-1 Datum 점이 제 등급 쪽에(${s12.dots.map((d) => `${d.v.toFixed(1)}${d.g}`).join(' · ')}) · x(점) < x(A) 인 B 점`, s12.dots.length === 3 && s12.side, s12.dots);
+    check(`G-2 수염 폭 ${s12.seW == null ? '—' : s12.seW.toFixed(0)} px`, s12.seW == null || s12.seW >= 12, s12.seW);
+    check(`G-3 구름의 층 점 ${s12.pts} · ✕ 에서 가장 먼 점 ${s12.spread.toFixed(0)} px${s12.ptsNone ? ' · 없음 줄' : ''}`, (s12.pts > 0 && s12.spread >= 15) || s12.ptsNone === 1, s12);
+    check(`G-4 주 요인 '${s12.main}' 의 묶음 펼침(${s12.openG}) · 그 줄 보임`, s12.openG >= 1 && s12.mainShown, s12);
+    check(`G-6 문턱 말이 결정 점 마진율 줄 끝에: '${s12.gap}'`, !!s12.gap, s12.gap);
+    check(`G-7 만약의 두 수 — 상자 안 ${s12.wiIn} · 안 겹침 ${s12.apart}`, s12.wiIn && s12.apart, s12);
     await g.getByTestId('g14-more').click(); await p.waitForTimeout(1200);
     const old = { wf: await p.getByTestId('cause-waterfall').count(), back: await p.getByTestId('g14-back').count() };
     await p.getByTestId('g14-back').first().click().catch(() => {}); await p.waitForTimeout(1200);
@@ -58,5 +85,5 @@ const shot = async (target, name) => { if (!OUT) return; const p = target.page()
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   await b.close();
   console.log(`page errors: ${errors.length}`); errors.slice(0, 3).forEach((e) => console.log('  ' + e));
-  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 13 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();
