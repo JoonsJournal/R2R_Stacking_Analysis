@@ -1,0 +1,1038 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운영 점검 — 설명서</title><link rel="stylesheet" href="manual.css"></head><body><nav><a href="index.html">설명서 목차</a></nav><main>
+<h1 id="h-1">운영 점검표 (v0.5.0)</h1>
+<p>현장 공용 서버에 새 버전을 설치하거나, 설정·DB 를 바꾼 뒤 확인하는 최소 점검이다. 시험판 때의 전체 확인 절차는 <a href="archive/COMPANY_TEST_v5_rc6.md">archive/COMPANY_TEST_v5_rc6.md</a>(rc6, v5)에 있다.</p>
+<ul>
+<li><strong>DB 계정 비밀번호는 <code>config\secrets.yaml</code>(또는 환경변수 <code>R2R_DB_PW_&lt;사이트 대문자&gt;</code>)에만</strong> 적는다. sites.yaml·문서·메일·사진에는 적지 않는다.</li>
+<li>실데이터 값(측정값)은 보고에 적지 않는다. 현장 로그 파일은 밖으로 가져올 수 없으므로 문제는 <strong>화면 메시지(요청 ID)</strong> 와 <code>python -m barshape.diag</code> 한 줄로 전달한다.</li>
+<li>DB 규칙: <a href="D1_data_schema.md">D1 §15</a>. 지수·마진율: <a href="D2_shape_index_spec.md">D2</a>. 용어: <a href="GLOSSARY.md">GLOSSARY</a>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>받는 곳</td>
+<td>브랜치 <strong><code>bundle/v0.5.0</code></strong> → Code → Download ZIP:  (Releases <code>v0.5.0</code> 의 <code>…_v0.5.0_offline.zip</code> 도 내용이 같다. "Source code (zip)" 은 화면·wheel 이 없으므로 받지 않는다)</td>
+</tr>
+<tr>
+<td>필요한 것</td>
+<td>Windows x64, Python 3.12(PC 에 설치). Node·git·인터넷 불필요</td>
+</tr>
+<tr>
+<td>포트</td>
+<td>화면 <strong>8010</strong>, API <strong>8011</strong>(내부) — <code>ports.json</code></td>
+</tr>
+<tr>
+<td>브라우저</td>
+<td>Chrome 최신판(또는 그래픽 가속을 켠 Edge), 1280×800 이상</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-2">1. 설치</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>할 일</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>새 폴더(공백·한글 없는 경로)에 압축을 푼다. 이전 버전 폴더에 덮어쓰지 않는다</td>
+<td><code>run.bat</code>, <code>wheels\</code>, <code>VERSION</code> 이 있음</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>이전 폴더에서 옮기기: <code>config\</code>(sites.yaml·secrets.yaml)는 항상. <code>data\</code>(datasets·cache)는 <strong>v0.5.0-rc5 이후 폴더일 때만</strong></td>
+<td>rc4 이전 폴더면 <code>config\</code> 만 옮기고 DB 데이터셋은 새로 로드</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>run.bat</code> 더블클릭</td>
+<td>처음 한 번 <code>Building backend\.venv from wheels\ …</code>(1~3분). 배너에 <strong>v0.5.0</strong>·프로젝트 폴더·데이터 폴더</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>브라우저 <code></code></td>
+<td>① 데이터 로드가 열림</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-3">2. DB 점검 (dbcheck)</h2>
+<pre><code class="language-powershell">Test-NetConnection &lt;DB 호스트&gt; -Port 1433      # TcpTestSucceeded : True — False 면 IT 에 1433 아웃바운드 요청
+cd backend
+.venv\Scripts\python.exe -m barshape.dbcheck &lt;사이트&gt;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>기대</th>
+<th>실패하면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>[1] TCP 도달</td>
+<td><code>&lt;호스트&gt;:1433 (n ms)</code></td>
+<td>방화벽</td>
+</tr>
+<tr>
+<td>[2] 로그인</td>
+<td>드라이버 · 암호화 · SQL Server 버전 · 1행 읽기 OK</td>
+<td>계정·secrets.yaml·database, TLS 면 <code>encrypt: prefer</code></td>
+</tr>
+<tr>
+<td>[3] 테이블·컬럼</td>
+<td>매핑 모두 있음, 필요 인덱스 3개 "있음"</td>
+<td>sites.yaml 의 그 사이트 <code>columns:</code> (<code>dbcheck &lt;사이트&gt; --columns</code> 후보). 인덱스 없음은 경고만</td>
+</tr>
+<tr>
+<td>[4] 최근 행 수</td>
+<td>최근 1시간·1일 행·롤·설비</td>
+<td>0행 = 설비 정지 또는 <code>tz</code></td>
+</tr>
+<tr>
+<td>[5] 샘플 bar</td>
+<td>마진율 재현 오차 작음, GRADE 일치율 높음</td>
+<td>출력 전체를 옮겨 적음</td>
+</tr>
+<tr>
+<td>[6] 카메라 OFF 패턴</td>
+<td>개수만(정보)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>끝에 <code>모든 단계 OK</code> 이면 run.bat 을 다시 시작한다(Ctrl+C → run.bat).</p>
+<h2 id="h-4">3. 로드</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>할 일</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>① 데이터 로드</td>
+<td>칩 <strong>● 연결됨 · n ms · SQL Server …</strong>, 사이드바 아래 상태 줄 "연결됨"</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>최근 1시간 → [조회 미리보기]</td>
+<td>단계 칩이 끝나고 <code>n행 · 롤 n · 설비 n · 예상 약 n초</code></td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>[로드]</td>
+<td>진행 창 → <code>신규 n / 갱신 0 / 중복 0</code>, 마진율 재현 줄, 다운로드 / 분석 초. 3초 뒤 ② 또는 ③ 로 이동</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>① 로 돌아와 [다음 1시간 →] → [로드]</td>
+<td>경계에서 잘린 bar 는 <strong>갱신</strong>(이어 붙음)</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>같은 1시간을 다시 로드</td>
+<td><strong>신규 0 / 갱신 0</strong> / 중복 n</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>옮겨 온 데이터셋(rc5 이후)</td>
+<td>① 목록에서 "다시 로드 필요" 없이 열림</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-5">4. 화면 점검</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>화면</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>② 적층 설비 보기</td>
+<td>설비 행 × 롤 막대, 검색·정렬·모델 묶기. 롤 막대 여러 개 → [③ 롤 보기로 비교]</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>③ 롤 보기</td>
+<td>배지 "롤 구분 = DB(롤 코드·연속성)" · <strong>Datum N=20</strong>, 셀 툴팁 값 = ④ 카드 값</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>④ Bar 보기 — 층 선택</td>
+<td>층 상세 <strong>마진율 우리 계산 | DB 값</strong>(0.01 %p 넘게 다르면 주황), 허용 상자·등급색</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>④ [홀수층]</td>
+<td>그 홀짝 층만 보임(빈 자리, 프로파일 점), ③ 히트맵도 그 층만</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>④ 3D ⟳ 4번(또는 E)</td>
+<td>오른쪽면 → 뒷면 → 왼쪽면 → 앞면 으로 돌아옴. "카메라 선 ▾" 칩 배치 = 설비 배치</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>카메라 OFF 가 있는 bar</td>
+<td>배지 "FPn OFF", 카메라 표 "OFF — 계산 제외", [3D 표시 ▾] 의 OFF 표시 세 모드에서 카드 숫자 같음</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>◀ 이전 / 다음 ▶ (PageUp / PageDown)</td>
+<td>같은 롤 안에서 bar 번호순, 층·배율 유지</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-6">5. 문제가 생기면</h2>
+<table>
+<thead>
+<tr>
+<th>증상</th>
+<th>먼저 볼 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[ERROR] installing from wheels\ failed</code></td>
+<td>압축을 다시 푼다. 그래도 실패하면 출력 전체를 옮겨 적는다</td>
+</tr>
+<tr>
+<td><code>[ERROR] Python 3.12 not found</code></td>
+<td><code>uv python list</code> / <code>py -0p</code></td>
+</tr>
+<tr>
+<td>① "● 연결 안 됨 … (오류 번호 n)"</td>
+<td>dbcheck. 20009 = 서버에 닿지 않음(방화벽), 18456 = 로그인 거부</td>
+</tr>
+<tr>
+<td>상태 줄 "DB 응답 대기 중 (경과 n초)"</td>
+<td>DB 가 느리거나 잠김. 기다리거나 [취소]</td>
+</tr>
+<tr>
+<td>오류 "… (요청 ID xxxx)"</td>
+<td>화면 메시지 그대로 + <code>backend\.venv\Scripts\python.exe -m barshape.diag</code> 의 해당 줄(마스킹됨)</td>
+</tr>
+<tr>
+<td>① "다시 로드 필요" / "추가할 수 없습니다"</td>
+<td>rc4 이전 데이터셋이면 정상 — 새 데이터셋으로 로드</td>
+</tr>
+<tr>
+<td>④ "우리 계산 없음 — 1~20층이 …"</td>
+<td>정상(1~20층 없는 bar). 앞 시간대를 추가 로드</td>
+</tr>
+<tr>
+<td>④ 3D 가 느림</td>
+<td><code>chrome://gpu</code> 에서 "WebGL: Hardware accelerated" 확인. 아니면 그래픽 가속을 켜거나 ④ [3D 표시 ▾] → 경량</td>
+</tr>
+<tr>
+<td>원인을 모르겠음 (rc4)</td>
+<td>① 데이터 → 데이터셋 관리 줄의 [진단 묶음 내보내기] — zip 하나(버전·설정·가린 로그·최근 작업·데이터셋 모양). 측정값·설비/모델 이름·호스트·계정·비밀번호는 들어가지 않음. 그대로 개발자에게</td>
+</tr>
+<tr>
+<td>상태 줄 "자동 누적 실패" (rc4)</td>
+<td>① 데이터의 "자동 누적" 칸: 마지막 회차·오류. 받은 데까지는 그대로이므로 다음 날 같은 기간부터 다시 받음</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-7">6. 결과 보고 양식</h2>
+<pre><code>[v0.5.0 운영 점검]  날짜:      서버: (Windows 버전)   받은 곳: bundle/v0.5.0 / Releases
+1 설치: 배너 v0.5.0 ☐  옮긴 것: config\ ☐ data\ ☐ (이전 버전 ____)
+2 dbcheck &lt;사이트&gt;: 종료 코드 __  [3] 필요 인덱스 있음 __/3  [5] 마진율 재현 오차 중앙값 __ %p · GRADE 일치율 __ %
+3 로드 1시간: 전체 __초(다운로드 __ / 분석 __) · 신규 __   다음 1시간: 갱신 __   재추가: 신규 0 ☐   옮긴 데이터셋 열림 ☐
+4 화면: ② ☐ ③ ☐ ④ 마진율 표 ☐ 홀짝 ☐ 회전·카메라 선 ☐ OFF ☐ 이전/다음 ☐
+문제: (번호 · 화면 메시지 그대로(분류·단계·경과·요청 ID) · diag 한 줄 — 실데이터 값 제외)
+</code></pre>
+<h2 id="h-8">7. rc1 확인 (v0.6.0-rc1, 11/12 목 오전 · 10~15분)</h2>
+<p>받는 곳: <code>bundle/v0.6.0-rc1</code> 의 Download ZIP. 이전 폴더의 <code>config\</code> 와 <code>data\</code> 를 그대로 옮긴다. 데이터셋은 <strong>DB 재로드 없이</strong> 처음 열 때 자동 재계산된다(1시간 분량 약 40초, 개발 환경 기준).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>화면·동작</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>옮긴 데이터셋을 ② 에서 연다</td>
+<td>재로드 안내 없이 열림(처음 한 번 재계산으로 수십 초)</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>② 첫 화면</td>
+<td>색 = <strong>최종 등급(bar 줄무늬)</strong>, 위 등급 범례 A~E·값 없음, 설비 이름 옆 등급 분포 막대 "C≤ n%", 정렬 = C 이하 비율 높은 순, 안내 칩 1회</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>② 등급 분포</td>
+<td>한 설비의 A·B·C·D 개수가 현장 집계(그 기간 bar 최종 GRADE)와 맞는지. 미완 bar 는 옅은 칸·분포 제외</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>③ 첫 화면</td>
+<td>지수 = 최종 등급, [최종 등급 | 층 등급 띠] 전환, 오른쪽 막대 = 롤별 등급 분포, 롤 요약 "최종 등급 분포 · 품질 점수"</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>③ 지수 → "형상" 묶음의 Tilt</td>
+<td>예전(v0.5)과 같은 색·범례. 다시 열면 고른 지수 유지(브라우저 기억)</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>④ 3D</td>
+<td><strong>편차 확대 (자동)</strong>, [×1] 에서 반듯한 사각 기둥 + "실제 비율에서는 편차가 보이지 않음", 위쪽 눈금자(━ n µm), 바닥 MD·CD 화살표가 틀 바깥·가늘게(정면에서 한 축은 ⊙/⊗)</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>④ 지수 단위</td>
+<td>Scale-profile·겹침 손실·간격 변화·회전 변위가 <strong>µm</strong>(규격 미지정 칩 "µm 만 표시"), 크기가 납득되는지(수~수십 µm 대비)</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>④ 형상 라벨</td>
+<td>호리병·배럴·비틀림 판정이 줄었는지·현장 감각과 맞는지(임시 하한 Scale 2.0 µm, Twist 0.5 µm/100층 — 조정 대상)</td>
+<td></td>
+</tr>
+<tr>
+<td>8-1</td>
+<td>④ DB bar 의 5번째 칸 "마진율 (%)"</td>
+<td>굵은 선 MARGIN = DB 값, 가는 선 카메라별, 배경 등급 띠, "n층 →B / →C" 선이 층 상세의 등급이 바뀌는 층과 같은지</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>155대 하루</td>
+<td>② 첫 그리기·스크롤 속도(v0.5.0 과 비슷한지)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<pre><code>[v0.6.0-rc1 확인]  날짜:      받은 곳: bundle/v0.6.0-rc1
+1 재계산: 데이터셋 __개 열림(재로드 없음 ☐) · 걸린 시간 __초
+2 ②: 줄무늬 ☐ 분포·C≤ ☐ 정렬 ☐ 범례 ☐ 현장 집계와 일치 ☐ (다른 설비: ____)
+3 ③: 최종 등급 ☐ 층 등급 띠 ☐ 롤 분포 ☐ 형상 지수 그대로 ☐
+4 ④: ×1 반듯한 기둥 ☐ 눈금자 ☐ 화살표 ☐ µm 크기 납득 ☐ 형상 라벨 하한 (너무 많음 / 적당 / 너무 적음)
+5 속도: ② 첫 화면 __초 · 스크롤 (부드러움 / 끊김)
+문제: (번호 · 화면 메시지 그대로 — 실데이터 값 제외)
+</code></pre>
+<h2 id="h-9">8. rc2 확인 (v0.6.0-rc2, 11/13 금 오전 · 10~15분) — rc1 확인(7절)과 함께</h2>
+<p>받는 곳: <code>bundle/v0.6.0-rc2</code> 의 Download ZIP. 이전 폴더의 <code>config\</code>·<code>data\</code> 를 그대로 옮긴다. 엔진이 바뀌어 데이터셋은 처음 열 때 한 번 더 <strong>DB 재로드 없이</strong> 자동 재계산된다. rc1 확인을 못 했으면 7절 항목도 같이 본다.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>화면·동작</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>① 로드·미리보기 도중 [취소]</td>
+<td>누르는 즉시 "취소 중…(경과 n초) — DB 조회를 멈추는 중", 버튼 잠김 → 3초 안에 "취소됨 — 기존 데이터셋은 그대로입니다 · 취소에 n초". 직후 다시 로드하면 정상</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>DB 가 느릴 때(하루 이상 범위 등)</td>
+<td>로드 창에 단계(첫 행 대기 n초) · 표시등 3개(네트워크 핑 · DB 처리 · 전송, 평소 값) · 원인 문구(예: "DB 처리 중 — … 가능성이 큼"), 남은 시간 "계산 중지". 문구가 납득되는가</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>로드가 끝난 뒤</td>
+<td>요약과 ① 최근 로드에 "대기 n회 · 총 n초 · 주된 원인"(기다린 경우만)</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>④ DB bar → [MARGIN·GRADE] 카드</td>
+<td>원인 패널: 한 줄 결론, 요인 폭포(µm·%p, 한계선), 결정 카메라(◆), 등급 변화 층 목록</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>등급이 바뀐 bar 3개</td>
+<td>결론이 현장 판단과 맞는가 · 폭포의 합 = 결정 점 변위(마진율 = 층 상세의 값) · "초기(Datum)" 요인과 "초기 20층 치우침"이 납득되는가</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>폭포 요인 · 결정 카메라 · 등급 변화 층 누르기</td>
+<td>해당 프로파일 칸 강조 · 3D 기둥 선 굵게 · 그 층으로 이동</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>등급 변화가 없는 bar / 1~20층이 없는 bar / E 층</td>
+<td>"등급 변화 없음 — 마진을 가장 많이 쓴 층 n" / "1~20층이 데이터셋에 없어 원인 분해 불가 — 앞 시간대를 추가 로드하면 표시됨"(DB 등급·MARGIN 은 표시) / "DB 판정(경사 불량) — 분해 대상 아님"</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>지수 카드</td>
+<td>Tilt·Bow·Scale-profile 카드에 "마진 n %p 사용/되돌림"</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<pre><code>[v0.6.0-rc2 확인]  날짜:      받은 곳: bundle/v0.6.0-rc2
+1 취소: 표시 즉시 ☐ 취소됨까지 __초(로드) / __초(미리보기) · 직후 로드 정상 ☐
+2 대기 원인: 문구 (납득 / 이상 — 화면 문구 그대로: ____) · 계산 중지 ☐ · 최근 로드 대기 요약 ☐
+3 원인 패널: bar 3개 결론 (맞음 __ / 다름 __ — 다른 bar 번호·현장 판단: ____) · 폭포 합 ☐ · Datum 요인 (납득 / 이상)
+4 빈 경우: 변화 없음 ☐ 1~20층 없음 ☐ E ☐
+5 rc1 항목(7절): 못 본 것 ____
+문제: (번호 · 화면 메시지 그대로 — 실데이터 값 제외)
+</code></pre>
+<h2 id="h-10">9. rc3 확인 (v0.6.0-rc3, 11/13 금 오전 · 10~15분) — PLAN 7.7</h2>
+<p>받는 곳: <code>bundle/v0.6.0-rc3</code> 의 Download ZIP. 이전 폴더의 <code>config\</code>·<code>data\</code> 를 그대로 옮긴다. 엔진이 바뀌어(요인 세 갈래 · 추세 구간 저장) 데이터셋은 처음 열 때 <strong>DB 재로드 없이</strong> 자동 재계산된다(개발 환경 측정, 작업자 1개: DB 1시간 분량 약 17초, 600층 파일 bar 데이터셋 약 17~19초 — 아래 "알려진 점").</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>화면·동작</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>② 표시 [최종 등급 | 층 등급 띠]</td>
+<td>띠: bar 안에서 등급이 바뀐 지점부터 다음 등급 색. ③ 과 같은 선택이 기억됨</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>② [B | C]</td>
+<td>정렬·설비 오른쪽 "B≤/C≤ n%"·색 지수 "○ 이하 bar 비율"·③ 롤 요약이 함께 바뀜</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>② 색 = 경사 MD/CD 성분</td>
+<td>발산 색(+/−), 툴팁에 "(+MD 방향)" 처럼 방향</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>이름</td>
+<td>지수·요인이 "한글 (English)" 로 함께 보임(좁은 곳은 English + 툴팁). 요인이 형상·추세 (Trend) / 층별 흔들림 (Jitter) / 초기 (Datum offset) 세 갈래로 먼저 보이고, 갈래를 누르면 세부 요인</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>④ 원인 패널 → 만약 분석 (What-if)</td>
+<td>갈래·요인을 체크하면 마진율 칸에 점선 · "빼면: 최종 등급 X (원래 Y)". 결과가 현장 판단과 맞는가</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>④ 층 상세</td>
+<td>결정 카메라에 A·B·C 한계 상자(점선)와 갈래 화살표 사슬, 재생하면 층을 따라감</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>④ 초기 20층 진단</td>
+<td>"진단용, 판정은 표준 Datum" 고정 표기 · 표준 Datum | 21~40층 | 추세 절편 의 등급 · σ/기울기/홀짝 차 · 점 구름(●홀 ○짝 ✕Datum ◇안정 위치). 40층 미만은 "계산 불가"</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>④ [분석 표시] / ③ 셀에서 들어오기</td>
+<td>3D 와 프로파일 사이 사건 띠에 ● 꺾임 ■ 계단 · 튐, 프로파일에 구간 적합선, <code>[</code> <code>]</code> 로 이전·다음 사건. 사건 위치가 그래프에서 보이는 변화와 맞는가</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>③ 배치</td>
+<td>매트릭스 오른쪽에 롤 요약, 바로 아래 분석 패널(층 히트맵 · 품질 사슬 · 마진·Grade · 풀링 추세), 경계선 끌기가 기억됨</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>③ 품질 사슬 · 원인 겹치기</td>
+<td>등급 · 갈래별 마진 소모 · 형상 지수가 bar 열로 맞고 한 줄 결론이 납득되는가. B 이하 셀 밑 갈래 색 밑줄</td>
+<td></td>
+</tr>
+<tr>
+<td>11</td>
+<td>③ 마진·Grade 탭</td>
+<td>하락 요인 순위 · 산점도 환산선과 "이 지수가 n 이면 B" · 등급별 상자 그림과 검정. ③ 에서 롤을 고르면 그 롤만</td>
+<td></td>
+</tr>
+<tr>
+<td>12</td>
+<td>① 로드 "재사용"</td>
+<td>미리보기 뒤 [이 결과로 로드] → 로드 창 "미리보기 재사용(n분 전)", 미리보기 단계가 거의 0초. 조건을 바꾸면 [미리보기 후 로드]. 추가 대상에 이미 있는 기간은 "이미 있는 구간은 받지 않음"</td>
+<td></td>
+</tr>
+<tr>
+<td>13</td>
+<td>① 대기 10초 이상</td>
+<td>[일시정지 · 상황 점검 · 범위 나누기]. 일시정지 → 재개해도 결과 같음, 상황 점검이 5초 안에 평소 값과 나란히, 범위 나누기는 폼만 채움</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>알려진 점(rc4 로): ④ 지수 카드를 누를 때의 한 줄 결론(B9)과 결정 층 ◆(B5), 프로파일의 1~20층 역연장 점선(F5 일부), ③ FP 차트·Datum 추세 탭. 추세 구간 계산으로 로드·재계산 시간이 DB 1시간 분량 +16~17 %, 파일 bar(600층) +24~47 % (작업자 1개 기준, 계획 상한 15 % 를 조금 넘음 — rc4 에서 줄임).</p>
+<pre><code>[v0.6.0-rc3 확인]  날짜:      받은 곳: bundle/v0.6.0-rc3
+1 ② 띠 ☐ [B|C] ☐ MD/CD ☐ · 이름 병기 ☐ 세 갈래 ☐
+2 ④ 만약 분석: bar 3개 (맞음 __ / 다름 __ — 번호·현장 판단: ____) · 화살표 ☐ · 초기 20층 진단 (납득 / 이상)
+3 ④ 사건 띠: 사건 위치 (맞음 / 어긋남 — 층 번호: ____) · [ ] ☐
+4 ③ 배치 ☐ 품질 사슬 결론 (납득 / 이상) · 마진·Grade 관리 한계 문구 (납득 / 이상)
+5 ① 재사용: 미리보기 __초 → __초 · 일시정지·재개 ☐ · 상황 점검 __초
+문제: (번호 · 화면 메시지 그대로 — 실데이터 값 제외)
+</code></pre>
+<h2 id="h-11">10. rc4 확인 (v0.6.0-rc4, 11/16 월 오전 · 20~30분) — PLAN 7.3</h2>
+<p>받는 곳: <code>bundle/v0.6.0-rc4</code> 의 Download ZIP. <strong>새로 생긴 공용 폴더</strong>를 쓰면 이후 버전은 풀고 실행만 하면 된다: 이전 폴더의 <code>config\</code>·<code>data\</code> 를 한 곳(예: <code>D:\BARo_home\</code>)으로 옮기고, 새 프로그램 폴더에 <code>r2r_home.txt</code> 를 만들어 그 경로 한 줄을 적는다(run.bat 첫 줄에 "Shared folder: …" 로 확인). 엔진이 바뀌어(추세 구간 보정·저장 형식 3) 데이터셋은 처음 열 때 한 번 재계산·변환된다 — ① 데이터셋 목록의 <strong>[모두 다시 계산]</strong> 으로 미리 해 두면 화면에서 기다리지 않는다(개발 환경 측정: 하루치 154대 약 72초).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>화면·동작</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>대용량</strong> ① 하루치 로드 직후 ②</td>
+<td>첫 화면 2초 안(10초 실패 없음), 줄 먼저 그리고 "설비 n/154" 로 채움. 오래 걸리면 "계산 중 (n초)"</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>대용량</strong> ③ 롤 1~2개 고르기</td>
+<td>1.5초 안. 탭 전환 1초 안</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>대용량</strong> 로드 중에 다른 데이터셋 ②③④</td>
+<td>0.5초 안에 응답(로드는 따로 띄운 프로세스 — 화면을 막지 않음)</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>③ FP 연속 차트(첫 탭)</td>
+<td>롤의 bar 를 이어 붙인 카메라 × 축 그래프가 기존에 보던 그래프와 같은 모양. 이어 보기 [Datum 1~20층] · 끌어서 풍선 → [Bar 보기에서 열기] 가 그 범위로</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>③ Datum 추세 탭</td>
+<td>성분 추세의 변화점(점선)이 정비·재시작 시점과 맞는가, 종합 결론 납득, [FP 차트에서 1~20층 보기] ↔ [Datum 추세에서 보기]</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>③ 층 히트맵</td>
+<td>고른 bar 열 테두리, 반복 층 보라 점선("◎ 187층 계단 3/6 bar")</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>④ FP 차트 창</td>
+<td>카메라 칩 📈 → 창(X·MD · Y·CD), [표시 ▾] 다른 카메라·층 성분·구간 적합선, Shift+끌기 값 확대</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>④ 추세 띠</td>
+<td>6줄 추세 구간이 그래프의 경향과 맞는가, 구간 클릭 → 3D 범위·프로파일 음영·구간 표</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>④ 설명 사슬</td>
+<td>구간·사건 점·등급 변화 ▶·지수 카드를 누르면 같은 다섯 단계. ① 카메라 변화의 모양 판정이 납득되는가, ② 성분 → 3D 성분 보기</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>④ 머리줄</td>
+<td>"n개 중 k번째 · 정지 95분 뒤 · 기준 불확실" 배지, [결론 ▾] 의 문장과 링크, 지수 카드 "평소 n배"</td>
+<td></td>
+</tr>
+<tr>
+<td>11</td>
+<td>② 설비 비교</td>
+<td>효과 순위의 "문제" 설비가 현장 인식과 맞는가, 깔때기, 모델 × 설비, 설비 진단(요인 프로파일·추세·롤 위치·경사 방향)</td>
+<td></td>
+</tr>
+<tr>
+<td>12</td>
+<td>화면 상태</td>
+<td>메뉴로 오가도 설정·확대·스크롤이 그대로, ③·④ 가 마지막 본 bar 를 따라감(안내 줄 [돌아가기])</td>
+<td></td>
+</tr>
+<tr>
+<td>13</td>
+<td>③ 롤 만약 분석</td>
+<td>③ 에서 롤을 고르고 마진·Grade 탭 → "갈래를 없애면 C 이하 비율" 표, 크게 줄어드는 갈래가 현장 판단과 맞는가</td>
+<td></td>
+</tr>
+<tr>
+<td>14</td>
+<td>① 운영</td>
+<td>데이터셋 목록에 층 행·용량·"계산 필요", [모두 다시 계산] 진행·취소, 디스크 여유·DB 캐시 [캐시 정리]</td>
+<td></td>
+</tr>
+<tr>
+<td>15</td>
+<td>11/14 화면 수정 28건</td>
+<td>③ 두 롤 고르면 FP 연속 차트에 둘 다(롤 경계 R1·R2), 품질 사슬·프로파일 비교가 왼쪽 = bar 1, Datum 추세에서 NG·재시작·동떨어진 bar 가 회색이고 결론이 그 영향을 받지 않음, 마진·Grade 에 음수 한계 대신 "이미 B 이하", ④ FP 창이 오른쪽 패널을 가리지 않음, 1~20층 없는 bar 에 MARGIN·GRADE 카드</td>
+<td></td>
+</tr>
+<tr>
+<td>16</td>
+<td>③ 롤 요약 · Datum 종합 · ② 진단 결론</td>
+<td>한 줄 결론 조각을 누르면 그 탭·그 bar·그 칸으로. ② 진단 맨 위 [③ 에서 이 설비 보기]</td>
+<td></td>
+</tr>
+<tr>
+<td>17</td>
+<td>③ 층 히트맵 가공</td>
+<td>[이웃 bar 차이 · 모양 × 크기 · 나머지], 세로축 [층 · 경과 시간] 과 "어느 쪽이 무늬를 더 설명" 문장, 롤 비교(평균 ± CI)</td>
+<td></td>
+</tr>
+<tr>
+<td>18</td>
+<td>④ 새 표시</td>
+<td>결론 한 줄(제목 아래), 형상 유형 S자·계단·꺾임, 상세 지수 안 "상면 겹침"(변 → 그 층), 카메라 5·6대 bar 의 변 휨</td>
+<td></td>
+</tr>
+<tr>
+<td>19</td>
+<td>② 설비 비교 표본</td>
+<td>하루치면 판정 대신 "표본 적음"(흐린 점)·자료 부족, 진단의 "설비 만약 분석" [계산] 과 "초기 20층 예측력"</td>
+<td></td>
+</tr>
+<tr>
+<td>20</td>
+<td>① 새 칸</td>
+<td>자동 누적(기본 꺼짐 — 켜 보려면 IT 협의 뒤), 설비 규격 입력(붙여넣기 → 확인 → 저장 → ④ 에 ppm·µrad 참고값), 표시 한계·하한(가중치 하나 바꾸고 [되돌리기]), [진단 묶음 내보내기] zip, ② [품질 보고서 xlsx]</td>
+<td></td>
+</tr>
+<tr>
+<td>21</td>
+<td>머리줄 · 상태 줄</td>
+<td>첫 실행 때 "바뀐 것" 한 번(이후 [바뀐 것]), 왼쪽 "최근 n곳" 에서 본 bar·롤로 돌아가기, 큰 기간을 미리보기하면 "메모리 약 n GB 필요 … [n개로 나눠 받기]"</td>
+<td></td>
+</tr>
+<tr>
+<td>22</td>
+<td>① 진단 묶음 → analysis_stats.xlsx</td>
+<td>[진단 묶음 내보내기] 로 zip 을 받아 그 안의 <code>analysis_stats.xlsx</code>(분석 통계 — 집계만, 이름·측정값 없음)를 가져온다. 처음에는 참고 등급 사전 조사 계산 때문에 약 1~2분 걸림(두 번째부터 빠름)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>알려진 점: 카메라 정렬 검출은 합성 검증 2(실제 변형을 회전으로 읽지 않음)를 통과하지 못해 화면에 없음(D2 2.19). 카메라별 구간은 ③ FP 연속 차트에 겹쳐 그리고 ② 진단에 "먼저 움직이는 카메라"로 보인다(하루치면 "표본 적음"). 새 형상 유형·계단·꺾임·S자의 하한은 잠정값(실데이터로 재보정 — ① 표시 한계·하한의 D3 도구로 분포를 보고 판단). 하루치 재계산(작업자 4개) 85 → 52초(목표 "절반 이하" 미달).</p>
+<pre><code>[v0.6.0-rc4 확인]  날짜:      받은 곳: bundle/v0.6.0-rc4   공용 폴더: 씀 / 안 씀
+1 대용량: ② 로드 직후 __초 · ③ 롤 2개 __초 · 탭 __초 · 로드 중 다른 데이터셋 __초
+2 ③ FP 연속 차트 (기존 그래프와 같음 / 다름) · Datum 추세 변화점 (맞음 / 어긋남 — bar: ____)
+3 ④ 추세 띠 (맞음 / 어긋남) · 설명 사슬 모양 판정 (납득 / 이상) · 결론 문장 (납득 / 이상)
+4 ② 설비 비교: 문제 설비 (맞음 / 다름 — 설비: ____)
+5 ① 모두 다시 계산 __초 · 공용 폴더 ☐
+6 화면 수정 28건 (15) 확인 ☐ · 새 칸·보고서 (20) ☐ · 형상 유형 S자/계단/꺾임 납득 (맞음 / 이상 — bar: ____)
+7 analysis_stats.xlsx 가져옴 (22) ☐ · 내보내기 __분
+문제: (번호 · 화면 메시지 그대로 — 실데이터 값 제외)
+</code></pre>
+<p><strong>현장에 물어볼 것</strong> (답은 숫자 없이 말로만 — 답이 올 때까지 코드는 "지금 가정" 칸대로 계산한다)</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>질문</th>
+<th>지금 가정</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q1</td>
+<td>DB MARGIN 은 정수다. 설비가 마진율에서 MARGIN 을 만들 때 <strong>반올림·버림·올림</strong> 중 무엇인가</td>
+<td>반올림해서 우리 값과 비교</td>
+<td>D2 2.2, 지표 설명서 (1/3)</td>
+</tr>
+<tr>
+<td>Q2</td>
+<td>X 적층 모델의 홀짝 <strong>설계 엇갈림</strong>은 DB 좌표에 이미 보정되어 있는가(= 0 으로 보면 되는가)</td>
+<td>0 (Y 적층만 <code>AB_STACK_Y</code>)</td>
+<td>D2 2.1, 지표 설명서 (3/3) F-2</td>
+</tr>
+<tr>
+<td>Q3 (v0.7.0 준비)</td>
+<td>후공정에서 <strong>절단선을 무엇에 맞추는가</strong> — bar 의 특정 층·표식인가, bar 전체의 가운데인가</td>
+<td>정하지 않음(참고 등급 사전 조사는 두 가지 모두 계산)</td>
+<td>참고 등급(분석 통계 시트)</td>
+</tr>
+<tr>
+<td>Q4 (v0.7.0 준비)</td>
+<td>설계 마진 L·W 의 정확한 뜻 — <strong>절단면까지의 거리</strong>인가, <strong>이웃 전극과의 겹침 여유</strong>인가</td>
+<td>마진율 = (설계 마진 − 변위) ÷ 설계 마진 — 뜻은 정하지 않음</td>
+<td>마진율·MARGIN·GRADE, 참고 등급</td>
+</tr>
+</tbody>
+</table>
+<p>확정된 것: 가운데 카메라(ML·MR)는 상하 중간(y = 0) — 2026-11-11 사용자 확인.</p>
+<h2 id="h-12">11. rc5 확인 (v0.6.0-rc5, 11/17 화 · 20~30분) — RC5_PLAN 9장</h2>
+<p>rc4 의 <code>config\</code>·<code>data\</code>(또는 공용 폴더)를 그대로 쓴다. <strong>계산은 rc4 와 같아 데이터셋이 다시 계산되지 않는다</strong>(엔진 키 그대로 — 처음 열 때 "계산 중" 없이 바로 열려야 함).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>볼 것</th>
+<th>기대</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>(먼저) <code>docs/RC5_UI_REVIEW.md</code> 를 읽고, 권고안으로 고친 것 중 되돌릴 것과 "제안" 표에서 받을 것을 고른다</td>
+<td>—</td>
+</tr>
+<tr>
+<td>1</td>
+<td>휠로 페이지를 내릴 때 차트가 확대되지 않는지. 확대 키(Ctrl) + 휠로 확대되는지</td>
+<td>③ FP 연속 차트·매트릭스·히트맵·품질 사슬·Datum 추세, ④ FP 창·FP 전체·프로파일 모두</td>
+</tr>
+<tr>
+<td>2</td>
+<td>도구 버튼 [이동] [확대·축소] [구간 선택] [Bar 보기] 가 ③ FP 연속 차트와 ④ FP 차트 창에서 같은 순서·같은 동작인지, 툴팁에 "Ctrl+…" 조합이 나오는지</td>
+<td>[?] 조작표도 Ctrl</td>
+</tr>
+<tr>
+<td>3</td>
+<td>이름이 측정값 · 보정값 · Datum 상대값 순서로 나오는지, 같을 때 [보정값 · 측정값과 같음]</td>
+<td>다르면 "보정 n층"</td>
+</tr>
+<tr>
+<td>4</td>
+<td>탭을 넘겨도 bar 의 가로 위치가 같은지(FP 연속 차트 · 층 히트맵 · 품질 사슬 · Datum 추세), 한 탭의 확대가 다른 탭에도</td>
+<td>[층 수에 비례 | 같은 폭]</td>
+</tr>
+<tr>
+<td>5</td>
+<td>마우스를 올렸을 때 FP 값(정보 줄)과 표시선, 사건 ▽·구간 툴팁</td>
+<td>"FP3 · 212층 · 계단 (Step) +1.8 µm" 꼴</td>
+</tr>
+<tr>
+<td>6</td>
+<td>이어 보기 구간 입력([시작]~[끝] [층 | %] [적용])과 [Datum 1~20층]</td>
+<td>잘못된 입력은 적용 안 됨</td>
+</tr>
+<tr>
+<td>7</td>
+<td>FP 연속 차트의 [떠 있는 창] · <a href="두 번째 모니터">별도 창</a> — 롤·선택·홀짝·확대가 함께</td>
+<td>[▤ ③ 에 붙이기] 로 돌아옴</td>
+</tr>
+<tr>
+<td>8</td>
+<td>② 설비 비교의 격자가 [맞춤] 에서 한 화면에 들어오고 [−][+] · Ctrl+휠로 확대되는지</td>
+<td>칸·이름 클릭 = 진단</td>
+</tr>
+<tr>
+<td>9</td>
+<td>서버 터미널에 <code>WinError 10054</code> · <code>Exception in callback</code> 이 더 뜨지 않는지(화면을 빠르게 넘기거나 탭을 닫아도), 그 뒤에도 화면이 계속 열리는지(rc4 의 Proactor 루프는 받기 전에 끊긴 연결 뒤 듣기를 멈출 수 있었다 — rc5 는 selector 루프)</td>
+<td>건수는 <code>data\logs\api.log</code> 에 "정리 실패 n건"</td>
+</tr>
+<tr>
+<td>10</td>
+<td>rc4 데이터셋이 다시 계산 없이 바로 열리는지</td>
+<td>"계산 중 (n초)" 없음</td>
+</tr>
+</tbody>
+</table>
+<p><strong>손으로 확인할 것</strong> (자동 검사로는 확인할 수 없는 것 — RC5_UI_REVIEW 의 같은 표)</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>볼 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H1</td>
+<td>차트 위 <strong>Ctrl+휠</strong> 이 브라우저 전체 확대(125 % 등)를 일으키지 않는지 — 차트만 확대. 차트 밖 Ctrl+휠은 브라우저 확대(정상)</td>
+</tr>
+<tr>
+<td>H2</td>
+<td>(Mac 이 있으면) 트랙패드 <strong>두 손가락 벌리기</strong> = 차트 확대</td>
+</tr>
+<tr>
+<td>H3</td>
+<td>고정밀 휠·트랙패드의 <strong>관성 스크롤</strong>로 페이지를 휙 내려도 차트 범위가 그대로</td>
+</tr>
+<tr>
+<td>H4</td>
+<td>실제 키보드로 Ctrl+끌기 = 확대, Shift+끌기 = 구간 선택, Space+끌기 = 이동, 누르는 동안 그 도구 버튼에 불</td>
+</tr>
+<tr>
+<td>H5</td>
+<td>휠 버튼(가운데) 누르고 끌기 = 이동, Windows 자동 스크롤 원이 뜨지 않음</td>
+</tr>
+</tbody>
+</table>
+<pre><code>[v0.6.0-rc5 확인]  날짜:      받은 곳: bundle/v0.6.0-rc5   공용 폴더: 씀 / 안 씀
+0 RC5_UI_REVIEW: 되돌릴 것 ____ · 받을 제안 ____
+1 휠 = 페이지 ☐ · Ctrl+휠 = 확대 ☐      2 도구 줄 같음 ☐ · 툴팁 Ctrl ☐
+3 이름 순서 ☐ · 측정값과 같음/보정 n층 ☐   4 탭 사이 bar 위치 같음 ☐ · 확대 이어짐 ☐
+5 값·표시선 ☐ · 사건 툴팁 ☐            6 이어 보기 입력 ☐
+7 떠 있는 창 ☐ · 별도 창 ☐              8 격자 한 화면 ☐ · 확대 ☐
+9 터미널 소음 없음 ☐ (api.log 정리 실패 __건)   10 rc4 데이터셋 재계산 없이 열림 ☐ (__초)
+H1~H5 손으로: ☐ ☐ ☐ ☐ ☐
+문제: (번호 · 화면 메시지 그대로 — 실데이터 값 제외)
+</code></pre>
+<h2 id="h-13">12. rc6 확인 (v0.6.0-rc6 · 45~60분) — RC6_PLAN</h2>
+<p>받는 곳은 <code>bundle/v0.6.0-rc6</code> 의 Download ZIP 이다(릴리스 뒤). 이전 폴더의 <code>config\</code> 와 <code>data\</code> 를 그대로 옮긴다. 엔진 키가 같아 데이터셋은 <strong>재계산 없이</strong> 열린다. 경향이 있는 롤은 같은 설비에서 5개 이상 고른다(원인 분석의 판정은 5개부터).</p>
+<p><strong>먼저 — rc5 에서 지적한 것(고쳤는지).</strong> 이번 확인의 첫째 목적이다. 출처: <code>RC6_INTERACTION.md</code> 10.3 의 H1 · H4 · H5, 수신함 #4 ~ #9 · #13 (검토 R8-2).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>화면 · 동작</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ⓐ</td>
+<td><strong>H1 · Windows 마우스</strong>: ③ FP 연속 차트의 한 줄 위에서 Shift + 휠</td>
+<td>그 줄의 값 축이 확대 · 축소됨. 가로로 밀리지 않음 (Windows 는 Shift + 휠을 가로 스크롤로 보냄 — 이 Mac 에서 못 봄)</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓑ</td>
+<td>③ 차트에서 왼쪽 끌기 · Shift + 끌기</td>
+<td>왼쪽 끌기 = 구간 선택, Shift + 끌기 = 이동</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓒ</td>
+<td>#4 값 맞춤: 확대 · 축소 · 이동 뒤</td>
+<td>보이는 값이 값 축의 80 % 를 채움</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓓ</td>
+<td>#5 [홀수층] 보기</td>
+<td>짝수층의 점 · 선 · 이동평균이 보이지 않음 ([짝수층] 도 거꾸로 같음)</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓔ</td>
+<td>#6 ④ Bar 보기의 FP 차트 · 층 성분</td>
+<td>값 맞춤과 홀짝이 <strong>가로 축</strong>(값 축)에 맞게 적용됨</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓕ</td>
+<td><strong>H4</strong> #7 별도 창의 FP 연속 차트에서 <a href="두 번 클릭 · 버튼 · 오른쪽 클릭">Bar 보기</a></td>
+<td><strong>본 창</strong>이 그 bar 의 ④ 가 되고, 별도 창은 FP 연속 차트 그대로</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓖ</td>
+<td>#8 모니터 두 대: 별도 창 ↔ 본 창 ④</td>
+<td>한쪽에서 고른 bar · 층을 다른 쪽이 따라감</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓗ</td>
+<td>#9 확대 · 축소를 여러 단계로(전체 → 한 bar → 30층)</td>
+<td>모든 단계에서 점 · 이동평균선이 사라지지 않음</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓘ</td>
+<td>#13 층별 값 [점 | 선 | 점 + 선 | 숨김] · 홀짝별 잇기</td>
+<td>네 가지가 모두 바뀌고, 선은 홀수층끼리 · 짝수층끼리 이어짐</td>
+<td></td>
+</tr>
+<tr>
+<td>ⓙ</td>
+<td><strong>H5</strong> ④ 에서 Ctrl + 휠 · Shift + 휠</td>
+<td>방향이 손에 맞는지. 처음 값 <code>axis_keys: role</code>(Ctrl = 층 방향, Shift = 값 방향). 맞지 않으면 <code>config\display_overrides.json</code> 의 <code>interaction.axis_keys</code> 를 <code>screen</code> 으로</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>그다음 — rc6 의 새 기능.</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>화면 · 동작</th>
+<th>기대</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>옮긴 데이터셋을 ③ 에서 연다</td>
+<td>재계산 안내 없이 바로</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>③ FP 연속 차트: 확대 · 홀수층 · 짝수층</td>
+<td>보이는 값이 축의 80 %, 한 걸음 늦지 않음. [전체] 에서 두 띠가 멀면 도구 줄에 "멀리 떨어져 있습니다 [두 칸으로 보기]"</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Windows</strong> 에서 차트 밖(도구 줄 · 틈) Ctrl + 휠</td>
+<td>브라우저 전체가 커지지 않음 (이 Mac 에서 못 봄)</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>오른쪽 클릭: 점 · 구간 · 값 축 · 줄 이름 · bar 이름</td>
+<td>메뉴가 뜨고 항목마다 같은 일을 하는 버튼이 있음</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>모니터 두 · 세 대</strong>: FP 연속 차트 · 층 히트맵을 별도 창으로 다른 모니터에, 닫았다가 머리줄 [창 배치 ▾] → [창 배치 열기]</td>
+<td>기억한 모니터 · 자리에 다시 열림(브라우저가 막으면 팝업 허용 안내). 가리킴 · 선택 · 확대가 함께 (이 Mac 에서 못 봄)</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>③ [롤 경향] 탭 → 진단 줄 [진단 열기 ▸] → ⑥ [요청서 복사]</td>
+<td>찾은 유형 · 후보 · 근거가 현장 감각과 맞는지, 요청서의 글이 읽히는지</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>FP 연속 차트 [▶ 애니메이션 보기] — 가장 빠른 속도(처음 480 층/초)</td>
+<td><strong>현장 PC 화면(60 Hz 일 수 있음)</strong>에서 끊기지 않는지. 끊기지 않으면 <code>config\display_overrides.json</code> 의 <code>interaction.anim_speed_max</code> 를 1920 까지 올려 다시 (이 Mac 은 120 Hz)</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>애니메이션 재생 중 확대된 FP 연속 차트</td>
+<td>재생 선을 가운데 두고 흐름. PC 가 느리면 쪽 넘기기로 바뀜(정상)</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>⑤ 원인 분석: 같은 설비의 롤 5개 이상 → 판정 · 후보 · 근거 풀이</td>
+<td>판정이 납득되는지. 롤 3 ~ 4개는 "… 쪽으로 기움 — 롤 5개면 판정", 롤 1개는 "가를 수 없음"</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>⑤ [자료] 롤 이력 표에 실제 롤의 심 · 바깥 지름(mm)</td>
+<td>"반지름 시험(T17)에 씀" 칩, [롤 위치] 의 T17 이 판정됨</td>
+<td></td>
+</tr>
+<tr>
+<td>11</td>
+<td>⑤ 확인한 후보에 [맞음 · 아님 · 모름] + 메모</td>
+<td>남고, 다른 설비에서 [비슷한 사례] 로 보임</td>
+<td></td>
+</tr>
+<tr>
+<td>12</td>
+<td>③ 새 보기: [겹쳐 보기] · 층 히트맵 색 [모드(8) | 카메라별] · [나란히 ▾]</td>
+<td>읽히는지, 버벅이지 않는지</td>
+<td></td>
+</tr>
+<tr>
+<td>13</td>
+<td>창 4 ~ 5개 + 애니메이션 재생</td>
+<td>PC 가 버거워하지 않는지(이 Mac CPU 4배: 480 층/초까지 기준 통과). 현장 PC 의 메모리 크기를 적음</td>
+<td></td>
+</tr>
+<tr>
+<td>14</td>
+<td>애니메이션 잔상: 처음 값(bar 의 시작 5 · 같은 층 3)과 색</td>
+<td>처음 값 그대로 읽기 좋은지, 잔상 · 재생 선의 색이 다른 화면(③ 홀짝 색 · MD 축 색)과 헷갈리지 않는지 (ANIMATION 10.3)</td>
+<td></td>
+</tr>
+<tr>
+<td>15</td>
+<td>⑤ 원인 분석의 사전 몫(설비 40 : 롤 40 : 카메라 12 : 기타 8)</td>
+<td>현장의 경험과 맞는지. 다르면 몫을 적어 옴 (CAUSE 12.3)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>현장에서 정해 줄 값</strong>:
+- [먼저 확인할 것] 의 순서에 쓸 "확인하기 쉬움" 1 · 2 · 3(가설마다, P123);
+- 설비의 정렬 방식 S1 ~ S10(D13 — 넣는 곳은 다음 판);
+- 층당 이송 길이 · 롤러 둘레(physics, D6).</p>
+<pre><code>[v0.6.0-rc6 확인]  날짜:      받은 곳: bundle/v0.6.0-rc6
+rc5 에서 지적한 것:
+ⓐ Shift+휠 값 축 (Windows 마우스) ☐   ⓑ 끌기 = 구간 · Shift+끌기 = 이동 ☐   ⓒ 값 맞춤 80 % ☐
+ⓓ 홀수층에 짝수층 없음 ☐            ⓔ ④ 가로 축 값 맞춤 · 홀짝 ☐         ⓕ 별도 창 Bar 보기 → 본 창 ④ ☐
+ⓖ 두 모니터 선택 따라감 ☐           ⓗ 확대 중 점 · 이동평균 남음 ☐        ⓘ 점 | 선 | 점+선 | 숨김 · 홀짝 잇기 ☐
+ⓙ ④ Ctrl · Shift + 휠 방향 (role 그대로 / screen 이 나음)
+rc6 새 기능:
+1 재계산 없이 열림 ☐        2 값 맞춤 80 % ☐ · 두 칸 ☐        3 Windows Ctrl+휠 브라우저 그대로 ☐
+4 오른쪽 클릭 ☐            5 여러 모니터 · 창 배치 ☐ (모니터 __대)   6 진단 · 요청서 ☐
+7 애니 가장 빠르게: 480 (부드러움 / 끊김) · 1920 (부드러움 / 끊김 / 안 해 봄) · 화면 __ Hz
+8 확대 차트 흐름 ☐          9 원인 분석 판정 납득 ☐ (롤 __개)    10 롤 치수 → T17 ☐
+11 확정 사례 ☐              12 새 보기 ☐                         13 창 4~5개 + 재생 (가벼움 / 버거움) · PC 메모리 __ GB
+14 애니 잔상 처음 값 · 색 ☐       15 원인 사전 몫 (맞음 / 다름: 설비 __ : 롤 __ : 카메라 __ : 기타 __)
+정할 값: 쉬움 1·2·3 ____ · 정렬 방식 ____ · 이송 길이 · 롤러 둘레 ____
+문제: (번호 · 화면 메시지 그대로 — 실데이터 값 제외)
+</code></pre>
+</main></body></html>

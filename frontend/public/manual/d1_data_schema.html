@@ -1,0 +1,934 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D1 자료의 꼴 — 설명서</title><link rel="stylesheet" href="manual.css"></head><body><nav><a href="index.html">설명서 목차</a></nav><main>
+<h1 id="h-1">D1 데이터 스키마·로드 규칙 — v0.2 (v0.5 DB 입력: 15절)</h1>
+<p>구현: <code>backend/barshape/formats/</code>, <code>inspect.py</code>, <code>segments.py</code>, <code>dedup.py</code>, <code>rolls.py</code>, <code>reference.py</code>, <code>dataset.py</code>, <code>backend/app/jobs/</code> (engine 0.3.0, git tag <code>v0.3-loader</code>).
+상위 문서: 설계서 v0.3 3장(데이터 모델). 지수 정의는 <a href="D2_shape_index_spec.md">D2</a>. 현장 PC 에서의 점검 절차는 README "현장에서 테스트하는 방법".</p>
+<blockquote>
+<p>이 문서의 "확정" 항목은 사용자가 확인한 설비 사실이다. <code>[확인필요]</code> 는 설정 파일의 값으로만 두고 코드에 넣지 않았다(10절).</p>
+</blockquote>
+<h2 id="h-2">1. 두 입력 포맷</h2>
+<p>포맷은 <code>backend/barshape/formats/*.yaml</code> 에 선언한다. 파일은 <strong>파일명 정규식이 맞고 필수 컬럼이 이름으로 모두 찾아지는</strong> 포맷으로 판별하고, 어느 것도 맞지 않으면 추측하지 않고 격리한다. 컬럼은 순서가 아니라 이름(허용 이름 목록, 숨은 문자 제거·대소문자 무시)으로 찾는다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th><code>stacker_fpvalue_v1</code> (실설비)</th>
+<th><code>synthetic_v0</code> (합성, <code>gen_synthetic.py</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>묶음</td>
+<td>날짜 zip <code>StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}_FPValue.zip</code> 또는 기간 zip <code>…_{YYYYMMDD}_{YYYYMMDD}_FPValue.zip</code> (기간이 겹칠 수 있음 → 같은 bar 가 두 zip 에 있으면 중복 처리, 9절)</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>파일 1개</td>
+<td>bar 1개: <code>StackerLayerData_{EQUIP}_{PRODUCT}_{YYYY-MM-DD HH:mm:ss}_Bar{N}_FPValue.csv</code> — zip 안 이름은 콜론 시각(Windows 파일명으로 쓸 수 없음 → zip 은 항상 메모리에서 읽음). 풀어서 저장된 <code>_</code>·<code>-</code> 시각도 허용</td>
+<td><code>EQnn_BARnnnn.csv</code></td>
+</tr>
+<tr>
+<td>파일명 정규식</td>
+<td><code>^StackerLayerData_ ?(?P&lt;equip&gt;.+)_ ?(?P&lt;product&gt;[^_]+)_ ?(?P&lt;ts&gt;\d{4}-\d{2}-\d{2}[ T]\d{2}[:_-]\d{2}[:_-]\d{2})_ ?Bar(?P&lt;bar&gt;\d+)_FPValue\.csv$</code> — PRODUCT = <strong>날짜 바로 앞 토큰</strong>(밑줄 없음), EQUIP = 그 앞 전부(greedy, 밑줄 가능), Bar 0패딩 없음, 밑줄 뒤 공백 1개 허용. 시각은 <code>file_ts_formats</code> 후보로 파싱</td>
+<td><code>^(?P&lt;equip&gt;EQ\d{2})_BAR(?P&lt;bar&gt;\d{4})\.csv$</code></td>
+</tr>
+<tr>
+<td>컬럼</td>
+<td>15: <code>LayerNumber, LayerGrade, FP1_DX, FP1_DY, …, FP6_DX, FP6_DY, StackTime</code> (허용 이름: layer = LayerNumber|LayerNum, grade = LayerGrade|LayerGrad). 필수: layer, time, FP1~FP4</td>
+<td>9: <code>Stacking_num, FP1_X, …, FP4_Y</code></td>
+</tr>
+<tr>
+<td>행 순서</td>
+<td>헤더 다음이 <strong>마지막 층</strong>, 맨 아래가 LayerNum 1 (내림차순). 끝에 빈 행 가능</td>
+<td>오름차순</td>
+</tr>
+<tr>
+<td>LayerGrad</td>
+<td>층 상태 A/B/C/D — 문자열로 보존만, 분석에 쓰지 않음</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>StackTime</td>
+<td>모든 행에 있음</td>
+<td>없음 (bar 번호가 순서)</td>
+</tr>
+<tr>
+<td>모델</td>
+<td>파일명</td>
+<td>상수 <code>SYN</code></td>
+</tr>
+<tr>
+<td>설계값 대체</td>
+<td><code>pattern_nominal/default.json</code> (UI "기본 설계값 사용 중")</td>
+<td><code>pattern_nominal/synthetic_v0.json</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>인코딩·BOM</strong>: <code>encodings</code> 순서대로 시도(<code>utf-8-sig → cp949 → euc-kr</code>)하고 성공한 것을 기록한다. 그 뒤 맨 앞의 U+FEFF 를 <strong>개수와 무관하게</strong> 모두 지운다(<code>decode_text</code>; 실파일은 BOM 2개). 헤더 이름은 U+FEFF·U+200B·U+00A0 제거 → strip → casefold 로 비교한다(<code>normalize_header</code>). content_hash 는 BOM 수와 무관하다.
+<strong>한 경로</strong>: 디코드 → <code>csv.reader</code> → 이름 매핑 → 값. 헤더 검사와 값 추출이 같은 행 목록을 쓴다(pandas 로 다시 읽지 않음). 데이터 행 끝의 빈 필드(행 끝 쉼표)는 무시하고, 값이 있는 초과 필드는 "필드 수가 헤더보다 많음" 으로 센다.
+<strong>오류 메시지</strong>: 헤더 불일치는 빠진 필수 컬럼의 허용 이름과 실제 헤더를 숨은 문자를 escape(<code>\ufeff</code>)해 나란히 보인다. 유효 행이 0 이면 사유별 개수와 첫 예시(행 번호·원문)를 보인다.
+<strong>StackTime 형식</strong>: <code>time_formats</code> 후보를 순서대로 시도해, 모든 행이 파싱되는 첫 후보를 쓴다(후보 안의 형식은 섞여도 됨: <code>.fff</code> 유무).
+- 기본 후보: <code>YYYY-MM-DD HH:mm:ss(.fff)</code>, <code>YYYY-MM-DD HH:mm</code>, <code>YYYY-MM-DD 오전/오후 h:mm:ss</code>, <code>YYYY/MM/DD HH:mm:ss</code>.
+- 파일명 시각과 첫 층 시각이 <code>time_warn_minutes</code>(30분) 넘게 다르면 경고한다.</p>
+<p><strong>행 정리</strong>: 빈 행·전부 빈 칸인 행(끝의 <code>,,,,</code> 행 포함)을 제거한다. 층 번호가 없거나 숫자가 아닌 행과, 활성 채널 값이 빈 행은 경고와 함께 제외한다.</p>
+<h3 id="h-3">1-a. 현장 PC 에서 확인된 형식 (확인됨 2026-11-02, 값은 저장소에 없음)</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>확인 내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>파일명</td>
+<td>날짜 zip·기간 zip 2종, 기간이 하루 겹침. zip 안 csv 이름은 콜론 시각</td>
+</tr>
+<tr>
+<td>헤더 이름</td>
+<td><code>LayerNumber</code>, <code>LayerGrade</code> (이전 가정 <code>LayerNum</code>/<code>LayerGrad</code> 는 틀림 — 허용 이름으로 남김)</td>
+</tr>
+<tr>
+<td>BOM</td>
+<td>UTF-8 BOM <strong>2개</strong>. 첫 16바이트 <code>ef bb bf ef bb bf 4c 61 79 65 72 4e 75 6d 62 65</code></td>
+</tr>
+<tr>
+<td>줄바꿈</td>
+<td>CRLF</td>
+</tr>
+<tr>
+<td>실행 환경</td>
+<td>Windows 기본 인코딩 cp949 → 모든 텍스트 I/O 에 <code>encoding</code> 명시, 실행기에 <code>PYTHONUTF8=1</code></td>
+</tr>
+<tr>
+<td>현장 망</td>
+<td>npm 사용 가능 (<code>npm ci &amp;&amp; npm run build</code> 로 화면 빌드 가능)</td>
+</tr>
+</tbody>
+</table>
+<p><code>[확인필요]</code> (다음 현장 테스트에서 <code>inspect --header</code> / <code>--rows</code> 로 확인):
+- 밑줄 뒤 공백(<code>_ Bar3</code> 같은 이름)이 실제로 있는가 — 지금은 허용만 함.
+- StackTime 의 정확한 형식(소수 초 유무).
+- 데이터 행 끝에 쉼표가 있는가(헤더보다 필드 1개 많음) — 아래 원인 ③ 의 가장 유력한 설명.</p>
+<h3 id="h-4">1-b. 현장 테스트 오류의 원인 (2026-11-02, <code>scripts/gen_company_like.py</code> 로 재현)</h3>
+<p>세 오류는 한 원인이 아니라 단계별로 겹쳐 있었다. HEAD(rc1)에서는 <strong>이름 차이(LayerNum vs LayerNumber)가 먼저 걸리고</strong>, 현장에서 이름을 고친 뒤에는 <strong><code>str.strip()</code> 이 지우지 못한 두 번째 BOM 때문에 계속 불일치</strong>, 비교만 고친 뒤에는 <strong>pandas 별도 경로 때문에 유효 행 0</strong> 이었다.</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>증상</th>
+<th>원인</th>
+<th>수정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>파일명 규칙 불일치 (csv 전부)</td>
+<td>시각 정규식이 <code>HH_mm_ss</code> 만 허용 — zip 안 이름은 <code>HH:mm:ss</code></td>
+<td>시각 구분자 <code>[:_-]</code>, 기간 zip 정규식</td>
+</tr>
+<tr>
+<td>①</td>
+<td>헤더 불일치</td>
+<td>yaml 이 <code>LayerNum</code>/<code>LayerGrad</code> 를 기대, 실파일은 <code>LayerNumber</code>/<code>LayerGrade</code></td>
+<td>허용 이름 목록으로 이름 매핑</td>
+</tr>
+<tr>
+<td>②</td>
+<td>이름을 고친 뒤에도 헤더 불일치</td>
+<td>utf-8-sig 는 BOM 1개만 지움. 남은 U+FEFF 는 <code>str.strip()</code> 이 지우지 않아 <code>'\ufeffLayerNumber'</code> 가 됨 (<code>return data.decode(enc), enc</code> 끝에 붙인 <code>.lstrip</code> 은 text 가 아니라 <code>enc</code> 에 적용됨)</td>
+<td><code>decode_text</code> 가 맨 앞 U+FEFF 를 모두 제거, <code>normalize_header</code></td>
+</tr>
+<tr>
+<td>③</td>
+<td>비교만 고친 뒤 "유효한 데이터 행 없음"</td>
+<td>헤더 검사(손으로 split)와 값 추출(<code>pd.read_csv</code>)이 다른 경로. 데이터 행이 헤더보다 필드 1개 많으면(행 끝 쉼표) pandas 가 첫 컬럼을 index 로 써서 한 칸씩 밀리고 LayerNumber 자리에 LayerGrade 값이 들어가 전 행이 숫자 변환 실패</td>
+<td><code>csv.reader</code> 한 경로, 빈 꼬리 필드 무시, 사유별 메시지</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-5">2. FP 채널 활성 판별</h2>
+<p>파일 안에서 값이 전부 0 이거나 빈 채널은 <strong>빈 채널</strong>이다(DB 의 카메라 OFF 와 구분, GLOSSARY)(FP5/FP6 는 예시에서 전부 0). 판별 결과는 파일마다 기록하고, 설비×모델 단위로 집계한다. 파일마다 다르면 로드 요약에서 경고한다.
+- 모서리 채널(TL/TR/BR/BL 로 매핑된 4개) 중 하나라도 빈 채널이면 그 세그먼트는 <strong>지수 계산 불가</strong>다(<code>inactive_corner</code>, 리본에 표시만 함).
+- 모서리가 아닌 활성 채널(FP5/6)은 설계 좌표 <code>channel_xy_um</code> 이 있을 때만 최소자승 아핀 분해에 들어간다. 좌표가 없으면 무시하고 <code>active_without_design_xy</code> 플래그를 단다.</p>
+<h2 id="h-6">3. 카메라 배치와 좌표계 (확정)</h2>
+<p>위에서 본 평면, MD 기준: <strong>FP1 = 좌상(TL), FP2 = 좌하(BL), FP3 = 우상(TR), FP4 = 우하(BR)</strong>. 좌표축은 MD 방향 = +X, 위쪽 = +Y 이고, 모든 카메라의 DX/DY 가 이 축을 따른다고 가정한다.
+설계 좌표는 TL = (−a, +b), BL = (−a, −b), TR = (+a, +b), BR = (+a, −b) 이다(a, b 는 모델별 <code>[확인필요]</code>). 분해는 채널→모서리 매핑에서 설계 좌표를 받아 계산한다(D2 2절). 그래서 합성(TL/TR/BR/BL)과 실설비(TL/BL/TR/BR)는 같은 물리 변형에서 같은 θ, s, γ 를 낸다.
+엔진은 채널을 표준 모서리 순서(TL, TR, BR, BL)로 다시 정렬해 변위 열 <code>l1…l4</code> 에 저장한다. bar API 는 데이터셋 pattern_nominal 의 매핑을 <code>nominal.corners = [{corner, channel, xy_um}]</code>(l1…l4 순)로 함께 보내고, 화면의 FP 라벨·위치(③ 층 상세, 3D 모서리 선, 툴팁)는 이것만 쓴다. 실형식 기본값은 l1…l4 = FP1 TL, FP3 TR, FP4 BR, FP2 BL 이다.
+<code>layer_thickness_um</code>(층 두께, <code>[확인필요]</code>, 표시 전용·캐시 키 제외)이 있으면 ③ 3D 의 Z ×1 이 실제 두께이고 [실제 비율] 버튼이 켜진다.</p>
+<h2 id="h-7">4. 재시작 분할과 NG (<code>segments.split</code>)</h2>
+<ol>
+<li>행을 <strong>StackTime 오름차순</strong>으로 정렬한다. 시각이 같으면 파일 안 역순, 곧 원래 적층 순서다(시각이 없으면 <code>row_order</code> 에 따른다).</li>
+<li>이 순서에서 LayerNum 이 <strong>직전 행 이하로 떨어지는 지점</strong>마다 새 세그먼트를 시작한다.</li>
+<li><code>restart_policy</code>:
+   - <code>last_valid</code>(기본): 마지막 세그먼트 = 유효 bar <code>Bar8</code>, 앞의 중단 세그먼트 = <code>Bar8-NG1</code>, <code>Bar8-NG2</code>… (시간순). 유효 bar 에는 <code>restarts = n</code> 플래그.
+   - <code>all_ng</code>: 재시작이 있었던 파일의 모든 세그먼트가 NG.</li>
+<li>세그먼트는 LayerNum 오름차순으로 저장한다. 1..N 연속성 검사 결과로 <code>missing_layers</code>, <code>first_layer ≠ 1</code>, <code>duplicate_layers</code> 플래그를 단다. <code>min_segment_layers</code>(20) 미만이면 <code>too_short</code> 로 두고 지수를 내지 않는다.</li>
+<li><strong>bar_uid</strong> = <code>{설비}|{모델}|{파일명 시각 YYYYMMDDTHHMMSS}|Bar{N}|S{세그먼트 번호}</code>. 정렬은 세그먼트 시작 시각(없으면 bar 번호)으로 한다.</li>
+</ol>
+<p>NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, 롤 통계·추세선, 풀링, 설비 통계에서는 제외한다(<code>in_stats = in_pooling = false</code>).</p>
+<h2 id="h-8">5. 롤 (<code>rolls.assign_rolls</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>우선</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>data/meta/roll_map.csv</code> (equip_id, roll_id, bar_from, bar_to [, product])</td>
+</tr>
+<tr>
+<td>2</td>
+<td>시각이 있으면 같은 설비·모델에서 생산 순서대로 <strong>bar 번호가 1 인 파일에서 새 롤</strong>(<code>roll_rule = "bar1"</code>, 기본, 2026-11-03 현장 확인). 롤 이름은 <code>R1, R2, …</code>, <code>roll_estimated = true</code>("추정")</td>
+</tr>
+<tr>
+<td>2′</td>
+<td>옵션(기본 off, <code>roll_gap_enabled</code>): 켜면 bar 1 에 더해 <strong>직전 세그먼트 끝 → 다음 시작의 빈 시간 ≥ <code>roll_gap_minutes</code>(60)</strong> 에서도 새 롤</td>
+</tr>
+<tr>
+<td>3</td>
+<td>둘 다 없으면 <code>ROLL_ALL</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>bar 1 기준이라 <strong>하루가 바뀌거나 롤 안에서 오래 멈춰도 bar 1 이 오기 전에는 같은 롤</strong>이다. 현장 샘플은 하루 Bar1–12 이고 Bar6→7 사이에 100분 정지가 있다. 정지 기준(rc3 까지의 기본)으로는 하루 2롤, bar 1 기준으로는 하루 1롤이다.</li>
+<li>오른쪽 끝이 bar 1 인 표시는 그대로다(롤 매트릭스 x 는 롤 시작 = bar 1 이 오른쪽).</li>
+<li>재시작으로 생긴 bar 1 의 중단분과 완주분은 같은 파일(identity)이라 롤을 한 번만 시작한다.</li>
+<li>bar 번호가 직전 유효 bar 보다 작아지는데 1 이 아니면(예: 6 → 3) <code>bar_reset</code> 플래그만 단다. 롤은 나누지 않는다(<code>roll_split_on_bar_reset = true</code> 이면 나눈다). 1 로 돌아오는 것은 새 롤이라 플래그가 없다.</li>
+<li><code>roll_gap_basis = start</code> 로 두면 정지 옵션의 간격을 시작→시작으로 잰다. bar 적층 시간이 간격 안에 들어가므로 권장하지 않는다.</li>
+</ul>
+<p><strong>데이터셋별 재추정·수동 보정 (<code>data/datasets/{id}/rolls_override.json</code>)</strong></p>
+<pre><code class="language-json">{&quot;gap_enabled&quot;: true, &quot;gap_minutes&quot;: 45, &quot;split_before&quot;: [&quot;&lt;segment uid&gt;&quot;], &quot;merge_before&quot;: [&quot;&lt;segment uid&gt;&quot;],
+ &quot;version&quot;: &quot;2026-11-03T10:20:31.123456&quot;, &quot;by&quot;: &quot;10.1.2.3&quot;}
+</code></pre>
+<ul>
+<li>규칙 2(추정 롤)에만 적용된다. roll_map.csv 가 있으면 무시하고 "roll_map 사용 중" 으로 표시한다.</li>
+<li><code>gap_enabled</code> / <code>gap_minutes</code> 는 그 데이터셋에서 정지 옵션을 대신한다(② "☐ 정지 ≥ N분에서도 나누기"). rc3 까지 만든 보정에 <code>gap_minutes</code> 만 있으면 정지 옵션을 켠 것으로 읽는다(그때의 뜻 유지).</li>
+<li><code>version</code>(저장 시각)·<code>by</code>(저장한 접속 IP)는 동시 변경 알림용이다(14절).</li>
+<li>경계 = (bar 1 ∪ 정지 옵션 ∪ 리셋 분할) ∪ <code>split_before</code> − <code>merge_before</code>. uid 는 세그먼트 uid 라 재로드·증분 로드·재계산 후에도 유지된다.</li>
+<li>분할은 클릭한 bar 파일의 <strong>첫 시도 세그먼트</strong> 앞에 둔다(중단분이 완주분과 같은 롤에 남도록).</li>
+<li>병합은 클릭한 롤의 첫 세그먼트에 있는 경계를 없앤다.</li>
+<li>보정이 현재 경계 계산과 맞지 않으면(이미 경계인 곳에 분할, 경계가 아닌 곳에 병합, 데이터에 없는 uid) 보정 목록에 <strong>"적용 안 됨"</strong> 과 이유를 보인다. 적용된 곳만 <code>roll_manual</code> = split | merge.</li>
+<li>재추정은 지수를 다시 계산하지 않는다. 롤 배정 → 층수 기준·불일치 → 풀링 대상 → 사전 집계만 다시 한다(<code>dataset.regroup</code>, <code>POST /datasets/{id}/rolls</code>).</li>
+</ul>
+<h2 id="h-9">6. 층수 일관성 (<code>rolls.layer_consistency</code>)</h2>
+<p>같은 (설비, 모델, epoch, 롤) 안에서 유효 bar 층수의 최빈값을 <strong>기준 층수</strong>로 둔다. 동률이면 큰 값이고, epoch 불확실 bar 는 기준을 정하는 데 쓰지 않는다.
+- 기준과 다르면 <code>layer_mismatch</code> 이고, 표시는 "층수 불일치(N/기준)" 이다.
+- 층수 불일치 bar 는 풀링에서 제외한다(z 길이가 달라 평균할 수 없음). 개별 지수와 다른 통계에는 포함하고 플래그만 유지한다.
+- ③ 에서는 점선 테두리 + "N층" 배지로, 롤 요약에서는 건수로 보인다.</p>
+<h2 id="h-10">7. Epoch — 설비 단위 사건, (설비, 모델) 단위 판정</h2>
+<p>카메라 재조정은 설비에 일어나지만, 마크 위치·레버 암이 모델마다 달라 R0(B_i)는 모델마다 다르다. 판정 규칙(D2 5절):
+1. <strong>검출</strong>은 (설비, 모델) 시계열마다 한다(지속 계단, NG·불가 세그먼트 제외).
+2. 검출마다 <strong>경계 구간</strong> [그 모델의 이전 epoch 마지막 bar 끝, 새 epoch 첫 bar 시작]을 저장한다. 재조정은 이 구간 안에서 일어났다.
+3. <code>maintenance.csv</code> 의 date(시각 데이터) 또는 bar_after(합성)를 우선한다. 같은 설비의 검출이 24 h 안이면 한 경계로 병합하고 구간은 교집합으로 둔다. <code>epoch_table.detected_in</code> 에 검출 모델을 남긴다.
+4. 모델마다 근거(<code>evidence</code>)를 정한다.
+   - <strong>detected</strong>: 그 모델에서 검출됨.
+   - <strong>self</strong>: 그 모델에서는 검출되지 않았지만 구간 앞뒤에 bar 가 각 ≥3개 있고, 그 모델 자체의 계단(&gt; 25 µm, ≥2채널)으로 위치를 정함.
+   - <strong>propagated</strong>: 그 외. 구간에 걸치는 bar 는 <strong>epoch 불확실</strong> 이다.
+   - <strong>maintenance</strong>: 유지보수 기록.
+5. epoch 불확실 bar 는 지수·리본 표시를 유지하되 R1·기준 층수·풀링에서 뺀다. ③ 에서는 타일 위 "?" 로 표시한다.
+6. R1, 롤 통계, 풀링, 기준 층수는 (설비, 모델, epoch) 안에서만 계산한다.</p>
+<h2 id="h-11">8. 설계 홀짝 오프셋 (확정 사실 + 모델별 값 <code>[확인필요]</code>)</h2>
+<p>홀수층(LayerNum 홀수)이 기준이고, 짝수층은 설계상 X 로 −1100 µm, Y 로 0 이동한다. 값은 모델마다 다르다 → <code>pattern_nominal/{모델}.json</code> 의 <code>parity_offset_um</code>.
+변위 계산 전에 FP′ = FP − O(k) 를 빼므로, 설계값이 맞으면 1100 µm 짜리 가짜 지그재그가 생기지 않는다. 설계값이 틀리면(예: 실제 −1097) 엔진은 그대로 동작하고, 그 차이(+3 µm)가 <strong>Parity offset error</strong> 로 나타난다(D2 3절).</p>
+<h2 id="h-12">9. 중복·충돌 (<code>dedup.dedup</code>, 지수 계산 전)</h2>
+<table>
+<thead>
+<tr>
+<th>키</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>content_hash</td>
+<td>정규화 데이터 행(LayerNum, LayerGrad, 채널값 소수 6자리, StackTime)을 문자열로 만들어 <strong>정렬</strong>한 뒤 SHA-256. 헤더·빈 행·줄바꿈·행 순서와 무관</td>
+</tr>
+<tr>
+<td>identity</td>
+<td>설비 + 모델 + 파일명 시각 + bar 번호</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>경우</th>
+<th>처리</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>같은 hash (zip↔zip, zip↔csv, csv↔csv)</td>
+<td>중복 — 처음 것만 사용</td>
+</tr>
+<tr>
+<td>활성 데이터셋에 같은 hash</td>
+<td>"이미 로드됨" — 건너뜀</td>
+</tr>
+<tr>
+<td>다른 데이터셋에 같은 hash</td>
+<td>로드하고 요약에 "다른 데이터셋(이름)에도 있음"</td>
+</tr>
+<tr>
+<td>같은 identity, 다른 hash</td>
+<td>충돌 — 기본은 행 수 많은 쪽. 완료 요약에서 바꾸면(<code>POST /load/{job}/resolve</code>) 해당 파일만 교체·재계산</td>
+</tr>
+</tbody>
+</table>
+<p><strong>데이터셋</strong>: 포맷이 속성이고 한 데이터셋에 포맷을 섞지 않는다.
+- 업로드 포맷이 활성 데이터셋과 다르면 새 데이터셋을 자동으로 만든다(<code>{포맷}_{YYYY-MM-DD}</code>).
+- 기본은 활성 데이터셋에 누적(증분)이다. 새 파일만 계산하고, 영향받은 설비만 다시 묶는다.
+- 저장 위치는 <code>data/datasets/{id}/</code>: <code>segments.parquet</code>(세그먼트 메타), <code>layers.parquet</code>(정규화 층 데이터: 전 채널·LayerGrad·StackTime), <code>bar_features</code>, <code>layer_disp</code>, <code>epoch_table</code>, <code>dataset.json</code>(파일 목록·hash·identity). 임시 폴더에 쓴 뒤 이름을 바꿔 원자적으로 교체한다.
+- 캐시 키는 엔진 버전·소스, 임계값, <code>loader.json</code>, 포맷 yaml, pattern_nominal 해시다. 바뀌면 정규화 데이터로 자동 재계산한다.</p>
+<h2 id="h-13">10. 미확인 항목 (설정값 위치)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>현재 가정</th>
+<th>설정 위치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FP5/FP6 사용 여부·설계 위치</td>
+<td>자동 판별(예시는 전부 0), 좌표 없으면 무시</td>
+<td><code>pattern_nominal/*.json</code> <code>channels</code>, <code>channel_xy_um</code></td>
+</tr>
+<tr>
+<td>DX/DY 단위</td>
+<td>µm</td>
+<td><code>pattern_nominal/*.json</code> <code>unit</code> (메모)</td>
+</tr>
+<tr>
+<td>StackTime 문자열 형식</td>
+<td>4가지 후보</td>
+<td><code>formats/stacker_fpvalue_v1.yaml</code> <code>time_formats</code></td>
+</tr>
+<tr>
+<td>인코딩</td>
+<td>utf-8-sig → cp949 → euc-kr, BOM 은 개수와 무관하게 제거 (실파일 UTF-8 BOM 2개, 1-a)</td>
+<td>같은 yaml <code>encodings</code></td>
+</tr>
+<tr>
+<td>모델별 레버 암 a, b</td>
+<td>5000 µm 자리표시자</td>
+<td><code>pattern_nominal/{모델}.json</code> <code>a_um</code>, <code>b_um</code></td>
+</tr>
+<tr>
+<td>모델별 홀짝 오프셋</td>
+<td>짝수층 (−1100, 0) µm</td>
+<td>같은 파일 <code>parity_offset_um</code></td>
+</tr>
+<tr>
+<td>카메라 축 방향</td>
+<td>모두 +X=MD, +Y=위</td>
+<td>같은 파일 <code>axes</code> (메모)</td>
+</tr>
+<tr>
+<td>bar 번호 리셋 규칙</td>
+<td>리셋 가능 → 플래그만</td>
+<td><code>loader.json</code> <code>roll_split_on_bar_reset</code></td>
+</tr>
+<tr>
+<td>롤 식별</td>
+<td>bar 번호 1 → 새 롤(추정, 확인됨 2026-11-03). 정지 ≥ 60분은 옵션(기본 off)</td>
+<td><code>loader.json</code> <code>roll_rule</code>, <code>roll_gap_enabled</code>, <code>roll_gap_minutes</code>, <code>data/meta/roll_map.csv</code></td>
+</tr>
+<tr>
+<td>재시작 파일 해석</td>
+<td>중단분만 NG</td>
+<td>yaml <code>restart_policy</code></td>
+</tr>
+<tr>
+<td>유지보수 이력</td>
+<td>없음</td>
+<td><code>data/meta/maintenance.csv</code> (equip_id, date, bar_after, note)</td>
+</tr>
+<tr>
+<td>중단분 시트의 웹 소비 여부</td>
+<td>소비함 — [누적 층수] 축에 NG 층 포함</td>
+<td><code>backend/app/roll_matrix.json</code> <code>count_ng_layers_as_consumed</code></td>
+</tr>
+<tr>
+<td>기록 없이 건너뛰는 패턴 존재 여부</td>
+<td>없음 — 있으면 누적 층수 ≠ 실제 웹 사용량</td>
+<td>(설정 없음, 확인 후 반영)</td>
+</tr>
+<tr>
+<td>패턴 시트 피치(층당 웹 길이)</td>
+<td>모름 — [누적 층수] 축을 층으로 표시</td>
+<td><code>pattern_nominal/{모델}.json</code> <code>pattern_pitch_mm</code> (표시 전용, 캐시 키 제외)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-14">11. ② 롤 매트릭스 (<code>app/matrix.py</code>, <code>GET /equipments/{eq}/matrix</code>)</h2>
+<p>행 = (설비, 모델) 의 롤(시각 순), 셀 = 세그먼트 1개.</p>
+<table>
+<thead>
+<tr>
+<th>열 기준</th>
+<th>셀 x 범위</th>
+<th>NG 세그먼트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bar 순번 (<code>bar</code>)</td>
+<td>유효 세그먼트의 롤 안 위치 p: [p, p+1]</td>
+<td>칸 없음 → 같은 파일의 유효 세그먼트(없으면 다음, 그것도 없으면 이전 유효 bar)에 붙여 좌상단 회색 삼각형 + 툴팁 중단분 목록(이름·층수·중단 시각)</td>
+</tr>
+<tr>
+<td>롤 길이 정규화 (<code>norm</code>)</td>
+<td>[p/n, (p+1)/n], n = 롤의 유효 세그먼트 수</td>
+<td>bar 순번과 같음</td>
+</tr>
+<tr>
+<td>누적 층수 (<code>cum</code>)</td>
+<td>롤 시작부터 시간순 누적 층수, 폭 = 세그먼트 층수</td>
+<td><code>count_ng_layers_as_consumed=true</code>(기본): 자기 폭의 반투명 회색 셀 / false: 누적에서 빠지고 삼각형 표시</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>화면에서는 롤 시작(bar 1, MD +)을 오른쪽 끝에 두고 모든 행을 오른쪽에 맞춘다.</li>
+<li>위치는 기간 필터 <strong>전</strong> 전체 롤 기준이다. 필터로 bar 가 빠져도 열 정렬은 그대로다.</li>
+<li>기간 필터: bar start_time ∈ [from, to] (양 끝 포함). 남은 셀이 하나라도 있는 롤만 표시한다. 히스토그램은 필터 전 전체 기간(기본 1시간 bin, 300 bin 이하로 자동 확대).</li>
+<li>집계(열 평균·롤 평균·자동 색 범위) 대상은 <code>in_stats</code>(유효·사용 가능) bar 다.</li>
+<li>층수 불일치·epoch 불확실 bar 도 포함한다. 위치별 형상값에는 영향이 없기 때문이다.</li>
+<li>예외: 지수 = 배치 B(R1 기준)일 때는 epoch 불확실 bar 를 제외한다(셀 표시는 유지).</li>
+<li>열 평균 ± 95% CI 는 표시 중인 롤 사이의 평균이다. 롤마다 구간당 값 하나를 먼저 만들고, 구간마다 롤 단위 평균과 t_{n−1}·sd/√n 을 낸다(n = 기여한 롤 수). n &lt; <code>min_profile_n</code>(3) 인 구간은 생략한다.</li>
+<li>bar 순번: 열마다. 셀 중심이 그 열에 있는 셀의 값.</li>
+<li>정규화(<code>norm_bins</code> 20 구간): 롤의 집계 대상 셀 값을 구간 중심에 선형 보간한다(양 끝은 최근접 셀 값). 롤마다 bar 수가 달라도 모든 롤이 모든 구간에 한 번씩 기여한다.</li>
+<li>누적 층수(<code>cum_layer_bin</code> 2,000층): 구간과 겹치는 셀들의 겹침 길이 가중 평균. 한 롤은 한 구간에 한 번만 기여한다.</li>
+<li>롤 평균·색 범위는 셀 값 그대로 계산한다(보간 없음).</li>
+<li>x 축 범위는 그 (설비, 모델) 에 로드된 롤 중 가장 긴 롤(유효 bar 수 / 누적 층수, 기간 필터 전)이다. 화면 셀 폭은 min(가용 폭 / 열 수, 200 px), bar 1 왼쪽 끝(먼저 쌓은 것 → 최근, rc4 PLAN roll 1.2), 남는 폭은 오른쪽.</li>
+<li>시각은 모두 시간대 없는 현지 시각(StackTime 그대로)이다. 기간 필터의 from/to 는 "YYYY-MM-DDTHH:mm:ss" 문자열이고 to 는 포함(브러시 구간 [lo, hi) → to = hi − 1 s).</li>
+<li>선택 롤 층 히트맵(<code>GET /equipments/{eq}/roll_layers?roll=&amp;param=&amp;mode=</code>): 롤의 유효 세그먼트를 매트릭스와 같은 위치에 두고 층별 t_x·t_y·|t|·s̄·θ·잔차(설계 홀짝 오프셋 제거 후, R0 기준)를 준다. 여러 롤은 한 색 범위를 공유한다(자동 p2–p98 또는 <code>frontend/src/config/layer_heatmap.json</code> 고정값). 차이 보기 = 나중 롤 − 앞 롤(같은 위치·같은 층, 한쪽에만 있으면 빈칸).</li>
+<li>색 범위: 자동(표시 중 셀 p2–p98) / 기준값 고정(frontend <code>config/thresholds.json</code> 주의·경고) / 설비·모델 전체(필터 전 p2–p98). 부호 있는 지수는 0 중심 대칭.</li>
+<li>설정: <code>backend/app/roll_matrix.json</code>(엔진 캐시 키 밖). <code>pattern_pitch_mm</code> 은 매트릭스 집계 캐시 키에만 들어간다.</li>
+</ul>
+<h2 id="h-15">12. 정규 스키마 (요약)</h2>
+<p><code>bar_features</code>: 세그먼트 1행.</p>
+<table>
+<thead>
+<tr>
+<th>묶음</th>
+<th>컬럼</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>식별</td>
+<td><code>uid</code>, <code>label</code>, <code>status</code>(valid/ng), <code>equip_id</code>, <code>product</code>, <code>bar_id</code>, <code>file_ts</code>, <code>seg_no</code>, <code>n_segments</code>, <code>start_time</code>, <code>end_time</code>, <code>source</code>, <code>content_hash</code>, <code>identity</code></td>
+</tr>
+<tr>
+<td>층</td>
+<td><code>n_layers</code>, <code>ref_layers</code>, <code>layer_mismatch</code></td>
+</tr>
+<tr>
+<td>롤·epoch</td>
+<td><code>roll_id</code>, <code>roll_estimated</code>, <code>bar_reset</code>, <code>epoch_id</code>, <code>epoch_uncertain</code></td>
+</tr>
+<tr>
+<td>포함 여부</td>
+<td><code>in_stats</code>, <code>in_pooling</code>, <code>usable</code></td>
+</tr>
+<tr>
+<td>기타 플래그</td>
+<td><code>flags</code>, <code>quality</code>(json), <code>active_fp</code>, <code>encoding</code>, <code>time_format</code>, <code>nominal</code>, <code>nominal_default</code></td>
+</tr>
+<tr>
+<td>지수</td>
+<td>지수 전체(D2), <code>odd__*</code>, <code>even__*</code>, <code>diff__*</code></td>
+</tr>
+<tr>
+<td>배치</td>
+<td><code>r0_*</code>, <code>b_rel_*</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>layer_disp</code>: 층 1행. <code>uid</code>, <code>layer_idx</code>, <code>l1_x..l4_y</code>(정규 모서리 변위, 설계 오프셋 제거 후), 분해 파라미터, <code>outlier_corner</code>, <code>grade</code>.
+<code>epoch_table</code>: 경계 1행. <code>equip_id</code>, <code>epoch_id</code>, <code>bar_after</code>, <code>boundary_time</code>, <code>interval_lo</code>, <code>interval_hi</code>, <code>source</code>, <code>confirmed_by_detection</code>, <code>detected_in</code>, <code>evidence</code>(모델→근거), <code>jump_um</code>.</p>
+<h2 id="h-16">13. 실행 구조와 포트 (현장 배정 포트 확인됨 2026-11-03)</h2>
+<p><strong>현장 배정 포트: web 8010, api 8011.</strong> 값은 저장소 루트 <code>ports.json</code> 한 곳에 있다. 백엔드 <code>app/ports.py</code>, vite, Playwright, Makefile, <code>make_bundle</code> 검사가 모두 이 파일을 읽는다. bundle 은 이 파일이 없거나 값이 8010/8011 이 아니면 만들어지지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>모드</th>
+<th>프로세스</th>
+<th>포트</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>split (기본)</td>
+<td>감독 <code>app.serve</code> → API <code>app.main</code> + 화면 <code>app.proxy</code></td>
+<td>화면 8010(<code>--host</code>), API 8011(<code>--api-host</code>, 기본 127.0.0.1)</td>
+<td>run.bat / run.sh / VS Code 태스크 / <code>make serve</code></td>
+</tr>
+<tr>
+<td>single</td>
+<td><code>app.web</code> (API 를 <code>/api</code> 에 mount)</td>
+<td>8010 (<code>--port</code>)</td>
+<td><code>--mode single</code>, 구버전과 같은 한 포트</td>
+</tr>
+<tr>
+<td>개발</td>
+<td>uvicorn <code>app.main</code> + vite</td>
+<td>API 8011, vite 8010 (<code>/api</code> → 8011 프록시)</td>
+<td><code>make api</code> + <code>make web</code></td>
+</tr>
+<tr>
+<td>e2e</td>
+<td>uvicorn <code>app.main</code> + vite</td>
+<td>API 18011, vite 18010</td>
+<td><code>make e2e</code> (현장 포트와 겹치지 않음)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>브라우저는 항상 같은 출처의 <code>/api</code> 만 부른다(<code>frontend/src/api.ts</code> <code>BASE = '/api'</code>). 그래서 CORS 는 기본으로 꺼져 있다. <code>--api-host 0.0.0.0</code> 일 때만 감독이 화면 출처(<code></code>)를 <code>R2R_CORS_ORIGINS</code> 로 API 에 넘긴다.</li>
+<li>프록시는 요청·응답 본문을 스트리밍으로 전달한다. 큰 업로드를 메모리에 쌓지 않고, 로드 진행 SSE(<code>/api/load/{job}/events</code>)도 이벤트 단위로 전달한다(<code>tests/test_split.py</code>).</li>
+<li>한쪽 프로세스가 끝나면 다른 쪽을 종료한다. 자식은 감독 pid 를 감시하다 감독이 사라지면 스스로 끝나므로(Windows 에서 stdin 파이프 감시는 API 기동을 막아 rc3 에서 바꿈), 감독이 강제 종료돼도 포트를 잡은 고아가 남지 않는다.</li>
+</ul>
+<p><strong>경로·로그 (rc4)</strong>
+- 모든 폴더는 프로젝트 루트 기준 절대 경로다(<code>backend/app/paths.py</code>; 환경변수 <code>R2R_DATASETS_DIR</code> 등의 상대값도 루트 기준). 실행 위치(cwd)와 무관하게 같은 폴더면 같은 데이터를 본다. 시작 배너와 ① 하단, <code>GET /server-info</code> 에 버전·프로젝트 폴더·데이터 폴더·설정·로그 위치가 나온다. <strong>두 실행 경로(run.bat·태스크)가 다른 결과를 보이면 먼저 이 폴더가 같은지 본다</strong>(rc3 현장 테스트의 화면 차이는 서로 다른 압축 해제 폴더를 실행했을 가능성이 크다).
+- run.bat 과 VS Code 태스크는 같은 명령이다(태스크 = <code>.\run.bat 8010 8011 &lt;host&gt;</code>, 환경변수는 run.bat 이 설정). Windows CI 가 run.bat 을 루트 밖 폴더에서 부른 경우와 tasks.json 명령을 그대로 실행한 경우의 <code>/api/equipments</code>·롤 요약이 같은지 확인한다.
+- API 로그: <code>data/logs/api.log</code>(2 MB × 5 회전). 모든 응답에 <code>X-Request-ID</code>. 처리되지 않은 예외는 traceback 과 요청 ID 를 로그에 남기고 <code>500 {detail, request_id, path}</code> 로 답한다. 화면의 오류 표시(상태 코드·요청 경로·요청 ID·[다시 시도])로 로그를 찾는다. 화면 요청은 10초 안에 응답이 없으면 오류로 끝난다(업로드·진행 표시 제외).</p>
+<h2 id="h-17">14. 다중 사용자 동작 (정상 동작 명세, rc4)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>데이터 보관</td>
+<td>데이터셋과 계산 결과는 <strong>서버</strong>(<code>data/datasets/</code>)에 보관되고 접속한 모든 사람이 공유한다. 사용자 PC 에는 캐시를 두지 않는다(브라우저의 응답 캐시·보기 설정 제외)</td>
+</tr>
+<tr>
+<td>활성 데이터셋</td>
+<td>서버 전역 상태가 아니라 <strong>사용자(브라우저)별 선택</strong>이다. 결정 순서: 주소 <code>?dataset=</code> → 이 브라우저의 마지막 선택 → 서버 기본값(처음 접속 시 = 마지막으로 로드한 데이터셋, 그것이 지워지면 그 전 기본값). 서버의 전역 activate 는 없다</td>
+</tr>
+<tr>
+<td>조회 API</td>
+<td>데이터 내용을 주는 모든 조회(<code>/equipments…</code>, <code>/bar</code>, <code>/bars…</code>)는 <code>dataset</code> 을 <strong>명시적으로</strong> 받는다(없으면 422, 없는 id 면 404). 서버는 데이터셋을 최대 4개 메모리에 두고(LRU) 요청마다 그 데이터셋으로 답한다. 동시에 다른 데이터셋을 보는 두 사용자는 섞이지 않는다</td>
+</tr>
+<tr>
+<td>보기 설정</td>
+<td>계산 기준(ref·n)·이동평균(ma)도 사용자별: 주소 → 브라우저 → 데이터셋 기본값(<code>view_settings.json</code>, [이 설정을 데이터셋 기본값으로 저장] + 확인 "다른 사용자의 기본값도 바뀝니다" 일 때만 저장) → 내장값. 다른 사용자가 바꿔도 열려 있는 화면은 바뀌지 않는다</td>
+</tr>
+<tr>
+<td>업로드</td>
+<td>각 사용자가 자기 PC 의 파일을 브라우저로 올려 서버 데이터셋으로 만든다. 대상 = 그 사용자가 보고 있는 데이터셋(누적) 또는 새 데이터셋. 로드 요약·데이터셋 정보에 <strong>올린 시각</strong>(서버 시각)이 남는다</td>
+</tr>
+<tr>
+<td>동시 로드</td>
+<td>작업 큐에서 순서대로 하나씩 처리한다. 대기 중이면 진행 창에 "대기 n번째" 를 보인다</td>
+</tr>
+<tr>
+<td>삭제·롤 보정</td>
+<td>확인 창에 <strong>"다른 사용자에게도 적용됩니다"</strong> 를 보인다. 롤 보정이 동시에 바뀌면 나중 것이 적용되고, 덮어쓴 쪽·덮어쓰인 쪽 화면에 알림을 띄운다(<code>rolls_override.json</code> 의 version·by)</td>
+</tr>
+<tr>
+<td>접근</td>
+<td>로그인 없음 — 서버에 접속할 수 있는 사람은 모두 모든 데이터를 볼 수 있다</td>
+</tr>
+</tbody>
+</table>
+<p>테스트: <code>tests/test_datasets_per_viewer.py</code>(필수 파라미터, 섞이지 않음·동시 요청, LRU 재적재, 큐 순번, 보정 덮어쓰기, 삭제 후 기본값), <code>frontend/e2e/viewers.spec.ts</code>·<code>reference.spec.ts</code>(브라우저 컨텍스트 2개).</p>
+<h2 id="h-18">15. DB 입력 — SQL Server <code>log.BarsData</code> (v0.5, <code>barshape/dbsource/</code>)</h2>
+<p>계획·결정: <a href="PLAN_v2_db.md">PLAN_v2_db.md</a>. 설치·점검: <a href="OPERATIONS_CHECK.md">OPERATIONS_CHECK.md</a>(시험판 절차: <a href="archive/COMPANY_TEST_v5_rc6.md">archive/COMPANY_TEST_v5_rc6.md</a>).
+부산 실측(2026-11-06, SQL Server 2019)으로 rc3 에서 규칙을 다시 정했다. 측정값은 저장소에 두지 않는다.</p>
+<h3 id="h-19">15-1. 사이트 설정·보안·점검</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>설정</td>
+<td><code>config/sites.yaml</code>(git·묶음 제외). 사이트마다 host·port·database·user·tz·table, <code>columns:</code>(논리 이름 → {name, type}, <code>barshape/dbsource/schema.py</code> 의 부산 실측 자료형이 기본), <code>fp:</code>(채널 이름 규칙·개수). 예시: <code>config/sites.example.yaml</code></td>
+</tr>
+<tr>
+<td>선택 설정</td>
+<td><code>encrypt: require \| prefer \| off</code>(기본 prefer), <code>download_connections</code> 1–3(기본 2), <code>chunk_rows</code>(기본 50,000), <code>query_timeout</code>(120 s), <code>login_timeout</code>(5 s), <code>preview_warn_rows</code>(500,000), <code>rows_per_s</code>(있으면 예상 시간에 이 값, 없으면 <code>config/site_stats.json</code> 자동 실측)</td>
+</tr>
+<tr>
+<td>비밀번호</td>
+<td><code>config/secrets.yaml</code> 의 <code>&lt;사이트&gt;: …</code> 또는 환경변수 <code>R2R_DB_PW_&lt;사이트 대문자&gt;</code> 만 쓴다. sites.yaml 에 있으면 거부한다. API·로그·오류·dbcheck 출력에 나오지 않는다. pre-commit 훅과 묶음 검사가 비밀 파일을 막는다</td>
+</tr>
+<tr>
+<td>드라이버</td>
+<td><code>auto</code> = pymssql(FreeTDS) → python-tds(pyOpenSSL). 암호화: require = TLS 없으면 연결하지 않음(python-tds 는 <code>cafile</code> 필요), prefer = 서버가 제공하면 TLS, off = 쓰지 않음</td>
+</tr>
+<tr>
+<td>계정</td>
+<td>조회 전용이면 충분하다(log.BarsData SELECT). <code>sys.dm_exec_connections</code> 를 못 보면(오류 297) 암호화는 "확인 불가(참고)"로 표시하고 연결은 정상이다</td>
+</tr>
+<tr>
+<td>질의</td>
+<td>SELECT 만. 모든 테이블 참조에 <code>WITH (NOLOCK)</code>(<code>query.assert_nolock</code> 이 검사). 컬럼 이름 명시. 키셋 페이지</td>
+</tr>
+<tr>
+<td>연결</td>
+<td>사이트별 연결 풀(로그인 재사용, 15초 ping). 실패한 연결은 풀에 돌려보내지 않는다</td>
+</tr>
+<tr>
+<td>점검</td>
+<td><code>python -m barshape.dbcheck &lt;사이트&gt;</code>: [1] TCP [2] 로그인(드라이버·암호화·서버 이름 2019/2022) [3] 컬럼 매핑(같음 / 숫자끼리 다름 = 참고 / 문자↔숫자 = 실패) + 인덱스 목록과 필요 인덱스 [4] 최근 행 [5] 샘플 bar(카메라·AB·마진율 재현). 종료 코드 = 실패 단계(설정 오류 10). <code>--columns</code> = 새 사이트용 컬럼 목록과 columns 후보</td>
+</tr>
+<tr>
+<td>오류</td>
+<td>분류(시간 초과 504 · 권한 403 · 입력 422 · 연결 끊김 503 · 내부 500)·단계·경과·요청 ID. <code>data/logs/errors.jsonl</code>. <code>python -m barshape.diag</code> 가 최근 오류를 한 줄씩(마스킹) 보여준다</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-20">15-2. 조회 범위·미리보기·로드</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기간</td>
+<td>사이트 현지 시각, 24시간 <code>YYYY-MM-DD HH:MM:SS</code>, 끝 &lt; 시작 = 422</td>
+</tr>
+<tr>
+<td>프리셋</td>
+<td>오늘(00:00:00 ~ 지금) / −1d(어제 하루) / −3d / −1w(… ~ 어제 23:59:59) — <code>lib/period.ts</code></td>
+</tr>
+<tr>
+<td>[다음 1시간 →]</td>
+<td>시작 = 이전 끝 + 1 s, 끝 = 시작 + 1 h − 1 s(겹침·빈틈 없음). 끝이 지금 − 20분(DB 반영 지연)을 넘으면 거기서 자르고 "진행 중 구간"으로 표시</td>
+</tr>
+<tr>
+<td>폼 기억</td>
+<td>사이트별 마지막 기간·설비·모델·경계·추가 대상(브라우저)</td>
+</tr>
+<tr>
+<td>경계 (기본)</td>
+<td><strong>시각으로 자르기</strong>: 기간 안의 행만. 경계에서 잘린 bar 는 다음 기간을 추가하면 이어 붙는다(15-4)</td>
+</tr>
+<tr>
+<td>경계 (고급)</td>
+<td>롤 완결(시험 중): 기간에 걸친 롤 조각을 앞뒤 최대 3일까지 롤마다 seek 로 읽는다. 1시간 기준 자르기의 약 12배 행</td>
+</tr>
+<tr>
+<td>미리보기</td>
+<td>작업 단계: DB 연결 → 행 수 집계 → 설비·롤 목록(≈) → PK 범위 → 예상 시간 → 롤 수 확인. 결과는 예상 시간부터 쓸 수 있고, [취소]가 있다</td>
+</tr>
+<tr>
+<td>예상 시간</td>
+<td>로그인 + 집계 + 행 ÷ 행/s + 행 × 처리 ms/행(기본 0.07)</td>
+</tr>
+<tr>
+<td>다운로드</td>
+<td>PK 범위 읽기(연결 1–3개, 50k 행 페이지). 고른 설비가 전체의 10 % 미만이면 설비별 seek. 롤 완결은 롤 조각별 seek. 실패한 페이지는 3회 다시 시도</td>
+</tr>
+<tr>
+<td>설비 목록</td>
+<td>MAX(Time) 앞 1시간, 사이트별 캐시 <code>data/catalog/&lt;사이트&gt;.json</code>(git·묶음 제외). 1일로 넓히기는 백그라운드 작업</td>
+</tr>
+<tr>
+<td>표시</td>
+<td>사이드바 상태 줄(연결·왕복·마지막 SQL·작업 단계·행/s·MB/s, 10초간 진행이 없으면 "DB 응답 대기 중"). 로드 창에 "다운로드 n초 / 분석 n초"</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-21">15-3. 행 → bar → 롤 (<code>normalize.py</code>, <code>rolls.db_roll_ids</code>, 포맷 <code>mssql_barsdata_v1</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>키</td>
+<td>설비 = <strong>EquipmentName</strong>(EquipmentId 가 아님), 롤 코드 = Roll. 롤 코드는 설비 사이에서도, 시간이 지나서도 다시 쓰일 수 있다</td>
+</tr>
+<tr>
+<td>bar</td>
+<td>(EquipmentName, 롤 코드, BAR_NO) 의 시각순 행. 인접 행 사이가 <code>loader.json roll_gap_minutes_db</code>(180분)를 넘으면 다른 bar</td>
+</tr>
+<tr>
+<td>롤</td>
+<td>같은 (EquipmentName, 롤 코드) 의 bar 를 시작 시각순으로 놓고, bar 사이 빈 시간이 180분을 넘으면 새 롤. <strong>롤 id = <code>&lt;코드&gt;@&lt;첫 bar 시작 YYYYMMDDTHHMM&gt;</code></strong>. 데이터셋 전체에서 매번 다시 계산한다(병합하면 한 롤로 합쳐짐). 화면은 코드만 쓰고, 같은 코드가 둘이면 시작 시각을 붙인다</td>
+</tr>
+<tr>
+<td>FIRST_LAYER·SAME_LAYER</td>
+<td>의미가 없음(부산 실측). FIRST_LAYER 는 층 데이터에 보존만 하고 판정에 쓰지 않는다</td>
+</tr>
+<tr>
+<td>앞 잘림</td>
+<td>롤의 첫 bar 번호 &gt; 1 → ◁</td>
+</tr>
+<tr>
+<td>진행 중 롤</td>
+<td>롤의 마지막 층 시각 ≥ 사이트 현재 시각 − <code>roll_in_progress_minutes</code>(20분). 볼 때마다 판정한다(캐시 안 함) → ▷</td>
+</tr>
+<tr>
+<td>NG</td>
+<td>재시작(LAYER_NO 가 되돌아감) = "BarN-NG1" + 이어지는 bar(▲ 표시). 마지막 LAYER_NO ≠ TOTAL_LAYER = 미완(NG·미완). 진행 중 롤의 마지막 bar 는 이름이 "BarN-미완" 이고 롤에 ▷ 가 붙는다</td>
+</tr>
+<tr>
+<td>층수 기준</td>
+<td>bar 의 TOTAL_LAYER</td>
+</tr>
+<tr>
+<td>홀짝</td>
+<td>LAYER_NAME <code>'true'</code> = 홀수 / <code>'false'</code> = 짝수. 빈 값('', 부산 약 10 %)·못 읽는 값 → LAYER_NO 홀짝. <strong>정규화가 층 행마다 <code>odd</code> 열로 저장</strong>(rc5)하고, 홀짝을 쓰는 모든 계산·화면이 이 열만 쓴다</td>
+</tr>
+<tr>
+<td>시간</td>
+<td>Time = 사이트 현지 벽시계(표시 기준). <code>time_utc</code> = Time 을 사이트 tz(zoneinfo)로 환산. <strong>OccurredAtUtc 는 DB 기록 시각이라 읽지 않는다</strong></td>
+</tr>
+<tr>
+<td>카메라</td>
+<td>채널 있음 = bar 안에서 ENABLE = 1 이 있거나 값이 모두 0 은 아님. 채널 수로 배치 4/5/6(아래). bar 전체에서 ENABLE = 0 = OFF(남은 ≥ 3점으로 적합). 일부 층만 OFF → 그 층 계산 제외. 5·6대의 ML/MR 은 y = 0</td>
+</tr>
+<tr>
+<td>AB 적층</td>
+<td>AB_STACK_Y ≠ 0 → Y 적층: FP 는 <strong>DB 값 그대로 저장</strong>(rc5, <code>src.fp_raw</code>)하고, 엔진이 홀수층 설계 오프셋 (0, −AB_STACK_Y) 로 보정한다(rc4 의 '홀수층 y += AB_STACK_Y' 와 같은 결과). AB_STACK_X ∉ {0, 1} → X 적층, DB 값이 이미 보정됨(그대로). 둘 다 아님 → 적층 방식 없음(부산 약 13 %, 설계 엇갈림 편차 표시 안 함, 마진 방향 자동 판정). 이 포맷은 pattern_nominal 의 홀짝 오프셋을 빼지 않는다</td>
+</tr>
+</tbody>
+</table>
+<p>카메라 배치(설계 위치 = 레버 암 a, b 의 부호, 가운데는 (∓a, 0)):</p>
+<table>
+<thead>
+<tr>
+<th>카메라 수</th>
+<th>TL</th>
+<th>TR</th>
+<th>ML</th>
+<th>MR</th>
+<th>BL</th>
+<th>BR</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4</td>
+<td>FP1</td>
+<td>FP3</td>
+<td>—</td>
+<td>—</td>
+<td>FP2</td>
+<td>FP4</td>
+</tr>
+<tr>
+<td>5</td>
+<td>FP1</td>
+<td>FP4</td>
+<td>FP2</td>
+<td>—</td>
+<td>FP3</td>
+<td>FP5</td>
+</tr>
+<tr>
+<td>6</td>
+<td>FP1</td>
+<td>FP4</td>
+<td>FP2</td>
+<td>FP5</td>
+<td>FP3</td>
+<td>FP6</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-22">15-4. 로드 사이 이어 붙이기·병합</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이어 붙이기</td>
+<td>데이터셋은 원래 행(<code>db_rows</code>)을 보관한다. 로드하면 새 행 ∪ 같은 키(설비·코드·BAR_NO)의 보관 행을 함께 정규화한다 → 로드 순서와 무관(1→2→3 / 2→1→3 / 3→2→1 이 3시간 한 번과 같음, <code>test_db_stitch.py</code>)</td>
+</tr>
+<tr>
+<td>결과</td>
+<td>신규 / 갱신(행이 늘어난 bar 교체) / 중복 건너뜀. 같은 1시간 재추가 = 신규 0 · 갱신 0</td>
+</tr>
+<tr>
+<td>대상</td>
+<td>기본 = 이 브라우저가 그 사이트에서 마지막으로 로드한 데이터셋(없으면 새로). 칩에 "→ 추가 대상"</td>
+</tr>
+<tr>
+<td>거부</td>
+<td>파일 데이터셋 / 다른 사이트 / schema &lt; 3(rc4 이전 — ① 에 "다시 로드 필요", 서버 캐시가 있으면 다시 로드해도 DB 를 다시 읽지 않음) / 엔진 버전 다름</td>
+</tr>
+<tr>
+<td>경고</td>
+<td>없던 모델은 경고 1줄(막지 않음). 추가 대상 ≠ 화면 데이터셋이면 확인</td>
+</tr>
+<tr>
+<td>기록</td>
+<td>로드마다 요약을 <code>&lt;데이터셋&gt;/loads.json</code> 에 저장(① 최근 로드). rc2 데이터셋은 식별자·저장 형식이 달라 병합을 거부한다 → rc3 에서 새로 로드</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-23">15-5. 기준·마진율과 층 데이터</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기준</td>
+<td>표준 Datum N=20 하나(D2 2.1): 홀짝별 1~20층 평균. 저장 지수(②③·풀링·타임라인)와 ④ 가 모두 이 값이다(rc5). 다른 N 은 쓰지 않는다</td>
+</tr>
+<tr>
+<td>마진율</td>
+<td>D2 2.2: 점별 L/W 마진율, MARGIN(누적 최소), GRADE A–D(A·B·C 하한, 음수도 D, E 는 DB 만), 마진율 &lt; 0 = <code>outside</code>(허용 상자 밖). L·W = 행의 L_MARGIN·W_MARGIN. 로드 때 <strong>세그먼트마다</strong>(재시작 분리 뒤) 엔진이 계산해 저장하고, ① 마진율 재현은 그 결과의 요약이다</td>
+</tr>
+<tr>
+<td>1~20층 없는 bar</td>
+<td>시각으로 자른 첫 bar(1층이 기간 밖)는 우리 마진율·MARGIN·GRADE 가 비고 재현 비교에서 빠진다. 앞 시간대를 추가 로드하면 채워진다</td>
+</tr>
+<tr>
+<td>층 컬럼 (DB 값)</td>
+<td>db_index, time_utc, first_layer, margin, w_margin, l_margin, grade_a/b/c, l_margin1~6, w_margin1~6, grade(층 데이터 기본 컬럼)</td>
+</tr>
+<tr>
+<td>층 컬럼 (우리 계산)</td>
+<td>odd, d_FPn_x/y(쓰는 카메라 전부의 Datum 변위), margin_calc, grade_calc(1~4), outside, l_calc1~6, w_calc1~6</td>
+</tr>
+<tr>
+<td>세그먼트</td>
+<td><code>roll_db</code>, <code>src</code>(source·site·layout·ab_stack·stacking·total_layer·cam_off·cam_off_layers·db_index 범위·rows·margin_variant)</td>
+</tr>
+<tr>
+<td>데이터셋 정보</td>
+<td><code>schema_version = 3</code>(rc5: 원값 FP·<code>odd</code> 열), <code>source = db</code>, <code>site</code>, <code>tz</code>, <code>uploads[]</code>, <code>needs_reload</code>(3 미만)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-24">15-6. 인덱스 (DB 테이블, <code>schema.INDEXES</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>인덱스</th>
+<th>키</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PK_BarsData (clustered)</td>
+<td>BarsDataIndex</td>
+<td>다운로드(PK 범위 읽기, 키셋 페이지), 중복 검사</td>
+</tr>
+<tr>
+<td>IX_BarsData_Stats_Covering</td>
+<td>Time, EquipmentName, Model</td>
+<td>미리보기 행 수·기간, 설비 목록(1시간)</td>
+</tr>
+<tr>
+<td>IX_BarsData_Optimization_WindowFunc</td>
+<td>Time, EquipmentName, LAYER_NO, Model</td>
+<td>롤 수 확인(LAG)</td>
+</tr>
+<tr>
+<td>IX_BarsData_Equip_Roll_Detail</td>
+<td>EquipmentName, Roll, Time</td>
+<td>설비별 seek, 롤 완결 조각</td>
+</tr>
+<tr>
+<td>IX_barsData_Equip_Model_detail</td>
+<td>EquipmentName, Model, Time</td>
+<td>설비 + 모델 조건</td>
+</tr>
+</tbody>
+</table>
+<p>dbcheck [3] 은 이름이 아니라 키 순서로 세 가지를 판정한다(clustered PK, Time 선두, EquipmentName + Roll). 없으면 경고만 내고 동작은 한다.</p>
+<h3 id="h-25">15-8. 서버 캐시 (5-1, <code>barshape/dbsource/cache.py</code>, <code>app/rowcache.py</code>)</h3>
+<h3 id="h-26">15-9. 주기 자동 수집 (5-2, <code>app/collector.py</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>설정</td>
+<td><code>auto_collect: {enabled, every_minutes, connections, chunk_rows, quiet_hours}</code> — <strong>기본 꺼짐</strong>, 10분·연결 1·50,000행·야간 제외("22-06"). 켜기 전 IT/DBA 와 부하 협의</td>
+</tr>
+<tr>
+<td>동작</td>
+<td>API 프로세스의 스레드가 N분마다 "지금 − 20분 − N분 ~ 지금 − 20분"(사이트 현지, 10분 조각)과 그 앞 1시간의 빠진 조각을 캐시에 받는다. 데이터셋은 만들지 않는다. 중복은 조각 안에서 BarsDataIndex 로 제거</td>
+</tr>
+<tr>
+<td>실패</td>
+<td>분류해 기록하고(diag), 빠진 조각은 다음 회차가 메운다. 사용자 로드가 돌거나 대기 중이면 그 회차는 건너뜀</td>
+</tr>
+<tr>
+<td>표시</td>
+<td><code>GET /sites/{id}/collect</code>, ping 의 collect, 상태 줄 "자동 수집 n분 전 완료" / "자동 수집 실패 — 분류 · 다음 회차에 재시도"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>자동 누적 (PLAN O6, rc4)</strong> — 자동 수집 위에서, 정한 설비를 매일 정한 시각에 데이터셋 하나에 [추가] 한다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>설정</td>
+<td><code>config/accumulate.json</code> <code>{enabled, site, at ("07:30"), dataset, equips, boundary, max_days}</code> — <strong>기본 꺼짐</strong>. ① 데이터의 "자동 누적" 칸 또는 <code>PUT /accumulate</code></td>
+</tr>
+<tr>
+<td>동작</td>
+<td>사이트 현지 <code>at</code> 이후 하루 한 번: 기간 = 지난 성공의 끝(없으면 <code>at</code> − 24 h) ~ 지금 − 20분(최대 <code>max_days</code>일) → ① [추가] 와 같은 DB 로드 작업(대기열·취소·작업자 프로세스). 사용자 로드가 돌거나 대기 중이면 30초 뒤 다시</td>
+</tr>
+<tr>
+<td>상태</td>
+<td><code>&lt;data&gt;/accumulate_state.json</code> (마지막 회차·성공·받은 데까지·오류·작업). <code>GET /accumulate</code>, ping 의 accumulate, 상태 줄 "자동 누적 11-14 07:31 완료" / "자동 누적 실패 — ① 데이터에서 확인"</td>
+</tr>
+<tr>
+<td>실패</td>
+<td>작업 실패·취소는 받은 데까지를 옮기지 않음 → 다음 날 같은 기간부터 다시</td>
+</tr>
+</tbody>
+</table>
+<p>테스트: <code>tests/test_db_*.py</code>, <code>test_dbcheck.py</code>, <code>test_encrypt.py</code>, <code>test_margin.py</code>, <code>test_timeline_marks.py</code>, <code>test_cache.py</code>, <code>test_collector.py</code>(테스트 SQL Server — <code>make db-up &amp;&amp; make db-seed</code>. CI 작업 "pytest DB" 를 SQL Server 2019·2022 둘 다에서 실행), <code>frontend/e2e/db_*.spec.ts</code>·<code>timeline.spec.ts</code>·<code>scale.spec.ts</code>·<code>status.spec.ts</code>.</p>
+<h2 id="h-27">16. 3D 렌더링과 그래픽 가속 (feat/datum-ui, 2026-11-08)</h2>
+<ul>
+<li>화면은 WebGL 렌더러 이름(<code>WEBGL_debug_renderer_info</code>)을 읽는다(<code>frontend/src/lib/gpu.ts</code>). SwiftShader / Software / Microsoft Basic Render Driver / llvmpipe 이면 소프트웨어 렌더링(그래픽 가속 꺼짐)으로 본다.</li>
+<li>④ 3D 위 경고: "그래픽 가속이 꺼져 있어 3D 가 느릴 수 있습니다 — 브라우저 설정에서 '가능한 경우 그래픽 가속 사용'을 켜거나 Chrome 을 사용하세요".</li>
+<li>① 아래 서버 정보 옆: "3D 렌더러 …".</li>
+<li>3D 화질 [고화질 | 경량] (이 브라우저 <code>r2r.ui.gfx</code>, 처음은 자동: 소프트웨어 렌더링이면 경량). 경량 = 안티에일리어싱 끔, devicePixelRatio 1, 회전 중 0.5 → 멈추면 1.</li>
+<li>그리는 방식(모든 모드): <code>frameloop="demand"</code>(바뀔 때만 그림). 회전 중에는 hover 를 멈추고(층 강조·툴팁 없음), 3D 의 고정 선(설계 틀·축·모서리 선·방향 표시)은 다시 만들지 않는다. 프로파일 열의 층 높이 맞춤은 카메라가 멈추고 0.15 s 뒤 1회.</li>
+<li>측정(Chrome + SwiftShader, 파일 bar 120층, 드래그 회전 중 rAF 간격 평균 / p95): 개선 전 207.8 / 316.7 ms → 고화질 33.9 / 66.6 ms, 경량 29.3 / 50.1 ms. 원인은 회전 중 마우스가 움직일 때마다 hover 로 ④ 전체가 다시 그려지고 3D 선이 새로 만들어져 셰이더를 다시 컴파일한 것(회전 1회에 프로그램 212개 → 0개). 측정 스펙 <code>e2e/perf_3d.spec.ts</code>(<code>PERF=1</code>).</li>
+</ul>
+</main></body></html>

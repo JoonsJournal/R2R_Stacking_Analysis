@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "frontend" / "public" / "manual"
-KEPT_OUT = re.compile(r"claude|anthropic|co-authored|회사|집\s?PC|집에서|docker|(?<![a-z])compose|github", re.I)
+KEPT_OUT = re.compile(r"claude|anthropic|co-authored|회사|집\s?PC|집의\s?PC|집에서|집\s(?:기준|측정)|docker|(?<![a-z])compose|github", re.I)
 
 pytestmark = pytest.mark.skipif(not (OUT / "sources.json").exists(), reason="no manual made yet")
 
@@ -23,9 +23,11 @@ def _rules():
 
 def test_made_from_these_sources():
     made = json.loads((OUT / "sources.json").read_text(encoding="utf-8"))
-    want = {s["file"] for s in _rules()["sources"]}
+    r = _rules()
+    want = {s["file"] for s in r["sources"] if not (s["file"].endswith(".docx") and r.get("docx") == "off")}  # (검토 S8-8a: docx off — '준비 중')
     assert set(made["sources"]) == want, "manual_rules.json 의 원본이 바뀜 — scripts/make_manual.py 를 다시"
-    stale = [f for f, h in made["sources"].items() if hashlib.sha256((ROOT / "docs" / f).read_bytes()).hexdigest() != h]
+    # (S8-7 §6-2: the docx are the user's files, not in the repository — in a tree without them their line is skipped)
+    stale = [f for f, h in made["sources"].items() if (ROOT / "docs" / f).exists() and hashlib.sha256((ROOT / "docs" / f).read_bytes()).hexdigest() != h]
     assert not stale, f"원본이 바뀜 — 설명서를 다시 만들 것(scripts/make_manual.py): {stale}"
 
 

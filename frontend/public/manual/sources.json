@@ -5,9 +5,6 @@
   "D1_data_schema.md": "52bc04e5562dab950d55d4e2b8245bda2ca82c0a0d2f63326fec17f93e130667",
   "D2_shape_index_spec.md": "1ad768a9af692f9661e907ad8ac4306a590563ef8892d2235428d6d798a38f62",
   "D3_conclusion_rules.md": "1392b4ce7e758e6f0d37e713ba6a366f2514e7aa1de09f83d93c0999d0ad6c2e",
-  "indicators/01_coordinates_datum_layer.md": "895ecd6b9b553870ae4f59557221e18e773eafc35500377abd82bd2b25d9a49f",
-  "indicators/02_bar_profile_indices.md": "18045cd51be75fc0b2967bd533ba05fd8e9b0830dd067a028a98e86bec90ffe7",
-  "indicators/03_composite_parity_shapes.md": "66fe5cbe73079a8c9078b7462f5d9b6206975e9e6cd7d4dd73e3d4a2a4a8665d",
   "RC6_DESIGN_ROLL_TREND.md": "94171f8c7e33347e548e0ce2a0c7e2a08470e47de3192acb0cee32d8109e446d",
   "RC6_CAUSE_ANALYSIS.md": "aa37e98de4b4a1433d006728aff754dd205c889c7144f50ff71f62f993538506",
   "RC6_ANIMATION.md": "3a57d063d637010c6fa3e7a4484657ef347187487cd978df57330b02c5033265",
@@ -23,55 +20,76 @@
    "file": "R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md",
    "group": "start",
    "title": "설계서 — bar 의 3D 형상 분석",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "glossary",
    "file": "GLOSSARY.md",
    "group": "start",
    "title": "용어",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "d1_data_schema",
    "file": "D1_data_schema.md",
    "group": "index",
    "title": "D1 자료의 꼴",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "d2_shape_index_spec",
    "file": "D2_shape_index_spec.md",
    "group": "index",
    "title": "D2 형상 지수의 정의",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "d3_conclusion_rules",
    "file": "D3_conclusion_rules.md",
    "group": "index",
    "title": "D3 결론의 규칙",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "01_coordinates_datum_layer",
-   "file": "indicators/01_coordinates_datum_layer.md",
+   "file": "indicators/01_coordinates_datum_layer.docx",
    "group": "index",
    "title": "지수 01 — 좌표 · Datum · 층",
    "ready": false
   },
   {
+   "slug": "01a_coordinates_datum",
+   "file": "indicators/01A_coordinates_datum.docx",
+   "group": "index",
+   "title": "지수 01A — 좌표와 Datum",
+   "ready": false
+  },
+  {
+   "slug": "01b_layer_margin_cause",
+   "file": "indicators/01B_layer_margin_cause.docx",
+   "group": "index",
+   "title": "지수 01B — 층 마진과 원인",
+   "ready": false
+  },
+  {
    "slug": "02_bar_profile_indices",
-   "file": "indicators/02_bar_profile_indices.md",
+   "file": "indicators/02_bar_profile_indices.docx",
    "group": "index",
    "title": "지수 02 — bar 형상 지수",
    "ready": false
   },
   {
    "slug": "03_composite_parity_shapes",
-   "file": "indicators/03_composite_parity_shapes.md",
+   "file": "indicators/03_composite_parity_shapes.docx",
    "group": "index",
    "title": "지수 03 — 합친 꼴 · 홀짝",
+   "ready": false
+  },
+  {
+   "slug": "04_grade_datum_roll_equipment",
+   "file": "indicators/04_grade_datum_roll_equipment.docx",
+   "group": "index",
+   "title": "지수 04 — 등급 · Datum · 롤 · 설비",
    "ready": false
   },
   {
@@ -79,28 +97,28 @@
    "file": "RC6_DESIGN_ROLL_TREND.md",
    "group": "analysis",
    "title": "롤 경향",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "rc6_cause_analysis",
    "file": "RC6_CAUSE_ANALYSIS.md",
    "group": "analysis",
    "title": "원인 분석",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "rc6_animation",
    "file": "RC6_ANIMATION.md",
    "group": "analysis",
    "title": "애니메이션",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "rc7_matrix",
    "file": "RC7_MATRIX.md",
    "group": "analysis",
    "title": "롤 매트릭스",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "analysis_stats_layout",
@@ -114,21 +132,21 @@
    "file": "RC6_INTERACTION.md",
    "group": "use",
    "title": "조작",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "rc6_multiwindow",
    "file": "RC6_MULTIWINDOW.md",
    "group": "use",
    "title": "창 여럿",
-   "ready": false
+   "ready": true
   },
   {
    "slug": "operations_check",
    "file": "OPERATIONS_CHECK.md",
    "group": "check",
    "title": "운영 점검",
-   "ready": false
+   "ready": true
   }
  ]
 }

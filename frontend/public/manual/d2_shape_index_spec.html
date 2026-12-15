@@ -1,0 +1,1679 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D2 형상 지수의 정의 — 설명서</title><link rel="stylesheet" href="manual.css"></head><body><nav><a href="index.html">설명서 목차</a></nav><main>
+<h1 id="h-1">D2 형상 지수 정의서 (변위 기반) — v0.3</h1>
+<p>구현: <code>backend/barshape/</code> (engine 0.3.0, git tag <code>v0.3-loader</code>). 상위 문서: 설계서 v0.3 3·4·5장(요약), 입력·세그먼트 규칙은 <a href="D1_data_schema.md">D1</a>, 이 문서는 수식·임계값의 기준.
+임계값 파일: <code>backend/barshape/thresholds.json</code>. 설계 상수: <code>data/meta/pattern_nominal/{모델}.json</code> (없으면 <code>default.json</code>, 합성은 <code>synthetic_v0.json</code>; 전부 <code>[확인필요]</code> 자리표시자).</p>
+<blockquote>
+<p><strong>모든 임계값은 합성 잡음 σ = 1.5 µm, 레버 암 a = b = 5 mm, 600층 기준이다. 실데이터를 넣으면 재보정해야 한다</strong>(실무 하한, LOO 15 µm, epoch 50 µm, 검출 한계 등).</p>
+<p>합성 데이터의 특정 bar(인수 bar, epoch, 에피소드, 교란)는 <code>data/meta/synthetic_manifest.json</code> 의 <code>acceptance_bars</code>, <code>epoch_jumps</code>, <code>waist_episodes</code>, <code>bars[].disturbances</code> 가 기준이다. 이 문서의 bar 번호는 seed 20261029 기준 현재값이며 테스트는 manifest 에서 읽는다.</p>
+</blockquote>
+<h2 id="h-2">1. 좌표·기호</h2>
+<table>
+<thead>
+<tr>
+<th>기호</th>
+<th>정의</th>
+<th>단위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>p_i</td>
+<td>설계 좌표. 정규 모서리 순서 TL,TR,BR,BL = p1..p4 = (−a,+b),(+a,+b),(+a,−b),(−a,−b). FP 채널 ↔ 모서리는 모델 설계값의 <code>channels</code> 로 정함(합성 FP1..4 = TL,TR,BR,BL, 실설비 FP1..4 = TL,BL,TR,BR). 모서리가 아닌 활성 채널(FP5/6)은 <code>channel_xy_um</code> 좌표가 있을 때만 사용</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>x / y</td>
+<td>MD / 위쪽(CD) (모든 카메라 DX/DY 가 이 축을 따른다고 가정 <code>[확인필요]</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>z</td>
+<td>층 번호 = Stacking_num / LayerNum (결측 층은 그대로 비워 두고, 균일 격자가 필요한 계산만 선형 보간)</td>
+<td>층</td>
+</tr>
+<tr>
+<td>FP_i(k)</td>
+<td>카메라 i 이미지 중심 기준 측정값</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>O(k)</td>
+<td>설계 홀짝 오프셋: 짝수층 <code>parity_offset_um.even</code>, 홀수층 <code>.odd</code> (실설비 기본 짝수층 dx −1100). <strong>FP′_i(k) = FP_i(k) − O(k)</strong> 를 이후 모든 계산에 쓴다</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>R0_i</td>
+<td>median_k FP′_i(k) (bar 내부 모서리·축별 중앙값, 기본 기준)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>R0'_i</td>
+<td>초반 N=20층 중앙값 (<code>early_ref_layers</code>)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>d_i(k) = L_i(k)</td>
+<td>FP′_i(k) − R0_i, 마크 오검출로 판정된 점은 LOO 예측값으로 대체</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>s(k)</td>
+<td>홀짝 부호: 짝수층 +1, 홀수층 −1</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-3">2. 층 분해 (설계서 4.2 / 부록 A 닫힌 해) — <code>decompose.layer_params</code></h2>
+<p>4 모서리가 정규 직사각형이면 아래 닫힌 해(<code>closed_form</code>), 그 외(채널 순서가 다르거나 FP5/6 포함 n ≥ 3점)는 설계 좌표 P 에 대한 최소자승 아핀 d_i = t + E p_i (<code>affine_lsq</code>, 잔차 자유도 2n−6)를 쓴다. 4점 정규 배치에서 두 방법은 수치적으로 같다(<code>test_closed_form_equals_least_squares</code>). 저장되는 변위 <code>l1..l4</code> 는 항상 정규 모서리 4점이다.</p>
+<table>
+<thead>
+<tr>
+<th>파라미터</th>
+<th>수식</th>
+<th>단위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>t_x, t_y</td>
+<td>mean_i d_i</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>s_x = ε_xx</td>
+<td>(d2x+d3x−d1x−d4x)/(4a)</td>
+<td>ppm</td>
+</tr>
+<tr>
+<td>s_y = ε_yy</td>
+<td>(d1y+d2y−d3y−d4y)/(4b)</td>
+<td>ppm</td>
+</tr>
+<tr>
+<td>ε_yx</td>
+<td>(d2y+d3y−d1y−d4y)/(4a)</td>
+<td>µrad</td>
+</tr>
+<tr>
+<td>ε_xy</td>
+<td>(d1x+d2x−d3x−d4x)/(4b)</td>
+<td>µrad</td>
+</tr>
+<tr>
+<td>θ</td>
+<td>(ε_yx − ε_xy)/2</td>
+<td>µrad</td>
+</tr>
+<tr>
+<td>γ</td>
+<td>(ε_yx + ε_xy)/2</td>
+<td>µrad</td>
+</tr>
+<tr>
+<td>residual</td>
+<td>√(Σ_i ‖d_i − (t + E p_i)‖² / 2) (자유도 2)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>diag13, diag24</td>
+<td>‖d1−d3‖, ‖d2−d4‖</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>area_ppm</td>
+<td>ε_xx + ε_yy ≈ ΔA/A</td>
+<td>ppm</td>
+</tr>
+</tbody>
+</table>
+<p><strong>마크 오검출 (leave-one-out)</strong> — <code>decompose.flag_outliers</code>: 점 j 를 빼고 나머지 점(4점이면 3점)에 (t, 등방 s, θ) 4-파라미터 모델을 최소자승 적합한 뒤 j 를 예측한다. 예측오차 e_j 가 가장 큰 모서리 j* 를 이상으로 판정하려면 두 조건을 모두 만족해야 한다: e_j* &gt; max(15 µm, 6 × bar 내 층별 max_j e_j 의 중앙값), 그리고 j* 를 뺀 3점 적합의 내부 RMS &lt; 0.5·e_j*. 판정된 점은 예측값으로 대체하고 <code>outlier_corner</code> 에 기록한다(측정의심).</p>
+<h3 id="h-4">2.0 DB 입력의 점 집합·홀짝 보정 (v0.5, 포맷 <code>mssql_barsdata_v1</code>, D1 §15)</h3>
+<ul>
+<li><strong>점 집합</strong>: 설비 카메라 수에 따라 4·5·6점(배치 D1 §15-3, 중간 카메라 ML/MR 의 설계 좌표 (∓a, 0)). 5·6점은 위의 <code>affine_lsq</code> 로 분해한다(n = 5, 6 → 잔차 자유도 4, 6).</li>
+<li><strong>꺼진 카메라(bar 전체 ENABLE = 0)</strong>: 그 채널을 빼고 남은 n ≥ 3점으로 같은 아핀을 적합한다. 꺼진 채널이 정규 모서리이면 그 모서리 변위 l_i(k) 는 적합된 아핀의 모서리 값 t + E p_i 이고, 그 모서리의 R0_i 는 없다(NaN, R1 은 nanmedian). 일부 층만 꺼지면 그 층을 계산에서 뺀다("계산 불가").</li>
+<li><strong>홀짝 열 <code>odd</code></strong> (v0.3.12): 정규화가 층 행마다 홀수층 여부를 저장한다. LAYER_NAME('true' = 홀)이 우선이고, 비어 있거나 읽을 수 없으면 층 번호다. 파일 입력은 층 번호다. 홀짝을 쓰는 모든 계산(설계 오프셋, Datum, 홀짝 지수, 홀/짝 보기, 풀링, 마진율)과 화면(<code>lib/parity.ts isOdd</code>)은 이 열만 쓴다.</li>
+<li><strong>홀짝 보정</strong>: 이 포맷은 O(k) 를 pattern_nominal 에서 빼지 않는다. FP 는 <strong>DB 값 그대로</strong> 저장한다(<code>src.fp_raw</code>). AB 적층 보정은 엔진이 설계 홀짝 오프셋으로 한다(<code>Nominal.with_ab_stack</code>): AB_STACK_Y ≠ 0 이면 홀수층 오프셋 (0, −AB_STACK_Y), AB_STACK_X ∉ {0, 1} 이면 값이 이미 보정된 것으로 보고 0. 그래서 FP′ = FP − O(odd) 는 rc4 의 FP + AB_STACK_Y 와 같다. 이후 R0·분해·모든 지수는 이 FP′ 기준이다.</li>
+<li>rc4 형식(측정값·<code>odd</code> 열 없음)의 DB 데이터셋은 "다시 로드 필요"(<code>info.needs_reload</code>)로 표시하고, 병합 로드를 거부한다.</li>
+<li>4점 파일 입력의 결과는 바뀌지 않는다(rc4 대비 <code>bar_features</code> max_abs_diff 0, 5개 데이터셋).</li>
+</ul>
+<h3 id="h-5">2.1 계산 기준 — 표준 Datum 하나, 저장 지수는 공식 N=20 (v0.3.12) — <code>pipeline.analyze_fp</code>, <code>pipeline.datum_view</code>, <code>store.bar_layers</code></h3>
+<p>분석 코어 하나(<code>pipeline.analyze_fp</code>)가 로드 때 다음을 계산해 저장한다. FP′ → R0(bar 중앙값, <strong>엔진 내부 전용</strong>) → LOO 이상치 정리 → OFF 모서리 아핀 추정 → <strong>표준 Datum (공식 N = 20)</strong> → 분해·모든 지수·형상명·BSI.</p>
+<ul>
+<li>저장되는 값: 층값(t, s, θ …), 쓰는 카메라 전부의 정리된 Datum 변위 <code>d_{FPn}_x/y</code>, bar 지수, 마진율·MARGIN·GRADE(2.2).</li>
+<li>이 저장값을 읽는 화면: ② 타임라인, ③ 매트릭스·요약·층 히트맵, 풀링 추세, ④ 카드·프로파일·3D·층 상세·카메라 표, ① 마진 재현 요약.</li>
+<li><strong>N 은 20 고정</strong> (2026-11-08): 다른 N 으로 보는 기능(④·③ 의 N 입력)을 없앴다. 화면에는 N 입력이 없고, URL <code>?n=</code>·브라우저에 저장된 n·데이터셋 기본값의 n 은 무시한다(20). API 의 <code>n</code> 매개변수는 테스트·개발용으로만 남겼다(<code>datum_view</code> 를 저장 d 에 다시 적용).</li>
+<li>
+<p>공식 N=20 은 rc4 와 값이 다르다. rc4 의 ②③ 은 R0 기준이었고 ④ 만 Datum 이었다.</p>
+</li>
+<li>
+<p><strong>Datum (<code>ref = datum</code>, N 기본 20)</strong>: 층의 홀짝마다 따로, 홀수층이면 c = mean(L[홀수층 ≤ N]), 짝수층이면 c = mean(L[짝수층 ≤ N]) — 처음 N층의 홀짝 각 N/2층. 화면 이름 "Datum: 처음 N층 홀짝 각각 평균".</p>
+</li>
+<li>API <code>n</code>(테스트·개발용) = 4~100 의 짝수. 홀수는 하나 내리고, 범위 밖은 끝값으로 맞춘다(<code>reference.datum_n</code>).</li>
+<li>파일 데이터셋(synthetic·stacker)도 같은 Datum 이 기본이다(홀짝 = 층 번호, <code>get_view_settings</code>).</li>
+<li><strong>rc3 까지의 기준</strong>(<code>median</code> 기존·<code>mean</code> 1~N층 평균·<code>raw</code> 측정값 그대로·<code>early</code> 초반 N층 중앙값)은 없앴다. 저장된 URL(<code>?ref=</code>)·브라우저 설정(<code>r2r.view.&lt;ds&gt;</code>)·데이터셋 기본값(<code>view_settings.json</code>)·API 질의에 남은 옛 값은 datum 으로 읽고, 그 N 은 버린다(그 기준의 N 이었으므로 → 20, <code>normalize_ref</code>, <code>ViewSettings</code> validator, 화면 <code>parse</code>).</li>
+<li>c 는 모서리와 <strong>홀짝</strong>마다 상수다. 그래서:</li>
+<li>
+<p><strong>탐색 N 기능 제거</strong> (2026-11-08): 홀짝별 상수가 홀수 층·짧은 bar 에서 배율·비틀림 추정에 섞인다. 필요하면 홀짝 항을 넣은 추정식으로 다시 도입한다.</p>
+<ul>
+<li>원인: N 을 바꾸면 층값 s·θ 에 홀짝마다 다른 상수(±c)가 더해진다. 층 수가 짝수면 이 교대열은 가운데에 대해 반대칭이라 2차 적합(Scale-profile)과 직교하고, 1차 기울기(Twist·Scale drift)에만 조금 섞인다. 층 수가 홀수면 반대가 된다.</li>
+<li>측정(N 4/40/100 대 20의 최대 차이):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>지수</th>
+<th>합성 파일 (bar 80개, 층 수 모두 짝수)</th>
+<th>DB 시드 3일 (bar 49개)</th>
+<th>현장 규모 30분 (bar 95개)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tilt · Bow · Zigzag</td>
+<td>10⁻¹³ 이하</td>
+<td>10⁻¹⁴ 이하</td>
+<td>10⁻¹⁴ 이하</td>
+</tr>
+<tr>
+<td>Scale-profile</td>
+<td>10⁻¹³ 이하</td>
+<td>0.08 ppm (0.002 SE)</td>
+<td>21 ppm (0.24 SE), 21층 bar</td>
+</tr>
+<tr>
+<td>Twist · Scale drift</td>
+<td>0.006 /층 (≤ 0.1 SE)</td>
+<td>0.055 µrad/층 (0.21 SE)</td>
+<td>0.50 µrad/층 (0.32 SE)</td>
+</tr>
+<tr>
+<td>Overlap · Union</td>
+<td>5 × 10⁻⁴</td>
+<td>4 × 10⁻⁴</td>
+<td>3 × 10⁻⁴</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Tilt·Bow·Zigzag 는 N 과 무관하다(<code>test_datum_n_does_not_change_the_shape_indices</code>, <code>test_consistency.py</code>). 저장값과 모든 화면은 N=20 한 벌이다.</li>
+<li><strong>두 가지 홀짝 편차</strong> (2026-11-08 결정):</li>
+<li><strong>홀짝 오프셋 오차(공통 기준)</strong> — ④ 상세 지수. 짝수층 − 홀수층 변위 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층, 3절). Datum 은 홀짝을 따로 빼서 이 차이를 흡수하므로, 코어가 <strong>공통 기준(R0) 변위로 따로 계산해</strong> <code>common__parity_offset_error*</code> 로 저장한다(같은 값을 <code>parity_offset_error*</code> 에도 둔다, N 과 무관). 화면 이름 "(공통 기준)".</li>
+<li><strong>설계 엇갈림 대비 편차(처음 N층)</strong> — 지수 카드 위 Datum 줄. 아래 정의, 처음 N층만 쓴다.</li>
+<li>홀짝 사이 엇갈림은 두 Datum 이 흡수한다. 그래서 설계 엇갈림(pattern_nominal 오프셋 또는 DB 의 AB_STACK)을 먼저 뺐든 빼지 않았든 결과가 같다(<code>test_datum_removes_each_parity_own_reference_and_absorbs_the_stagger</code>). 홀수층만·짝수층만(<code>odd__</code>·<code>even__</code>) 지수는 그 안에서 c 가 상수이므로 N 과 무관하다.</li>
+<li><strong>설계 엇갈림 대비 편차</strong> = (짝수 Datum − 홀수 Datum) − 설계값. 저장된 L 은 설계 엇갈림을 이미 뺀 값이므로 (짝수 Datum − 홀수 Datum) of L 로 계산한다. N=20 값을 로드 때 <code>datum_dev_l{1-4}_{x,y}</code> 로 저장한다.</li>
+<li>설계값이 없으면(DB 적층 방식 없음, 오프셋 없는 모델) 표시하지 않는다.</li>
+<li>X 적층의 설계값 = 0 <code>[확인필요]</code> (DB 값이 이미 보정됨).</li>
+<li>처음 N층 안에서 홀/짝 층이 N/2 개 미만이면(초반 카메라 OFF, 짧은 bar) 있는 층으로 계산하고 "기준 불안정(홀 n/짝 m)" 을 표시한다.</li>
+</ul>
+</li>
+</ul>
+<h3 id="h-6">2.2 DB 의 마진율·MARGIN·GRADE 재현 (v0.3.10, DB 입력) — <code>barshape/margin.py</code></h3>
+<p>DB 행의 값으로 표준 공식을 다시 해서 DB 값과 비교한다(지수 계산에는 쓰지 않는다). v0.3.12 부터 코어가 로드 때 <strong>세그먼트마다</strong>(재시작으로 나뉜 뒤, 남긴 세그먼트만) 측정값 FP 와 <code>odd</code> 열로 계산한다(<code>dataset.segment_margin</code>). ① 로드 요약·dbcheck [5] 의 재현 통계도 같은 결과를 요약한다(<code>dataset.margin_summary</code>). rc4 의 정규화 단계 별도 계산(<code>normalize._margin_check</code>)은 없앴다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>점별 변위</td>
+<td>카메라 FPi(ENABLE = 1)마다, 층의 홀짝 Datum(그 점의 LAYER_NO 1…20 중 홀수층·짝수층 평균)을 뺀 값</td>
+</tr>
+<tr>
+<td>점별 마진율</td>
+<td>Y 적층: L%ᵢ = 100(L − |dyᵢ|)/L, W%ᵢ = 100(W − |dxᵢ|)/W. X 적층: L 에 |dx|, W 에 |dy|. L·W = 행의 L_MARGIN·W_MARGIN(설계 마진 µm)</td>
+</tr>
+<tr>
+<td>적층 정보 없음</td>
+<td>두 방식을 다 계산해 DB 의 L/W_Margin 과 오차가 작은 쪽(“자동 판정”)</td>
+</tr>
+<tr>
+<td>MARGIN</td>
+<td>층 순서(시각)대로 min(점별 L%, W%) 의 누적 최소. DB 는 int → 반올림해서 비교 <code>[확인필요: 반올림 방식]</code></td>
+</tr>
+<tr>
+<td>GRADE</td>
+<td>MARGIN ≥ A → 1(A), ≥ B → 2, ≥ C → 3, 아니면 4(D) — MARGIN 이 음수여도 D(D3). A·B·C = 행의 등급 하한. 5(E, 경사 불량)는 규칙이 없어 비교에서 빼고, 우리 계산은 E 를 내지 않는다</td>
+</tr>
+<tr>
+<td>허용 상자 밖</td>
+<td>점별 마진율 &lt; 0 인 점이 있는 층(<code>outside</code>). GRADE 와 따로 표시</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>1~20층이 없는 bar</strong> (시각으로 자른 기간의 첫 bar: 앞부분이 기간 밖)는 Datum 을 만들 수 없어 우리 계산이 비어 있다. 비교에서도 빠진다. 기준은 "세그먼트에 1층이 있는가" 다(<code>margin.datum</code>, rc5 — 2단계 직후 이 bar 들을 일부 층의 Datum 으로 계산해 현장 규모 시드에서 p95 286 %p · GRADE 72 % 로 나빴던 것을 고침, <code>test_consistency.py::test_the_load_reproduces_the_company_margin</code>). 앞 시간대를 추가 로드하면 bar 가 이어 붙어 계산된다. 현장 규모 3시간 시드에서는 730 bar 중 117 bar 가 이 경우였다.</li>
+<li>보존: 로드 때 우리 값(점별 <code>l_calc1~6</code>·<code>w_calc1~6</code>, <code>margin_calc</code>, <code>grade_calc</code>, <code>outside</code>)을 DB 값 옆에 층 데이터로, bar 마다 재현 통계(<code>margin_variant</code>·<code>margin_err_median</code>·<code>margin_grade_match</code> …)를 bar 지수 옆에 저장한다(D1 §15-5). 항상 공식 N=20 이다. content_hash 에는 들어가지 않는다.</li>
+<li>표시: ④ 층 상세 "마진율 (%) — 우리 계산 | DB 값" 표(점마다 L·W, MARGIN, GRADE — 우리 A–D, DB A–E).</li>
+<li>차이가 0.01 %p 를 넘으면 표시한다.</li>
+<li>MARGIN 은 DB 가 정수이면 반올림해서 비교한다.</li>
+<li>보고: 로드 요약과 dbcheck [5] 에 "마진율 재현 오차 중앙값·p95(%p), GRADE 일치율".</li>
+<li>시드는 같은 공식을 따로 구현해(<code>scripts/seed_mssql.py company_margins</code>) 값을 넣는다.</li>
+<li>재현 결과: 오차 중앙값 0, p95 ≤ 0.0005 %p(decimal(7,3) 반올림), GRADE 일치 100% — <code>tests/test_margin.py</code>.</li>
+</ul>
+<h3 id="h-7">2.3 좌표 표시 모드 (v0.3.11, ④) — <code>store.bar_cams</code>, <code>BarDetail.cams</code>, 화면 <code>lib/coords.ts</code></h3>
+<p>④ 의 선택기 <code>[보정값 | Datum 상대값 (기본) | 둘 다]</code> 는 <strong>좌표를 어떻게 보여 줄지만</strong> 바꾼다. 회전·배율·전단과 모든 형상 지수는 모드와 무관하게 항상 Datum 기준(2.1)이다. 보정값에는 카메라 정렬 오차가 섞여 그 자체로는 의미가 없기 때문이다. 모드는 URL <code>?coord=</code> 과 이 브라우저(<code>r2r.ui.coord</code>)에 저장한다.</p>
+<p>카메라마다(4·5·6대, 쓰는 카메라 전부), 층 k 마다:</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>측정값·보정값 (x, y)</td>
+<td>측정값 = DB(또는 파일)의 FP 그대로, 보정값 = 엇갈림 보정·측정 의심 정리 뒤 — 카메라 이미지 중심 기준 상대좌표(µm), 카메라 설치 오프셋 포함. v0.3.12 부터 저장값이 측정값이라(<code>fp_raw</code>) 되돌리는 계산이 없다(그때 열 이름은 "측정값")</td>
+</tr>
+<tr>
+<td>변위 d = (dx, dy)</td>
+<td><strong>엔진의 Datum 변위</strong>(저장된 <code>d_{FPn}</code>) — LOO 로 바꾼 측정의심 층·OFF 로 추정한 모서리도 엔진 값 그대로</td>
+</tr>
+<tr>
+<td>Datum (x̄, ȳ)</td>
+<td>실제 − d 의 평균(그 층의 홀짝, <code>odd</code> 열, 측정의심이 아닌 층). 그 홀짝 층이 없으면(기간 시작에서 잘린 bar) 없음</td>
+</tr>
+<tr>
+<td>우리 L / W (%)</td>
+<td>로드 때 저장한 값(<code>l_calc</code>, N=20, 2.2)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>층 상세 카메라 표</strong>: [실제 (x, y) | Datum (x̄, ȳ) | d (dx, dy)] + DB bar 는 [L DB | L 우리 | W DB | W 우리 | 차이]. 강조 열: 상대 = d, 실제 = 실제, 둘 다 = 세 열 모두. DB 값이 없으면 "—", 우리 값이 없으면(잘린 bar) "1~N층 없음". 차이 &gt; 0.01 %p 는 주황. 파일 데이터셋에는 마진 열이 없다.</li>
+<li><strong>층 상세 머리글</strong>: 층 번호 · 홀/짝 · GRADE 배지(값의 출처와 뜻, 2.4) · MARGIN(누적 최소 %, DB 값, 없으면 우리 계산).</li>
+<li><strong>층 상세 그림</strong>: 모든 모드에서 같다. 보정값 모드에서는 점 옆 라벨만 보정값으로 바뀐다.</li>
+<li><strong>t(z) 프로파일</strong> (위 좌표 모드 버튼과 함께 바뀜, <code>lib/profileSeries.ts</code>):</li>
+<li>Datum 상대값: 엔진 t — 점(● 홀 ○ 짝) + 이동평균 + 직선 적합. 보정값 궤적 선 없음.</li>
+<li>보정값: t_x·t_y 열 = 쓰는 카메라(OFF 제외) 보정값의 평균. 점으로만 그리고 홀짝을 한 선으로 잇지 않는다. 이동평균을 켜면 홀수 실선·짝수 점선 두 개. 적합선은 Datum 상대값 적합을 홀짝별 Datum(그 홀짝 층들의 보정값 − Datum 상대값 중앙값)만큼 평행이동한 두 점선(모양 동일). 열 제목 "· 보정값", 차트 위 "t = 보정값 (카메라 기준, 설치 오프셋 포함)".</li>
+<li>둘 다: Datum 상대값을 먼저 표시. 차트 위 체크박스 <a href="기본 꺼짐, 이 브라우저 r2r.ui.absTrace, 이 모드에서만 보임">보정값 겹치기</a>를 켜면 보정값을 옅은 홀수 실선·짝수 점선(자기 축, 머리글 "보정값 lo…hi")으로 겹치고 범례 "보정값 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림".</li>
+<li>배율(s̄)·회전(θ) 열은 세 모드 모두 Datum 기준. 열 제목 "· Datum 기준"(툴팁·차트 위 "배율·회전 = Datum 기준(모드 무관)").</li>
+<li>이동평균은 보정값 선에도 같은 창으로(홀짝 따로) 적용한다.</li>
+<li>스크린샷 <code>screenshots/13_profiles_both_overlay.jpg</code>(둘 다 + 겹치기 + 이동평균), <code>14_profiles_actual.jpg</code>(보정값, 그때 이름 "실제 좌표").</li>
+<li><strong>3D</strong>: 보정값 모드에서 모서리 = 설계 레버 암 + 그 모서리 카메라의 Datum(실척: 홀짝 엇갈림 + 카메라 오프셋) + X·d. 예전 "실제 엇갈림 표시"(설계 오프셋만 실척) 토글은 이 모드로 흡수했다. 상대·둘 다 모드는 설계 레버 암 + X·d. 둘 다 모드에서는 3D 에 "3D 는 Datum 상대값" 배지를 단다.</li>
+</ul>
+<h3 id="h-8">2.4 마진 상자와 등급색 (v0.3.11, ④ 층 상세) — 화면 <code>lib/marginBox.ts</code>, <code>lib/grade.ts</code></h3>
+<p>DB bar(행에 L_MARGIN·W_MARGIN 이 있는 bar)의 층 상세 그림은 카메라마다 <strong>허용 상자</strong>를 그린다.</p>
+<ul>
+<li>상자 중심 = 그 카메라의 Datum 점(그림의 설계 위치), 화살표 끝 = 실제 점(중심 + d). 반폭 = 그 층 행의 L_MARGIN·W_MARGIN(µm).</li>
+<li>축 배정은 2.2 와 같다. Y 적층: L ↔ y, W ↔ x. X 적층: L ↔ x, W ↔ y. 적층 정보 없음: 2.2 의 자동 판정(DB 값에 더 가까운 쪽). 그래서 화살표가 상자 가장자리에 닿으면 그 축의 마진율이 0 % 이다(L% = 100(L − |d_L|)/L).</li>
+<li>채움색 = min(L%, W%)(우리 계산, 공식 N=20)를 그 bar 의 A·B·C 하한으로 판정한 등급색. 점 옆 라벨 "L 93% · W 88%". 화살표가 상자 밖(마진율 &lt; 0)이면 상자 테두리를 굵게 하고 층 상세 머리글에 "허용 상자 밖" 배지.</li>
+<li>과장 배율은 상자와 화살표에 같이 적용한다. 가장 큰 반폭(또는 |d|)이 그림의 일정 크기(설계 사각형 반폭의 40 %)가 되도록 자동으로 정하고, 범례에 설계 사각형 대비 "×n"(유효숫자 2자리)으로 적는다.</li>
+<li>호버: 카메라 번호 · 실제 · Datum · d · 우리 L%/W% · DB L%/W% · 상자 반폭.</li>
+<li>L·W 가 없으면(파일 데이터셋, 옛 DB 데이터셋) 상자 없이 화살표만(최대 |d| 기준 확대).</li>
+</ul>
+<p><strong>등급과 색</strong>(층 상세 배지, 상자, 3D 색, ③ 히트맵 공통):</p>
+<table>
+<thead>
+<tr>
+<th>등급</th>
+<th>우리 계산 (마진율 m, bar 의 하한 A·B·C)</th>
+<th>DB GRADE</th>
+<th>색</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>m ≥ A</td>
+<td>1</td>
+<td>초록 <code>--grade-a</code></td>
+</tr>
+<tr>
+<td>B</td>
+<td>B ≤ m &lt; A</td>
+<td>2</td>
+<td>연두 <code>--grade-b</code></td>
+</tr>
+<tr>
+<td>C</td>
+<td>C ≤ m &lt; B</td>
+<td>3</td>
+<td>노랑 <code>--grade-c</code></td>
+</tr>
+<tr>
+<td>D</td>
+<td>m &lt; C (음수 포함)</td>
+<td>4</td>
+<td>주황 <code>--grade-d</code></td>
+</tr>
+<tr>
+<td>E</td>
+<td>— (우리 계산은 E 를 내지 않음)</td>
+<td>5 = <strong>경사 불량</strong>(규칙 미공개)</td>
+<td>빨강 <code>--grade-e</code></td>
+</tr>
+<tr>
+<td>값 없음</td>
+<td>—</td>
+<td>—</td>
+<td>회색 <code>--grade-none</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>E 는 DB 값에만 있다(D3, v0.3.12). 범례 "E · DB: 경사 불량". 마진율 &lt; 0 은 GRADE 가 아니라 "허용 상자 밖"으로 따로 표시한다. 층 상세 배지와 3D 툴팁에는 값의 출처(DB/계산)와 뜻을 함께 적는다.</li>
+<li>층의 등급 = DB GRADE, 없으면 로드 때 저장한 우리 <code>grade_calc</code>(A~D). ④ 층 상세·3D 색·③ 층 히트맵이 같은 값을 쓴다.</li>
+<li><strong>3D 색 [GRADE(A~E)]·[min 마진율(%)]</strong> 과 <strong>③ 층 히트맵의 같은 두 값</strong>(<code>roll_layers?param=grade|margin_min</code>): 층 색 = 그 층의 DB GRADE / DB L·W_Margin_i 의 최소. DB 값이 없으면 우리 계산(로드 때 저장한 공식 N=20 값 — ④ ③ 같음, 툴팁 "로드 시 N=20 기준"), 그것도 없으면 회색("값 없음"). 마진율 색은 연속이며 bar 의 A·B·C(행 값의 중앙값) 띠를 따른다: 0 % 미만 = 빨강(허용 상자 밖 — GRADE E 아님), 0~C = D→C, C~B = C→B, B~A = B→A, A 이상 = A. 범례: GRADE 는 범주 5개 + 값 없음, 마진율은 C·B·A 하한 눈금이 있는 색막대. 과장·단면과 함께 동작하고, 3D 툴팁은 값의 출처(DB/계산)와 뜻을 적는다. 파일 데이터셋은 값이 없다(③ 은 "DB 데이터셋만" 안내).</li>
+</ul>
+<h3 id="h-9">2.5 카메라 OFF 표시 (v0.3.11, ④) — 화면 <code>lib/camoff.ts</code>, <code>BarDetail.cams[].off</code></h3>
+<p>bar 전체에서 ENABLE = 0 인 카메라(DB, D1 §15)를 ④ 에서 그리는 방법 <code>[추정 (기본) | 0,0 | 측정값]</code>. URL <code>?off=</code>·이 브라우저 <code>r2r.ui.off</code>. <strong>계산(지수·Datum·마진율)은 세 모드 모두 OFF 채널을 뺀다</strong>(지금과 같음 — 모서리 카메라가 OFF 면 남은 ≥ 3점 아핀으로 추정, 2.0).</p>
+<table>
+<thead>
+<tr>
+<th>모드</th>
+<th>3D (모서리 카메라 OFF)</th>
+<th>층 상세 그림</th>
+<th>카메라 표</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>추정</td>
+<td>나머지 카메라로 추정한 위치(엔진 값)</td>
+<td>흐린 ✕ "FPn OFF·추정" (Datum 위치)</td>
+<td>실제 = DB 값, 나머지 "OFF — 계산 제외"</td>
+</tr>
+<tr>
+<td>0,0</td>
+<td>변위 (0, 0) = 설계 위치에 고정 + 안내 "OFF 모서리가 설계 위치로 고정되어 실제 형상과 다를 수 있음"</td>
+<td>흐린 점 "FPn OFF (0,0)"</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>측정값</td>
+<td>DB 값(OFF 중 쓰레기값) 그대로 — 설계 레버 암 + 값(실척, 과장하지 않음)</td>
+<td>회색 점선 + ✕ "FPn OFF 측정값 (x, y)", 그림 밖이면 잘라서 "축척 밖"</td>
+<td>같음</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>중간 카메라(5·6대 배치)는 3D 에 그리지 않으므로 층 상세만 바뀐다.</li>
+<li>일부 층만 OFF 인 경우 그 층의 행은 로드 때 버려지므로(D1 §15) 세 모드 모두 그 층이 없다.</li>
+</ul>
+<h3 id="h-10">2.6 재생 누적 지수 (v0.3.12, ④ 재생) — <code>GET /bar/prefix</code>, <code>store.bar_prefix</code></h3>
+<p>④ 재생 카드가 보이는 "처음 k층까지의 지수"는 화면에서 따로 계산하지 않는다. 서버가 정지 카드와 같은 추정식(SE·CI·라벨 없이, <code>indices.card_indices</code>·<code>overlap_prefixes</code>)을 N=20 Datum 값의 처음 k층 접두에 적용한다.</p>
+<ul>
+<li>k = 간격 ⌈n/150⌉ 마다, 최소 10층부터, 마지막 층(= n)은 항상 포함한다.</li>
+<li>결과는 (bar, N) 마다 캐시한다.</li>
+<li>화면은 재생 위치 이하의 가장 가까운 k 값을 쓴다(<code>stats.cumulativeFromPrefix</code>).</li>
+<li>끝까지 재생한 카드 = 정지 카드(차이 10⁻⁹ 이하, <code>test_consistency.py</code>).</li>
+</ul>
+<h3 id="h-11">2.7 분석 설정·표시 범위·색 (v0.3.14–15, 화면 전체) — <code>GET /settings</code>, <code>app/display.json</code>, 화면 <code>lib/analysisSettings.ts</code></h3>
+<p>계산 규칙은 바뀌지 않는다. 같은 설정이 화면마다 같은 뜻·같은 값이 되도록 정리했다.</p>
+<ul>
+<li><strong>설정값의 출처 하나씩</strong> (#17): 서버가 <code>GET /settings</code> 로 화면에 준다. 화면에는 대체값을 두지 않는다.</li>
+<li>롤 분리 180분·반영 지연 20분: <code>barshape/loader.json</code></li>
+<li>t 값 3 / 2 와 실무 하한: <code>barshape/thresholds.json</code></li>
+<li>Datum N = 20</li>
+<li>표시 범위 표: <code>app/display.json</code></li>
+<li><strong>표시 범위 표 하나</strong> (#11): bar 지수마다 주의·경고 한계와 [색 범위: 고정] 범위가 있고, 층값마다 범위가 있다.</li>
+<li>② 타임라인·③ 매트릭스·③ 카드는 bar 지수의 범위를 쓴다(예: Scale ±56.25 ppm). ② 도 ③ 의 범위 모드와 반전(낮을수록 나쁨)을 따른다.</li>
+<li>③ 층 히트맵·④ 3D 색은 층값의 범위를 쓴다(예: 배율 s̄ ±200 ppm).</li>
+<li>자동은 표시 중인 값의 p2–p98 이다(발산형은 0 중심). ④ 에도 [자동 | 고정] 이 있다.</li>
+<li><strong>홀짝 보기 하나</strong> (#10): URL <code>parity</code>. 지수(④ 카드)는 그 홀짝 층만으로 계산한다(<code>odd__</code>·<code>even__</code>). 그림과 탐색 규칙은 2.8(2026-11-09 변경: 흐리게 → 그 홀짝 층만 보임). API 는 모든 층을 보내고(<code>roll_layers</code> 의 <code>bars[].odd</code>), 옛 키 <code>mode</code>(④)·<code>hm_m</code>(③)도 읽는다.</li>
+<li><strong>이름</strong> (#12): 이동평균은 "배율 s̄ (n층 이동평균)"(④ 3D 색)이다. 층값은 "배율 s̄ (층값)"(③ 층 히트맵, ④ 프로파일)이다. 회전 θ 도 같다.</li>
+<li><strong>저장 방식 하나</strong> (#16): 홀짝 보기·좌표·OFF 표시·단면·색 범위는 URL → 이 브라우저 → 기본값 순으로 정한다. 단면을 빼고 모두 화면 사이 링크로 따라간다.</li>
+<li>DB 로드의 경계 옵션은 사이트별 폼 기억(<code>db.form.&lt;site&gt;</code>)에만 둔다.</li>
+<li>이동평균은 데이터셋 기본값이 있는 보기 설정(<code>lib/viewSettings</code>)에 그대로 둔다.</li>
+<li><strong>색 하나</strong> (#13, 화면 <code>lib/palette.ts</code> = <code>styles/tokens.css</code>):</li>
+<li>축: MD 주황·CD 파랑을 3D 축, t_x·t_y 프로파일, 층 상세 그림의 축 이름("MD →", "↑ CD")에 똑같이 쓴다. 모서리 4색과 θ 색은 축 색이 아니다.</li>
+<li>램프: 순차·발산 램프 한 벌을 ③ 매트릭스·층 히트맵과 ④ 3D 색이 같이 쓴다.</li>
+<li>값 없음은 회색 하나(<code>#C8CDD3</code>, GRADE 값 없음 포함)이고, 측정의심 층은 더 짙은 회색이다.</li>
+<li>롤 비교선에는 경고 빨강이 없다. 형상 범주는 9가지 모두 다른 색이다.</li>
+<li>풀링 추세는 bar 1 이 오른쪽(매트릭스와 같은 방향)이다.</li>
+<li><strong>쓰지 않는 코드 삭제</strong> (#15): <code>/equipments/{eq}/heatmap</code> 과 그 사전 계산, 리본 타일색 <code>tileColor</code>.</li>
+<li><strong>배지</strong> (D5): 설정에서 만든다. "Datum N=20" 은 늘 붙고, 홀수층만·짝수층만, 보정값·둘 다, OFF 0,0·측정값, 색 범위 고정은 기본값이 아니고 그 화면에 해당할 때만 붙는다.</li>
+</ul>
+<h3 id="h-12">2.8 홀짝 보기 (v0.3.17, ③ ④) — 화면 <code>lib/parityView.ts</code>, <code>lib/analysisSettings.ts</code></h3>
+<p>[전체 | 홀수층 | 짝수층] 은 분석 설정 <code>parity</code> 다(③④ 공통, URL → 브라우저 → 기본값). <strong>계산 규칙은 바뀌지 않는다</strong>: 지수는 선택한 홀짝 층만으로 계산한다(<code>odd__*</code>·<code>even__*</code>, 2.1). 홀짝은 <code>odd</code> 열로 정한다(LAYER_NAME 우선, D1 §15). 홀수층·짝수층을 고르면 <strong>그 홀짝 층만 보이는 것</strong>이 기본이고, 숨기는 방법은 화면마다 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>화면</th>
+<th>선택한 홀짝 층</th>
+<th>다른 홀짝 층</th>
+<th>[나머지 층 흐리게 겹치기]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>④ 3D</td>
+<td>지금처럼 그림</td>
+<td><strong>그리지 않고 자리를 비워 둠</strong>(층 높이·간격·bar 외곽·높이·기울기가 전체 모드와 같음, 카메라 맞춤은 전 층)</td>
+<td>켜면 흐리게 함께 그림</td>
+</tr>
+<tr>
+<td>④ 프로파일 (t_x·t_y·s·θ)</td>
+<td>점, 적합선, n층 이동평균(그 홀짝 층만), 실제 궤적 선(그 홀짝 것만)</td>
+<td>점을 그리지 않음</td>
+<td>켜면 점을 흐리게</td>
+</tr>
+<tr>
+<td>③ 층 히트맵</td>
+<td><strong>보이는 층만으로 다시 그림</strong> — 행 = 그 홀짝 층 번호(1,3,5… / 2,4,6…), 각 행이 2배 높이, 흰 칸·줄무늬 없음</td>
+<td>행 자체가 없음</td>
+<td>적용 안 함(항상 선택 홀짝만)</td>
+</tr>
+<tr>
+<td>④ 층 상세·카메라 표·마진 상자</td>
+<td>선택 층 하나 — 변화 없음</td>
+<td>선택될 수 없음</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>[나머지 층 흐리게 겹치기]</strong>(<code>ghost</code>, 기본 꺼짐, URL <code>ghost=1</code>·이 브라우저, 링크 따라감): ④ 3D·프로파일에만 적용한다. 전체 모드에서는 비활성이다.</li>
+<li><strong>④ 탐색</strong>: 층 슬라이더·◀ ▶·↑/↓(Shift ±10)·층 번호 입력·단면 k·범위 [a,b]·재생이 보이는 층만 밟는다.</li>
+<li>표기는 "/ 120층 · 홀수층 30 / 60"(보이는 층 안의 순번 / 보이는 층 수)이다.</li>
+<li>재생은 보이는 층만 차례로 쌓고, 속도 "층/초" 도 보이는 층 기준이다.</li>
+<li>PageUp/PageDown 은 지금처럼 이전/다음 bar 이고, 층 번호와 홀짝 보기를 유지한다.</li>
+<li><strong>숨겨진 층이 선택되면</strong>(홀짝 전환, bar 이동, URL <code>layer</code>, ③ 클릭) 층 번호가 가장 가까운 보이는 층으로 옮긴다. 거리가 같으면 아래층이다.</li>
+<li><strong>색 범위 자동</strong>(p2–p98): ④ 와 ③ 모두 보이는 층 값으로 계산한다. 고정은 표시 범위 표(2.7)를 쓴다.</li>
+<li><strong>③ 행 목록</strong>: 선택한 롤 전체에서 그 홀짝인 층 번호의 합집합이다. 나란히·한 장씩·차이가 같은 행을 쓰므로, 차이는 같은 층끼리다. 호버 툴팁과 클릭 → ④ 는 그 칸의 실제 층 번호를 쓴다. 행 높이는 보이는 행 수로 균등하게 나눈다(마지막 행 예외 없음). 한 bar 에서만 LAYER_NAME 과 층 번호가 어긋난 드문 층은 그 칸이 "값 없음" 으로 남는다.</li>
+<li>이전(2026-11-08, 3단계): 모든 층을 그리고 다른 홀짝 층을 흐리게 했다. 그 모습은 이제 ④ 의 겹치기 체크박스로 볼 수 있다.</li>
+</ul>
+<h3 id="h-13">2.9 3D 시점·카메라 선 (v0.3.18, ④) — 화면 <code>lib/viewAngle.ts</code>, <code>lib/cameraLines.ts</code>, <code>views/bar/ViewTools.tsx</code></h3>
+<p>그림과 조작만 바뀐다(계산 무변경).</p>
+<p><strong>도구 배치</strong></p>
+<table>
+<thead>
+<tr>
+<th>줄</th>
+<th>들어 있는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>위 막대 — 무엇을 볼지</td>
+<td>홀짝 보기 · 나머지 층 흐리게 겹치기 · 좌표 모드 · 색 · 색 범위. 1440 px 에서 한 줄, 1280 px 에서 두 줄 이하</td>
+</tr>
+<tr>
+<td>3D 머리줄 — 어떻게 볼지</td>
+<td>제목 · 면 칩 · [정면|측면|상면|등각] ⟲ ⟳ [맞춤] · 재생 · [3D 표시 ▾]. 한 줄이며 캔버스와 겹치지 않는다</td>
+</tr>
+<tr>
+<td>[3D 표시 ▾] 팝오버</td>
+<td>원근 · 화질 · OFF 표시 · 가려진 선은 점선</td>
+</tr>
+<tr>
+<td>아래 막대</td>
+<td>단면/범위 · 층 k · 이동평균 / XY·Z 과장 · XY 맞춤 · ×200 · 기본값 저장. 두 줄</td>
+</tr>
+<tr>
+<td>3D 위 겹침</td>
+<td>배지는 한 줄이고, 넘치면 "+n"(누르면 펼침). 오른쪽 위 "카메라 선: 앞쪽만 · 켜진 수/전체 ▾"(기본 접힘, 펼침 상태는 이 브라우저에 기억). 왼쪽 아래 범례(한 줄). 오른쪽 아래 방위 표시</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>맞춤 상태에서 겹침 요소(배지 줄, 카메라 선 버튼, 범례, 방위 표시)는 bar 투영 영역과 겹치지 않는다. 카메라 선 패널을 펼쳤을 때만 예외다.</li>
+<li>이를 위해 맞춤은 위·아래 여백을 프로파일 그림의 위 끝과 범례 띠에 맞춘다. bar 가 방위 표시 모서리에 걸리면 옆으로 옮기고, 자리가 없으면 그만큼만 줄인다.</li>
+<li>캔버스 폭 420 px 미만(1280 px 화면)에서는 방위 표시를 빼고, bar 바닥의 MD/CD 화살표만 남긴다.</li>
+</ul>
+<p><strong>90° 회전</strong>
+- 회전축은 bar 의 세로(층) 축이다.
+  - 방위 0° = 정면(카메라가 +z = −CD 쪽), 90° = 오른쪽면(+MD 쪽, 예전 측면), 180° = 뒷면, 270° = 왼쪽면.
+  - ⟳(E) = +90°, ⟲(Q) = −90°. 300 ms 동안 부드럽게 돌며 목표·거리·고도·확대는 유지된다.
+  - 자유 회전한 상태(가장 가까운 90° 에서 2° 넘게 벗어남)에서 누르면, 먼저 그 90° 로 맞추고 돈다. 돌고 있는 중에 누르면 그 회전의 목표에서 한 칸 더 간다.
+- 시점 버튼은 고도를 정한다: 정면 = 0°(방위 0), <strong>측면 = 정면 고도의 방위 90°</strong>, 상면 = 위(방위 0, ⟲ ⟳ 는 화면을 그 축으로 돌림), 등각 = 지금의 등각 고도(방위 0 이 지금 등각 방향, 41.4° 어긋남).
+- 면 칩: "앞면 (0°) · 보이는 쪽: FP2·FP4". 자유 회전이면 "자유 회전". 보이는 쪽은 아래 앞쪽 판정과 같다.
+- 저장: 방위를 URL <code>az</code> 와 이 브라우저에 둔다. bar 를 넘겨도 유지하고, 자유 회전 각은 저장하지 않는다. 옛 링크 <code>view=side</code>(az 없음)는 90° 로 연다.</p>
+<p><strong>카메라 선</strong>
+- 카메라(FP 점)마다 보이는 층을 가로질러 잇는 선을 그린다. 색 = 층 상세 모서리 색이다(<code>palette.CAM_COLORS</code>, 가운데 카메라 2색 추가).
+  - 5·6대의 가운데 카메라는 설계 위치 + X·d 다(보정값 모드는 + Datum).
+  - OFF 카메라는 OFF 표시를 따른다: 추정 = 층 아핀 t + E·p(E 는 s_x·s_y·θ·γ 로), 0,0 = 설계 위치, 측정값 = DB 값.
+- 칩은 설비 카메라 배치대로 놓는다: 4대 2×2, 5대 2·1·2, 6대 2×3. 꺼진 칩은 점선 테두리이고, 카메라 OFF 는 ✕ 다.
+- 모드:
+  - <strong>앞쪽만</strong>(기본): 시선의 수평 방향으로 잰 깊이가 −ε 이상(ε = 설계 반폭 중 큰 것의 2 %)인, 즉 bar 중심보다 앞이나 옆 경계에 있는 카메라. 정면에서 가운데 카메라(깊이 0)는 경계라 포함된다. 회전·자유 회전에 따라 다시 판정한다.
+  - <strong>모두</strong>: 칩으로 켠 카메라 전부.
+  - <strong>없음</strong>: 전부 숨긴다(칩 상태는 보존).
+- <strong>가려진 선은 점선</strong>(기본 켬): 선을 두 번 그린다 — 깊이 검사 실선, 그리고 층판 뒤 구간(깊이 GreaterDepth)의 옅은 점선.
+- 저장: URL <code>fpmode</code>·<code>fpoff</code>(위치 이름 TL/TR/ML/MR/BL/BR 목록)·<code>hidden</code> 과 이 브라우저. 카메라 수가 다른 bar 에는 있는 위치에만 적용한다.
+- 층 상세 그림·카메라 표는 그대로다.</p>
+<h3 id="h-14">2.10 규격과 무관한 µm 단위 (v0.6, rc1 — PLAN I2·I3) — <code>decompose._params</code>, <code>indices.scale_indices</code>, <code>indices.overlap_indices</code></h3>
+<p>설계 규격(220·330·440 mm, a = b = 110·165·220 mm, 설비별 고정)은 DB 에 없다. 그래서 a, b 로 나누는 값(ppm·µrad·면적 비율)은 쓰지 않고 µm 를 기본 단위로 한다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+<th>단위</th>
+<th>이전(v0.5, a = b = 5000 µm)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정규화 위치</td>
+<td>(ξ, η) = P / (설계점의 최대 |x|, 최대 |y|) — 모서리 ±1, 가운데 카메라 (±1, 0)</td>
+<td>—</td>
+<td>P (µm)</td>
+</tr>
+<tr>
+<td>분해</td>
+<td>d_i = t + M (ξ_i, η_i) + r_i, M = [m_xx m_xy; m_yx m_yy] (닫힌 해·최소자승 그대로)</td>
+<td>µm</td>
+<td>ε = M / a</td>
+</tr>
+<tr>
+<td>간격 변화 Δx, Δy, Δ̄</td>
+<td>2 m_xx, 2 m_yy, (Δx+Δy)/2 (층 열 <code>dx</code>, <code>dy</code>, <code>dbar</code>)</td>
+<td>µm</td>
+<td>s_x·2a, s_y·2b, s̄·2a</td>
+</tr>
+<tr>
+<td>회전 변위 R, 전단 변위</td>
+<td>m_yx − m_xy, m_yx + m_xy (<code>rot</code>, <code>shear</code>)</td>
+<td>µm</td>
+<td>θ·2a, γ·2a (a = b)</td>
+</tr>
+<tr>
+<td>Scale-profile</td>
+<td>Δ̄ 의 가운데 층 − 양 끝 (<code>scale_profile_um</code>, 음수 호리병·양수 배럴)</td>
+<td>µm</td>
+<td>ppm × 2a</td>
+</tr>
+<tr>
+<td>Scale-drift · Twist · Shear · Anisotropy 기울기</td>
+<td>각 프로파일의 1차 기울기 × 100 (<code>*_um_per_100</code>)</td>
+<td>µm/100층</td>
+<td>ppm/층·µrad/층 × 2a × 100</td>
+</tr>
+<tr>
+<td>Anisotropy 프로파일</td>
+<td>Δx − Δy 의 가운데 − 양 끝</td>
+<td>µm</td>
+<td></td>
+</tr>
+<tr>
+<td>겹침 손실</td>
+<td>전 층 교집합(설계 사각형 + d)의 중심선 폭이 설계 폭보다 줄어든 양, MD·CD 와 큰 쪽(<code>overlap_loss_md_um</code>, <code>_cd_um</code>, <code>overlap_loss_um</code>). 합집합 확장 <code>union_gain_um</code></td>
+<td>µm</td>
+<td>Overlap = 면적 비율</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>유의성(t 값·Wald)·LOO 오검출 정리·OFF 모서리 추정은 선형 배율이라 그대로다. Tilt·Bow·Zigzag·주기·Envelope·마진율·MARGIN·GRADE 는 a, b 를 쓰지 않아 변화 없다.</li>
+<li>규격이 달라도 µm 값이 같다: 닫힌 해·최소자승은 정확히, 겹침 손실은 이동에 정확히·회전/배율에 O(d²/a) (테스트 <code>test_units_um.py</code>, 4·5·6대, 110·165·220 mm).</li>
+<li>규격 참고값: <code>config/equipment_sizes.yaml</code> 로 설비의 한 변(mm)이 지정되면 화면에서만 ppm = µm ÷ (한 변 µm) × 10⁶ (µrad 도 같은 식), 면적 비율 = (1 − 손실_MD/한 변)(1 − 손실_CD/한 변) 을 괄호 안에 보인다. 엔진·저장값에는 쓰지 않는다.</li>
+<li><strong>임시 하한(I3, 11-11, <code>thresholds.json</code>)</strong>: 설계 마진 M ≈ 100 µm 를 기준으로 "모서리 마진을 약 1 %p 쓰는 크기"(제안 1배)의 <strong>2배로 시작</strong>한다. Scale-profile 2.0 µm(Δ̄), Twist 0.5 µm/100층(회전 변위). BSI 기준: scale 2.0 µm, 겹침 손실 10 µm. 표시 한계(<code>display.json</code>): Scale 2/4 µm, Twist 0.5/1.0 µm/100층, 겹침 손실 5/10 µm. 정식 재보정은 D3(실데이터 누적 후).</li>
+<li>엔진 키가 바뀌므로 기존 데이터셋은 열 때 저장된 층 측정값으로 자동 재계산된다(DB 재로드 불필요, rc5 이후 데이터셋).</li>
+</ul>
+<h3 id="h-15">2.11 등급 변화 원인 (v0.6, rc2 — PLAN A3·A4·A5·A9, F1·F3) — <code>barshape/cause.py</code>, <code>GET /bars/u/{uid}/margin-cause</code></h3>
+<p>DB bar 에서 등급이 왜 바뀌었는지를 마진율과 같은 숫자로 나눈다(④ 원인 패널, bar 표 <code>margin_*</code> 열).</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>층·MARGIN</td>
+<td>m(k) = min_i min(L%_i, W%_i) (우리 계산, 2.2), MARGIN = 누적 최소. 등급 변화 층 = MARGIN 이 A·B·C 하한 아래로 <strong>처음</strong> 내려간 층</td>
+</tr>
+<tr>
+<td>대상 층</td>
+<td>요청한 층, 없으면 마지막 등급 변화 층, 그것도 없으면 m(k) 가 가장 작은 층(등급 변화 없음 — 폭포의 한계선은 다음 등급 하한)</td>
+</tr>
+<tr>
+<td>결정 점</td>
+<td>그 층에서 가장 작은 (카메라, L/W). 동률이면 변위가 큰 쪽. 축 = Y 적층 L←y·W←x, X 적층 반대</td>
+</tr>
+<tr>
+<td>변위 d</td>
+<td>마진율이 쓰는 그대로: FP − 그 홀짝의 표준 Datum(1~20층 평균)</td>
+</tr>
+<tr>
+<td>층 분해</td>
+<td>정규화 위치 (ξ, η) 로 x: d = t_x + (Δx/2)ξ − (rot/2)η + (shear/2)η + r, y: d = t_y + (Δy/2)η + (rot/2)ξ + (shear/2)ξ + r (2.10). r 이 닫음(합 = d, 1e-9)</td>
+</tr>
+<tr>
+<td>형상 분해</td>
+<td>각 성분의 bar 전체 계열을 z̃ = (z − Datum 중심)/반폭 으로 적합해 대상 층의 값으로 나눔. 이동 → 상수 + 경사(z̃) + 휨(z̃²) + 엇갈림(홀짝) + 이동 흔들림 (Envelope), 배율 → 상수 + 간격 추세 (Scale-drift) + 간격 프로파일 (Scale-profile) + 간격 흔들림 (Scale jitter), 회전 → 상수 + 비틀림 (Twist) + 회전 흔들림 (Rotation jitter), 전단 → 상수 + 전단 흔들림 (Shear jitter). 상수항의 합 = <strong>초기 (Datum offset)</strong> (F3). 층 분해의 r 과 LOO 정리 차이는 <strong>국부 변형·측정 (Residual)</strong> 으로 따로 둔다(rc2 까지는 흩어짐에 합침)</td>
+</tr>
+<tr>
+<td>기여·환산</td>
+<td>기여 = c·sign(d) (µm, 음수 = 되돌린 요인), 몫 = 기여/</td>
+</tr>
+<tr>
+<td>갈래 (A11)</td>
+<td>요인을 세 갈래로 묶는다 — <strong>형상·추세 (Trend)</strong> = 경사·휨·엇갈림·간격 추세·간격 프로파일·비틀림, <strong>층별 흔들림 (Jitter)</strong> = 이동·간격·회전·전단 흔들림·국부 변형·측정, <strong>초기 (Datum offset)</strong> = 상수항. 갈래 µm·%p = 그 요인들의 합(세 갈래 합 = 변위 d, 1e-9). 계산은 rc2 와 같고 묶음·이름만 바뀜. 이름은 <code>barshape/labels.json</code>(A12)</td>
+</tr>
+<tr>
+<td>주 요인</td>
+<td>기여가 가장 큰 양의 요인(bar 표 <code>margin_main_factor</code>, 키 <code>f_*</code>)과 그 갈래(<code>margin_main_group</code>, 키 <code>group_*</code>)</td>
+</tr>
+<tr>
+<td>F1 Datum 치우침</td>
+<td>결정 점·축의 21층 이후를 상수·z̃·z̃²·홀짝(HAC)으로 적합하고 Datum 중심으로 거꾸로 연장: β = −적합값 ± 1.96 SE, 마진 환산 100</td>
+</tr>
+<tr>
+<td>한 줄 결론(A10)</td>
+<td>규칙: 갈래를 먼저 쓰고("형상·추세 (Trend) 62 % — 경사 (Tilt) 48 %"), 몫 50 % 이상인 요인만 이름을 앞세우고, 그 외는 "가장 큼 … 가능성". 치우침은 유의(</td>
+</tr>
+<tr>
+<td>빈 경우</td>
+<td>1~20층이 없어 우리 마진이 없으면 <code>no_margin</code>(화면: 앞 시간대를 추가 로드하면 표시), 파일 bar 는 <code>no_db_margin</code></td>
+</tr>
+</tbody>
+</table>
+<p>검증: 합성 bar(경사·초기 이동 기지)에서 닫힘·주 요인·치우침 복원(<code>test_cause.py</code>), 시드·현장 규모 DB 에서 패널의 MARGIN·마진율 = 저장된 우리 값 = DB MARGIN(재현 오차), 등급 변화 층 = 우리 GRADE 가 바뀐 층, bar 표 = 패널, 4·5·6대·Y/X/없음 적층, 응답 &lt; 0.3 s(<code>test_consistency.py</code> (f)).</p>
+<h3 id="h-16">2.12 만약 분석·변위 화살표·초기 20층 진단 (v0.6, rc3 — PLAN A8·A7·F2·F4·F5) — <code>barshape/whatif.py</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>요인 성분</td>
+<td>2.11 의 층 분해·형상 분해를 <strong>모든 층·모든 카메라·두 축</strong>에 그대로 적용해, 요인마다 층별 성분 계열 c_f(k, j, ax) 를 둔다(대상 층 값만이 아니라 계열 전체). Σ_f c_f = d (1e-9). 대상 층의 값 = 2.11 의 요인 µm</td>
+</tr>
+<tr>
+<td>A8 만약 분석 (What-if)</td>
+<td>뺄 요인 집합 F(갈래 = 그 요인 전부)에 대해 d′ = d − Σ_{f∈F} c_f, 마진율 L%·W% = 100(L −</td>
+</tr>
+<tr>
+<td>A7 변위 화살표</td>
+<td>결정 카메라의 그 층 변위를 갈래(형상·추세 → 층별 흔들림 → 초기) 화살표로 이어 그림. 합 = d. 등급 한계 상자 = 허용 상자 반폭 × (1 − 하한/100) (A·B·C). 재생 시 선택 층을 따라감(<code>arrow_path</code>)</td>
+</tr>
+<tr>
+<td>F2 Datum 품질</td>
+<td>결정 카메라·축의 1~20층: 홀·짝별 표준편차 σ, 초기 기울기(µm/100층), 홀 Datum − 짝 Datum, 배율 폭(Δ 의 최대 − 최소), Datum 불확도 σ/√10 과 그 마진 %p = 100·(σ/√10)/L</td>
+</tr>
+<tr>
+<td>F4 기준 바꾸기</td>
+<td>21층 이후 층에만 다른 기준을 적용해 최종 등급·MARGIN 을 다시 계산: (a) 21~40층 홀짝별 평균, (b) 추세 절편(2.11 F1 의 21층 이후 추세를 Datum 중심으로 역연장한 값, 카메라·축마다). 1~20층은 DB 판정 그대로. 40층 미만은 "계산 불가". <strong>진단용, 판정은 표준 Datum</strong></td>
+</tr>
+<tr>
+<td>F5 점 구름</td>
+<td>결정 카메라 1~20층의 실제 FP(●홀 ○짝), 홀·짝 Datum(✕), 안정 위치(◇ = Datum 중심 + F1 역연장 값). 프로파일 t_x·t_y 칸의 1~20층 옅은 띠</td>
+</tr>
+</tbody>
+</table>
+<p>검증: 성분 닫힘(모든 층·카메라·축), 만약 분석의 닫힘(없음 = 원래, 전부 = 100 %), 경사를 빼면 경사 bar 가 A·B 로, 초기 8 µm 이동 bar 는 기준을 바꾸면 A 로, 화살표 합 = 변위, 700층 0.5 s 미만(<code>test_whatif.py</code>); 시드 DB 에서 만약(없음) = 저장된 마진, 전부 = 100 %, DB 등급 = 저장된 최종 등급(<code>test_consistency.py</code> (f)).</p>
+<h3 id="h-17">2.13 추세 구간과 사건 (v0.6, rc3 — PLAN T1 · B1 · X4 · X5; bar 문서 1.1 · 1.6 · 2.4) — <code>barshape/segments_trend.py</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>신호</td>
+<td>경사 MD (Tilt MD) $t_x(k)$, 경사 CD (Tilt CD) $t_y(k)$, 간격 (Scale) $\bar\Delta(k)$, 비틀림 (Twist) $R(k)$ (Datum 변위의 층 분해, 2.10), 엇갈림 (Zigzag) $z(k)$ = 앞뒤 5층 창의 짝수층 평균 − 홀수층 평균(적층 방향 이동, 적층 정보 없으면 홀짝 차가 큰 축), 층별 흔들림 (Jitter) $J(k)$ = 이동 구간 적합 잔차의 21층 이동 표준편차</td>
+</tr>
+<tr>
+<td>구간 분할</td>
+<td>구간별 직선(경계에서 불연속 허용). 후보 경계 5층 간격의 동적 계획법, 벌점 $\beta = c\,\hat\sigma^2\ln N$ ($c$ = 3, $\hat\sigma$ = 1차 차분의 로버스트 척도/√2; 창으로 만든 $z$·$J$ 는 한 직선 둘레의 로버스트 척도), 최소 15층(창으로 만든 $z$·$J$ 는 <strong>30층</strong>, rc4), 60층 미만은 1구간. 400층 넘는 bar 는 후보 간격 10층(rc4 P7, 속도). 각 경계를 ±후보 간격(5 또는 10층)에서 1층 단위로 다시 맞춤(승인 보완 2). 짧은 가운데 구간(≤ 30층)이 계단 하나보다 비싸면 계단 하나로 바꿈</td>
+</tr>
+<tr>
+<td>경계</td>
+<td>불연속이 HAC $</td>
+</tr>
+<tr>
+<td>구간 분류</td>
+<td>유지 (Flat) = $</td>
+</tr>
+<tr>
+<td>사건</td>
+<td>이동·간격·회전 신호(PLAN B1 의 $t_x$·$t_y$·$\bar s$·$\theta$)의 계단·꺾임·튐(엇갈림·흔들림은 구간만, 사건 없음). 성분 변화(tx, ty, Δx, Δy, rot, shear)와 카메라 변화 벡터: <strong>계단·꺾임</strong> = 그 층부터 뒤 10행 평균 − 앞 10행 평균(<code>event_window</code>, 행 = 그 bar 에 있는 층, <strong>구간과 관계없이 bar 전체 범위</strong>에서 자름), <strong>튐</strong> = 그 층 − 바로 앞 3행 평균(<strong>그 튐이 든 구간 안</strong>에서만; 구간 첫 층이면 없음)</td>
+</tr>
+<tr>
+<td>모양 판정 (2.4)</td>
+<td>① 한 카메라 변화가 나머지 RMS 의 3배 이상이고 0.5 µm 이상 → 한 카메라 (single_cam) ② 카메라 변화 벡터를 전체 이동·간격·회전·전단 무늬에 최소제곱 투영, 한 무늬가 제곱합의 60 % 이상 → 그 무늬 ③ 그 밖 = 섞임 (Mixed, 상위 두 무늬)</td>
+</tr>
+<tr>
+<td>구간 몫 (X5)</td>
+<td>구간 변화량 ÷ (그 지표의 구간 변화량 합 + 계단 합), 부호 유지. 분모 절대값이 하한 미만이면 없음</td>
+</tr>
+<tr>
+<td>마진 소모</td>
+<td>결정 점(2.11)·결정 축의 변위를 그 구간(원인 층까지)에서 직선 적합한 변화 × sign(d) ÷ 설계 마진 × 100 (%p)</td>
+</tr>
+<tr>
+<td>저장</td>
+<td>로드·재계산 때 데이터셋 표 <code>bar_segments</code>(1.1 필드 전부, cam_vectors·pattern 포함)·<code>bar_events</code> 로 저장(승인 보완 1), bar 표에 <code>trend_n_segments</code>·<code>n_events</code>·<code>trend_events</code>. 카메라별 구간(FP × dx·dy)만 API 에서 계산. <code>GET /bars/u/{uid}/segments[?cams=true]</code></td>
+</tr>
+</tbody>
+</table>
+<p>검증(합성, 3 시드 × 120 bar, 잡음 0.3 µm): 계단 100 % · 꺾임 93~100 % · 튐 100 % 검출, 경계 오차 중앙값 0~1층 · 최대 4층, 꺾인 뒤 기울기가 CI 안 29~30/30, 추세 없는 bar 의 확정 오검출 0/bar; 한 카메라 계단 → single_cam, 같은 이동 → translation, 바깥쪽 → scale, 회전 → rotation (<code>test_segments_trend.py</code>); 시드·현장 규모 DB 에서 저장·제공(<code>test_consistency.py</code> (i)).</p>
+<h3 id="h-18">2.13a ③ 마진·Grade 환산선 (v0.6, rc4 C 19) — <code>app/margin_grade.py</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>환산선</td>
+<td>마진 소모 $u = 100 - $ 최종 MARGIN 을 지수 $x$ 에 Theil–Sen 직선 $u = b_0 + b_1 x$ (벗어난 bar 에 강함)</td>
+</tr>
+<tr>
+<td>관리 한계</td>
+<td>등급 한계 $L$ (B: $100 - L_A$, C: $100 - L_B$ %p 소모)와 직선의 교점 $x^* = (100 - L - b_0)/b_1$. $b_0 \ge 100 - L$ 이면 값 없이 "이 지수와 무관하게 이미 B 이하 (다른 요인 $b_0$ %p)". $x^*$ 가 bar 값들과 0 의 반대쪽이면 한계 없음</td>
+</tr>
+<tr>
+<td>지렛대</td>
+<td>$h_i = 1/n + (x_i - \bar x)^2/\sum (x - \bar x)^2 &gt; 4/n$ 인 점(최대 3개)을 빼고 다시 맞춘 기울기가 부호가 바뀌거나 50 % 넘게 달라지면 "점 n개가 좌우함", 한계 문구는 "(가능성)"</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-19">2.14 결정 층·지수 결론·Datum 역연장 (v0.6, rc4 0-1 — PLAN B5 · B9 · F5) — <code>barshape/decisive.py</code>, <code>app/story.py</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>교집합 변 (overlap)</td>
+<td>모든 층의 교집합 다각형(2.4 의 Overlap 과 같은 사각형 $p_i + d_i(k)$)에서, 중심을 지나는 MD 선(±)과 CD 선(±)이 만나는 변을 가진 층(최대 4개). 그 층을 빼면 그 축의 교집합 폭이 넓어진다(테스트)</td>
+</tr>
+<tr>
+<td>MARGIN 갱신 (margin)</td>
+<td>bar 의 MARGIN(DB 값, 없으면 우리 값)의 누적 최소가 줄어든 층 중 줄어든 폭이 큰 3개 + 최종 최소가 처음 나온 층</td>
+</tr>
+<tr>
+<td>경사·휨 영향 (tilt · bow)</td>
+<td>$(t_x, t_y)$ 를 층 번호(표준화)에 1차(경사)·2차(휨) 최소제곱 적합했을 때, 그 층을 빼면 최고차 계수 벡터가 바뀌는 크기 $\lVert\Delta\boldsymbol\beta\rVert = \lVert(X^\top X)^{-1}x_k\, r_k\rVert/(1-h_k)$ (닫힌 꼴) 상위 3개. 표시값 = 평균 대비 배수</td>
+</tr>
+<tr>
+<td>지수 결론 (B9)</td>
+<td>지수 카드 → 그 지수의 신호(경사: $t_x, t_y$ · 간격: $\bar\Delta$ · 비틀림 · 엇갈림 · 흔들림)에서 변화량이 가장 큰 비유지 구간 한 줄 + 가장 큰 계단·꺾임 + 관련 결정 층. 휨·겹침은 결정 층만</td>
+</tr>
+<tr>
+<td>Datum 역연장 (F5)</td>
+<td>프로파일 $t_x, t_y$ (Datum 상대값): 21층 이후 값의 직선 적합을 1~21층으로 연장한 점선 — 첫 층들이 이후 흐름을 따랐다면 놓였을 자리(5.7 의 Datum 치우침, 화면 표시는 직선만)</td>
+</tr>
+<tr>
+<td>상면 겹침 그림 (B7)</td>
+<td>모든 층 사각형(설계 + 층 변위)의 교집합 다각형. 변마다 그 변을 만든 층 = 변 가운데 점에서 경계가 가장 가까운 층(같은 층의 이웃 변은 합침), 넓이 유지 = 교집합 넓이 / 설계 사각형 넓이. 화면은 사각형에서의 편차를 확대해 그림(최대 편차 ≈ 그림 폭의 12 %)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-20">2.15 설명 사슬·층 성분 (v0.6, rc4 묶음 6 — PLAN X1 · X2 · X3) — <code>barshape/chain.py</code>, <code>app/explain.py</code>, <code>frontend/src/lib/components.ts</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>층 성분 (카메라 $i$, 정규화 설계 위치 $\xi_i, \eta_i$)</td>
+<td>이동 $(t_x,\ t_y)$ · 간격 $((\Delta x/2)\xi_i,\ (\Delta y/2)\eta_i)$ · 회전 $(-(R/2)\eta_i,\ (R/2)\xi_i)$ · 전단 $((S/2)\eta_i,\ (S/2)\xi_i)$ · 국부 = $d_i$ − 앞의 넷. 다섯의 합 = $d_i$ (정확). 설계 위치가 없는 카메라는 이동 + 국부. 원인 분해(2.11) 3단계와 같은 식을 모든 카메라·두 축에</td>
+</tr>
+<tr>
+<td>창 변화량</td>
+<td>뒤 창 평균 − 앞 창 평균(카메라·성분마다). 카메라 변화 = 성분 변화의 합(1e-9). 층 보기(②) = 파라미터 변화 $\Delta t_x, \Delta t_y, \Delta\Delta x, \Delta\Delta y, \Delta R, \Delta S$ + 국부 = 카메라들의 국부 변화 크기 RMS</td>
+</tr>
+<tr>
+<td>창</td>
+<td>사건 $k$: 앞 10층(이전 구간 안) · $k$ 부터 10층(다음 구간 안). 추세 구간: 구간의 처음·끝 $w = \min(10, \lfloor n/3\rfloor)$ 층. 등급 변화 $k$: Datum 층(1~20) · 층 $k$. 지수 카드: Datum 층 · 마지막 10층</td>
+</tr>
+<tr>
+<td>모양 판정</td>
+<td>카메라 변화 벡터에 2.13 의 판정(한 카메라 → 다섯 무늬 투영 60 % → 섞임)</td>
+</tr>
+<tr>
+<td>마진·등급 (④⑤)</td>
+<td>DB bar 만: MARGIN(DB, 없으면 우리 값)의 누적 최소를 앞·뒤 창에서 읽은 차 = 소모 %p, 창 ±10층 안의 층 등급 하락. 등급 변화의 ③ = 원인 분해(2.11)의 기여 상위 3요인</td>
+</tr>
+<tr>
+<td>3D 성분 보기 (X2)</td>
+<td>모서리 = 표시용 사각형 + (고른 성분의 합) × 편차 확대. 모든 성분 = 전체(측정 그대로)</td>
+</tr>
+<tr>
+<td>추세 · 흔들림 (X2)</td>
+<td>성분마다 모서리·축별 값을 그 신호의 추세 구간(2.13)마다 최소제곱 직선으로 맞춘 것 = 추세, 나머지 = 흔들림(추세 + 흔들림 = 성분, 1e-9). 신호: 이동 = tilt_md·tilt_cd, 간격 = scale, 회전 = twist, 전단·국부 = 모든 구간 경계. 구간이 없으면 bar 전체 한 직선</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-21">2.16 Datum 추세 (v0.6, rc4 묶음 7 — PLAN roll 3, D-1 ~ D-3 · C2) — <code>barshape/datumtrend.py</code>, <code>app/datumtrend.py</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bar 의 Datum</td>
+<td>카메라 $i$ 마다 $\mathbf D_i = (\mathbf D_i^{홀} + \mathbf D_i^{짝})/2$ (보정값, 처음 20층의 홀·짝 평균 — FP 연속 차트의 Datum 점선과 같은 값)</td>
+</tr>
+<tr>
+<td>롤 중앙값 기준</td>
+<td>$\Delta\mathbf D_i = \mathbf D_i - \operatorname{median}_{\text{같은 epoch 의 bar}} \mathbf D_i$ — 카메라 오프셋이 상쇄</td>
+</tr>
+<tr>
+<td>성분</td>
+<td>$\Delta\mathbf D$ 를 층과 같은 방법(2 의 <code>layer_params</code>, 설계 위치)으로: 이동 MD·CD, 간격 $\Delta x, \Delta y$, 회전 $R$, 전단 $S$, 국부(잔차 RMS). 홀짝 차 = 카메라 평균 $(\mathbf D^{짝} - \mathbf D^{홀})$ − 그 중앙값</td>
+</tr>
+<tr>
+<td>변화점 (bar 순서)</td>
+<td>평균의 이진 분할: 나눈 뒤 제곱오차 감소 &gt; $c\,\hat\sigma^2 \ln n$ ($\hat\sigma$ = 1차 차분 MAD $\times 1.4826/\sqrt2$, $c = 3$), 구간 최소 3 bar. 일정한 계열은 0개</td>
+</tr>
+<tr>
+<td>제외 (변화점·관계·결론)</td>
+<td>NG·재시작 bar, 그리고 성분마다 이웃과 동떨어진 bar: 앞뒤 5 bar 이동 중앙값과의 차 $r$ 가 $\max(5 \times 1.4826\,\mathrm{MAD}(r),\ 1\,\mu m)$ 초과. 계열에는 남기고 회색으로 표시</td>
+</tr>
+<tr>
+<td>품질</td>
+<td>$\sigma_D$ = 처음 20층의 Datum 변위 표준편차(카메라·축 평균), $g_D$ = 처음 20층 $\lvert t\rvert$ 의 기울기(µm/층), $\beta$ = 21층 이후 $t_x, t_y$ 직선을 Datum 층 중심으로 연장한 값의 부호 반대</td>
+</tr>
+<tr>
+<td>형상과의 관계</td>
+<td>성분과 경사·간격 프로파일·최종 MARGIN 의 Spearman 순위 상관, 시차 1(앞 bar 의 Datum ↔ 다음 bar)</td>
+</tr>
+<tr>
+<td>사건 대조 (C2)</td>
+<td>변화점이 놓인 bar 의 재시작·정지(≥ 30분)·카메라 OFF 를 함께 표시. 매트릭스 셀 모서리 점(재시작 보라, OFF 주황)</td>
+</tr>
+<tr>
+<td>결론</td>
+<td>이동(가장 큰 확정 계단, 카메라 이동의 모양 판정 2.13) · 안정성(σ_D 중앙값, 2배 넘는 bar) · 영향(최종 MARGIN 과의 순위 상관,</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-22">2.17 설비 비교 (v0.6, rc4 묶음 9 · 12 — PLAN G1 ~ G8 · D2) — <code>barshape/compare.py</code>, <code>app/compare.py</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>결과 변수</td>
+<td>유효 bar 의 최종 MARGIN $y$ (요약 표, DB 데이터셋). NG 는 따로 센다</td>
+</tr>
+<tr>
+<td>모델 보정</td>
+<td>$r = y - \bar y_{\text{모델}}$ (설비마다 모델 구성이 다름)</td>
+</tr>
+<tr>
+<td>설비 효과 (G1)</td>
+<td>롤 평균 잔차의 설비 평균 $\hat u$, $SE = s_{\text{롤}}/\sqrt{n_{\text{롤}}}$; $\tau^2 = \max(\operatorname{var}(\hat u) - \overline{SE^2}, 0)$; 수축 $B = \tau^2/(\tau^2 + SE^2)$, 효과 $= B\hat u$, 95 % CI $= B\hat u \pm 1.96\sqrt B\,SE$</td>
+</tr>
+<tr>
+<td>분류</td>
+<td>$p = 2\Phi(-\lvert\hat u/SE\rvert)$, BH-FDR 5 %: 유의하고 &lt; 0 = 문제, &gt; 0 = 우수, 그 밖 보통 — bar 50개·롤 5개 이상만 판정(τ²·FDR 집합도 이 설비들). bar 15개·롤 2개 이상 ~ 판정 기준 미만 = <strong>표본 적음</strong>: 수축 없는 $\hat u \pm 1.96\,SE$ 를 흐리게 보이고 판정·FDR 에서 뺀다. 그 아래 = 자료 부족(값 없음). 네 기준은 <code>app/display.json</code> <code>compare_levels</code></td>
+</tr>
+<tr>
+<td>깔때기 (G2)</td>
+<td>관측 = 설비의 B/C 이하 bar 수, 기대 = 그 bar 들의 모델 전체 비율 합, 비 = 관측/기대; 한계 $1 \pm z\sqrt{p(1-p)/n}/p$ ($z$ = 1.96, 3.09)</td>
+</tr>
+<tr>
+<td>모델 × 설비 (G4)</td>
+<td>셀 = $r$ + 전체 평균의 평균과 bar 수</td>
+</tr>
+<tr>
+<td>변동 비율 (D2)</td>
+<td>$y$ 의 제곱합을 모델(모델 평균) · 설비($r$ 의 설비 평균) · 롤(설비 안 롤 평균) · bar(나머지)로 — 합 1</td>
+</tr>
+<tr>
+<td>요인 프로파일 (G7)</td>
+<td>요인별 마진 소모 %p(원인 분해 2.11)에서 모델 평균을 뺀 값의 설비 평균 − 전체 평균 ± 1.96 SE</td>
+</tr>
+<tr>
+<td>추세 (G3)</td>
+<td>설비의 일 단위 평균 MARGIN, EWMA ($\lambda$ 0.2), Mann–Kendall (동점 보정 분산): $p &lt; 0.05$ 이고 $\tau &lt; 0$ = 악화, $&gt; 0$ = 개선, 그 밖 안정, 4일 미만 = 자료 부족</td>
+</tr>
+<tr>
+<td>설비 안 변동 (G5)</td>
+<td>모델($y$) · 롤($r$) · 롤 위치(상대 위치 5구간, $r$)의 일원 분산분석 F 검정과 제곱합 몫, 나머지 = bar</td>
+</tr>
+<tr>
+<td>롤 위치 (G6)</td>
+<td>상대 위치 = 롤 안 순서 ÷ (bar 수 − 1) (NG 포함 순서). 구간별 $r$ 평균 ± 1.96 SE; 정지(30분 이상) 직후 bar 와 나머지의 차, Welch t</td>
+</tr>
+<tr>
+<td>방향 (G8)</td>
+<td>경사 방향각(0° = +MD)의 30° 장미, 평균 방향, $R = \lvert\sum e^{i\theta}\rvert/n$, Rayleigh $p$ (Zar 근사). $p &lt; 0.05$ 이고 $R \ge 0.5$ = 체계적 치우침</td>
+</tr>
+<tr>
+<td>설비 결론</td>
+<td>유의한 것만: 설비 효과(문제·우수), CI 가 0 위인 요인 상위 3개, 결정 카메라가 한 곳에 50 % 이상(10개 이상)이면 그 모서리 점검 후보</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-23">2.19 카메라 정렬 검출 (v0.6, rc4 D-2 — PLAN common 3 Q1 · Q3) — <code>barshape/alignment.py</code> · <strong>화면 없음 (검증 미통과)</strong></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>재료</td>
+<td>층마다 카메라 $i$ 의 변위 $\mathbf d_i(k)$ (롤 중앙값 Datum 대비 — bar 사이의 자리 이동이 정보)</td>
+</tr>
+<tr>
+<td>회귀</td>
+<td>$\mathbf e_i = \mathbf d_i - \bar{\mathbf d}<em>{-i}$ (다른 카메라 평균), $\mathbf e_i = \mathbf c_i + \mathbf C_i \bar{\mathbf d}</em>{-i} + \boldsymbol\epsilon$, bar 로 묶은 로버스트 표준오차</td>
+</tr>
+<tr>
+<td>상대 회전·배율</td>
+<td>$\hat\varphi_i = (C_{xy} - C_{yx})/2$, $\hat g_i = (C_{xx} + C_{yy})/2$</td>
+</tr>
+<tr>
+<td>판정 가능</td>
+<td>층 2,000 이상, 평균 이동의 5~95 % 폭이 두 축 모두 20 µm 이상</td>
+</tr>
+<tr>
+<td>판정</td>
+<td>$\lvert\hat\varphi\rvert$ &lt; 0.3° 정상 · &lt; 1° 주의 · 그 이상 점검 필요 (주의·점검은 95 % CI 가 0 을 포함하지 않을 때만)</td>
+</tr>
+<tr>
+<td>검증 (Q3)</td>
+<td>1 통과: 한 카메라 0.3°·1°·2° 회전 복원(CI 안), 돌리지 않은 20개 시드에서 점검 필요 0. <strong>2 미통과</strong>: bar 마다의 비틀림(±30 ppm, 자리와 무관)이 30 bar 에서 우연히 자리와 상관해 최대 1.25° 로 읽힘, 이동에 따라 생기는 비틀림($R \propto t$)은 회전과 구별 불가 — 모서리 카메라 4대와 층마다 자유로운 아핀 변형이면 네 회전 중 한 조합만 식별(4점 아핀 잔차 공간 2차원), 변형을 회귀에 넣으면 실제 회전의 약 2/3 를 흡수</td>
+</tr>
+<tr>
+<td>반영</td>
+<td>PLAN 3.4 에 따라 <strong>화면·신뢰도 표시에 넣지 않음</strong>. 계산·테스트만 둠(xfail 2건으로 한계 고정). 부산 데이터에서 설비별 분포를 본 뒤(3.4-3) 재검토</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-24">2.20 ③ 층 히트맵 가공 · 세로축 · 롤 비교 (v0.6, rc4 D-4 — PLAN C5 · C7 · C8 · C9) — <code>frontend/src/lib/heatDecomp.ts</code>, <code>views/roll/Cards.tsx:RollStats</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이웃 bar 차이 (C8)</td>
+<td>칸 $(p, r)$ = $v_{p,r} - v_{p-1,r}$ (같은 층, 바로 앞 bar). 어느 쪽이 없으면 빈칸</td>
+</tr>
+<tr>
+<td>모양 × 크기 (C7)</td>
+<td>$v_{p,r} \approx u_r\, s_p$ — 공통 층 모양 $u$ (최대 |u| = 1) × bar 별 크기 $s$, 값이 있는 칸만으로 번갈아 최소제곱(60회). 나머지 = $v - u s$, 설명 몫 = $1 - \sum \text{나머지}^2 / \sum v^2$</td>
+</tr>
+<tr>
+<td>세로축 전환 (C5)</td>
+<td>경과 시간 = bar 의 첫 층부터 지난 분. 같은 칸 값을 $L$ 개 시간 구간(폭 = 최대 분 / $L$)에 평균. 판정: 행 평균의 설명 몫 $R^2 = \sum_r n_r(\bar v_r - \bar v)^2 / \sum (v - \bar v)^2$ 를 층 축과 시간 축에서 비교 — 큰 쪽이 무늬를 더 설명(층 = 높이에 따른 원인 가능성, 시간 = 온도·정지 뒤 등 시간에 따른 원인 가능성), 둘 다 0.05 미만이면 "뚜렷한 무늬 없음"</td>
+</tr>
+<tr>
+<td>롤 비교 (C9)</td>
+<td>롤마다 매트릭스 값의 평균 ± $1.96\,s/\sqrt n$ (NG·사용 불가 bar 제외). 변동 몫: 롤 = 롤 평균 사이 제곱합 / 전체 제곱합, bar = 나머지. ③ 은 한 모델이므로 설비·모델 몫은 2.17 의 변동 비율</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-25">2.21 형상 유형 추가 — S자형 · 계단형 · 꺾임형 (v0.6, rc4 D-5 — PLAN B8) — <code>barshape/indices.py</code></h3>
+<table>
+<thead>
+<tr>
+<th>유형</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S자형 (S-shape)</td>
+<td>중심 궤적 $(t_x, t_y)$ 를 $u \in [-1, 1]$ 의 3차까지 맞춘 3차 계수 벡터 $\mathbf c_3$ (HAC Wald) × $2/(3\sqrt3)$ (= $u^3 - u$ 의 최대) = S 볼록 µm. 확정 = |t| &gt; t_min · 크기 ≥ <code>s_shape_um</code> (1.5 µm, 잠정) · 굽는 점 $u^* = -a_2/(3a_3)$ (3차 계수가 큰 축) 이 가운데 60 % 안</td>
+</tr>
+<tr>
+<td>계단형 (Step)</td>
+<td>추세 구간 분할(2.13)의 확정 계단 사건이 경사 MD·CD·간격·비틀림 띠에 있고 크기 ≥ <code>step_shape_um</code> (2.0 µm, 잠정)</td>
+</tr>
+<tr>
+<td>꺾임형 (Kink)</td>
+<td>같은 띠의 확정 꺾임 사건, 기울기 변화 ≥ <code>kink_shape_um_per_100</code> (2.5 µm/100층, 잠정)</td>
+</tr>
+<tr>
+<td>겹침 규칙</td>
+<td>휨·S자·주기가 이미 있는 bar 에는 계단·꺾임을 붙이지 않음(분할이 곡선·파형을 계단·꺾임 조각으로 자름). 유형이 둘 이상이면 복합. 사용 불가 bar 는 그대로</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-26">2.22 변 휨 (Edge bow) (v0.6, rc4 D-5 — PLAN B11) — <code>barshape/indices.py:edge_bow</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>대상</td>
+<td>카메라 5·6대 bar — 한쪽 변(같은 $\operatorname{sign} x$)에 위·아래 모서리 카메라 2대와 가운데 카메라($\lvert\eta\rvert &lt; 0.5$)</td>
+</tr>
+<tr>
+<td>층 값</td>
+<td>$e(k) = s\,[d_{mid,x} - (d_{bot,x} + \lambda(d_{top,x} - d_{bot,x}))]$, $\lambda = (y_{mid} - y_{bot})/(y_{top} - y_{bot})$, $s$ = 변의 바깥 방향 부호 — 모서리를 잇는 직선에서 가운데가 바깥으로 벗어난 µm</td>
+</tr>
+<tr>
+<td>지수</td>
+<td>층 평균(µm, HAC SE)과 층 추세(µm/100층, HAC) — 평균의 |값| 이 큰 변. 4대면 없음(NaN). ④ 상세 지수에만 표시(형상 유형·BSI 아님)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-27">2.23 초기 20층 예측력 (v0.6, rc4 D-5 — PLAN F7) — <code>app/compare.py:early_power</code></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>지표</td>
+<td>처음 20층에서 정해지는 값만: 모서리별 설계 엇갈림 대비 편차 <code>datum_dev_l{1-4}_{x,y}</code> (N = 20, 8개)</td>
+</tr>
+<tr>
+<td>적합</td>
+<td>설비마다 최종 MARGIN 에 릿지 회귀(표준화, λ = 1). <strong>한 bar 씩 빼고 맞춘 예측</strong>(leave-one-out)만 씀</td>
+</tr>
+<tr>
+<td>값</td>
+<td>R² = 1 − Σ(y − ŷ)² / Σ(y − ȳ)² (교차검증, 0 이하 = 설명 못 함), C 이하 판별 AUC = P(C 이하 bar 의 ŷ &lt; 그 밖 bar 의 ŷ) (동점 ½). bar 20개 미만은 자료 부족</td>
+</tr>
+<tr>
+<td>화면</td>
+<td>② 설비 진단, ③ 마진·Grade (같은 답)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-28">3. bar 지수 — <code>indices.bar_indices_subsets</code></h2>
+<p><strong>설계 홀짝 오프셋</strong>: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = <code>pattern_nominal/{모델}.json</code> 의 <code>parity_offset_um</code> (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(<strong>이 차감은 반드시 유지</strong>: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — <code>test_offset_removed_no_fake_zigzag</code>). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.
+<strong>홀짝 엇갈림은 설계된 정상 동작이다(v0.3.6)</strong>: 형상 유형(<code>SHAPE_KINDS</code>)·확정/약한 신호·BSI·롤 요약·형상 분포·② 지수 목록에 넣지 않는다. 값(<code>parity_offset_error_*</code>)은 계산해서 ③ 접이식 "상세 지수" 에 숫자로만 보인다(라벨·판정 없음).
+<strong>교대 성분 분리</strong>: Parity·Zigzag 적합에서 얻은 교대 부분(δ·s + δ₁·s·u)을 c(z) 에서 먼저 뺀 뒤 Tilt·Bow·Periodicity·Envelope 를 계산한다(엇갈림 오차가 다른 지수로 새지 않음).
+<strong>부분집합</strong>: 같은 지수를 홀수층만(<code>odd__*</code>)·짝수층만(<code>even__*</code>)으로 다시 계산한다(부분집합에서는 Parity·Zigzag = NaN). 진단 <code>diff__*</code> = 짝 − 홀: Tilt·Bow 는 벡터 차와 공분산 합의 Wald, Scale-profile·Twist 는 차 / √(SE²+SE²). <code>diff__kinds</code> = 확정(등가 |t|&gt;3 + 실무 하한)된 차이 목록(예: 짝수층만 기울어짐 → tilt).</p>
+<table>
+<thead>
+<tr>
+<th>지수</th>
+<th>컬럼</th>
+<th>정의</th>
+<th>단위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tilt 크기</td>
+<td><code>tilt_um_per_layer</code></td>
+<td>c(z)=(t_x,t_y) 의 1차 최소자승 기울기 ‖g‖. <strong>UI 는 ×100 해서 µm/100층으로 표기</strong></td>
+<td>µm/층</td>
+</tr>
+<tr>
+<td>Tilt 방향</td>
+<td><code>tilt_dir_deg</code> (+ <code>_ci95</code> ±deg, <code>_uncertain</code>)</td>
+<td>atan2(g_y, g_x), 0°=+MD, 반시계. ± = 1.96·SE(φ) (델타법). ‖g‖ &lt; 3·SE_radial 이면 "방향 불확실"</td>
+<td>deg</td>
+</tr>
+<tr>
+<td>Tilt MD·CD 성분 (v0.3.4)</td>
+<td><code>tilt_x_um_per_layer</code>, <code>tilt_y_um_per_layer</code> (+ <code>_se</code>, <code>_t</code>, <code>_ci95_lo/hi</code>)</td>
+<td>부호 있는 g_x(MD), g_y(CD). SE = √Σ_ii (Tilt 결합 HAC 공분산의 대각), t = g/SE, CI = g ± 1.96·SE. ② 롤 매트릭스 발산형 색에 사용</td>
+<td>µm/층</td>
+</tr>
+<tr>
+<td>Bow</td>
+<td><code>bow_um</code></td>
+<td>u=(z−z_mid)/half 로 2차 적합, h = c₂/half², Bow = ‖h‖·(N/2)², N = z 범위 층수 (중간층 처짐)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>Bow 방향</td>
+<td><code>bow_dir_deg</code> (+ <code>_ci95</code>, <code>_uncertain</code>)</td>
+<td>중간층이 볼록하게 나간 방향 = atan2(−h_y, −h_x). ± 와 "불확실" 은 Tilt 와 같음</td>
+<td>deg</td>
+</tr>
+<tr>
+<td><strong>Parity offset error</strong></td>
+<td><code>parity_offset_error_um</code> (+<code>_x_um</code>, <code>_y_um</code>, <code>_dir_deg</code>)</td>
+<td>설계 홀짝 오프셋을 뺀 FP′ 에서 c 를 [1, u, u², s, s·u] 에 결합 적합(s = 짝수층 +1 / 홀수층 −1). 축별 값 = median(짝수층 t′) − median(홀수층 t′) (2차 추세 제거 후; 설계값을 다시 빼지 않음). 크기·CI·판정은 회귀 <strong>2δ</strong>(짝−홀) 의 HAC 공분산 → Wald χ²(2). 축별 CI = 값 ± 1.96·2·SE(δ). <code>_reg_um</code> = 2δ</td>
+<td>µm</td>
+</tr>
+<tr>
+<td><strong>Zigzag (엇갈림 드리프트)</strong></td>
+<td><code>zigzag_um_per_100</code> (+<code>_dir_deg</code>)</td>
+<td>같은 적합의 s·u 계수 δ₁ → 짝−홀 차의 층 방향 변화 2δ₁/half·100. Wald χ²(2) (HAC)</td>
+<td>µm/100층</td>
+</tr>
+<tr>
+<td>교대 잔차 RMS (보조)</td>
+<td><code>zigzag_alt_rms_um</code></td>
+<td>위 적합 잔차 e 에 s 를 곱해 w=51층(<code>labels.zigzag_alt_window</code>) 이동평균한 값의 RMS 에서 잡음 하한 σ²/w 를 뺀 √ × 2. <strong>표시만, 라벨 미사용</strong></td>
+<td>µm</td>
+</tr>
+<tr>
+<td>Periodicity</td>
+<td><code>period_layers</code>, <code>period_wavelength_mm</code>, <code>period_amp_um</code>, <code>period_power_ratio</code></td>
+<td><strong>중심 궤적 c(z)</strong> 에서 2차 추세와 지그재그 성분을 뺀 뒤 x,y FFT 파워를 합한다(16배 zero-pad). 탐색 대역은 주기 4층 ~ N/3층. 피크 주파수 f 에서 사인을 최소자승 적합해 진폭을 구하고, 파장 = layer_pitch_mm / f, power_ratio = 피크 ±1.5/N 의 파워 / 대역 전체 파워</td>
+<td>층, mm, µm, —</td>
+</tr>
+<tr>
+<td>Envelope</td>
+<td><code>envelope_rms_um</code>, <code>envelope_p99_um</code></td>
+<td>추세·지그재그·주 주기 성분을 뺀 c 잔차 크기의 RMS / p99</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>Scale-profile</td>
+<td><code>scale_profile_um</code> (+ <code>_x_um</code>, <code>_y_um</code>)</td>
+<td>평균 간격 변화 Δ̄ 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. <strong>waist &lt; 0, barrel &gt; 0</strong> (v0.6 이전 <code>scale_profile_ppm</code> = 이 값 ÷ 2a, 2.10 절)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>Scale-drift</td>
+<td><code>scale_drift_um_per_100</code></td>
+<td>Δ̄ 의 1차 기울기 × 100</td>
+<td>µm/100층</td>
+</tr>
+<tr>
+<td>Twist</td>
+<td><code>twist_um_per_100</code></td>
+<td>회전 변위의 1차 기울기 × 100 (부호 있음)</td>
+<td>µm/100층</td>
+</tr>
+<tr>
+<td>Anisotropy 기울기</td>
+<td><code>anisotropy_drift_um_per_100</code></td>
+<td>(Δx−Δy)(z) 의 1차 기울기 × 100</td>
+<td>µm/100층</td>
+</tr>
+<tr>
+<td>Anisotropy 프로파일</td>
+<td><code>anisotropy_profile_um</code></td>
+<td>(Δx−Δy)(z) 를 u 에 2차 적합, −c₂ (중간층 − 양끝)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>Shear 기울기</td>
+<td><code>shear_drift_um_per_100</code></td>
+<td>전단 변위의 1차 기울기 × 100</td>
+<td>µm/100층</td>
+</tr>
+<tr>
+<td>(평균 수준)</td>
+<td><code>anisotropy_mean_um</code>, <code>shear_mean_um</code>, <code>rot_mean_um</code>, <code>scale_mean_um</code></td>
+<td><strong>계산하지 않음 → null</strong>, note "캘리브레이션 전 관측 불가" (7절)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Overlap loss</td>
+<td><code>overlap_loss_um</code> (+ <code>_md_um</code>, <code>_cd_um</code>)</td>
+<td>가상 복원 사각형 Q_k = {p_i + d_i(k)} (과장 없음) 전 층 교집합이 설계(2a, 2b)보다 가운데를 지나는 선에서 좁아진 폭, MD·CD 중 큰 쪽 (shapely)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>Union gain</td>
+<td><code>union_gain_um</code></td>
+<td>전 층 모서리점의 볼록껍질이 설계보다 넓어진 폭 (MD·CD 중 큰 쪽, 볼록 근사)</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>Residual</td>
+<td><code>residual_rms_um</code></td>
+<td>층 residual 의 RMS</td>
+<td>µm</td>
+</tr>
+<tr>
+<td>BSI</td>
+<td><code>bsi</code></td>
+<td>Σ w_j·(</td>
+<td>f_j</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-29">4. 불확도(SE·CI)와 형상 유형 라벨 (<code>indices._with_ci</code>, <code>indices.classify</code>)</h2>
+<h3 id="h-30">4.1 SE·t·95% CI</h3>
+<p>Tilt, Bow, Zigzag, Parity offset error, Twist, Scale-profile 은 값과 함께 <code>{key}_se</code>, <code>{key}_t</code>, <code>{key}_ci95_lo</code>, <code>{key}_ci95_hi</code> 를 반환한다. 스칼라 지수(Twist, Scale-profile)는 t = 값/SE, CI = 값 ± 1.96·SE 이다. 크기형 지수(Tilt, Bow, Zigzag, Parity offset error)의 t·CI 는 아래 Wald·프로파일 우도로 구한다.
+SE 는 <strong>Newey–West HAC</strong> 로 구한다(<code>thresholds.json</code> 의 <code>se.method = "hac"</code>). 층 순서대로의 잔차 자기상관을 반영한다.
+cov = (VᵀV)⁻¹ · S · (VᵀV)⁻¹ · n/(n−p),  S = Σ_t g_t g_tᵀ + Σ_{l=1..L} (1 − l/(L+1)) Σ_t (g_t g_{t−l}ᵀ + g_{t−l} g_tᵀ),  g_t = e_t·v_t
+lag L = floor(4·(N/100)^(2/9)) 이고, 600층이면 L = 5 이다. 결측 층이 있으면 실제 층 순서를 그대로 쓴다. <code>se.method = "iid"</code> 로 두면 기존 OLS SE 를 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>지수</th>
+<th>적합</th>
+<th>SE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tilt</td>
+<td>t_x(z), t_y(z) 를 같은 설계행렬로 1차 적합</td>
+<td>벡터 v = (g_x, g_y) 의 <strong>결합 HAC 공분산 Σ</strong> (두 계열의 score 를 쌓아 계산하므로 교차공분산 포함). 아래 Wald 판정 사용</td>
+</tr>
+<tr>
+<td>Bow</td>
+<td>t_x, t_y 를 u 에 2차</td>
+<td>v = (c₂ₓ, c₂ᵧ)·(N/2)²/half² 와 그 결합 Σ. 아래 Wald 판정 사용</td>
+</tr>
+<tr>
+<td>Twist</td>
+<td>θ(z) 1차</td>
+<td>기울기 SE</td>
+</tr>
+<tr>
+<td>Scale-profile</td>
+<td>s̄(z) = (s_x+s_y)/2 를 u 에 2차</td>
+<td>c₂ 의 SE (값 = −c₂)</td>
+</tr>
+<tr>
+<td>Parity offset error, Zigzag</td>
+<td>t_x, t_y 를 [1, u, u², s, s·u] 에 결합 적합</td>
+<td>(δ_x, δ_y)×2 와 (δ₁ₓ, δ₁ᵧ)×2·100/half 의 결합 Σ. Wald 판정</td>
+</tr>
+</tbody>
+</table>
+<p><strong>크기형 지수(Tilt, Bow, Zigzag, Parity)의 판정은 Wald χ²(2) 로 한다</strong>. 귀무가설에서 ‖v‖/SE 는 t 분포가 아니라 χ(2)(Rayleigh) 분포를 따른다. 그래서 스칼라와 같은 임계값을 쓰면 오검출이 커진다(이론값: &gt;3 이면 1.1%, 2~3 이면 12.4%).
+- W = vᵀΣ⁻¹v ~ χ²(2), p = exp(−W/2).
+- <code>{key}_t</code> 는 <strong>같은 꼬리확률을 갖는 스칼라 |t|</strong> = Φ⁻¹(1 − p/2) 로 둔다. 그러면 확정(|t|&gt;3 ↔ p&lt;0.27% ↔ W&gt;11.83)과 약한 신호(|t|&gt;2 ↔ p&lt;4.55% ↔ W&gt;6.18)에 같은 임계값 <code>t_min</code>, <code>t_weak</code> 를 그대로 쓸 수 있다. <code>{key}_wald</code>, <code>{key}_p</code> 도 반환한다.
+- 크기 CI 는 <strong>프로파일 우도</strong> {r ≥ 0 : min_φ (v − r·u_φ)ᵀΣ⁻¹(v − r·u_φ) ≤ χ²₁(0.95) = 3.84} 로 구한다. 비대칭이고 하한이 0 일 수 있다. <code>{key}_se</code> 는 반경 방향 SE √(ûᵀΣû) 이다.</p>
+<p>정상 bar 몬테카를로 (<code>test_wald_calibration_normal_bars</code>, n=1000, HAC lag 5):</p>
+<table>
+<thead>
+<tr>
+<th>지수</th>
+<th>Wald 확정 (명목 0.27%)</th>
+<th>Wald 약한 신호 (명목 4.28%)</th>
+<th>기존 ‖v‖/SE &gt;3</th>
+<th>기존 2&lt;‖v‖/SE≤3</th>
+<th>라벨 확정 (실무 하한 포함)</th>
+<th>라벨 약한 신호</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tilt</td>
+<td>0.30%</td>
+<td>5.10%</td>
+<td>1.90%</td>
+<td>13.20%</td>
+<td>0.00%</td>
+<td>0.00%</td>
+</tr>
+<tr>
+<td>Bow</td>
+<td>0.50%</td>
+<td>4.50%</td>
+<td>1.40%</td>
+<td>13.10%</td>
+<td>0.00%</td>
+<td>0.00%</td>
+</tr>
+<tr>
+<td>Zigzag</td>
+<td>0.30%</td>
+<td>5.60%</td>
+<td>1.10%</td>
+<td>14.20%</td>
+<td>0.00%</td>
+<td>0.00%</td>
+</tr>
+<tr>
+<td>Parity</td>
+<td>0.30%</td>
+<td>4.50%</td>
+<td>1.40%</td>
+<td>14.70%</td>
+<td>0.00%</td>
+<td>0.00%</td>
+</tr>
+</tbody>
+</table>
+<p>Wald 는 명목값 근처이고 HAC 의 소표본 효과로 약간 자유롭다(binomial SD: 0.16%p, 0.64%p). 기존 규칙은 Rayleigh 이론값대로 약 5배, 3배 오검출했다. 실무 하한(2.5 µm/100층, 1.5 µm)까지 적용하면 정상 bar 에서는 라벨이 하나도 붙지 않는다.</p>
+<p><strong>HAC 를 쓰는 이유 (<code>test_hac_off_label_table</code>, 몬테카를로 케이스당 100개, 크기형은 Wald, 생성기 0.3.0)</strong>: 장주기 잔차가 있으면 iid SE 가 유의성을 부풀린다.</p>
+<table>
+<thead>
+<tr>
+<th>진짜 케이스</th>
+<th>유의성만 오검출 iid</th>
+<th>유의성만 오검출 HAC</th>
+<th>확정 라벨 오검출 HAC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>normal</td>
+<td>1% (scale 1)</td>
+<td>3%</td>
+<td>1%</td>
+</tr>
+<tr>
+<td>zigzag (짝−홀 차 선형 변화)</td>
+<td>1%</td>
+<td>3%</td>
+<td>1%</td>
+</tr>
+<tr>
+<td>parity (상수 짝−홀 차)</td>
+<td>1%</td>
+<td>3%</td>
+<td>1%</td>
+</tr>
+<tr>
+<td>periodic 31.4층</td>
+<td>0%</td>
+<td>2%</td>
+<td>1%</td>
+</tr>
+<tr>
+<td>periodic 80층</td>
+<td><strong>9% (bow)</strong></td>
+<td>2% (bow 0)</td>
+<td>1%</td>
+</tr>
+<tr>
+<td>periodic 150층</td>
+<td><strong>48% (tilt)</strong></td>
+<td>2% (tilt 0)</td>
+<td>1%</td>
+</tr>
+<tr>
+<td>tilt / bow / waist / barrel / twist</td>
+<td>0–2%</td>
+<td>1–3%</td>
+<td>0–1%</td>
+</tr>
+</tbody>
+</table>
+<p>(Wald 도입 전에는 크기형 t 를 χ(2) 가 아니라 t 로 보정했기 때문에 iid 80층이 36% 로 보였다. 그 중 보정 오류 몫을 빼면 9% 다.)</p>
+<p>이 합성 조건(주기 31.4층, 홀짝 교대)에서는 iid 도 유의성을 부풀리지 않았다. 교대 성분은 잔차가 음의 자기상관이고, 짧은 주기 사인은 RSS 를 키우기 때문이다. 다만 롤러 둘레가 크거나 웹 드리프트처럼 주기가 80층 이상인 성분이 있으면 iid 는 tilt/bow 를 거짓 유의로 만든다. 확정 라벨은 실무 하한이 이중 안전장치 역할을 한다.</p>
+<h3 id="h-31">4.2 라벨 규칙</h3>
+<p>tilt/bow/twist/waist/barrel 은 <strong>통계적 유의성(|t| &gt; t_min = 3)</strong> 과 <strong>실무 하한</strong>(합성 최소 진폭의 절반)을 <strong>둘 다</strong> 만족할 때 붙인다. waist/barrel 은 하한 없이 유의성과 부호만으로 판정한다.</p>
+<table>
+<thead>
+<tr>
+<th>라벨</th>
+<th>조건</th>
+<th>실무 하한</th>
+<th>근거 (합성 범위)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tilt</td>
+<td>Wald 등가 t &gt; 3 (W &gt; 11.83) 이고 tilt × 100 ≥ 하한</td>
+<td>2.5 µm/100층</td>
+<td>5–20</td>
+</tr>
+<tr>
+<td>bow</td>
+<td>Wald 등가 t &gt; 3 (W &gt; 11.83) 이고 bow_um ≥ 하한</td>
+<td>1.5 µm</td>
+<td>3–8</td>
+</tr>
+<tr>
+<td>waist / barrel</td>
+<td>scale_profile 의 t &lt; −3 → waist, t &gt; +3 → barrel, 그리고 |값| ≥ 하한</td>
+<td>2.0 µm (<code>scale_profile_um</code>; v0.6 이전 없음)</td>
+<td>20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm → 유의 진폭 ≈ 44 ppm</td>
+</tr>
+<tr>
+<td>twist</td>
+<td>|t| &gt; 3 이고 |twist| ≥ 하한</td>
+<td>0.5 µm/100층 (<code>thresholds.json</code> <code>twist_um_per_100</code>; 옛 0.25 µrad/층)</td>
+<td>0.5–2</td>
+</tr>
+<tr>
+<td>zigzag</td>
+<td>Wald 등가 t &gt; 3 이고 zigzag ≥ 하한</td>
+<td>0.15 µm/100층</td>
+<td>짝−홀 차가 −span/2 → +span/2 로 선형 변화, span 2–5 µm (0.33–0.83 µm/100층)</td>
+</tr>
+<tr>
+<td>periodic</td>
+<td>period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2</td>
+<td>—</td>
+<td>3 µm, 31.4층</td>
+</tr>
+</tbody>
+</table>
+<p><strong>2단계 판정</strong>: 위 조건(|t| &gt; 3 + 실무 하한)을 만족하면 <strong>확정</strong>(<code>shape_kinds</code>)이다. 실무 하한은 만족하지만 2 &lt; |t| ≤ 3 이면 <strong>약한 신호</strong>(<code>weak_kinds</code>)다. 약한 신호는 표시만 하고 라벨·BSI·리본 타일 색에는 넣지 않는다. bar 하나에서 판정하는 항목이 5개 이상이라, |t| &gt; 2 하나로 확정하면 정상 bar 전체의 오검출률이 판정 수만큼 커진다(하한이 없을 때 최대 약 20%).
+UI 표시: ② 카드에서 확정은 색, 약한 신호는 빗금 + "약한 신호" 툴팁, 그 외는 회색이다. ③ 리본은 t 통계가 있는 지수(Tilt·Bow·Scale·Twist)일 때 확정만 타일 색에 반영하고, 약한 신호는 타일 모서리에 점으로 표시한다.</p>
+<p>확정 라벨이 없으면 <code>normal</code>, 하나면 그 이름, 둘 이상이면 <code>mixed</code>(<code>shape_kinds</code> 에 목록)로 둔다. BSI 의 scale 항은 <code>bsi.scale_ref_um</code> = 2.0 µm 으로 정규화한다(옛 <code>scale_ref_ppm</code> 30 ppm).</p>
+<h3 id="h-32">4.3 합성 데이터 성능 (seed 20261029, 생성기 0.3.0, HAC SE, <code>test_scale_significance</code>)</h3>
+<p>scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag 포함; 생성기 성분 parity 는 v0.3.6 부터 형상 유형이 아니므로 정답에서도 뺀다). waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고). waist 20–30 ppm 에는 manifest <code>waist_episodes</code> 의 에피소드 bar 10개(현재 EQ03 bar 46–55)가 포함되어 있다.</p>
+<table>
+<thead>
+<tr>
+<th>구간</th>
+<th>n</th>
+<th>|t|&gt;2.0</th>
+<th>|t|&gt;2.5</th>
+<th>|t|&gt;3.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>waist 20–30 ppm</td>
+<td>11</td>
+<td>27%</td>
+<td>9%</td>
+<td>9%</td>
+</tr>
+<tr>
+<td>waist 30–40 ppm</td>
+<td>3</td>
+<td>100%</td>
+<td>67%</td>
+<td>67%</td>
+</tr>
+<tr>
+<td>waist 40–50 ppm</td>
+<td>7</td>
+<td>100%</td>
+<td>71%</td>
+<td>71%</td>
+</tr>
+<tr>
+<td>barrel 20–30 ppm</td>
+<td>1</td>
+<td>0%</td>
+<td>0%</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>barrel 30–40 ppm</td>
+<td>2</td>
+<td>100%</td>
+<td>0%</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>barrel 40–50 ppm</td>
+<td>7</td>
+<td>100%</td>
+<td>86%</td>
+<td>43%</td>
+</tr>
+<tr>
+<td>정상(waist/barrel 없음) 오검출</td>
+<td>209</td>
+<td>4%</td>
+<td>1%</td>
+<td>0%</td>
+</tr>
+</tbody>
+</table>
+<p>정상 bar 107개 중 확정 라벨이 하나라도 붙는 비율은 0%, 약한 신호는 3.7% 이다.</p>
+<p>구간별 n 이 작아서 비율의 불확도가 크다(±20%p 수준). 이 데이터 조건(σ=1.5 µm, a=5000 µm, 600층)에서 50 ppm 미만의 호리병은 bar 1개만으로는 안정적으로 판정하기 어렵다. 같은 롤·epoch 의 bar 들을 모아서 보는 것이 필요하다(6절: 에피소드 bar 46–55 단일 확정 1/10 → 풀링 −17.5 ppm, t = −4.0).</p>
+<p><strong>실형식 합성(<code>gen_stacker_like.py</code>, <code>test_stacker_like</code>)</strong>: 설계 −1100 µm 대비 실제 −1097 / (−1100, +1.5) / (−1103, −1) µm 인 bar 의 Parity offset error 가 축별 ±0.35 µm 안에서 복원되고, 짝수층만 12 µm/100층 기울어진 bar 는 <code>even__tilt</code> 확정·<code>odd__tilt</code> 비확정·<code>diff__kinds = tilt</code> 로 드러난다.</p>
+<h2 id="h-33">5. Epoch 분할 (<code>reference.detect_epochs</code>, <code>equipment_epochs</code>, <code>label_product</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>신호</td>
+<td>적층 순 B_i(n) = R0_i(n) (정규 모서리 4점 × 2축 = 8채널)</td>
+</tr>
+<tr>
+<td>계단 통계</td>
+<td>ΔB_i(n) = median(B_i[n..n+4]) − median(B_i[n−5..n−1]). 양 끝에서는 창을 가능한 만큼 줄이되 양쪽이 각각 ≥3 bar 일 때만 계산</td>
+</tr>
+<tr>
+<td>후보</td>
+<td>|ΔB_i(n)| &gt; 50 µm 인 채널이 ≥ 2</td>
+</tr>
+<tr>
+<td>국소 최대</td>
+<td>중앙값 창 때문에 깨끗한 계단 주변 ±2 bar 에서 ΔB 가 평평하므로, 연속 후보 구간마다 <strong>두 구간 L1 비용(각 구간 중앙값 기준 절대편차 합)이 최소인 분할점</strong> 하나를 고른다</td>
+</tr>
+<tr>
+<td>검출 단위</td>
+<td>(설비, 모델) 시계열마다 위 판정. 시각이 있으면 세그먼트 시작 시각 순, 없으면 bar 번호 순. NG·지수 계산 불가 세그먼트 제외</td>
+</tr>
+<tr>
+<td>경계 구간</td>
+<td>검출마다 [그 모델의 이전 epoch 마지막 bar 끝 시각, 새 epoch 첫 bar 시작 시각] — 재조정은 이 구간 안에서 일어났다</td>
+</tr>
+<tr>
+<td>병합</td>
+<td><code>maintenance.csv</code>(date 또는 bar_after)를 우선 사용, 허용 범위 안의 검출은 확인(confirmed). 같은 설비의 여러 모델 검출이 24 h(<code>loader.json</code> epoch_merge_hours, 시각 없으면 ±2 bar) 안이면 하나의 경계로 병합하고 구간은 교집합(겹치지 않으면 합집합)</td>
+</tr>
+<tr>
+<td>모델별 적용 (<code>reference.label_product</code>)</td>
+<td>근거 <code>evidence</code>: <strong>detected</strong> = 그 모델에서 검출(자기 첫 새 bar 부터 새 epoch) · <strong>maintenance</strong> = 기록 시각 · <strong>self</strong> = 그 모델에서는 검출되지 않았지만 구간 앞뒤에 사용 가능한 bar 가 각 ≥3개이고, 앞 3개 + 구간 안 + 뒤 3개의 두 구간 L1 분할에서 계단이 <code>self_jump_um</code>(25 µm) 을 넘는 채널이 ≥2 → 그 분할점이 경계 · <strong>propagated</strong> = 그 외: 구간 중점 기준으로 나누고 구간에 걸치는 bar 에 <code>epoch_uncertain</code></td>
+</tr>
+<tr>
+<td>epoch 불확실 bar</td>
+<td>지수·리본 표시는 유지, R1 기준선·기준 층수(최빈값)·풀링에서 제외 (층수 불일치 검사는 받음)</td>
+</tr>
+<tr>
+<td>R1</td>
+<td>(설비, 모델, epoch) 별 B 의 중앙값 (NG·불확실 제외). b_rel = B − R1</td>
+</tr>
+</tbody>
+</table>
+<p>검증한 경우: 롤 경계 ≤10 µm 리셋은 검출하지 않음, 중심화하지 않은 tilt 20 µm/100층 bar(중앙값이 ~60 µm 이동)를 롤 중간과 롤 경계 직전에 넣어도 검출하지 않음, manifest <code>epoch_jumps</code> 의 bar(현재 EQ03 bar 31)는 검출됨.</p>
+<h2 id="h-34">6. 이동창 풀링 프로파일 (<code>barshape/pooling.py</code>, 설계서 5.2)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>창</td>
+<td>같은 (모델, epoch, roll) 구간 안에서 연속 k bar(기본 10), step 1. 구간이 k 보다 짧으면 그 구간 전체를 창 하나로 둔다(n_bars &lt; k)</td>
+</tr>
+<tr>
+<td>제외</td>
+<td>NG 세그먼트, 층수 불일치 bar(z 길이가 달라 평균 불가), epoch 불확실 bar, 지수 계산 불가 세그먼트 (<code>in_pooling</code>)</td>
+</tr>
+<tr>
+<td>평균 프로파일</td>
+<td>각 bar 의 t_x, t_y, Δx, Δy, 회전·전단 변위(v0.6 µm; 이전 s_x, s_y, θ, γ)를 공통 정수 층 격자에 선형 보간한 뒤 층별 평균</td>
+</tr>
+<tr>
+<td>지수</td>
+<td>평균 프로파일에 단일 bar 와 같은 식(3절)을 적용한다: <code>scale_profile</code>(µm, v0.6 이전 ppm), <code>tilt</code>(µm/100층), <code>bow</code>(µm), <code>twist</code>(µm/100층, 이전 µrad/층). SE 는 HAC, 95% CI, tier(확정 |t|&gt;3 / 약한 2&lt;|t|≤3)</td>
+</tr>
+<tr>
+<td>성질</td>
+<td>2차·1차 적합이 선형이므로 풀링 계수 = 개별 bar 계수의 평균이다. SE 는 약 1/√k 로 줄어 k=10 이면 scale SE 는 약 4.5 ppm 이다. c(z) 기반 지수는 벡터 평균이라 방향이 다른 tilt 는 서로 상쇄된다(평균 형상을 나타냄)</td>
+</tr>
+</tbody>
+</table>
+<p>합성 검증(<code>test_pooled_*</code>, 생성기 0.3.0): manifest <code>waist_episodes</code> 의 에피소드(현재 EQ03 bar 46–55, 20–30 ppm, 정답 평균 −25.0)는 단일 bar 로 확정 1/10 이었다. 풀링(k=10)하면 <strong>−17.5 ppm, 95% CI −26.1…−8.9, t = −4.0 → 확정</strong>이다. 추정값이 정답보다 낮은 것은 이 10개 bar 의 잡음 실현값이다(풀링 값 = 개별 bar 추정의 평균). waist/barrel 이 없는 창 71개의 확정률은 0% 였다.</p>
+<h2 id="h-35">7. Reference 불변성 (설계서 4.5) — 테스트 <code>test_invariant_under_camera_offsets</code></h2>
+<p><code>indices.REFERENCE_INVARIANT</code> 에 속한 지수는 두 경우 모두 값이 같아야 한다. (1) FP 에 모서리별 임의 상수(±500 µm)를 더했을 때: 상대 1e-9 이내. (2) 기준을 R0 → R0' 로 바꾸고 임의 상수를 더 얹었을 때: 상대 1e-6 이내, 겹침 손실·합집합 확장은 1 µm 이내(v0.6, 이전 면적 비율 2e-3)(상수의 비강체 성분이 사각형 모양을 미세하게 바꾸기 때문). <code>residual_rms_um</code> 은 기준에 따라 달라지므로 같은 설비·epoch 안에서만 비교한다.</p>
+<p><strong>관측 불가능한 양</strong>: 회전 θ·배율 s·anisotropy (s_x−s_y)·전단 γ 의 <strong>평균 수준</strong>은 d_i = FP_i − R0_i 에서 R0 가 모서리별 임의 상수이므로, R0 에 남은 카메라 오프셋 C 의 비강체 성분이 그대로 평균값이 된다. 즉 R0 선택에 따라 정해지는 임의 상수이고 캘리브레이션(C_i 의 설계 좌표) 없이는 관측 불가능하다. (R0 = 중앙값일 때 tilt bar 에서 수십 ppm 이 나오던 현상이 이것이다.) 따라서 평균은 지수로 내지 않고 null 로 반환하며, z 에 대한 기울기·곡률(R0·C 에 불변)만 지수로 쓴다. 테스트 <code>test_mean_levels_unobservable_and_shape_terms_invariant</code> (manifest <code>acceptance_bars</code> 의 tilt+waist bar — 현재 EQ03 Bar 44, 상수 오프셋·R0/R0′).</p>
+<blockquote>
+<p>2026-11-22 (설계서 부록 D v0.3.45): 엔진의 글만 바뀜 — 이 문서의 수식 · 지수 정의는 그대로. 엔진 키는 바뀜(이전 판의 데이터 세트는 열 때 한 번 다시 계산).</p>
+</blockquote>
+<h2 id="h-36">8. 롤 단위 현상 표지 · 현상 지도 · 가름 (v0.7 7단계 차례 1 — <code>backend/app/eqview/</code>)</h2>
+<p>엔진(<code>barshape/</code>)의 계산은 그대로 — 아래는 그 위에 얹은 <strong>새 셈</strong>이다(설계서 부록 D v0.3.46). 문턱의 출처(모두 rc8 의 수 — 새 수 0)는 <code>docs/v070_reports/S7_차례1_문턱_출처.md</code>(본 가지 feat/v0.7).</p>
+<h3 id="h-37">8.1 롤 하나에서 본 현상(L1 — <code>eqview/measure</code> · <code>eqpass</code> · <code>phenom</code>)</h3>
+<ul>
+<li>롤마다 일곱 현상(초반 자리 잡기 settle · 간격 변화 radius · 사행 sway · 카메라 한 대만 흔들림 cam_noise · bar 번호 주기 jig · 카메라 한 대가 반대로 cam_flip · 카메라 시작값이 뜀 cam_step — 설계의 여덟째 '그 밖'은 아직 셈하지 않음)에 대해 <strong>볼 수 있었나(seen)</strong> · <strong>나왔나(hit)</strong> 를 적는다. 다섯은 그 롤 하나로(rc8 롤 경향의 함수를 롤 하나의 목록에 부름), 둘(cam_flip · cam_step)은 <strong>설비 맞춤</strong> — 그 설비의 그 데이터 세트의 롤 모두(시각 순)로 읽는다.</li>
+<li>이 표지는 <strong>롤 하나에서 본 것</strong>이다 — rc8 롤 경향의 묶음 판정(여러 롤을 함께 본 것)과 같지 않을 수 있고, 원인 분석(7단계 차례 4)의 판정과도 같지 않을 수 있다(검토 S7-19 조건 2). 화면 범례 [?] 에 같은 말.</li>
+<li>셈의 순서: 칸(설비 × 모델)마다 최근 30 롤(CAP)을 먼저. 줄마다 롤 지문(<code>row_fp</code>) — 바뀐 롤만 다시 셈.</li>
+</ul>
+<h3 id="h-38">8.2 지도의 칸(<code>eqview/maps</code>)</h3>
+<ul>
+<li>몫 = 나온 롤 ÷ 볼 수 있던 롤 · 95 % 구간 = Wilson(z = 1.96).</li>
+<li>칸의 상태: 롤 없음(none) · 아직 읽는 중(pending) · <strong>볼 수 있던 롤 &lt; 3 = 표본 모자람(short — 몫을 말하지 않음)</strong> · ≥ 3 이고 0 이면 zero · 그 밖 some(3 ~ 4 면 '경향만' — 옅게). 줄 · 열의 합은 모자란 칸의 롤도 넣는다.</li>
+<li>지도 A = 설비 × 현상 · 지도 B = 설비 × 모델(현상 하나). 줄 끝 띠(A) = 현상이 하나라도 나온 롤 ÷ 읽은 롤.</li>
+<li><strong>기간 = 기간과 겹치는 롤</strong>(롤의 시작 ≤ 기간 끝 · 롤의 마지막 bar 의 시각 ≥ 기간 시작 — 검토 S7-23 §3). 시각대가 붙은 값은 받지 않음(422).</li>
+</ul>
+<h3 id="h-39">8.3 품질 색(<code>eqview/quality</code> — 검토 S7-19 조건 3)</h3>
+<p>rc8 설비 비교(<code>app.compare.frame()</code> · <code>barshape.compare.grid</code>)를 <strong>부른다</strong> — 새 셈이 아니다. MARGIN 가운데 = 모델 섞임을 뺀 MARGIN 의 칸 평균(rc8 G4 의 값) · C 이하 · B 이하 비율(등급 ≥ 3 · ≥ 2 · Wilson). 칸의 상태 = rc8 의 두 수준(보임 15 bar · 2 롤 미만 = 모자람 · 판정 50 · 5 미만 = 경향). 모델 맞춤은 대상의 기간 · 모델 안의 설비 모두로. 기간은 bar 의 시작 시각(rc8 그대로). 시험 ⑫: 거르지 않은 전체에서 옛 틀 <code>_compare()</code> 의 칸 값과 같음(rc8 이 6 자리로 둥글림 — 허용 5e-7).</p>
+<h3 id="h-40">8.4 가름(지도 B — <code>eqview/polish</code> · <code>split</code> · U-156)</h3>
+<ol>
+<li>값 = 볼 수 있던 롤 ≥ 3 인 칸의 몫(바꿈 없음). 값이 둘 아래인 줄 · 열을 되풀이해 뺌 → 설비 2 이상 × 모델 2 이상으로 이어진 무리마다.</li>
+<li>Tukey 중앙값 다듬기(10 번): 몫 = 전체 + 설비 효과 + 모델 효과 + 남는 것.</li>
+<li>구간: 칸 안의 <strong>롤</strong>을 다시 뽑아(400 번 · 씨앗 = 그 답의 도장 — 같은 답이면 같은 구간) 다듬기를 다시 → 2.5 · 97.5 백분위. p = 2 × 정규 꼬리(|추정| ÷ 뽑기의 표준편차) — 뽑기가 움직이지 않으면 p = 1.</li>
+<li>줄 · 열 · 칸마다 따로 BH 5 %. <strong>유의 = q &lt; 0.05 그리고 구간이 0 을 벗어남</strong>. 낱말은 <strong>많은 쪽(효과 &gt; 0)</strong> 만 말한다.</li>
+<li>낱말(설비 줄): 제품 모델과 상관없음(설비 효과) · 특정 제품 모델에서만(그 줄의 남는 것 하나) · 상관없이 높고 그 모델에서 더(둘 다) · 뚜렷하지 않음 · 경향만(값이 롤 3 ~ 4 인 칸뿐) · 가를 수 없음(무리에 못 듦 — 까닭과 '다른 모델의 롤 n 개 더'). 열(모델): 그 제품 모델이면 어느 설비나 · 뚜렷하지 않음 · 가를 수 없음.</li>
+<li>안 심은 자료(씨앗 20 × 현상 둘): 줄 · 열 낱말 0 / 556 · 칸 0 / 1316(문턱 5 %). 구간 규칙 · BH 를 빼면 42 / 556 으로 짐(빼 보기).</li>
+</ol>
+<h3 id="h-41">8.5 관리도(<code>eqview/control</code> — 7단계 차례 3 걸음 5)</h3>
+<ol>
+<li>점 = 그 설비의 롤(시작 시각 순) · 값 = rc8 타임라인의 롤 값(<code>/timeline?detail=roll</code> — 같은 수).</li>
+<li>기준 = 앞 롤 절반(적어도 8 — 롤 8 미만이면 그리지 않음): 가운데 = 기준의 평균 · σ = 이웃 롤 차이의 평균 ÷ 1.128(I-MR) · 한계 = 가운데 ± 3σ(비율 % 이면 0 ~ 100 으로 자름).</li>
+<li>EWMA λ = 0.2(한계 ± 3σ √(λ / (2 − λ))) · 바뀐 점 = rc8 <code>rolltrend.roll.change_point(y, 4, 3.0)</code> 그대로(한 번).</li>
+</ol>
+<h3 id="h-42">8.6 레벨 기여(<code>eqview/levels</code> — 7단계 차례 2 걸음 4 · 검토 S7-41a §2-2)</h3>
+<ol>
+<li>재료 = 유효 · 쓸 수 있는 bar(타임라인 롤 값과 같은 bar) · 지수마다 1 ~ 99 % 로 자름(winsor).</li>
+<li><strong>차례로 나눈 제곱합</strong>(합 100 %): 설비 사이(설비 평균 − 전체) · 같은 설비 안 모델 사이(설비 × 모델 평균 − 설비 평균) · 같은 설비 × 모델 안 롤 사이(롤 평균 − 설비 × 모델 평균) · 같은 롤 안 bar 사이(bar − 롤 평균). 따로 셈해 겹치는 법은 쓰지 않음.</li>
+<li>모델 하나뿐인 설비에서는 설비와 모델을 가를 수 없어 그 몫이 설비 몫에 듦 — 그런 설비의 몫(%)을 함께 말함. 묶음이 작으면 '사이'의 몫이 부풀려짐 — 설비 × 모델마다 롤 수 · 롤마다 bar 수의 가운데를 함께 말함. bar 50 미만 · 흩어짐 0 인 지수는 뺌.</li>
+</ol>
+<h3 id="h-43">8.7 관계 보기(<code>eqview/relation</code> — 7단계 차례 6 · 검토 S7-46a · S7-47 §2)</h3>
+<ol>
+<li>점 = 대상의 롤(유효 · 쓸 수 있는 bar 의 가운데 값 · C / B 이하는 몫 · 최종 마진은 가운데 값 · 현상은 L1 의 0 / 1 — 지금의 row_fp · 볼 수 있던 롤만). bar 를 점으로 하는 것은 뒤(R1 · B 여럿).</li>
+<li>상관 = Spearman ρ(묶인 값은 평균 순위 · 짝마다 빈 값은 그 짝에서만 뺌). 보기 셋: <strong>전체</strong>(값 그대로 — 점 ≥ 8 · 값 4 가지 이상 · 한 값 90 % 미만) · <strong>같은 설비 × 모델 안</strong>(칸의 가운데 값을 뺌 — 롤 3 이상인 칸만 · 그런 칸 ≥ 5 · Σ(칸의 롤 − 1) ≥ 8 · 칸 안 X 의 순위 흩어짐 ≥ 전체의 5 %) · <strong>층 수 맞춤</strong>(대상 안 층 수 3분위 띠의 가운데 값을 뺌 — 띠 ≥ 2 · 띠마다 점 ≥ 3 · X 가 층 수가 아님). 띠 안에서도 층 수가 움직이면 그 몫은 남음(띠는 띠 사이만 뺌 — 범위를 화면에 적음).</li>
+<li>구간 = 한 층 위 묶음(롤 → 설비 × 모델 칸 · 칸 &lt; 5 면 때의 차례로 ⌈n^(1/3)⌉ ≥ 2 길이의 토막)을 400 번 다시 뽑은 ρ 의 2.5 ~ 97.5 % · 씨 = 짝마다(대상 · 점 · Y · X · 보기 · 도장). 다시 뽑기는 무게(뽑힌 횟수)로 한 번에 셈 — 뽑힌 집합마다 순위를 다시 매긴 것과 같음(시험).</li>
+<li>n_eff = 3 + 1.06 / Var(atanh ρ*)(≤ n) · 우연의 범위 ± tanh(1.96 √(1.06 / (n_eff − 3))) · p = 2Φ(−|atanh ρ| / sd(atanh ρ*)) · q = BH 5 %(한 표의 한 보기).</li>
+<li>상태: <strong>판단 불가</strong>(조건 밖 · 단위 &lt; 5 · 유한한 뽑기 &lt; 200 · '있음'이 아닌데 구간 폭 &gt; 0.6) · <strong>상관 있음(강)</strong>(q &lt; 0.05 · 구간이 우연의 범위 밖 · |ρ| ≥ 0.3) · <strong>상관 있음(약)</strong>(q &lt; 0.05 · 구간이 0 을 안 지남) · <strong>상관 없음</strong>(그 밖 — 구간 폭 ≤ 0.6). 방향은 부호의 말. 전체만 '있음'이면 '설비 · 제품 모델의 차이에서 온 관계' · 층 수 맞춤에서 사라지면 '층 수가 섞였을 수 있음'. 함께 나온다 ≠ 때문이다.</li>
+</ol>
+<h3 id="h-44">8.8 변동의 가름(<code>causeanalysis/contrib</code> — 7단계 차례 5 걸음 3 · Sankey A · A′ · 검토 S7-56a)</h3>
+<ol>
+<li><strong>재료</strong> = 고른 롤의 쓸 수 있는 bar(원인 단계의 bar 특징 그대로 — 층 값을 다시 읽지 않음) · <strong>층 40 미만인 bar 는 뺌</strong>(D 가 처음 20 층의 평균이라 곧은 그림이 서지 않음) · bar 두 개 이상인 롤만. 모드 여덟(<code>rolltrend.modes</code> — 네 카메라 신호 8 개의 ± 1/4 합 · 서로 직교: Σ 모드² = ¼ Σ 신호² → µm 로 더해짐)마다 bar 의 시작값 D(처음 20 층의 평균) · 자람 E(Theil–Sen 기울기 × 층 수).</li>
+<li><strong>곧은 그림</strong> x(u) = D + E·u (u = 0 ~ 1) → bar 의 가운데 c = D + E/2 · bar 안의 평균 제곱 = E²/12. bar 하나 = 무게 1.</li>
+<li><strong>차례로 나눈 제곱합</strong>(모드 m): 롤 사이 SR = Σ_b (c̄_롤 − c̄)² → 같은 롤 안 bar 사이 SB = Σ_b (c − c̄_롤)² → <strong>bar 안 — 곧게 자란 몫</strong> SW = Σ_b E²/12. 셋의 합 = Σ_b 〈(x − c̄)²〉_u(층에서 바로 센 것과 같음 — 시험 ①). T = Σ_m (SR + SB + SW) · 몫 = 100·S / T(모드 안 셋의 합 = 그 모드의 몫 · 모드의 합 = 100). 자르지 않음(자리 잡기의 첫 bar 가 꼬리). c̄ 는 고른 롤의 것 → 카메라 중심의 자리는 빠짐(변위만).</li>
+<li><strong>가르지 않은 것의 크기</strong>: R = Σ_bar ¼ Σ_신호 σ² (σ = bar 특징의 신호마다 층 흔들림 — <strong>같은 홀짝 이웃 층 차이의 흩어짐 ÷ √2</strong>(<code>rolltrend.features._jitter</code>) · 곧은 선 둘레의 흩어짐이 아니라 층 사이의 빠른 흔들림이므로 <strong>어림</strong> · 느린 굽음 · 사행의 물결은 R 에 덜 듦) → '가른 것 = 자리 변동의 약 T / (T + R) %'(<code>covered_pct</code>).</li>
+<li><strong>유형이 설명한 몫</strong>(A′): 자리 잡기(<code>settle</code>) = 롤마다 <code>_settle_fit</code> 의 곡선 A·e^(−j/τ)(그 롤의 bar 전부) · 롤 위치(<code>radius</code>) = 원인 단계가 고른 꼴 하나(<code>tests.shape</code> — 롤마다 다시 고르지 않음)의 기울기 × 꼴. <strong>유형이 잡힌 롤에서만</strong>(settle 은 <code>per_roll</code> 이 0 · null 이 아닌 롤 · radius 는 null 이 아닌 롤). X = Σ_롤 <a href="SS = 롤 평균 둘레 · 0 아래면 0 · 같은 모드의 둘은 답의 차례로 남은 것에서">SS(c) − SS(c − f̂)</a> · q = X / SB_m. <strong>맞춤만으로 줄어드는 몫</strong>: chance_q ≈ p × 맞춘 롤 수 ÷ bar 수(p = settle 2 · radius 1). 사행 · 카메라 유형 · 지그는 크기를 재지 않음 → 띠 없음. 유형에 잡히지 않은 몫 = 100 − Σ X.</li>
+<li><strong>구간</strong> = 롤을 400 번 다시 뽑음(롤마다의 합 — n · Σc · Σc² · ΣE²/12 · X_r — 을 다시 모음 · 맞춤은 다시 하지 않음) · 2.5 ~ 97.5 % · 씨 = <code>seed_of("cause.contrib|" + 롤:bar 수 …)</code>(같은 재료 = 같은 구간). 롤 5 개부터(144) — 아래면 <code>enough: false · why: rolls</code>(수는 참고). RMS = √(T / bar 수) &lt; <code>min_effect_um</code> → <code>why: small</code> · 그림 없음.</li>
+<li><strong>접음</strong>(서버가 정함): 롤 사이 몫의 구간 폭 &gt; 그 몫 → '롤 · bar 사이'를 한 마디로(<code>fold.A = merge</code>) · 묶은 몫의 구간 폭도 &gt; 몫 → A 전체(<code>all</code>). 유형: q 의 구간 폭 &gt; q → 그 띠를 빗금 한 마디로. 함께 나온다 ≠ 때문이다. 롤 사이에는 카메라 시작값의 뜀(<code>cam_step</code>)도 듦 — 잡혔으면 표식.</li>
+</ol>
+<h3 id="h-45">8.9 성분 바탕(<code>eqview/base</code> · <code>partsbase</code> — rc6 걸음 1 · U-174 · 걸음 0 <code>S7_rc6_걸음0_성분_바탕</code>)</h3>
+<ol>
+<li><strong>재료</strong> = 롤 경향이 남겨 둔 롤 파일만(층을 다시 읽지 않음). 쓸 bar = <code>f</code> 가 있고 <code>skip</code> 이 없고 자취가 [8 × 40] · 시작값이 [8] 이며 모두 수인 bar(조사 코드 <code>field_similar.reduce_roll</code> 그대로). 빠진 bar 도 순서와 까닭(층 수 부족 · 카메라 OFF · 모양 없음)으로 표에 남음.</li>
+<li><strong>모양</strong> x_b = 자취 − 시작값 [8 신호 × 40 칸] = 320 칸(칸 = bar 길이의 1/40 — 자리 %). 상관 = 신호마다 제 40 칸 평균을 뺀 320 칸 통째의 cos · 크기 비 = 그 노름의 비 · 거리(µm) = √mean((a − b)²)(가운데를 빼지 않음).</li>
+<li><strong>공통 모양</strong> P_ep = 그 설비 × 모델의 쓸 bar 모두의 칸마다 가운데 값(쓸 bar 20 개부터 · 데이터 세트 전체) · 띠 25 · 75 % · 일치도 = P_ep 와 상관 0.5 이상인 bar 의 몫 % · near = 가장 큰 상관. <strong>롤의 모양</strong> P_roll = 그 롤의 쓸 bar 의 가운데 값(5 개부터) · q(롤) = r(P_roll, 그 롤을 뺀 P_ep)(나머지 20 개부터).</li>
+<li><strong>bar 마다</strong>: r_roll(롤의 쓸 bar 가 20 개 미만이면 다른 bar 들의 가운데 값과 — 제 자신을 뺌) · s_roll = 거리 ÷ 그 롤의 거리의 가운데 값('보통의 n 배' — 제 자신을 빼지 않음 · 조사 D 줄) · 크기 비(롤) · r_ep · s_ep · 크기 비(설비 × 모델) — 소수 셋째 자리. 다시 시작한 bar = 롤의 첫 bar · 앞 bar 와의 쉼 ≥ 롤 경향의 <code>gap_minutes</code> · 바로 앞이 층 수 부족. 층 수 다름 = 그 묶음의 가운데 층 수에서 ±10 % 밖.</li>
+<li><strong>고르기</strong>(셈 없음 · 표에서): 대표 bar = 후보(쓸 bar · 다시 시작 아님 · 층 수 다름 아님 · s_roll &lt; 2 · s_ep &lt; 2 · 크기 비 0.8 ~ 1.25 · 판정이 그 묶음의 다수와 같음 · 거르개의 기간 안 · 사용자가 뺀 bar 아님) 가운데 r_ep 가 가장 큰 것(같으면 가장 요즘) · 0.8 아래 '약함' · 0.5 아래 없음 · 일치도 60 % 아래면 'split' · 쓸 bar 20 아래 'few'. 롤의 대표 bar 는 같은 줄을 롤에 대해. ★ 대표 롤 = q 가 가장 큰 롤 · 가장 다른 롤 = q 가 가장 작은 롤 · 다름의 크기 = (1 − q) ÷ 그 묶음 롤들의 (1 − q) 의 가운데 값 → 2 배부터 ◆ · 아래 ◇ · 견줄 롤 3 개부터. 흐름은 잣대에 넣지 않음.</li>
+<li><strong>같음의 조건</strong>: 조사 코드의 I 줄(일치도의 가운데 · 60 % 아래의 몫 · near 의 가운데)과 D 줄(2 배 넘는 몫)이 바탕에서 뽑은 수와 같음(시험). ξ · η = ±1 이면 카메라로 보나 모드로 보나 상관 · 배수가 같고 거리만 ½.</li>
+<li><strong>남김</strong>: <code>&lt;데이터 세트&gt;/partsbase/</code> 묶음마다 하나 · 도장 = 그 롤 파일들의 <code>heavy.key</code> + BASE_VERSION · 뒤의 일(현상 지도)이 끝날 때 도장이 바뀐 묶음만(개발 큰 데이터 357 묶음 4.3 초) · GET 은 셈하지 않음. '대표'는 원인이 아님 — '보통 이렇게 쌓는다'의 보기 하나.</li>
+</ol>
+</main></body></html>

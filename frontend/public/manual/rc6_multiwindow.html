@@ -1,0 +1,933 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>창 여럿 — 설명서</title><link rel="stylesheet" href="manual.css"></head><body><nav><a href="index.html">설명서 목차</a></nav><main>
+<h1 id="h-1">RC6 여러 창 연동 — 모든 분석 차트를 따로 띄우고 함께 움직이게</h1>
+<hr />
+<h2 id="h-2">0. 한 장 요약</h2>
+<table>
+<thead>
+<tr>
+<th>정하는 것</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>띄울 수 있는 것</td>
+<td>FP 연속 차트 · 층 히트맵 · 품질 사슬 · Datum 추세 · 롤 경향 · 겹쳐 보기 · 진단 패널 · <strong>애니메이션</strong> · <strong>원인 분석의 탭들</strong> · (④ 의) FP 차트 창. <strong>Bar 보기의 3D 는 본 창에만</strong></td>
+</tr>
+<tr>
+<td>함께 움직이는 것</td>
+<td>마우스가 가리키는 bar·층, <strong>재생 위치</strong>, 선택(점·구간·bar 묶음), 확대 범위, 홀짝·값 종류, 이상 bar 포함·제외, 분석 구간, 강조한 진단 항목(찾은 것·후보·근거), 고른 롤</td>
+</tr>
+<tr>
+<td>빠르기의 원칙</td>
+<td>창 사이에는 <strong>숫자 몇 개만</strong> 오간다. 데이터와 분석 결과는 창마다 이미 들고 있는 것을 쓴다. 마우스가 움직일 때는 <strong>표시선만</strong> 다시 그린다. 무거운 계산은 롤마다 한 번만 한다</td>
+</tr>
+<tr>
+<td>목표</td>
+<td>마우스 위치가 다른 창에 나타나기까지 <strong>0.05초 안</strong>, 선택 0.1초, 확대 0.2초, 분석 조건을 바꾼 결과 0.15초</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-3">1. 창과 화면</h2>
+<table>
+<thead>
+<tr>
+<th>화면</th>
+<th>붙이기</th>
+<th>떠 있는 창</th>
+<th>별도 창</th>
+<th>가리키는 단위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FP 연속 차트</td>
+<td>●</td>
+<td>●</td>
+<td>● (rc5)</td>
+<td>bar + 층</td>
+</tr>
+<tr>
+<td>층 히트맵</td>
+<td>●</td>
+<td>●</td>
+<td>●</td>
+<td>bar + 층</td>
+</tr>
+<tr>
+<td>품질 사슬</td>
+<td>●</td>
+<td>●</td>
+<td>●</td>
+<td>bar</td>
+</tr>
+<tr>
+<td>Datum 추세</td>
+<td>●</td>
+<td>●</td>
+<td>●</td>
+<td>bar</td>
+</tr>
+<tr>
+<td><strong>롤 경향</strong> (새 탭, 3장)</td>
+<td>●</td>
+<td>●</td>
+<td>●</td>
+<td>bar</td>
+</tr>
+<tr>
+<td>겹쳐 보기</td>
+<td>—</td>
+<td>●</td>
+<td>●</td>
+<td>층 (모든 bar 가 겹침)</td>
+</tr>
+<tr>
+<td>진단 패널</td>
+<td>● (서랍)</td>
+<td>●</td>
+<td>●</td>
+<td>— (항목을 누르면 다른 창이 움직임)</td>
+</tr>
+<tr>
+<td><strong>애니메이션</strong> (<code>RC6_ANIMATION.md</code>)</td>
+<td>—</td>
+<td>●</td>
+<td>● (기본)</td>
+<td>bar + 층 (<strong>재생 위치</strong>를 내보냄)</td>
+</tr>
+<tr>
+<td><strong>원인 분석의 탭들</strong> (<code>RC6_CAUSE_ANALYSIS.md</code> 6장: 설비 대 롤·롤 위치·사행·카메라·설비 시간표·다시 시작 …)</td>
+<td>● (원인 분석 화면 안)</td>
+<td>●</td>
+<td>●</td>
+<td>롤 · bar (탭마다)</td>
+</tr>
+<tr>
+<td>마진·Grade</td>
+<td>●</td>
+<td>—</td>
+<td>—</td>
+<td>rc6 에서는 탭만</td>
+</tr>
+<tr>
+<td>롤 매트릭스</td>
+<td>● (③ 위쪽)</td>
+<td>—</td>
+<td>—</td>
+<td>bar</td>
+</tr>
+<tr>
+<td>④ FP 차트 창</td>
+<td>●</td>
+<td>●</td>
+<td>● (rc4)</td>
+<td>한 bar 의 층</td>
+</tr>
+<tr>
+<td>④ 3D · 프로파일</td>
+<td><strong>본 창에만</strong></td>
+<td>—</td>
+<td>—</td>
+<td>한 bar 의 층</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>창 틀은 rc5 의 부품 하나(<code>ChartWindow</code>)를 쓴다: 제목, [붙이기 | 떠 있는 창 | 별도 창], 🔗, 📌, 닫기.</li>
+<li>별도 창의 제목 줄: "BARo Anda — 층 히트맵 · 설비 · 롤". 창을 여러 개 띄워도 작업 표시줄에서 구별된다.</li>
+<li><strong>별도 창은 스스로 다른 화면으로 넘어가지 않는다</strong>(<code>RC6_INTERACTION.md</code> 7.1). 화면을 넘기는 동작은 본 창에 부탁한다. 본 창이 닫혀 있으면 새로 연다.</li>
+<li>모니터가 하나인 사용자를 위해 <strong>나란히 보기</strong>를 둔다(6장).</li>
+</ul>
+<hr />
+<h2 id="h-4">2. 함께 움직이는 것 — 연동 상태</h2>
+<p>연동 상태는 <strong>얼마나 자주 바뀌는가</strong>로 세 층으로 나눈다. 층마다 보내는 방법과 받는 쪽이 하는 일이 다르다. 이 나눔이 빠르기의 바탕이다.</p>
+<table>
+<thead>
+<tr>
+<th>층</th>
+<th>들어 있는 것</th>
+<th>바뀌는 빈도</th>
+<th>받는 창이 하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>가리킴</strong> (pointer)</td>
+<td>마우스가 가리키는 롤·bar·층, 보낸 창. <strong>재생 위치</strong>(롤·bar·층, "재생" 표시)도 이 층으로 간다</td>
+<td>초당 수십 번</td>
+<td><strong>표시선과 정보 줄만</strong> 다시 그림. 차트 본체는 그대로</td>
+</tr>
+<tr>
+<td><strong>보기</strong> (view)</td>
+<td>선택(점·구간·bar 묶음), 확대 범위, 홀짝, 값 종류, 줄 보기(카메라별·모드별), 성분(전체·반복·흐름), 이상 bar 포함·제외, 분석 구간, 강조한 진단 항목</td>
+<td>사용자가 조작할 때</td>
+<td>차트를 다시 그림. 이미 받은 데이터로 그린다</td>
+</tr>
+<tr>
+<td><strong>맥락</strong> (context)</td>
+<td>데이터셋, 설비, 고른 롤, 설정값</td>
+<td>드물게</td>
+<td>데이터를 새로 받음</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-5">2.1 주고받는 방법</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정함</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>통로</td>
+<td>rc5 의 창 사이 연결(같은 브라우저의 창끼리). 서버를 거치지 않는다</td>
+</tr>
+<tr>
+<td>크기</td>
+<td>가리킴은 200 바이트 안(번호 몇 개). <strong>값의 배열·분석 결과는 보내지 않는다</strong></td>
+</tr>
+<tr>
+<td>가리킴</td>
+<td>화면을 한 번 그릴 때 한 번만 보낸다(초당 60번 이하). 밀리면 <strong>마지막 것만</strong> 쓰고 사이의 것은 버린다</td>
+</tr>
+<tr>
+<td>확대</td>
+<td>확대하는 창은 실시간. 다른 창은 <strong>0.1초에 한 번</strong> 따라가고, 손을 떼면 한 번 정확히 맞춘다</td>
+</tr>
+<tr>
+<td>맥락·화면 넘기기</td>
+<td><strong>본 창이 정한다.</strong> 다른 창은 부탁만 한다</td>
+</tr>
+<tr>
+<td>가리킴·선택·확대</td>
+<td>마지막에 조작한 창의 것이 이긴다</td>
+</tr>
+<tr>
+<td>새 창이 열릴 때</td>
+<td>본 창에 지금 상태를 한 번 물어 받는다</td>
+</tr>
+<tr>
+<td>본 창이 닫혔을 때</td>
+<td>남은 창끼리 가리킴·선택·확대는 계속 맞춘다. 제목 줄에 "본 창이 닫힘 [다시 열기]"</td>
+</tr>
+<tr>
+<td>되돌아오는 신호</td>
+<td>자기가 보낸 것은 받지 않는다(보낸 창의 표시와 순번으로 거른다)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-6">2.2 단위가 다른 화면끼리</h3>
+<table>
+<thead>
+<tr>
+<th>보낸 곳 → 받는 곳</th>
+<th>bar + 층 화면 (FP 연속 차트·층 히트맵)</th>
+<th>bar 화면 (품질 사슬·Datum 추세·롤 경향·매트릭스)</th>
+<th>겹쳐 보기</th>
+<th>④ Bar 보기</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>bar + 층</strong></td>
+<td>같은 bar·층에 표시선</td>
+<td>그 bar 를 강조</td>
+<td>그 bar 의 선을 굵게, 그 층에 세로선</td>
+<td><strong>열려 있는 bar 이면</strong> 그 층을 강조. 다른 bar 이면 "가리키는 곳: Bar 14 [열기]" 칩만</td>
+</tr>
+<tr>
+<td><strong>bar</strong></td>
+<td>그 bar 구간 전체를 옅게 강조</td>
+<td>그 bar 를 강조</td>
+<td>그 bar 의 선을 굵게</td>
+<td>다른 bar 이면 칩만</td>
+</tr>
+<tr>
+<td><strong>겹쳐 보기의 층</strong></td>
+<td>모든 bar 의 그 층에 표식(화면에 보이는 bar 만)</td>
+<td>—</td>
+<td>—</td>
+<td>그 층을 강조</td>
+</tr>
+<tr>
+<td><strong>④ 의 층</strong></td>
+<td>그 bar·층에 표시선</td>
+<td>그 bar 를 강조</td>
+<td>그 bar 의 선, 그 층</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>④ 는 마우스 위치로 bar 를 바꾸지 않는다.</strong> bar 를 여는 데 0.1~0.4초가 걸리고 3D 를 다시 그려야 해서, 마우스가 지나갈 때마다 바뀌면 느리고 어지럽다. bar 는 <strong>선택(클릭)</strong> 으로만 바뀐다.</li>
+<li>선택은 가리킴과 같은 표로 옮기되, ④ 가 그 bar 로 따라간다(<code>RC6_INTERACTION.md</code> 7장).</li>
+</ul>
+<h3 id="h-7">2.3 결과를 함께 보기</h3>
+<table>
+<thead>
+<tr>
+<th>요소</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>위치 정보 줄</strong></td>
+<td>모든 창의 같은 자리(도구 줄 아래)에 같은 부품. "Bar 12 · 241층(홀) · GRADE B · MARGIN 93.1 · 유형 A17 · 사건 1" 처럼 <strong>가리키는 bar 의 결과</strong>를 보인다. 그 뒤에 그 창의 값(FP 값, 히트맵 값, Datum 성분 …)</td>
+</tr>
+<tr>
+<td><strong>강조</strong></td>
+<td>진단 줄의 칩, 진단 패널의 항목, <strong>원인 분석의 찾은 것·후보·근거</strong>를 누르면 그 항목의 bar 범위·줄·모드가 <strong>모든 창에서</strong> 강조된다. 한 번 더 누르면 풀린다</td>
+</tr>
+<tr>
+<td><strong>재생 선</strong></td>
+<td>애니메이션이 내보내는 재생 위치를 모든 분석 창이 <strong>굵은 세로선</strong>으로 그린다(마우스의 표시선은 가는 선). 재생 중에는 마우스의 가리킴과 재생 위치가 <strong>둘 다</strong> 보인다. FP 연속 차트가 확대되어 있으면 재생 선을 가운데에 두고 차트가 흐른다(<code>RC6_ANIMATION.md</code> 4장). 재생의 박자는 애니메이션 창이 쥐고, 다른 창은 받은 위치를 그리기만 한다</td>
+</tr>
+<tr>
+<td><strong>분석 조건</strong></td>
+<td>이상 bar 포함·제외, "이 구간만 분석"을 한 창에서 바꾸면 모든 창의 분석 결과가 함께 바뀐다</td>
+</tr>
+<tr>
+<td><strong>근거 따라가기</strong></td>
+<td>진단 패널의 근거 줄을 누르면, 그 화면이 <strong>이미 떠 있는 창이면 그 창이</strong> 해당 bar 로 움직이고, 없으면 본 창의 탭이 바뀐다</td>
+</tr>
+</tbody>
+</table>
+<p>위치 정보 줄에 쓰는 bar 별 결과(등급·MARGIN·유형·사건 수 등)는 롤을 열 때 <strong>작은 표 하나</strong>(bar 수 × 숫자 수십 개)로 받아 창마다 들고 있다. 마우스가 움직일 때 서버에 묻지 않는다.</p>
+<h3 id="h-8">2.4 🔗 와 📌</h3>
+<table>
+<thead>
+<tr>
+<th>단추</th>
+<th>뜻</th>
+<th>처음</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🔗 연동</td>
+<td>꺼면 그 창은 가리킴·선택·확대를 주지도 받지도 않는다</td>
+<td>켜짐</td>
+</tr>
+<tr>
+<td>📌 머물기</td>
+<td>켜면 <strong>확대 범위와 롤</strong>을 따라가지 않는다. 가리킴과 선택은 계속 받는다. 한 창은 롤 전체, 다른 창은 확대한 구간으로 둘 때 쓴다</td>
+<td>꺼짐</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-9">2.5 색의 규칙 — 모든 창에서 같은 뜻</h3>
+<p>같은 색은 어느 창에서나 같은 것을 뜻한다. 색은 테마의 <strong>이름</strong>으로 쓰고 화면 코드에 값을 직접 적지 않는다. 값은 권고 값이며, 테마에 같은 뜻의 이름이 이미 있으면 그것을 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>뜻</th>
+<th>이름</th>
+<th>색 (권고 값)</th>
+<th>색 말고 구별하는 것</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>카메라</strong> FP1 … FP4</td>
+<td>지금의 카메라 색 그대로</td>
+<td>(바꾸지 않는다)</td>
+<td>이름표</td>
+<td>FP 연속 차트의 선, ④ 의 카메라 칩, 애니메이션의 이름표, 원인 분석 [카메라] 탭</td>
+</tr>
+<tr>
+<td><strong>층의 역할</strong> — 롤의 첫 층(기준)</td>
+<td><code>layer.ref</code></td>
+<td>회색 <code>#5F6B7A</code></td>
+<td>점선, 속이 빈 점</td>
+<td>애니메이션, 유형 띠의 작은 그림, 유형집</td>
+</tr>
+<tr>
+<td>층의 역할 — bar 의 시작(맨 아래층)</td>
+<td><code>layer.bar_start</code></td>
+<td>올리브 <code>#666600</code></td>
+<td>가는 실선, 작은 점</td>
+<td>같음. 롤 경향 탭의 "시작값"</td>
+</tr>
+<tr>
+<td>층의 역할 — 지금 층(위층)</td>
+<td><code>layer.now</code></td>
+<td>자홍 <code>#D100B0</code></td>
+<td>굵은 실선, 큰 점</td>
+<td>같음. 롤 경향 탭의 "성장 기울기"</td>
+</tr>
+<tr>
+<td><strong>재생 위치</strong></td>
+<td><code>playhead</code></td>
+<td>자홍 <code>#D100B0</code>(지금 층과 같음), 굵은 실선 + ▼ 손잡이, 흰 테두리</td>
+<td>굵기와 손잡이</td>
+<td>모든 분석 창의 재생 선, 재생 막대의 손잡이</td>
+</tr>
+<tr>
+<td><strong>마우스가 가리키는 곳</strong></td>
+<td>지금의 표시선 색 그대로</td>
+<td>(바꾸지 않는다)</td>
+<td>가는 선</td>
+<td>모든 분석 창</td>
+</tr>
+<tr>
+<td><strong>선택</strong></td>
+<td>지금의 선택 색 그대로</td>
+<td>(바꾸지 않는다)</td>
+<td>띠</td>
+<td>모든 분석 창</td>
+</tr>
+<tr>
+<td><strong>원인의 쪽</strong> — 설비</td>
+<td><code>side.equipment</code></td>
+<td>밤색 <code>#804038</code></td>
+<td>이름</td>
+<td>원인 분석, 진단 패널의 후보</td>
+</tr>
+<tr>
+<td>원인의 쪽 — 롤</td>
+<td><code>side.roll</code></td>
+<td>남색 <code>#243B6B</code></td>
+<td>이름</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>원인의 쪽 — 카메라(측정)</td>
+<td><code>side.camera</code></td>
+<td>회색 <code>#6B7280</code>(지금의 "측정 의심"과 같은 뜻·같은 색), 점 무늬</td>
+<td>이름, "카메라" 표시</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>원인의 쪽 — 그 밖·가르지 못함</td>
+<td><code>side.other</code></td>
+<td>옅은 회색 <code>#C8CDD3</code>, 빗금</td>
+<td>빗금</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>등급·사건·NG</td>
+<td>지금의 색 그대로</td>
+<td>(바꾸지 않는다)</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>색은 검토 R0-1(11/17 23:25, 지금 쓰는 색 28개와의 색 차가 가장 큰 값)로 정했다. 테마 이름은 <code>--layer-ref</code> · <code>--layer-bar-start</code> · <code>--layer-now</code> · <code>--playhead</code> · <code>--layer-arrow</code> · <code>--side-*</code>(CSS 이름에는 점을 쓸 수 없다).</li>
+<li><strong>층의 역할</strong>(올리브·자홍)과 <strong>원인의 쪽</strong>(밤색·남색)을 다른 색으로 둔 까닭: 둘이 같은 화면(진단 패널과 유형 띠)에 함께 나오기 때문이다. 같은 색이 "bar 의 시작"이면서 "설비 쪽"이면 읽을 수 없다.</li>
+<li>색만으로 구분하지 않는다. 위 표의 "색 말고 구별하는 것"을 늘 함께 쓴다.</li>
+<li>지금의 카메라 색 가운데 <code>layer.*</code> · <code>side.*</code> 와 거의 같아 헷갈리는 것이 있으면, <strong>카메라 색은 그대로 두고</strong> 새 색의 권고 값을 같은 계열 안에서 옮긴다(조사 9번의 결과로 정하고 <code>RC6_DECISIONS.md</code> 에 적는다).</li>
+<li>어두운 화면의 값은 테마가 같은 이름으로 따로 가진다.</li>
+</ul>
+<hr />
+<h2 id="h-10">3. 롤 경향 탭 (새 차트)</h2>
+<p>롤 안에서 bar 들이 어떻게 변해 가는지를 <strong>bar 를 가로축으로</strong> 보는 차트다. 분석기(<code>RC6_DESIGN_ROLL_TREND.md</code>)의 bar 특징을 그대로 그린다. FP 연속 차트의 유형 띠·되돌아감 줄은 요약이고, 이 탭이 본 그림이다.</p>
+<pre><code>┌ 진단 줄 ……………………………………………… [진단 열기 ▸] [원인 분석 ▸]
+├ 도구 줄: [카메라별 | 모드별]  [성장 기울기 | 시작값 | 둘 다]  [표시 ▾]  [붙이기 | 떠 있는 창 | 별도 창]
+├ 위치 정보 줄
+├ 이동 MD      ·─·─·─╲·─·─·   (bar 마다 점 + 오차 막대, 추세선, 변화점 점선)
+├ 이동 CD
+├ 간격 Δx
+├ 간격 Δy
+├ 회전·전단
+├ 사다리꼴
+├ 되돌아감      ▮▮▮▮▮▯▮▮▮
+├ 흔들림 · 홀짝 차
+├ 유형 띠 · 이상 bar 줄
+└ 상태 줄 · 안내 줄
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>가로축</td>
+<td><strong>공통 bar 축</strong>(rc5). 다른 탭과 같은 bar 가 같은 자리</td>
+</tr>
+<tr>
+<td>줄</td>
+<td>모드 여섯(이동 MD·CD, 간격 Δx·Δy, 회전·전단, 사다리꼴) 또는 카메라별 신호 8개</td>
+</tr>
+<tr>
+<td>줄마다</td>
+<td>bar 마다 점 하나와 오차 막대, 추세선과 변화점, 뺀 bar 는 회색. 값 축은 줄마다 값 맞춤(<code>RC6_INTERACTION.md</code> 4장)</td>
+</tr>
+<tr>
+<td>보는 값</td>
+<td>성장 기울기(µm/100층) / 시작값(µm) / 둘 다(겹쳐 그림). 색은 2.5: 시작값 = 파랑(bar 의 시작), 성장 기울기 = 주황(지금 층)</td>
+</tr>
+<tr>
+<td>조작</td>
+<td>클릭 = bar 선택, 끌기 = bar 범위 선택 → "이 구간만 분석", 두 번 클릭 = ④, 오른쪽 클릭 메뉴</td>
+</tr>
+<tr>
+<td>배치</td>
+<td>rc5 의 Datum 추세와 같은 "얇은 줄을 세로로 쌓기". 부품을 함께 쓴다</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-11">4. 느려지지 않게 — 그리기</h2>
+<h3 id="h-12">4.1 마우스가 움직일 때 하는 일을 정해 둔다</h3>
+<table>
+<thead>
+<tr>
+<th>겹</th>
+<th>그리는 것</th>
+<th>다시 그리는 때</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>바탕 겹</strong></td>
+<td>층별 값(점·띠), 이동평균선, 추세선, 히트맵 그림, 띠들</td>
+<td>데이터·확대·홀짝·값 종류·성분이 바뀔 때만</td>
+</tr>
+<tr>
+<td><strong>표시 겹</strong></td>
+<td>마우스 표시선, 값 표지, 선택 띠, 강조, 다른 창에서 온 가리킴</td>
+<td>가리킴·선택이 바뀔 때</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>표시 겹은 바탕 겹 위에 놓인 <strong>따로 떨어진 그림판</strong>이다. 가리킴이 바뀔 때 바탕 겹을 다시 그리지 않는다.</li>
+<li>가리킴은 <strong>화면을 다시 짜는 상태(React 상태)에 넣지 않는다.</strong> 따로 둔 저장소에 넣고 표시 겹만 그것을 듣는다. 가리킴 하나로 차트 부품 전체가 다시 계산되는 일을 막는다.</li>
+<li>그리기는 화면 갱신에 맞춘다(한 번 갱신에 한 번). 그 사이에 온 가리킴은 마지막 것만 쓴다.</li>
+<li>위치 정보 줄의 글자도 같은 박자로 바꾼다.</li>
+</ul>
+<h3 id="h-13">4.2 위치 찾기와 값 읽기</h3>
+<table>
+<thead>
+<tr>
+<th>일</th>
+<th>방법</th>
+<th>드는 시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bar·층 → 화면의 자리</td>
+<td>공통 bar 축이 가진 bar 별 시작 자리와 폭의 표에서 계산</td>
+<td>표 한 번 보기</td>
+</tr>
+<tr>
+<td>화면의 자리 → bar·층</td>
+<td>bar 는 표에서 이분 찾기, 층은 bar 안에서 비례</td>
+<td>수십 번의 비교</td>
+</tr>
+<tr>
+<td>그 층의 값</td>
+<td>창이 이미 받은 값의 배열에서 읽음. <strong>서버에 묻지 않는다</strong></td>
+<td>배열 한 번 읽기</td>
+</tr>
+<tr>
+<td>값이 줄여서 온 구간(멀리서 볼 때)</td>
+<td>움직이는 동안은 그 칸의 최소~최대를 보이고, <strong>0.15초 멈추면</strong> 그 층의 정확한 값을 한 번 받아 바꾼다(받은 것은 기억)</td>
+<td>멈췄을 때만 요청 1번</td>
+</tr>
+<tr>
+<td>bar 의 결과(등급·유형 …)</td>
+<td>2.3 의 작은 표에서</td>
+<td>표 한 번 보기</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-14">4.3 확대와 데이터</h3>
+<table>
+<thead>
+<tr>
+<th>일</th>
+<th>정함</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>확대하는 창</td>
+<td>지금 가진 데이터를 늘이거나 줄여 <strong>바로</strong> 그리고, 손을 뗀 뒤 0.2초에 그 범위에 맞는 데이터를 받아 바꾼다</td>
+</tr>
+<tr>
+<td>따라가는 창</td>
+<td>0.1초에 한 번 범위를 받아 가진 데이터로 그리고, 마지막 범위에서 한 번 데이터를 받는다</td>
+</tr>
+<tr>
+<td>낡은 요청</td>
+<td>범위가 또 바뀌면 앞선 요청을 <strong>취소</strong>한다. 늦게 온 답이 새 그림을 덮지 않는다</td>
+</tr>
+<tr>
+<td>같은 데이터를 여러 창이 받을 때</td>
+<td>응답에 내용 표식(데이터셋·롤·설정의 해시)을 붙여 브라우저가 <strong>한 번 받은 것을 다시 쓰게</strong> 한다. 서버는 rc4 의 요약표·캐시로 답한다</td>
+</tr>
+<tr>
+<td>보이지 않는 창(최소화·가려진 탭)</td>
+<td>그리지 않고 가리킴도 건너뛴다. 다시 보이면 지금 상태로 한 번 그린다</td>
+</tr>
+<tr>
+<td>느린 창</td>
+<td>한 번 그리는 데 0.05초가 넘으면 사이의 가리킴·확대를 버리고 마지막 것만 그린다</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-15">4.4 ④ 의 3D</h3>
+<table>
+<thead>
+<tr>
+<th>일</th>
+<th>정함</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>다른 창의 가리킴이 열려 있는 bar 의 층일 때</td>
+<td>그 층의 <strong>강조 표시 하나만</strong> 옮긴다. 3D 의 형상은 다시 만들지 않는다. 초당 30번 이하</td>
+</tr>
+<tr>
+<td>다른 bar 일 때</td>
+<td>3D 는 그대로. 칩만</td>
+</tr>
+<tr>
+<td>선택으로 bar 가 바뀔 때</td>
+<td>지금의 bar 열기 그대로(0.4초 안). 연달아 바뀌면 마지막 것만 연다</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-16">5. 느려지지 않게 — 분석</h2>
+<p>롤 경향 분석기의 계산을 <strong>무거운 단계</strong>와 <strong>가벼운 단계</strong>로 나눈다. 사용자가 조건을 바꿀 때마다 도는 것은 가벼운 단계뿐이다.</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>하는 일</th>
+<th>언제</th>
+<th>목표</th>
+<th>저장</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>무거운 단계</strong></td>
+<td>층별 값 → bar 특징(시작값·성장 기울기·굽은 정도·흔들림·홀짝 차·사건), 반복 성분, 흐름 성분</td>
+<td>롤을 처음 열 때 <strong>한 번</strong></td>
+<td>롤 하나에 1초 안(bar 25개 × 550층)</td>
+<td>롤별 파일. 다시 열면 읽기만</td>
+</tr>
+<tr>
+<td><strong>가벼운 단계</strong></td>
+<td>bar 특징 → 모드·서술·되돌아감·추세·이상 bar·유형·근거·가설·문장</td>
+<td>조건이 바뀔 때마다: 이상 bar 포함·제외, 분석 구간, 롤 고르기, 기준값</td>
+<td><strong>0.15초 안</strong>(bar 50개)</td>
+<td>저장하지 않음. 매번 계산</td>
+</tr>
+<tr>
+<td><strong>설비 분석</strong></td>
+<td>롤별 bar 특징(저장된 것) → 설비 공통·롤 차이·판정표</td>
+<td>롤 묶음이 바뀔 때</td>
+<td>롤 20개에 1초 안</td>
+<td>롤별 파일을 읽음</td>
+</tr>
+<tr>
+<td><strong>카메라 관계 검사</strong></td>
+<td>층 사이 변화량의 관계</td>
+<td>설비 분석을 열 때 한 번</td>
+<td>롤 20개에 3초 안, 진행 표시</td>
+<td>롤별로 저장</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>가벼운 단계는 <strong>층별 값을 다시 읽지 않는다.</strong> bar 특징(bar 수 × 신호 8개 × 숫자 몇 개)만으로 계산하므로 bar 가 수백 개여도 빠르다.</li>
+<li>"이 구간만 분석"은 bar 특징의 일부만 골라 가벼운 단계를 다시 돌리는 것이다.</li>
+<li>구간이 <strong>bar 안의 층 범위</strong>일 때(예: 120~260층만)는 그 범위의 bar 특징이 따로 필요하다. 이때는 무거운 단계를 그 범위로 한 번 돌리고(0.5초 안, 진행 표시) 결과를 기억한다.</li>
+<li>[반복 | 흐름] 보기의 선은 무거운 단계에서 만들어 저장해 둔 것을 받는다. 바꿀 때 계산하지 않는다.</li>
+<li>조건을 연달아 바꾸면 0.2초 기다렸다 마지막 것으로 한 번만 묻고, 앞선 요청은 취소한다.</li>
+<li>여러 창이 같은 결과를 원하면 서버는 <strong>한 번만 계산</strong>한다(rc4 의 "요청 하나만 계산" 방식).</li>
+<li>분석 결과는 창 사이로 보내지 않는다. "조건이 바뀌었다"만 보내고 창마다 같은 주소로 받는다. 브라우저가 같은 응답을 다시 쓴다.</li>
+</ul>
+<hr />
+<h2 id="h-17">6. 모니터가 하나일 때 — 나란히 보기</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>무엇</td>
+<td>③ 분석 패널 안에 탭 두세 개를 <strong>위아래로 쌓아</strong> 본다(예: FP 연속 차트 + 층 히트맵 + 롤 경향)</td>
+</tr>
+<tr>
+<td>여는 법</td>
+<td>탭 줄의 [나란히 ▾] 에서 쌓을 탭을 고른다. 칸 사이의 경계선으로 높이 조절</td>
+</tr>
+<tr>
+<td>좋은 점</td>
+<td>가로축이 같아 <strong>세로 표시선 하나가 모든 차트를 꿰뚫는다.</strong> 창을 배치할 필요가 없다</td>
+</tr>
+<tr>
+<td>조작</td>
+<td>칸마다 자기 도구 줄은 접어 두고(한 줄 요약), 맨 위의 도구 줄 하나가 공통(홀짝·값 종류·확대)을 맡는다</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-18">7. 창 배치</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기억</td>
+<td>별도 창을 닫을 때의 자리·크기·보던 화면을 기억한다</td>
+</tr>
+<tr>
+<td>[창 배치 열기]</td>
+<td>기억한 창들을 한 번에 다시 연다. 브라우저가 창을 막으면 "이 사이트의 팝업을 허용해 주세요"를 한 번 안내한다</td>
+</tr>
+<tr>
+<td>배치 이름</td>
+<td>"모니터 2대", "모니터 3대"처럼 둘까지 저장</td>
+</tr>
+<tr>
+<td>다른 모니터에 놓기</td>
+<td>기억한 자리에 그대로 연다. 브라우저가 다른 모니터의 자리를 허용하지 않으면 본 창 옆에 열고 사용자가 한 번 옮긴다(조사에서 확인)</td>
+</tr>
+<tr>
+<td>창 수의 안내</td>
+<td>창을 5개 넘게 열려 하면 메모리 사용을 한 줄로 알린다(창마다 데이터를 따로 들고 있음)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-19">8. 먼저 조사할 것 (<code>RC6_AUDIT.md</code> 에 이어서)</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>조사</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>rc5 의 창 사이 연결이 지금 무엇을 주고받는가, 어느 창이 정하는가</td>
+</tr>
+<tr>
+<td>2</td>
+<td>마우스 위치가 지금 어디에 저장되는가(화면을 다시 짜는 상태인가), 마우스가 움직일 때 다시 그려지는 범위와 걸리는 시간(차트마다, seed 와 하루치)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>차트마다 바탕과 표시선이 한 그림판인가 따로인가</td>
+</tr>
+<tr>
+<td>4</td>
+<td>확대할 때 데이터를 다시 받는 조건과 걸리는 시간, 낡은 요청을 취소하는가</td>
+</tr>
+<tr>
+<td>5</td>
+<td>같은 주소를 두 창이 요청할 때 브라우저가 다시 쓰는가(응답의 캐시 표식)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>창 4개를 띄웠을 때의 메모리(브라우저 작업 관리자), 서버의 요청 수</td>
+</tr>
+<tr>
+<td>7</td>
+<td>다른 모니터의 자리에 창을 열 수 있는가(Chrome, Windows·Mac)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>뒤에 가려지거나 다른 모니터에 있는 창이 초당 몇 번까지 그리는가(브라우저가 뒤의 창을 늦추는가) — 재생 선이 다른 창에서 끊기지 않는 조건</td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>지금 쓰는 색</strong>: 카메라의 선 색, 표시선·선택의 색, 등급·사건·NG 의 색, 테마의 색 이름. 2.5 의 권고 값과 헷갈리는 것이 있는가. 화면 코드에 색 값이 직접 적힌 곳</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-20">9. 완료 기준</h2>
+<h3 id="h-21">9.1 빠르기 (창 4개: FP 연속 차트·층 히트맵·롤 경향·본 창의 ④, 현장 규모 하루치)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>재는 것</th>
+<th>기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>한 창에서 마우스를 움직인 뒤 다른 창에 표시선이 나타나기까지</td>
+<td>0.05초 안 (중앙값), 0.1초 안 (95 %)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>마우스를 움직이는 동안 바탕 겹을 다시 그린 횟수</td>
+<td>0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>마우스를 움직이는 동안 서버 요청</td>
+<td>0 (멈췄을 때의 정확한 값 요청만)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>선택이 다른 창에 나타나기까지</td>
+<td>0.1초 안</td>
+</tr>
+<tr>
+<td>5</td>
+<td>확대가 다른 창에 따라오기까지</td>
+<td>0.2초 안</td>
+</tr>
+<tr>
+<td>6</td>
+<td>분석 조건을 바꾼 뒤 모든 창의 결과가 바뀌기까지</td>
+<td>0.3초 안 (가벼운 단계 0.15초)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>롤을 처음 열 때의 무거운 단계</td>
+<td>롤 하나 1초 안</td>
+</tr>
+<tr>
+<td>8</td>
+<td>창을 연달아 조작해도 늦게 온 답이 새 그림을 덮지 않음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>9</td>
+<td>최소화한 창이 일을 하지 않음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>10</td>
+<td>재생 중 애니메이션 창의 그리기</td>
+<td>초당 55 프레임 이상</td>
+</tr>
+<tr>
+<td>11</td>
+<td>재생 중 FP 연속 차트가 옆으로 흐를 때</td>
+<td>초당 30 프레임 이상. 흐르는 동안 바탕 겹을 층마다 다시 그리지 않음(미리 그린 띠를 밀기)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>재생 위치가 다른 창의 재생 선에 나타나기까지</td>
+<td>0.05초 안</td>
+</tr>
+<tr>
+<td>12b</td>
+<td>애니메이션의 <strong>최대 속도</strong></td>
+<td>재서 정한다(<code>RC6_ANIMATION.md</code> 7.2). 그 속도에서 10·11·12 를 모두 채워야 한다</td>
+</tr>
+<tr>
+<td>13</td>
+<td>원인 분석: 후보·근거를 고른 뒤 다른 창의 강조</td>
+<td>0.1초 안. 롤 10개의 화면 전체 0.5초 안(<code>RC6_CAUSE_ANALYSIS.md</code> 8장)</td>
+</tr>
+</tbody>
+</table>
+<p>숫자는 실제 Chrome 창 여러 개에서 재고 <code>STATUS</code> 에 적는다. 기준에 못 미치는 화면은 가리킴 연동에서 빼고(선택 연동은 유지) 이유를 적는다.</p>
+<h3 id="h-22">9.2 동작</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>표 1장의 모든 화면이 세 방식으로 열리고, 별도 창이 스스로 다른 화면으로 넘어가지 않는다</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2.2 의 표대로: 어느 창에서 가리키든 다른 창의 같은 bar(·층)에 표시가 나온다</td>
+</tr>
+<tr>
+<td>3</td>
+<td>④ 는 가리킴으로 bar 가 바뀌지 않고, 선택으로만 바뀐다</td>
+</tr>
+<tr>
+<td>4</td>
+<td>위치 정보 줄이 모든 창에서 같은 bar 의 같은 결과를 보인다</td>
+</tr>
+<tr>
+<td>5</td>
+<td>진단 항목을 누르면 모든 창에서 그 범위가 강조된다</td>
+</tr>
+<tr>
+<td>6</td>
+<td>📌 를 켠 창은 확대와 롤을 따라가지 않고 가리킴·선택은 받는다. 🔗 를 끈 창은 아무것도 주고받지 않는다</td>
+</tr>
+<tr>
+<td>7</td>
+<td>본 창을 닫아도 남은 창끼리 가리킴·선택이 맞고, [다시 열기] 로 본 창이 돌아온다</td>
+</tr>
+<tr>
+<td>8</td>
+<td>나란히 보기에서 세로 표시선이 쌓인 차트를 모두 지난다</td>
+</tr>
+<tr>
+<td>9</td>
+<td>[창 배치 열기] 로 기억한 창들이 열린다</td>
+</tr>
+<tr>
+<td>10</td>
+<td>재생 선: 애니메이션을 재생하면 떠 있는 모든 분석 창의 같은 bar·층에 굵은 선이 움직이고, 창을 닫으면 사라진다. ④ 는 재생 중 bar 를 바꾸지 않는다("재생을 따라감"을 켰을 때만)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>원인 분석의 탭을 별도 창으로 띄우고 본 창을 ③·④ 로 넘겨도 그 창이 남고 가리킴·선택·강조가 이어진다</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-23">9.3 현장에서 손으로 볼 것</h3>
+<p>모니터 2대·3대에서 창을 배치해 쓰는 것이 편한지, 마우스를 따라오는 표시가 늦게 느껴지지 않는지, 창 4~5개를 띄웠을 때 PC 가 버거워하지 않는지(메모리).</p>
+<hr />
+<h2 id="h-24">10. 이번에 넣지 않는 것</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>창들이 데이터를 한곳에 두고 함께 쓰기</td>
+<td>메모리를 줄이지만 짜임이 크게 바뀐다. 브라우저의 응답 다시 쓰기로 먼저 간다</td>
+</tr>
+<tr>
+<td>④ 의 3D 를 별도 창으로</td>
+<td>3D 를 두 곳에서 그리면 무겁다. 본 창에만</td>
+</tr>
+<tr>
+<td>서로 다른 PC 사이의 연동</td>
+<td>같은 PC·같은 브라우저 안에서만</td>
+</tr>
+</tbody>
+</table>
+</main></body></html>

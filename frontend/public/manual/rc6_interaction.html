@@ -1,0 +1,1852 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>조작 — 설명서</title><link rel="stylesheet" href="manual.css"></head><body><nav><a href="index.html">설명서 목차</a></nav><main>
+<h1 id="h-1">RC6 조작 규칙 2판 — rc5 사용자 의견 반영</h1>
+<blockquote>
+<p>2026-11-17 (6차: 애니메이션 창의 Home·End·↑↓ / 5차: 도구 줄 끝의 [애니메이션 보기], 메뉴의 "애니메이션 보기 (이 구간)"·"이 구간의 원인 분석", Space 의 쓰임 / 4차: 층별 값의 점·선 선택 8.1 / 3차: 값 맞춤·홀짝의 정의와 정밀 조사 절차, 별도 창에서 Bar 보기가 열리는 버그 7.1) · 저장소 <code>docs/RC6_INTERACTION.md</code>
+rc5 를 현장에서 써 본 사용자들의 의견(11/17)을 반영한다. <strong>RC5_PLAN 2.1~2.3 과 2.7 의 해당 부분을 이 문서가 대신한다.</strong> 도구 줄의 순서(2.4), 창 방식(2.6), 용어(3장), 공통 bar 축(4장)은 그대로다.
+롤 경향 분석기(<code>RC6_DESIGN_ROLL_TREND.md</code>), 애니메이션(<code>RC6_ANIMATION.md</code>), 원인 분석(<code>RC6_CAUSE_ANALYSIS.md</code>)의 화면도 이 문서의 조작을 따른다.</p>
+</blockquote>
+<hr />
+<h2 id="h-2">0. 무엇이 바뀌나</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>rc5</th>
+<th>rc6 (이 문서)</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>왼쪽 끌기</td>
+<td>켜진 도구의 동작(기본 [이동])</td>
+<td><strong>구간 선택</strong>(기본 도구가 [선택])</td>
+<td>사용자들이 가장 자주 하는 일이 "구간을 잡아 보는 것"</td>
+</tr>
+<tr>
+<td>이동</td>
+<td>Space + 끌기, [이동] 도구</td>
+<td><strong>Shift + 끌기</strong>(가로·세로), [이동] 도구</td>
+<td>한 손으로 쓰기 쉬움</td>
+</tr>
+<tr>
+<td>Shift + 휠</td>
+<td>주축 방향 이동</td>
+<td><strong>값 축 확대·축소</strong></td>
+<td>값 축 확대를 눈금 자리까지 가지 않고 하려는 요구</td>
+</tr>
+<tr>
+<td>오른쪽 클릭</td>
+<td>없음(브라우저 메뉴)</td>
+<td><strong>선택 + 메뉴</strong>(엑셀의 오른쪽 클릭처럼)</td>
+<td>선택한 것에 할 수 있는 일을 그 자리에서 고름</td>
+</tr>
+<tr>
+<td>값 맞춤</td>
+<td>보이는 구간의 값에 맞춤</td>
+<td>같은 뜻을 <strong>정확히 정의</strong>: 보이는 구간의 최소~최대가 값 축의 80 %</td>
+<td>홀수층·짝수층에서 기준이 달랐음</td>
+</tr>
+<tr>
+<td>홀수층·짝수층</td>
+<td>선택은 있으나 다른 층의 점이 남음</td>
+<td><strong>고른 층만</strong> 보이고, 이동평균선과 값 맞춤도 그 층만으로</td>
+<td>사용자 지적</td>
+</tr>
+<tr>
+<td>④ 의 값 맞춤</td>
+<td>③ 과 같은 함수</td>
+<td><strong>값이 놓인 축(가로)</strong> 에 맞춤</td>
+<td>④ 는 층이 세로, 값이 가로</td>
+</tr>
+<tr>
+<td>두 모니터</td>
+<td>별도 창과 본 화면이 선택을 공유</td>
+<td>별도 창의 FP 연속 차트 ↔ <strong>Bar 보기가 서로 따라감</strong></td>
+<td>사용자 요구</td>
+</tr>
+<tr>
+<td>별도 창에서 [Bar 보기]</td>
+<td><strong>별도 창이 Bar 보기로 바뀌고 FP 연속 차트가 사라짐</strong></td>
+<td><strong>본 창이 Bar 보기로 바뀌고 별도 창은 그대로</strong> (7.1)</td>
+<td>버그. 반드시 고친다</td>
+</tr>
+<tr>
+<td>점과 이동평균선</td>
+<td>확대 정도에 따라 보였다 안 보였다 함</td>
+<td><strong>규칙을 정해 고정</strong></td>
+<td>버그</td>
+</tr>
+<tr>
+<td>층별 값을 점으로 / 선으로</td>
+<td>rc5 에서 선택이 사라짐(이전 릴리스에는 있었음)</td>
+<td><strong>[점 | 선 | 점 + 선]</strong> 을 되살리고, 전체·홀수층·짝수층마다 잇는 법을 정함 (8.1)</td>
+<td>사용자 지적</td>
+</tr>
+</tbody>
+</table>
+<p>"끌면 풍선이 뜬다"를 rc5 에서 없앤 까닭은 부르지 않았는데 떠서 헷갈렸기 때문이다. 오른쪽 클릭 메뉴는 <strong>사용자가 불렀을 때만</strong> 뜨므로 그 결정과 어긋나지 않는다.</p>
+<hr />
+<h2 id="h-3">1. 키와 마우스</h2>
+<p>아래 표는 ③ FP 연속 차트(주축 = bar·층, 가로 / 값 축 = 세로)를 기준으로 적었다. 축이 바뀐 ④ 의 차트는 6장.</p>
+<table>
+<thead>
+<tr>
+<th>입력</th>
+<th>동작</th>
+<th>마우스 모양</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>왼쪽 클릭</td>
+<td>그 점(bar·층)을 <strong>선택</strong></td>
+<td><code>+</code> (십자)</td>
+</tr>
+<tr>
+<td>왼쪽 끌기</td>
+<td><strong>구간 선택</strong>: 누른 곳이 시작, 뗀 곳이 끝. 가로 범위만 쓰고 모든 차트 줄에 걸친 띠로 표시</td>
+<td><code>+</code></td>
+</tr>
+<tr>
+<td>왼쪽 두 번 클릭</td>
+<td>그 bar·층을 Bar 보기에서 열기 (rc5 그대로)</td>
+<td><code>+</code></td>
+</tr>
+<tr>
+<td>오른쪽 클릭</td>
+<td>3장</td>
+<td>메뉴</td>
+</tr>
+<tr>
+<td>휠</td>
+<td><strong>페이지 스크롤</strong>(차트가 가로채지 않음)</td>
+<td><code>+</code></td>
+</tr>
+<tr>
+<td>Ctrl + 휠 (Mac: ⌘)</td>
+<td><strong>주축(가로) 확대·축소</strong>, 마우스 위치 중심</td>
+<td>돋보기 <code>+</code> / <code>−</code></td>
+</tr>
+<tr>
+<td>Shift + 휠</td>
+<td><strong>값 축(세로) 확대·축소</strong>, 마우스가 놓인 차트 줄에 적용, 마우스 위치 중심</td>
+<td>돋보기 <code>+</code> / <code>−</code></td>
+</tr>
+<tr>
+<td>Shift + 왼쪽 끌기</td>
+<td><strong>이동</strong>. 끌기 시작한 방향으로 잠근다: 가로로 끌면 주축 이동, 세로로 끌면 그 차트 줄의 값 축 이동</td>
+<td>손</td>
+</tr>
+<tr>
+<td>Ctrl + 왼쪽 끌기 (Mac: ⌘)</td>
+<td>끈 범위로 확대 (rc5 그대로)</td>
+<td>돋보기 <code>+</code></td>
+</tr>
+<tr>
+<td>Shift + 왼쪽 클릭</td>
+<td>앞서 선택한 점부터 여기까지 구간 선택 (rc5 그대로. 움직임이 4 px 미만일 때)</td>
+<td><code>+</code></td>
+</tr>
+<tr>
+<td>휠 버튼 끌기, Space + 끌기</td>
+<td>이동 (rc5 그대로, 보조)</td>
+<td>손</td>
+</tr>
+<tr>
+<td>트랙패드를 옆으로 쓸기, 휠을 옆으로 기울이기</td>
+<td>주축 이동</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>메뉴 닫기 → 선택 해제 → 도구를 [선택] 으로 (누를 때마다 한 단계)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Home (Mac: Fn + ←)</td>
+<td>전체 범위</td>
+<td>—</td>
+</tr>
+<tr>
+<td>← →</td>
+<td>선택한 점을 한 층씩. Ctrl 과 함께면 한 bar 씩</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>[</code> <code>]</code></td>
+<td>이전·다음 사건 (rc5 그대로)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>메뉴 키, Shift + F10</td>
+<td>선택한 것의 오른쪽 클릭 메뉴</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>세부:</p>
+<ul>
+<li><strong>클릭과 끌기의 구분</strong>: 누른 뒤 4 px 넘게 움직이면 끌기.</li>
+<li><strong>Shift + 끌기의 방향 잠금</strong>: 8 px 움직인 때의 방향으로 정하고, 놓을 때까지 바꾸지 않는다.</li>
+<li><strong>Shift + 휠의 구현</strong>: Windows 의 브라우저는 Shift + 휠을 가로 스크롤 값(<code>deltaX</code>)으로 준다. <code>shiftKey</code> 가 눌려 있으면 <code>deltaX</code>·<code>deltaY</code> 어느 쪽이든 값 축 확대로 받는다. Shift 없이 <code>deltaX</code> 만 오면 주축 이동이다.</li>
+<li><strong>Ctrl + 휠과 브라우저 전체 확대</strong>: 차트 위에서는 차트가 받아 브라우저 확대를 막는다. 차트 사이의 틈이나 도구 줄 위에서 굴려도 화면 전체가 커지지 않도록, <strong>분석 패널 영역 전체</strong>에서 Ctrl + 휠의 브라우저 확대를 막는다(차트 밖이면 아무 일도 하지 않음). 브라우저 확대는 Ctrl + <code>+</code> / <code>−</code> 로 한다.</li>
+<li><strong>마우스 모양</strong>: Ctrl 을 누르고 있으면 돋보기 <code>+</code>, 휠을 축소 쪽으로 굴리는 동안과 그 뒤 0.3초는 돋보기 <code>−</code>. Shift 를 누르고 있으면 손, Shift + 휠을 굴리는 동안은 돋보기.</li>
+<li><strong>확대 키</strong>: Windows·Linux 는 Ctrl, Mac 은 ⌘ (rc5 의 자동 구분 그대로). Mac 의 Ctrl + 클릭과 두 손가락 누르기는 오른쪽 클릭으로 받는다.</li>
+<li><strong>Space</strong>: 차트에서는 Space + 끌기 = 이동(보조)뿐이다. <strong>애니메이션 창에서만</strong> Space 를 눌렀다 떼면(끌지 않았을 때) 재생·멈춤이다. 차트 창에서는 Space 로 재생을 움직이지 않는다 — 재생 중이면 차트의 재생 선 위에 작은 [⏸] 를 두어 그 창에서도 멈출 수 있게 한다(<code>RC6_ANIMATION.md</code> 3·4장).</li>
+<li><strong>애니메이션 창에서만 다른 키</strong>: Home = 처음으로, End = 마지막으로(차트에서는 Home 이 전체 범위다), ↑ ↓ = 재생 속도. 나머지 입력은 차트와 같다.</li>
+</ul>
+<hr />
+<h2 id="h-4">2. 도구와 버튼</h2>
+<p>모든 동작은 버튼만으로도 할 수 있어야 한다(rc5 의 원칙 그대로). 도구 줄의 자리(RC5_PLAN 2.4 의 3번)는 그대로 두고 내용만 바꾼다.</p>
+<pre><code>[선택][이동][확대·축소]   [Bar 보기]   [전체 범위][값 맞춤]   … 고유 항목 …   [애니메이션 보기]
+ └─ 끌기의 뜻을 정하는 도구 ─┘   └ 선택한 것에 하는 일 ┘   └ 범위 ┘                    └ ③ FP 연속 차트의 맨 끝 ┘
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>버튼</th>
+<th>종류</th>
+<th>동작</th>
+<th>지름길(툴팁에 적는다)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>[선택]</strong> (기본)</td>
+<td>도구</td>
+<td>클릭 = 점 선택, 끌기 = 구간 선택</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>[이동]</strong></td>
+<td>도구</td>
+<td>끌기 = 이동</td>
+<td>Shift + 끌기</td>
+</tr>
+<tr>
+<td><strong>[확대·축소]</strong></td>
+<td>도구</td>
+<td>끌기 = 끈 범위로 확대, 클릭 = 한 단계 확대, 휠 = 확대·축소</td>
+<td>Ctrl + 휠 · Shift + 휠 · Ctrl + 끌기</td>
+</tr>
+<tr>
+<td><strong>[Bar 보기]</strong></td>
+<td>실행</td>
+<td>선택한 점·구간을 Bar 보기에서 연다. 선택이 없으면 꺼져 있고 툴팁에 "먼저 점이나 구간을 고르세요"</td>
+<td>두 번 클릭 · 오른쪽 클릭 메뉴</td>
+</tr>
+<tr>
+<td><strong>[전체 범위]</strong></td>
+<td>실행</td>
+<td>주축을 처음 범위로</td>
+<td>Home</td>
+</tr>
+<tr>
+<td><strong>[값 맞춤]</strong></td>
+<td>실행</td>
+<td>4장. 누르면 한 번 맞추고 그 줄들을 자동으로 되돌린다</td>
+<td>오른쪽 클릭 메뉴</td>
+</tr>
+<tr>
+<td><strong>[애니메이션 보기]</strong></td>
+<td>실행</td>
+<td>③ FP 연속 차트 도구 줄의 <strong>맨 끝</strong>(고유 항목 뒤). <strong>화면의 롤 전체</strong>를 새 창에서 재생한다(<code>RC6_ANIMATION.md</code>). 구간을 골라 두었어도 이 버튼은 전체다 — 구간만 재생하려면 오른쪽 클릭 메뉴의 "애니메이션 보기 (이 구간)"이나 상태 줄의 [재생]</td>
+<td>오른쪽 클릭 메뉴(구간)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>rc5 의 [구간 선택] 도구는 [선택] 에 합친다(끌기가 곧 구간 선택). [Bar 보기] 는 도구에서 <strong>실행 버튼</strong>으로 바뀐다.</li>
+<li>설정 <code>interaction.default_tool</code> 의 처음 값을 <code>select</code> 로 바꾼다.</li>
+<li>구간을 고르면 상태 줄에 "선택: Bar 6 · 120~260층 (141층) · 평균 … · 범위 … · 기울기 … [Bar 보기] [확대] [이어 보기] [값 맞춤] [재생] [해제]" (rc5 의 상태 줄에 <strong>구간 요약 숫자</strong>를 더한다. 엑셀의 아래쪽 줄에 합계·평균이 나오는 것과 같은 쓰임).</li>
+</ul>
+<hr />
+<h2 id="h-5">3. 오른쪽 클릭 메뉴</h2>
+<h3 id="h-6">3.1 원칙</h3>
+<table>
+<thead>
+<tr>
+<th>원칙</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>오른쪽 클릭은 "고르고 나서 메뉴"</td>
+<td>선택이 없거나 선택 밖의 빈 곳이 아닌 <strong>점 위</strong>에서 누르면, 마우스가 가리키는 점을 선택한 뒤 그 점의 메뉴를 연다</td>
+</tr>
+<tr>
+<td>구간 <strong>안</strong>에서 누르면</td>
+<td>구간을 그대로 두고 구간의 메뉴를 연다</td>
+</tr>
+<tr>
+<td>구간 <strong>밖</strong>에서 누르면</td>
+<td><strong>구간 선택만 푼다.</strong> 메뉴는 열지 않는다(사용자 의견 그대로). 한 번 더 누르면 그 점의 메뉴가 열린다</td>
+</tr>
+<tr>
+<td>메뉴에만 있는 기능은 없다</td>
+<td>메뉴의 모든 항목은 도구 줄·상태 줄·[표시 ▾] 의 버튼으로도 할 수 있다. 메뉴는 지름길이다</td>
+</tr>
+<tr>
+<td>자리</td>
+<td>마우스 오른쪽 아래. 화면 끝에서는 안쪽으로 접힌다</td>
+</tr>
+<tr>
+<td>닫기</td>
+<td>항목을 고름, 메뉴 밖을 누름, Esc, 스크롤, 창 크기 변화</td>
+</tr>
+<tr>
+<td>키보드</td>
+<td>↑ ↓ 로 옮기고 Enter 로 고름. 항목 오른쪽에 지름길을 흐리게 적는다(엑셀과 같음)</td>
+</tr>
+<tr>
+<td>쓸 수 없는 항목</td>
+<td>숨기지 않고 흐리게 보이고, 올리면 까닭을 말한다</td>
+</tr>
+<tr>
+<td>브라우저 메뉴</td>
+<td>차트와 띠 위에서만 바꾼다. 글자·입력 칸 위에서는 브라우저의 메뉴 그대로</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-7">3.2 메뉴의 내용</h3>
+<p><strong>① 점 (bar 하나 · 층 하나)</strong> — 머리줄 "Bar 12 · 241층(홀)"</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>동작</th>
+<th>지름길</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bar 보기에서 열기</td>
+<td>그 bar 를 ④ 에서 열고 그 층을 선택</td>
+<td>두 번 클릭</td>
+</tr>
+<tr>
+<td>Bar 보기를 새 창에서 열기</td>
+<td>다른 브라우저 창에 ④ 를 연다(두 모니터, 7장)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>이 bar 로 확대</td>
+<td>주축을 그 bar 전체에 맞춤</td>
+<td>—</td>
+</tr>
+<tr>
+<td>값 맞춤</td>
+<td>4장</td>
+<td>—</td>
+</tr>
+<tr>
+<td>전체 범위</td>
+<td>주축을 처음으로</td>
+<td>Home</td>
+</tr>
+<tr>
+<td>값 복사</td>
+<td>"Bar·층·시각·FP 값들"을 탭으로 구분해 클립보드에(엑셀에 바로 붙음)</td>
+<td>Ctrl + C</td>
+</tr>
+<tr>
+<td>선택 해제</td>
+<td></td>
+<td>Esc</td>
+</tr>
+</tbody>
+</table>
+<p>점이 사건 표시(▽) 위나 그 층이면 맨 위에 "사건: 계단 (Step) +1.8 µm — 설명 보기", "다음 사건으로 / 이전 사건으로" 를 더한다.</p>
+<p><strong>② 구간 — 한 bar 안</strong> — 머리줄 "Bar 12 · 120~260층 (141층)"</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bar 보기에서 열기</td>
+<td>그 bar 를 ④ 에서 열고 선택한 층 범위를 범위 모드로</td>
+</tr>
+<tr>
+<td>이 구간으로 확대</td>
+<td>주축을 구간에 맞춤</td>
+</tr>
+<tr>
+<td>값 맞춤 (이 구간)</td>
+<td><strong>구간 안의 값</strong>으로 4장의 계산</td>
+</tr>
+<tr>
+<td>이 구간 이어 보기</td>
+<td>같은 층 범위를 모든 bar 에서 이어 보기(rc5 6.1 과 같은 기능)</td>
+</tr>
+<tr>
+<td><strong>애니메이션 보기 (이 구간)</strong></td>
+<td>구간의 시작 층부터 끝 층까지를 애니메이션 창에서 재생(<code>RC6_ANIMATION.md</code>). 창이 이미 떠 있으면 재생 구간만 바뀜</td>
+</tr>
+<tr>
+<td>값 복사 / xlsx 로 내보내기 (이 구간)</td>
+<td>구간의 층별 값을 클립보드나 파일로</td>
+</tr>
+<tr>
+<td>선택 해제</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>③ 구간 — bar 둘 이상에 걸침</strong> — 머리줄 "Bar 12 241층 ~ Bar 14 80층"</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이 구간으로 확대</td>
+<td></td>
+</tr>
+<tr>
+<td>값 맞춤 (이 구간)</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>애니메이션 보기 (이 구간)</strong></td>
+<td>첫 bar 의 시작 층부터 마지막 bar 의 끝 층까지 재생</td>
+</tr>
+<tr>
+<td>Bar 보기에서 차례로 보기 (3개)</td>
+<td>첫 bar 를 열고, ④ 의 이전·다음 버튼이 선택한 bar 들 안에서 넘어감(7장). 사용자 의견에는 "확대·값 맞춤만"이라고 되어 있으나, 두 모니터 연동(7장)에서 같은 동작을 요구하므로 넣는다</td>
+</tr>
+<tr>
+<td>값 복사 / xlsx 로 내보내기 (이 구간)</td>
+<td></td>
+</tr>
+<tr>
+<td>선택 해제</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>"이어 보기"는 한 bar 안의 층 범위가 정해져야 하므로 ③ 에는 넣지 않는다.</p>
+<p><strong>④ 값 축(눈금 자리)</strong> — 머리줄 "FP1 X 값 축"</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>값 맞춤</td>
+<td>그 줄만</td>
+</tr>
+<tr>
+<td>모든 줄을 같은 눈금으로</td>
+<td>줄마다 따로 맞추지 않고 가장 넓은 범위로 통일(카메라끼리 크기를 견줄 때)</td>
+</tr>
+<tr>
+<td>범위 직접 입력…</td>
+<td>최소·최대를 숫자로 적는 작은 칸</td>
+</tr>
+<tr>
+<td>자동 값 맞춤 켜기·끄기</td>
+<td>4.6</td>
+</tr>
+</tbody>
+</table>
+<p><strong>⑤ 차트 줄의 이름(FP1 X 등)</strong> — "이 줄만 보기", "이 줄 숨기기", "모든 줄 보기"</p>
+<p><strong>⑥ bar 이름 줄</strong> — "Bar 보기에서 열기", "이 bar 로 확대", "애니메이션 보기 (이 bar)"</p>
+<p><strong>rc6 의 롤 경향 분석기가 들어가면 더하는 항목</strong>: ② ③ 에 "이 구간만 분석" / "이 구간 빼고 분석" / <strong>"이 구간의 원인 분석"</strong>(본 창이 원인 분석 메뉴로 넘어가고 구간을 넘겨줌, <code>RC6_CAUSE_ANALYSIS.md</code> 2장), ① ⑥ 에 "이 bar 를 분석에서 빼기 / 다시 넣기", 유형 띠 위에서 "이 유형의 근거 보기".</p>
+<p><strong>메뉴의 순서</strong>(② 를 예로): 여는 것(Bar 보기에서 열기) → 보는 범위(확대, 값 맞춤, 이어 보기) → 재생(애니메이션 보기) → 분석(이 구간만 분석, 빼고 분석, 원인 분석) → 내보내기(값 복사, xlsx) → 선택 해제. 묶음 사이에 가는 줄을 둔다. 모든 메뉴가 이 순서를 따른다.</p>
+<hr />
+<h2 id="h-8">4. 값 맞춤</h2>
+<h3 id="h-9">4.1 정의</h3>
+<blockquote>
+<p><strong>화면에 보이는 주축 구간</strong> 안에서 <strong>지금 화면에 그려진 층별 값</strong>의 최소와 최대를 구해, 그 범위가 값 축 길이의 <strong>80 %</strong> 를 차지하고 가운데에 오도록 값 축을 정한다.</p>
+</blockquote>
+<pre><code>가운데 = (최소 + 최대) / 2
+폭     = max(최대 − 최소, 최소 폭) / 0.8
+값 축  = [가운데 − 폭/2, 가운데 + 폭/2]
+</code></pre>
+<p>예: 최소 −3, 최대 +7 → 범위 10, 폭 12.5, 값 축 [−4.25, +8.25]. 위아래에 10 % 씩 여백이 남는다.</p>
+<h3 id="h-10">4.2 가장 중요한 규칙 — 그리는 값과 맞추는 값은 한 곳에서 나온다</h3>
+<p>값 맞춤이 어긋나는 일의 대부분은 "화면에 그린 값"과 "범위를 계산한 값"이 서로 다른 길로 만들어져서 생긴다. 그래서 차트 줄마다 <strong>보이는 값(visible values)</strong> 을 만드는 함수를 하나만 두고, 점·띠 그리기, 이동평균선, 값 맞춤, 마우스 위치의 값, 값 복사가 <strong>모두 그 결과를 쓴다.</strong></p>
+<pre><code>층별 값(카메라·축)
+  → ① 값 종류          측정값 / 보정값 / Datum 상대값
+  → ② NG               &quot;NG 포함&quot;이 꺼져 있으면 NG 층을 뺌
+  → ③ 홀짝             전체 / 홀수층만 / 짝수층만                 ← 여기서 빠진 층은 뒤에서 다시 나오지 않는다
+  → ④ 이어 보기        켜져 있으면 그 층 범위만
+  ─────────── 여기까지가 &quot;이 줄의 값&quot; ───────────
+  → ⑤ 보이는 구간      화면의 주축 범위 [시작, 끝] 안의 것만        = &quot;보이는 값&quot;
+        ├→ 그리기       층 간격 ≥ 3 px: 점 / &lt; 3 px: 화면 한 칸마다 최소~최대 띠 (8장)
+        ├→ 이동평균선   &quot;이 줄의 값&quot;으로 계산(구간 밖의 이웃 층도 창에 들어감, bar 경계는 넘지 않음)
+        ├→ 값 맞춤      &quot;보이는 값&quot;의 최소·최대
+        ├→ 마우스 위치  가장 가까운 &quot;보이는 값&quot;
+        └→ 값 복사      &quot;보이는 값&quot;(또는 선택 구간)
+</code></pre>
+<ul>
+<li>값 맞춤에 <strong>넣지 않는 것</strong>: 이동평균선, Datum 선, 등급 한계선·허용 띠, 사건 표시, 꺼진 줄의 값. 선에 맞추면 점이 축 밖으로 나갈 수 있다.</li>
+<li>값 맞춤에 <strong>넣는 것은 층별 값뿐</strong>이다. 화면에 점으로 그리든 띠로 그리든 같은 값이므로 결과가 같아야 한다.</li>
+<li>서버가 값을 줄여서 보낼 때(화면 한 칸마다 최소·최대만)는 <strong>홀수층과 짝수층의 최소·최대를 따로</strong> 담아 보낸다. 전체 = 둘을 합친 것. 그래야 홀짝을 바꿨을 때 다른 층의 값이 범위에 섞이지 않는다.</li>
+</ul>
+<h3 id="h-11">4.3 전체 · 홀수층 · 짝수층</h3>
+<table>
+<thead>
+<tr>
+<th>선택</th>
+<th>화면의 층별 값</th>
+<th>이동평균선</th>
+<th>최소·최대에 넣는 값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전체</td>
+<td>모든 층</td>
+<td>모든 층으로 계산</td>
+<td>보이는 구간의 모든 층(홀짝을 가리지 않음)</td>
+</tr>
+<tr>
+<td>홀수층</td>
+<td>홀수층만. <strong>짝수층은 그리지 않는다</strong></td>
+<td><strong>홀수층만으로</strong> 계산. 창 크기 10 = 홀수층 10개</td>
+<td>보이는 구간의 <strong>홀수층만</strong></td>
+</tr>
+<tr>
+<td>짝수층</td>
+<td>짝수층만. <strong>홀수층은 그리지 않는다</strong></td>
+<td>짝수층만으로 계산</td>
+<td>보이는 구간의 <strong>짝수층만</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>홀짝을 바꾸면 화면이 바뀌므로 값 맞춤을 한 번 다시 한다(자동일 때).</li>
+<li>"홀수층"은 층 번호가 아니라 <strong>데이터의 홀짝 표시</strong>(지금 Datum 을 홀수·짝수로 나눌 때 쓰는 그 구분)를 따른다. 층 번호가 건너뛰거나 NG 로 빠진 층이 있어도 어긋나지 않게 하기 위해서다.</li>
+</ul>
+<h3 id="h-12">4.4 어느 구간으로 맞추나</h3>
+<table>
+<thead>
+<tr>
+<th>부른 곳</th>
+<th>쓰는 구간</th>
+<th>맞추는 줄</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>도구 줄의 [값 맞춤]</td>
+<td>화면에 보이는 구간</td>
+<td>켜져 있는 모든 줄</td>
+</tr>
+<tr>
+<td>점의 오른쪽 클릭 메뉴 → 값 맞춤</td>
+<td>화면에 보이는 구간</td>
+<td>모든 줄</td>
+</tr>
+<tr>
+<td>구간의 오른쪽 클릭 메뉴 → 값 맞춤 (이 구간)</td>
+<td><strong>선택한 구간</strong></td>
+<td>모든 줄</td>
+</tr>
+<tr>
+<td>값 축 눈금 위의 오른쪽 클릭 메뉴 → 값 맞춤</td>
+<td>화면에 보이는 구간</td>
+<td><strong>그 줄만</strong></td>
+</tr>
+<tr>
+<td>자동 값 맞춤(4.6)</td>
+<td>화면에 보이는 구간</td>
+<td>자동 상태인 줄</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-13">4.5 줄마다 따로 · 같은 눈금 · 한 칸에 계열이 여럿일 때</h3>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기본</td>
+<td>차트 줄(FP1 X, FP1 Y …)마다 <strong>자기 값으로 따로</strong> 맞춘다</td>
+</tr>
+<tr>
+<td>"모든 줄을 같은 눈금으로" 켬</td>
+<td>줄들 가운데 가장 넓은 범위를 모든 줄에 쓴다. 가운데는 줄마다 자기 값의 가운데. 카메라끼리 움직인 크기를 견줄 때 쓴다</td>
+</tr>
+<tr>
+<td>한 칸에 계열이 둘 이상(④ FP 전체 탭: 카메라의 X·Y 가 한 칸)</td>
+<td>그 칸에 보이는 <strong>모든 계열</strong>의 최소·최대로 맞춘다. 측정값·보정값에서는 X 와 Y 의 수준이 멀리 떨어져 두 계열이 납작해질 수 있으므로, [표시 ▾] 에 <strong>"계열마다 가운데를 0 으로"</strong>(각 계열에서 보이는 구간의 중앙값을 뺌)를 둔다. Datum 상대값에서는 필요 없다</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-14">4.6 자동과 수동</h3>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>값 맞춤이 다시 도는 때</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>자동</strong> (처음)</td>
+<td>주축 확대·이동 · 홀짝 변경 · 값 종류 변경 · NG 포함 변경 · 이어 보기 변경 · 롤이나 bar 가 바뀜 · 줄을 켜고 끔 · "같은 눈금" 변경 · 창 크기 변경 · 데이터가 새로 도착</td>
+</tr>
+<tr>
+<td><strong>수동</strong></td>
+<td>다시 돌지 않는다. 사용자가 정한 값 축이 유지된다</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>수동이 되는 때</th>
+<th>범위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shift + 휠(값 축 확대), Shift + 세로 끌기(값 축 이동), "범위 직접 입력"</td>
+<td><strong>그 줄만</strong></td>
+</tr>
+<tr>
+<td>[표시 ▾] 의 "자동 값 맞춤"을 끔</td>
+<td>모든 줄</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>자동으로 돌아오는 때</th>
+<th>범위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>도구 줄의 [값 맞춤], 오른쪽 클릭 메뉴의 값 맞춤</td>
+<td>맞춘 줄</td>
+</tr>
+<tr>
+<td>"자동 값 맞춤"을 다시 켬</td>
+<td>모든 줄</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>수동인 줄은 값 축 옆에 자물쇠 표시. 올리면 "값 축을 직접 정함 — [값 맞춤] 을 누르면 자동으로".</li>
+<li><strong>시점</strong>: 자동 값 맞춤은 주축 범위가 바뀐 <strong>뒤의</strong> 범위로 계산해야 한다. 확대·이동 중에는 화면을 그릴 때마다 지금 범위로 다시 맞춘다(한 박자 늦은 범위로 맞추지 않는다).</li>
+<li><strong>저장</strong>: 화면 상태에는 "수동인 줄과 그 값 축"만 기억한다. 자동인 줄의 값 축은 기억하지 않고 열 때마다 계산한다(예전 값 축이 되살아나 맞춤을 덮는 일을 막는다).</li>
+</ul>
+<h3 id="h-15">4.7 그 밖의 상태</h3>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>값 종류</td>
+<td>지금 고른 값(측정값·보정값·Datum 상대값)으로 계산</td>
+</tr>
+<tr>
+<td>NG 층</td>
+<td>"NG 포함"이 켜져 있으면 넣고, 꺼져 있으면 뺀다</td>
+</tr>
+<tr>
+<td>이어 보기(예: Datum 1~20층)</td>
+<td>화면에 나온 층만으로</td>
+</tr>
+<tr>
+<td>떠 있는 창·별도 창</td>
+<td>창마다 <strong>자기 화면의 보이는 구간</strong>으로. 홀짝·값 종류는 본 화면과 공유</td>
+</tr>
+<tr>
+<td>점 대신 띠로 그릴 때</td>
+<td>같은 값이므로 결과가 같다</td>
+</tr>
+<tr>
+<td>보이는 구간에 값이 없음</td>
+<td>값 축을 바꾸지 않고 그 줄에 "이 구간에 값 없음"</td>
+</tr>
+<tr>
+<td>값이 하나이거나 모두 같음</td>
+<td>최소 폭(<code>interaction.fit_min_span_um</code>, 처음 2 µm)</td>
+</tr>
+<tr>
+<td>튀는 값</td>
+<td>기본은 <strong>최소·최대 그대로</strong>. [표시 ▾] 의 "값 맞춤에서 튀는 값 빼기"를 켜면 1~99 % 범위</td>
+</tr>
+<tr>
+<td>눈금 숫자 다듬기</td>
+<td>눈금에 찍는 숫자는 보기 좋게 고르되 <strong>축의 양 끝은 계산값 그대로</strong> 둔다. 양 끝을 보기 좋은 숫자로 넓히면(흔한 차트 기능) 80 % 가 깨진다</td>
+</tr>
+<tr>
+<td>80 %</td>
+<td>설정 <code>interaction.fit_fill</code> (처음 0.8)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-16">4.8 구현의 짜임</h3>
+<table>
+<thead>
+<tr>
+<th>조각</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lib/valueFit.ts</code> — <code>fitDomain(min, max, {fill, minSpan})</code></td>
+<td>4.1 의 식만 하는 함수. 축 방향을 모른다. 단위 테스트의 대상</td>
+</tr>
+<tr>
+<td><code>lib/visibleValues.ts</code> — <code>rowValues(줄, 보기 상태)</code> · <code>visibleValues(줄, 보기 상태, 구간)</code></td>
+<td>4.2 의 ①~⑤. 그리기·이동평균·값 맞춤·마우스 위치·값 복사가 모두 이것을 부른다. 차트 안에서 따로 걸러 내는 코드를 두지 않는다</td>
+</tr>
+<tr>
+<td><code>useValueAxis(차트, 줄)</code></td>
+<td>줄마다의 값 축과 자동·수동 상태. <code>fit()</code>, <code>setManual(범위)</code>, <code>zoomBy()</code>, <code>panBy()</code></td>
+</tr>
+<tr>
+<td>축의 방향</td>
+<td>차트가 "주축 = 가로 / 세로"를 알려 주고, 값 맞춤은 <strong>값 축</strong>에 쓴다. <code>x</code>·<code>y</code> 라는 이름으로 범위를 다루지 않는다(6장)</td>
+</tr>
+<tr>
+<td>서버</td>
+<td>줄여서 보내는 응답에 홀수층·짝수층의 최소·최대를 따로 담는다. 이동평균을 서버가 계산한다면 홀짝별로도 계산한다</td>
+</tr>
+<tr>
+<td>설정</td>
+<td><code>interaction.fit_fill</code>, <code>fit_min_span_um</code>, <code>auto_value_fit</code>, <code>fit_trim</code>(튀는 값 빼기), <code>equal_scale</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-17">4.9 확인용 표식</h3>
+<p>조사와 테스트가 화면에서 바로 값을 읽을 수 있게, 차트 줄의 바깥 요소에 아래 속성을 둔다(사용자에게는 보이지 않는다).</p>
+<table>
+<thead>
+<tr>
+<th>속성</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data-value-min</code> · <code>data-value-max</code></td>
+<td>지금 값 축의 양 끝</td>
+</tr>
+<tr>
+<td><code>data-fit-min</code> · <code>data-fit-max</code> · <code>data-fit-n</code></td>
+<td>마지막 값 맞춤에 쓴 최소·최대·값의 개수</td>
+</tr>
+<tr>
+<td><code>data-fit-mode</code></td>
+<td><code>auto</code> / <code>manual</code></td>
+</tr>
+<tr>
+<td><code>data-parity</code></td>
+<td><code>all</code> / <code>odd</code> / <code>even</code></td>
+</tr>
+<tr>
+<td><code>data-main-start</code> · <code>data-main-end</code></td>
+<td>보이는 주축 구간(층의 순번)</td>
+</tr>
+<tr>
+<td><code>data-drawn</code> · <code>data-drawn-kind</code></td>
+<td>그린 층별 값의 개수, <code>points</code> / <code>band</code></td>
+</tr>
+<tr>
+<td><code>data-value-axis</code></td>
+<td><code>vertical</code> / <code>horizontal</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-18">5. 홀수층 · 짝수층 보기</h2>
+<p>[전체 | 홀수층 | 짝수층] 을 고르면 <strong>그 층의 것만</strong> 화면에 남는다.</p>
+<table>
+<thead>
+<tr>
+<th>화면 요소</th>
+<th>전체</th>
+<th>홀수층</th>
+<th>짝수층</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>층별 점</td>
+<td>모든 층</td>
+<td>홀수층만. <strong>짝수층의 점은 보이지 않는다</strong></td>
+<td>짝수층만</td>
+</tr>
+<tr>
+<td>층별 값을 잇는 선 (8.1)</td>
+<td><strong>홀수층끼리, 짝수층끼리 따로</strong> 잇는다(선 둘)</td>
+<td>홀수층끼리만 잇는다(선 하나)</td>
+<td>짝수층끼리만 잇는다(선 하나)</td>
+</tr>
+<tr>
+<td>이동평균선</td>
+<td>모든 층으로 계산</td>
+<td><strong>홀수층만으로</strong> 계산(창 크기는 홀수층의 개수로 셈)</td>
+<td>짝수층만으로</td>
+</tr>
+<tr>
+<td>Datum 선</td>
+<td>홀수·짝수 Datum 둘 다(또는 평균, 지금 방식)</td>
+<td>홀수 Datum 만</td>
+<td>짝수 Datum 만</td>
+</tr>
+<tr>
+<td>마우스 위치의 값·표시선</td>
+<td>가리키는 층</td>
+<td>가장 가까운 홀수층</td>
+<td>가장 가까운 짝수층</td>
+</tr>
+<tr>
+<td>클릭·구간 선택</td>
+<td>모든 층</td>
+<td>홀수층에만 붙는다</td>
+<td>짝수층에만</td>
+</tr>
+<tr>
+<td>사건·구간 표시</td>
+<td>지금 그대로</td>
+<td>그 층에 해당하는 것만</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>값 맞춤</td>
+<td>4.3</td>
+<td>4.3</td>
+<td>4.3</td>
+</tr>
+<tr>
+<td>값 복사·내보내기</td>
+<td>모든 층</td>
+<td>홀수층만</td>
+<td>짝수층만</td>
+</tr>
+<tr>
+<td>층의 가로 위치</td>
+<td>—</td>
+<td>바뀌지 않는다(홀수층은 제자리, 사이가 빈다)</td>
+<td>같음</td>
+</tr>
+</tbody>
+</table>
+<p>이 선택은 프로그램 전체가 하나를 공유한다(rc5 그대로): ③ FP 연속 차트, ④ FP 차트 창·FP 전체 탭·층 성분 보기, 별도 창.</p>
+<hr />
+<h3 id="h-19">5.x 전체 보기 — 한 칸과 두 칸 (RC6 7-0, 수신함 #25 · 검토 N1-1)</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>어디</td>
+<td>③ FP 연속 차트. ④ 의 FP 차트는 다음 판</td>
+</tr>
+<tr>
+<td>고르는 곳</td>
+<td>[전체 | 홀수층 | 짝수층] 옆에, <strong>전체일 때만</strong> [한 칸 | 두 칸]. 처음 값은 한 칸. 화면 상태로, 창 사이에서 함께 바뀜(보기 층 <code>paritySplit</code>)</td>
+</tr>
+<tr>
+<td>두 칸</td>
+<td>줄마다 위 = 홀수층, 아래 = 짝수층. 가로축은 함께, 값 축은 칸마다(그 칸에 보이는 값이 80 %). 칸 높이는 줄의 0.75배(둘이면 1.5배). 이동평균 · 층별 값은 칸마다 그 층의 것만. 기울기 · Datum · 흔들림 띠는 아래 칸 밑에 한 번</td>
+</tr>
+<tr>
+<td>같은 눈금</td>
+<td>켜면 모든 줄 · 칸의 눈금 폭이 같음</td>
+</tr>
+<tr>
+<td>알려 주기</td>
+<td>한 칸에서 두 띠가 각각 축의 15 % 아래면 <strong>도구 줄</strong>에 "홀수층과 짝수층이 멀리 떨어져 있습니다 [두 칸으로 보기]" (상태 줄에 두면 선택이 생길 때 줄이 접혀 차트가 내려감 — 7-0 뒤 고침)</td>
+</tr>
+<tr>
+<td>테스트</td>
+<td><code>e2e/rc6_split.spec.ts</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-20">6. Bar 보기 — 축이 바뀐 차트</h2>
+<p>④ 의 FP 차트 창(세 방식), FP 전체 탭, 프로파일의 층 성분 보기, 추세 띠는 <strong>층이 세로, 값이 가로</strong>다. ③ 과 같은 부품을 쓰되 "가로·세로"가 아니라 <strong>"주축·값 축"</strong> 으로 동작을 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>동작</th>
+<th>③ FP 연속 차트</th>
+<th>④ 의 차트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>주축</td>
+<td>bar·층 — 가로</td>
+<td>층 — <strong>세로</strong></td>
+</tr>
+<tr>
+<td>값 축</td>
+<td>세로</td>
+<td><strong>가로</strong></td>
+</tr>
+<tr>
+<td>값 맞춤</td>
+<td>값 축(세로)을 맞춤</td>
+<td>값 축(<strong>가로</strong>)을 맞춤. 보이는 <strong>층 범위</strong> 안의 값으로, 80 %</td>
+</tr>
+<tr>
+<td>홀수층·짝수층</td>
+<td>5장</td>
+<td>5장과 같음(그 층의 점만, 이동평균선과 값 맞춤도 그 층만)</td>
+</tr>
+<tr>
+<td>구간 선택</td>
+<td>가로로 끌기</td>
+<td><strong>세로로</strong> 끌기(층 범위)</td>
+</tr>
+<tr>
+<td>이동의 방향 잠금</td>
+<td>가로 = 주축, 세로 = 값 축</td>
+<td>세로 = 주축, 가로 = 값 축</td>
+</tr>
+<tr>
+<td>오른쪽 클릭 메뉴</td>
+<td>3장</td>
+<td>같은 메뉴. "Bar 보기에서 열기" 대신 "이 층 상세 열기", "3D 를 이 구간으로", "롤 보기의 FP 연속 차트에서 보기"</td>
+</tr>
+<tr>
+<td>버튼의 이름</td>
+<td>[값 맞춤]</td>
+<td>[값 맞춤] (같은 이름. "X 맞춤"·"Y 맞춤"이라고 쓰지 않는다)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ctrl + 휠과 Shift + 휠을 어느 축에 붙일 것인가</strong> — 두 방식이 있고, 설정 <code>interaction.axis_keys</code> 로 고른다.</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>Ctrl + 휠</th>
+<th>Shift + 휠</th>
+<th>기억하는 법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>role</code> (처음 값, 권고)</td>
+<td><strong>주축</strong> 확대 — ③ 에서는 가로, ④ 에서는 세로</td>
+<td><strong>값 축</strong> 확대</td>
+<td>"Ctrl = 층 방향, Shift = 값 방향"</td>
+</tr>
+<tr>
+<td><code>screen</code></td>
+<td>화면의 <strong>가로축</strong> 확대 — ④ 에서는 값 축</td>
+<td>화면의 <strong>세로축</strong> 확대 — ④ 에서는 층</td>
+<td>"Ctrl = 가로, Shift = 세로"</td>
+</tr>
+</tbody>
+</table>
+<p>권고가 <code>role</code> 인 까닭: 어느 화면에서나 가장 자주 하는 확대(층·bar 방향)가 늘 Ctrl + 휠이 된다. <code>screen</code> 이면 ④ 에서 층을 확대할 때 Shift + 휠을 써야 한다. 사용자들이 "Ctrl = X 축"으로 익혔다면 <code>screen</code> 으로 바꾸면 되고, 코드는 고치지 않는다. 툴팁과 안내 줄은 고른 방식에 맞춰 글이 바뀐다.</p>
+<hr />
+<h2 id="h-21">7. 두 모니터 — 별도 창의 FP 연속 차트와 Bar 보기</h2>
+<p>FP 연속 차트를 [별도 창] 으로 띄워 한 모니터에 두고, 다른 모니터의 본 창에서 Bar 보기를 여는 쓰임이다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>본 창이 ④ 로 넘어가도</td>
+<td>별도 창의 FP 연속 차트는 <strong>그 롤을 그대로</strong> 보인다(닫히거나 비지 않는다)</td>
+</tr>
+<tr>
+<td>별도 창에서 점을 선택</td>
+<td>④ 가 열려 있으면(어느 창이든) <strong>그 bar · 그 층으로 따라간다.</strong> 열려 있지 않으면 선택만 되고, "Bar 보기에서 열기"를 눌러야 열린다</td>
+</tr>
+<tr>
+<td>별도 창에서 구간을 선택(한 bar)</td>
+<td>④ 가 그 bar 를 열고 선택한 층 범위를 범위 모드로(3D 도 그 범위)</td>
+</tr>
+<tr>
+<td>별도 창에서 구간을 선택(여러 bar)</td>
+<td>④ 가 <strong>첫 bar</strong> 를 열고 그 bar 의 선택 부분을 보인다. ④ 의 [이전] [다음] 이 <strong>선택한 bar 들 안에서</strong> 넘어가고, 머리줄에 "선택한 3개 중 1번째"를 보인다. 첫 bar 는 시작 층부터 끝까지, 가운데 bar 는 전체, 마지막 bar 는 처음부터 끝 층까지가 범위다</td>
+</tr>
+<tr>
+<td>④ 에서 층이나 층 범위를 선택(3D·프로파일·FP 차트)</td>
+<td>FP 연속 차트에 <strong>같은 bar 의 같은 층(범위)</strong> 이 선택으로 표시된다. 화면 밖이면 가장자리에 "◀ 선택이 왼쪽에 있음"을 보이고 누르면 그 자리로 간다(멋대로 확대를 바꾸지 않는다)</td>
+</tr>
+<tr>
+<td>④ 에서 다른 bar 로 넘김</td>
+<td>FP 연속 차트의 선택도 그 bar 로 옮겨 간다</td>
+</tr>
+<tr>
+<td>연동 끄기</td>
+<td>④ 의 🔗(rc4 의 연동 단추)를 끄면 따라가지 않는다. 처음에는 켜져 있다</td>
+</tr>
+<tr>
+<td>롤 바꾸기</td>
+<td>본 창에서 롤을 바꾸면 별도 창도 따라 바뀐다. 📌 를 켜면 머문다(rc5 그대로)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-22">7.1 별도 창은 스스로 다른 화면으로 넘어가지 않는다 — rc5 의 버그</h3>
+<p><strong>증상(11/17 현장).</strong> FP 연속 차트를 [별도 창] 으로 띄운 상태에서 점을 고르고 "Bar 보기"를 하면, 본 창이 아니라 <strong>별도 창이 Bar 보기로 바뀌고 FP 연속 차트가 사라진다.</strong></p>
+<p><strong>규칙.</strong> 별도 창은 차트를 보여 주는 창이다. 다른 화면으로 가는 동작은 모두 <strong>본 창에 부탁</strong>하고, 별도 창 자신은 바뀌지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>별도 창에서 한 일</th>
+<th>본 창</th>
+<th>별도 창</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>두 번 클릭, 도구 줄의 [Bar 보기], 상태 줄의 [Bar 보기], 오른쪽 클릭 메뉴의 "Bar 보기에서 열기", bar 이름 줄에서 열기</td>
+<td>그 bar·층(또는 층 범위)의 <strong>④ 로 넘어감</strong></td>
+<td><strong>그대로</strong>(FP 연속 차트, 선택·확대 유지)</td>
+</tr>
+<tr>
+<td>오른쪽 클릭 메뉴의 "Bar 보기를 새 창에서 열기"</td>
+<td>그대로</td>
+<td>그대로. ④ 가 <strong>세 번째 창</strong>으로 열림</td>
+</tr>
+<tr>
+<td>진단 줄·근거에서 다른 탭으로 가는 연결(rc6 분석기)</td>
+<td>그 탭으로</td>
+<td>그대로</td>
+</tr>
+<tr>
+<td>진단 줄의 [원인 분석], 메뉴의 "이 구간의 원인 분석"</td>
+<td><strong>원인 분석 메뉴로 넘어감</strong></td>
+<td>그대로</td>
+</tr>
+<tr>
+<td>[애니메이션 보기], "애니메이션 보기 (이 구간)"</td>
+<td>그대로</td>
+<td>그대로. <strong>애니메이션 창이 따로 열림</strong>(이미 있으면 그 창의 재생 구간이 바뀜)</td>
+</tr>
+<tr>
+<td>본 창이 닫혀 있음</td>
+<td>본 창을 새로 열어 ④ 를 보임</td>
+<td>그대로</td>
+</tr>
+</tbody>
+</table>
+<p>같은 규칙을 ④ 의 FP 차트 창을 별도 창으로 띄웠을 때도 쓴다: 그 창에서 "롤 보기의 FP 연속 차트에서 보기", "층 상세 열기"를 해도 그 창은 바뀌지 않고 본 창이 움직인다.</p>
+<p><strong>구현.</strong></p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정함</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>한 곳으로 모으기</td>
+<td>화면을 넘기는 동작은 모두 함수 하나(<code>openInMain(목적지)</code>)를 거친다. 별도 창의 코드가 주소를 직접 바꾸는 곳(<code>navigate</code>, <code>location</code>, 링크)을 <strong>0건</strong>으로 만든다</td>
+</tr>
+<tr>
+<td>본 창에 부탁하는 방법</td>
+<td>rc5 의 창 사이 연결로 "이 bar·층을 열어 달라"를 보낸다. 본 창은 받으면 넘어가고 "받았다"를 돌려준다</td>
+</tr>
+<tr>
+<td>본 창이 없을 때</td>
+<td>0.5초 안에 답이 없으면 본 창을 새로 연다(별도 창을 바꾸지 않는다)</td>
+</tr>
+<tr>
+<td>본 창을 앞으로</td>
+<td>넘어간 뒤 본 창을 앞으로 가져온다. 브라우저가 막으면 별도 창의 상태 줄에 "본 창에서 Bar 12 를 열었습니다"를 2초 보인다</td>
+</tr>
+<tr>
+<td>그 뒤의 연동</td>
+<td>본 창이 ④ 가 된 뒤에는 7장의 표대로 서로 따라간다</td>
+</tr>
+</tbody>
+</table>
+<p><strong>확인.</strong> 원인을 조사(9.1 의 3번)에서 코드 위치까지 찾는다. 별도 창에서 화면을 넘기는 모든 길(두 번 클릭, 버튼 둘, 메뉴, bar 이름 줄)을 하나씩 눌러 본다.</p>
+<ul>
+<li>선택(점·구간·여러 bar 묶음)은 <strong>하나의 상태</strong>로 두고 창 사이에서 주고받는다(rc5 의 창 사이 연결을 그대로 쓴다). 한 모니터에서 탭을 오갈 때도 같은 상태가 유지된다.</li>
+<li>따라갈 때 ④ 는 확대·성분 보기 같은 자기 화면 상태를 유지한다(bar 와 층만 바뀐다).</li>
+</ul>
+<hr />
+<h2 id="h-23">8. 확대에 따른 점과 이동평균선</h2>
+<p>지금은 확대·축소하는 중에 이동평균선이 보이는 상태와 점이 보이는 상태가 뒤바뀌는 것처럼 보인다. 아래로 고정한다.</p>
+<table>
+<thead>
+<tr>
+<th>요소</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이동평균선</td>
+<td>[표시 ▾] 에서 켜져 있으면 <strong>확대 정도와 무관하게 늘</strong> 보인다</td>
+</tr>
+<tr>
+<td>층별 값 — 층 사이가 넓을 때 (화면에서 층 간격 ≥ 3 px)</td>
+<td>층마다 <strong>점</strong>(8.1 의 선택이 점일 때). 선은 층 간격 ≥ 1 px 에서 선</td>
+</tr>
+<tr>
+<td>층별 값 — 층 사이가 좁을 때 (&lt; 3 px)</td>
+<td>화면 한 칸(1 px)마다 그 안의 <strong>최소~최대를 잇는 옅은 띠</strong>. 점은 그리지 않되, 튀는 값이 사라지지 않는다</td>
+</tr>
+<tr>
+<td>바뀌는 순간</td>
+<td>점 ↔ 띠가 바뀔 뿐, 값이 화면에서 사라지는 구간이 없다. 경계(3 px)에서 앞뒤로 오갈 때 깜빡이지 않도록 여유(2.5~3.5 px)를 둔다</td>
+</tr>
+<tr>
+<td>켜고 끄기</td>
+<td>[표시 ▾] 의 "층별 값", "이동평균선" 은 확대·이동·탭 넘김·창 방식 변경 뒤에도 그대로</td>
+</tr>
+<tr>
+<td>값 맞춤</td>
+<td>점이든 띠든 같은 값(층별 값)으로 계산하므로 결과가 같다</td>
+</tr>
+</tbody>
+</table>
+<p>원인은 조사(9.1 의 2번)에서 먼저 확인한다. 위 규칙과 다르게 동작하는 곳이 원인이다.</p>
+<h3 id="h-24">8.1 층별 값을 점으로 그릴지 선으로 이을지</h3>
+<p>이전 릴리스에는 FP 연속 차트에 층별 값을 점으로 볼지 선으로 이을지 고르는 선택이 있었는데 rc5 에서 보이지 않는다. 되살리고, <strong>홀짝 보기마다 잇는 법</strong>을 정한다.</p>
+<p><strong>선택.</strong> [표시 ▾] 의 "층별 값": <strong>[점 | 선 | 점 + 선 | 숨김]</strong>. 처음 값은 이전 릴리스의 처음 값(조사에서 확인). 화면 상태로 기억하고, ③ FP 연속 차트와 ④ FP 차트 창·FP 전체 탭·층 성분 보기, 별도 창이 같은 부품으로 같은 선택을 쓴다.</p>
+<p><strong>잇는 법.</strong></p>
+<table>
+<thead>
+<tr>
+<th>보기</th>
+<th>선으로 이을 때</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>전체</strong></td>
+<td><strong>홀수층끼리 한 선, 짝수층끼리 한 선</strong>(선 둘). 같은 색에 짝수층 선은 조금 옅게</td>
+<td>측정값·보정값에서는 홀수층과 짝수층이 설계 엇갈림만큼 떨어져 있다. 모든 층을 차례로 이으면 층마다 위아래로 오가는 굵은 톱니 띠가 되어 경향이 보이지 않는다</td>
+</tr>
+<tr>
+<td><strong>홀수층</strong></td>
+<td>홀수층끼리만 잇는다. 짝수층은 점도 선도 없다</td>
+<td>5장</td>
+</tr>
+<tr>
+<td><strong>짝수층</strong></td>
+<td>짝수층끼리만 잇는다</td>
+<td>5장</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>[표시 ▾] 에 <strong>"전체 보기에서 모든 층을 차례로 잇기"</strong> 를 둔다(처음에는 꺼짐). 켜면 전체 보기에서 선 하나로 층 순서대로 잇는다. Datum 상대값처럼 홀짝의 차가 작을 때 쓴다. 이전 릴리스가 차례로 잇는 방식이었다면 조사 결과에 적고, 처음 값을 어느 쪽으로 둘지 보고에서 묻는다.</li>
+<li><strong>끊는 곳</strong>: bar 의 경계, 이어 보기의 조각 경계, 카메라가 OFF 인 구간에서는 잇지 않는다. NG 로 빠진 층은 건너뛰어 이웃한 같은 홀짝의 층끼리 잇는다.</li>
+<li><strong>확대와의 관계</strong>(8장의 표에 더함): 선은 층 간격이 1 px 이상이면 선으로, 그보다 좁으면 점과 마찬가지로 최소~최대 띠로 그린다. 점은 3 px 이상에서 점.</li>
+<li><strong>값 맞춤·마우스 위치·선택</strong>은 바뀌지 않는다. 점이든 선이든 같은 "보이는 값"을 쓴다(4.2).</li>
+<li>이동평균선은 따로 켜고 끈다. 층별 값을 [숨김] 으로 하고 이동평균선만 볼 수 있다.</li>
+</ul>
+<hr />
+<h2 id="h-25">9. 먼저 조사할 것</h2>
+<p><code>docs/RC6_AUDIT.md</code> 에 적는다. 고치기 전의 상태를 남겨 두어야 고친 뒤와 견줄 수 있다. 화면 동작은 <strong>실제 Chrome 창</strong>에서 마우스·휠·키 입력으로 본다. 조사하는 동안 값을 읽으려고 코드를 잠깐 넣는 것은 되지만 <strong>커밋하지 않는다.</strong></p>
+<h3 id="h-26">9.1 일반 조사</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>조사</th>
+<th>볼 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>차트마다 입력(1장의 표 전체)의 지금 동작과 이 문서와 다른 곳</td>
+<td>③ FP 연속 차트(붙이기·떠 있는 창·별도 창), ④ FP 차트 창(세 방식)·FP 전체 탭·층 성분 보기·추세 띠</td>
+</tr>
+<tr>
+<td>2</td>
+<td>확대에 따라 점·이동평균선이 보였다 안 보였다 하는 조건: 코드의 기준값, 깜빡임이 나는 확대 범위</td>
+<td>차트의 그리기 코드</td>
+</tr>
+<tr>
+<td>3</td>
+<td>별도 창의 FP 연속 차트: <strong>별도 창에서 "Bar 보기"를 하면 어느 창이 바뀌는가(현장에서 별도 창이 Bar 보기로 바뀌고 차트가 사라짐 — 7.1).</strong> 화면을 넘기는 길(두 번 클릭, [Bar 보기] 버튼, 상태 줄 버튼, bar 이름 줄)마다 재현하고, 별도 창의 코드가 주소를 직접 바꾸는 곳을 모두 찾는다(파일:줄). 그리고 본 창이 ④ 로 넘어가면 별도 창이 어떻게 되는가, 선택이 ④ 로 가는가, ④ 의 선택이 돌아오는가, 여러 bar 구간에서 ④ 의 [다음] 이 어디로 가는가. ④ 의 FP 차트 창(별도 창)도 같은 문제가 있는지</td>
+<td>창 사이 연결, 별도 창의 경로</td>
+</tr>
+<tr>
+<td>4</td>
+<td>오른쪽 클릭이 지금 무엇을 하는가, 차트 영역에서 <code>contextmenu</code> 를 쓰는 곳</td>
+<td>전체</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Ctrl + 휠이 차트 밖(패널의 틈·도구 줄)에서 브라우저 전체 확대를 일으키는가</td>
+<td>③ ④</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Shift + 휠이 Chrome 에서 <code>deltaX</code>·<code>deltaY</code> 어느 쪽으로 오는가</td>
+<td>실제 Chrome</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>층별 값을 점 / 선으로 고르는 선택</strong>: 이전 릴리스(rc2~rc4)의 어디에 있었고 처음 값이 무엇이었는가, 전체·홀수층·짝수층에서 선을 어떻게 이었는가(차례로 / 홀짝 따로), rc5 의 어느 커밋에서 왜 사라졌는가. 지금 코드에 남아 있는 부분</td>
+<td>git 기록, ③ ④ 의 차트</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h-27">9.2 값 맞춤과 홀짝 — 정밀 조사</h3>
+<p>현장 사용자들이 "제대로 작동하지 않는다"고 한 곳이다. <strong>증상을 숫자로 잡고, 원인을 코드의 줄까지 찾는다.</strong></p>
+<p><strong>(가) 값이 만들어지는 길을 그린다.</strong> 차트마다 아래를 코드에서 찾아 표로 적는다(파일:줄).</p>
+<table>
+<thead>
+<tr>
+<th>물음</th>
+<th>③ FP 연속 차트</th>
+<th>④ FP 차트 창</th>
+<th>④ FP 전체 탭</th>
+<th>④ 층 성분 보기</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>층별 값은 어디서 오는가(API, 응답이 층마다인가 줄인 것인가)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>홀짝으로 거르는 곳이 어디인가(서버 / 받은 뒤 / 그릴 때). 거르는 곳이 몇 군데인가</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>점(또는 띠)을 그리는 값</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>이동평균선을 계산하는 값과 창의 뜻(층 수 / 그 홀짝의 개수)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>값 축의 범위를 계산하는 값</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>값 축의 범위를 계산하는 구간(보이는 구간 / 전체)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>여백의 계산(몇 %, 양 끝을 보기 좋은 숫자로 넓히는가)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>값 축이 놓인 방향과, [값 맞춤] 이 쓰는 축</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>값 축 범위가 저장·복원되는 곳</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>(나) 화면에서 잰다.</strong> seed 데이터셋에서 롤 하나와 bar 하나를 정해(번호를 적는다) 아래 장면마다 값을 읽는다. <strong>기대값은 화면이 아니라 API 가 준 층별 값에서 따로 계산</strong>한다(같은 버그를 두 번 재지 않기 위해서다).</p>
+<p>읽을 것: ⓐ 보이는 주축 구간 ⓑ 그 구간의 층별 값에서 계산한 최소·최대(기대) ⓒ 4.1 의 식으로 계산한 값 축(기대) ⓓ 화면의 실제 값 축 ⓔ 화면에 그려진 층별 값의 개수와 그 가운데 다른 홀짝의 개수 ⓕ 이동평균선의 값 몇 개와 따로 계산한 값.</p>
+<table>
+<thead>
+<tr>
+<th>장면</th>
+<th>화면 · 상태</th>
+<th>할 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td>③ · 전체 · 전체 범위 · 보정값</td>
+<td>[값 맞춤]</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>③ · 전체 · bar 하나로 확대</td>
+<td>확대 직후(자동)</td>
+</tr>
+<tr>
+<td>R3</td>
+<td>③ · 전체 · 30층쯤으로 확대</td>
+<td>확대 직후</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>③ · <strong>홀수층</strong> · R2 와 같은 구간</td>
+<td>바꾼 직후, 그리고 [값 맞춤]</td>
+</tr>
+<tr>
+<td>R5</td>
+<td>③ · <strong>짝수층</strong> · R2 와 같은 구간</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>R6</td>
+<td>③ · 홀수층 · 옆으로 이동</td>
+<td>이동 직후</td>
+</tr>
+<tr>
+<td>R7</td>
+<td>③ · 전체 · 값 종류를 측정값 → Datum 상대값</td>
+<td>바꾼 직후</td>
+</tr>
+<tr>
+<td>R8</td>
+<td>③ · NG 가 있는 bar · "NG 포함"을 켜고 끔</td>
+<td>각각</td>
+</tr>
+<tr>
+<td>R9</td>
+<td>③ · 이어 보기 [Datum 1~20층]</td>
+<td>[값 맞춤]</td>
+</tr>
+<tr>
+<td>R10</td>
+<td>③ · 값 축을 눈금 자리에서 확대한 뒤 주축을 이동</td>
+<td>값 축이 유지되는가</td>
+</tr>
+<tr>
+<td>R11</td>
+<td>③ · 층 간격이 3 px 앞뒤인 두 확대(점 / 줄인 그림)</td>
+<td>값 축이 같은가</td>
+</tr>
+<tr>
+<td>R12</td>
+<td>③ · 떠 있는 창, 별도 창에서 R2·R4</td>
+<td>각각</td>
+</tr>
+<tr>
+<td>R13</td>
+<td>③ · 다른 탭에 갔다 돌아옴, ④ 에 갔다 돌아옴</td>
+<td>값 축이 무엇으로 돌아오는가</td>
+</tr>
+<tr>
+<td>B1</td>
+<td>④ FP 차트 창 · 전체 층</td>
+<td>[값 맞춤] — <strong>어느 축이 바뀌는가</strong></td>
+</tr>
+<tr>
+<td>B2</td>
+<td>④ FP 차트 창 · 100~200층으로 확대</td>
+<td>확대 직후, [값 맞춤]</td>
+</tr>
+<tr>
+<td>B3</td>
+<td>④ FP 차트 창 · 홀수층 / 짝수층</td>
+<td>각각</td>
+</tr>
+<tr>
+<td>B4</td>
+<td>④ FP 전체 탭 (X·Y 가 한 칸) · 측정값 / Datum 상대값</td>
+<td>[값 맞춤]</td>
+</tr>
+<tr>
+<td>B5</td>
+<td>④ 층 성분 보기(이동·간격·회전 …)</td>
+<td>칸마다</td>
+</tr>
+<tr>
+<td>B6</td>
+<td>④ 추세 띠</td>
+<td>값 맞춤이 있는가, 무엇에 맞추는가</td>
+</tr>
+<tr>
+<td>B7</td>
+<td>④ FP 차트 창의 세 방식(붙이기·떠 있는 창·별도 창)</td>
+<td>B2·B3</td>
+</tr>
+</tbody>
+</table>
+<p><strong>(다) 원인 후보를 하나씩 맞는지 아닌지 적는다.</strong> "해당 없음"도 적는다.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>원인 후보</th>
+<th>이렇게 보인다</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>값 축을 <strong>이동평균선</strong>으로 계산한다</td>
+<td>점이 축 밖으로 나가거나, 범위가 실제보다 좁다</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>값 축을 <strong>롤·bar 전체</strong>의 값으로 계산한다</td>
+<td>확대해도 값 축이 그대로다</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>값 축을 <strong>바뀌기 전의 구간</strong>으로 계산한다(한 박자 늦음)</td>
+<td>확대·이동한 직후에는 틀리고 한 번 더 움직이면 맞는다</td>
+</tr>
+<tr>
+<td>C4</td>
+<td>홀짝이 <strong>그리기에는 걸리고 범위 계산에는 안 걸린다</strong>(또는 그 반대)</td>
+<td>홀수층 보기에서 값 축이 전체 보기와 같다</td>
+</tr>
+<tr>
+<td>C5</td>
+<td>홀짝이 <strong>이동평균선에만 걸리고 점에는 안 걸린다</strong></td>
+<td>홀수층 보기에서 짝수층의 점이 남는다</td>
+</tr>
+<tr>
+<td>C6</td>
+<td>서버가 줄여서 보낸 값이 <strong>홀짝을 합친 최소·최대</strong>다</td>
+<td>멀리서 볼 때만 다른 층이 섞인다. 확대하면 맞는다</td>
+</tr>
+<tr>
+<td>C7</td>
+<td>여백이 80 % 가 아니거나, 축의 양 끝을 <strong>보기 좋은 숫자로 넓힌다</strong></td>
+<td>차지하는 비율이 구간마다 다르다</td>
+</tr>
+<tr>
+<td>C8</td>
+<td>모든 줄이 <strong>하나의 값 축</strong>을 함께 쓴다</td>
+<td>움직임이 작은 줄이 납작하다</td>
+</tr>
+<tr>
+<td>C9</td>
+<td>저장된 <strong>예전 값 축이 되살아나</strong> 맞춤을 덮는다</td>
+<td>탭을 넘겼다 오거나 다시 열면 틀려진다</td>
+</tr>
+<tr>
+<td>C10</td>
+<td>공용 함수가 <strong>값 축 = 세로</strong>라고 보고 계산한다</td>
+<td>④ 에서 [값 맞춤] 을 누르면 층(세로)이 바뀌거나 아무 일도 없다</td>
+</tr>
+<tr>
+<td>C11</td>
+<td>보이지 않는 <strong>NG 층</strong>이 범위에 들어간다</td>
+<td>NG 가 있는 bar 에서만 틀린다</td>
+</tr>
+<tr>
+<td>C12</td>
+<td><strong>Datum 선·한계선</strong>이 범위에 들어간다</td>
+<td>값이 좁아도 축이 넓다</td>
+</tr>
+<tr>
+<td>C13</td>
+<td>그린 값과 계산한 값의 <strong>값 종류가 다르다</strong></td>
+<td>값 종류를 바꾼 직후에 틀린다</td>
+</tr>
+<tr>
+<td>C14</td>
+<td>이어 보기에서 <strong>잇기 전의 값</strong>으로 계산한다</td>
+<td>이어 보기에서만 틀린다</td>
+</tr>
+<tr>
+<td>C15</td>
+<td>별도 창이 <strong>본 화면의 구간</strong>으로 계산한다</td>
+<td>별도 창에서만 틀린다</td>
+</tr>
+<tr>
+<td>C16</td>
+<td>값에 <strong>빈 값(null·NaN)</strong> 이 있어 기본 범위로 떨어진다</td>
+<td>특정 bar 에서 갑자기 넓은 범위</td>
+</tr>
+<tr>
+<td>C17</td>
+<td>홀짝을 <strong>층 번호</strong>로 가른다(데이터의 홀짝 표시가 아니라)</td>
+<td>NG·건너뛴 층 뒤에서 홀짝이 뒤바뀐다</td>
+</tr>
+<tr>
+<td>C18</td>
+<td>이동평균의 창이 홀짝 보기에서도 <strong>층 수</strong>로 센다</td>
+<td>홀수층 보기의 선이 전체 보기보다 덜 매끄럽다</td>
+</tr>
+</tbody>
+</table>
+<p><strong>(라) 보고.</strong> <code>RC6_AUDIT.md</code> 에 표 셋을 둔다.</p>
+<ol>
+<li>(가)의 표.</li>
+<li>장면마다 "기대값 / 실제값 / 맞음·틀림".</li>
+<li>틀린 것마다 "증상 → 원인(C 번호, 파일:줄) → 잰 값 → 고칠 곳".</li>
+</ol>
+<p>조사 결과가 이 문서와 맞지 않으면 계획에 적고, 문서의 결정을 따르되 할 수 없는 것만 표시한다.</p>
+<hr />
+<h2 id="h-28">10. 완료 기준</h2>
+<h3 id="h-29">10.1 자동 테스트</h3>
+<p><strong>조작</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>페이지를 휠로 위에서 아래까지 내린 뒤 모든 차트의 범위가 그대로 (rc5 의 테스트 유지)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>왼쪽 끌기 → 구간이 선택됨. Shift + 가로 끌기 → 주축이 움직이고 값 축은 그대로. Shift + 세로 끌기 → 그 줄의 값 축만 움직임</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Ctrl + 휠 → 주축만 바뀜. Shift + 휠 → 값 축만 바뀜(마우스가 놓인 줄만)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>오른쪽 클릭: 점 위 → 그 점이 선택되고 ① 메뉴. 구간 안 → 구간 유지, ② 또는 ③ 메뉴. 구간 밖 → 구간이 풀리고 메뉴 없음</td>
+</tr>
+<tr>
+<td>5</td>
+<td>메뉴의 항목마다 같은 일을 하는 버튼이 있다(항목 ↔ 버튼 대조표로 검사)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>두 창: 별도 창에서 점 선택 → ④ 의 bar·층이 바뀜. ④ 에서 층 범위 선택 → 별도 창의 선택이 바뀜. 여러 bar 구간에서 ④ 의 [다음] 을 누르면 선택한 다음 bar</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>interaction.axis_keys</code> 를 <code>screen</code> 으로 바꾸면 ④ 에서 Ctrl + 휠이 가로(값) 축을 바꾸고 툴팁 글이 바뀐다</td>
+</tr>
+<tr>
+<td>8</td>
+<td>툴팁·메뉴의 지름길 글이 Windows 에서는 "Ctrl", Mac 에서는 "⌘"</td>
+</tr>
+<tr>
+<td>9</td>
+<td>확대를 전체 → 한 bar → 30층까지 20단계로 바꾸는 동안, 이동평균선이 모든 단계에서 보이고 층별 값(점 또는 띠)이 모든 단계에서 보인다</td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>별도 창에서 "Bar 보기"</strong>: 두 번 클릭 · [Bar 보기] 버튼 · 상태 줄 버튼 · 오른쪽 클릭 메뉴 · bar 이름 줄, 다섯 길 모두에서 ① 별도 창의 주소가 바뀌지 않고 FP 연속 차트가 그대로 보인다 ② 본 창이 그 bar·층의 ④ 가 된다 ③ 별도 창의 선택과 확대가 유지된다</td>
+</tr>
+<tr>
+<td>11</td>
+<td>본 창을 닫은 뒤 별도 창에서 "Bar 보기" → 본 창이 새로 열려 ④ 를 보이고 별도 창은 그대로</td>
+</tr>
+<tr>
+<td>12</td>
+<td>④ 의 FP 차트 창(별도 창)에서 화면을 넘기는 동작 → 그 창은 그대로, 본 창이 움직인다</td>
+</tr>
+<tr>
+<td>13</td>
+<td>별도 창의 코드에 주소를 직접 바꾸는 곳이 없다(검사로 고정)</td>
+</tr>
+<tr>
+<td>14</td>
+<td><strong>층별 값 [점 | 선 | 점 + 선 | 숨김]</strong> 이 [표시 ▾] 에 있고 ③ ④ 와 별도 창에서 함께 바뀐다</td>
+</tr>
+<tr>
+<td>15</td>
+<td>선 · 전체 보기: 선이 둘이고, 한 선은 홀수층만, 다른 선은 짝수층만 지난다. "모든 층을 차례로 잇기"를 켜면 선이 하나이고 모든 층을 순서대로 지난다</td>
+</tr>
+<tr>
+<td>16</td>
+<td>선 · 홀수층 보기: 선이 하나이고 홀수층만 지난다(짝수층의 점·선 0). 짝수층 보기도 같은 방식</td>
+</tr>
+<tr>
+<td>17</td>
+<td>선이 bar 경계와 이어 보기의 조각 경계를 넘지 않는다. NG 로 빠진 층은 건너뛰어 잇는다</td>
+</tr>
+<tr>
+<td>18</td>
+<td>점 ↔ 선을 바꿔도 값 축(값 맞춤)과 마우스 위치의 값이 같다</td>
+</tr>
+<tr>
+<td>19</td>
+<td>③ FP 연속 차트 도구 줄의 마지막 버튼이 [애니메이션 보기] 이고, 누르면 애니메이션 창이 열리며 재생 구간이 화면의 롤 전체다(구간을 골라 둔 상태에서도)</td>
+</tr>
+<tr>
+<td>20</td>
+<td>구간의 오른쪽 클릭 메뉴(② ③)·상태 줄의 [재생]·bar 이름 줄의 메뉴 → 재생 구간이 그 구간(그 bar)이다</td>
+</tr>
+<tr>
+<td>21</td>
+<td>별도 창에서 [원인 분석]·"이 구간의 원인 분석" → 별도 창은 그대로, 본 창이 원인 분석 메뉴가 되고 구간·조건이 넘어간다</td>
+</tr>
+<tr>
+<td>22</td>
+<td>차트 창에서 Space 를 눌러도 재생 상태가 바뀌지 않는다. 애니메이션 창에서 Space 를 눌렀다 떼면 바뀌고, Space + 끌기는 이동이다</td>
+</tr>
+<tr>
+<td>23</td>
+<td>모든 오른쪽 클릭 메뉴의 항목 순서가 3.2 의 "메뉴의 순서"를 따른다</td>
+</tr>
+</tbody>
+</table>
+<p><strong>값 맞춤 — 계산 함수 (단위 테스트)</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>넣는 값</th>
+<th>기대</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>최소 −3, 최대 +7</td>
+<td>[−4.25, +8.25]</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>최소 4, 최대 7</td>
+<td>[3.625, 7.375]</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>모두 5 (최소 폭 2 µm)</td>
+<td>[3.75, 6.25]</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>값 없음</td>
+<td>값 축을 바꾸지 않음</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>빈 값(null·NaN)이 섞임</td>
+<td>빈 값을 빼고 계산</td>
+</tr>
+<tr>
+<td>F6</td>
+<td><code>fit_fill</code> 을 0.9 로</td>
+<td>범위가 축의 90 %</td>
+</tr>
+</tbody>
+</table>
+<p><strong>값 맞춤 — 화면 (합성 데이터로, 4.9 의 속성을 읽어 검사)</strong></p>
+<p>홀수층의 값은 4~7, 짝수층의 값은 −3~0 인 bar 를 쓴다(이 문서 그림의 값).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>상태</th>
+<th>기대</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V1</td>
+<td>③ · 전체</td>
+<td>값 축 [−4.25, 8.25]. 그린 값의 개수 = 보이는 층 수</td>
+</tr>
+<tr>
+<td>V2</td>
+<td>③ · 홀수층</td>
+<td>값 축 [3.625, 7.375]. 그린 값 = 홀수층 수, <strong>짝수층 0개</strong>. 이동평균선의 값 = 홀수층만으로 계산한 값</td>
+</tr>
+<tr>
+<td>V3</td>
+<td>③ · 짝수층</td>
+<td>값 축 [−3.375, 0.375]. 그린 값 = 짝수층 수, <strong>홀수층 0개</strong></td>
+</tr>
+<tr>
+<td>V4</td>
+<td>③ · 전체 · 구간을 반으로 확대</td>
+<td>값 축 = 새 구간의 최소·최대로 계산한 값(확대 <strong>직후</strong>에)</td>
+</tr>
+<tr>
+<td>V5</td>
+<td>③ · 홀수층 · 옆으로 이동</td>
+<td>값 축 = 옮긴 구간의 홀수층으로 계산한 값</td>
+</tr>
+<tr>
+<td>V6</td>
+<td>③ · 층 간격 2 px 와 4 px</td>
+<td>두 확대에서 같은 구간이면 값 축이 같다(점이든 띠든)</td>
+</tr>
+<tr>
+<td>V7</td>
+<td>③ · NG 포함 끔 / 켬</td>
+<td>NG 층의 값이 범위에 들어가지 않음 / 들어감</td>
+</tr>
+<tr>
+<td>V8</td>
+<td>③ · Datum 선이 값 범위 밖에 있음</td>
+<td>값 축이 Datum 선 쪽으로 넓어지지 않음</td>
+</tr>
+<tr>
+<td>V9</td>
+<td>③ · 값 종류 바꿈</td>
+<td>바꾼 직후 새 값으로 맞춰짐</td>
+</tr>
+<tr>
+<td>V10</td>
+<td>③ · 이어 보기</td>
+<td>화면에 나온 층만으로</td>
+</tr>
+<tr>
+<td>V11</td>
+<td>③ · Shift + 휠로 값 축을 바꾼 뒤 주축 이동</td>
+<td>값 축 그대로, <code>data-fit-mode = manual</code>. [값 맞춤] 뒤 <code>auto</code></td>
+</tr>
+<tr>
+<td>V12</td>
+<td>③ · 다른 탭·④ 에 갔다 옴</td>
+<td>자동인 줄은 다시 계산한 값, 수동인 줄은 사용자가 정한 값</td>
+</tr>
+<tr>
+<td>V13</td>
+<td>③ · "모든 줄을 같은 눈금으로"</td>
+<td>모든 줄의 폭이 같고 가장 넓은 줄의 폭과 같다</td>
+</tr>
+<tr>
+<td>V14</td>
+<td>③ · 떠 있는 창·별도 창</td>
+<td>창의 보이는 구간으로 계산한 값</td>
+</tr>
+<tr>
+<td>V15</td>
+<td>③ · 구간을 잡고 "값 맞춤 (이 구간)"</td>
+<td>선택한 구간의 값으로</td>
+</tr>
+<tr>
+<td>V16</td>
+<td>④ FP 차트 창 · 전체</td>
+<td><strong>가로축</strong>이 [−4.25, 8.25], 세로(층)축은 그대로. <code>data-value-axis = horizontal</code></td>
+</tr>
+<tr>
+<td>V17</td>
+<td>④ FP 차트 창 · 홀수층 / 짝수층</td>
+<td>V2·V3 과 같은 값이 가로축에</td>
+</tr>
+<tr>
+<td>V18</td>
+<td>④ FP 차트 창 · 층 범위를 확대</td>
+<td>보이는 층 범위의 값으로 가로축</td>
+</tr>
+<tr>
+<td>V19</td>
+<td>④ FP 전체 탭 · X·Y 한 칸</td>
+<td>두 계열의 최소·최대로. "계열마다 가운데를 0 으로"를 켜면 각 계열이 칸의 80 % 안에</td>
+</tr>
+<tr>
+<td>V20</td>
+<td>④ 층 성분 보기</td>
+<td>칸마다 가로축이 그 칸의 값으로 80 %</td>
+</tr>
+<tr>
+<td>V21</td>
+<td>축의 양 끝</td>
+<td>어느 경우에도 계산값 그대로(보기 좋은 숫자로 넓히지 않음)</td>
+</tr>
+</tbody>
+</table>
+<p>실데이터 대조: seed 데이터셋에서 9.2 의 장면 R1~R13, B1~B7 을 다시 재어 모두 "맞음"이어야 한다. 결과를 <code>RC6_AUDIT.md</code> 의 "고친 뒤" 열에 채운다.</p>
+<h3 id="h-30">10.2 실제 Chrome 창에서 직접 볼 것</h3>
+<p><code>RC6_PLAN.md</code> 4장의 <strong>공통 점검표</strong>를 묶음마다 적용한다. 그 가운데 이 문서의 것: 1장의 모든 입력, 마우스 모양의 바뀜, 메뉴의 자리(화면 끝에서 접히는지), 1366 폭에서 상태 줄과 도구 줄(끝의 [애니메이션 보기] 까지)이 넘치지 않는지, 두 창의 연동. 이상한 점은 rc5 와 같이 권고안으로 고치고 <code>docs/RC6_UI_REVIEW.md</code> 에 남긴다. <strong>이 문서에 정한 것은 권고안으로 바꾸지 않는다.</strong></p>
+<h3 id="h-31">10.3 현장에서 손으로 볼 것</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>볼 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H1</td>
+<td>실제 Windows 마우스로 Shift + 휠 = 값 축 확대(가로로 밀리지 않는지)</td>
+</tr>
+<tr>
+<td>H2</td>
+<td>분석 패널 어디에서 Ctrl + 휠을 굴려도 브라우저 전체가 커지지 않는지</td>
+</tr>
+<tr>
+<td>H3</td>
+<td>오른쪽 클릭 메뉴가 엑셀처럼 느껴지는지, 빠진 항목이 있는지</td>
+</tr>
+<tr>
+<td>H4</td>
+<td>듀얼 모니터: 별도 창의 FP 연속 차트에서 "Bar 보기"를 했을 때 <strong>본 창이 Bar 보기가 되고 별도 창은 그대로</strong>인지. 그 뒤 두 창의 선택이 서로 따라가는지</td>
+</tr>
+<tr>
+<td>H5</td>
+<td>④ 에서 Ctrl + 휠·Shift + 휠의 방향이 손에 맞는지(<code>role</code> / <code>screen</code>)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="h-32">11. 이번에 넣지 않는 것 (다음 후보)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>확대 위치 막대</td>
+<td>확대했을 때 차트 아래에 전체 중 어디를 보고 있는지 보이는 가는 막대. 끌어서 이동</td>
+</tr>
+<tr>
+<td>표식 고정</td>
+<td>점에 표식을 꽂아 두고 다른 점과 견주기</td>
+</tr>
+<tr>
+<td>메뉴의 "이 bar 를 분석에서 빼기" 등</td>
+<td>롤 경향 분석기와 함께</td>
+</tr>
+<tr>
+<td>사용자가 메뉴 항목을 고르기</td>
+<td>쓰는 건수(<code>analysis_stats</code> 의 "조작 사용" 줄)를 보고 정함</td>
+</tr>
+</tbody>
+</table>
+</main></body></html>

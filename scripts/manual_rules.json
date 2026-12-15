@@ -1,5 +1,6 @@
 {
  "lead": "이 판의 해설 · 지수의 정의 · 분석 해설 · 조작. 문서는 판과 함께 바뀝니다 — 화면의 낱말과 다르면 화면이 맞습니다.",
+ "docx": "off",
  "groups": [
   {
    "id": "start",
@@ -49,19 +50,40 @@
    "title": "D3 결론의 규칙"
   },
   {
-   "file": "indicators/01_coordinates_datum_layer.md",
+   "file": "indicators/01_coordinates_datum_layer.docx",
    "group": "index",
-   "title": "지수 01 — 좌표 · Datum · 층"
+   "title": "지수 01 — 좌표 · Datum · 층",
+   "extra": true
   },
   {
-   "file": "indicators/02_bar_profile_indices.md",
+   "file": "indicators/01A_coordinates_datum.docx",
    "group": "index",
-   "title": "지수 02 — bar 형상 지수"
+   "title": "지수 01A — 좌표와 Datum",
+   "extra": true
   },
   {
-   "file": "indicators/03_composite_parity_shapes.md",
+   "file": "indicators/01B_layer_margin_cause.docx",
    "group": "index",
-   "title": "지수 03 — 합친 꼴 · 홀짝"
+   "title": "지수 01B — 층 마진과 원인",
+   "extra": true
+  },
+  {
+   "file": "indicators/02_bar_profile_indices.docx",
+   "group": "index",
+   "title": "지수 02 — bar 형상 지수",
+   "extra": true
+  },
+  {
+   "file": "indicators/03_composite_parity_shapes.docx",
+   "group": "index",
+   "title": "지수 03 — 합친 꼴 · 홀짝",
+   "extra": true
+  },
+  {
+   "file": "indicators/04_grade_datum_roll_equipment.docx",
+   "group": "index",
+   "title": "지수 04 — 등급 · Datum · 롤 · 설비",
+   "extra": true
   },
   {
    "file": "RC6_DESIGN_ROLL_TREND.md",
@@ -104,8 +126,197 @@
    "title": "운영 점검"
   }
  ],
- "replace": [],
- "drop_block": [],
- "drop_section": [],
- "allow": []
+ "replace": [
+  {
+   "from": "회사 Datum",
+   "to": "표준 Datum",
+   "why": "화면의 말(7 곳) · S8-7 §6-1"
+  },
+  {
+   "from": "회사 공식",
+   "to": "표준 공식",
+   "why": "화면의 말 · S8-7 §6-1"
+  },
+  {
+   "from": "회사 계산",
+   "to": "표준 공식",
+   "why": "화면의 말 · S8-7 §6-1"
+  },
+  {
+   "from": "회사 마진율",
+   "to": "DB 의 마진율",
+   "why": "화면은 DB GRADE · DB MARGIN · S8-7 §6-1"
+  },
+  {
+   "from": "회사 MARGIN",
+   "to": "DB MARGIN",
+   "why": "S8-7 §6-1"
+  },
+  {
+   "from": "회사 GRADE",
+   "to": "DB GRADE",
+   "why": "S8-7 §6-1"
+  },
+  {
+   "from": "회사 등급",
+   "to": "DB 등급",
+   "why": "S8-7 §6-1"
+  },
+  {
+   "from": "회사 규모",
+   "to": "현장 규모",
+   "why": "S8-7 §6-1"
+  },
+  {
+   "from": "회사에서",
+   "to": "현장에서",
+   "why": "S8-7 §6-1"
+  },
+  {
+   "from": "회사 기준 등급",
+   "to": "DB 등급",
+   "why": "S8-7 §6-1 — 그 밖의 '회사' 가 말이 안 되던 곳(manual_replaced.txt 를 읽고)"
+  },
+  {
+   "from": "회사 기준",
+   "to": "표준 공식",
+   "why": "S8-7 §6-1 — 그 밖의 '회사' 가 말이 안 되던 곳(manual_replaced.txt 를 읽고)"
+  },
+  {
+   "from": "회사의 마진율",
+   "to": "DB 의 마진율",
+   "why": "S8-7 §6-1 — 그 밖의 '회사' 가 말이 안 되던 곳(manual_replaced.txt 를 읽고)"
+  },
+  {
+   "from": "회사 정의",
+   "to": "DB 의 정의",
+   "why": "S8-7 §6-1 — 그 밖의 '회사' 가 말이 안 되던 곳(manual_replaced.txt 를 읽고)"
+  },
+  {
+   "from": "회사 판정",
+   "to": "DB 판정",
+   "why": "S8-7 §6-1 — 그 밖의 '회사' 가 말이 안 되던 곳(manual_replaced.txt 를 읽고)"
+  },
+  {
+   "from": "회사 테이블",
+   "to": "DB 테이블",
+   "why": "S8-7 §6-1 — 그 밖의 '회사' 가 말이 안 되던 곳(manual_replaced.txt 를 읽고)"
+  },
+  {
+   "from": "집의 PC",
+   "to": "개발 환경의 PC",
+   "why": "S0A §4 — '집' 은 개발 환경"
+  },
+  {
+   "from": "집 기준",
+   "to": "개발 환경 기준",
+   "why": "S0A §4"
+  },
+  {
+   "from": "집 측정",
+   "to": "개발 환경 측정",
+   "why": "S0A §4"
+  },
+  {
+   "from": "회사",
+   "to": "현장",
+   "why": "그 밖의 '회사' — 바뀐 곳을 manual_replaced.txt 로 · S8-7 §6-1",
+   "log": true
+  }
+ ],
+ "drop_block": [
+  {
+   "pattern": "^\\s*\\[화면 캡처",
+   "why": "docx 의 그림 넣을 자리 표시"
+  },
+  {
+   "pattern": "Claude Code\\s*:",
+   "why": "문서 머리의 이력 줄 · S8-7 §6-1"
+  },
+  {
+   "pattern": "표기:\\s*\\[화면 캡처",
+   "why": "넣을 자리 표기 안내 — 설명서엔 자리가 없음"
+  },
+  {
+   "pattern": "\\[코드 C…\\]\\s*=\\s*실제 코드",
+   "why": "docx 의 표기 안내(코드 자리) — 설명서엔 자리가 없음"
+  },
+  {
+   "pattern": "Claude Code 에 보낼",
+   "why": "04 의 '주의' — 코드 대조 프롬프트 안내"
+  },
+  {
+   "pattern": "Docker",
+   "why": "D1 의 속도 실측 이력(개발 환경 · S8-7 §6-1 '15-7 속도 실측' 과 같은 갈래)"
+  }
+ ],
+ "drop_section": [
+  {
+   "pattern": "^\\s*부록\\.\\s*이 문서에 넣을 것",
+   "why": "docx 끝의 '넣을 것 목록'(그림 · 코드 요청)"
+  },
+  {
+   "pattern": "^\\s*15-7\\.",
+   "why": "D1 15-7 속도 실측 절 · S8-7 §6-1"
+  },
+  {
+   "pattern": "^\\s*T\\.\\s*이 문서의 대조 요청",
+   "why": "04 끝의 코드 대조 요청(프롬프트)"
+  }
+ ],
+ "allow": [],
+ "replace_re": [
+  {
+   "pattern": "\\s*\\[코드 대조 필요[^\\]]*\\]",
+   "to": "",
+   "why": "만드는 이의 표시 — 설명서에서 뺌"
+  },
+  {
+   "pattern": "\\s*—\\s*https?://[^\\s<]+",
+   "to": "",
+   "why": "바깥 주소 — 오프라인에서 열리지 않음 · 이름만 남김 · S8-7 §6-1"
+  },
+  {
+   "pattern": "<a href=\\\"https?://[^\\\"]*\\\">(.*?)</a>",
+   "to": "\\1",
+   "why": "바깥 고리 — 글만 남김 · S8-7 §6-1"
+  },
+  {
+   "pattern": "https?://[^\\s<)]+",
+   "to": "",
+   "why": "그 밖의 바깥 주소 · S8-7 §6-1"
+  }
+ ],
+ "drop_from": [
+  {
+   "pattern": "^\\s*\\[코드 C\\d",
+   "why": "docx 의 코드 자리 — 그 머리부터 다음 머리까지(U-84 의 감출 곳) · S8-7 §6-1"
+  }
+ ],
+ "hold_images": [
+  {
+   "path": "img/01a_coordinates_datum/16.png",
+   "why": "설비 이름 · 값이 보이는 그림 — 검토자가 보고 내보냄(S8-7 §6-2)"
+  },
+  {
+   "path": "img/01b_layer_margin_cause/10.png",
+   "why": "설비 이름 · 값이 보이는 그림 — 검토자가 보고 내보냄(S8-7 §6-2)"
+  },
+  {
+   "path": "img/01b_layer_margin_cause/11.png",
+   "why": "설비 이름 · 값이 보이는 그림 — 검토자가 보고 내보냄(S8-7 §6-2)"
+  },
+  {
+   "path": "img/01b_layer_margin_cause/16.png",
+   "why": "설비 이름 · 값이 보이는 그림 — 검토자가 보고 내보냄(S8-7 §6-2)"
+  },
+  {
+   "path": "img/01b_layer_margin_cause/17.png",
+   "why": "설비 이름 · 값이 보이는 그림 — 검토자가 보고 내보냄(S8-7 §6-2)"
+  },
+  {
+   "path": "img/01b_layer_margin_cause/18.png",
+   "why": "설비 이름 · 값이 보이는 그림 — 검토자가 보고 내보냄(S8-7 §6-2)"
+  }
+ ]
 }

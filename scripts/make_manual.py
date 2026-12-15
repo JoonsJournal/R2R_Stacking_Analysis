@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import os
 import re
 import sys
 from html.parser import HTMLParser
@@ -24,7 +25,7 @@ DOCS = ROOT / "docs"
 OUT = ROOT / "frontend" / "public" / "manual"
 RULES = Path(__file__).resolve().parent / "manual_rules.json"
 # (V070_S0A §4 — the words kept out of a release; 'decompose' is not 'compose')
-KEPT_OUT = re.compile(r"claude|anthropic|co-authored|회사|집\s?PC|집에서|docker|(?<![a-z])compose|github", re.I)
+KEPT_OUT = re.compile(r"claude|anthropic|co-authored|회사|집\s?PC|집의\s?PC|집에서|집\s(?:기준|측정)|docker|(?<![a-z])compose|github", re.I)
 
 
 class _Blocks(HTMLParser):
@@ -73,15 +74,22 @@ def text_of(fragment: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", " ", fragment))
 
 
-def apply_rules(fragment: str, rules: dict) -> tuple[str, list[str]]:
-    """The word table · the blocks and sections out → (html, what was taken out — for the run's report)."""
-    for r in rules.get("replace", []):
-        fragment = fragment.replace(r["from"], r["to"])
+REPLACED: list[str] = []  # (the lines of '그 밖의 회사 → 현장' — for the reviewer, never shipped · S8-7 §6-1)
+
+
+def apply_rules(fragment: str, rules: dict, where: str = "") -> tuple[str, list[str]]:
+    """The blocks and sections out · the word table → (html, what was taken out — for the run's report). Blocks first (a code
+    place goes whole), then the words (a 'log' line notes each place it changed, with 20 characters around)."""
     drop_b = [re.compile(r["pattern"]) for r in rules.get("drop_block", [])]
     drop_s = [re.compile(r["pattern"]) for r in rules.get("drop_section", [])]
-    out, gone, cut = [], [], None
+    drop_f = [re.compile(r["pattern"]) for r in rules.get("drop_from", [])]
+    out, gone, cut, until_head = [], [], None, False
     for tag, b in blocks(fragment):
         lvl = int(tag[1]) if re.fullmatch(r"h[1-6]", tag) else None
+        if until_head:
+            if lvl is None:
+                continue
+            until_head = False
         if cut is not None:
             if lvl is not None and lvl <= cut:
                 cut = None
@@ -92,11 +100,25 @@ def apply_rules(fragment: str, rules: dict) -> tuple[str, list[str]]:
             cut = lvl
             gone.append(f"절: {t.strip()[:60]}")
             continue
+        if lvl is None and any(p.search(t) for p in drop_f):
+            until_head = True
+            gone.append(f"다음 머리까지: {t.strip()[:60]}")
+            continue
         if any(p.search(t) for p in drop_b):
             gone.append(f"덩어리: {t.strip()[:60]}")
             continue
         out.append(b)
-    return "\n".join(out), gone
+    fragment = "\n".join(out)
+    for r in rules.get("replace_re", []):
+        fragment = re.sub(r["pattern"], r["to"], fragment)
+    for r in rules.get("replace", []):
+        if r.get("log"):
+            for m in re.finditer(re.escape(r["from"]), fragment):
+                ctx = text_of(fragment[max(0, m.start() - 120):m.end() + 120])
+                k = ctx.find(r["from"])
+                REPLACED.append(f"{where} · …{ctx[max(0, k - 20):k + len(r['from']) + 20].strip()}… → {r['to']}")
+        fragment = fragment.replace(r["from"], r["to"])
+    return fragment, gone
 
 
 def kept_out(fragment: str, allow: list[re.Pattern]) -> list[str]:
@@ -127,6 +149,83 @@ def heading_ids(fragment: str, slug: str) -> tuple[str, list[dict]]:
     return re.sub(r"<h([1-6])([^>]*)>(.*?)</h\1>", one, fragment, flags=re.S), heads
 
 
+M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+
+def _lin(e) -> str:
+    """One Office-math element → linear text (subscript _ · superscript ^ · fraction (a)/(b) · root √ · n-ary with its limits ·
+    accents · delimiters) — mammoth drops equations, and the indicator docx hold ~800 of them."""
+    tag = e.tag.split("}")[-1]
+    ch = {c.tag.split("}")[-1]: c for c in e}
+    kids = lambda: "".join(_lin(c) for c in e if not c.tag.endswith("Pr"))  # noqa: E731
+    wrap = lambda x: x if len(x) <= 1 or re.fullmatch(r"[\w.]+", x) else f"({x})"  # noqa: E731
+    val = lambda pr, k, d: next((c.get(f"{{{M_NS}}}val") for c in (pr if pr is not None else []) if c.tag.endswith(k)), d)  # noqa: E731
+    if tag == "t":
+        return e.text or ""
+    if tag == "r":
+        return "".join(_lin(c) for c in e if c.tag.endswith("}t"))
+    if tag == "sSub":
+        return f"{_lin(ch['e'])}_{wrap(_lin(ch['sub']))}"
+    if tag == "sSup":
+        return f"{_lin(ch['e'])}^{wrap(_lin(ch['sup']))}"
+    if tag == "sSubSup":
+        return f"{_lin(ch['e'])}_{wrap(_lin(ch['sub']))}^{wrap(_lin(ch['sup']))}"
+    if tag == "sPre":
+        return f"{{}}_{wrap(_lin(ch['sub']))}^{wrap(_lin(ch['sup']))}{_lin(ch['e'])}"
+    if tag == "f":
+        return f"{wrap(_lin(ch['num']))}/{wrap(_lin(ch['den']))}"
+    if tag == "rad":
+        deg = _lin(ch["deg"]) if "deg" in ch else ""
+        return f"{deg and '^' + deg}√{wrap(_lin(ch['e']))}"
+    if tag == "d":
+        pr = ch.get("dPr")
+        b, en, sep = val(pr, "begChr", "("), val(pr, "endChr", ")"), val(pr, "sepChr", ",")
+        return b + sep.join(_lin(c) for c in e if c.tag.endswith("}e")) + en
+    if tag == "nary":
+        pr = ch.get("naryPr")
+        lim = (f"_{wrap(_lin(ch['sub']))}" if "sub" in ch and _lin(ch["sub"]) else "") + (f"^{wrap(_lin(ch['sup']))}" if "sup" in ch and _lin(ch["sup"]) else "")
+        return f"{val(pr, 'chr', '∫')}{lim} {_lin(ch['e'])}"
+    if tag in ("acc", "bar"):
+        mark = val(ch.get("accPr"), "chr", "\u0302") if tag == "acc" else "\u0305"
+        return _lin(ch["e"]) + mark
+    if tag == "func":
+        return f"{_lin(ch['fName'])} {_lin(ch['e'])}"
+    if tag in ("limLow", "limUpp"):
+        return f"{_lin(ch['e'])}{'_' if tag == 'limLow' else '^'}{wrap(_lin(ch['lim']))}"
+    if tag == "eqArr":
+        return "; ".join(_lin(c) for c in e if c.tag.endswith("}e"))
+    if tag == "m":
+        return "[" + "; ".join(", ".join(_lin(c) for c in mr if c.tag.endswith("}e")) for mr in e if mr.tag.endswith("}mr")) + "]"
+    return kids()
+
+
+def docx_math_as_text(src: Path):
+    """The docx with each equation (m:oMathPara · m:oMath) put back as a plain run of its linear text — the rest of the file as
+    it is (a string edit of word/document.xml; the user's file is only read)."""
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+    zin = zipfile.ZipFile(src)
+    xml = zin.read("word/document.xml").decode("utf-8")
+
+    def one(m):
+        frag = re.sub(r"^<(m:oMath(?:Para)?)", rf'<\1 xmlns:m="{M_NS}" xmlns:w="{W_NS}"', m.group(0), count=1)
+        try:
+            txt = _lin(ET.fromstring(frag))
+        except ET.ParseError:
+            return m.group(0)
+        return f'<w:r><w:t xml:space="preserve">{html.escape(txt, quote=False)}</w:t></w:r>'
+    xml = re.sub(r"<m:oMathPara\b.*?</m:oMathPara>", one, xml, flags=re.S)
+    xml = re.sub(r"<m:oMath\b.*?</m:oMath>", one, xml, flags=re.S)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for i in zin.infolist():
+            z.writestr(i, xml.encode("utf-8") if i.filename == "word/document.xml" else zin.read(i))
+    out.seek(0)
+    return out
+
+
 def convert(src: Path, slug: str) -> str:
     if src.suffix == ".docx":
         import mammoth
@@ -141,8 +240,7 @@ def convert(src: Path, slug: str) -> str:
             with image.open() as fh:
                 (img_dir / name).write_bytes(fh.read())
             return {"src": f"img/{slug}/{name}"}
-        with src.open("rb") as fh:
-            return mammoth.convert_to_html(fh, convert_image=mammoth.images.img_element(save)).value
+        return mammoth.convert_to_html(docx_math_as_text(src), convert_image=mammoth.images.img_element(save)).value
     import markdown
     return markdown.markdown(src.read_text(encoding="utf-8"), extensions=["tables", "fenced_code", "sane_lists"])
 
@@ -162,11 +260,27 @@ def main() -> int:
             p.unlink() if p.is_file() else p.rmdir()
     OUT.mkdir(parents=True, exist_ok=True)
     chapters, sources, failed = [], {}, 0
+    extra = Path(os.environ["MANUAL_EXTRA_DOCS"]) if os.environ.get("MANUAL_EXTRA_DOCS") else None
     for s in rules["sources"]:
-        src = DOCS / s["file"]
+        src = (extra if s.get("extra") and extra else DOCS) / s["file"]
+        if src.suffix == ".docx" and rules.get("docx") == "off":  # (검토 S8-8a: the user's docx stay off GitHub until the user says — '준비 중')
+            print(f"준비 중 — {s['file']}: docx off (규칙 파일)")
+            chapters.append({"slug": slug_of(s["file"]), "file": s["file"], "group": s["group"], "title": s.get("title") or Path(s["file"]).stem, "ready": False, "heads": []})
+            failed += 1
+            continue
+        if not src.exists():  # (an 'extra' source — the user's file kept out of the repository: read from MANUAL_EXTRA_DOCS only)
+            print(f"준비 중 — {s['file']}: 원본 없음" + (" (MANUAL_EXTRA_DOCS)" if s.get("extra") else ""))
+            chapters.append({"slug": slug_of(s["file"]), "file": s["file"], "group": s["group"], "title": s.get("title") or Path(s["file"]).stem, "ready": False, "heads": []})
+            failed += 1
+            continue
         slug = slug_of(s["file"])
         sources[s["file"]] = hashlib.sha256(src.read_bytes()).hexdigest()
-        body, gone = apply_rules(convert(src, slug), {**rules, **s.get("rules", {})})
+        body, gone = apply_rules(convert(src, slug), {**rules, **s.get("rules", {})}, s["file"])
+        for h in rules.get("hold_images", []):  # (S8-7 §6-2: a picture with an equipment's name and values — held until the reviewer says it may go)
+            if h["path"].startswith(f"img/{slug}/"):
+                body = re.sub(r'<img[^>]*src="' + re.escape(h["path"]) + r'"[^>]*>', '<span class="later-fig">그림 준비 중</span>', body)
+                (OUT / h["path"]).unlink(missing_ok=True)
+                gone.append(f"그림 보류: {h['path']}")
         hits = kept_out(body, allow)
         heads = []
         if hits:
@@ -200,6 +314,8 @@ def main() -> int:
     (OUT / "index.html").write_text(index, encoding="utf-8")
     (OUT / "sources.json").write_text(json.dumps({"sources": sources, "chapters": [{k: c[k] for k in ("slug", "file", "group", "title", "ready")} for c in chapters]},
                                                  ensure_ascii=False, indent=1), encoding="utf-8")
+    rep_file = ROOT / "docs" / "v070_reports" / "manual_replaced.txt"
+    rep_file.write_text("설명서 — '그 밖의 회사 → 현장' 으로 바뀐 곳(장 · 앞뒤 20 자) · 묶음에 싣지 않음 · 검토자가 읽고 말이 안 되면 바꿈표에 줄을 더함\n" + "\n".join(REPLACED) + "\n", encoding="utf-8")
     left = kept_out((OUT / "index.html").read_text(encoding="utf-8"), allow)
     if left:
         print("목차에 흔적 낱말:", left[:3])

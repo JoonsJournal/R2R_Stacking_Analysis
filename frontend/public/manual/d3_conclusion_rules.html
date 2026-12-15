@@ -1,0 +1,318 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D3 결론의 규칙 — 설명서</title><link rel="stylesheet" href="manual.css"></head><body><nav><a href="index.html">설명서 목차</a></nav><main>
+<h1 id="h-1">D3 — 결론 규칙표와 맥락·신뢰도 (v0.6, rc4 묶음 8 — PLAN K3 · K4 · K5)</h1>
+<p>④ Bar 보기의 한 줄 결론은 화면마다 따로 만들지 않는다. <strong>이 규칙표 하나</strong>를 <code>backend/app/conclude.py</code> 가 그대로 따르고,
+결과 묶음(K1, <code>GET /bars/u/{uid}/results</code>)과 맥락(K3·K4, <code>GET /bars/u/{uid}/context</code>)을 넣어 조각 목록을 만든다
+(<code>GET /bars/u/{uid}/conclusion</code>). 조각마다 근거 링크가 있고, 화면은 조각을 누르면 그곳으로 간다.
+테스트: <code>backend/tests/test_context.py</code> (입력 12가지 → 기대 문장).</p>
+<h2 id="h-2">1. 결론 규칙 (순서대로)</h2>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>조건</th>
+<th>문장 틀</th>
+<th>근거 링크</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1 등급</td>
+<td>등급 변화 층(최근 2개)</td>
+<td>"212층 B→C"</td>
+<td>그 층</td>
+</tr>
+<tr>
+<td>R2 원인</td>
+<td>원인 분해의 주 갈래</td>
+<td>"형상·추세 (Trend) 73 %" — 몫 50 % 미만이면 "(가능성)"</td>
+<td>원인 패널</td>
+</tr>
+<tr>
+<td>R3 추세</td>
+<td>변화량이 가장 큰 비유지 구간</td>
+<td>"경사 MD (Tilt MD) 120~260층 ▲" — 약한 신호면 "(가능성)"</td>
+<td>그 구간 (추세 띠 선택)</td>
+</tr>
+<tr>
+<td>R4 평소 값</td>
+<td>지수가 평소(설비×모델 중앙값)의 2배 이상 (최대 2개; 0.5배 이하처럼 작은 배수는 지수 카드의 "평소 n배"에만). bar 15~29개면 흐리게 "(표본 적음, 참고)"</td>
+<td>"경사 이 설비 평소의 2.3배"</td>
+<td>설비 비교</td>
+</tr>
+<tr>
+<td>R5 반복</td>
+<td>이 bar 의 사건이 롤에서 반복</td>
+<td>"187층 간격 (Scale) 계단 — 이 롤 12개 bar 에서 반복 (높이에 따른 원인 가능성)"</td>
+<td>롤 보기의 그 층</td>
+</tr>
+<tr>
+<td>R6 정지</td>
+<td>직전 빈 시간 30분 이상, 아니면 재시작</td>
+<td>"정지 95분 뒤 첫 bar" / "재시작한 bar"</td>
+<td>롤 보기의 그 bar</td>
+</tr>
+<tr>
+<td>R7 변화점</td>
+<td>롤의 지수 변화점이 이 bar 또는 바로 앞 bar</td>
+<td>"롤 변화점 (경사)" / "롤 변화점 직후 (경사)"</td>
+<td>롤 보기의 그 bar</td>
+</tr>
+<tr>
+<td>R8 설비 특성</td>
+<td>설비 지수 중앙값이 전체 설비의 1.5배 이상</td>
+<td>"설비 공통: 경사 1.8배"</td>
+<td>설비 비교</td>
+</tr>
+<tr>
+<td>R8 설비 공통 / 이 bar 만</td>
+<td>이 bar 의 주 요인 = 설비 진단의 요인 프로파일 상위(CI 가 0 위) → "이 설비 공통", 다르면 "이 bar 만의 것"(정보 색). 결정 카메라가 설비에서 50 % 이상(10개 이상) 몰리는 카메라와 같으면 "결정 카메라 FP3 — 이 설비 공통"</td>
+<td>"주 요인 경사 — 이 설비 공통"</td>
+<td>설비 비교</td>
+</tr>
+<tr>
+<td>R9 신뢰도</td>
+<td>신뢰도 표시(2장) 하나마다, <strong>항상</strong></td>
+<td>"기준 불확실" (주의 색)</td>
+<td>Datum 진단 / 표시 설명</td>
+</tr>
+<tr>
+<td>R0 없음</td>
+<td>R1~R8 이 모두 없음</td>
+<td>"특이점 없음 — 지수가 평소 범위"</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>확정된 것(유의, 몫 50 % 이상)만 단정한다. 약한 신호는 "(가능성)" 을 붙이고 흐린 색(tone <code>weak</code>).</li>
+<li>신뢰도 표시는 다른 조각이 없어도 반드시 붙인다.</li>
+</ul>
+<h2 id="h-3">2. 맥락 (K3, 열 때 계산 — 저장하지 않음)</h2>
+<table>
+<thead>
+<tr>
+<th>맥락</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>평소 값</td>
+<td>같은 설비 × 모델의 유효 bar 지수(경사·휨·엇갈림·간격 프로파일·비틀림은 절대값)의 중앙값·사분위. <strong>bar 30개 이상</strong> = "평소의 n배", <strong>15~29개</strong> = 흐리게 "표본 적음(참고)", 그 아래는 없음. 이 bar 의 배수(값 ÷ 중앙값)와 백분위</td>
+</tr>
+<tr>
+<td>설비 공통</td>
+<td>② 설비 진단에서: 요인 프로파일 중 CI 가 0 위인 가장 큰 요인, bar 의 결정 점이 50 % 이상(10개 이상) 모이는 카메라 (DB 데이터셋만)</td>
+</tr>
+<tr>
+<td>반복 층</td>
+<td>이 bar 의 계단·꺾임과 같은 신호·종류의 사건이 ±5층 안에 있는 롤의 bar 가 <strong>3개 이상이고 롤의 30 % 이상</strong></td>
+</tr>
+<tr>
+<td>정지</td>
+<td>롤 안 바로 앞 bar 의 끝 → 이 bar 의 시작이 30분 이상, 재시작 여부, 롤 안 순서</td>
+</tr>
+<tr>
+<td>변화점</td>
+<td>롤의 bar 순서 지수 계열에 Datum 추세와 같은 변화점(D2 2.16)을 적용, 이 bar 가 변화점이거나 바로 뒤</td>
+</tr>
+<tr>
+<td>Datum 흐름</td>
+<td>Datum 추세(D2 2.16)에서 이 bar 의 이동 크기와 롤 안 순위</td>
+</tr>
+<tr>
+<td>설비 특성</td>
+<td>이 설비 지수 중앙값 ÷ 설비별 중앙값의 중앙값 ≥ 1.5 (설비 3대 이상, 이 설비 bar 30개 이상)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-4">3. 신뢰도 표시 (K4)</h2>
+<table>
+<thead>
+<tr>
+<th>표시</th>
+<th>조건</th>
+<th>영향</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기준 불확실</td>
+<td>Datum 층(1~20) 흔들림이 롤 중앙값의 2배 이상, 또는 Datum 층 안에 계단·튐</td>
+<td>마진율·등급, 모든 지수</td>
+</tr>
+<tr>
+<td>한 카메라 의심</td>
+<td>비유지 구간·사건(튐 제외)의 모양 판정이 "한 카메라"</td>
+<td>간격·회전·전단, 그 요인</td>
+</tr>
+<tr>
+<td>측정 정리 많음</td>
+<td>정리된 층 ≥ 5 %</td>
+<td>흔들림, 국부</td>
+</tr>
+<tr>
+<td>카메라 OFF 포함</td>
+<td>OFF 층 있음</td>
+<td>그 층들의 값(추정)</td>
+</tr>
+<tr>
+<td>재시작·미완</td>
+<td>재시작 세그먼트, NG</td>
+<td>지수(짧은 층 수)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>표시는 결과를 지우지 않는다. 값은 그대로 보이고 "가려서 읽을 것"을 알린다.</li>
+<li>"카메라 정렬 의심"(common 3장) 은 정렬 검출이 들어오면 더한다.</li>
+</ul>
+<h2 id="h-5">4. ③ 품질 사슬의 결론 (Q 규칙, <code>conclude_chain</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>조건</th>
+<th>문장 틀</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>QX 등급 없음</td>
+<td>DB GRADE 가 없는 롤</td>
+<td>"등급 없음 — DB MARGIN·GRADE 가 없는 롤(파일 데이터 등)"</td>
+</tr>
+<tr>
+<td>Q0 하락 없음</td>
+<td>모든 bar A</td>
+<td>"모든 bar 최종 등급 A — 등급 하락 없음"</td>
+</tr>
+<tr>
+<td>Q1 갈래 → 요인</td>
+<td>B 이하 bar 의 주 갈래, 그 안에서 가장 많은 주 요인. 갈래 몫 50 % 미만은 "(n %, 가능성)"</td>
+<td>"형상·추세 (Trend) → 경사 (Tilt)"</td>
+</tr>
+<tr>
+<td>Q2 추세</td>
+<td>그 요인 지수의 bar 순서 순위 상관 |ρ| ≥ 0.3</td>
+<td>"경사 이(가) bar 순서로 커짐 (ρ +0.80)"</td>
+</tr>
+<tr>
+<td>Q3 처음</td>
+<td>처음 B 이하·C 이하 bar — 같은 bar 면 한 번만</td>
+<td>"bar 2부터 C 이하" / "bar 8부터 B 이하, bar 12부터 C 이하"</td>
+</tr>
+</tbody>
+</table>
+<h2 id="h-6">5. ③ 롤 요약 · Datum 종합 · ② 설비 진단의 결론 (G9 — L · D · E 규칙)</h2>
+<p>같은 조각 형식(문장 · 근거 링크 · tone)으로 내려 주고, 화면은 같은 부품(<code>FragmentLine</code>)으로 그린다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>조건</th>
+<th>문장 틀</th>
+<th>근거 링크</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1 C 이하</td>
+<td>고른 롤(5개까지)의 C 이하 비율과 설비 전체의 비 — 1.5배 이상·1/1.5 이하·비슷</td>
+<td>"C 이하 40 % (bar 20) — 설비 전체 10 % 의 4.0배"</td>
+<td>마진·Grade 탭</td>
+</tr>
+<tr>
+<td>L2 주 갈래</td>
+<td>B 이하 bar 의 주 갈래 몫 — 50 % 미만 "(가능성)"</td>
+<td>"B 이하 bar 의 주 요인 형상·추세 (Trend) 60 % (6/10)"</td>
+<td>마진·Grade 탭</td>
+</tr>
+<tr>
+<td>L3 반복 층</td>
+<td>롤의 반복 층 중 bar 몫이 가장 큰 것</td>
+<td>"187층 간격 (Scale) 계단 반복 (4/10 bar) — 높이에 따른 원인 가능성"</td>
+<td>층 히트맵 탭, 그 층</td>
+</tr>
+<tr>
+<td>L4 Datum</td>
+<td>Datum 추세의 이동(확정 계단)이 있으면 그 문장</td>
+<td>"Datum 이 Bar3 이후 …"</td>
+<td>Datum 추세 탭</td>
+</tr>
+<tr>
+<td>L5 NG</td>
+<td>NG 세그먼트 수 (정보)</td>
+<td>"NG 세그먼트 2개 (통계·추세 제외)"</td>
+<td>—</td>
+</tr>
+<tr>
+<td>L0 없음</td>
+<td>정보 조각 말고는 없음</td>
+<td>"특이점 없음 — 등급·반복·Datum 이 평소 범위"</td>
+<td>—</td>
+</tr>
+<tr>
+<td>D1 이동</td>
+<td>Datum 의 가장 큰 확정 계단 (없으면 정보)</td>
+<td>2.16 결론의 이동 문장</td>
+<td>그 bar</td>
+</tr>
+<tr>
+<td>D2 안정성</td>
+<td>처음 20층 흔들림이 중앙값의 2배 이상인 bar</td>
+<td>2.16 결론의 안정성 문장</td>
+<td>첫 bar</td>
+</tr>
+<tr>
+<td>D3 영향</td>
+<td>최종 MARGIN 과의 순위 상관 — |ρ| &lt; 0.6 이면 흐리게</td>
+<td>2.16 결론의 영향 문장</td>
+<td>—</td>
+</tr>
+<tr>
+<td>E1 효과</td>
+<td>설비 효과 문제·우수 / 보통 / 표본 적음·자료 부족(흐리게)</td>
+<td>"모델 구성을 맞춘 뒤 MARGIN 이 전체보다 −2.0 %p (문제)"</td>
+<td>순위의 그 설비</td>
+</tr>
+<tr>
+<td>E2 요인</td>
+<td>요인 프로파일 CI 가 0 위인 상위 3개</td>
+<td>"더 소모하는 요인: 경사 (Tilt) +1.2 %p"</td>
+<td>요인 프로파일</td>
+</tr>
+<tr>
+<td>E3 카메라</td>
+<td>결정 카메라가 50 % 이상(10개 이상)</td>
+<td>"결정 카메라가 FP3 에 몰림 (30/35) — 그 모서리 점검 후보"</td>
+<td>결정 카메라 줄</td>
+</tr>
+<tr>
+<td>E4 추세</td>
+<td>일 단위 MARGIN 악화·개선 (Mann–Kendall p &lt; 0.05)</td>
+<td>"일 단위 MARGIN 이 악화 추세"</td>
+<td>추세선</td>
+</tr>
+<tr>
+<td>E5·E6 롤 위치</td>
+<td>롤 위치 F 검정 유의 / 정지 직후 차 유의</td>
+<td>"롤 위치에 따라 다름 (시작 +0.5 → 끝 −0.7 %p)"</td>
+<td>롤 위치 곡선</td>
+</tr>
+<tr>
+<td>E7 방향</td>
+<td>경사 방향 Rayleigh p &lt; 0.05, R ≥ 0.5</td>
+<td>"경사 방향이 95° 로 몰림 (R 0.70) — 체계적 치우침"</td>
+<td>방향 장미</td>
+</tr>
+<tr>
+<td>E0 없음</td>
+<td>위 모두 없음</td>
+<td>"유의한 차이 없음"</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+</main></body></html>
