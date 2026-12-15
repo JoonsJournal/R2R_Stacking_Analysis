@@ -2094,7 +2094,8 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
             E["radius"] = (ex.radius(rd["sx"][i], rd["sy"][i]), None)
         E["sway"] = ([ex.wave(b["f"].get("trace")) for b in bars], None)
         E["restart"] = ([None if k is None else float(5 - k) for k in ex.restart([b.get("gap_before_min") for b in bars], _cause_cfg(eq, rl)[0]["stop"]["min_minutes"])], None)
-        per.append({"roll": r, "E": E, "Y": Y})
+        js = lambda u, c: (json.loads(bf.at[u, c]) if isinstance(bf.at[u, c], str) and bf.at[u, c] else {}) if bf is not None and c in bf.columns and u in bf.index else {}  # noqa: E731
+        per.append({"roll": r, "E": E, "Y": Y, "G": [js(u, "margin_groups") for u in uids], "F": [js(u, "margin_factors") for u in uids]})  # (④ the waterfall's parts)
         frs.append({"i": i, "roll": r, "feat": f})  # (영향 보기 ⑤: the flow of this roll — its place in the answer's order)
     order_ph = ["settle", "radius", "sway", "restart"]
     ys = ["margin", "bad", "Tilt", "Bow", "Twist", "Sx", "Sy"]
@@ -2109,8 +2110,15 @@ def _impact(eq: str, product: str, rolls: str) -> dict:
             r = cp.effect(rr, f"{stamp}|{ph}|{y}", share=y == "bad")  # (B 이하: each side's share)
             pairs.setdefault(ph, {})[y] = r.pop("pairs")
             rows.append({"ph": ph, "y": y, **r})
+    from .impact import fall as fl
+    falls: dict = {}
+    for ph in order_ph:  # (④ 차이 폭포 — 걸음 0 영향보기 ② ④ §2-1: the margin · B 이하 splits, the same as ①)
+        for y in ("margin", "bad"):
+            rr = [{"roll": p["roll"], "e": p["E"][ph][0], "y": p["Y"][y], "settled_at": p["E"][ph][1], "groups": p["G"], "factors": p["F"], "margin": p["Y"]["margin"]}
+                  for p in per if ph in p["E"] and p["E"][ph][0] is not None]
+            falls.setdefault(ph, {})[y] = fl.fall(rr, f"{stamp}|{ph}|{y}|fall")
     return {"state": "ready", "level": "EP", "n_rolls": len(per), "n_bars": sum(len(p["Y"]["margin"]) for p in per), "order": order_ph, "ys": ys, "marks": marks,
-            "cells": cp.cells(rows, marks), "pairs": pairs, "missing": missing, "stamp": stamp,
+            "cells": cp.cells(rows, marks), "pairs": pairs, "missing": missing, "stamp": stamp, "fall": falls,
             # (⑤ the bar size's spread — the same function as 만약 보기 P4 at k = 0: actual · the roll position taken out · both)
             "size": flow.size_answer(flow.flows(frs, res.get("families") or [], _cause_cfg(eq, rl)[0]))}
 
