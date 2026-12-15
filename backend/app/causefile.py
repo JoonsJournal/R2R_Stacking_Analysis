@@ -14,7 +14,7 @@ from fastapi.encoders import jsonable_encoder
 
 DIR = "cause"
 FILE_V = 1
-MAX = 200
+MAX = 500  # (걸음 0 영향보기 ② ④ §1-3: the plane's answers must not push out the ones the user made · big copy: a file 5.6 KB (median) · 63 KB (largest) → 500 ≤ 32 MB)
 
 
 def file_key(eq: str, rolls: list[str], left_out: frozenset | set | list, engine: str, rt_digest: str, cfg_json: str, cases_digest: str,
