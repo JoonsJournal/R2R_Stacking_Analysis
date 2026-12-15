@@ -79,3 +79,47 @@ def test_not_found_when_every_camera_is_empty(meta):
     lost.layers = lay
     new, rep = dispfix.recompute(lost, meta, ["EQA"], n_workers=1)
     assert rep["not_found"] == 3 and rep["bars_back"] == 0 and new is lost
+
+
+@pytest.fixture()
+def lost_client(tmp_path, meta):
+    """A data set on disk whose EQA lost its active cameras and displacement rows (EQB as it was) · the app on it."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.store import Settings, store
+    from barshape import dataset
+    d = _ingest(_series("EQA", "P1", 5) + _series("EQB", "P1", 4), meta)
+    lost = _lost(d, "EQA")
+    root = tmp_path / "ds"
+    store.settings = Settings(raw_dir=tmp_path / "raw", meta_dir=ROOT / "data" / "meta", datasets_dir=root, incoming_dir=tmp_path / "inc", n_workers=1)
+    dataset.save(lost, root)
+    store.data = None
+    with TestClient(app) as c:
+        yield c, lost.info["id"], d
+    store.data = None
+
+
+def test_the_plan_the_job_and_the_folder(lost_client):
+    import time
+
+    from app.store import disp_missing, store
+    from barshape import dataset
+    c, ds, d = lost_client
+    plan = c.get(f"/datasets/{ds}/dispfix/plan?dataset={ds}").json()
+    assert plan["n"] == 1 and plan["eqs"] == ["EQA"] and plan["rows"] is False
+    jid = c.post(f"/datasets/{ds}/dispfix?dataset={ds}").json()["job_id"]
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        snap = c.get(f"/jobs/{jid}?dataset={ds}").json()
+        if snap["status"] not in ("running", "queued"):
+            break
+        time.sleep(0.05)
+    assert snap["status"] == "done", snap
+    assert snap["result"]["bars_back"] == 5 and snap["result"]["not_found"] == 0
+    p = store.registry.path(ds)
+    assert disp_missing(p)["n"] == 0
+    back = dataset.load(p)
+    ua = set(d.segments.loc[d.segments["equip_id"] == "EQA", "uid"])
+    pd.testing.assert_frame_equal(_rows(back.layer_disp, ua), _rows(d.layer_disp, ua), check_dtype=False)
+    assert c.post(f"/datasets/{ds}/dispfix?dataset={ds}").status_code == 409  # (nothing left to do)

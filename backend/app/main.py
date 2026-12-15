@@ -3728,6 +3728,68 @@ def recompute_job(ds_id: str):
     return {"job_id": job.id, "eta": guess}
 
 
+DISPFIX_STAGES = [("read", "읽기"), ("recover", "켠 카메라 되찾기"), ("calc", "층 변위 셈"), ("save", "저장"), ("open", "열기")]
+DISPFIX_WEIGHTS = [0.1, 0.05, 0.7, 0.13, 0.02]
+
+
+@app.get("/datasets/{ds_id}/dispfix/plan")
+def dispfix_plan(ds_id: str):
+    """rc9 A (S8_rc9_걸음0 §A-2 ⑥ ⑦): 층 변위 [다시 셈] — what it would do, before anything starts (U-166 ④): the equipments whose
+    displacement table is empty though their layer values are there · how many segments lost their active cameras · a guess of
+    the time · `rows`: the data set keeps its DB rows — [받은 행부터 다시 만들기] is the better way then (said)."""
+    p = store.registry.path(ds_id)
+    if not (p / "dataset.json").exists():
+        raise HTTPException(404, f"데이터 세트 {ds_id} 이 없습니다")
+    from .store import disp_missing
+    miss = disp_missing(p)
+    from . import eta
+    guess = eta.eta("recompute", max(1, len(miss["eqs"])) * 200)  # (no own record yet: a recompute's pace over the bars it touches)
+    return {"n": miss["n"], "of": miss["of"], "eqs": miss["eqs"], "rows": (p / "db_rows.parquet").exists(), "eta": guess}
+
+
+@app.post("/datasets/{ds_id}/dispfix")
+def dispfix_job(ds_id: str):
+    """rc9 A: 층 변위 [다시 셈] as a job — the equipments of /dispfix/plan only: their segments' active cameras found again (① the same
+    file · ② the same equipment · channels · ③ the layer values) · those segments reckoned again by the engine's own functions ·
+    that equipment regrouped · saved keeping (save_keeping — its guard: no equipment's displacement may be lost) · stopped before
+    the save only (the data set as it was). The report (job.result): equipments · bars back · segments by way · not found ·
+    bars whose status changed · bars graded."""
+    from . import compjobs, dispfix
+    from .store import disp_missing
+    p = store.registry.path(ds_id)
+    if not (p / "dataset.json").exists():
+        raise HTTPException(404, f"데이터 세트 {ds_id} 이 없습니다")
+    eqs = disp_missing(p)["eqs"]
+    if not eqs:
+        raise HTTPException(409, "셈한 층 변위가 없는 설비가 없음 — 다시 셈할 것이 없습니다")
+
+    def fn(job) -> None:
+        job.enter("read")
+        v = _view(ds_id)
+        with v.lock:
+            data = _full(v)
+            job.enter("recover")
+            job.enter("calc")
+
+            def prog(i, n, label=""):
+                job.total, job.n, job.note = n, i, str(label or "")[:60]
+            try:
+                new, rep = dispfix.recompute(data, store.meta or store.load_meta(), eqs, n_workers=store.settings.n_workers, progress=prog,
+                                             cancelled=job.cancel_ev.is_set)
+            except InterruptedError:
+                raise compjobs.Cancelled() from None
+            job.check()  # (the last place it stops — the save is not stopped)
+            job.enter("save")
+            if new is not data:
+                save_keeping(new, store.registry.root)
+                store.drop(ds_id)
+        job.enter("open")
+        logging.getLogger("r2r.dispfix").info("층 변위 다시 셈: %s — %s", ds_id, json.dumps(rep, ensure_ascii=False))
+        job.result = {"dataset": ds_id, **rep}
+    job = compjobs.start("dispfix", f"dispfix|{ds_id}", DISPFIX_STAGES, fn, weights=DISPFIX_WEIGHTS, reuse_done=False, root=ds_id, steady=True)
+    return {"job_id": job.id}
+
+
 ALIGN_STAGES = [("check", "점검"), ("fix", "고침"), ("prep", "미리 셈"), ("done", "끝")]
 PLAN_STAGES = [("check", "점검")]
 
