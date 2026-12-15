@@ -3090,6 +3090,8 @@
  "baro.g14.back": "◂ One page",
  "baro.setp.cardPlate.barcause": "Factor waterfall one page (plate 14)",
  "baro.disp.fix": "Recompute ▸",
+ "baro.disp.nousable": "Equipment with no usable bar {n} — no displacement table made (no data lost · {why})",
+ "baro.disp.why": "too few layers {s} · too few cameras on {c} · other {o}",
  "baro.disp.plan": "{n} equipment · about {m} min —",
  "baro.disp.rows": "This set keeps its DB rows — [Rebuild from kept rows] in the data set window is the better way",
  "baro.disp.now": "Now",

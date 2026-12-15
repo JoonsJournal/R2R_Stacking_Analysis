@@ -126,3 +126,26 @@ def test_the_plan_the_job_and_the_folder(lost_client):
     rec = _json.loads((p / "loads.json").read_text(encoding="utf-8"))[-1]
     assert rec["source"] == "dispfix" and rec["dispfix"]["bars_back"] == 5  # (§A-2 ⑤: the report in the record of loads)
     assert c.post(f"/datasets/{ds}/dispfix?dataset={ds}").status_code == 409  # (nothing left to do)
+
+
+def test_an_equipment_with_no_usable_bar_is_not_lost(tmp_path, meta):
+    """검토 S8-13b §2: an equipment none of whose bars is usable gets no displacement table — told apart from a loss (no
+    [다시 셈] · the why from the engine's flags) · a lost one beside it stays 'lost'."""
+    import json as _json
+
+    from app.store import disp_missing
+    from barshape import dataset
+    d = _ingest(_series("EQA", "P1", 4) + _series("EQB", "P1", 3) + _series("EQC", "P1", 3), meta)
+    ub = set(d.segments.loc[d.segments["equip_id"] == "EQB", "uid"])
+    bf = d.bar_features.copy()
+    ix = bf["uid"].isin(ub)
+    bf.loc[ix, "usable"] = False
+    bf.loc[ix, "flags"] = _json.dumps({"too_short": True, "short_of_total": [15, 600]})
+    lost = _lost(d, "EQC")  # (EQC: lost as the field's 0.6 set)
+    nd = dataset.Data(lost.info, lost.segments, lost.layers, bf, lost.layer_disp[~lost.layer_disp["uid"].isin(ub)], lost.epoch_table,
+                      rolls_override=dict(lost.rolls_override), db_rows=lost.db_rows, bar_segments=lost.bar_segments, bar_events=lost.bar_events)
+    root = tmp_path / "ds"
+    dataset.save(nd, root)
+    m = disp_missing(next(x.parent for x in root.rglob('dataset.json')))  # (the folder save made)
+    assert m["eqs"] == ["EQC"] and m["n"] == 1, m
+    assert m["nousable"] == [{"eq": "EQB", "bars": len(ub), "why": {"short": len(ub), "cams": 0, "other": 0}}]

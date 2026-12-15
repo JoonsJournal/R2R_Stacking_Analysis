@@ -117,7 +117,11 @@ def _disp_rows(parts: Path) -> dict[str, int]:
 
 def disp_missing(ds: Path) -> dict:
     """검토 S7-165c 라: the equipments of a data set folder whose layer values are there but whose computed displacement table is
-    empty (parquet headers only — cheap at open) → {n, of, eqs}."""
+    empty (parquet headers only — cheap at open) → {n, of, eqs, nousable}.
+    검토 S8-13b §2: split in two — an equipment none of whose valid · ng bars is usable gets no table from the engine (the right
+    way — not a loss): `nousable` [{eq, bars, why {short · cams · other}}] (said in a line, no [다시 셈]); `n` · `eqs` = the
+    rest only (lost — [다시 셈 ▸]). The why from the bar table's flags the engine writes (too_short · too_few_cameras ·
+    inactive_corner)."""
     import pyarrow.parquet as pq
     eqs, of = [], 0
     parts = Path(ds) / "parts"
@@ -132,7 +136,36 @@ def disp_missing(ds: Path) -> dict:
             of += 1
             if n_ld == 0:
                 eqs.append(d.name)
-    return {"n": len(eqs), "of": of, "eqs": eqs}
+    nousable = _no_usable(Path(ds), eqs) if eqs else []
+    gone = {x["eq"] for x in nousable}
+    lost = [e for e in eqs if e not in gone]
+    return {"n": len(lost), "of": of, "eqs": lost, "nousable": nousable}
+
+
+def _no_usable(ds: Path, eqs: list[str]) -> list[dict]:
+    """Of these equipments, those whose valid · ng bars are all 'usable' False (from bar_features.parquet — its few columns)."""
+    import pandas as pd
+    f = ds / "bar_features.parquet"
+    if not f.exists():
+        return []
+    try:
+        bf = pd.read_parquet(f, columns=["equip_id", "status", "usable", "flags"])
+    except Exception:  # noqa: BLE001 — an old table without these columns: nothing told (as before)
+        return []
+    bf = bf[bf["equip_id"].astype(str).isin(set(eqs)) & bf["status"].isin(["valid", "ng"])]
+    out = []
+    for eq, g in bf.groupby(bf["equip_id"].astype(str)):
+        if not len(g) or g["usable"].astype(bool).any():
+            continue
+        why = {"short": 0, "cams": 0, "other": 0}
+        for fl in g["flags"]:
+            try:
+                k = json.loads(fl) if isinstance(fl, str) else dict(fl or {})
+            except Exception:  # noqa: BLE001
+                k = {}
+            why["short" if k.get("too_short") else "cams" if (k.get("too_few_cameras") is not None or k.get("inactive_corner")) else "other"] += 1
+        out.append({"eq": eq, "bars": int(len(g)), "why": why})
+    return out
 
 
 def disp_guard(data, target: Path) -> None:

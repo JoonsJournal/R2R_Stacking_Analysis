@@ -6,12 +6,13 @@
 import { useEffect, useState } from 'react';
 import { t } from '../core/terms';
 
+type NoUse = { eq: string; bars: number; why: { short: number; cams: number; other: number } };
 type Plan = { n: number; of: number; eqs: string[]; rows: boolean; eta?: { s: number } };
 type Rep = { bars_back: number; segments: number; not_found: number; by_way: Record<string, number>; eqs: string[] };
 type Snap = { status: string; stage: string | null; fraction: number; stages: { key: string; label: string }[]; result: Rep | null; error: string | null };
 
 export function DispLine({ root, testid = 'disp-missing' }: { root: string | null; testid?: string }) {
-  const [d, setD] = useState<{ n: number; of: number; eqs: string[] } | null>(null);
+  const [d, setD] = useState<{ n: number; of: number; eqs: string[]; nousable?: NoUse[] } | null>(null); // (검토 S8-13b §2: nousable — no usable bar: said, no button)
   const [k, setK] = useState(0);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [run, setRun] = useState<{ id: string; stage: string; pct: number } | null>(null);
@@ -40,7 +41,8 @@ export function DispLine({ root, testid = 'disp-missing' }: { root: string | nul
     tick();
     return () => { live = false; };
   }, [runId, root]);
-  if (!root || ((!d || !d.n) && !rep)) return null;
+  const nu = d?.nousable ?? [];
+  if (!root || ((!d || (!d.n && !nu.length)) && !rep)) return null;
   const q = `?dataset=${encodeURIComponent(root)}`;
   const ask = () => { setErr(null); void fetch(`/api/datasets/${encodeURIComponent(root)}/dispfix/plan${q}`).then((r) => r.json() as Promise<Plan>).then(setPlan).catch((e: unknown) => setErr(String(e))); };
   const go = () => { setPlan(null); void fetch(`/api/datasets/${encodeURIComponent(root)}/dispfix${q}`, { method: 'POST' }).then((r) => r.json() as Promise<{ job_id: string }>).then((j) => setRun({ id: String(j.job_id), stage: '', pct: 0 })).catch((e: unknown) => setErr(String(e))); };
@@ -56,6 +58,8 @@ export function DispLine({ root, testid = 'disp-missing' }: { root: string | nul
         <button type="button" className="core-btn t-body" data-testid="dispfix-later" onClick={() => setPlan(null)}>{t('baro.disp.later')}</button></span>}
       {run && <span data-testid="dispfix-run" style={{ color: 'var(--text-1)' }}>{t('baro.disp.running', { s: run.stage, p: run.pct })}</span>}
       {rep && <span data-testid="dispfix-report" data-back={rep.bars_back} style={{ color: 'var(--text-1)' }}>{t('baro.disp.report', { e: rep.eqs.length, b: rep.bars_back, w1: rep.by_way['①'] ?? 0, w2: rep.by_way['②'] ?? 0, w3: rep.by_way['③'] ?? 0, x: rep.not_found })}</span>}
+      {nu.length > 0 && <span data-testid="disp-nousable" data-n={nu.length} title={nu.slice(0, 40).map((x) => `${x.eq} (bar ${x.bars})`).join(' · ')} style={{ color: 'var(--text-2)' }}>
+        {t('baro.disp.nousable', { n: nu.length.toLocaleString(), why: t('baro.disp.why', { s: nu.reduce((a, x) => a + x.why.short, 0), c: nu.reduce((a, x) => a + x.why.cams, 0), o: nu.reduce((a, x) => a + x.why.other, 0) }) })}</span>}
       {err && <span data-testid="dispfix-err">{err}</span>}
     </div>);
 }

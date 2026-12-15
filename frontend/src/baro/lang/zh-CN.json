@@ -3090,6 +3090,8 @@
  "baro.g14.back": "◂ 一页",
  "baro.setp.cardPlate.barcause": "因素瀑布一页(板 14)",
  "baro.disp.fix": "重新计算 ▸",
+ "baro.disp.nousable": "没有可用 bar 的设备 {n} — 不生成层位移表(并非数据丢失 · {why})",
+ "baro.disp.why": "层数不足 {s} · 开启的相机不足 {c} · 其他 {o}",
  "baro.disp.plan": "设备 {n} · 约 {m} 分钟 —",
  "baro.disp.rows": "此数据集保留了 DB 行 — 数据集窗口的 [从保留的行重建] 更好",
  "baro.disp.now": "现在",
