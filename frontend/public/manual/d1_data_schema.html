@@ -110,7 +110,7 @@
 - 밑줄 뒤 공백(<code>_ Bar3</code> 같은 이름)이 실제로 있는가 — 지금은 허용만 함.
 - StackTime 의 정확한 형식(소수 초 유무).
 - 데이터 행 끝에 쉼표가 있는가(헤더보다 필드 1개 많음) — 아래 원인 ③ 의 가장 유력한 설명.</p>
-<h3 id="h-4">1-b. 현장 테스트 오류의 원인 (2026-11-02, <code>scripts/gen_company_like.py</code> 로 재현)</h3>
+<h3 id="h-4">1-b. 현장 테스트 오류의 원인 (2026-11-02, 합성 자료 스크립트 로 재현)</h3>
 <p>세 오류는 한 원인이 아니라 단계별로 겹쳐 있었다. HEAD(rc1)에서는 <strong>이름 차이(LayerNum vs LayerNumber)가 먼저 걸리고</strong>, 현장에서 이름을 고친 뒤에는 <strong><code>str.strip()</code> 이 지우지 못한 두 번째 BOM 때문에 계속 불일치</strong>, 비교만 고친 뒤에는 <strong>pandas 별도 경로 때문에 유효 행 0</strong> 이었다.</p>
 <table>
 <thead>
@@ -548,7 +548,7 @@
 </table>
 <p>테스트: <code>tests/test_datasets_per_viewer.py</code>(필수 파라미터, 섞이지 않음·동시 요청, LRU 재적재, 큐 순번, 보정 덮어쓰기, 삭제 후 기본값), <code>frontend/e2e/viewers.spec.ts</code>·<code>reference.spec.ts</code>(브라우저 컨텍스트 2개).</p>
 <h2 id="h-18">15. DB 입력 — SQL Server <code>log.BarsData</code> (v0.5, <code>barshape/dbsource/</code>)</h2>
-<p>계획·결정: <a href="PLAN_v2_db.md">PLAN_v2_db.md</a>. 설치·점검: <a href="OPERATIONS_CHECK.md">OPERATIONS_CHECK.md</a>(시험판 절차: <a href="archive/COMPANY_TEST_v5_rc6.md">archive/COMPANY_TEST_v5_rc6.md</a>).
+<p>계획·결정: <a href="PLAN_v2_db.md">PLAN_v2_db.md</a>. 설치·점검: <a href="OPERATIONS_CHECK.md">OPERATIONS_CHECK.md</a>(시험판 절차: 현장 시험 절차 문서(저장소 안)).
 부산 실측(2026-11-06, SQL Server 2019)으로 rc3 에서 규칙을 다시 정했다. 측정값은 저장소에 두지 않는다.</p>
 <h3 id="h-19">15-1. 사이트 설정·보안·점검</h3>
 <table>

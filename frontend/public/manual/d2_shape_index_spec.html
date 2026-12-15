@@ -245,13 +245,13 @@
 </tbody>
 </table>
 <ul>
-<li><strong>1~20층이 없는 bar</strong> (시각으로 자른 기간의 첫 bar: 앞부분이 기간 밖)는 Datum 을 만들 수 없어 우리 계산이 비어 있다. 비교에서도 빠진다. 기준은 "세그먼트에 1층이 있는가" 다(<code>margin.datum</code>, rc5 — 2단계 직후 이 bar 들을 일부 층의 Datum 으로 계산해 현장 규모 시드에서 p95 286 %p · GRADE 72 % 로 나빴던 것을 고침, <code>test_consistency.py::test_the_load_reproduces_the_company_margin</code>). 앞 시간대를 추가 로드하면 bar 가 이어 붙어 계산된다. 현장 규모 3시간 시드에서는 730 bar 중 117 bar 가 이 경우였다.</li>
+<li><strong>1~20층이 없는 bar</strong> (시각으로 자른 기간의 첫 bar: 앞부분이 기간 밖)는 Datum 을 만들 수 없어 우리 계산이 비어 있다. 비교에서도 빠진다. 기준은 "세그먼트에 1층이 있는가" 다(<code>margin.datum</code>, rc5 — 2단계 직후 이 bar 들을 일부 층의 Datum 으로 계산해 현장 규모 시드에서 p95 286 %p · GRADE 72 % 로 나빴던 것을 고침, <code>test_consistency.py::DB 마진 재현 시험</code>). 앞 시간대를 추가 로드하면 bar 가 이어 붙어 계산된다. 현장 규모 3시간 시드에서는 730 bar 중 117 bar 가 이 경우였다.</li>
 <li>보존: 로드 때 우리 값(점별 <code>l_calc1~6</code>·<code>w_calc1~6</code>, <code>margin_calc</code>, <code>grade_calc</code>, <code>outside</code>)을 DB 값 옆에 층 데이터로, bar 마다 재현 통계(<code>margin_variant</code>·<code>margin_err_median</code>·<code>margin_grade_match</code> …)를 bar 지수 옆에 저장한다(D1 §15-5). 항상 공식 N=20 이다. content_hash 에는 들어가지 않는다.</li>
 <li>표시: ④ 층 상세 "마진율 (%) — 우리 계산 | DB 값" 표(점마다 L·W, MARGIN, GRADE — 우리 A–D, DB A–E).</li>
 <li>차이가 0.01 %p 를 넘으면 표시한다.</li>
 <li>MARGIN 은 DB 가 정수이면 반올림해서 비교한다.</li>
 <li>보고: 로드 요약과 dbcheck [5] 에 "마진율 재현 오차 중앙값·p95(%p), GRADE 일치율".</li>
-<li>시드는 같은 공식을 따로 구현해(<code>scripts/seed_mssql.py company_margins</code>) 값을 넣는다.</li>
+<li>시드는 같은 공식을 따로 구현해(<code>scripts/seed_mssql.py (마진 표)</code>) 값을 넣는다.</li>
 <li>재현 결과: 오차 중앙값 0, p95 ≤ 0.0005 %p(decimal(7,3) 반올림), GRADE 일치 100% — <code>tests/test_margin.py</code>.</li>
 </ul>
 <h3 id="h-7">2.3 좌표 표시 모드 (v0.3.11, ④) — <code>store.bar_cams</code>, <code>BarDetail.cams</code>, 화면 <code>lib/coords.ts</code></h3>

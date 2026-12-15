@@ -267,6 +267,31 @@
  "allow": [],
  "replace_re": [
   {
+   "pattern": "<a href=\"archive/COMPANY_TEST[^\"]*\">[^<]*</a>",
+   "to": "현장 시험 절차 문서(저장소 안)",
+   "why": "rc8 묶음 검사 E workplace(en) — 만드는 이의 문서 이름 · 12/16"
+  },
+  {
+   "pattern": "<code>scripts/gen_company_like\\.py</code>",
+   "to": "합성 자료 스크립트",
+   "why": "rc8 묶음 검사 E workplace(en) · 12/16"
+  },
+  {
+   "pattern": "scripts/gen_company_like\\.py",
+   "to": "합성 자료 스크립트",
+   "why": "rc8 묶음 검사 E workplace(en) · 12/16"
+  },
+  {
+   "pattern": "test_the_load_reproduces_the_company_margin",
+   "to": "DB 마진 재현 시험",
+   "why": "rc8 묶음 검사 E workplace(en) — 시험 이름의 낱말 · 12/16"
+  },
+  {
+   "pattern": "seed_mssql\\.py company_margins",
+   "to": "seed_mssql.py (마진 표)",
+   "why": "rc8 묶음 검사 E workplace(en) · 12/16"
+  },
+  {
    "pattern": "\\s*\\[코드 대조 필요[^\\]]*\\]",
    "to": "",
    "why": "만드는 이의 표시 — 설명서에서 뺌"
