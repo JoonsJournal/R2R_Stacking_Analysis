@@ -57,11 +57,11 @@ export function useFileLoad() {
   const counts = files.reduce<Record<string, number>>((a, f) => { const k = kindOf(f.path); a[k] = (a[k] ?? 0) + 1; return a; }, {});
   const running = job != null;
 
-  const start = async () => {
+  const start = async (site?: string | null) => {
     setErr(null);
     setStarting(true);
     try {
-      const r = await api.startLoad(files, { newDataset: newDs || !current, name: name.trim() || undefined, dataset: current });
+      const r = await api.startLoad(files, { newDataset: newDs || !current, name: name.trim() || undefined, dataset: current, site: site ?? null }); // (rc9: the 2판 modal gives the data's site)
       set({ loadJob: { id: r.job_id, minimized: false } });
       setFiles([]);
     } catch (e) { setErr(String(e)); } finally { setStarting(false); }

@@ -1063,6 +1063,8 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
                 gone = sum(1 for x in st if x["reason"] == "데이터에 없음")
                 entry["rolls_override"] = {"n": len(st), "not_carried": gone}
                 job.log("info" if not gone else "warning", f"롤 나눔 고침 {len(st)} 개 옮김" + (f" — {gone} 개는 다시 만든 bar 에 자리가 없어 옮기지 못함(고침은 파일에 남음)" if gone else ""))
+            if job.source != "db" and job.db.get("file_site"):  # (rc9 · 8단계 걸음 0 §2-2: a file load's site — where its data came from)
+                new.info.update(site=job.db["file_site"], tz=job.db.get("tz"), country=job.db.get("country"))
             if job.source == "db":
                 new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"), country=job.db.get("country"))
                 dataset.mark_reload(new)

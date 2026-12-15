@@ -3093,5 +3093,7 @@
  "baro.disp.now": "Now",
  "baro.disp.later": "Later",
  "baro.disp.running": "Recomputing — {s} {p} %",
- "baro.disp.report": "Recompute done — {e} equipment · {b} bars back (cameras found ① {w1} · ② {w2} · ③ {w3} · not found {x})"
+ "baro.disp.report": "Recompute done — {e} equipment · {b} bars back (cameras found ① {w1} · ② {w2} · ③ {w3} · not found {x})",
+ "baro.fm.site": "Data's site",
+ "baro.fm.siteNote": "Its country · time zone are written into the data set (one data set = one site)"
 }

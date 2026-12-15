@@ -4125,15 +4125,32 @@ def _safe_rel(name: str) -> str:
 @app.post("/load")
 async def load(request: Request):
     """multipart: files (several .zip/.csv; folder drops send relative paths as file names), optional
-    fields dataset (target id), new_dataset_name, new_dataset (true = never accumulate), overrides (json)."""
+    fields dataset (target id), new_dataset_name, new_dataset (true = never accumulate), overrides (json), site (rc9 · 8단계 걸음 0
+    §2-2: the data's site — its country · time zone written into the data set as a DB load's are; an unknown id: 422)."""
     form = await request.form(max_files=20000, max_fields=1000)
     files: list[UploadFile] = [f for f in form.getlist("files") if hasattr(f, "filename")]
     if not files:
         raise HTTPException(422, "no files")
+    fsite = None
+    if form.get("site"):  # (the site's screen values only — never its server's)
+        from . import db as dbmod
+        try:
+            s = dbmod.site(str(form.get("site")))
+        except HTTPException:
+            raise HTTPException(422, f"없는 사이트: {form.get('site')}") from None
+        fsite = {"file_site": s.id, "tz": s.tz, "country": s.country}
+        tgt = form.get("dataset") or None
+        if tgt and str(form.get("new_dataset") or "").lower() not in ("1", "true", "yes"):  # (one data set = one site — 8단계 걸음 0 §4)
+            try:
+                had = json.loads((store.registry.path(str(tgt)) / "dataset.json").read_text(encoding="utf-8")).get("site")
+            except (OSError, ValueError):
+                had = None
+            if had and had != s.id:
+                raise HTTPException(409, "다른 사이트의 자료 — 새 데이터 세트로 받으세요")
     job = jobmod.jobs.create(
         [], dataset_id=(form.get("dataset") or None), new_dataset_name=(form.get("new_dataset_name") or None),
         force_new=str(form.get("new_dataset") or "").lower() in ("1", "true", "yes"),
-        overrides=json.loads(form.get("overrides") or "{}"))
+        overrides=json.loads(form.get("overrides") or "{}"), **({"db": fsite} if fsite else {}))
     root = store.settings.incoming_dir / job.id
     root.mkdir(parents=True, exist_ok=True)
     for i, f in enumerate(files):

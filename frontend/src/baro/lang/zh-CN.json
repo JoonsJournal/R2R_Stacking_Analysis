@@ -3093,5 +3093,7 @@
  "baro.disp.now": "现在",
  "baro.disp.later": "稍后",
  "baro.disp.running": "重新计算中 — {s} {p} %",
- "baro.disp.report": "重新计算完成 — 设备 {e} · 恢复 bar {b}(找回相机 ① {w1} · ② {w2} · ③ {w3} · 未找回 {x})"
+ "baro.disp.report": "重新计算完成 — 设备 {e} · 恢复 bar {b}(找回相机 ① {w1} · ② {w2} · ③ {w3} · 未找回 {x})",
+ "baro.fm.site": "数据的站点",
+ "baro.fm.siteNote": "国家 · 时区写入数据集(一个数据集 = 一个站点)"
 }

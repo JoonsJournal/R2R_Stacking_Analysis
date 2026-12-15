@@ -1043,12 +1043,13 @@ export const api = {
   unusedClean: (ds: string) => send<{ n: number; bytes: number; failed: number }>('POST', `/datasets/${encodeURIComponent(ds)}/unused/clean?dataset=${encodeURIComponent(ds)}`),
   deleteDataset: async (id: string) => { const r = await send<{ deleted: string; default: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },
   /** target = the dataset on this screen (accumulate) or a new one */
-  startLoad: async (files: { file: File; path: string }[], opts: { newDataset: boolean; name?: string; dataset?: string | null }) => {
+  startLoad: async (files: { file: File; path: string }[], opts: { newDataset: boolean; name?: string; dataset?: string | null; site?: string | null }) => {
     const fd = new FormData();
     files.forEach(({ file, path }) => fd.append('files', file, path));
     if (opts.newDataset || !opts.dataset) fd.append('new_dataset', 'true');
     else fd.append('dataset', opts.dataset);
     if (opts.name) fd.append('new_dataset_name', opts.name);
+    if (opts.site) fd.append('site', opts.site); // (rc9: the data's site — its country · time zone)
     const r = await request('POST', '/load', { body: fd }, null);
     return r.json() as Promise<{ job_id: string; n_files: number }>;
   },
