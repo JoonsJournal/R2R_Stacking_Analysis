@@ -57,7 +57,7 @@ def write(out: Path, scenes=DEFAULT_SCENES, seed: int = 20261210, size: float = 
                 fp = v + cam[None] + np.where((lay % 2 == 0)[:, None, None], np.array([G.DESIGN_EVEN_DX, 0.0]), 0.0)
                 times = [t + timedelta(seconds=G.LAYER_S * (k + 1)) for k in range(len(lay))]
                 members.append((G.csv_name(eq, PRODUCT, t, b + 1), G.render([(lay, fp, times)], rng)))
-                t += timedelta(minutes=BAR_GAP_MIN)
+                t += timedelta(minutes=min(BAR_GAP_MIN, max(6, 1200 // len(roll['bars']))))  # (X26's 210 bars: a roll in one day — 40 min each ran into the next rolls)
             zname = G.zip_name(eq, PRODUCT, day)
             (out / "upload" / zname).write_bytes(G._zip(dict(members)))
             days.append({"day": day.date().isoformat(), "zip": zname, "bars": len(members)})
