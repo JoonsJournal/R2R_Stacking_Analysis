@@ -163,8 +163,8 @@ function SizeSpread({ s }: { s: Size }) {
           <div>{t('baro.impact.sizeLine', { m, a: f(a.sigma[0]), b: f(a.sigma[1]), c: f(a.sigma[2]), w: f(a.p5_95[0]), w2: f(a.p5_95[1]), ch: a.chance == null ? '—' : `${Math.round(a.chance * 100)} %` })}</div>
           {(['now', 'radius', 'both'] as const).map((k, i) => <div key={k} className="row" style={{ gap: 6, alignItems: 'center' }}>
             <span className="muted" style={{ width: 110 }}>{t(`baro.impact.size.${k}`)}</span>
-            <span style={{ display: 'inline-block', height: 8, width: `${Math.round(((a.sigma[i] ?? 0) / max) * 240)}px`, background: i ? 'var(--accent, #1F5FBF)' : 'var(--text-2)', borderRadius: 2 }} />
-            <span>{f(a.sigma[i])} µm</span></div>)}
+            <span style={{ flex: '1 1 0', maxWidth: 240, minWidth: 0 }}><span style={{ display: 'block', height: 8, width: `${Math.max(1, Math.round(((a.sigma[i] ?? 0) / max) * 100))}%`, background: i ? 'var(--accent, #1F5FBF)' : 'var(--text-2)', borderRadius: 2 }} /></span>
+            <span style={{ whiteSpace: 'nowrap', flex: 'none' }}>{f(a.sigma[i])} µm</span></div>)}{/* (검토 S8-13a §3-5: the largest bar took 240 px and pushed its number under it in a narrow panel — scene X26) */}
         </div>); })}
       {s.model && <div data-testid="impact-size-model" className="muted" style={{ marginTop: 6 }}>{t('baro.impact.sizeModel', { r: s.model.between_roll, w: s.model.within_roll })}</div>}
     </div>);
