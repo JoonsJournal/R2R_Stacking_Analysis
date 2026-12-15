@@ -33,6 +33,7 @@ const listed = (body) => body.getByTestId('wi7-f-list').waitFor({ timeout: 60000
     const go = panel.getByTestId('wi7-f-go'), had = (await panel.getByTestId('wi7-f-list').count()) > 0;
     if (!had) { check(`1 no chip: the panel · its button '${(await go.innerText()).trim()}' · ${(await panel.getByTestId('wi7-f-est').innerText()).trim()} · nothing started (${posts.length})`, (await go.count()) === 1 && posts.length === 0, { posts }); await go.click(); }
     await listed(panel);
+    { await p.waitForTimeout(800); await panel.scrollIntoViewIfNeeded(); await shotOf(p, 'S8g_wi7_first_fresh_dark_1920'); } // (S8-9 §3: reckoned · no result yet — a kept answer draws the same panel)
     const rows0 = panel.getByTestId('wi7-f-row'), kinds0 = await rows0.evaluateAll((xs) => xs.map((x) => `${x.dataset.kind}:${x.dataset.src}`));
     check(`1 rows ${kinds0.join(' · ')} (M4 there)${had ? ' — a kept answer' : ''}`, kinds0.some((k) => k.startsWith('M4:auto')), kinds0);
     { const g = await panel.evaluate((el) => { const pw = el.getBoundingClientRect().width, bs = [...el.querySelectorAll('[data-testid=wi7-f-bar]:not([data-zero])')].map((b) => b.getBoundingClientRect());
@@ -65,7 +66,7 @@ const listed = (body) => body.getByTestId('wi7-f-list').waitFor({ timeout: 60000
       if (!k) return null; const r = await (await fetch(`/api/assume/result?dataset=${root}&key=${k}`)).json(); return [...r.le_c, ...r.le_b]; });
     const same = ans && ans.every((v, i) => Number(v).toFixed(6) === Number(c4[i]).toFixed(6));
     check(`2 M4 alone by [계산]: C · B-or-worse now / after ${JSON.stringify(ans)} = the line [${c4.join(', ')}]`, !!same, { ans, c4 });
-    await shotOf(p, 'S8e_wi7_first_dark_1920');
+    await panel.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await shotOf(p, 'S8g_wi7_first_result_dark_1920'); // (S8-9 §3: with a result — ⑤ beside ⑥, the head's band above)
     { const g = await body.evaluate((el) => { const r = (s) => el.querySelector(s)?.getBoundingClientRect(); const band = r('[data-testid=wi7-band]') || r('[data-testid=whatif-head]'), p5 = r('[data-testid=wi7-p5]'), p6 = r('[data-testid=wi7-p6]');
         return { below: !!(band && p5 && p5.top > band.bottom), beside: !!(p5 && p6 && Math.abs(p5.top - p6.top) < 4), w: p5 && Math.round(p5.width), w6: p6 && Math.round(p6.width) }; });
       check(`F-2 with a result: ⑤ below the head's band (${g.below}) · beside ⑥ (${g.beside} · ${g.w} / ${g.w6} px)`, g.below && (g.beside || !g.w6), g); }
@@ -83,7 +84,7 @@ const listed = (body) => body.getByTestId('wi7-f-list').waitFor({ timeout: 60000
     const geo = await q.p.evaluate(() => { const pn = document.querySelector('[data-testid=wi7-p5]').getBoundingClientRect(), bd = document.querySelector('[data-testid=whatif-body]');
       return { over: [...document.querySelectorAll('[data-testid=wi7-p5] *')].filter((e) => e.getBoundingClientRect().right > pn.right + 1).length, scroll: bd.scrollWidth > bd.clientWidth + 1, w: Math.round(pn.width) }; });
     check(`9 1366 light: the panel ${geo.w} px · nothing past it (${geo.over}) · no side scroll`, geo.over === 0 && !geo.scroll, geo);
-    await q.body.getByTestId('wi7-p5').scrollIntoViewIfNeeded(); await shotOf(q.p, 'S8e_wi7_first_light_1366');
+    await q.body.getByTestId('wi7-p5').scrollIntoViewIfNeeded(); await shotOf(q.p, 'S8g_wi7_first_light_1366');
     console.log(`notes: ${notes.join(' · ') || '—'}`);
     await q.p.context().close();
   } catch (e) { check('the run', false, { stopped: String(e).split('\n')[0] }); }

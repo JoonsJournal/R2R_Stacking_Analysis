@@ -81,12 +81,17 @@ const settle = (p) => p.waitForTimeout(1800);
     if (rawN) { await p.locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.raw"]').first().click(); await fw.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 }); await settle(p); }
     await p.getByTestId('turn-cam-FP1').first().click().catch(() => {}); await settle(p); // (FP1 let go — FP3 alone)
     const m0 = await rows(p);
+    const fp3 = async (name) => { if (!OUT) return; const el = p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart][data-key=FP3x]').first(); await el.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(600);
+      const a = await el.boundingBox(), y2 = await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart][data-key=FP3y]').first().boundingBox();
+      if (a && y2) await shot(p, { path: `${OUT}/${name}.png`, clip: { x: a.x, y: a.y, width: a.width, height: y2.y + y2.height - a.y } }); }; // (S8-9 §3: FP3's two rows — the Datum dashes with them)
+    await fp3('S8g_R2_turn_FP3_raw_0');
     const want = { 90: [(o) => -o.y, (o) => o.x, (o) => -o.dy, (o) => o.dx], 180: [(o) => -o.x, (o) => -o.y, (o) => -o.dx, (o) => -o.dy], 270: [(o) => o.y, (o) => -o.x, (o) => o.dy, (o) => -o.dx] };
         const o = { x: fvOf(m0.FP3x).v, y: fvOf(m0.FP3y).v, dx: Number(m0.FP3x?.dt), dy: Number(m0.FP3y?.dt) };
     const got = {};
     for (const deg of [90, 180, 270]) {
       await p.getByTestId(`turn-deg-${deg}`).first().click(); await settle(p);
       const r = await rows(p), [fx, fy, fdx, fdy] = want[deg];
+      if (deg === 90) { await p.getByTestId('turn-head').first().scrollIntoViewIfNeeded().catch(() => {}); await fp3('S8g_R2_turn_FP3_raw_90'); }
       const rule = (await p.getByTestId('turn-rule').first().innerText().catch(() => '')).trim();
       got[deg] = { x: fvOf(r.FP3x).v, y: fvOf(r.FP3y).v, dx: Number(r.FP3x?.dt), dy: Number(r.FP3y?.dt), rule, ok: near(fvOf(r.FP3x).v, fx(o)) && near(fvOf(r.FP3y).v, fy(o)) && near(Number(r.FP3x?.dt), fdx(o)) && near(Number(r.FP3y?.dt), fdy(o)) && rule.startsWith(`${deg}°`) };
     }

@@ -6,7 +6,7 @@
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const { menuLine } = require('./lib/menuLine.cjs');
-const BASE = process.argv[2];
+const BASE = process.argv[2], OUT = process.argv[3] || null;
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 const SWEEP = ['fpchart', 'rollcmp', 'rolloverlay', 'rollchain', 'rolltrend', 'barfpall', 'barprof', 'rolldatum', 'rollheat', 'eqcontrol', 'partcmp', 'eqtimeline'];
@@ -32,6 +32,8 @@ const SWEEP = ['fpchart', 'rollcmp', 'rolloverlay', 'rollchain', 'rolltrend', 'b
     // ①
     const sel1 = await pickSpan(), btn = p.getByTestId('span-zoom-btn');
     const shown = await btn.count();
+    if (OUT && shown) { const { shot } = require('./shot_guard.cjs'); const c = await cv(), bb = await btn.first().boundingBox(); // (S8-9 §3: the button's place right after the drag)
+      await shot(p, { path: `${OUT}/S8g_R3_span_zoom_btn.png`, clip: { x: Math.max(0, c.x - 40), y: Math.max(0, c.y - 60), width: Math.min(1900 - c.x, c.width + 80), height: Math.max(bb.y + bb.height, c.y + c.height) - c.y + 80 } }); }
     if (shown) await btn.first().click(); await p.waitForTimeout(1500);
     const z1 = await zoomNow(), selAfter = await root.getAttribute('data-sel');
     check(`① 끌어 고름(${sel1}) → [⤢ 확대] ${shown} → 확대 ${z1} · 고름 남음(${selAfter})`, shown === 1 && !!z1 && !!selAfter && (await btn.count()) === 0, { sel1, z1, selAfter });
