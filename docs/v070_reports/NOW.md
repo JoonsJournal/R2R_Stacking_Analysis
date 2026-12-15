@@ -1,3 +1,12 @@
+**12/16 08:23 — rc8 끊기 준비: 게이트 r8q 초록 · 묶음 미리 — 흔적 검사에서 한 번 멈춤 → 설명서 낱말 고침 `4ff97bb2` · 다시 OK · CHECK_rc8 끝 `509f24da`**
+
+- **게이트 r8q**(rc8wt `e190653b`): 유닛 889 · 백엔드 1359 · e2e **904** passed · skip 16 · flaky 0 · 점검 detail_menu **40 / 40** · fprun_export **11 / 11**(08:16).
+- **묶음 미리**(`make_bundle --ref e190653b --version 0.7.0-rc8 --offline` → /tmp): **흔적 검사 실패** — 설명서 html(`9c852eaa` 의 md 13 장)에 영어 'company' 넷: D1 의 `scripts/gen_company_like.py` · `archive/COMPANY_TEST_v5_rc6.md` 고리 · D2 의 시험 이름 `…_company_margin` · `seed_mssql.py company_margins` · 운영 점검의 같은 고리. 낱말표에는 한국어 '회사' 만 있었음 → `manual_rules.json` replace_re 다섯(합성 자료 스크립트 · 현장 시험 절차 문서(저장소 안) · DB 마진 재현 시험 · seed_mssql.py (마진 표)) · make_manual 다시(html 넷) · test_manual 4 passed. rc9 에도(`74120a12`).
+- 다시 묶음(`4ff97bb2`): **291 파일 · 106.4 MB · --check OK** · docs/CHECK_rc8.md 들어감 · sites.yaml · .env · tls 0 · 이름에 흔적 0 · testzip 이상 없음. (미리 — /tmp/rc8_preview · 18:00 끊은 뒤 그 머리로 다시 만듦)
+- **CHECK_rc8 끝**(`509f24da`): 밤 1215 · 게이트 r8q · 설명서 낱말 세 줄. (rc9 의 CHECK_rc8 은 K2 · K3 앞에서 갈라져 이 줄은 rc9 에 옮기지 않음 — rc9 는 CHECK_rc9.)
+- **알림(검토자)**: make_manual 의 '흔적 낱말 검사' 는 한국어만 보는 것으로 보임 — 묶음 검사(config/trace_words.json 의 E workplace en)와 같은 표를 읽게 할지(rc9).
+- rc8 머리 이제 `509f24da`(앱 코드 0 · 점검 둘 · 설명서 낱말 · CHECK). 17:30 검토 → 18:00 끊음.
+
 **12/16 07:25 — S8-15 받음 · rc8 점검 한 줄 `e190653b`(rc9 `a327ad80`) · rc8 게이트 r8q 도는 중(detail_menu · fprun_export 포함) · rc9 사행 S-4 · S-6 ~ S-8 짓는 중(swayClean 뒤)**
 
 - **fprun_export**: [기다리지 않기]가 안 보이면 '일이 먼저 끝나 파일이 저절로 옴(1)' 도 지남 — 같은 판 큰 사본에서 11 / 11.
