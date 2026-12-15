@@ -2,6 +2,7 @@
 // This PC's own (내 위치 · '다음에도 이 사이트로') are this browser's (anda.baro.*) — at once · [처음 값으로]. The analysis criteria are
 // read only here (they reach the grade — changed in the server's settings file, then a recomputation): no way to write them on screen.
 import { PLATE_CARDS, plateKey, plateOn, setPlate, type PlateCard } from '../lib/cardPlate';
+import { ANIM_SAFE_KEY, animSafeOn, setAnimSafe } from '../lib/animSafe';
 import { useEffect, useState } from 'react';
 import { api, setApiDataset, type DatasetInfo } from '../api';
 import { AccumulatePanel } from '../views/AccumulatePanel';
@@ -14,7 +15,7 @@ import { About } from './panels';
 import { countryName, myCountry, myTz, WHERE_EVENT } from './whereChips';
 import './oldParts.css';
 
-const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site', ...PLATE_CARDS.map(plateKey)]; // (the plate cards: S7-190b ② · S7-191a §4)
+const PC_KEYS = ['anda.baro.where', 'anda.baro.db.site', ...PLATE_CARDS.map(plateKey), ANIM_SAFE_KEY]; // (the plate cards: S7-190b ② · S7-191a §4)
 const SECTIONS = ['region', 'criteria', 'shared', 'pc'] as const;
 const SHARED = new Set<string>(['criteria', 'shared']); // (the sections that hold for everyone using this server — 시안 6 '모두')
 const ZONES: Record<string, string> = { KR: 'KST · UTC+9', CN: 'CST · UTC+8', PH: 'PHT · UTC+8' };
@@ -27,6 +28,7 @@ export function SettingsPanel({ root }: { root: string | null }) {
   const [sec, setSec] = useState<(typeof SECTIONS)[number]>('region');
   const [where, setWhere] = useState(() => { try { return localStorage.getItem('anda.baro.where') ?? ''; } catch { return ''; } });
   const [plate, setPlateS] = useState(() => Object.fromEntries(PLATE_CARDS.map((c) => [c, plateOn(c)])) as Record<PlateCard, boolean>);
+  const [animSafe, setAnimSafeS] = useState(animSafeOn); // (검토 S8-8 R-5 나 7: the floor's switch — off at first)
   const [s, setS] = useState<AppSettings | null>(null);
   useEffect(() => { void api.settings().then(setS).catch(() => setS(null)); }, []);
   const [dss, setDss] = useState<DatasetInfo[] | null>(null);
@@ -67,6 +69,10 @@ export function SettingsPanel({ root }: { root: string | null }) {
               <span className="t-body">{t(`baro.setp.cardPlate.${c}`)}</span></label>)}
             <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.cardPlateNote')}</span>
           </div>
+          <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.animSafe')}</span>
+          <label className="row" style={{ gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" data-testid="setp-anim-safe" checked={animSafe} onChange={(e) => { setAnimSafe(e.target.checked); setAnimSafeS(e.target.checked); }} />
+            <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.animSafeNote')}</span></label>
           <span className="t-body" style={{ fontWeight: 600, alignSelf: 'start' }}>{t('baro.setp.time')}</span>
           <div className="small" data-testid="setp-time" style={{ color: 'var(--text-2)' }}>{t('baro.setp.timeSite')}</div>
           <div style={{ gridColumn: '1 / -1', border: '1px solid var(--stroke-2)', borderRadius: 6, padding: '10px 14px' }} data-testid="setp-where-help">

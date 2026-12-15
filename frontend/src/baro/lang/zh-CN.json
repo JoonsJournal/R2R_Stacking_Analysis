@@ -3019,5 +3019,13 @@
  "baro.turn.rule.90": "90°: X ← −Y · Y ← X",
  "baro.turn.rule.180": "180°: X ← −X · Y ← −Y",
  "baro.turn.rule.270": "270°: X ← Y · Y ← −X",
- "baro.turn.freed": "已解除 {n} 条旋转行的手动数值范围并重新适配"
+ "baro.turn.freed": "已解除 {n} 条旋转行的手动数值范围并重新适配",
+ "baro.an.gfx": "绘制 {n}/s · 画布 {w}×{h} · 丢失 {lost} · 安全模式 {safe}",
+ "baro.an.gfxOn": "开",
+ "baro.an.gfxOff": "关",
+ "baro.an.gfxAria": "绘制状态",
+ "baro.an.safeLost": "图形加速中断 — 以安全模式绘制",
+ "baro.an.safeOn": "以安全模式(CPU)绘制",
+ "baro.setp.animSafe": "动画安全模式(CPU)",
+ "baro.setp.animSafeNote": "动画变白时打开 — 不使用显卡绘制(仅此电脑)"
 }

@@ -4,6 +4,7 @@
 // 'contextrestored' (not prevented — the browser gives the context back) — and the page shown or focused again counts too; each
 // bumps one number, the canvas epoch. A drawing reads it (useCanvasEpoch) in its draw effect's list, so it draws again.
 import { useSyncExternalStore } from 'react';
+import { animDbg } from './animSafe';
 
 let epoch = 0, lost = 0, last = 0, installed = false;
 const subs = new Set<() => void>();
@@ -25,6 +26,7 @@ export function keepCanvas(el: EventTarget, gl = false): void {
 /** Once, at the app's start. */
 export function installCanvasKeep(): void {
   if (installed || typeof HTMLCanvasElement === 'undefined') return;
+  if (animDbg().has('nokeep')) return; // (검토 S8-8 R-5 다: ?animdbg=nokeep — this page's canvases left as the browser makes them)
   installed = true;
   const orig = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...a: unknown[]) => RenderingContext | null;
   const kept = new WeakSet<HTMLCanvasElement>();

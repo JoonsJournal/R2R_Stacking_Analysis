@@ -3019,5 +3019,13 @@
  "baro.turn.rule.90": "90°: X ← −Y · Y ← X",
  "baro.turn.rule.180": "180°: X ← −X · Y ← −Y",
  "baro.turn.rule.270": "270°: X ← Y · Y ← −X",
- "baro.turn.freed": "Hand-set value ranges of {n} turned rows released and fitted again"
+ "baro.turn.freed": "Hand-set value ranges of {n} turned rows released and fitted again",
+ "baro.an.gfx": "Draws {n}/s · canvas {w}×{h} · lost {lost} · safe mode {safe}",
+ "baro.an.gfxOn": "on",
+ "baro.an.gfxOff": "off",
+ "baro.an.gfxAria": "Drawing state",
+ "baro.an.safeLost": "Graphics acceleration was lost — drawing in safe mode",
+ "baro.an.safeOn": "Drawing in safe mode (CPU)",
+ "baro.setp.animSafe": "Animation safe mode (CPU)",
+ "baro.setp.animSafeNote": "Turn on if the animation goes white — draws without the graphics card (this PC only)"
 }
