@@ -151,3 +151,16 @@ def test_a_roll_not_computed_is_said(tmp_path):
             return {"jig": {"seen": False, "hit": False, "err": True}}
     out = go(tmp_path, bars({("EQ01", "M1"): 3}), Broken())
     assert (out["err"] == "jig").all() and not out["jig_seen"].any()
+
+
+def test_the_meander_answer_version_makes_sway_alone_again(tmp_path, monkeypatch):
+    """걸음 0 영향보기 ② ④ §0: the meander answer's version (SWAY_V · swayClean) is in the sway family's stamp — it changes →
+    sway alone on every roll · the other families kept · the equipments' pass not asked."""
+    from app.causeanalysis import analyze as ca
+    bf = bars(SPEC)
+    go(tmp_path, bf, Fake())
+    monkeypatch.setattr(ca, "SWAY_CLEAN", True)  # (version 2 → 3)
+    f = Fake()
+    out = go(tmp_path, bf, f)
+    assert len(f.calls) == 11 and set(f.only) == {frozenset({"sway"})} and f.passes == []
+    assert out["settle_v"].tolist() == [1.0] * 11

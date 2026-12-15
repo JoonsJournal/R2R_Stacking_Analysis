@@ -41,6 +41,15 @@ FAM_KEYS = {"settle": ("stop", "shape", "level"), "radius": ("shape", "roll_dims
             "jig": (), "cam_flip": ("camera",), "cam_step": ("camera",)}
 FAM_FILES = {"settle", "radius", "cam_noise", "jig", "cam_flip", "cam_step"}  # (read the roll files — the roll-trend settings)
 FAM_VERSION = {"cam_flip": 2}  # (U-196: cam_flip = a turned installation — others 1)
+
+
+def fam_version(k: str) -> int:
+    """A family's version in its stamp — sway follows the meander answer's (걸음 0 영향보기 ② ④ §0: U-210's S-1 ~ S-3 · swayClean
+    were not reaching the map's sway cells · only sway goes stale)."""
+    if k == "sway":
+        from ..causeanalysis.analyze import sway_v
+        return sway_v()
+    return FAM_VERSION.get(k, 1)
 LAYER_FAMILIES = {"sway"}
 FILE_LAYOUT = 3  # (③: rows carry `<k>_stamp`)
 
@@ -56,7 +65,7 @@ class Stamp(str):
 def fam_stamps(s_digest: str, cfg: dict) -> dict[str, str]:
     out = {}
     for k in FAMILIES:
-        body = json.dumps({"keys": {x: cfg.get(x) for x in FAM_KEYS[k]}, "files": s_digest if k in FAM_FILES else None, "v": FAM_VERSION.get(k, 1)},
+        body = json.dumps({"keys": {x: cfg.get(x) for x in FAM_KEYS[k]}, "files": s_digest if k in FAM_FILES else None, "v": fam_version(k)},
                           sort_keys=True, default=str)
         out[k] = hashlib.sha1(body.encode()).hexdigest()[:12]
     return out
