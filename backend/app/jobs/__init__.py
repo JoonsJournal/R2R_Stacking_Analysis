@@ -1184,10 +1184,24 @@ def _peak_mb():
 
 def record_load(ds_dir, job: Job) -> None:
     """Append this load to <dataset>/loads.json (the last LOADS_KEPT); a failure never fails the load."""
+    dm = None
+    try:  # (검토 S8-13a §2-3 · S8-13b §2-3: the equipments with layer values and no displacement table — said in the load's report)
+        from ..store import disp_missing  # noqa: PLC0415
+        dm = disp_missing(ds_dir)
+        if dm["nousable"]:
+            job.log("warn", f"쓸 수 있는 bar 가 없는 설비 {len(dm['nousable'])} — 층 변위 표를 만들지 않음(자료를 잃은 것 아님): "
+                            + ", ".join(x["eq"] for x in dm["nousable"][:8]) + (" …" if len(dm["nousable"]) > 8 else ""))
+        if dm["n"]:
+            job.log("warn", f"층 값은 있는데 층 변위 표가 없는 설비 {dm['n']}: " + ", ".join(dm["eqs"][:8]) + (" …" if dm["n"] > 8 else "") + " — 설비 지도 위 [다시 셈 ▸]")
+    except Exception:  # noqa: BLE001 — never fails the load
+        dm = None
     try:
         f = ds_dir / "loads.json"
         old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
-        f.write_text(json.dumps([*old, load_record(job)][-LOADS_KEPT:], ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        rec = load_record(job)
+        if dm is not None:
+            rec["disp_nousable"], rec["disp_lost"] = len(dm["nousable"]), dm["n"]
+        f.write_text(json.dumps([*old, rec][-LOADS_KEPT:], ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     except Exception as e:  # noqa: BLE001
         job.log("warn", f"최근 로드 기록 실패: {type(e).__name__}")
 

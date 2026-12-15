@@ -243,8 +243,16 @@ def peak_mb() -> float | None:
                         ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
         c = PMC()
         c.cb = ctypes.sizeof(PMC)
-        if ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb):
-            return round(c.PeakWorkingSetSize / 2**20)
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.restype = wintypes.HANDLE  # (검토 S8-13a §6: the field's record said None — without these the 64-bit
+        # pseudo-handle went over as a 32-bit int and the call failed)
+        for fn in (getattr(k32, "K32GetProcessMemoryInfo", None), getattr(ctypes.WinDLL("psapi"), "GetProcessMemoryInfo", None)):
+            if fn is None:
+                continue
+            fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+            fn.restype = wintypes.BOOL
+            if fn(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+                return round(c.PeakWorkingSetSize / 2**20)
     except Exception:  # noqa: BLE001
         return None
     return None
