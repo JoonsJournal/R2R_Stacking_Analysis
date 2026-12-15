@@ -11,6 +11,7 @@ const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 async function start(b, w, h, scheme) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme });
+  await ctx.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.barcause', '0'); } catch { /* */ } }); // (검토 S8-13e §1: 판 14 is on at first — this check keeps rc8's waterfall checked; g14_check checks the plate)
   const p = await ctx.newPage(); p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
   const posts = []; p.on('request', (r) => { if (r.method() === 'POST' && /\/assume\/(run|prepare|first)/.test(r.url())) posts.push(r.url()); });
   await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
