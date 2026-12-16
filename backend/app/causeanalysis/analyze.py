@@ -427,7 +427,7 @@ SWAY_CLEAN = True  # (S8_rc9_걸음0_사행_셈 §8 굳힘 1 — on first, U-211
 
 
 def sway_v() -> int:
-    return 6 if SWAY_CLEAN else SWAY_V  # (6: S8-15h — the long branch · small_um setting; 5: §8 굳힘 small · parity; 4: S8-15a)
+    return 7 if SWAY_CLEAN else SWAY_V  # (7: S8-17 §4 end ÷ start by a Theil–Sen line; 6: S8-15h long branch · small_um; 5: §8 굳힘; 4: S8-15a)
 
 
 SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from it up, the first lobe's top — S-1)
@@ -491,6 +491,22 @@ def _pmap_col(x: np.ndarray) -> list[int]:
     edges = np.geomspace(2.0, 400.0, PMAP_ROWS + 1)
     tot = float(F[(per >= 2.0) & (per <= 400.0)].sum()) or 1.0
     return [int(round(99 * float(F[(per >= edges[i]) & (per < edges[i + 1])].sum() / tot))) for i in range(PMAP_ROWS)]  # (S8-15h §2: 0 ~ 99 — the answer file's size)
+
+
+def _end_ratio(f: list) -> float | None:
+    """검토 S8-17 §4 — a roll's last period ÷ its first: six windows or more → a Theil–Sen line through the windows' periods (slope =
+    the middle of every pair's slope · intercept = the middle of what is left), the line's end ÷ its start; three to five → the
+    last window ÷ the first (as before); under two → none. (S8-15h's 'first two · last two' leaned to 1 — 0.81 for 0.78.)"""
+    pts = [(i, w["P"]) for i, w in enumerate(f) if w and w.get("P")]
+    if len(pts) < 2:
+        return None
+    if len(pts) < 6:
+        return pts[-1][1] / pts[0][1]
+    x, y = np.array([p[0] for p in pts], float), np.array([p[1] for p in pts], float)
+    sl = float(np.median([(y[j] - y[i]) / (x[j] - x[i]) for i in range(len(x)) for j in range(i + 1, len(x))]))
+    b = float(np.median(y - sl * x))
+    a0, a1 = b + sl * x[0], b + sl * x[-1]
+    return a1 / a0 if a0 > 0 else None
 
 
 def _ridge_long(ty: list[np.ndarray], win: int) -> list:
@@ -758,9 +774,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         out["kind"] = max(set(ks), key=ks.count) if ks else (None if med_p is None else "short" if med_p < SHORT_P else "long")
         out["kinds"], out["also"] = kinds, also
         out["small_rolls"] = len(small)
-        # (S8-15h §2 asked the first two · the last two from six windows — on X30 (4.6 → 3.6) that reads 0.86 and loses the
-        #  'unwind_roll' reading (< 0.85): the end windows kept — said in NOW for the reviewer)
-        er = [f2[-1]["P"] / f2[0]["P"] for f2 in ([w for w in f if w] for f in wins) if len(f2) >= 2 and f2[0]["P"]]
+        er = [r for r in (_end_ratio(f) for f in wins) if r is not None]
         out["end_ratio"] = round(float(np.median(er)), 2) if er else None  # (굳힘 3: the last window's period ÷ the first's (decimal) — on the card · no verdict)
         # (굳힘 3 · U-211 ②: a short period that shortens — the roll's one turn is 3 ~ 6 sheets: read the winding first · else the guide · roller)
         out["read"] = "unwind_roll" if out["kind"] == "short" and (tests.get("T12") == "unwind" or (out["end_ratio"] is not None and out["end_ratio"] < 0.85)) else "fixed"

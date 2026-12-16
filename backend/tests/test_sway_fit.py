@@ -123,7 +123,7 @@ def test_sway_clean_off_is_as_before_and_on_reads_the_short_ones(monkeypatch):
     off23 = _scene_sway("X23")
     monkeypatch.setattr(ca, "SWAY_CLEAN", True)
     f = _scene_sway("X24")
-    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 6 and f["small_rolls"] == 0
+    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 7 and f["small_rolls"] == 0
     assert _scene_sway("X28") is None
     g = _scene_sway("X29")  # (the 4-layer step's sine ± 1.26 µm — each bar fitted on its own (short period): found)
     assert g is not None and not g.get("note") and abs(g["period"] - 4.0) <= 0.1 and all(1.0 <= a <= 1.5 for a in g["per_roll"])
@@ -193,3 +193,16 @@ def test_the_card_material_window_share_and_period_map(monkeypatch):
     assert len(rows) == ca.PMAP_ROWS + 1 and len(cols) == len(f["per_roll"]) and all(len(c) <= 64 for c in cols)
     band = next(i for i in range(ca.PMAP_ROWS) if rows[i] <= 3.4 < rows[i + 1])
     assert all(int(np.argmax(col)) in (band - 1, band, band + 1) for col in cols[0])
+
+
+def test_end_ratio_by_a_theil_sen_line():
+    """검토 S8-17 §4: six windows or more → a Theil–Sen line's end ÷ start (4.6 → 3.6 with 7 % jitter reads ~0.78 · a steady period
+    reads 'unwinding' in ≤ 3 of 100) · three to five → the last ÷ the first · under two → none."""
+    rng = np.random.default_rng(3)
+    w = lambda ps: [{"P": p, "A": 1.0} for p in ps]  # noqa: E731
+    assert ca._end_ratio(w([4.0])) is None and ca._end_ratio([None, None]) is None
+    assert ca._end_ratio(w([4.0, 5.0, 3.0])) == 0.75
+    got = [ca._end_ratio(w(np.linspace(4.6, 3.6, 8) * rng.normal(1, 0.07, 8))) for _ in range(400)]
+    assert 0.74 <= float(np.median(got)) <= 0.82 and np.mean(np.array(got) < 0.85) >= 0.8
+    steady = [ca._end_ratio(w(4.2 * rng.normal(1, 0.07, 8))) for _ in range(100)]
+    assert sum(r < 0.85 for r in steady) <= 3
