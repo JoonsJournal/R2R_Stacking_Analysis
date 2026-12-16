@@ -541,6 +541,7 @@ export type CauseCamera = { channels: string[]; relation: (number | null)[][] | 
 export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
 export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'consumable' | 'other'; memo: string };
 export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; prior?: Record<'roll' | 'equip' | 'camera' | 'other', number>; tabs?: Record<string, boolean>; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string; bounds?: number[];
+  /** 사행 §8 굳힘 2 · 4: 'small' (there, under 1 µm) · 'parity' (the odd / even difference) — not a family */ sway_note?: { note: 'small' | 'parity'; amp?: number | null; period?: number | null; small_rolls?: number; parity_rolls?: number };
   records?: EquipRecord[]; roll_dims?: { core_mm: number; outer_mm: number; n: number } | null; contrib?: CauseContrib | null };
 /** 차례 5 걸음 3 (D2 §8.8 · backend causeanalysis/contrib): the variation's split — Sankey A (where) · A′ (which phenomenon). */
 export type CauseContrib = { enough: boolean; why: string | null; n_rolls: number; n_bars: number; rms_um?: number; chance_roll?: number | null; covered_pct?: number | null;
