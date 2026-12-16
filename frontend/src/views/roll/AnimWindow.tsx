@@ -50,7 +50,7 @@ const PLAY_SEND_MS = 1000 / 30; // (하얘짐 A: the play place sent at most 30 
 // 검토 S8-8 R-5: drawn only when something shown changed (the place · the size · the view · an option · the theme · the canvas
 // epoch) — 0 a second when still (it was 60) · at most 30 a second playing (15 with ?animdbg=fps15) — the place follows the clock
 const DRAW_GAP_MS = 1000 / 30;
-type G = { __animDraws?: number; __animSafe?: number };
+type G = { __animDraws?: number; __animSafe?: number; __animBack?: number };
 const setData = (el: HTMLElement, k: string, v: string) => { if (el.dataset[k] !== v) el.dataset[k] = v; }; // (R-5 가 3: a DOM write only when the value changes)
 const setText = (el: HTMLElement, v: string) => { if (el.textContent !== v) el.textContent = v; };
 
@@ -156,6 +156,26 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const lostHere = useRef(0);
   // (the canvases' css size — read when they resize, never in a frame · R-5 가 5)
   const size = useRef({ W: 0, H: 0, W2: 0, H2: 0 });
+  // (검토 S8-15d §4-3: in a 2판 window the canvas fills the window body's height left (at least 240 px) — not 56 % of the screen,
+  //  which overflowed a window of a usual size and brought its scroll bar; settled the same way (150 ms))
+  const [hostH, setHostH] = useState<number | null>(null);
+  useEffect(() => {
+    const c = cv.current;
+    if (!V.hosted || !c) return undefined;
+    let body: HTMLElement | null = c.parentElement;
+    while (body && getComputedStyle(body).overflowY !== 'auto') body = body.parentElement;
+    if (!body) return undefined;
+    let timer = 0;
+    const fit = () => { window.clearTimeout(timer); timer = window.setTimeout(() => {
+      if (!body) return;
+      const top = c.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+      setHostH((h) => { const v = Math.max(240, Math.floor(body!.clientHeight - top - 18)); return h != null && Math.abs(h - v) < 2 ? h : v; }); }, 150); };
+    fit();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    ro?.observe(body);
+    return () => { window.clearTimeout(timer); ro?.disconnect(); };
+  }, [V.hosted]);
+  const canvasH = V.hosted && hostH != null ? `${hostH}px` : 'min(56vh, 620px)';
   const lastDraw = useRef({ key: '', t: -1e9, n: 0, fn: null as unknown });
   const forceDraw = useRef(true);
   const inkT = useMemo(() => { // (R-5 가 4: the colours read once a theme — a table, never read in a frame)
@@ -200,7 +220,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     const ctx = animContext(canvas, safe);
     if (!ctx) return;
     const r = canvasScale(W, H, dbg.has('scale1') ? 1 : undefined); // (하얘짐 A: the backing only when its size changes · an upper end)
-    if (canvas.width !== Math.round(W * r) || canvas.height !== Math.round(H * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
+    if (canvas.width !== Math.round(W * r) || canvas.height !== Math.round(H * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); (window as unknown as G).__animBack = ((window as unknown as G).__animBack ?? 0) + 1; } // (검토 S8-15d §3: the backing set — counted)
     ctx.save(); ctx.scale(r, r);
     const tcs = turn !== 'off' ? d.cams.map((cm, i) => (turnCams.split(',').includes(cm.name) ? i : -1)).filter((i) => i >= 0) : [], T = <M extends [number, number] | null>(ms: M[]) => turnFrameMany(ms, tcs, turn);
     const now0 = moveBetween(d, kind, ref, seq, sp_, smooth && c.playing), ghost = tcs.length && turnGhost ? now0.map((m, i) => (tcs.includes(i) ? m : null)) : undefined;
@@ -261,16 +281,27 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   // R-5 가 5 · 나 6: the canvases' size when they resize (not read in a frame) · a lost canvas → a new one in safe mode (once)
   useEffect(() => {
     const a = cv.current, b = cv2.current;
-    const read = () => { const s0 = size.current; size.current = { W: a?.clientWidth ?? 0, H: a?.clientHeight ?? 0, W2: b?.clientWidth ?? 0, H2: b?.clientHeight ?? 0 }; if (s0.W !== size.current.W || s0.H !== size.current.H || s0.W2 !== size.current.W2 || s0.H2 !== size.current.H2) forceDraw.current = true; };
-    read();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    // (검토 S8-15d §4-2: the size taken only when it has stayed the same 150 ms — a scroll bar coming and going (17 px on Windows)
+    //  no longer makes the backing anew each time; in between, the canvas is drawn at its old backing — CSS stretches it)
+    let pend: { W: number; H: number; W2: number; H2: number } | null = null, timer = 0;
+    const same = (p: typeof size.current, q: typeof size.current) => p.W === q.W && p.H === q.H && p.W2 === q.W2 && p.H2 === q.H2;
+    const now = () => ({ W: a?.clientWidth ?? 0, H: a?.clientHeight ?? 0, W2: b?.clientWidth ?? 0, H2: b?.clientHeight ?? 0 });
+    const read = (first?: boolean) => {
+      const m = now();
+      if (first || !size.current.W) { size.current = m; forceDraw.current = true; return; }
+      if (same(m, size.current)) { pend = null; return; }
+      pend = m; window.clearTimeout(timer);
+      timer = window.setTimeout(() => { const m2 = now(); if (pend && same(m2, pend)) { size.current = m2; forceDraw.current = true; } pend = null; }, 150);
+    };
+    read(true);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => read());
     if (a) ro?.observe(a);
     if (b) ro?.observe(b);
     const lost = () => { lostHere.current += 1; if (!safe) { setLostSafe(true); setSafe(true); } };
     a?.addEventListener('contextlost', lost); b?.addEventListener('contextlost', lost);
     forceDraw.current = true;
     (window as unknown as G).__animSafe = safe ? 1 : 0;
-    return () => { ro?.disconnect(); a?.removeEventListener('contextlost', lost); b?.removeEventListener('contextlost', lost); };
+    return () => { window.clearTimeout(timer); ro?.disconnect(); a?.removeEventListener('contextlost', lost); b?.removeEventListener('contextlost', lost); };
   }, [d, seq, safe, turn, turnSide]);
   // (R-5 다: ⓘ — draws a second · the canvas's size · lost canvases · safe mode — numbers the floor can read out; written once a second)
   const gfx = useRef<HTMLSpanElement | null>(null);
@@ -566,9 +597,9 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         <span className="muted">{wd('baro.an.infoLine', { f: factor, m: fmt(maxUm, 1) }, `· 편차 ×${factor} · 화살표 최대 = ${fmt(maxUm, 1)} µm`)}{kind === 'rel' ? wd('baro.an.relNote', {}, " · Datum 상대값: bar 의 시작 = 기준(겹침)") : ''}</span></div>
       {turn !== 'off' && turnSide && <div className="row small" style={{ gap: 8 }} data-testid="anim-side-head"><b style={{ flex: 1 }}>{wd('baro.an.sideBefore', {}, '돌리기 전 — 있는 그대로')}</b><b style={{ flex: 1 }}>{wd('baro.an.sideAfter', { c: turnCams, d: turnDeg(turn) }, `돌린 뒤 — ${turnCams} ${turnDeg(turn)}°`)}</b></div>}
       <div style={{ display: turn !== 'off' && turnSide ? 'grid' : 'block', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-      {turn !== 'off' && turnSide && <canvas key={safe ? 'cpu2' : 'gpu2'} ref={cv2} data-testid="anim-canvas-before" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)' }} />}
+      {turn !== 'off' && turnSide && <canvas key={safe ? 'cpu2' : 'gpu2'} ref={cv2} data-testid="anim-canvas-before" style={{ width: '100%', height: canvasH, display: 'block', background: 'var(--panel)', border: '1px solid var(--border)' }} />}
       <div style={{ position: 'relative' }}>
-        <canvas key={safe ? 'cpu' : 'gpu'} ref={cv} data-testid="anim-canvas" data-safe={safe ? 1 : 0} style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
+        <canvas key={safe ? 'cpu' : 'gpu'} ref={cv} data-testid="anim-canvas" data-safe={safe ? 1 : 0} style={{ width: '100%', height: canvasH, display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
           onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => (HL ? HL.tip(null, 0, 0) : setTip(null))} />
         <div className="small anim-legend" style={{ position: 'absolute', right: 8, top: 6, background: 'var(--panel)', padding: '2px 6px', opacity: 0.9 }}>
           <div><span style={{ borderTop: `1.5px dashed ${LAYER.ref}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> {wd('baro.an.lgRef', {}, "롤의 첫 층 (기준)")}</div>
