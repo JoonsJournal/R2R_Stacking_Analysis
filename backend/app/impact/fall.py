@@ -22,6 +22,8 @@ from barshape import labels as _labels
 from .compare import MIN_ROLLS, N_BOOT, split
 from ..eqview.stats import seed_of
 
+TRIM = 0.2  # (검토 S8-15a → S8-15b §2: per roll and side, the bars ranked by their whole use (Σ groups, scaled) — the top and the
+#  bottom 20 % left out; the same bars for every group and factor, so the split still adds up · a side that would keep under 3: not cut)
 OFF = 0.5  # (%p — 검토 S8-15a §2: the final margin is an integer (the DB's MARGIN) — its rounding)
 
 
@@ -39,11 +41,20 @@ def _mean(rows: list[dict], idx: list[int], k: str) -> float:
     return float(np.mean(v)) if v else 0.0
 
 
+def _trim(gr: list[dict], idx: list[int]) -> list[int]:
+    """The side's bars less the TRIM share at each end of their whole use (Σ groups) — as they are when fewer than 3 would stay."""
+    k = int(np.floor(len(idx) * TRIM))
+    if k == 0 or len(idx) - 2 * k < 3:
+        return idx
+    o = sorted(idx, key=lambda j: sum(float(v or 0.0) for v in (gr[j] or {}).values()))
+    return o[k:len(o) - k]
+
+
 def fall(rolls: list[dict], key: str) -> dict:
     """rolls: [{roll, e (exposure per bar), y (①'s result per bar — the split's Y), settled_at?, groups [{group: %p}], factors
     [{factor: %p}], margin [final margin %p]}] → {total, lo, hi, n_rolls, groups [{key, d, lo, hi, factors [{key, d}]}], check}."""
     G, F = list(_cause.GROUPS), list(_cause.SHAPE_FACTORS)
-    dg, df, n_bars, off, capped, names = [], [], 0, 0, 0, []
+    dg, df, n_bars, off, capped, names, raw, trimmed = [], [], 0, 0, 0, [], [], 0
     for r in rolls:
         sp = split(r["e"], r["y"], r.get("settled_at"))
         if sp is None:
@@ -57,20 +68,24 @@ def fall(rolls: list[dict], key: str) -> dict:
             gr[j], fr[j], c = _capped(gr[j] or {}, fr[j] or {})
             capped += c
         names.append(str(r.get("roll")))
-        dg.append([_mean(gr, much, k) - _mean(gr, little, k) for k in G])
-        df.append([_mean(fr, much, k) - _mean(fr, little, k) for k in F])
+        raw.append(sum(_mean(gr, much, k) - _mean(gr, little, k) for k in G))  # (the untrimmed mean — said in the tooltip)
+        tl, tm = _trim(gr, little), _trim(gr, much)
+        trimmed += (len(little) - len(tl)) + (len(much) - len(tm))
+        dg.append([_mean(gr, tm, k) - _mean(gr, tl, k) for k in G])
+        df.append([_mean(fr, tm, k) - _mean(fr, tl, k) for k in F])
         for j in little + much:
             m = (r.get("margin") or [None] * len(r["e"]))[j]
             if m is None or not np.isfinite(m) or not gr[j]:
                 continue
             n_bars += 1
             off += abs((100.0 - sum(float(v or 0.0) for v in gr[j].values())) - float(m)) > OFF
-    out: dict = {"n_rolls": len(dg), "total": None, "lo": None, "hi": None, "groups": [], "check": {"n_bars": n_bars, "off": off}, "capped": capped}
+    out: dict = {"n_rolls": len(dg), "total": None, "lo": None, "hi": None, "groups": [], "check": {"n_bars": n_bars, "off": off}, "capped": capped, "trimmed": trimmed, "total_raw": None}
     if not dg:
         return out
     DG, DF = np.asarray(dg, float), np.asarray(df, float)
     eg, ef = DG.mean(axis=0), DF.mean(axis=0)
     out["total"] = round(float(-eg.sum()), 4)
+    out["total_raw"] = round(float(-np.mean(raw)), 4)
     lo = hi = None
     if len(DG) >= MIN_ROLLS:
         idx = np.random.default_rng(seed_of(key)).integers(0, len(DG), size=(N_BOOT, len(DG)))

@@ -2969,6 +2969,8 @@
  "baro.g6.fallFirst": "① 余量率(最终 · 整数)差的中位数 {a} %p ↔ 此瀑布平均 {b} %p",
  "baro.g6.fallCapped": "用尽余量的 bar {n} — 按比例缩小各项",
  "baro.g6.fallFew": "无法判断 — 卷 {n}(无区间)",
+ "baro.g6.fallRef": "① 显示无影响(每卷中位数)— 下面为各组差异的参考",
+ "baro.g6.fallRaw": "未截尾平均 {v} %p — 少数用掉大量余量的 bar 拉动 · 去掉的 bar(上下 20 %){n}",
  "baro.g6.fallTip": "点击:差异最大的卷 {roll} · 每卷差的中位数 {mid} · 范围 {a} ~ {b} %p",
  "baro.g6.planeRestart": "重新开始没有大小 — 不在平面上",
  "baro.g6.planeScope.product": "此型号",

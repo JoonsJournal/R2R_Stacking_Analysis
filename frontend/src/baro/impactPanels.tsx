@@ -7,14 +7,15 @@ import { PLATE_OR } from '../lib/cardPlate';
 
 type ByRoll = { roll: string; mid: number; min: number; max: number };
 export type FallGroup = { key: string; name: string; d: number; lo: number | null; hi: number | null; by_roll?: ByRoll; factors: { key: string; name: string; d: number; by_roll?: ByRoll }[] };
-export type Fall = { n_rolls: number; total: number | null; lo: number | null; hi: number | null; groups: FallGroup[]; check: { n_bars: number; off: number }; capped: number };
+export type Fall = { n_rolls: number; total: number | null; lo: number | null; hi: number | null; groups: FallGroup[]; check: { n_bars: number; off: number }; capped: number; trimmed?: number; total_raw?: number | null };
 
 const GREEN = '#22c55e';
 const f1 = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
 
 /** ④ — the rows (groups · ▸ their factors, the largest group open first), bars stacked from 0 (more used = orange · less = green),
  *  the last row the margin's difference (the total — a white-edged bar), the whiskers the groups' intervals. */
-export function ImpactFall({ fall, y, first, onRoll }: { fall: Fall | null | undefined; y: string; /** ① 's median effect of that cell (an integer margin) */ first: number | null;
+export function ImpactFall({ fall, y, first, firstState, onRoll }: { fall: Fall | null | undefined; y: string; /** ① 's median effect of that cell (an integer margin) */ first: number | null;
+  /** ① 's state of that cell — none · cannot: the waterfall is shown as a reference (검토 S8-15b §2) */ firstState?: string | null;
   /** §2-2: a row pressed — the roll where it differs most becomes this group (③ 's gesture) */ onRoll?: (roll: string) => void }) {
   const big = useMemo(() => (fall?.groups ?? []).reduce((b, g) => (Math.abs(g.d) > Math.abs(b?.d ?? -1) ? g : b), null as FallGroup | null), [fall]);
   const [open, setOpen] = useState<string[]>(big ? [big.key] : []);
@@ -30,10 +31,13 @@ export function ImpactFall({ fall, y, first, onRoll }: { fall: Fall | null | und
   rows.push({ id: 'total', name: t('baro.g6.fallTotal'), d: -fall.total, lo: fall.hi == null ? null : -fall.hi, hi: fall.lo == null ? null : -fall.lo, kind: 'total' }); // (shown as 'used more' — the margin's difference turned)
   let acc = 0; const pos = rows.map((r) => { if (r.kind === 'group') { const a = acc; acc += r.d; return [a, acc] as const; } if (r.kind === 'total') return [0, r.d] as const; return [0, r.d] as const; });
   const ext = Math.max(0.5, ...rows.flatMap((r, i) => [Math.abs(pos[i][0]), Math.abs(pos[i][1]), Math.abs(r.lo ?? 0), Math.abs(r.hi ?? 0)])) * 1.1;
+  const refOnly = firstState === 'none' || firstState === 'cannot';
   const W = 420, L = 150, R = 56, RH = 24, H = rows.length * RH + 26, X = (v: number) => L + ((v + ext) / (2 * ext)) * (W - L - R);
   return (
-    <div data-testid="g6-fall-body" data-total={fall.total} data-sum={fall.groups.reduce((s, g) => s + g.d, 0).toFixed(4)}>
-      <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>{t(y === 'bad' ? 'baro.g6.fallHeadBad' : 'baro.g6.fallHead')}</div>
+    <div data-testid="g6-fall-body" data-total={fall.total} data-sum={fall.groups.reduce((s, g) => s + g.d, 0).toFixed(4)} data-ref={refOnly ? 1 : 0}>
+      {refOnly && <div className="small muted" data-testid="g6-fall-ref" style={{ fontWeight: 600 }}>{t('baro.g6.fallRef')}</div>}
+      <div className="small" style={{ fontWeight: 600, marginBottom: 4, opacity: refOnly ? 0.6 : 1 }} title={fall.total_raw == null ? undefined : t('baro.g6.fallRaw', { v: f1(fall.total_raw), n: fall.trimmed ?? 0 })}>
+        {t(y === 'bad' ? 'baro.g6.fallHeadBad' : 'baro.g6.fallHead')}</div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: 560 }} role="img" aria-label={t('baro.g6.fall')}>
         <line x1={X(0)} x2={X(0)} y1={4} y2={H - 20} stroke="currentColor" strokeOpacity={0.35} />
         {rows.map((r, i) => {
@@ -50,7 +54,7 @@ export function ImpactFall({ fall, y, first, onRoll }: { fall: Fall | null | und
               <text x={r.kind === 'factor' ? 18 : 4} y={yy + 15} fontSize={r.kind === 'factor' ? 11 : 12} fontWeight={r.kind === 'total' ? 700 : 400} fill="currentColor">
                 {r.kind === 'group' ? `${open.includes(r.id) ? '▾' : '▸'} ` : ''}{r.name}</text>
               <rect x={X(Math.min(a, b))} y={yy + (r.kind === 'factor' ? 7 : 4)} width={Math.max(1, Math.abs(X(b) - X(a)))} height={r.kind === 'factor' ? 8 : 14} fill={fill}
-                fillOpacity={r.kind === 'factor' ? 0.55 : 0.9} stroke={r.kind === 'total' ? 'currentColor' : 'none'} strokeWidth={1.5} />
+                fillOpacity={(r.kind === 'factor' ? 0.55 : 0.9) * (refOnly ? 0.4 : 1)} stroke={r.kind === 'total' ? 'currentColor' : 'none'} strokeWidth={1.5} />
               {r.lo != null && r.hi != null && r.kind !== 'factor' && <line x1={X(r.kind === 'group' ? a + r.lo : r.lo)} x2={X(r.kind === 'group' ? a + r.hi : r.hi)} y1={yy + 11} y2={yy + 11} stroke="currentColor" strokeWidth={1} />}
               <text x={W - 4} y={yy + 15} fontSize={11} textAnchor="end" fill="currentColor">{f1(r.d)}</text>
             </g>);

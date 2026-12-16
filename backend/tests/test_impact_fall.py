@@ -59,3 +59,19 @@ def test_a_bar_that_used_more_than_its_margin_is_scaled():
     a = fall(rolls, "k4")
     assert a["capped"] == 2 and a["check"]["off"] == 0
     assert abs(a["total"] + sum(x["d"] for x in a["groups"])) < 1e-3
+
+
+def test_two_big_bars_pull_the_mean_not_the_trimmed_total():
+    """검토 S8-15b §2: one side of each roll gets two bars that used 40 %p more — the plain mean is pulled · the 20 %-trimmed total stays
+    near the median difference (± 0.5) · the sum = the total · the trimmed bars counted."""
+    rng = np.random.default_rng(5)
+    rolls = [_roll(i, 0.0, rng) for i in range(6)]
+    for r in rolls:
+        much = sorted(range(len(r["e"])), key=lambda j: r["e"][j])[-2:]
+        for j in much:
+            r["factors"][j]["f_envelope"] += 40.0
+            r["groups"][j]["group_jitter"] += 40.0
+            r["margin"][j] -= 40.0
+    a = fall(rolls, "k5")
+    assert a["total_raw"] < -5 and abs(a["total"]) < 0.5 and a["trimmed"] > 0
+    assert abs(a["total"] + sum(x["d"] for x in a["groups"])) < 1e-3
