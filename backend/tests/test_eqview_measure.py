@@ -81,3 +81,12 @@ def test_a_family_that_fails_is_not_seen_and_none(monkeypatch):
     m = measure({"roll": f["roll"], "model": None, "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]}, S, C)
     assert m["jig"]["err"] and not m["jig"]["seen"] and not m["jig"]["hit"]
     assert m["settle"]["seen"] and not m["settle"]["err"]  # (the others go on)
+
+
+def test_radius_gives_its_outer_to_core_change():
+    """걸음 0 견줌줄 §2: the radius family's row has the outer end → the core end of Sx · Sy (the card head's reckoning) — the
+    tension scene X7 (Sx shrinks to the core · Sy grows): dx and dy of opposite signs on the rolls where radius stands (+3.3 · −1.2 — the card head's)."""
+    import numpy as np
+    rows = [r for r in labels("X7") if r["radius"]["hit"]]
+    assert rows and all(r["radius"]["dx"] is not None and r["radius"]["dy"] is not None for r in rows)
+    assert all(np.sign(r["radius"]["dx"]) == -np.sign(r["radius"]["dy"]) for r in rows if abs(r["radius"]["dx"]) > 0.5)

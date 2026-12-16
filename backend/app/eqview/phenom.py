@@ -40,7 +40,7 @@ WRITE_ROLLS, WRITE_S = 20, 5.0  # §1-1: written every 20 rolls or 5 s
 FAM_KEYS = {"settle": ("stop", "shape", "level"), "radius": ("shape", "roll_dims"), "sway": ("sway",), "cam_noise": ("camera",),
             "jig": (), "cam_flip": ("camera",), "cam_step": ("camera",)}
 FAM_FILES = {"settle", "radius", "cam_noise", "jig", "cam_flip", "cam_step"}  # (read the roll files — the roll-trend settings)
-FAM_VERSION = {"cam_flip": 2}  # (U-196: cam_flip = a turned installation — others 1)
+FAM_VERSION = {"cam_flip": 2, "radius": 2}  # (radius 2: + radius_dx · radius_dy — 걸음 0 견줌줄 §2)  # (U-196: cam_flip = a turned installation — others 1)
 
 
 def fam_version(k: str) -> int:
@@ -147,6 +147,7 @@ def flat(eq: str, product: str, roll: str, fp: str, t0: str, n_bars: int, lab: d
         d = lab.get(k) or {}
         row[f"{k}_seen"], row[f"{k}_hit"] = bool(d.get("seen")), bool(d.get("hit"))
         row[f"{k}_v"], row[f"{k}_x"] = d.get("v"), (None if d.get("x") is None else str(d.get("x")))
+    row["radius_dx"], row["radius_dy"] = (lab.get("radius") or {}).get("dx"), (lab.get("radius") or {}).get("dy")  # (걸음 0 견줌줄 §2)
     return row
 
 
@@ -269,7 +270,7 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
                 old = rows[roll]
                 for k in FAMILIES:
                     if k not in o:
-                        for c in (f"{k}_seen", f"{k}_hit", f"{k}_v", f"{k}_x"):
+                        for c in (f"{k}_seen", f"{k}_hit", f"{k}_v", f"{k}_x", *(("radius_dx", "radius_dy") if k == "radius" else ())):
                             new[c] = old.get(c)
                 errs = [k for k in FAMILIES if (k in o and (lab.get(k) or {}).get("err")) or (k not in o and k in str(old.get("err") or "").split(","))]
                 new["err"] = ",".join(errs) or None

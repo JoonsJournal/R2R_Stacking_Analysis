@@ -66,8 +66,10 @@ def _read(key: str, r: dict | None) -> dict:
     per = (r.get("per_roll") or [None])[0]
     if key == "settle":  # (rc8 keeps a roll's size when |A| ≥ 0.3 × the smallest effect, else 0)
         return {"hit": bool(per), "v": _num(per), "x": r.get("mode")}
-    if key == "radius":
-        return {"hit": per is not None, "v": _num(per), "x": f"{r.get('mode')}:{r['tests'].get('shape') or ''}"}
+    if key == "radius":  # (걸음 0 견줌줄 §2: + the outer end → the core end of Sx · Sy start values — the card head's own reckoning)
+        sx, sy = ((r.get("sx") or [[]])[0] or []), ((r.get("sy") or [[]])[0] or [])
+        end = lambda v: _num(float(np.median(v[-3:])) - float(np.median(v[:2]))) if len(v) >= 5 else None  # noqa: E731
+        return {"hit": per is not None, "v": _num(per), "x": f"{r.get('mode')}:{r['tests'].get('shape') or ''}", "dx": end(sx), "dy": end(sy)}
     if key == "sway":
         return {"hit": True, "v": _num(per), "x": str(r.get("period_layers") or "")}
     if key == "cam_noise":
