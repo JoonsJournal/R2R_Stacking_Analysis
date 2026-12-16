@@ -159,7 +159,7 @@ def test_the_meander_answer_version_makes_sway_alone_again(tmp_path, monkeypatch
     from app.causeanalysis import analyze as ca
     bf = bars(SPEC)
     go(tmp_path, bf, Fake())
-    monkeypatch.setattr(ca, "SWAY_CLEAN", True)  # (version 2 → 3)
+    monkeypatch.setattr(ca, "SWAY_CLEAN", not ca.SWAY_CLEAN)  # (the answer's version changes either way)
     f = Fake()
     out = go(tmp_path, bf, f)
     assert len(f.calls) == 11 and set(f.only) == {frozenset({"sway"})} and f.passes == []

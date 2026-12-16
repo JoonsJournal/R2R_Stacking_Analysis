@@ -421,13 +421,13 @@ def _period(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
 
 
 SWAY_V = 2  # (걸음 0 사행 셈 S-1 · S-2 · S-3 — the meander answer's version: in the cause · what-if keys, so the old answers are made again)
-SWAY_CLEAN = False  # (검토 S8-15 §3 · 걸음 0 사행 셈 S-4 · S-6 ~ S-8 — switch swayClean, off first: on = the growth inside each bar taken
+SWAY_CLEAN = True  # (S8_rc9_걸음0_사행_셈 §8 굳힘 1 — on first, U-211 · 검토 S8-15 §3 · 걸음 0 사행 셈 S-4 · S-6 ~ S-8 — switch swayClean, off first: on = the growth inside each bar taken
 # out per parity (cubic) before the period and the fit · period 2 left out (the parity's) · the bar-division filter only for a period
 # ≥ the bar ÷ 5 · under 13 layers the period from the window's spectrum peak. On → the answer's version 3.)
 
 
 def sway_v() -> int:
-    return 4 if SWAY_CLEAN else SWAY_V  # (4: S8-15a — two windows · the share by the window length; 3 had no such gate)
+    return 5 if SWAY_CLEAN else SWAY_V  # (5: §8 굳힘 — small rolls · the parity line; 4: S8-15a two windows · the share by length)
 
 
 SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from it up, the first lobe's top — S-1)
@@ -473,28 +473,32 @@ def _spectrum_peak(x: np.ndarray) -> tuple[float | None, float]:
     return (n / k if k else None), float(F[max(0, k - 1):k + 2].sum() / tot)
 
 
-def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) -> tuple[list, list[np.ndarray], bool]:
-    """A roll's windows → (the periods per window · the flow the fit reads · whether a period of 2 was seen). Off: S-1 on the flow
-    as it is. On (swayClean): each bar cleaned (S-4) · period 2 ± 0.1 dropped (S-6) · under 13 the spectrum peak (S-8)."""
+def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) -> tuple[list, list[np.ndarray], list]:
+    """A roll's windows → (the periods per window · the flow the fit reads · per window the period-2 amplitude where the spectrum's
+    peak is under 2.1 layers, else None). Off: S-1 on the flow as it is. On (swayClean): each bar cleaned (S-4) · period 2 ± 0.1
+    dropped (S-6 — its amplitude kept for the parity line, 굳힘 4) · under 13 the spectrum peak (S-8)."""
     fit = [_clean_bar(t, o) for t, o in zip(ty, odds)] if clean else ty
     hi_bar = float(np.median([len(t) for t in ty])) / 2 if ty else 400
-    per, two = [], False
+    per, par = [], []
     for i in range(0, max(1, len(fit) - win + 1), max(1, win // 2)):
         seg = np.concatenate(fit[i:i + win])
         if not clean:
             lag, h = _period_top(seg, 2, min(len(seg) // 3, 400))
             per.append(lag if lag and h >= 0.3 else None)
+            par.append(None)
             continue
         pk, share = _spectrum_peak(seg)
+        p2 = _wave_fit(seg, 2.0) if pk is not None and pk < 2.1 and share >= share_min(int(np.isfinite(seg).sum())) else None
+        par.append(None if p2 is None else round(p2[1], 3))
         if pk is not None and pk < SHORT_P and share >= share_min(int(np.isfinite(seg).sum())):
             lag = round(pk, 1)
         else:
             k, h = _period_top(seg, 2, int(min(len(seg) // 3, 400, hi_bar)))
             lag = k if k and h >= 0.3 and k >= SHORT_P else None
-        if lag is not None and abs(lag - 2.0) <= 0.1:
-            two, lag = True, None
+        if lag is not None and abs(lag - 2.1) <= 0.2:  # (2 ± 0.1 — and the spectrum's under 2.1 — the parity's, not a meander)
+            lag = None
         per.append(lag)
-    return per, fit, two
+    return per, fit, par
 
 
 def _period_top(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
@@ -592,7 +596,8 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         return None
     win = cfg["sway"]["window_bars"]
     clean = SWAY_CLEAN
-    amps, ridges, tys, fits, parity = [], [], [], [], False
+    amps, ridges, tys, fits, pars = [], [], [], [], []
+    floor = s["min_effect_um"] / 2.0  # (U-211 ① · 굳힘 2: a roll's amplitude under this is 'small' — B3's own half of the smallest effect)
     for r in rolls:
         L = r["layers"]
         ty, odds = [], []
@@ -603,8 +608,8 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             y = y - np.where(odd, np.nanmean(y[odd][:10]), np.nanmean(y[~odd][:10]))  # (the parity's own start: no sawtooth of odd / even)
             ty.append(y)
             odds.append(odd)
-        per_win, fit, two = _ridge(ty, odds, win, clean)
-        parity = parity or two
+        per_win, fit, par = _ridge(ty, odds, win, clean)
+        pars.append(par)
         ridges.append(per_win)
         tys.append(ty)
         fits.append(fit)
@@ -623,9 +628,25 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         A = [w["A"] for w in f if w]
         amps.append(float(np.median(A)) if A else None)
     need = MIN_WINDOWS if clean else 1
-    hits = sum(1 for rd, f in zip(ridges, wins) if sum(1 for p in rd if p) >= max(need, len(rd) // 2) and any(f))
+    stood = [sum(1 for p in rd if p) >= max(need, len(rd) // 2) and any(f) for rd, f in zip(ridges, wins)]
+    big = [st and (not clean or (a is not None and a >= floor)) for st, a in zip(stood, amps)]  # (U-211 ①: a small roll does not count)
+    small = [i for i, (st, b) in enumerate(zip(stood, big)) if st and not b]
+    hits = sum(big)
     if hits < max(1, len(rolls) // 2 + (1 if len(rolls) > 1 else 0) - 1):
+        if not clean:
+            return None
+        fP0 = [w["P"] for i in small for w in wins[i] if w]
+        if small:  # (굳힘 2: 'there — small' on the tab and the card · not found · not on the map · no verdict)
+            return {"key": "sway", "v": sway_v(), "note": "small", "small_rolls": len(small), "amp": round(float(np.median([amps[i] for i in small])), 2),
+                    "period": round(float(np.median(fP0)), 1) if fP0 else None}
+        # (굳힘 4 — S-6: the spectrum's peak under 2.1 layers with an amplitude ≥ the smallest effect in half a roll's windows)
+        pr = [i for i, par in enumerate(pars) if par and sum(1 for a in par if a is not None and a >= s["min_effect_um"]) >= max(1, len(par) / 2)]
+        if pr:
+            pa = [a for i in pr for a in pars[i] if a is not None]
+            return {"key": "sway", "v": sway_v(), "note": "parity", "parity_rolls": len(pr), "amp": round(float(np.median(pa)), 2)}
         return None
+    if clean:  # (U-211 ①: the small rolls are not found rolls — their size left out of the rolls' sizes · counted in small_rolls)
+        amps = [a if b else None for a, b in zip(amps, big)]
     facts, tests = {}, {}
     sh = _share([a for a in amps if a])
     facts.update(_size_fact(sh, cfg, len([a for a in amps if a])))
@@ -650,8 +671,8 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
            "period": round(med_p, 1) if med_p else None, "windows": wins, "approx": approx}
     if clean:  # (S-8: the kind — the screens draw a short period and a long one apart · S-6: a period of 2 seen too)
         out["kind"] = None if med_p is None else "short" if med_p < SHORT_P else "long"
-        if parity:
-            out["parity_seen"] = True
+        out["small_rolls"] = len(small)
+        out["end_ratio"] = round(float(np.median(ratios)), 2) if ratios else None  # (굳힘 3: written on the card · no verdict from it)
     if SWAY_CARD:
         out.update(_sway_card(tys, ridges, win, wins, fits if clean else None))  # (S-4: the flow drawn as it is · the wave folded from the cleaned one)
     return out
@@ -1124,7 +1145,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
         level = 4
     n_ok = sum(1 for r in rolls if r["analysis"].get("enough"))  # (the rolls a verdict stands on — 5 for one, 3 ~ 4 a tendency)
     short_why = next((r["analysis"].get("why") for r in rolls if not r["analysis"].get("enough") and r["analysis"].get("why")), None)
-    fams = []
+    fams, notes = [], {}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         for fn in (_settle, _radius, _sway, _cam_relation, _cam_noise, _cam_step, _jig):
@@ -1134,6 +1155,9 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                 f = fn(rs, s, cfg)
             except Exception:  # noqa: BLE001 — one tab's measurement failing never stops the others
                 f = None
+            if f and f.get("key") == "sway" and f.get("note") in ("small", "parity"):  # (사행 §8 굳힘 2 · 4: 'small' · 'parity' — said on the sway tab, not a family · not found · no verdict)
+                notes[f["key"]] = f
+                continue
             if f:
                 if f["key"] == "cam_step" and records:  # (the step's two rolls: a maintenance or camera record between their starts)
                     at = f["tests"]["step"]["at_roll"]
@@ -1148,7 +1172,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                     at = dict(zip(idx, range(len(idx)), strict=True))
                     f["per_roll"] = [f["per_roll"][at[i]] if i in at else None for i in range(len(rolls))]
                     f["ridges"] = [f["ridges"][at[i]] if i in at else [] for i in range(len(rolls))]
-                    for k, e in (("flow", []), ("ridge_x", []), ("wave", None), ("pp", None), ("starts", [])):  # (§B-1 card pieces — the same places)
+                    for k, e in (("flow", []), ("ridge_x", []), ("wave", None), ("pp", None), ("starts", []), ("windows", []), ("approx", False)):  # (§B-1 card pieces — the same places)
                         if k in f:
                             f[k] = [f[k][at[i]] if i in at else e for i in range(len(rolls))]
                     f["left_out"] = left
@@ -1215,6 +1239,8 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
             "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음"),
             "bounds": list(rtmargin.bounds(_rt_settings()))}  # (U-34: the 없음 | 작음 | 큼 | 등급 한 칸 bounds the table says)
     out["tabs"] = tab_marks(out)
+    if notes.get("sway"):  # (사행 §8 굳힘 2 · 4: the sway tab's one line — 'there, small' · 'the parity's, not a meander')
+        out["sway_note"] = notes["sway"]
     # (차례 5 걸음 3 · S7-56a: the variation's split for Sankey A · A′ — a new field; failing → null, the answer as it was)
     try:
         from .contrib import contribution

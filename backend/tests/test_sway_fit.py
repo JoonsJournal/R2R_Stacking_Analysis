@@ -35,7 +35,8 @@ def _sway(**k):
 
 
 @pytest.mark.parametrize("P, lo, hi", [(38.4, 37.2, 39.6), (150.0, 145.0, 155.0)])
-def test_a_decimal_and_a_long_period_with_their_amplitude(P, lo, hi):
+def test_a_decimal_and_a_long_period_with_their_amplitude(P, lo, hi, monkeypatch):
+    monkeypatch.setattr(ca, "SWAY_CLEAN", False)  # (S-1 · S-2 alone — with swayClean on, a period over half the bar is not seen: S-4)
     f = _sway(P=P)
     assert f is not None and f["v"] == ca.SWAY_V and lo <= f["period"] <= hi
     assert all(4.0 <= a <= 6.0 for a in f["per_roll"]) and all(8.0 <= pp <= 12.0 for pp in f["pp"])  # ('물결 ±' = pp ÷ 2 · 80 ~ 120 %)
@@ -118,10 +119,10 @@ def test_sway_clean_off_is_as_before_and_on_reads_the_short_ones(monkeypatch):
     off23 = _scene_sway("X23")
     monkeypatch.setattr(ca, "SWAY_CLEAN", True)
     f = _scene_sway("X24")
-    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 4
+    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 5 and f["small_rolls"] == 0
     assert _scene_sway("X28") is None
-    g = _scene_sway("X29")
-    assert g is not None and abs(g["period"] - 4.0) <= 0.1
+    g = _scene_sway("X29")  # (사행 §8 굳힘 2: its windows' sine is ± 0.4 µm — under 1 µm: 'there — small', not a family)
+    assert g is not None and g.get("note") == "small" and abs(g["period"] - 4.0) <= 0.1 and g["amp"] < 1.0
     on23 = _scene_sway("X23")
     assert on23["kind"] == "long" and abs(on23["period"] - off23["period"]) <= 0.2 and abs(np.median(on23["per_roll"]) - np.median(off23["per_roll"])) <= 0.3
 

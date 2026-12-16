@@ -70,8 +70,10 @@ def _read(key: str, r: dict | None) -> dict:
         sx, sy = ((r.get("sx") or [[]])[0] or []), ((r.get("sy") or [[]])[0] or [])
         end = lambda v: _num(float(np.median(v[-3:])) - float(np.median(v[:2]))) if len(v) >= 5 else None  # noqa: E731
         return {"hit": per is not None, "v": _num(per), "x": f"{r.get('mode')}:{r['tests'].get('shape') or ''}", "dx": end(sx), "dy": end(sy)}
-    if key == "sway":
-        return {"hit": True, "v": _num(per), "x": str(r.get("period_layers") or "")}
+    if key == "sway":  # (사행 §8 굳힘 2: 'small' · 'parity' — not a hit; its size and a mark kept)
+        if r.get("note"):
+            return {"hit": False, "v": _num(r.get("amp")), "x": f"{r.get('period') or ''}·{'작음' if r['note'] == 'small' else '홀짝'}"}
+        return {"hit": True, "v": _num(per), "x": str(r.get("period") or r.get("period_layers") or "")}
     if key == "cam_noise":
         rat = r.get("ratio") or []
         top = r["tests"].get("T15")
