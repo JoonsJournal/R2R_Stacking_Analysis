@@ -1,3 +1,11 @@
+**12/16 13:06 — 걸음 0 견줌줄 · 쉼 뒤 받음 → 걸음 1(하루 당김) `7e5be01b` · `0055ff93` · `37cc7d4c` · r9a 백엔드의 진 것 하나 고침 `fe63c90c`**
+
+- **r9a 백엔드(12:56)**: 1209 passed · **1 failed — test_manual**: 내가 `87d5c655`(sway.min_cycles)에서 설명서 html 을 손으로 고쳐 원본 도장(sources.json)이 어긋남 → make_manual 로 다시 `fe63c90c`(test_manual 4 passed · 'company' 0). r9a 의 night 부분(e2e · 2판 점검)은 `6ae0c1be` 로 도는 중(12:56 ~).
+- **radius dx · dy**(phenom): 롤의 Sx · Sy 시작값 바깥 끝(처음 bar 둘) → 심 끝(끝 bar 셋) — 카드 머리와 같은 셈 · `radius_dx` · `radius_dy` · FAM_VERSION radius 2(radius 만 다시 셈 · 계열만 다시 셀 때 둘 그대로). 시험: X7 +3.3 · −1.2(카드 머리와 같음).
+- **settle after**(원인 답): 롤 처음 · 긴 쉼 · 짧은 쉼(이 묶음 쉼들의 가운데 분으로 가름)에서 bar 0 ~ 11 의 |D − 자리 잡은 값| 가운데 · 25 ~ 75 % · n · min_from · min_to · 3 개 아래 선 없음 · `SETTLE_V 2` 를 원인 설정 열쇠에. 시험(처음 6 · 긴 쉼 6 · 짧은 쉼 0).
+- **견줌 줄 답** `GET /eqview/cardcmp?ph=sway|radius&eq=&product=`(phenom 만): 같은 모델 넷 · 같은 설비 둘(선 롤 많은 차례) · 사행 주기 비가 0.85 ~ 1.18 밖 → 주황 · 변하는 모양 방향이 다르면 주황 · 견줄 묶음 없음. 시험 둘(38 · 38 · 38 · 24 → 24 만 · 보통 셋 · 반대 · 없음).
+- 다음: 걸음 2(판 2 · 3 견줌 줄 · 판 4 쉼 뒤 패널 · 누름 → 지금 묶음 · 사진) — 내일 차례지만 r9a 가 끝난 뒤 이어서.
+
 **12/16 12:47 — S8-15c 받음 · G6-1 ~ G6-3 `6ae0c1be` · rc9 중간 게이트 r9a 도는 중 · S8-6b §2 의 7 core 어림**
 
 - G6-1 ④ 끝 줄 '더 쓴 마진(합)' · G6-2 '이 폭포(위아래 20 % 뺀 평균)' · G6-3 ② 가로 눈금 셋 — impact_check 8 / 8(그 셋을 줄에 더함).
