@@ -2033,6 +2033,23 @@ def eqview_impact_plane(ph: str = "settle", y: str = "margin", scope: str = "pro
     return {**out, "scope": scope, "product": product or None, "stamp": l1job.stamp(), "make": {"n": len(out["waiting"]), "eta": eta.eta("plane", len(out["waiting"]))}}  # (§1-4: '묶음 n · 약 m 분' before the press)
 
 
+@data.get("/eqview/impact/plane.xlsx")
+def eqview_impact_plane_xlsx(ph: str = "settle", y: str = "margin", scope: str = "product", product: str = ""):
+    """영향 보기 ② 의 표 (걸음 0 영향보기 ② ④ §1-5): 점 · 판단 불가 · 셈 전 — 시트마다 머리 '시험 — 본 것 · 판정 아님'."""
+    from . import xlsx
+    a = eqview_impact_plane(ph, y, scope, product)
+    m = a["marks"]
+    head = ["시험 — 본 것(같은 롤 안의 견줌) · 판정 아님", f"{ph} × {y} · 범위 {'이 모델 ' + product if scope == 'product' and product else '모든 모델'}",
+            f"가로 금(가운데) {m['x_mid']} · 세로 금 {m['y_mark']} ({'|ρ|' if m['y_kind'] == 'rho' else '효과 · 나빠짐이 위'})"]
+    s1 = [["설비", "모델", "롤", "선 롤", "크기 µm", "영향(나빠짐 +)", "구간 아래", "구간 위", "상태"]] + [
+        [p["eq"], p["product"], p["n_rolls"], p["n_hit"], p["x"], p["y"], p["lo"], p["hi"], p["state"]] for p in a["points"]]
+    s2 = [["설비", "모델", "롤", "선 롤", "크기 µm"]] + [[p["eq"], p["product"], p["n_rolls"], p["n_hit"], p["x"]] for p in a["cannot"]]
+    s3 = [["설비", "모델", "롤", "선 롤", "크기 µm"]] + [[p["eq"], p["product"], p["n_rolls"], p["n_hit"], p["x"]] for p in a["waiting"]]
+    book = xlsx.write_book([("평면", head, s1), ("판단 불가", head, s2), ("셈 전", head, s3)])
+    return Response(book, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="impact_plane_{ph}_{y}.xlsx"'})
+
+
 class PlaneMakeIn(_BaseModel):
     scope: str = "product"
     product: str = ""

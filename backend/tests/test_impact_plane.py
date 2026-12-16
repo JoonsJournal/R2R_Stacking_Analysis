@@ -36,3 +36,15 @@ def test_the_plane_places_the_six():
     s = plane(ph[["eq", "product"]], ph, lambda e, p_: {"cells": [{"ph": "settle", "y": "Twist", "dose": {"rho": -0.5, "lo": -0.7, "hi": -0.3}, "state": "big"}], "n_rolls": 6},
               "settle", "Twist", {})
     assert s["points"][0]["y"] == 0.5 and s["points"][0]["lo"] == 0.3 and s["marks"]["y_kind"] == "rho" and s["marks"]["y_mark"] == 0.3
+
+
+def test_the_plane_file_has_three_sheets(monkeypatch):
+    from app import main, xlsx
+    monkeypatch.setattr(main, "eqview_impact_plane", lambda ph, y, scope, product: {
+        "points": [{"eq": "G1", "product": "P", "n_rolls": 6, "n_hit": 4, "x": 8.0, "y": 3.0, "lo": 2.0, "hi": 4.0, "state": "big"}],
+        "cannot": [{"eq": "G5", "product": "P", "n_rolls": 4, "n_hit": 4, "x": 3.0}], "waiting": [{"eq": "G6", "product": "P", "n_rolls": 6, "n_hit": 4, "x": 2.0}],
+        "marks": {"x_mid": 7.75, "y_mark": 2.0, "y_kind": "effect"}})
+    r = main.eqview_impact_plane_xlsx("settle", "margin", "product", "P")
+    rows = xlsx.read_back(r.body, 1)
+    assert rows[0][0].startswith("시험") and any(row[:2] == ["G1", "P"] for row in rows)
+    assert any(row[:2] == ["G6", "P"] for row in xlsx.read_back(r.body, 3))
