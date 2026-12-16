@@ -2072,12 +2072,18 @@ def eqview_impact_plane_make(body: PlaneMakeIn, waiter: str | None = None):
     if not todo:
         return {"job_id": None, "status": "done", "n": 0}
 
+    rls = {g: rt[(rt["eq"] == g[0]) & (rt["product"] == g[1])].sort_values("t0")["roll"].astype(str).tolist()[-CAP:] for g in todo}
+
     def work(job) -> None:
+        # (§1-4 · U-201 ⑥: the roll files first by the worker processes (the cores less two) — the groups then read them)
+        allr = [(e, p, r) for (e, p), rl in rls.items() for r in rl]
+        job.enter("heavy", len(allr))
+        heavy.ensure_many(allr, stop=job.cancel_ev.is_set, step=lambda i, n, r: job.step(i, r[2]))
         job.enter("group", len(todo))
         for i, (eq, prod) in enumerate(todo):
             job.check()
             job.note = f"{eq} · {prod}"
-            rl = rt[(rt["eq"] == eq) & (rt["product"] == prod)].sort_values("t0")["roll"].astype(str).tolist()[-CAP:]
+            rl = rls[(eq, prod)]
             try:
                 for r in rl:
                     heavy.features(eq, prod, r)
@@ -2089,7 +2095,7 @@ def eqview_impact_plane_make(body: PlaneMakeIn, waiter: str | None = None):
         from . import eta
         eta.record("plane", len(todo), time.time() - job.started)
     key = f"plane|{store.key}|{body.scope}|{body.product}"
-    job = compjobs.start("plane", key, [("group", "묶음마다 원인 · 영향")], work, _job_ctx(), [1.0],
+    job = compjobs.start("plane", key, [("heavy", "롤 파일(일꾼)"), ("group", "묶음마다 원인 · 영향")], work, _job_ctx(), [0.6, 0.4],
                          root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
     return {**job.snapshot(), "n": len(todo)}
 
