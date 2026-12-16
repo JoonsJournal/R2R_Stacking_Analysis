@@ -35,7 +35,8 @@ def settings() -> dict:
                 s[k] = {**s.get(k, {}), **v} if isinstance(v, dict) and isinstance(s.get(k), dict) else v
     except Exception:  # noqa: BLE001 — a broken override never stops the analysis (the base stays)
         pass
-    s["sway_v"] = sway_v()  # (S-3: the meander answer's version in the cause key and its file's — an old answer is made again)
+    s["sway_v"] = sway_v()
+    s["settle_v"] = SETTLE_V  # (걸음 0 견줌줄 §3: the settling answer's version — + 'after')  # (S-3: the meander answer's version in the cause key and its file's — an old answer is made again)
     return s
 
 
@@ -150,6 +151,46 @@ def _settled_at(ap: dict | None, k: int, me: float) -> int | None:
     return None if j is None else j + 1
 
 
+SETTLE_V = 2  # (2: + after — 걸음 0 견줌줄 §3)
+AFTER_K = 12
+
+
+def _settle_after(ys: list[np.ndarray], gaps: list[list[float]], settled: list[int | None], min_minutes: float) -> dict:
+    """걸음 0 견줌줄 §3 '쉼 뒤에도 같은가': per roll, in the settling mode, |D − the roll's settled level| (the middle of its bars
+    after it settled — else of its second half) from each start: the roll's first bar · each bar after a stop ≥ min_minutes;
+    the stops split at this group's middle minutes (long above · short at or under — relative, no new minute line). Per start
+    kind over bar k = 0 … 11: the middle and 25 · 75 % across the starts · n. Fewer than 3 starts: no line (n said)."""
+    seqs: dict[str, list[np.ndarray]] = {"start": [], "long": [], "short": []}
+    stop_list: list[tuple[float, np.ndarray]] = []
+    for y, g, st in zip(ys, gaps, settled):
+        if len(y) < 6:
+            continue
+        lev = float(np.nanmedian(y[st:] if st and st < len(y) - 1 else y[len(y) // 2:]))
+        dev = np.abs(np.asarray(y, float) - lev)
+        seqs["start"].append(dev[:AFTER_K])
+        for j in range(1, len(y)):
+            if (g[j] or 0) >= min_minutes:
+                stop_list.append((float(g[j]), dev[j:j + AFTER_K]))
+    mid = float(np.median([m for m, _ in stop_list])) if stop_list else None
+    for m, d in stop_list:
+        seqs["long" if mid is not None and m > mid else "short"].append(d)
+    out: dict = {}
+    for k, v in seqs.items():
+        line: dict = {"n": len(v), "med": None, "q25": None, "q75": None}
+        if len(v) >= 3:
+            M = np.full((len(v), AFTER_K), np.nan)
+            for i, d in enumerate(v):
+                M[i, :len(d)] = d
+            with np.errstate(all="ignore"):
+                line.update(med=np.round(np.nanmedian(M, axis=0), 3).tolist(), q25=np.round(np.nanpercentile(M, 25, axis=0), 3).tolist(), q75=np.round(np.nanpercentile(M, 75, axis=0), 3).tolist())
+        out[k] = line
+    if stop_list:
+        out["long"]["min_from"] = round(min((m for m, _ in stop_list if mid is not None and m > mid), default=mid or 0.0), 1)
+        out["short"]["min_to"] = round(max((m for m, _ in stop_list if mid is None or m <= mid), default=mid or 0.0), 1)
+    out["min_minutes"] = min_minutes
+    return out
+
+
 def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     """6.2 · 6.6 settling at the roll's start: the start values approach their level (an approach fits better than a line,
     most of the change in the first third) — per roll its size A; T5 (sizes), T13 (shapes), T4 (after a stop again), T14
@@ -215,6 +256,8 @@ def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     out = {"key": "settle", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "stops": len(stops), "curves": ys}
     if SETTLE_CARD:
         out.update(fit=fit, stop_at=stop_at, settled_at=settled_at)
+        rb = [_bars(r["feat"]) for r in rolls]
+        out["after"] = _settle_after([np.asarray(y, float) for y in ys], [[b.get("gap_before_min") for b in bb] for bb in rb], settled_at, float(cfg["stop"]["min_minutes"]))
     return out
 
 

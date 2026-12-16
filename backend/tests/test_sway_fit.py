@@ -133,3 +133,23 @@ def test_the_share_table_is_white_noise_99():
         got = float(np.quantile([ca._spectrum_peak(rng.normal(0, 1, n))[1] for _ in range(2000)], 0.99))
         assert abs(got - want) < 5e-4, (n, got, want)
     assert ca.share_min(64) == pytest.approx(0.4357) and ca.share_min(4096) == 0.1 and 0.1749 > ca.share_min(240) > 0.1244
+
+
+def test_settle_after_a_stop():
+    """걸음 0 견줌줄 §3: the roll's start A 6 µm · after a long stop A 6 · after a short stop 0 → the long line lies on the start's ·
+    the short near 0 · the minutes said · fewer than 3 starts: no line."""
+    rng = np.random.default_rng(7)
+    ys, gaps, settled = [], [], []
+    for r in range(4):
+        n = 40
+        y = 6.0 * np.exp(-np.arange(n) / 2.0) + rng.normal(0, 0.05, n)
+        g = [None] + [1.0] * (n - 1)
+        g[15], g[28] = 60.0 + r, 12.0 + r  # (a long stop · a short one in each roll)
+        y[15:] += 6.0 * np.exp(-np.arange(n - 15) / 2.0)  # (after the long stop: settles again)
+        ys.append(y), gaps.append(g), settled.append(8)
+    a = ca._settle_after(ys, gaps, settled, 10.0)
+    assert a["start"]["n"] == 4 and a["long"]["n"] == 4 and a["short"]["n"] == 4
+    assert abs(a["long"]["med"][0] - a["start"]["med"][0]) < 0.5 and a["start"]["med"][0] > 5 and a["short"]["med"][0] < 0.5
+    assert a["long"]["min_from"] >= 60 and a["short"]["min_to"] <= 15
+    b = ca._settle_after(ys[:2], gaps[:2], settled[:2], 10.0)
+    assert b["long"]["n"] == 2 and b["long"]["med"] is None
