@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { t } from '../core/terms';
 import { PLATE_OR } from '../lib/cardPlate';
 
-export type FallGroup = { key: string; name: string; d: number; lo: number | null; hi: number | null; factors: { key: string; name: string; d: number }[] };
+type ByRoll = { roll: string; mid: number; min: number; max: number };
+export type FallGroup = { key: string; name: string; d: number; lo: number | null; hi: number | null; by_roll?: ByRoll; factors: { key: string; name: string; d: number; by_roll?: ByRoll }[] };
 export type Fall = { n_rolls: number; total: number | null; lo: number | null; hi: number | null; groups: FallGroup[]; check: { n_bars: number; off: number }; capped: number };
 
 const GREEN = '#22c55e';
@@ -13,17 +14,18 @@ const f1 = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFi
 
 /** ④ — the rows (groups · ▸ their factors, the largest group open first), bars stacked from 0 (more used = orange · less = green),
  *  the last row the margin's difference (the total — a white-edged bar), the whiskers the groups' intervals. */
-export function ImpactFall({ fall, y, first }: { fall: Fall | null | undefined; y: string; /** ① 's median effect of that cell (an integer margin) */ first: number | null }) {
+export function ImpactFall({ fall, y, first, onRoll }: { fall: Fall | null | undefined; y: string; /** ① 's median effect of that cell (an integer margin) */ first: number | null;
+  /** §2-2: a row pressed — the roll where it differs most becomes this group (③ 's gesture) */ onRoll?: (roll: string) => void }) {
   const big = useMemo(() => (fall?.groups ?? []).reduce((b, g) => (Math.abs(g.d) > Math.abs(b?.d ?? -1) ? g : b), null as FallGroup | null), [fall]);
   const [open, setOpen] = useState<string[]>(big ? [big.key] : []);
   useEffect(() => { setOpen(big ? [big.key] : []); }, [big?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (y !== 'margin' && y !== 'bad') return <div className="small muted" data-testid="g6-fall-not">{t('baro.g6.fallNot')}</div>;
   if (!fall || fall.total == null || !fall.groups.length) return <div className="small muted" data-testid="g6-fall-none">{t('baro.g6.fallEmpty')}</div>;
-  type Row = { id: string; name: string; d: number; lo?: number | null; hi?: number | null; kind: 'group' | 'factor' | 'total'; group?: string };
+  type Row = { id: string; name: string; d: number; lo?: number | null; hi?: number | null; kind: 'group' | 'factor' | 'total'; group?: string; by?: ByRoll };
   const rows: Row[] = [];
   for (const g of fall.groups) {
-    rows.push({ id: g.key, name: g.name, d: g.d, lo: g.lo, hi: g.hi, kind: 'group' });
-    if (open.includes(g.key)) for (const f of g.factors) if (Math.abs(f.d) >= 0.005) rows.push({ id: f.key, name: f.name, d: f.d, kind: 'factor', group: g.key });
+    rows.push({ id: g.key, name: g.name, d: g.d, lo: g.lo, hi: g.hi, kind: 'group', by: g.by_roll });
+    if (open.includes(g.key)) for (const f of g.factors) if (Math.abs(f.d) >= 0.005) rows.push({ id: f.key, name: f.name, d: f.d, kind: 'factor', group: g.key, by: f.by_roll });
   }
   rows.push({ id: 'total', name: t('baro.g6.fallTotal'), d: -fall.total, lo: fall.hi == null ? null : -fall.hi, hi: fall.lo == null ? null : -fall.lo, kind: 'total' }); // (shown as 'used more' — the margin's difference turned)
   let acc = 0; const pos = rows.map((r) => { if (r.kind === 'group') { const a = acc; acc += r.d; return [a, acc] as const; } if (r.kind === 'total') return [0, r.d] as const; return [0, r.d] as const; });
@@ -38,8 +40,13 @@ export function ImpactFall({ fall, y, first }: { fall: Fall | null | undefined; 
           const yy = 6 + i * RH, [a, b] = pos[i], worse = b - a > 0 || (r.kind !== 'group' && r.d > 0);
           const fill = r.kind === 'total' ? 'none' : worse ? PLATE_OR : GREEN;
           return (
-            <g key={`${r.kind}-${r.id}`} data-testid={`g6-fall-${r.kind}`} data-key={r.id} data-d={r.d} style={{ cursor: r.kind === 'group' ? 'pointer' : 'default' }}
-              onClick={r.kind === 'group' ? () => setOpen((o) => (o.includes(r.id) ? o.filter((x) => x !== r.id) : [...o, r.id])) : undefined}>
+            <g key={`${r.kind}-${r.id}`} data-testid={`g6-fall-${r.kind}`} data-key={r.id} data-d={r.d} data-roll={r.by?.roll} style={{ cursor: r.kind === 'total' ? 'default' : 'pointer' }}
+              onClick={r.kind === 'total' ? undefined : (e) => { // (the name of a group: open / close · the bar · the number: the roll where it differs most)
+                const svg = (e.currentTarget as SVGGElement).ownerSVGElement, box = svg?.getBoundingClientRect(), x = box ? ((e.clientX - box.left) / box.width) * W : W;
+                if (r.kind === 'group' && x < L) setOpen((o) => (o.includes(r.id) ? o.filter((v) => v !== r.id) : [...o, r.id]));
+                else if (r.by && onRoll) onRoll(r.by.roll); }}>
+              {r.by && <title>{t('baro.g6.fallTip', { roll: r.by.roll, mid: f1(r.by.mid), a: f1(r.by.min), b: f1(r.by.max) })}</title>}
+              <rect x={0} y={yy} width={W} height={RH} fill="transparent" />
               <text x={r.kind === 'factor' ? 18 : 4} y={yy + 15} fontSize={r.kind === 'factor' ? 11 : 12} fontWeight={r.kind === 'total' ? 700 : 400} fill="currentColor">
                 {r.kind === 'group' ? `${open.includes(r.id) ? '▾' : '▸'} ` : ''}{r.name}</text>
               <rect x={X(Math.min(a, b))} y={yy + (r.kind === 'factor' ? 7 : 4)} width={Math.max(1, Math.abs(X(b) - X(a)))} height={r.kind === 'factor' ? 8 : 14} fill={fill}
@@ -63,7 +70,7 @@ type Plane = { points: PPoint[]; cannot: PPoint[]; waiting: PPoint[]; marks: { x
 
 /** ② — a point = an equipment × model: across the phenomenon's size · up the effect, worse up · four areas by the two lines · the
  *  'cannot' and 'not made' bands under it · this group ringed. */
-export function ImpactPlane({ root, eq, product, ph, y }: { root: string | null; eq: string; product: string; ph: string; y: string }) {
+export function ImpactPlane({ root, eq, product, ph, y, onPick }: { root: string | null; eq: string; product: string; ph: string; y: string; /** 동기화 나: a point pressed → that group */ onPick?: (eq: string, product: string) => void }) {
   const [scope, setScope] = useState<'product' | 'all'>('product');
   const [d, setD] = useState<Plane | null>(null);
   const [k, setK] = useState(0);
@@ -122,7 +129,7 @@ export function ImpactPlane({ root, eq, product, ph, y }: { root: string | null;
           <text x={L + 4} y={yb - 10} fontSize={10} fill="currentColor" fillOpacity={0.5}>{t('baro.g6.q.small')}</text></>}
         {pts.map((p) => { const cx = X(p.x!), cy = Y(p.y!), r = p.n_hit >= 10 ? 7 : p.n_hit >= 3 ? 5 : 3.5;
           return (
-            <g key={`${p.eq}|${p.product}`} data-testid="g6-plane-point" data-eq={p.eq} data-state={p.state} data-me={me(p) ? 1 : 0}>
+            <g key={`${p.eq}|${p.product}`} data-testid="g6-plane-point" data-eq={p.eq} data-state={p.state} data-me={me(p) ? 1 : 0} style={{ cursor: onPick ? 'pointer' : undefined }} onClick={() => onPick?.(p.eq, p.product)}>
               <title>{tip(p)}</title>
               {p.lo != null && p.hi != null && <line x1={cx} x2={cx} y1={Y(p.lo)} y2={Y(p.hi)} stroke={col(p.state)} strokeWidth={1} />}
               <circle cx={cx} cy={cy} r={r} fill={p.state === 'none' ? 'none' : col(p.state)} stroke={col(p.state)} strokeWidth={1.5} />

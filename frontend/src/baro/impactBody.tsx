@@ -107,14 +107,14 @@ export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProp
           </table>
           <div className="small muted" style={{ marginTop: 8 }}>{t('baro.impact.legend')}</div>{/* (one line — the panel's foot would split it at every ' · ') */}
         </PlatePanel>
-        <PlatePanel testid="g6-priority" title={t('baro.g6.priority')}>{on24 ? <ImpactPlane root={root} eq={eq} product={product} ph={sel.ph} y={sel.y} /> : <div className="small muted">{t('baro.g6.priorityNone')}</div>}</PlatePanel>
+        <PlatePanel testid="g6-priority" title={t('baro.g6.priority')}>{on24 ? <ImpactPlane root={root} eq={eq} product={product} ph={sel.ph} y={sel.y} onPick={(e, pr) => { if (root) lead?.({ root, kind: 'product', id: `${e}|${pr}` }); }} /> : <div className="small muted">{t('baro.g6.priorityNone')}</div>}</PlatePanel>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
         <PlatePanel testid="g6-pairs" title={pk ? `${t('baro.g6.pairs')} — ${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}` : t('baro.g6.pairs')}>
           {pk ? <><Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} onRoll={(roll) => { if (root) lead?.({ root, kind: 'roll', id: `${eq}|${product}|${roll}` }); }} />
             <Dose c={cellOf(pk.ph, pk.y)!} /></> : <div className="small muted" data-testid="g6-pairs-none">{t('baro.g6.pairsNone')}</div>}
         </PlatePanel>
-        <PlatePanel testid="g6-fall" title={t('baro.g6.fall')}>{on24 ? <ImpactFall fall={d.fall?.[sel.ph]?.[sel.y]} y={sel.y} first={cellOf(sel.ph, 'margin')?.effect ?? null} /> : <div className="small muted">{t('baro.g6.fallNone')}</div>}</PlatePanel>
+        <PlatePanel testid="g6-fall" title={t('baro.g6.fall')}>{on24 ? <ImpactFall fall={d.fall?.[sel.ph]?.[sel.y]} y={sel.y} first={cellOf(sel.ph, 'margin')?.effect ?? null} onRoll={(roll) => { if (root) lead?.({ root, kind: 'roll', id: `${eq}|${product}|${roll}` }); }} /> : <div className="small muted">{t('baro.g6.fallNone')}</div>}</PlatePanel>
         <PlatePanel testid="g6-size" title={t('baro.g6.size')}>{d.size && (d.size.Sx || d.size.Sy) ? <SizeSpread s={d.size} /> : <div className="small muted">{t('baro.g6.sizeNone')}</div>}</PlatePanel>
       </div>
       <div className="small muted" style={{ marginTop: 8 }}>{t('baro.g6.src')}</div>

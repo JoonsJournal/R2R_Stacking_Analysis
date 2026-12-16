@@ -43,7 +43,7 @@ def fall(rolls: list[dict], key: str) -> dict:
     """rolls: [{roll, e (exposure per bar), y (①'s result per bar — the split's Y), settled_at?, groups [{group: %p}], factors
     [{factor: %p}], margin [final margin %p]}] → {total, lo, hi, n_rolls, groups [{key, d, lo, hi, factors [{key, d}]}], check}."""
     G, F = list(_cause.GROUPS), list(_cause.SHAPE_FACTORS)
-    dg, df, n_bars, off, capped = [], [], 0, 0, 0
+    dg, df, n_bars, off, capped, names = [], [], 0, 0, 0, []
     for r in rolls:
         sp = split(r["e"], r["y"], r.get("settled_at"))
         if sp is None:
@@ -56,6 +56,7 @@ def fall(rolls: list[dict], key: str) -> dict:
         for j in little + much:
             gr[j], fr[j], c = _capped(gr[j] or {}, fr[j] or {})
             capped += c
+        names.append(str(r.get("roll")))
         dg.append([_mean(gr, much, k) - _mean(gr, little, k) for k in G])
         df.append([_mean(fr, much, k) - _mean(fr, little, k) for k in F])
         for j in little + much:
@@ -78,7 +79,9 @@ def fall(rolls: list[dict], key: str) -> dict:
         out["lo"], out["hi"] = round(float(np.quantile(tot, 0.025)), 4), round(float(np.quantile(tot, 0.975)), 4)
         lo, hi = np.quantile(bs, 0.025, axis=0), np.quantile(bs, 0.975, axis=0)
     for i, g in enumerate(G):
+        # (§2-2: a row pressed → the roll where it differs most · its rolls' d middle · range for the tooltip)
+        top = lambda col: {"roll": names[int(np.argmax(np.abs(col)))], "mid": round(float(np.median(col)), 4), "min": round(float(col.min()), 4), "max": round(float(col.max()), 4)}  # noqa: E731
         out["groups"].append({"key": g, "name": _labels.name(g), "d": round(float(eg[i]), 4), "lo": None if lo is None else round(float(lo[i]), 4),
-                              "hi": None if hi is None else round(float(hi[i]), 4),
-                              "factors": [{"key": f, "name": _labels.name(f), "d": round(float(ef[j]), 4)} for j, f in enumerate(F) if _cause.FACTOR_GROUP[f] == g]})
+                              "hi": None if hi is None else round(float(hi[i]), 4), "by_roll": top(DG[:, i]),
+                              "factors": [{"key": f, "name": _labels.name(f), "d": round(float(ef[j]), 4), "by_roll": top(DF[:, j])} for j, f in enumerate(F) if _cause.FACTOR_GROUP[f] == g]})
     return out

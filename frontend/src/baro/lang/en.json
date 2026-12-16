@@ -2969,6 +2969,7 @@
  "baro.g6.fallFirst": "① margin rate (final · integer) difference, median {a} %p ↔ this waterfall, mean {b} %p",
  "baro.g6.fallCapped": "Bars that used up their margin {n} — their parts scaled",
  "baro.g6.fallFew": "Cannot tell — rolls {n} (no interval)",
+ "baro.g6.fallTip": "Press: the roll where it differs most {roll} · per-roll difference median {mid} · range {a} ~ {b} %p",
  "baro.g6.planeRestart": "Restart has no size — not on the plane",
  "baro.g6.planeScope.product": "This model",
  "baro.g6.planeScope.all": "All models",
