@@ -384,7 +384,7 @@ SWAY_CLEAN = False  # (검토 S8-15 §3 · 걸음 0 사행 셈 S-4 · S-6 ~ S-8 
 
 
 def sway_v() -> int:
-    return 3 if SWAY_CLEAN else SWAY_V
+    return 4 if SWAY_CLEAN else SWAY_V  # (4: S8-15a — two windows · the share by the window length; 3 had no such gate)
 
 
 SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from it up, the first lobe's top — S-1)

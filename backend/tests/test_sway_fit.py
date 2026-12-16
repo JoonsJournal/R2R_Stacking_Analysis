@@ -118,7 +118,7 @@ def test_sway_clean_off_is_as_before_and_on_reads_the_short_ones(monkeypatch):
     off23 = _scene_sway("X23")
     monkeypatch.setattr(ca, "SWAY_CLEAN", True)
     f = _scene_sway("X24")
-    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 3
+    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 4
     assert _scene_sway("X28") is None
     g = _scene_sway("X29")
     assert g is not None and abs(g["period"] - 4.0) <= 0.1
