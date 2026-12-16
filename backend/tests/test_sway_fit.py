@@ -177,3 +177,15 @@ def test_the_field_shapes_x30_x31_x32(monkeypatch):
     assert b["note"] == "small" and b["amp"] < 1.0 and abs(b["period"] - 4.3) < 0.2
     c = run("X32")
     assert c["note"] == "parity" and 16 <= c["amp"] <= 24
+
+
+def test_the_card_material_window_share_and_period_map(monkeypatch):
+    """판 2 다시 §9 · 검토 S8-15g §2-5: each window has its spectrum share · per roll the period map (rows 2 ~ 400 log · ≤ 64 columns ·
+    each column's shares) — X24's columns peak in the band holding 3.4 layers."""
+    monkeypatch.setattr(ca, "SWAY_CLEAN", True)
+    f = _scene_sway("X24")
+    assert all("share" in w for roll in f["windows"] for w in roll if w)
+    rows, cols = f["pmap"]["rows"], f["pmap"]["cols"]
+    assert len(rows) == ca.PMAP_ROWS + 1 and len(cols) == len(f["per_roll"]) and all(len(c) <= 64 for c in cols)
+    band = next(i for i in range(ca.PMAP_ROWS) if rows[i] <= 3.4 < rows[i + 1])
+    assert all(int(np.argmax(col)) in (band - 1, band, band + 1) for col in cols[0])

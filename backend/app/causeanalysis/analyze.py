@@ -474,6 +474,25 @@ def _spectrum_peak(x: np.ndarray) -> tuple[float | None, float]:
     return (n / k if k else None), float(F[max(0, k - 1):k + 2].sum() / tot)
 
 
+PMAP_ROWS = 48  # (판 2 다시 §9: the period map's rows — 2 ~ 400 layers, log)
+
+
+def _pmap_col(x: np.ndarray) -> list[float]:
+    """One window's spectrum (Hanning) as the share of its power in PMAP_ROWS period bands (2 ~ 400 layers, log) — a column of
+    the period map (판 2 다시 §9 · 검토 S8-15g §2-5: the material only)."""
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < 16:
+        return [0.0] * PMAP_ROWS
+    F = np.abs(np.fft.rfft((x - x.mean()) * np.hanning(n))) ** 2
+    k = np.arange(len(F))
+    with np.errstate(divide="ignore"):
+        per = np.where(k > 0, n / np.maximum(k, 1), np.inf)
+    edges = np.geomspace(2.0, 400.0, PMAP_ROWS + 1)
+    tot = float(F[(per >= 2.0) & (per <= 400.0)].sum()) or 1.0
+    return [round(float(F[(per >= edges[i]) & (per < edges[i + 1])].sum() / tot), 3) for i in range(PMAP_ROWS)]
+
+
 def _parity_jump(ty: list[np.ndarray], odds: list[np.ndarray], chunk: int = 20) -> float | None:
     """굳힘 4: how far the odd − even difference moves inside the bars — per bar the difference of chunk-layer means, its
     (max − min) ÷ 2; the largest of the window's bars (µm)."""
@@ -491,21 +510,23 @@ def _parity_jump(ty: list[np.ndarray], odds: list[np.ndarray], chunk: int = 20) 
     return None if best is None else round(best, 3)
 
 
-def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) -> tuple[list, list[np.ndarray], list]:
+def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) -> tuple[list, list[np.ndarray], list, list]:
     """A roll's windows → (the periods per window · the flow the fit reads · per window the period-2 amplitude where the spectrum's
     peak is under 2.1 layers, else None). Off: S-1 on the flow as it is. On (swayClean): each bar cleaned (S-4) · period 2 ± 0.1
     dropped (S-6 — its amplitude kept for the parity line, 굳힘 4) · under 13 the spectrum peak (S-8)."""
     fit = [_clean_bar(t, o) for t, o in zip(ty, odds)] if clean else ty
     hi_bar = float(np.median([len(t) for t in ty])) / 2 if ty else 400
-    per, par = [], []
+    per, par, shares = [], [], []
     for i in range(0, max(1, len(fit) - win + 1), max(1, win // 2)):
         seg = np.concatenate(fit[i:i + win])
         if not clean:
             lag, h = _period_top(seg, 2, min(len(seg) // 3, 400))
             per.append(lag if lag and h >= 0.3 else None)
             par.append(None)
+            shares.append(None)
             continue
         pk, share = _spectrum_peak(seg)
+        shares.append(round(share, 3))
         par.append(_parity_jump(ty[i:i + win], odds[i:i + win]) if pk is not None and pk < 2.1 and share >= share_min(int(np.isfinite(seg).sum())) else None)
         if pk is not None and pk < SHORT_P and share >= share_min(int(np.isfinite(seg).sum())):
             lag = round(pk, 1)
@@ -515,7 +536,7 @@ def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) 
         if lag is not None and abs(lag - 2.1) <= 0.2:  # (2 ± 0.1 — and the spectrum's under 2.1 — the parity's, not a meander)
             lag = None
         per.append(lag)
-    return per, fit, par
+    return per, fit, par, shares
 
 
 def _period_top(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
@@ -619,7 +640,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         return None
     win = cfg["sway"]["window_bars"]
     clean = SWAY_CLEAN
-    amps, ridges, tys, fits, pars = [], [], [], [], []
+    amps, ridges, tys, fits, pars, shares_all = [], [], [], [], [], []
     floor = SMALL_UM  # (U-211 ① · 굳힘 2: a roll's amplitude under this is 'small')
     for r in rolls:
         L = r["layers"]
@@ -631,8 +652,9 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             y = y - np.where(odd, np.nanmean(y[odd][:10]), np.nanmean(y[~odd][:10]))  # (the parity's own start: no sawtooth of odd / even)
             ty.append(y)
             odds.append(odd)
-        per_win, fit, par = _ridge(ty, odds, win, clean)
+        per_win, fit, par, shr = _ridge(ty, odds, win, clean)
         pars.append(par)
+        shares_all.append(shr)
         ridges.append(per_win)
         tys.append(ty)
         fits.append(fit)
@@ -699,6 +721,14 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         out["end_ratio"] = round(float(np.median(er)), 2) if er else None  # (굳힘 3: the last window's period ÷ the first's (decimal) — on the card · no verdict)
         # (굳힘 3 · U-211 ②: a short period that shortens — the roll's one turn is 3 ~ 6 sheets: read the winding first · else the guide · roller)
         out["read"] = "unwind_roll" if out["kind"] == "short" and (tests.get("T12") == "unwind" or (out["end_ratio"] is not None and out["end_ratio"] < 0.85)) else "fixed"
+    if clean:  # (판 2 다시 §9 · 검토 S8-15g §2-5: the material only — each window's spectrum share · per roll the period map's columns)
+        for f, shr in zip(wins, shares_all):
+            for w, sh_ in zip(f, shr):
+                if w is not None:
+                    w["share"] = sh_
+        step = max(1, win // 2)
+        out["pmap"] = {"rows": [round(float(x), 2) for x in np.geomspace(2.0, 400.0, PMAP_ROWS + 1)],
+                       "cols": [[_pmap_col(np.concatenate(ft[i:i + win])) for i in range(0, max(1, len(ft) - win + 1), step)][:64] for ft in fits]}
     if SWAY_CARD:
         out.update(_sway_card(tys, ridges, win, wins, fits if clean else None))  # (S-4: the flow drawn as it is · the wave folded from the cleaned one)
     return out
@@ -1201,6 +1231,8 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                     for k, e in (("flow", []), ("ridge_x", []), ("wave", None), ("pp", None), ("starts", []), ("windows", []), ("approx", False)):  # (§B-1 card pieces — the same places)
                         if k in f:
                             f[k] = [f[k][at[i]] if i in at else e for i in range(len(rolls))]
+                    if f.get("pmap"):
+                        f["pmap"]["cols"] = [f["pmap"]["cols"][at[i]] if i in at else [] for i in range(len(rolls))]
                     f["left_out"] = left
                 cands = _score(f, level)
                 f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok, short_why))

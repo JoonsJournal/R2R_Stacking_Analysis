@@ -29,7 +29,7 @@ def roll_wave(layers: list[dict], win: int, period: float | None = None) -> dict
     if period:  # (the tests' fold: every window from it)
         ridge, fit = [period for _ in range(0, max(1, len(ty) - win + 1), max(1, win // 2))], ty
     else:  # (the cause step's own windows — swayClean as there)
-        ridge, fit, _ = _ridge(ty, odds, win, ca.SWAY_CLEAN)
+        ridge, fit, _, _ = _ridge(ty, odds, win, ca.SWAY_CLEAN)
     wins = _win_fits(fit, ridge, win)
     rr = _roll_ratio(ridge)
     if not period and rr is not None and rr < 0.75:  # (unwind: 2-bar windows — as the card)
