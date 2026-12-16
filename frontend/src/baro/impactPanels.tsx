@@ -149,7 +149,10 @@ export function ImpactPlane({ root, eq, product, ph, y, onPick, fixture }: { roo
         <text x={W - R} y={H - 4} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.75}>{t('baro.g6.planeX', { ph: t(`baro.impact.ph.${ph}`) })}</text>
         {(() => { const cy = (T + yb - 6) / 2; return <text x={12} y={cy} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.75} transform={`rotate(-90 12 ${cy})`}>{t(d.marks.y_kind === 'rho' ? 'baro.g6.planeYrho' : 'baro.g6.planeY', { y: t(`baro.impact.y.${y}`) })}</text>; })()}
         {[0, ym].filter((v): v is number => v != null).map((v) => <text key={`yt${v}`} x={L - 4} y={Y(v) + 3} fontSize={9} textAnchor="end" fill="currentColor" fillOpacity={0.7}>{v}</text>)}
-        {xm != null && <text x={X(xm)} y={yb - 2} fontSize={9} textAnchor="middle" fill="currentColor" fillOpacity={0.7}>{xm.toFixed(1)}</text>}
+        {(() => { // (G6-3: three across — the left end · the middle line · the right end, round numbers)
+          const nice = (v: number) => { const m = 10 ** Math.floor(Math.log10(Math.max(1e-9, Math.abs(v)))); return Math.round(v / m) * m; };
+          const ticks = [...new Set([nice(x0), ...(xm != null ? [Number(xm.toFixed(1))] : []), nice(x1 / 1.08)])].filter((v) => v >= x0 && v <= x1);
+          return ticks.map((v) => <text key={`xt${v}`} data-testid="g6-plane-xtick" x={X(v)} y={yb - 2} fontSize={9} textAnchor="middle" fill="currentColor" fillOpacity={0.7}>{v}</text>); })()}
       </svg>
       {root && <a className="core-btn t-body" data-testid="g6-plane-xlsx" href={`/api/eqview/impact/plane.xlsx?${q}&${new URLSearchParams({ ph, y, scope, product })}`} download>{t('baro.wi.xlsx')}</a>}
     </div>);

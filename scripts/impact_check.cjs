@@ -17,11 +17,13 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const pl = p.getByTestId('g6-plane').first();
     const v = await pl.evaluate((e) => ({ pts: Number(e.dataset.points), cannot: Number(e.dataset.cannot), waiting: Number(e.dataset.waiting),
       states: [...e.querySelectorAll('[data-testid=g6-plane-point]')].map((x) => `${x.getAttribute('data-eq')}:${x.getAttribute('data-state')}`).sort(),
-      me: [...e.querySelectorAll('[data-testid=g6-plane-point][data-me="1"]')].map((x) => x.getAttribute('data-eq')), tips: e.querySelectorAll('[data-testid=g6-plane-point] title').length }));
-    check(`${th} ${w}: ② points ${v.pts} (${v.states.join(' ')}) · 판단 불가 ${v.cannot} · 셈 전 ${v.waiting} · 고리 ${v.me} · 툴팁 ${v.tips}`,
-      v.pts === 4 && v.cannot === 1 && v.waiting === 1 && v.states.join(' ') === 'G1:big G2:big G3:none G4:none' && v.me.join() === 'G1' && v.tips === 4, v);
-    const f = await p.getByTestId('g6-fall-body').first().evaluate((e) => ({ total: Number(e.dataset.total), sum: Number(e.dataset.sum), line: e.querySelector('[data-testid=g6-fall-line]')?.textContent ?? '' }));
-    check(`${th}: ④ 합 ${f.sum} = 총 −(${f.total}) · '${f.line.slice(0, 40)}'`, Math.abs(f.sum + f.total) < 1e-3 && /가름/.test(f.line), f);
+      me: [...e.querySelectorAll('[data-testid=g6-plane-point][data-me="1"]')].map((x) => x.getAttribute('data-eq')), tips: e.querySelectorAll('[data-testid=g6-plane-point] title').length,
+      xt: e.querySelectorAll('[data-testid=g6-plane-xtick]').length }));
+    check(`${th} ${w}: ② points ${v.pts} (${v.states.join(' ')}) · 판단 불가 ${v.cannot} · 셈 전 ${v.waiting} · 고리 ${v.me} · 툴팁 ${v.tips} · 가로 눈금 ${v.xt}`,
+      v.pts === 4 && v.cannot === 1 && v.waiting === 1 && v.states.join(' ') === 'G1:big G2:big G3:none G4:none' && v.me.join() === 'G1' && v.tips === 4 && v.xt >= 3, v);  // (G6-3: three across)
+    const f = await p.getByTestId('g6-fall-body').first().evaluate((e) => ({ total: Number(e.dataset.total), sum: Number(e.dataset.sum), line: e.querySelector('[data-testid=g6-fall-line]')?.textContent ?? '',
+      tot: e.querySelector('[data-testid=g6-fall-total] text')?.textContent ?? '', first: e.querySelector('[data-testid=g6-fall-first]')?.textContent ?? '' }));
+    check(`${th}: ④ 합 ${f.sum} = 총 −(${f.total}) · 끝 줄 '${f.tot}' · '${f.first.slice(0, 50)}'`, Math.abs(f.sum + f.total) < 1e-3 && /가름/.test(f.line) && /더 쓴 마진/.test(f.tot) && /20 %/.test(f.first), f);  // (G6-1 · G6-2)
     const over = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     check(`${th} ${w}: 옆 스크롤 없음`, !over, {});
     if (OUT) await shot(p.getByTestId('cardsheet'), { path: `${OUT}/CMP_G6_Impact24_${th}_${w}.png` });
