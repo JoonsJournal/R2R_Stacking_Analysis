@@ -6,7 +6,9 @@ margin_factors (%p used at the deciding point — the G14 waterfall's numbers).
   effect_k   the mean of the rolls' d_k
   total      the margin's difference = −Σ_k effect_k      (adds up by its definition — a split, not an estimate)
   interval   the rolls drawn again N_BOOT times (the same seed as ①) — the total and each group (factors: the number only)
-  check      per bar 100 − Σ groups against its final margin (① 's Y): the share of bars off by more than OFF %p
+  check      per bar 100 − Σ groups against its final margin (① 's Y — an integer, the DB's MARGIN): the bars off by more than OFF %p
+  capped     a bar that used more than its margin (Σ groups > 100 — the margin stops at 0): its groups and factors scaled by
+             100 ÷ Σ (검토 S8-15a §3) — the split still adds up and the total meets the deciding point's margin (0 ~ 100) difference
 
 Pure: rolls in, numbers out. Margins in %p; 'used more' (worse) is positive in d (the margin is lower).
 """
@@ -19,7 +21,16 @@ from barshape import cause as _cause
 from .compare import MIN_ROLLS, N_BOOT, split
 from ..eqview.stats import seed_of
 
-OFF = 0.05  # (%p — a bar whose 100 − Σ groups is further than this from its final margin)
+OFF = 0.5  # (%p — 검토 S8-15a §2: the final margin is an integer (the DB's MARGIN) — its rounding)
+
+
+def _capped(g: dict, f: dict) -> tuple[dict, dict, bool]:
+    """A bar's groups · factors scaled to Σ groups = 100 when it used more (the margin stops at 0)."""
+    tot = sum(float(v or 0.0) for v in g.values())
+    if tot <= 100.0:
+        return g, f, False
+    k = 100.0 / tot
+    return {a: float(v or 0.0) * k for a, v in g.items()}, {a: float(v or 0.0) * k for a, v in f.items()}, True
 
 
 def _mean(rows: list[dict], idx: list[int], k: str) -> float:
@@ -31,7 +42,7 @@ def fall(rolls: list[dict], key: str) -> dict:
     """rolls: [{roll, e (exposure per bar), y (①'s result per bar — the split's Y), settled_at?, groups [{group: %p}], factors
     [{factor: %p}], margin [final margin %p]}] → {total, lo, hi, n_rolls, groups [{key, d, lo, hi, factors [{key, d}]}], check}."""
     G, F = list(_cause.GROUPS), list(_cause.SHAPE_FACTORS)
-    dg, df, n_bars, off = [], [], 0, 0
+    dg, df, n_bars, off, capped = [], [], 0, 0, 0
     for r in rolls:
         sp = split(r["e"], r["y"], r.get("settled_at"))
         if sp is None:
@@ -40,6 +51,10 @@ def fall(rolls: list[dict], key: str) -> dict:
         gr, fr = r.get("groups") or [], r.get("factors") or []
         if len(gr) < len(r["e"]) or len(fr) < len(r["e"]):
             continue
+        gr, fr = list(gr), list(fr)
+        for j in little + much:
+            gr[j], fr[j], c = _capped(gr[j] or {}, fr[j] or {})
+            capped += c
         dg.append([_mean(gr, much, k) - _mean(gr, little, k) for k in G])
         df.append([_mean(fr, much, k) - _mean(fr, little, k) for k in F])
         for j in little + much:
@@ -48,7 +63,7 @@ def fall(rolls: list[dict], key: str) -> dict:
                 continue
             n_bars += 1
             off += abs((100.0 - sum(float(v or 0.0) for v in gr[j].values())) - float(m)) > OFF
-    out: dict = {"n_rolls": len(dg), "total": None, "lo": None, "hi": None, "groups": [], "check": {"n_bars": n_bars, "off": off}}
+    out: dict = {"n_rolls": len(dg), "total": None, "lo": None, "hi": None, "groups": [], "check": {"n_bars": n_bars, "off": off}, "capped": capped}
     if not dg:
         return out
     DG, DF = np.asarray(dg, float), np.asarray(df, float)

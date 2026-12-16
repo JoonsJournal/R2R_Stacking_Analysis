@@ -42,3 +42,20 @@ def test_no_effect_holds_zero_and_few_rolls_no_interval():
     assert all(abs(x["d"]) < 0.15 for x in a["groups"]) and a["lo"] <= 0 <= a["hi"]
     b = fall([_roll(i, 3.0, rng) for i in range(4)], "k3")
     assert b["n_rolls"] == 4 and b["total"] is not None and b["lo"] is None and all(x["lo"] is None for x in b["groups"])
+
+
+def test_a_bar_that_used_more_than_its_margin_is_scaled():
+    """검토 S8-15a §3: two bars of Σ groups 150 → scaled to 100 (groups · factors × 100 ÷ 150) · counted · the sum = the total."""
+    rng = np.random.default_rng(3)
+    rolls = [_roll(i, 0.0, rng) for i in range(6)]
+    r = rolls[0]
+    much = sorted(range(len(r["e"])), key=lambda j: r["e"][j])[-2:]
+    for j in much:
+        f = {k: 0.0 for k in cause.SHAPE_FACTORS}
+        f["f_twist"] = 150.0
+        r["factors"][j] = f
+        r["groups"][j] = {"group_trend": 150.0, "group_jitter": 0.0, "group_datum": 0.0}
+        r["margin"][j] = 0.0
+    a = fall(rolls, "k4")
+    assert a["capped"] == 2 and a["check"]["off"] == 0
+    assert abs(a["total"] + sum(x["d"] for x in a["groups"])) < 1e-3
