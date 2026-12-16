@@ -1,3 +1,10 @@
+**12/16 13:22 — S8-15d 받음(현장: 2판 창에서만 하얘짐 · GPU 장치를 잃음) · rc9 고침 `6b533301` · rc8 CHECK K4 `5b838992`(글만 · rc8 머리 이제 `5b838992`)**
+
+- **고침(rc9 · §4-1 ~ 3)**: 애니메이션 창 몸 `scrollbar-gutter: stable` · 캔버스 크기는 **같은 크기가 150 ms 이어질 때만** 그릴 자리에 들임(ResizeObserver · 그 사이는 옛 자리를 CSS 가 늘림 · 프레임마다 clientWidth 를 읽지 않음 — rc9 는 이미 안 읽음) · 2판 캔버스 높이 = **창 몸의 남은 높이**(가장 작게 240 px) · `window.__animBack` = 그릴 자리를 다시 잡은 수(소크 · 점검이 셈). tsc · 단위 889.
+- **§4-4 같은 꼴 훑기(2판 창 몸의 캔버스)**: 프레임마다 그리는 것은 **애니메이션 하나뿐**. 나머지는 자료 · 크기 · 포인터가 바뀔 때만 그림 · 크기는 ResizeObserver: 롤 매트릭스(MatrixPanel — rAF 1 번 모아 그림 · 크기 바뀔 때 `c.width =`) · 층 히트맵(LayerHeatmaps — 포인터 표시만 rAF · 크기 바뀔 때만) · FP 연속 차트(RollFpRun — 크기 바뀔 때만 · **재생 자리를 받을 때마다 다시 그림 = 후보 B**) · 3D(react-three-fiber 의 제 크기 맞춤) · Bar 3D · 층 프로파일 · FP 창 · 비교 격자 · 설비 격자 · 롤 겹쳐 보기(모두 RO · 바뀔 때만). 같은 고침(150 ms)을 넣을 곳은 FP 연속 차트가 첫 후보 — 목록 보시고.
+- **시험 §3**(17 px 막대 억지 · 경계 훑기 · `anim_scrollbar_check`): r9a 가 끝난 뒤 ~ 21:30.
+- rc8: CHECK_rc8 K4 '2판 애니메이션 창에서 하얘지면 — 창을 크게 · 또는 [옛 화면] 애니메이션' — 코드 0.
+
 **12/16 13:06 — 걸음 0 견줌줄 · 쉼 뒤 받음 → 걸음 1(하루 당김) `7e5be01b` · `0055ff93` · `37cc7d4c` · r9a 백엔드의 진 것 하나 고침 `fe63c90c`**
 
 - **r9a 백엔드(12:56)**: 1209 passed · **1 failed — test_manual**: 내가 `87d5c655`(sway.min_cycles)에서 설명서 html 을 손으로 고쳐 원본 도장(sources.json)이 어긋남 → make_manual 로 다시 `fe63c90c`(test_manual 4 passed · 'company' 0). r9a 의 night 부분(e2e · 2판 점검)은 `6ae0c1be` 로 도는 중(12:56 ~).
