@@ -7,7 +7,9 @@
 // ⑦ the animation's draws (window.__animDraws — the app's own count, 0 on a build before R-5).
 // 검토 S8-12 §3: PROBE=<out.json> — outside drawing (lib/gfxProbe) at the start (20 s) · 10 min · the end, each window of the mode;
 // MODE=old with PROBE: the main page let go (about:blank) once the rolls are read — the old screen alone, as 0.6's.
-// Usage: [SHOWN=1 MODE=pop|hosted|old EQ=SCX16 DUR=1800 SPEED=240 PROBE=out.json] node scripts/anim_fp_soak.cjs <base> [out.json]
+// 검토 S8-15f §3: COUNTS=<out.json> — lib/pageCounts (canvases · contexts · backings · style reads · read-backs · saves · React commits ·
+// DOM mutations by region · CDP layouts · style recalcs) at 20 s · 10 min · the end, each page of the mode.
+// Usage: [SHOWN=1 MODE=pop|hosted|old EQ=SCX16 DUR=1800 SPEED=240 PROBE=out.json COUNTS=out.json] node scripts/anim_fp_soak.cjs <base> [out.json]
 const { chromium } = require('playwright');
 const fs = require('fs');
 const W = require('./lib/win.cjs');
@@ -19,6 +21,8 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
   const probe = require('./lib/gfxProbe.cjs'), probes = [];
   if (process.env.PROBE) await ctx.addInitScript(probe.init);
+  const pc = require('./lib/pageCounts.cjs'), counts = [];
+  if (process.env.COUNTS) await ctx.addInitScript(pc.init);
   await ctx.addInitScript(() => {
     const g = window; g.__frames = 0; g.__lost = 0;
     const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
@@ -56,7 +60,7 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
     if (MODE === 'old') { // (the old screen's animation page — the rolls the card opened)
       const rl = await p.getByTestId('anim-body').last().getAttribute('data-rolls');
       // (its own context: shell=old is remembered in the browser's storage — the main page keeps its frame)
-      const octx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); if (process.env.PROBE) await octx.addInitScript(probe.init); await octx.addInitScript(() => { const g = window; g.__frames = 0; g.__lost = 0; const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); for (const ev of ['webglcontextlost', 'contextlost']) document.addEventListener(ev, () => { g.__lost += 1; }, true); });
+      const octx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); if (process.env.PROBE) await octx.addInitScript(probe.init); if (process.env.COUNTS) await octx.addInitScript(pc.init); await octx.addInitScript(() => { const g = window; g.__frames = 0; g.__lost = 0; const tick = () => { g.__frames += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); for (const ev of ['webglcontextlost', 'contextlost']) document.addEventListener(ev, () => { g.__lost += 1; }, true); });
       anw = await octx.newPage(); anw.on('pageerror', (e) => errors.push(`old: ${String(e).slice(0, 200)}`));
       await anw.goto(`${BASE}/roll-anim?shell=old&eq=${encodeURIComponent(EQ)}&rolls=${encodeURIComponent(rl)}`, { waitUntil: 'networkidle' });
       await anw.getByTestId('anim').first().waitFor({ timeout: 120000 });
@@ -78,7 +82,12 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
     await gpuLog('before');
     let prev = await read(), prevF = fetches; const t0 = Date.now(), marks = [20, 600];
     const probed = MODE === 'old' ? { anim: anw } : pages;
-    const mark = async (label) => { if (process.env.PROBE) probes.push({ t: Math.round((Date.now() - t0) / 1000), ...(await probe.at(label, probed, b)) }); };
+    const mark = async (label) => {
+      if (process.env.PROBE) probes.push({ t: Math.round((Date.now() - t0) / 1000), ...(await probe.at(label, probed, b)) });
+      if (process.env.COUNTS) { const one = { label, t: (Date.now() - t0) / 1000, pages: {} };
+        for (const [k, pg] of Object.entries(probed)) one.pages[k] = { counts: await pc.read(pg), perf: await pc.perf(pg) };
+        counts.push(one); } };
+    if (process.env.COUNTS) for (const pg of Object.values(probed)) await pc.perf(pg);  // (the sessions opened now — their counts from here)
     await probe.at('zero', {}, b);
     while ((Date.now() - t0) / 1000 < DUR) {
       await p.waitForTimeout(10000); await play().catch(() => {});
@@ -101,5 +110,6 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
   if (errors.length) console.log('errors:', errors.slice(0, 3));
   if (OUT) fs.writeFileSync(OUT, JSON.stringify({ summary, rows }, null, 1));
   if (process.env.PROBE) fs.writeFileSync(process.env.PROBE, JSON.stringify(probes, null, 1));
+  if (process.env.COUNTS) fs.writeFileSync(process.env.COUNTS, JSON.stringify(counts, null, 1));
   process.exit(errors.length ? 1 : 0);
 })();
