@@ -31,6 +31,12 @@ def roll_wave(layers: list[dict], win: int, period: float | None = None) -> dict
     else:  # (the cause step's own windows — swayClean as there)
         ridge, fit, _, _ = _ridge(ty, odds, win, ca.SWAY_CLEAN)
     wins = _win_fits(fit, ridge, win)
+    if not period and ca.SWAY_CLEAN:  # (검토 S8-15h §3: the long branch apart, as the cause step — the larger amplitude)
+        rl = ca._ridge_long(ty, win)
+        wl = _win_fits(ty, rl, win)
+        a_s, a_l = ([w["A"] for w in wins if w] if sum(1 for w in wins if w) >= ca.MIN_WINDOWS else []), ([w["A"] for w in wl if w] if sum(1 for w in wl if w) >= ca.MIN_WINDOWS else [])
+        if a_l and (not a_s or float(np.median(a_l)) > float(np.median(a_s))):
+            ridge, fit, wins = rl, ty, wl
     rr = _roll_ratio(ridge)
     if not period and rr is not None and rr < 0.75:  # (unwind: 2-bar windows — as the card)
         w2 = _unwind_fits(fit, wins, win)

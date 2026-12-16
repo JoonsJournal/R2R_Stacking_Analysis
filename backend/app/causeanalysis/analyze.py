@@ -427,7 +427,7 @@ SWAY_CLEAN = True  # (S8_rc9_걸음0_사행_셈 §8 굳힘 1 — on first, U-211
 
 
 def sway_v() -> int:
-    return 5 if SWAY_CLEAN else SWAY_V  # (5: §8 굳힘 — small rolls · the parity line; 4: S8-15a two windows · the share by length)
+    return 6 if SWAY_CLEAN else SWAY_V  # (6: S8-15h — the long branch · small_um setting; 5: §8 굳힘 small · parity; 4: S8-15a)
 
 
 SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from it up, the first lobe's top — S-1)
@@ -437,7 +437,7 @@ SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from
 SHARE_TABLE = ((64, 0.4357), (93, 0.3252), (136, 0.2494), (199, 0.1749), (290, 0.1244), (424, 0.0955), (619, 0.0694), (903, 0.0463),
                (1318, 0.0333), (1923, 0.0246), (2806, 0.0171), (4096, 0.0122))
 SHARE_FLOOR = 0.1
-SMALL_UM = 1.0  # (U-211 ① — 사용자 12/16 15:05 '± 1 µm 아래는 작음'; the step 0 wrote it as min_effect_um ÷ 2 — here min_effect_um is 6)
+SMALL_UM = 1.0  # (U-211 ① — 사용자 12/16 15:05 '± 1 µm 아래는 작음' · the setting cause.json sway.small_um — this when it is missing)
 MIN_WINDOWS = 2  # (검토 S8-15a §1 (가): swayClean — a roll needs two windows with a period, beside half of its windows)
 
 
@@ -477,20 +477,38 @@ def _spectrum_peak(x: np.ndarray) -> tuple[float | None, float]:
 PMAP_ROWS = 48  # (판 2 다시 §9: the period map's rows — 2 ~ 400 layers, log)
 
 
-def _pmap_col(x: np.ndarray) -> list[float]:
+def _pmap_col(x: np.ndarray) -> list[int]:
     """One window's spectrum (Hanning) as the share of its power in PMAP_ROWS period bands (2 ~ 400 layers, log) — a column of
     the period map (판 2 다시 §9 · 검토 S8-15g §2-5: the material only)."""
     x = x[np.isfinite(x)]
     n = len(x)
     if n < 16:
-        return [0.0] * PMAP_ROWS
+        return [0] * PMAP_ROWS
     F = np.abs(np.fft.rfft((x - x.mean()) * np.hanning(n))) ** 2
     k = np.arange(len(F))
     with np.errstate(divide="ignore"):
         per = np.where(k > 0, n / np.maximum(k, 1), np.inf)
     edges = np.geomspace(2.0, 400.0, PMAP_ROWS + 1)
     tot = float(F[(per >= 2.0) & (per <= 400.0)].sum()) or 1.0
-    return [round(float(F[(per >= edges[i]) & (per < edges[i + 1])].sum() / tot), 3) for i in range(PMAP_ROWS)]
+    return [int(round(99 * float(F[(per >= edges[i]) & (per < edges[i + 1])].sum() / tot))) for i in range(PMAP_ROWS)]  # (S8-15h §2: 0 ~ 99 — the answer file's size)
+
+
+def _ridge_long(ty: list[np.ndarray], win: int) -> list:
+    """검토 S8-15h §3 — the long branch (13 layers and up) with swayClean on: the flow as it is (each bar's start only taken off)
+    under a 4-layer moving mean (the parity and the short periods wiped out — a growing parity split does not stand as a long
+    period) · S-1 (_period_top · lo 13 · height 0.3). The amplitude is fitted on the flow without the mean (S-2)."""
+    per = []
+    for i in range(0, max(1, len(ty) - win + 1), max(1, win // 2)):
+        seg = np.concatenate(ty[i:i + win])
+        ok = np.isfinite(seg)
+        if ok.sum() < 3 * 13:
+            per.append(None)
+            continue
+        f = np.interp(np.arange(len(seg)), np.flatnonzero(ok), seg[ok])
+        sm = np.convolve(f, np.ones(4) / 4, mode="same")
+        k, h = _period_top(sm, 13, min(len(seg) // 3, 400))
+        per.append(k if k and h >= 0.3 else None)
+    return per
 
 
 def _parity_jump(ty: list[np.ndarray], odds: list[np.ndarray], chunk: int = 20) -> float | None:
@@ -531,8 +549,7 @@ def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) 
         if pk is not None and pk < SHORT_P and share >= share_min(int(np.isfinite(seg).sum())):
             lag = round(pk, 1)
         else:
-            k, h = _period_top(seg, 2, int(min(len(seg) // 3, 400, hi_bar)))
-            lag = k if k and h >= 0.3 and k >= SHORT_P else None
+            lag = None  # (검토 S8-15h §3: the long branch is read apart — _ridge_long on the flow as it is)
         if lag is not None and abs(lag - 2.1) <= 0.2:  # (2 ± 0.1 — and the spectrum's under 2.1 — the parity's, not a meander)
             lag = None
         per.append(lag)
@@ -641,7 +658,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     win = cfg["sway"]["window_bars"]
     clean = SWAY_CLEAN
     amps, ridges, tys, fits, pars, shares_all = [], [], [], [], [], []
-    floor = SMALL_UM  # (U-211 ① · 굳힘 2: a roll's amplitude under this is 'small')
+    floor = float(cfg["sway"].get("small_um", SMALL_UM))  # (U-211 ① · 검토 S8-15h §1: a roll's amplitude under this is 'small' — the setting)
     for r in rolls:
         L = r["layers"]
         ty, odds = [], []
@@ -658,20 +675,42 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         ridges.append(per_win)
         tys.append(ty)
         fits.append(fit)
-    wins, approx = [], []
-    for ty, rd in zip(fits, ridges):
-        f = _win_fits(ty, rd, win)
+    wins, approx, also, kinds = [], [], [], []
+
+    def branch(ty_: list[np.ndarray], rd: list) -> tuple[list, bool]:
+        f = _win_fits(ty_, rd, win)
         rr = _roll_ratio(rd)
         un = rr is not None and rr < 0.75
         if un:
-            f2 = _unwind_fits(ty, f, win)
+            f2 = _unwind_fits(ty_, f, win)
             f = f2 if any(f2) else f
         if clean and sum(1 for w in f if w) < MIN_WINDOWS:  # (S8-15a §1 (가): one window is not a roll's meander — '창이 모자람')
             f = [None] * len(f)
+        return f, un
+
+    def med_a(f: list) -> float | None:
+        A = [w["A"] for w in f if w]
+        return float(np.median(A)) if A else None
+
+    for k_, (ty, rd) in enumerate(zip(fits, ridges)):
+        f, un = branch(ty, rd)
+        kd, al = ("short" if clean else None), None
+        if clean:  # (검토 S8-15h §3: the long branch apart — on the flow as it is; both standing: the larger amplitude is the roll's kind)
+            rl = _ridge_long(tys[k_], win)
+            fl, unl = branch(tys[k_], rl)
+            a_s, a_l = med_a(f), med_a(fl)
+            if a_l is not None and (a_s is None or a_l > a_s):
+                if a_s is not None:
+                    al = {"kind": "short", "period": round(float(np.median([w["P"] for w in f if w])), 1), "amp": round(a_s, 2)}
+                f, un, kd = fl, unl, "long"
+                ridges[k_] = rl
+            elif a_l is not None:
+                al = {"kind": "long", "period": round(float(np.median([w["P"] for w in fl if w])), 1), "amp": round(a_l, 2)}
         wins.append(f)
         approx.append(bool(un))
-        A = [w["A"] for w in f if w]
-        amps.append(float(np.median(A)) if A else None)
+        also.append(al)
+        kinds.append(kd)
+        amps.append(med_a(f))
     need = MIN_WINDOWS if clean else 1
     stood = [sum(1 for p in rd if p) >= max(need, len(rd) // 2) and any(f) for rd, f in zip(ridges, wins)]
     big = [st and (not clean or (a is not None and a >= floor)) for st, a in zip(stood, amps)]  # (U-211 ①: a small roll does not count)
@@ -714,9 +753,13 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     med_p = float(np.median(fP)) if fP else None
     out = {"key": "sway", "v": sway_v(), "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(round(float(np.median(periods)))) if periods else None, "ridges": ridges,
            "period": round(med_p, 1) if med_p else None, "windows": wins, "approx": approx}
-    if clean:  # (S-8: the kind — the screens draw a short period and a long one apart · S-6: a period of 2 seen too)
-        out["kind"] = None if med_p is None else "short" if med_p < SHORT_P else "long"
+    if clean:  # (S-8 · S8-15h §3: the kind — of the found rolls, the most · per roll its kind and the other branch when it also stood)
+        ks = [k_ for k_, b in zip(kinds, big) if b and k_]
+        out["kind"] = max(set(ks), key=ks.count) if ks else (None if med_p is None else "short" if med_p < SHORT_P else "long")
+        out["kinds"], out["also"] = kinds, also
         out["small_rolls"] = len(small)
+        # (S8-15h §2 asked the first two · the last two from six windows — on X30 (4.6 → 3.6) that reads 0.86 and loses the
+        #  'unwind_roll' reading (< 0.85): the end windows kept — said in NOW for the reviewer)
         er = [f2[-1]["P"] / f2[0]["P"] for f2 in ([w for w in f if w] for f in wins) if len(f2) >= 2 and f2[0]["P"]]
         out["end_ratio"] = round(float(np.median(er)), 2) if er else None  # (굳힘 3: the last window's period ÷ the first's (decimal) — on the card · no verdict)
         # (굳힘 3 · U-211 ②: a short period that shortens — the roll's one turn is 3 ~ 6 sheets: read the winding first · else the guide · roller)
@@ -730,7 +773,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         out["pmap"] = {"rows": [round(float(x), 2) for x in np.geomspace(2.0, 400.0, PMAP_ROWS + 1)],
                        "cols": [[_pmap_col(np.concatenate(ft[i:i + win])) for i in range(0, max(1, len(ft) - win + 1), step)][:64] for ft in fits]}
     if SWAY_CARD:
-        out.update(_sway_card(tys, ridges, win, wins, fits if clean else None))  # (S-4: the flow drawn as it is · the wave folded from the cleaned one)
+        out.update(_sway_card(tys, ridges, win, wins, [t if k_ == 'long' else ft for t, ft, k_ in zip(tys, fits, kinds)] if clean else None))  # (S-4: the flow drawn as it is · the wave folded from the flow its branch was fitted on)
     return out
 
 

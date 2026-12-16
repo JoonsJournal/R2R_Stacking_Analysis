@@ -35,10 +35,14 @@ def _sway(**k):
 
 
 @pytest.mark.parametrize("P, lo, hi", [(38.4, 37.2, 39.6), (150.0, 145.0, 155.0)])
-def test_a_decimal_and_a_long_period_with_their_amplitude(P, lo, hi, monkeypatch):
-    monkeypatch.setattr(ca, "SWAY_CLEAN", False)  # (S-1 · S-2 alone — with swayClean on, a period over half the bar is not seen: S-4)
+@pytest.mark.parametrize("clean", [False, True])
+def test_a_decimal_and_a_long_period_with_their_amplitude(P, lo, hi, clean, monkeypatch):
+    """Off: S-1 · S-2 alone · on: the long branch apart (검토 S8-15h §3 — the flow as it is under a 4-layer mean) — both find them."""
+    monkeypatch.setattr(ca, "SWAY_CLEAN", clean)
     f = _sway(P=P)
-    assert f is not None and f["v"] == ca.SWAY_V and lo <= f["period"] <= hi
+    assert f is not None and f["v"] == ca.sway_v() and lo <= f["period"] <= hi
+    if clean:
+        assert f["kind"] == "long"
     assert all(4.0 <= a <= 6.0 for a in f["per_roll"]) and all(8.0 <= pp <= 12.0 for pp in f["pp"])  # ('물결 ±' = pp ÷ 2 · 80 ~ 120 %)
     w = f["windows"][0]
     assert all({"a", "b", "P", "A", "ph"} <= set(x) for x in w if x)
@@ -119,7 +123,7 @@ def test_sway_clean_off_is_as_before_and_on_reads_the_short_ones(monkeypatch):
     off23 = _scene_sway("X23")
     monkeypatch.setattr(ca, "SWAY_CLEAN", True)
     f = _scene_sway("X24")
-    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 5 and f["small_rolls"] == 0
+    assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 6 and f["small_rolls"] == 0
     assert _scene_sway("X28") is None
     g = _scene_sway("X29")  # (the 4-layer step's sine ± 1.26 µm — each bar fitted on its own (short period): found)
     assert g is not None and not g.get("note") and abs(g["period"] - 4.0) <= 0.1 and all(1.0 <= a <= 1.5 for a in g["per_roll"])

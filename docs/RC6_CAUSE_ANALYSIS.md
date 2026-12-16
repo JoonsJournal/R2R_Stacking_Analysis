@@ -466,6 +466,7 @@
 | `shape.match_same` · `shape.match_diff` | 0.8 · 0.4 | T13 |
 | `stop.min_minutes` · `stop.min_count` | 10 · 3 | 6.6 |
 | `sway.window_bars` | 4 | 6.3 (rc9 걸음 0 사행 셈 S-5: 쓰지 않던 `sway.min_cycles` 지움) |
+| `sway.small_um` | 1.0 | 6.3 (rc9 U-211 ①: 롤 진폭이 이 µm 아래면 '작음' — 찾은 것 · 판정에 안 올림) |
 | `camera.noise_ratio` | 2.0 | 한 대의 고유 흔들림이 나머지의 중앙값의 몇 배면 표시 |
 | `show.*` | 탭·시험마다 켜고 끄기 | 검증을 통과하지 못하면 끈다 |
 
