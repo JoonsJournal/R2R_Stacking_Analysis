@@ -2010,6 +2010,21 @@ def _impact_summary(eq: str, product: str, rt: pd.DataFrame) -> dict | None:
     return impactfile.read(ds, best[1]) if best else None
 
 
+@data.get("/eqview/cardcmp")
+def eqview_cardcmp(ph: str, eq: str, product: str):
+    """카드의 견줌 줄 (걸음 0 견줌줄 §0 ~ §2): the group in view beside the same model's other equipments · the same equipment's
+    other models — the phenomenon map's rows only (nothing reckoned)."""
+    from .eqview import cardcmp as cc
+    from .eqview import job as l1job
+    from .eqview import phenom as ph_
+    from .rolltrend.settings import settings
+    if ph not in ("sway", "radius"):
+        raise HTTPException(422, "ph: sway · radius")
+    ds = l1job.ds_path()
+    rows = ph_.read(ds, l1job.stamp()) if ds is not None else pd.DataFrame()
+    return {**cc.cardcmp(rows, ph, str(eq), str(product), float(settings()["min_effect_um"])), "stamp": l1job.stamp()}
+
+
 @data.get("/eqview/impact/plane")
 def eqview_impact_plane(ph: str = "settle", y: str = "margin", scope: str = "product", product: str = ""):
     """영향 보기 ② 우선순위 평면 (걸음 0 영향보기 ② ④ §1-5): the points of the equipment × model groups (impact/plane) — scope
