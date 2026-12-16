@@ -437,6 +437,7 @@ SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from
 SHARE_TABLE = ((64, 0.4357), (93, 0.3252), (136, 0.2494), (199, 0.1749), (290, 0.1244), (424, 0.0955), (619, 0.0694), (903, 0.0463),
                (1318, 0.0333), (1923, 0.0246), (2806, 0.0171), (4096, 0.0122))
 SHARE_FLOOR = 0.1
+SMALL_UM = 1.0  # (U-211 ① — 사용자 12/16 15:05 '± 1 µm 아래는 작음'; the step 0 wrote it as min_effect_um ÷ 2 — here min_effect_um is 6)
 MIN_WINDOWS = 2  # (검토 S8-15a §1 (가): swayClean — a roll needs two windows with a period, beside half of its windows)
 
 
@@ -473,6 +474,23 @@ def _spectrum_peak(x: np.ndarray) -> tuple[float | None, float]:
     return (n / k if k else None), float(F[max(0, k - 1):k + 2].sum() / tot)
 
 
+def _parity_jump(ty: list[np.ndarray], odds: list[np.ndarray], chunk: int = 20) -> float | None:
+    """굳힘 4: how far the odd − even difference moves inside the bars — per bar the difference of chunk-layer means, its
+    (max − min) ÷ 2; the largest of the window's bars (µm)."""
+    best = None
+    for y, o in zip(ty, odds):
+        y, o = np.asarray(y, float), np.asarray(o, bool)
+        d = []
+        for a in range(0, len(y) - chunk + 1, chunk):
+            yy, oo = y[a:a + chunk], o[a:a + chunk]
+            if np.isfinite(yy[oo]).sum() >= 3 and np.isfinite(yy[~oo]).sum() >= 3:
+                d.append(float(np.nanmean(yy[oo]) - np.nanmean(yy[~oo])))
+        if len(d) >= 2:
+            v = (max(d) - min(d)) / 2.0
+            best = v if best is None else max(best, v)
+    return None if best is None else round(best, 3)
+
+
 def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) -> tuple[list, list[np.ndarray], list]:
     """A roll's windows → (the periods per window · the flow the fit reads · per window the period-2 amplitude where the spectrum's
     peak is under 2.1 layers, else None). Off: S-1 on the flow as it is. On (swayClean): each bar cleaned (S-4) · period 2 ± 0.1
@@ -488,8 +506,7 @@ def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) 
             par.append(None)
             continue
         pk, share = _spectrum_peak(seg)
-        p2 = _wave_fit(seg, 2.0) if pk is not None and pk < 2.1 and share >= share_min(int(np.isfinite(seg).sum())) else None
-        par.append(None if p2 is None else round(p2[1], 3))
+        par.append(_parity_jump(ty[i:i + win], odds[i:i + win]) if pk is not None and pk < 2.1 and share >= share_min(int(np.isfinite(seg).sum())) else None)
         if pk is not None and pk < SHORT_P and share >= share_min(int(np.isfinite(seg).sum())):
             lag = round(pk, 1)
         else:
@@ -551,12 +568,18 @@ def _wave_fit(x: np.ndarray, P: float) -> tuple[float, float, float] | None:
 
 def _win_fits(ty: list[np.ndarray], ridge: list[int | None], win: int) -> list[dict | None]:
     """Each window of the ridge (as _sway made them — `win` bars, half a window apart) fitted on its own period: {a, b (the
-    window's first · end place in the roll, bars joined), P, A, ph} · None where no period stood."""
+    window's first · end place in the roll, bars joined), P, A, ph} · None where no period stood. A short period (under 13 —
+    검토 S8-15g §2-4 X30): its amplitude the middle of the window's bars fitted one by one (a period that shortens a few % over
+    a window of hundreds of cycles slips out of phase and the window's one sine shrinks — each bar keeps it)."""
     off = np.r_[0, np.cumsum([len(t) for t in ty])].astype(int)
     out = []
     for j, i in enumerate(range(0, max(1, len(ty) - win + 1), max(1, win // 2))):
         lag = ridge[j] if j < len(ridge) else None
         f = _wave_fit(np.concatenate(ty[i:i + win]), lag) if lag else None
+        if f is not None and f[0] < SHORT_P:
+            ab = [g[1] for g in (_wave_fit(np.asarray(t, float), f[0]) for t in ty[i:i + win]) if g is not None]
+            if ab:
+                f = (f[0], max(f[1], float(np.median(ab))), f[2])
         out.append(None if f is None else {"a": int(off[i]), "b": int(off[min(i + win, len(ty))]), "P": round(f[0], 2), "A": round(f[1], 3), "ph": round(f[2], 4)})
     return out
 
@@ -597,7 +620,7 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     win = cfg["sway"]["window_bars"]
     clean = SWAY_CLEAN
     amps, ridges, tys, fits, pars = [], [], [], [], []
-    floor = s["min_effect_um"] / 2.0  # (U-211 ① · 굳힘 2: a roll's amplitude under this is 'small' — B3's own half of the smallest effect)
+    floor = SMALL_UM  # (U-211 ① · 굳힘 2: a roll's amplitude under this is 'small')
     for r in rolls:
         L = r["layers"]
         ty, odds = [], []
@@ -672,7 +695,10 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     if clean:  # (S-8: the kind — the screens draw a short period and a long one apart · S-6: a period of 2 seen too)
         out["kind"] = None if med_p is None else "short" if med_p < SHORT_P else "long"
         out["small_rolls"] = len(small)
-        out["end_ratio"] = round(float(np.median(ratios)), 2) if ratios else None  # (굳힘 3: written on the card · no verdict from it)
+        er = [f2[-1]["P"] / f2[0]["P"] for f2 in ([w for w in f if w] for f in wins) if len(f2) >= 2 and f2[0]["P"]]
+        out["end_ratio"] = round(float(np.median(er)), 2) if er else None  # (굳힘 3: the last window's period ÷ the first's (decimal) — on the card · no verdict)
+        # (굳힘 3 · U-211 ②: a short period that shortens — the roll's one turn is 3 ~ 6 sheets: read the winding first · else the guide · roller)
+        out["read"] = "unwind_roll" if out["kind"] == "short" and (tests.get("T12") == "unwind" or (out["end_ratio"] is not None and out["end_ratio"] < 0.85)) else "fixed"
     if SWAY_CARD:
         out.update(_sway_card(tys, ridges, win, wins, fits if clean else None))  # (S-4: the flow drawn as it is · the wave folded from the cleaned one)
     return out

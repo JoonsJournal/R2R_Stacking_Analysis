@@ -787,6 +787,22 @@ scene("X27", "쓸 수 있는 bar 없음 — 모든 bar 가 15 층에서 끝남 (
       n_rolls=2, nb=8, layers=200)
 SCENES["X27"]["file_layers"] = 15  # (gen_scene_files: the files keep the first 15 layers — under the engine's 20: too_short)
 _STEP4 = [1.2, -0.4, -1.2, 0.4]  # (X29: a 4-layer step — µm)
+
+
+def _x30(sc, r, b, u):  # 사행 — 주기 4.6 → 3.6 층(풀림 롤 한 바퀴 · ± 1.5 µm): the phase grows by the period of its place
+    n = sc["nb"] * sc["layers"]
+    k = (b + u) * sc["layers"]
+    p0, p1 = 4.6, 3.6  # (the phase ∫ 2π / P(k) dk with P linear in k)
+    a = (p1 - p0) / n
+    ph = 2 * math.pi * math.log((p0 + a * k) / p0) / a
+    return {"ty": 0.15 * math.sin(ph), "tx": 0.25 * u}
+
+
+scene("X30", "사행 — 풀림 롤 한 바퀴 · 주기 4.6 → 3.6 층 · ±1.5 µm (검토 S8-15g §2-4)", _x30, n_rolls=4, nb=16, layers=240)
+scene("X31", "사행 — 작음 · ±0.6 µm · 주기 4.3 층 (검토 S8-15g §2-4)", lambda sc, r, b, u: {"ty": 0.06 * math.sin(2 * math.pi * (b + u) * sc["layers"] / 4.3), "tx": 0.25 * u},
+      n_rolls=4, nb=16, layers=240)
+scene("X32", "사행 아님 — 홀 · 짝 차가 bar 가운데서 ±20 µm 뜀 (검토 S8-15g §2-4)", lambda sc, r, b, u: {"tx": 0.25 * u}, n_rolls=4, nb=16, layers=240)
+SCENES["X32"]["parity_step"] = 2.0  # (rolltrend_synth: from the bar's middle, Y of the odd layers + 2·size · the even − — the split jumps)
 scene("X28", "사행 없음 — 홀짝 차가 bar 안에서 0 → ± 2 µm 로 자람 (검토 S8-15 §3 · 걸음 0 §6 의 거짓 사행)", lambda sc, r, b, u: {"tx": 0.25 * u},
       n_rolls=4, nb=16, layers=240)
 SCENES["X28"]["parity_grow"] = 0.2  # (rolltrend_synth: Y of the odd layers + 0.2·u·size · the even − — the split grows 0 → ±2 µm in each bar)

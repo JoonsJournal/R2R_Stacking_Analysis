@@ -121,8 +121,8 @@ def test_sway_clean_off_is_as_before_and_on_reads_the_short_ones(monkeypatch):
     f = _scene_sway("X24")
     assert f is not None and f["kind"] == "short" and 3.3 <= f["period"] <= 3.5 and all(1.2 <= a <= 1.8 for a in f["per_roll"]) and f["v"] == 5 and f["small_rolls"] == 0
     assert _scene_sway("X28") is None
-    g = _scene_sway("X29")  # (사행 §8 굳힘 2: its windows' sine is ± 0.4 µm — under 1 µm: 'there — small', not a family)
-    assert g is not None and g.get("note") == "small" and abs(g["period"] - 4.0) <= 0.1 and g["amp"] < 1.0
+    g = _scene_sway("X29")  # (the 4-layer step's sine ± 1.26 µm — each bar fitted on its own (short period): found)
+    assert g is not None and not g.get("note") and abs(g["period"] - 4.0) <= 0.1 and all(1.0 <= a <= 1.5 for a in g["per_roll"])
     on23 = _scene_sway("X23")
     assert on23["kind"] == "long" and abs(on23["period"] - off23["period"]) <= 0.2 and abs(np.median(on23["per_roll"]) - np.median(off23["per_roll"])) <= 0.3
 
@@ -154,3 +154,26 @@ def test_settle_after_a_stop():
     assert a["long"]["min_from"] >= 60 and a["short"]["min_to"] <= 15
     b = ca._settle_after(ys[:2], gaps[:2], settled[:2], 10.0)
     assert b["long"]["n"] == 2 and b["long"]["med"] is None
+
+
+
+def test_the_field_shapes_x30_x31_x32(monkeypatch):
+    """검토 S8-15g §2-4 (swayClean on · min_effect 2): X30 4.6 → 3.6 layers ± 1.5 → short · end ÷ start 0.78 ± 0.05 · read 'unwind_roll' /
+    X31 ± 0.6 · 4.3 → not a family · 'small' / X32 the odd − even difference jumps ± 20 mid bar → not a meander · 'parity' ± 20."""
+    monkeypatch.setattr(ca, "SWAY_CLEAN", True)
+    import sys
+    import warnings
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    import rolltrend_synth as sy
+    from app.rolltrend.cases import analyse
+    warnings.simplefilter("ignore")
+    S = {**settings(), "min_effect_um": 2.0}
+    run = lambda sid: ca._sway([{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]}  # noqa: E731
+                                for f in sy.scene_rolls(sid, size=10, seed=0)], S, {**ca.settings(), "roll_dims": {"core_mm": 1.0, "outer_mm": 3.0}})
+    a = run("X30")
+    assert a["kind"] == "short" and 0.73 <= a["end_ratio"] <= 0.83 and a["read"] == "unwind_roll" and all(1.2 <= x <= 1.8 for x in a["per_roll"])
+    b = run("X31")
+    assert b["note"] == "small" and b["amp"] < 1.0 and abs(b["period"] - 4.3) < 0.2
+    c = run("X32")
+    assert c["note"] == "parity" and 16 <= c["amp"] <= 24

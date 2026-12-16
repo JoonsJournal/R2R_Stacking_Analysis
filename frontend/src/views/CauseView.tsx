@@ -501,7 +501,8 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
   if (tab === 'sway') {
     const g = fam('sway');
     return (<div data-testid="cause-sway">{g && <SwayCard eq={d.equip_id} f={g} rolls={d.rolls} onRoll={toLead} />}{head('가르는 것: 가이드 · 롤러(주기가 늘 같음)인가 감김(주기가 풀릴수록 짧아짐)인가 — 2층보다 짧은 주기는 볼 수 없음')}
-      {g ? <><div className="small">주기 약 {g.period_layers ?? '—'}층 · 주기의 변화(T12) {say(g.tests.T12)} · 롤마다의 진폭(T5) {say(g.tests.T5)}</div>
+      {g ? <><div className="small">주기 약 {(g as { period?: number }).period ?? g.period_layers ?? '—'}층 · 주기의 변화(T12) {say(g.tests.T12)} · 롤마다의 진폭(T5) {say(g.tests.T5)}{(g as { end_ratio?: number | null }).end_ratio != null ? ` · 끝 ÷ 처음 ${(g as { end_ratio?: number }).end_ratio}` : ''}</div>
+        {(g as { read?: string }).read === 'unwind_roll' && <div className="small" data-testid="cause-sway-read">풀림 롤 한 바퀴와 비슷한 주기 — 감김(롤) 쪽을 먼저(보는 법 · 판정 아님)</div>}
         <table className="diag-table small"><tbody>{(g.ridges ?? []).map((rd, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td><td>{rd.map((p) => (p ? p : '·')).join(' ')}</td></tr>)}</tbody></table></>
         : d.sway_note?.note === 'small' ? <div className="small muted" data-testid="cause-sway-small">있음 — 작음 ±{d.sway_note.amp ?? '—'} µm · 주기 {d.sway_note.period ?? '—'} 층 (롤 {d.sway_note.small_rolls ?? 0} · 진폭 1 µm 아래 — 찾은 것 · 판정에 올리지 않음)</div>
         : d.sway_note?.note === 'parity' ? <div className="small muted" data-testid="cause-sway-parity">홀 · 짝의 차가 bar 안에서 크게 바뀜 ±{d.sway_note.amp ?? '—'} µm — 사행이 아님 · 홀짝 갈라짐 · Datum 진단을 보세요</div>

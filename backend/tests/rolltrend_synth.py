@@ -97,6 +97,8 @@ def scene_rolls(sid: str, size: float = 5.0, sigma: float = 1.5, seed: int = 0, 
             v = v + rng.normal(0, 1, (layers, 4, 2)) * sigma * jit[None] + sgn * 0.3 * size
             if sc.get("parity_grow"):  # (X28: the parity split grows inside the bar — Y only)
                 v[:, :, 1] += (sgn[:, :, 0] * sc["parity_grow"] * size * u[:, None])
+            if sc.get("parity_step"):  # (X32: the parity split jumps at the bar's middle — Y only)
+                v[:, :, 1] += (sgn[:, :, 0] * sc["parity_step"] * size * (u[:, None] >= 0.5))
             do, de = v[:20][odd[:20]].mean(0), v[:20][~odd[:20]].mean(0)
             rel = v - np.where(odd[:, None, None], do[None], de[None])
             f = bar_features(z, odd, rel, do, de)
