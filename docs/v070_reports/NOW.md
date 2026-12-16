@@ -1,3 +1,10 @@
+**12/16 13:42 — S8-15e · S8-15f 받음: 가설 A 버림 → 되돌림 `723f7d35` · CHECK_rc8 K4 고침 · 가르는 차례 `ffd4d069` · rc7.1 ↔ rc8 잴 고리 `e9d994ec` · r9a e2e 초록**
+
+- **되돌림(rc9)**: scrollbar-gutter · 2판 캔버스 높이(창 몸) — 현장 '막대 떨림 없음 · 창 크기와 무관'. **남김**: 크기가 150 ms 잠잠해진 뒤에만 그릴 자리 · `__animBack` 셈(해 없음).
+- **rc8 CHECK**(글만 · 머리 `ffd4d069`): K4 → '2판 애니메이션 창에서 하얘지면 [옛 화면] 애니메이션 · 또는 ⋯ › 안전 모드'(창을 크게 — 틀린 길잡이였음) · 표식 표 앞에 **가르는 차례**: 0. 표식 없이 → 1. `cpu` → `nosend` → `noink` → `nokeep` → `fps15` → `scale1`.
+- **잴 고리**(S8-15f §3): `lib/pageCounts` — 캔버스 만든 수 · 2D / WebGL 문맥 · 그릴 자리 넣은 수 · getComputedStyle · toDataURL · getImageData · drawImage(캔버스) · save · React commit(devtools 고리 꼴) · 틀 자리마다 DOM 바뀜 · CDP 배치 · 스타일 셈 · `anim_fp_soak COUNTS=`. 잼은 r9a 뒤 ~ 21:30: rc7.1 태그(`da0c132c`)를 나무 하나에(읽기만 · 태그 그대로) · 장면 사본의 **복제**에(rc7.1 이 rc8 의 사본 파일을 건드리지 않게) · 붙임 · 띄움 · 옛 화면 / rc8 붙임 · 띄움 — 20 분씩.
+- **r9a**: 옛 틀 e2e **904 passed · 16 skipped · exit 0**(13:32) · 2판 점검 단계 2(큰 사본) 도는 중.
+
 **12/16 13:22 — S8-15d 받음(현장: 2판 창에서만 하얘짐 · GPU 장치를 잃음) · rc9 고침 `6b533301` · rc8 CHECK K4 `5b838992`(글만 · rc8 머리 이제 `5b838992`)**
 
 - **고침(rc9 · §4-1 ~ 3)**: 애니메이션 창 몸 `scrollbar-gutter: stable` · 캔버스 크기는 **같은 크기가 150 ms 이어질 때만** 그릴 자리에 들임(ResizeObserver · 그 사이는 옛 자리를 CSS 가 늘림 · 프레임마다 clientWidth 를 읽지 않음 — rc9 는 이미 안 읽음) · 2판 캔버스 높이 = **창 몸의 남은 높이**(가장 작게 240 px) · `window.__animBack` = 그릴 자리를 다시 잡은 수(소크 · 점검이 셈). tsc · 단위 889.
