@@ -13,6 +13,8 @@ import { saveCardPng } from '../lib/cardPng';
 import { OptCarryLine, useOptCarry } from './optCarry';
 import { PLATE_OR } from '../lib/cardPlate';
 import { PlatePanel } from '../views/cause/platePanel';
+import { plateOn } from '../lib/cardPlate';
+import { ImpactFall, ImpactPlane, type Fall } from './impactPanels';
 
 export const EQVIEW_IMPACT: Analysis = {
   url: (q) => `/eqview/impact?${new URLSearchParams({ eq: String(q.cond?.eq ?? ''), product: String(q.cond?.product ?? ''), rolls: ((q.cond?.rolls as string[]) ?? []).join(',') })}`,
@@ -25,7 +27,7 @@ type Pair = { roll: string; few: number; many: number; n_few: number; n_many: nu
 type SizeAxis = { sigma: (number | null)[]; p5_95: (number | null)[]; chance: number | null; n_bars: number; n_rolls: number };
 type Size = { Sx?: SizeAxis; Sy?: SizeAxis; model?: { between_eq: number | null; between_roll: number; within_roll: number } };
 type Answer = { state: 'ready'; n_rolls: number; n_bars: number; order: string[]; ys: string[]; marks: Record<string, number | null>; cells: Cell[];
-  pairs: Record<string, Record<string, Pair[]>>; missing: { roll: string; why: string }[]; size?: Size } | { state: 'missing'; act: 'cause'; why: string; n_rolls: number };
+  pairs: Record<string, Record<string, Pair[]>>; missing: { roll: string; why: string }[]; size?: Size; fall?: Record<string, Record<string, Fall>> } | { state: 'missing'; act: 'cause'; why: string; n_rolls: number };
 
 /** A result where larger is worse (마진 · its share above: larger is better). */
 const WORSE_UP: Record<string, boolean> = { margin: false, bad: true, Tilt: true, Bow: true, Twist: true, Sx: true, Sy: true };
@@ -72,6 +74,8 @@ export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProp
   const cellOf = (ph: string, y: string) => d.cells.find((c) => c.ph === ph && c.y === y);
   const pk = picked && cellOf(picked.ph, picked.y) ? picked : null;
   const pairs = pk ? d.pairs[pk.ph]?.[pk.y] ?? [] : [];
+  // (걸음 0 영향보기 ② ④ §3 다: ① 's cell (else the marked phenomenon · else the first) leads ② · ④ — switch impact24)
+  const on24 = plateOn('impact24'), sel = pk ?? { ph: phMark && d.order.includes(phMark) ? phMark : d.order[0], y: 'margin' };
   return (
     <div ref={box} data-testid="impact-body" data-state="ready" data-rolls={d.n_rolls} data-ph={phMark ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       <OptCarryLine oc={oc} testid="impact-carried" />
@@ -103,14 +107,14 @@ export function ImpactBody({ resolved, win, view, report, open, lead }: BodyProp
           </table>
           <div className="small muted" style={{ marginTop: 8 }}>{t('baro.impact.legend')}</div>{/* (one line — the panel's foot would split it at every ' · ') */}
         </PlatePanel>
-        <PlatePanel testid="g6-priority" title={t('baro.g6.priority')}><div className="small muted">{t('baro.g6.priorityNone')}</div></PlatePanel>
+        <PlatePanel testid="g6-priority" title={t('baro.g6.priority')}>{on24 ? <ImpactPlane root={root} eq={eq} product={product} ph={sel.ph} y={sel.y} /> : <div className="small muted">{t('baro.g6.priorityNone')}</div>}</PlatePanel>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
         <PlatePanel testid="g6-pairs" title={pk ? `${t('baro.g6.pairs')} — ${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}` : t('baro.g6.pairs')}>
           {pk ? <><Pairs pairs={pairs} label={`${t(`baro.impact.ph.${pk.ph}`)} × ${t(`baro.impact.y.${pk.y}`)}`} onRoll={(roll) => { if (root) lead?.({ root, kind: 'roll', id: `${eq}|${product}|${roll}` }); }} />
             <Dose c={cellOf(pk.ph, pk.y)!} /></> : <div className="small muted" data-testid="g6-pairs-none">{t('baro.g6.pairsNone')}</div>}
         </PlatePanel>
-        <PlatePanel testid="g6-fall" title={t('baro.g6.fall')}><div className="small muted">{t('baro.g6.fallNone')}</div></PlatePanel>
+        <PlatePanel testid="g6-fall" title={t('baro.g6.fall')}>{on24 ? <ImpactFall fall={d.fall?.[sel.ph]?.[sel.y]} y={sel.y} first={cellOf(sel.ph, 'margin')?.effect ?? null} /> : <div className="small muted">{t('baro.g6.fallNone')}</div>}</PlatePanel>
         <PlatePanel testid="g6-size" title={t('baro.g6.size')}>{d.size && (d.size.Sx || d.size.Sy) ? <SizeSpread s={d.size} /> : <div className="small muted">{t('baro.g6.sizeNone')}</div>}</PlatePanel>
       </div>
       <div className="small muted" style={{ marginTop: 8 }}>{t('baro.g6.src')}</div>

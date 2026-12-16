@@ -17,6 +17,7 @@ from __future__ import annotations
 import numpy as np
 
 from barshape import cause as _cause
+from barshape import labels as _labels
 
 from .compare import MIN_ROLLS, N_BOOT, split
 from ..eqview.stats import seed_of
@@ -77,6 +78,7 @@ def fall(rolls: list[dict], key: str) -> dict:
         out["lo"], out["hi"] = round(float(np.quantile(tot, 0.025)), 4), round(float(np.quantile(tot, 0.975)), 4)
         lo, hi = np.quantile(bs, 0.025, axis=0), np.quantile(bs, 0.975, axis=0)
     for i, g in enumerate(G):
-        out["groups"].append({"key": g, "d": round(float(eg[i]), 4), "lo": None if lo is None else round(float(lo[i]), 4), "hi": None if hi is None else round(float(hi[i]), 4),
-                              "factors": [{"key": f, "d": round(float(ef[j]), 4)} for j, f in enumerate(F) if _cause.FACTOR_GROUP[f] == g]})
+        out["groups"].append({"key": g, "name": _labels.name(g), "d": round(float(eg[i]), 4), "lo": None if lo is None else round(float(lo[i]), 4),
+                              "hi": None if hi is None else round(float(hi[i]), 4),
+                              "factors": [{"key": f, "name": _labels.name(f), "d": round(float(ef[j]), 4)} for j, f in enumerate(F) if _cause.FACTOR_GROUP[f] == g]})
     return out
