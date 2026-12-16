@@ -33,6 +33,8 @@ const pct = (v: number | undefined) => (v == null ? '–' : `${Math.round(v * 10
 
 /** U-180 §2-2 (검토 S7-93a): the denominator said — the rolls the phenomenon could be seen on out of all (one function: map A ·
  *  map B · 설비 × 모델 비교). None when every roll could be seen. */
+const CALC_SLOT = 45; // (the stale line's height 39 + its 6 px margin — the running line is the same or a little taller)
+
 export function denomLine(c: Cell | undefined): string[] {
   if (!c || c.seen == null || c.seen >= c.n) return [];
   return [t('baro.eqmap.tip.denom', { seen: c.seen, n: c.n, un: c.n - c.seen })];
@@ -101,7 +103,9 @@ export function EqmapBody({ resolved, opt, setOpt, win, fence, report, tip, menu
     <div className="baro-eqmap-body" data-testid="eqmap-body" data-ds={root} data-l1={l1 ? `${l1.done}/${l1.total}` : ''}
       style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 8, gap: 6 }}>
       <DispLine root={root} />{/* (검토 S7-165c 라 · 마: equipments with no computed layer values — said, not an empty map) */}
-      <CalcLine root={root} own={l1 ?? null} testid="eqmap-calc" />{/* (U-201 ①: the labels' progress — this target's a / b and the whole) */}
+      {/* (U-201 ①: the labels' progress — this target's a / b and the whole · 검토 S8-17 §5: its place kept from the start — the line
+          comes ~1 s after the map and, when a setting or a new build makes rolls stale, used to push the map 51 px down under the pointer) */}
+      <div data-testid="eqmap-calc-slot" style={{ flex: 'none', minHeight: CALC_SLOT }}><CalcLine root={root} own={l1 ?? null} testid="eqmap-calc" /></div>
       {data && <Legend hi={hi} />}
       <div style={{ flex: 1, minHeight: 0 }}>
         {data && <EqGrid data={data} view={view} colGlyph={(c) => (c !== 'other' && PHENOMENA.includes(c) ? { set: 'ph', k: c } : null)} /* (U-186 ① #1) */ colTip={colTipOf} label={t('baro.kind.eqmap')} picked={{ rows: sel, cells: cellAt ? [`${cellAt.row}|${cellAt.col}`] : [] }} onPick={onPick} onMenu={onMenu} tip={tip} tipLines={tipOf} band={BAND}
