@@ -1,3 +1,8 @@
+**12/17 07:41 — 게이트 r9b(rc9 `7fff3ab3`): 유닛 889 · 빌드 · 백엔드 1219 지남 → e2e 는 내 실수로 짐 → night.sh 로 다시(night_r9b · e2ewt)**
+
+- e2e 를 rc9wt 에서 돌렸으나 rc9wt 에는 DB 설정 링크(docker/.env)가 없어 seed 가 멈춤 → DB 를 쓰는 spec 이 모두 짐(740 지남 · 82 진 꼴 — audit · db_* · fp · rolltrend …). **앱 탓 아님** — r9a 처럼 e2e · 2판 점검은 `night.sh 7fff3ab3 ~/r2r_v070/night_r9b`(e2ewt — 링크 있음)로 07:41 다시 시작. 어림 끝 12:30 무렵. warm 은 새 차례대로 맨 끝 혼자.
+- 그동안 내 서버 · 시험 0.
+
 **12/17 06:00 — rc8 내보냄(S8-17 §2)**
 
 - 태그 `v0.7.0-rc8`(annotated · 태그 개체 `43192a9b`) → commit **`ffd4d069`**(밤 night_1216 이 돈 머리) · 가지에 글 더 얹지 않음.
