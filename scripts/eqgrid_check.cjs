@@ -58,6 +58,10 @@ const mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
     const sum = st.none + st.pending + st.short + st.zero + st.some;
     check(`② the states add up to rows × cols (${rows} × ${cols} = ${sum}) · some ${st.some} · zero ${st.zero} · short ${st.short}`, sum === rows * cols && st.some > 0 && st.zero > 0 && st.short > 0, st);
     // ③ a row picked in the map is the map's · a drag marks a region
+    // (r9a: a line above the map may come after data-ready — the stale-values line '… 다시 셈 — 약 m 분' after a version bump —
+    //  and push the map ~51 px down: the boxes are read once the map has stood still for 400 ms)
+    const still2 = async () => { let a = '', b = JSON.stringify(await g.boundingBox()); for (let i = 0; i < 40 && a !== b; i++) { await p.waitForTimeout(400); a = b; b = JSON.stringify(await g.boundingBox()); } };
+    await still2();
     const left = await p.locator('[data-testid=eqgrid-rows]').boundingBox(), [kx, ky] = (await g.getAttribute('data-k')).split('x').map(Number);
     const body = await g.boundingBox();
     await p.mouse.click(left.x + 20, left.y + ky / 2); await p.waitForTimeout(150);
