@@ -1,3 +1,9 @@
+**12/16 12:47 — S8-15c 받음 · G6-1 ~ G6-3 `6ae0c1be` · rc9 중간 게이트 r9a 도는 중 · S8-6b §2 의 7 core 어림**
+
+- G6-1 ④ 끝 줄 '더 쓴 마진(합)' · G6-2 '이 폭포(위아래 20 % 뺀 평균)' · G6-3 ② 가로 눈금 셋 — impact_check 8 / 8(그 셋을 줄에 더함).
+- **r9a**(rc9 `6ae0c1be` · 12:47 시작): 유닛 · tsc · 백엔드 pytest → `night.sh 6ae0c1be ~/r2r_v070/night_r9a`(옛 틀 e2e · 2판 점검 전부 — 밤과 같은 길 · e2ewt) · 어림 끝 18:00 무렵(밤 1215 가 4 시간 40 분) · 21:50 앞에 끝나야 — 내 서버 모두 끔(8088 · 8089 · 5188 · 5189). 로그 `logs/gate_r9a.txt` · `night_r9a/_night.txt`.
+- **S8-6b §2 의 7 — core 어림(짓지 않음)**: ① 실험 후보 숲 그림 = baro 만(설비 후보 창 `eqcandBody` 안의 그림 · 서버의 구간 수 그대로) — **core 0 줄**. ② 상세 창 '결과' 탭의 띠(상태별 수 — 큼 · 작음 · 없음 · 판단 불가) = core: `AppDef.resultBand?(follow)` 한 칸(core/app 의 형 +3) · `detail.tsx` 의 결과 탭 위에 띠 그리기(+8) · 띠의 꼴(core/style +8) · 낱말 `core.detail.band.*`(+3) — **core 약 +22 −1**(기준 +1406 −621 → 약 +1428 −622). 걸음 0 은 검토자.
+
 **12/16 11:22 — 영향 ② ④ 고정 자료 · impact_check 8 / 8 · 사진 둘 `9b4ad399` · CHECK_rc9 줄**
 
 - `?cardsheet=impact`: `scripts/impact_fixture.py` 가 시험의 묶음 여섯(먼저 둘 · 지켜봄 둘 · 롤 4 · 답 없음)과 Twist +3 의 롤 여섯을 `impact/plane` · `fall` 로 셈해 `fixtures/impact_g6.json` 에.
