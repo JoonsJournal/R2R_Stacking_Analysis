@@ -388,6 +388,19 @@ def sway_v() -> int:
 
 
 SHORT_P = 13.0  # (S-8: under this, the spectrum's peak gives the period · from it up, the first lobe's top — S-1)
+# (검토 S8-15a §1 (다): the peak's share a window of n layers passes by chance in white noise — its 99 % (1 % false alarm) ·
+#  lengths 64 ~ 4,096 in twelve log steps · seed 20261216 · 2,000 draws each (test_sway_fit makes it again) · between: log
+#  interpolation · never under 0.1)
+SHARE_TABLE = ((64, 0.4357), (93, 0.3252), (136, 0.2494), (199, 0.1749), (290, 0.1244), (424, 0.0955), (619, 0.0694), (903, 0.0463),
+               (1318, 0.0333), (1923, 0.0246), (2806, 0.0171), (4096, 0.0122))
+SHARE_FLOOR = 0.1
+MIN_WINDOWS = 2  # (검토 S8-15a §1 (가): swayClean — a roll needs two windows with a period, beside half of its windows)
+
+
+def share_min(n: int) -> float:
+    """The spectrum peak's share a window of n layers must pass (white noise's 99 % · log interpolation · floor 0.1)."""
+    ln, sh = np.log([a for a, _ in SHARE_TABLE]), [b for _, b in SHARE_TABLE]
+    return float(max(SHARE_FLOOR, np.interp(np.log(max(1, n)), ln, sh)))
 
 
 def _clean_bar(y: np.ndarray, odd: np.ndarray) -> np.ndarray:
@@ -430,7 +443,7 @@ def _ridge(ty: list[np.ndarray], odds: list[np.ndarray], win: int, clean: bool) 
             per.append(lag if lag and h >= 0.3 else None)
             continue
         pk, share = _spectrum_peak(seg)
-        if pk is not None and pk < SHORT_P and share >= 0.1:
+        if pk is not None and pk < SHORT_P and share >= share_min(int(np.isfinite(seg).sum())):
             lag = round(pk, 1)
         else:
             k, h = _period_top(seg, 2, int(min(len(seg) // 3, 400, hi_bar)))
@@ -560,11 +573,14 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         if un:
             f2 = _unwind_fits(ty, f, win)
             f = f2 if any(f2) else f
+        if clean and sum(1 for w in f if w) < MIN_WINDOWS:  # (S8-15a §1 (가): one window is not a roll's meander — '창이 모자람')
+            f = [None] * len(f)
         wins.append(f)
         approx.append(bool(un))
         A = [w["A"] for w in f if w]
         amps.append(float(np.median(A)) if A else None)
-    hits = sum(1 for rd in ridges if sum(1 for p in rd if p) >= max(1, len(rd) // 2))
+    need = MIN_WINDOWS if clean else 1
+    hits = sum(1 for rd, f in zip(ridges, wins) if sum(1 for p in rd if p) >= max(need, len(rd) // 2) and any(f))
     if hits < max(1, len(rolls) // 2 + (1 if len(rolls) > 1 else 0) - 1):
         return None
     facts, tests = {}, {}

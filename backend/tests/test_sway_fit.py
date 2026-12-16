@@ -124,3 +124,12 @@ def test_sway_clean_off_is_as_before_and_on_reads_the_short_ones(monkeypatch):
     assert g is not None and abs(g["period"] - 4.0) <= 0.1
     on23 = _scene_sway("X23")
     assert on23["kind"] == "long" and abs(on23["period"] - off23["period"]) <= 0.2 and abs(np.median(on23["per_roll"]) - np.median(off23["per_roll"])) <= 0.3
+
+
+def test_the_share_table_is_white_noise_99():
+    """검토 S8-15a §1 (다): the table made again — the same numbers (seed · draws · lengths) · the floor · interpolation between."""
+    rng = np.random.default_rng(20261216)
+    for n, want in ca.SHARE_TABLE:
+        got = float(np.quantile([ca._spectrum_peak(rng.normal(0, 1, n))[1] for _ in range(2000)], 0.99))
+        assert abs(got - want) < 5e-4, (n, got, want)
+    assert ca.share_min(64) == pytest.approx(0.4357) and ca.share_min(4096) == 0.1 and 0.1749 > ca.share_min(240) > 0.1244
