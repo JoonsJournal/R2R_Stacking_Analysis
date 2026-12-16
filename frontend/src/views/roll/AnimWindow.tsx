@@ -156,26 +156,6 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const lostHere = useRef(0);
   // (the canvases' css size — read when they resize, never in a frame · R-5 가 5)
   const size = useRef({ W: 0, H: 0, W2: 0, H2: 0 });
-  // (검토 S8-15d §4-3: in a 2판 window the canvas fills the window body's height left (at least 240 px) — not 56 % of the screen,
-  //  which overflowed a window of a usual size and brought its scroll bar; settled the same way (150 ms))
-  const [hostH, setHostH] = useState<number | null>(null);
-  useEffect(() => {
-    const c = cv.current;
-    if (!V.hosted || !c) return undefined;
-    let body: HTMLElement | null = c.parentElement;
-    while (body && getComputedStyle(body).overflowY !== 'auto') body = body.parentElement;
-    if (!body) return undefined;
-    let timer = 0;
-    const fit = () => { window.clearTimeout(timer); timer = window.setTimeout(() => {
-      if (!body) return;
-      const top = c.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
-      setHostH((h) => { const v = Math.max(240, Math.floor(body!.clientHeight - top - 18)); return h != null && Math.abs(h - v) < 2 ? h : v; }); }, 150); };
-    fit();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
-    ro?.observe(body);
-    return () => { window.clearTimeout(timer); ro?.disconnect(); };
-  }, [V.hosted]);
-  const canvasH = V.hosted && hostH != null ? `${hostH}px` : 'min(56vh, 620px)';
   const lastDraw = useRef({ key: '', t: -1e9, n: 0, fn: null as unknown });
   const forceDraw = useRef(true);
   const inkT = useMemo(() => { // (R-5 가 4: the colours read once a theme — a table, never read in a frame)
@@ -597,9 +577,9 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         <span className="muted">{wd('baro.an.infoLine', { f: factor, m: fmt(maxUm, 1) }, `· 편차 ×${factor} · 화살표 최대 = ${fmt(maxUm, 1)} µm`)}{kind === 'rel' ? wd('baro.an.relNote', {}, " · Datum 상대값: bar 의 시작 = 기준(겹침)") : ''}</span></div>
       {turn !== 'off' && turnSide && <div className="row small" style={{ gap: 8 }} data-testid="anim-side-head"><b style={{ flex: 1 }}>{wd('baro.an.sideBefore', {}, '돌리기 전 — 있는 그대로')}</b><b style={{ flex: 1 }}>{wd('baro.an.sideAfter', { c: turnCams, d: turnDeg(turn) }, `돌린 뒤 — ${turnCams} ${turnDeg(turn)}°`)}</b></div>}
       <div style={{ display: turn !== 'off' && turnSide ? 'grid' : 'block', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-      {turn !== 'off' && turnSide && <canvas key={safe ? 'cpu2' : 'gpu2'} ref={cv2} data-testid="anim-canvas-before" style={{ width: '100%', height: canvasH, display: 'block', background: 'var(--panel)', border: '1px solid var(--border)' }} />}
+      {turn !== 'off' && turnSide && <canvas key={safe ? 'cpu2' : 'gpu2'} ref={cv2} data-testid="anim-canvas-before" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)' }} />}
       <div style={{ position: 'relative' }}>
-        <canvas key={safe ? 'cpu' : 'gpu'} ref={cv} data-testid="anim-canvas" data-safe={safe ? 1 : 0} style={{ width: '100%', height: canvasH, display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
+        <canvas key={safe ? 'cpu' : 'gpu'} ref={cv} data-testid="anim-canvas" data-safe={safe ? 1 : 0} style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
           onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => (HL ? HL.tip(null, 0, 0) : setTip(null))} />
         <div className="small anim-legend" style={{ position: 'absolute', right: 8, top: 6, background: 'var(--panel)', padding: '2px 6px', opacity: 0.9 }}>
           <div><span style={{ borderTop: `1.5px dashed ${LAYER.ref}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> {wd('baro.an.lgRef', {}, "롤의 첫 층 (기준)")}</div>
