@@ -2029,7 +2029,8 @@ def eqview_impact_plane(ph: str = "settle", y: str = "margin", scope: str = "pro
     rows = ph_.read(ds, l1job.stamp()) if ds is not None else pd.DataFrame()
     marks = {"margin": 2.0, "bad": 5.0, "Sx": settings()["min_effect_um"], "Sy": settings()["min_effect_um"]}
     out = pl.plane(groups, rows, lambda e, p: _impact_summary(e, p, rt), ph, y, marks)
-    return {**out, "scope": scope, "product": product or None, "stamp": l1job.stamp()}
+    from . import eta
+    return {**out, "scope": scope, "product": product or None, "stamp": l1job.stamp(), "make": {"n": len(out["waiting"]), "eta": eta.eta("plane", len(out["waiting"]))}}  # (§1-4: '묶음 n · 약 m 분' before the press)
 
 
 class PlaneMakeIn(_BaseModel):
@@ -2068,6 +2069,8 @@ def eqview_impact_plane_make(body: PlaneMakeIn, waiter: str | None = None):
             except Exception as e:  # noqa: BLE001 — that group stays '셈 전' · the rest go on
                 logging.getLogger("r2r.impact").warning("평면 셈: %s · %s 못 함 — %s", eq, prod, f"{type(e).__name__}: {e}"[:200])
             job.step(i + 1, f"{eq} · {prod}")
+        from . import eta
+        eta.record("plane", len(todo), time.time() - job.started)
     key = f"plane|{store.key}|{body.scope}|{body.product}"
     job = compjobs.start("plane", key, [("group", "묶음마다 원인 · 영향")], work, _job_ctx(), [1.0],
                          root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
