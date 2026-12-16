@@ -37,6 +37,18 @@ export function mountV07(el: HTMLElement): void {
       createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400 }} data-testid="cardsheet"><m.RadiusCard eq={d.equip_id} f={d.family as never} rolls={d.rolls as never} /></div></StrictMode>); });
     return;
   }
+  // (검토 S8-15b §1: 영향 보기 ② 평면 · ④ 폭포 from the tests' numbers — `?cardsheet=impact[&theme=light]`, no frame · scripts/impact_fixture.py)
+  if (q?.get('cardsheet') === 'impact') {
+    const th = q.get('theme') === 'light' ? 'light' : 'dark'; applyTheme(th);
+    document.body.style.background = color('surface-0', th); document.body.style.color = color('text-1', th);
+    void Promise.all([loadFieldTerms(), import('../impactPanels'), import('../../views/cause/platePanel'), import('../../views/cause/fixtures/impact_g6.json')]).then(([, m, pp, fx]) => {
+      const d = (fx as { default: { eq: string; product: string; plane: unknown; fall: unknown; first: { effect: number; state: string } } }).default;
+      createRoot(el).render(<StrictMode><div className="baro-old" style={{ padding: 16, maxWidth: 1400, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }} data-testid="cardsheet">
+        <pp.PlatePanel testid="g6-priority" title="② 우선순위 — 현상의 크기 × 준 영향"><m.ImpactPlane root={null} eq={d.eq} product={d.product} ph="settle" y="margin" fixture={d.plane as never} /></pp.PlatePanel>
+        <pp.PlatePanel testid="g6-fall" title="④ 무엇을 거쳐서 — 차이 폭포"><m.ImpactFall fall={d.fall as never} y="margin" first={d.first.effect} firstState={d.first.state} /></pp.PlatePanel>
+      </div></StrictMode>); });
+    return;
+  }
   // (걸음 0 S7 사행 §D-1: the card from the meander scene X5 — `?cardsheet=sway[&theme=light]`, no frame · the fixture's flow thinned)
   if (q?.get('cardsheet') === 'sway') {
     const th = q.get('theme') === 'light' ? 'light' : 'dark'; applyTheme(th);

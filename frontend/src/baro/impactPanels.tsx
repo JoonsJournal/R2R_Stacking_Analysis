@@ -70,18 +70,20 @@ export function ImpactFall({ fall, y, first, firstState, onRoll }: { fall: Fall 
 }
 
 type PPoint = { eq: string; product: string; n_rolls: number; n_hit: number; x: number | null; y?: number; lo?: number | null; hi?: number | null; state?: string };
-type Plane = { points: PPoint[]; cannot: PPoint[]; waiting: PPoint[]; marks: { x_mid: number | null; y_mark: number | null; y_kind: 'effect' | 'rho' }; make: { n: number; eta: { s: number } } };
+export type Plane = { points: PPoint[]; cannot: PPoint[]; waiting: PPoint[]; marks: { x_mid: number | null; y_mark: number | null; y_kind: 'effect' | 'rho' }; make: { n: number; eta: { s: number } } };
 
 /** ② — a point = an equipment × model: across the phenomenon's size · up the effect, worse up · four areas by the two lines · the
  *  'cannot' and 'not made' bands under it · this group ringed. */
-export function ImpactPlane({ root, eq, product, ph, y, onPick }: { root: string | null; eq: string; product: string; ph: string; y: string; /** 동기화 나: a point pressed → that group */ onPick?: (eq: string, product: string) => void }) {
+export function ImpactPlane({ root, eq, product, ph, y, onPick, fixture }: { root: string | null; eq: string; product: string; ph: string; y: string; /** 동기화 나: a point pressed → that group */ onPick?: (eq: string, product: string) => void;
+  /** `?cardsheet=impact` (검토 S8-15b §1): the plane given — nothing fetched */ fixture?: Plane }) {
   const [scope, setScope] = useState<'product' | 'all'>('product');
-  const [d, setD] = useState<Plane | null>(null);
+  const [d0, setD] = useState<Plane | null>(null);
+  const d = fixture ?? d0;
   const [k, setK] = useState(0);
   const [job, setJob] = useState<string | null>(null);
   const q = root ? `dataset=${encodeURIComponent(root)}` : '';
   useEffect(() => {
-    if (!root || ph === 'restart') return;
+    if (fixture || !root || ph === 'restart') return;
     let live = true;
     void fetch(`/api/eqview/impact/plane?${q}&${new URLSearchParams({ ph, y, scope, product })}`).then((r) => (r.ok ? r.json() : null)).then((x) => { if (live) setD(x as Plane); }).catch(() => {});
     return () => { live = false; };
@@ -113,7 +115,7 @@ export function ImpactPlane({ root, eq, product, ph, y, onPick }: { root: string
     .then((r) => r.json()).then((j: { job_id?: string | null }) => { if (j.job_id) setJob(j.job_id); else setK((x) => x + 1); }).catch(() => {}); };
   const yb = H - B - 2 * band + 6;
   return (
-    <div data-testid="g6-plane" data-points={pts.length} data-cannot={d.cannot.length} data-waiting={d.waiting.length}>
+    <div data-testid="g6-plane" data-ph={ph} data-y={y} data-points={pts.length} data-cannot={d.cannot.length} data-waiting={d.waiting.length}>
       <div className="row small" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
         <span className="seg" role="group">
           {(['product', 'all'] as const).map((s) => <button key={s} type="button" className={`btn sm${scope === s ? ' on' : ''}`} data-testid={`g6-plane-scope-${s}`} onClick={() => setScope(s)}>{t(`baro.g6.planeScope.${s}`)}</button>)}
@@ -129,8 +131,8 @@ export function ImpactPlane({ root, eq, product, ph, y, onPick }: { root: string
         {xm != null && ym != null && <>
           <text x={W - R - 2} y={T + 12} fontSize={10} textAnchor="end" fill={PLATE_OR}>{t('baro.g6.q.first')}</text>
           <text x={L + 4} y={T + 12} fontSize={10} fill="currentColor" fillOpacity={0.7}>{t('baro.g6.q.sensitive')}</text>
-          <text x={W - R - 2} y={yb - 10} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.7}>{t('baro.g6.q.watch')}</text>
-          <text x={L + 4} y={yb - 10} fontSize={10} fill="currentColor" fillOpacity={0.5}>{t('baro.g6.q.small')}</text></>}
+          <text x={W - R - 2} y={yb - 20} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.7}>{t('baro.g6.q.watch')}</text>
+          <text x={L + 4} y={yb - 20} fontSize={10} fill="currentColor" fillOpacity={0.5}>{t('baro.g6.q.small')}</text></>}
         {pts.map((p) => { const cx = X(p.x!), cy = Y(p.y!), r = p.n_hit >= 10 ? 7 : p.n_hit >= 3 ? 5 : 3.5;
           return (
             <g key={`${p.eq}|${p.product}`} data-testid="g6-plane-point" data-eq={p.eq} data-state={p.state} data-me={me(p) ? 1 : 0} style={{ cursor: onPick ? 'pointer' : undefined }} onClick={() => onPick?.(p.eq, p.product)}>
@@ -145,7 +147,9 @@ export function ImpactPlane({ root, eq, product, ph, y, onPick }: { root: string
             {(list as PPoint[]).filter((p) => p.x != null).map((p) => <circle key={`${p.eq}|${p.product}`} cx={X(p.x!)} cy={by as number} r={3.5} fill="none" stroke="currentColor" strokeOpacity={me(p) ? 1 : 0.5} strokeDasharray="2 2"><title>{tip(p)}</title></circle>)}
           </g>))}
         <text x={W - R} y={H - 4} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.75}>{t('baro.g6.planeX', { ph: t(`baro.impact.ph.${ph}`) })}</text>
-        <text x={4} y={T + 2} fontSize={10} fill="currentColor" fillOpacity={0.75} transform={`rotate(-90 ${12} ${T + 80})`}>{t(d.marks.y_kind === 'rho' ? 'baro.g6.planeYrho' : 'baro.g6.planeY', { y: t(`baro.impact.y.${y}`) })}</text>
+        {(() => { const cy = (T + yb - 6) / 2; return <text x={12} y={cy} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.75} transform={`rotate(-90 12 ${cy})`}>{t(d.marks.y_kind === 'rho' ? 'baro.g6.planeYrho' : 'baro.g6.planeY', { y: t(`baro.impact.y.${y}`) })}</text>; })()}
+        {[0, ym].filter((v): v is number => v != null).map((v) => <text key={`yt${v}`} x={L - 4} y={Y(v) + 3} fontSize={9} textAnchor="end" fill="currentColor" fillOpacity={0.7}>{v}</text>)}
+        {xm != null && <text x={X(xm)} y={yb - 2} fontSize={9} textAnchor="middle" fill="currentColor" fillOpacity={0.7}>{xm.toFixed(1)}</text>}
       </svg>
       {root && <a className="core-btn t-body" data-testid="g6-plane-xlsx" href={`/api/eqview/impact/plane.xlsx?${q}&${new URLSearchParams({ ph, y, scope, product })}`} download>{t('baro.wi.xlsx')}</a>}
     </div>);
