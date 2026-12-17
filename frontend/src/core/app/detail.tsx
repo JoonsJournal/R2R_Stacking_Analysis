@@ -1,7 +1,7 @@
 // The detail pane's view (review S4-14 — FrameApp split; UI_08 1장): its head, path, pin and the four tabs' content from
 // the app's registration — the memory and what it follows are detailState.ts.
 import type { DetailState } from './detailState';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DetailPane, DetailRows, DetailSay } from '../frame';
 import { OptionForm } from '../frame/OptionForm';
 import { optionsOf, setOption } from '../windows/options';
@@ -40,7 +40,7 @@ export function DetailArea({ def, W, S, D, source, nameOf, winLine }: { def: App
             {follow.slice(0, 200).map((x) => <li key={keyOf(x)} className="core-ellipsis">{nameOf(x)}</li>)}
             {follow.length > 200 && <li className="t-label">{t('core.detail.more', { n: follow.length - 200 })}</li>}
           </ul>) : <DetailSay text={t('core.detail.none')} />,
-        result: <>{pin?.win && !W.w.windows[pin.win] ? <DetailSay text={t('core.detail.winClosed')} action={{ text: t('core.detail.unpin'), run: () => D.setPin(null) }} />
+        result: <>{def.resultBand && <ResultBand key={fw ?? ''} states={def.resultBand} />}{pin?.win && !W.w.windows[pin.win] ? <DetailSay text={t('core.detail.winClosed')} action={{ text: t('core.detail.unpin'), run: () => D.setPin(null) }} />
           : winLine ? (<>{/* (S4-25: what the window shows, said here too — then where the rest is) */}
               <div className="core-detail-say t-body" data-testid="detail-winline"><span className="t-label">{t('core.detail.winLine')}</span><span>{winLine}</span></div>
               {r && !parts.includes('result') && <DetailSay text={t(r.more ?? r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} />}</>)
@@ -55,4 +55,26 @@ export function DetailArea({ def, W, S, D, source, nameOf, winLine }: { def: App
         })(),
       }} />
   );
+}
+
+/** rc9 §5 (AppDef.resultBand): one line above '결과' — per state the count of the tab's rows marked `data-band="<id>"` (the
+ *  app's ids · words · colours); pressed: only that state's rows (`hidden` — a marked row sets no inline display; again: all).
+ *  Not shown while no row is marked. */
+function ResultBand({ states }: { states: NonNullable<AppDef['resultBand']> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [n, setN] = useState<Record<string, number>>({}), [only, setOnly] = useState<string | null>(null);
+  useEffect(() => {
+    const box = ref.current?.parentElement;
+    if (!box) return;
+    const count = () => { const c: Record<string, number> = {};
+      box.querySelectorAll<HTMLElement>('[data-band]').forEach((e) => { const k = e.getAttribute('data-band') ?? ''; c[k] = (c[k] ?? 0) + 1; e.hidden = !!only && k !== only; });
+      setN((p) => (JSON.stringify(p) === JSON.stringify(c) ? p : c)); };
+    count();
+    const mo = new MutationObserver(count); mo.observe(box, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [only]);
+  const any = states.some((x) => n[x.id]);
+  return <div ref={ref} className="core-result-band t-body" data-testid="detail-band" data-only={only ?? ''} role="toolbar" aria-label={t('core.detail.band')} style={{ display: any ? 'flex' : 'none', gap: 4, padding: '2px 8px', flexWrap: 'wrap' }}>
+    {states.map((x) => <button key={x.id} type="button" className="core-btn t-body" data-state={x.id} data-n={n[x.id] ?? 0} aria-pressed={only === x.id} disabled={!n[x.id]} onClick={() => setOnly(only === x.id ? null : x.id)}>
+      <i aria-hidden style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 5, background: x.color, marginRight: 4 }} />{t(x.term)} {n[x.id] ?? 0}</button>)}</div>;
 }

@@ -322,6 +322,49 @@ export function moveHost(w: W, o: { win: string; to: string }): Change[] {
   return out;
 }
 
+/** G9 §1 (`sepTabs`): the most windows a separate window holds — one more: '탭이 많음 — 새 별도 창으로'. */
+export const SEP_MAX = 9;
+const rectOf = (v: unknown): Rect | null => {
+  const r = v as Partial<Rect> | null;
+  return r && [r.x, r.y, r.w, r.h].every((n) => typeof n === 'number' && Number.isFinite(n)) && r.w! > 0 && r.h! > 0 ? { x: r.x!, y: r.y!, w: r.w!, h: r.h! } : null;
+};
+/** G9 §1: the open separate windows other than `me` — a host that wrote its screen rect (`host.<h>.at`) and still holds a
+ *  window (a closed one sent its windows home) — with its first tab and how many it holds, in host order (read only). */
+export function sepHosts(w: W, me: string): { host: string; first: string; n: number; at: Rect }[] {
+  return Object.keys(w.hosts).filter((h) => h !== me).sort().flatMap((h) => {
+    const at = rectOf(w.hosts[h]?.at), all = allOf(w, h);
+    if (!at || !all.length) return [];
+    return [{ host: h, first: tabsOf(w, h)[0] ?? all[0], n: all.length, at }];
+  });
+}
+/** G9 §1 ②: the separate window (not `me`) whose screen rect holds the screen point — null: none (a new one opens). */
+export function sepHit(w: W, o: { me: string; sx: number; sy: number }): string | null {
+  const hit = sepHosts(w, o.me).find(({ at }) => o.sx >= at.x && o.sx < at.x + at.w && o.sy >= at.y && o.sy < at.y + at.h);
+  return hit?.host ?? null;
+}
+/** G9 §1: a host can take one more window (under SEP_MAX). */
+export const hasRoom = (w: W, host: string): boolean => allOf(w, host).length < SEP_MAX;
+/** G9 §1: a separate window's screen rect — written only when it differs (none written: null). */
+export function putHostAt(w: W, o: { host: string; at: Rect }): Change[] {
+  const was = rectOf(w.hosts[o.host]?.at), r = { x: Math.round(o.at.x), y: Math.round(o.at.y), w: Math.round(o.at.w), h: Math.round(o.at.h) };
+  return was && was.x === r.x && was.y === r.y && was.w === r.w && was.h === r.h ? [] : [{ key: K.hostAt(o.host), value: r }];
+}
+/** G9 §1 (the browser's ✕ of a separate window): all its windows to the end of `to`'s tab row in their order (the one shown
+ *  there is the one shown here) — its tab · arrangement · screen rect go (it is no longer listed). One act. */
+export function moveAllHost(w: W, o: { from: string; to: string }): Change[] {
+  const wins = allOf(w, o.from);
+  if (o.from === o.to) return [];
+  const out: Change[] = [];
+  let ord = topOrd(w, o.to);
+  for (const id of wins) out.push(put(id, { host: o.to, at: 'tab', ord: ++ord }));
+  const shown = shownTab(w, o.from) ?? wins[wins.length - 1];
+  if (shown) out.push(tabIs(o.to, shown));
+  if (w.hosts[o.from]?.tab !== undefined) out.push({ key: K.hostTab(o.from), gone: true });
+  if (arrOf(w, o.from)) out.push({ key: K.hostArr(o.from), gone: true });
+  if (w.hosts[o.from]?.at != null) out.push({ key: K.hostAt(o.from), gone: true });
+  return out;
+}
+
 /** A window copied (새 창으로 복제): its head · options · view · own values under a new id, a tab right of the one in use. */
 export function cloneWindow(w: W, o: { host: string; win: string; to: string }): Change[] {
   const x = w.windows[o.win];

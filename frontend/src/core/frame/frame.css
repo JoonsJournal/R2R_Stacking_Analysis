@@ -102,7 +102,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-detail-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .core-status { grid-area: status; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--surface-0); border-top: 1px solid var(--stroke-1); }
-.core-say-float { position: absolute; top: 72px; /* below the window heads and toolbars — never over their controls (review S3-5 §4) */ left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; align-items: center; padding: 6px 12px;
+.core-say-float { position: absolute; top: 72px; /* below the window heads and toolbars — never over their controls (review S3-5 §4) */ left: 50%; transform: translateX(-50%); z-index: 39; /* (G9 §2: above the floating windows — 10 + 1…n in the same body — its [되돌리기] was under them; below .core-cover 40 · menus 50) */ display: flex; gap: 8px; align-items: center; padding: 6px 12px;
   border-radius: 6px; background: var(--surface-3); border: 1px solid var(--stroke-2); box-shadow: var(--shadow-pop); }
 .core-board { position: relative; }
 
@@ -235,6 +235,8 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 /* 별도 창 · 얇은 틀 (검토 S7-110 §2 · NOTE_1201d §5): no ribbon · explorer · tab row — the window fills it; the status line stays */
 .core-frame.thin { grid-template-rows: 0 1fr 28px; grid-template-columns: 0 1fr auto; }
 .core-frame.thin .core-ribbon, .core-frame.thin .core-explorer, .core-frame.thin .core-tabs { display: none; }
+/* G9 §1 (sepTabs): a separate window holding two windows or more shows the main window's tab row (one: its head only, as before) */
+.core-frame.thin.thin-tabs .core-tabs { display: flex; }
 .core-frame.present { grid-template-columns: 0 1fr 0; }
 .core-frame.present .core-explorer, .core-frame.present .core-detail { display: none; }
 /* (B-13: never a zoom over the charts — their pointer maths would not know it; only the frame's own rows grow) */
@@ -339,6 +341,14 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-wtab-x:hover { opacity: 1; background: var(--fill-hover); }
 .core-tabs-list { position: relative; display: flex; align-items: center; }
 .core-tabs-menu { position: absolute; right: 0; top: 100%; z-index: 40; min-width: 260px; max-height: 60vh; overflow: auto; }
+/* G9 §2: 창 배치 lines below the window list */
+.core-tabs-more { border-top: 1px solid var(--stroke-1); padding: 4px 0; }
+/* G9 §2: 지금 배치 저장 · 배치 관리 */
+.core-layout-save { display: flex; flex-direction: column; gap: 8px; min-width: 320px; }
+.core-layout-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.core-layout-manage { display: flex; flex-direction: column; gap: 8px; min-width: 360px; }
+.core-layout-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.core-layout-row .core-input { flex: 1 1 180px; }
 .core-tabs-at { color: var(--text-3); margin-left: 8px; }
 .core-main { position: relative; }
 .core-frame.present .core-tabs { zoom: 1.15; }

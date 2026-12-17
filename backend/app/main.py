@@ -2809,6 +2809,186 @@ def eqview_base_make(eps: str = "", waiter: str | None = None):
     return job.snapshot()
 
 
+def _similar_missing(eq: str, model: str) -> dict:
+    """rc9 비슷한 것 찾기: no base for this group yet — its rolls and about how long [만들기] takes (GET never makes one)."""
+    from . import partsbase
+    from .eqview import job
+    p, rt = job.ds_path(), job.rolls()
+    n = int(((rt["eq"].astype(str) == eq) & (rt["product"].astype(str) == model)).sum()) if len(rt) else 0
+    ms = []
+    for (e, m_), _g in (rt.groupby(["eq", "product"], sort=False) if len(rt) else []):
+        rec = partsbase.read(p, str(e), str(m_))
+        if rec and rec.get("base", {}).get("ms_med"):
+            ms.append(float(rec["base"]["ms_med"]))
+    return {"state": "missing", "n_rolls": n, "est_s": round(n * float(np.median(ms)) / 1000, 1) if ms else None, "on": partsbase.ON}
+
+
+@data.get("/eqview/similar/odd")
+def eqview_similar_odd(eq: str, model: str, rolls: str = "", cams: str = "1111", axes: str = "xy"):
+    """rc9 비슷한 것 찾기 §1 [이상 bar] (S8_rc9_step0_similar): every bar's '보통의 몇 배' from the kept base — cameras · axes
+    narrowed: again over those signals from the roll files' traces (read only). No base → 'missing' (never made here)."""
+    from . import partsbase
+    from .eqview import base as bs
+    from .eqview import job
+    from .eqview import similar as sm
+    try:
+        sig = sm.signals(cams, axes)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+    def make():
+        rec = partsbase.read(job.ds_path(), eq, model)
+        if rec is None or not rec.get("base"):
+            return _similar_missing(eq, model)
+        b = rec["base"]
+        scores = None
+        if not sm.is_all(sig):
+            hs = _base_material(eq, model)[0]
+            scores = sm.rescore(b, [bs.reduce(h) for h in hs], sig)
+        inside = {x for x in rolls.split(",") if x} or None
+        return {"state": "ready", "eq": eq, "model": model, "signals": sig, "n_rolls_all": b.get("n_rolls"), **sm.odd(b, inside, scores)}
+    return store.memo(("eqview.similar.odd", eq, model, rolls, cams, axes, job.stamp(), partsbase.version(), store.key), make)
+
+
+@data.get("/eqview/similar/near")
+def eqview_similar_near(eq: str, model: str, cams: str = "1111", axes: str = "xy", cross: int = 0):
+    """rc9 비슷한 것 찾기 §2 [찾기]: the group's common shape against the others' (the same model · or every model with cross=1)
+    — 꼴 거리 = d ÷ max(f_A, f_B) · 닮음 r · 크기 비 — from the kept bases only (none: in 'missing' · this group none: 'missing')."""
+    from . import partsbase
+    from .eqview import job
+    from .eqview import similar as sm
+    try:
+        sig = sm.signals(cams, axes)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+    def make():
+        p, rt = job.ds_path(), job.rolls()
+        if partsbase.read(p, eq, model) is None:
+            return _similar_missing(eq, model)
+        groups = [(str(e), str(m_)) for (e, m_), _g in (rt.groupby(["eq", "product"], sort=False) if len(rt) else [])]
+        bases = {(e, m_): (lambda r: r.get("base") if r else None)(partsbase.read(p, e, m_)) for e, m_ in groups}
+        bases.setdefault((eq, model), (partsbase.read(p, eq, model) or {}).get("base"))
+        return {"state": "ready", "signals": sig, "cross": bool(cross), **sm.near((eq, model), bases, sig, bool(cross))}
+    return store.memo(("eqview.similar.near", eq, model, cams, axes, cross, job.stamp(), partsbase.version(), store.key), make)
+
+
+@data.get("/eqview/similar/bar")
+def eqview_similar_bar(eq: str, model: str, roll: str, uid: str, cams: str = "1111", axes: str = "xy"):
+    """rc9 비슷한 것 찾기 §1 ③: one bar's eight signals over its roll's shape and 25 ~ 75 % band — from that roll's kept file
+    (read only · none kept: 'missing')."""
+    from .eqview import base as bs
+    from .eqview import job
+    from .eqview import similar as sm
+    from .rolltrend import heavy
+    try:
+        sig = sm.signals(cams, axes)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+    def make():
+        h = heavy._read(heavy._path(eq, model, roll))
+        if h is None:
+            return {"state": "missing"}
+        o = sm.bar_overlay(bs.reduce(h), uid, sig)
+        return {"state": "ready", **o} if o else {"state": "none"}
+    return store.memo(("eqview.similar.bar", eq, model, roll, uid, cams, axes, job.stamp(), store.key), make)
+
+
+@data.get("/eqview/similar/shapes")
+def eqview_similar_shapes(eq: str, model: str, others: str = "", cams: str = "1111", axes: str = "xy"):
+    """rc9 비슷한 것 찾기 §2 왼쪽 위: the group's common shape (P_ep) and 25 ~ 75 % band, and up to three other groups' common
+    shapes (others = 'eq|model,…') — from the kept bases only (read · never made; a group without one: in 'missing')."""
+    from . import partsbase
+    from .eqview import job
+    from .eqview import similar as sm
+    try:
+        sig = sm.signals(cams, axes)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    want = [tuple(x.split("|", 1)) for x in others.split(",") if "|" in x][:3]
+
+    def make():
+        p = job.ds_path()
+        rec = partsbase.read(p, eq, model)
+        if rec is None or not rec.get("base"):
+            return _similar_missing(eq, model)
+        me = sm.shapes(rec["base"], sig)
+        if me is None:
+            return {"state": "none", "why": sm.left_why(rec["base"])}
+        out, missing = [], []
+        for e, m_ in want:
+            o = sm.shapes((partsbase.read(p, e, m_) or {}).get("base"), sig, band=False)
+            if o is None:
+                missing.append({"eq": e, "model": m_})
+            else:
+                out.append({"eq": e, "model": m_, **o})
+        return {"state": "ready", "eq": eq, "model": model, "signals": sig, "me": me, "others": out, "missing": missing}
+    return store.memo(("eqview.similar.shapes", eq, model, others, cams, axes, job.stamp(), partsbase.version(), store.key), make)
+
+
+@data.get("/eqview/base/shape")
+def eqview_base_shape(eq: str, model: str, roll: str = ""):
+    """rc9 비슷한 것 찾기 §4 공통 모양 3D: the group's common shape (P_ep) as one bar of 40 bins — per bin the four corners'
+    dx · dy (µm) · its 25 ~ 75 % band · the middle layer count · a chosen roll's shape (roll=) — from the kept base only (read ·
+    never made: none → 'missing' with the rolls and about how long)."""
+    from . import partsbase
+    from .eqview import job
+    from .eqview import similar as sm
+
+    def make():
+        rec = partsbase.read(job.ds_path(), eq, model)
+        if rec is None or not rec.get("base"):
+            return _similar_missing(eq, model)
+        o = sm.shape3d(rec["base"], roll or None)
+        if o is None:
+            return {"state": "none", "why": sm.left_why(rec["base"])}
+        return {"state": "ready", "eq": eq, "model": model, **o}
+    return store.memo(("eqview.base.shape", eq, model, roll, job.stamp(), partsbase.version(), store.key), make)
+
+
+def _similar_epochs(eq: str) -> list[dict]:
+    """§3's boundaries — the camera periods (the data set's epoch table: detected · maintenance.csv) and the equipment records
+    of kind maintenance · camera (equip_records.json): [{at, source: 'epoch' | 'record', how, memo?}]."""
+    from .causeanalysis import records
+    out: list[dict] = []
+    d = getattr(store, "data", None)
+    et = getattr(d, "epoch_table", None) if d is not None else None
+    if et is not None and not et.empty:
+        for r in et[et["equip_id"].astype(str) == eq].itertuples():
+            at = getattr(r, "boundary_time", None)
+            if isinstance(at, str) and at:
+                out.append({"at": at, "source": "epoch", "how": str(getattr(r, "source", "") or "")})
+    for r in records.records_of([eq]).get(eq, []):
+        if r.get("kind") in ("maintenance", "camera") and r.get("at"):
+            out.append({"at": str(r["at"]), "source": "record", "how": str(r["kind"]), "memo": str(r.get("memo") or "")})
+    return out
+
+
+@data.get("/eqview/similar/chart")
+def eqview_similar_chart(eq: str, model: str, cams: str = "1111", axes: str = "xy"):
+    """rc9 비슷한 것 찾기 §3 [모양의 관리도]: the group's rolls in time order — each one's distance from the common shape ÷ the
+    middle one · the limit (middle + 4.45 × MAD — five rolls or more) · the camera periods' and the maintenance records'
+    boundaries — from the kept base only (none: 'missing' · never made here)."""
+    from . import partsbase
+    from .eqview import job
+    from .eqview import similar as sm
+    try:
+        sig = sm.signals(cams, axes)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+    def make():
+        p, rt = job.ds_path(), job.rolls()
+        rec = partsbase.read(p, eq, model)
+        if rec is None or not rec.get("base"):
+            return _similar_missing(eq, model)
+        mine = rt[(rt["eq"].astype(str) == eq) & (rt["product"].astype(str) == model)] if len(rt) else rt
+        t0s = {str(r.roll): str(r.t0) for r in mine.itertuples() if isinstance(getattr(r, "t0", None), str) and r.t0}
+        return {"state": "ready", "eq": eq, "model": model, "signals": sig, **sm.chart(rec["base"], _similar_epochs(eq), sig, t0s)}
+    return store.memo(("eqview.similar.chart", eq, model, cams, axes, job.stamp(), partsbase.version(), store.key), make)
+
+
 @data.get("/eqview/cell")
 def eqview_cell(eq: str, ph: str, model: str | None = None, frm: str | None = Query(None, alias="from"), to: str | None = None):
     """7단계 차례 1 걸음 6: one map cell's rolls (the detail card) — read · seen · came out · size, newest first."""

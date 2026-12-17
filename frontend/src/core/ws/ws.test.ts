@@ -8,6 +8,10 @@ import { makeTree, ref } from '../testkit/process';
 import { load, SHAPE_MARK } from './load';
 import { busKind, K, needed, openWs, value } from './model';
 import sample from './samples/shape-1.json';
+import fileSample from './samples/file-2.json';
+import { fromFile, openChanges } from './file';
+import { allOf, shownTab } from './place';
+import { boardsToTabs } from './up';
 import { targetChanges, targetsOf, view } from './view';
 
 const APP = 'test-app';
@@ -191,6 +195,18 @@ describe('start without waiting · shapes (ARCH_01 6.5 · 6.6 · ARCH_시험 M-3
   it('a private window (no storage): starts empty and lives on the bus', () => {
     const l = load(APP, 1, {}, { raw: null });
     expect([l.store.ok, l.from]).toEqual([false, 'empty']);
+  });
+  it('the workspace file rc9 wrote (shape 2) opens whole — its windows · places · options · picks · separate window (M-3 · G9 §3)', () => {
+    let n = 0;
+    const r = fromFile(JSON.stringify(fileSample), { shape: 2, ups: { 1: boardsToTabs }, host: 'hX', newId: () => `n${++n}`, app: APP, keep: ['g1'] });
+    if (r.err) throw new Error(r.err);
+    const ws = openWs('wX', null);
+    ws.apply(openChanges(ws.model, r, 'hX'));
+    const w = view(ws.model), ids = allOf(w, 'hX');
+    expect([ids.map((id) => w.windows[id].kind), ids.map((id) => w.windows[id].place?.at), shownTab(w, 'hX')]).toEqual([['line', 'grid', 'line', 'grid'], ['tab', 'float', 'tab', 'tab'], 'n1']);
+    expect([w.windows.n1.opt, w.windows.n1.own, w.windows.n2.place?.rect, w.windows.n3.view?.v]).toEqual([{ smooth: true }, { zoom: 4 }, { x: 40, y: 30, w: 500, h: 360 }, { y: [0, 2] }]);
+    expect([w.root, w.roots.st1, w.groups.g1.target, w.sets.s1.members.map((m) => m.id), w.groups.g1.pos, w.kinds.line]).toEqual(['st1', { unit: 'cm' }, 's1', ['A', 'A1'], { box: 'A1' }, { smooth: false }]);
+    expect([r.roots, r.outs]).toEqual([[{ id: 'st1', stamp: '2026-12-17T09:00:00' }], [{ at: { x: 1600, y: 40, w: 800, h: 600 }, wins: ['n4'], tab: 'n4' }]]);
   });
 });
 

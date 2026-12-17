@@ -15,19 +15,20 @@ import { EQVIEW_RELPOINTS } from './relationPoints';
 import { EQVIEW_FLOWMANY } from './causeflowBody';
 import { ASSUME_RUN } from './whatifBody';
 import { EQVIEW_IMPACT } from './impactBody';
+import { SIMILAR_BAR, SIMILAR_CHART, SIMILAR_NEAR, SIMILAR_ODD, SIMILAR_SHAPE3D, SIMILAR_SHAPES } from './similar';
 import { noteStamp } from './dataStamp';
 // The process side's reads from the server: the datasets for the explorer's roots (step 2 ①), and the result adapter
 // (core/results `Server` — step 3, ARCH_04 7 "물음 → 주소"): a registered analysis turns a question into the address of
 // the endpoint it is now (and, for a long one, the job that prepares it first). The answers' stamps come in headers
 // (X-Anda-Data · X-Anda-Boot); the jobs list and one job's waiting places are /q/jobs (backend app/qapi.py).
-export type Dataset = { id: string; name: string; n_bars: number; default?: boolean; dummyReload?: boolean };
+export type Dataset = { id: string; name: string; n_bars: number; default?: boolean; dummyReload?: boolean; /** G9 §3: when it last changed (a workspace file compares it) */ updated?: string | null };
 
 export async function readDatasets(): Promise<Dataset[]> {
   const r = await fetch('/api/datasets');
   if (!r.ok) throw new Error(`${r.status}`);
   const v = (await r.json()) as unknown;
   if (!Array.isArray(v)) throw new Error('not a list');
-  return v.map((d) => ({ id: String(d.id), name: String(d.name), n_bars: Number(d.n_bars) || 0, default: !!d.default, dummyReload: !!d.dummy_reload }));
+  return v.map((d) => ({ id: String(d.id), name: String(d.name), n_bars: Number(d.n_bars) || 0, default: !!d.default, dummyReload: !!d.dummy_reload, updated: typeof d.updated === 'string' ? d.updated : null }));
 }
 
 /** A registered analysis: the address of its answer (with `?dataset=` of the question's root), and for a long one the
@@ -70,6 +71,7 @@ export const ANALYSES: Record<string, Analysis> = {
   'eqview.parts': EQVIEW_PARTS, // (검토 S7-59a — 성분 비교)
   'assume.run': ASSUME_RUN, // (만약 보기 걸음 3)
   'eqview.impact': EQVIEW_IMPACT, // (영향 보기 걸음 2)
+  'eqview.similar.odd': SIMILAR_ODD, 'eqview.similar.bar': SIMILAR_BAR, 'eqview.similar.near': SIMILAR_NEAR, 'eqview.similar.shapes': SIMILAR_SHAPES, 'eqview.similar.chart': SIMILAR_CHART, 'eqview.base.shape': SIMILAR_SHAPE3D, // (rc9 비슷한 것 찾기 (시험) §1 · §2 · §3 · §4)
   'eqview.control': EQVIEW_CONTROL, 'eqview.changes': EQVIEW_CHANGES, 'eqview.beforeafter': EQVIEW_BEFOREAFTER, 'eqview.levels': EQVIEW_LEVELS, 'eqview.pareto': EQVIEW_PARETO, 'eqview.profiles': EQVIEW_PROFILES, 'eqview.candidates': EQVIEW_CANDIDATES, 'eqview.relation': EQVIEW_RELATION, 'eqview.relation.points': EQVIEW_RELPOINTS, 'eqview.flowmany': EQVIEW_FLOWMANY, // (걸음 5 — the control chart · the timeline's change points)
   // 7단계 차례 7 걸음 4 (R5 — 원인의 한 줄): the cause answer of a target's rolls, read only — a roll · Bar window shows its line
   // (7-나) and never starts the computation itself (its reader asks with { start: 'ask' }); the address is the old one

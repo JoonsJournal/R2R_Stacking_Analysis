@@ -18,7 +18,7 @@ import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText, newId } from '../platform';
-import { allOf, arrangedOf, arrangeThese, cloneWindow, moveHost, openSide, pinWindow, reorder } from '../ws/place';
+import { allOf, arrangedOf, arrangeThese, cloneWindow, hasRoom, moveAllHost, moveHost, openSide, pinWindow, putHostAt, reorder, SEP_MAX, sepHit, sepHosts } from '../ws/place';
 import { ancestorOf, resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
@@ -35,6 +35,8 @@ import { useRoots } from './roots';
 import { offForState, setOfWindow, useSelection } from './selection';
 import { findGroups } from './search';
 import { BoardArea } from './windows';
+import { useLayouts } from './layouts';
+import { useWsFile } from './wsfile';
 import { useWorld } from './world';
 
 export function FrameApp({ def }: { def: AppDef }) {
@@ -57,10 +59,26 @@ export function FrameApp({ def }: { def: AppDef }) {
   // (별도 창 걸음 0 §2: a separate window knows the host it came from — its windows go back there when it closes · [본창으로])
   const from = useRef(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('from') : null);
   const home = (id: string) => { if (from.current) W.act(moveHost(view(W.ws.model), { win: id, to: from.current })); };
+  // (G9 §1 `sepTabs`: a separate window holds several windows as tabs — off: one window, as before)
+  const sepTabs = !!(def.sepWin && def.g9?.sepTabs), thin = !!(from.current && def.sepWin);
+  const hostNow = useRef(W.host); hostNow.current = W.host;
+  // (G9 §2 `layouts`: 창 배치 저장 · 불러오기 — the main window's; off: not listed, as before)
+  const LY = useLayouts({ def, W, on: !!def.g9?.layouts && !thin, show: (title, body) => setDialog({ title, body }), close: () => setDialog(null) });
+  // (G9 §3 `wsFile`: 작업 공간 파일 — the main window's; off: the app's off buttons and the start panel's off line, as before)
+  const WF = useWsFile({ def, W, LY, on: !!def.g9?.wsFile && !thin, show: (title, body) => setDialog({ title, body }), close: () => setDialog(null) });
+  const [lmenu, setLmenu] = useState<{ x: number; y: number; opener: HTMLElement | null } | null>(null);
   useEffect(() => { if (!from.current) return; const bye = () => { const w0 = view(W.ws.model);
     for (const id of allOf(w0, W.host)) { try { localStorage.setItem(`anda.out.${w0.windows[id]?.kind}`, JSON.stringify({ x: screenX, y: screenY, w: outerWidth, h: outerHeight })); } catch { /* (no store) */ } }
+    // (G9 §1: all its tabs to the end of the main row in their order — one act · its screen rect goes: no longer listed)
+    if (sepTabs) { W.act(moveAllHost(w0, { from: hostNow.current, to: from.current! })); return; }
     W.act(allOf(w0, W.host).flatMap((id) => moveHost(view(W.ws.model), { win: id, to: from.current! }))); };
     window.addEventListener('beforeunload', bye); return () => window.removeEventListener('beforeunload', bye); }, []); // eslint-disable-line react-hooks/exhaustive-deps — (beforeunload: before the bus says bye at pagehide — world.ts)
+  // (G9 §1 ②: a separate window writes its screen rect — moved · sized · looked at every 2 s, written only when it differs — the
+  //  main window drops a tab inside it into this host instead of opening a new window)
+  useEffect(() => { if (!thin || !sepTabs) return;
+    const put = () => W.act(putHostAt(view(W.ws.model), { host: hostNow.current, at: { x: screenX, y: screenY, w: outerWidth, h: outerHeight } }));
+    put(); const tick = setInterval(put, 2000); window.addEventListener('resize', put);
+    return () => { clearInterval(tick); window.removeEventListener('resize', put); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const hadWin = useRef(false); // (a separate window left with none — its window went home: it closes itself)
   useEffect(() => { if (!from.current) return; if (windowsNow > 0) hadWin.current = true; else if (hadWin.current) window.close(); }, [windowsNow]);
   const sepOpen = (id: string, sx: number, sy: number, gx: number) => { // (§2-1 · 2-3 · 2-4: where it was let go · its last place · undo · blocked)
@@ -68,17 +86,32 @@ export function FrameApp({ def }: { def: AppDef }) {
     let last: { x: number; y: number; w: number; h: number } | null = null; try { last = JSON.parse(localStorage.getItem(`anda.out.${k}`) ?? 'null'); } catch { /* (none) */ }
     const sc = screen as Screen & { availLeft?: number; availTop?: number }; if (last && (last.x < (sc.availLeft ?? 0) - last.w / 2 || last.x > (sc.availLeft ?? 0) + sc.availWidth - 40 || last.y < (sc.availTop ?? 0) - 10 || last.y > (sc.availTop ?? 0) + sc.availHeight - 40)) last = { ...last, x: sx - gx, y: sy - 12 }; // (검토 S7-109 §2-4: off the screens now — the drop point)
     const w = last?.w ?? Math.min(Math.round(screen.availWidth * 0.7), Math.round(el?.width ?? 900)), h = last?.h ?? Math.min(Math.round(screen.availHeight * 0.7), Math.round(el?.height ?? 600));
-    const u = new URL(location.href); u.searchParams.set('take', id); u.searchParams.set('from', W.host);
+    const u = new URL(location.href); u.searchParams.set('take', id); u.searchParams.set('from', from.current ?? W.host); // (G9 §1: from a separate window — the new one's home is the main window too)
     window.open(u.toString(), `anda-${id}`, `popup,noopener,left=${Math.round(last?.x ?? sx - gx)},top=${Math.round(last?.y ?? sy - 12)},width=${w},height=${h}`);
     const name = t(def.kinds.get(k)?.term ?? k);
     W.setSay({ text: t('core.say.sepOut', { name }), act: { term: 'core.say.sepBack', run: () => { W.setSay(undefined); W.act(moveHost(view(W.ws.model), { win: id, to: W.host })); } } });
     setTimeout(() => { if (view(W.ws.model).windows[id]?.place?.host === W.host) W.setSay({ text: t('core.say.sepBlocked'), act: { term: 'core.say.sepRetry', run: () => sepOpen(id, sx, sy, gx) } }); }, 2500); // (noopener: open says nothing — not taken in time: maybe blocked)
   };
+  const nameOfWin = (id: string) => { const k = def.kinds.get(W.w.windows[id]?.kind ?? ''); return k ? t(k.term) : id; };
+  const fullSay = (id: string) => W.setSay({ text: t('core.say.sepFull'), act: { term: 'core.say.sepRetry', run: () => { W.setSay(undefined); sepOpen(id, screenX + 80, screenY + 80, 0); } } });
+  /** G9 §1 ① ②: a window into an open separate window (its host) — full: said, with a new separate window on the line. */
+  const toSep = (id: string, host: string) => {
+    const w0 = view(W.ws.model), was = w0.windows[id]?.place?.host;
+    if (!w0.windows[id] || was === host) return;
+    if (!hasRoom(w0, host)) { fullSay(id); return; }
+    W.act(moveHost(w0, { win: id, to: host }));
+    W.setSay({ text: t('core.say.sepOut', { name: nameOfWin(id) }), act: { term: 'core.say.sepBack', run: () => { W.setSay(undefined); if (was) W.act(moveHost(view(W.ws.model), { win: id, to: was })); } } });
+  };
+  /** A tab let go outside this browser window: inside an open separate window's screen rect — into it (G9 §1 ②) · else a new one. */
+  const outAt = (id: string, sx: number, sy: number, gx: number) => { const h = sepTabs ? sepHit(view(W.ws.model), { me: W.host, sx, sy }) : null; if (h) toSep(id, h); else sepOpen(id, sx, sy, gx); };
+  /** A separate window's head dropped here — a separate window takes it while it has room (G9 §1). */
+  const winIn = (id: string) => { const w0 = view(W.ws.model); if (!w0.windows[id]) return; if (sepTabs && thin && w0.windows[id].place?.host !== W.host && !hasRoom(w0, W.host)) { W.setSay({ text: t('core.say.sepFull') }); return; } W.act(moveHost(w0, { win: id, to: W.host })); };
   useEffect(() => {
-    const win = take.current;
+    const wins = (take.current ?? '').split(',').filter(Boolean); // (G9 §2: a layout's separate window takes its tabs, in order)
+    const win = wins[0];
     if (!win || !W.w.windows[win]) return;
     take.current = null;
-    W.act(moveHost(view(W.ws.model), { win, to: W.host }));
+    for (const id of wins) if (W.w.windows[id]) W.act(moveHost(view(W.ws.model), { win: id, to: W.host }));
     W.sync.focus(win);
     const u = new URL(location.href); u.searchParams.delete('take'); history.replaceState(history.state, '', u.toString());
   });
@@ -184,6 +217,10 @@ export function FrameApp({ def }: { def: AppDef }) {
     presenting, togglePresent: () => setPresenting((v) => !v),
     folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }),
     startOpen: () => setStart(true), findFocus: () => findRef.current?.focus(),
+    layouts: LY.on ? { menu: () => { const b = document.querySelector<HTMLElement>('[data-cmd="layout.menu"]')?.getBoundingClientRect();
+      setLmenu({ x: Math.round(b?.left ?? 200), y: Math.round(b?.bottom ?? 120), opener: document.activeElement instanceof HTMLElement ? document.activeElement : null }); },
+    save: LY.save, manage: LY.manage, none: LY.none(), noWin: LY.noWin() } : undefined,
+    wsFile: WF.on ? { save: WF.save, open: WF.open } : undefined,
   }));
   // step 9: the window in use — its kind, its options, its body's handlers (the commands of the window read these)
   const fwin = W.focused ? W.w.windows[W.focused] : undefined;
@@ -213,7 +250,17 @@ export function FrameApp({ def }: { def: AppDef }) {
   const winTabLine = (id?: string) => (!id || !W.w.windows[id] ? [] : [[{ id: 'win.toBrowserTab', text: t('core.cmd.winToTab'), run: () => {
     // (noopener: a tab opened by script copies this tab's session store — its window id — and would be taken for a copy)
     const u = new URL(location.href); u.searchParams.set('take', id); window.open(u.toString(), '_blank', 'noopener');
-  } }]]);
+  } }, ...sepLines(id)]]);
+  // G9 §1 ①: '별도 창으로 ▸' — 새 별도 창 · each open separate window (its first tab's name + '외 n') · in a separate window [본창으로] too
+  const sepLines = (id: string) => {
+    if (!sepTabs) return [];
+    const at = { x: screenX + (menu?.x ?? 80), y: screenY + (menu?.y ?? 80) };
+    const sub = [{ id: 'win.sep.new', text: t('core.cmd.sepNew'), run: () => sepOpen(id, at.x, at.y, 0) },
+      ...sepHosts(W.w, W.host).map((h) => ({ id: `win.sep.${h.host}`, text: h.n > 1 ? t('core.cmd.sepOf', { name: nameOfWin(h.first), n: h.n - 1 }) : nameOfWin(h.first),
+        off: h.n >= SEP_MAX ? t('core.say.sepFull') : undefined, run: () => toSep(id, h.host) }))];
+    return [{ id: 'win.toSep', text: t('core.cmd.winToSep'), run: () => {}, sub },
+      ...(thin && from.current ? [{ id: 'win.home', text: t('core.cmd.winHome'), run: () => home(id) }] : [])];
+  };
   // rc5 #1 (S9a §3-1): a window's own lines — 📌 · close · close the others · a copy · (arranged) the next cell
   const winPlaceLine = (id?: string) => {
     if (!id || !W.w.windows[id]) return [];
@@ -230,7 +277,8 @@ export function FrameApp({ def }: { def: AppDef }) {
       { id: 'win.closeIt', text: t('core.cmd.close'), run: () => P.close(id) },
       ...(others ? [{ id: 'win.closeOthers', text: t('core.cmd.winCloseOthers'), run: () => P.closeOthers(id) }] : []),
     ];
-    return [rows];
+    // (G9 §1: a separate window's windows are tabs only — no floating · minimizing · arranging in it)
+    return [thin && sepTabs ? rows.filter((x) => !['win.min', 'win.float', 'win.tab', 'win.swapNext'].includes(x.id)) : rows];
   };
   const winTools = (id: string) => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
@@ -270,7 +318,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const closeMenu = () => { const o = menu?.opener; setMenu(null); o?.focus(); };
   return (
     <ResultsContext.Provider value={results}>
-    <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}${from.current && def.sepWin ? ' thin' : ''}`} /* (검토 S7-110 §2 · NOTE_1201d §5: a separate window is a thin frame — its window, head · tools · body · one status line) */ data-shell-frame={def.id}
+    <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}${thin ? ' thin' : ''}${thin && sepTabs && windowsNow > 1 ? ' thin-tabs' : ''}`} /* (검토 S7-110 §2 · NOTE_1201d §5: a separate window is a thin frame — its window, head · tools · body · one status line) */ data-shell-frame={def.id}
       style={E.state.width ? ({ '--explorer-w': `${E.state.width}px` } as CSSProperties) : undefined}>
       <Ribbon tabs={ribbonOf(cmds, tabsOf(def, fkind?.id), ctx(), (id) => run(id))} folded={folded} onFold={(v) => W.putSide('ribbon', { folded: v })} head={{ app: t(def.title),
         center: <SearchBox find={find} inputRef={findRef} hint={t('core.search.hint')} onTab={(x) => { if (!E.state.shown) E.state.toggleShown(); E.view.setFilter(x); }} place={t(def.searchPlace ?? 'core.search.place')} />,
@@ -283,7 +331,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} P={P} gateOf={(k) => def.gate?.(k, ctx()) ?? null} onOutAt={def.sepWin ? sepOpen : undefined} onHome={from.current ? home : undefined} onWinIn={def.sepWin ? (id) => { if (W.w.windows[id]) W.act(moveHost(view(W.ws.model), { win: id, to: W.host })); } : undefined} onTabMenu={(win, x, y) => setMenu({ x, y, ref: null, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, win, tab: true, head: (() => { const k = def.kinds.get(W.w.windows[win]?.kind ?? ''); return k ? t(k.term) : ''; })() })} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
+      <BoardArea def={def} W={W} S={S} P={P} gateOf={(k) => def.gate?.(k, ctx()) ?? null} onOutAt={def.sepWin ? outAt : undefined} onHome={from.current ? home : undefined} onWinIn={def.sepWin ? winIn : undefined} tabsOnly={thin && sepTabs} tabsMore={LY.on ? LY.lines() : undefined} onTabMenu={(win, x, y) => setMenu({ x, y, ref: null, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, win, tab: true, head: (() => { const k = def.kinds.get(W.w.windows[win]?.kind ?? ''); return k ? t(k.term) : ''; })() })} detailWin={D.open ? D.followWin ?? null : null} offerOf={(o) => { const x = cmds.get(o.cmd); return x && !offOf(x, ctx()) ? { term: o.term, run: () => run(o.cmd) } : null; }} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => { const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; // (걸음 2-6: a window's menu closed — the focus back where it was: the chart's keys go on)
         setMenu('kind' in at ? { x, y, ref: at, opener, win } : { x, y, ref: at.ref ?? null, opener, win, place: at.place, refs: at.refs, head: at.head }); }} onLook={(ref, tab) => D.lookAt(ref, tab)} onOpen={(k, at, from) => { openAt.current = at ?? null; const before = new Set(allOf(view(W.ws.model), W.host)); run(`open.${k}`); openAt.current = null;
           // (S7-71 §3 ①: a window a body opens is a tab — [나란히] puts the two side by side)
           const w2 = view(W.ws.model), to = allOf(w2, W.host).find((x) => !before.has(x) && w2.windows[x]?.kind === k) ?? allOf(w2, W.host).find((x) => w2.windows[x]?.kind === k && x !== from);
@@ -293,7 +341,11 @@ export function FrameApp({ def }: { def: AppDef }) {
         <>
           <StartPanel close={() => setStart(false)} cards={(def.start ?? []).map((x) => { const c = cmds.get(x.cmd); return c ? { id: x.cmd, text: c.label?.(ctx()) ?? t(c.term), one: c.one ? t(c.one) : '', icon: x.icon, unit: x.unit,
             off: offOf(c, ctx()), badge: c.badge ? t(c.badge) : undefined, run: () => run(x.cmd) } : null; }).filter((x): x is NonNullable<typeof x> => !!x)}
-            recent={<><span className="t-body">{t('core.start.recentNone')}</span><button type="button" className="core-link t-body" aria-disabled="true" data-tip={t('core.start.openWs')} data-tip-off={t('core.start.openWsOff')}>{t('core.start.openWs')}</button></>} />
+            recent={(() => { const wsOpen = WF.on // (G9 §3: [작업 공간 열기] — a file picked · off: the line as before)
+              ? <button type="button" className="core-link t-body" data-cmd="wsfile.open" data-tip={t('core.wsfile.openOne')} onClick={() => { setStart(false); WF.open(); }}>{t('core.start.openWs')}</button>
+              : <button type="button" className="core-link t-body" aria-disabled="true" data-tip={t('core.start.openWs')} data-tip-off={t('core.start.openWsOff')}>{t('core.start.openWs')}</button>;
+              return LY.on && LY.recent().length ? <><span className="t-label">{t('core.layout.recent')}</span>{LY.recent().map((x) => ( // (G9 §2: up to three, the most recent first)
+                <button key={x.id} type="button" className="core-link t-body" data-layout={x.id} data-tip={t('core.layout.wins', { n: x.n })} onClick={() => { setStart(false); LY.load(x.id); }}>{x.name}</button>))}{WF.on ? wsOpen : null}</> : <><span className="t-body">{t('core.start.recentNone')}</span>{wsOpen}</>; })()} />
         </>
       )}
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
@@ -305,6 +357,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           // (… and last, still over twelve: the frame's window lines one line '창' — U-129)
           const over = own.reduce((n, g) => n + g.length, 0) + nFrame > MENU_MAX && nFrame > 1;
           return [...own, ...(over ? [[{ id: 'win', text: t('core.menu.win'), run: () => {}, sub: frameLines.flat() }]] : frameLines)]; })()} close={closeMenu} />}
+      {lmenu && <QuickMenu x={lmenu.x} y={lmenu.y} head={t('core.cmd.layouts')} groups={LY.lines()} close={() => { const o = lmenu.opener; setLmenu(null); o?.focus(); }} />}
       <StatusLine items={[t('core.status.ready'), ...leadItems, { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (

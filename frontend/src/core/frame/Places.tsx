@@ -10,7 +10,8 @@ import { useOnTop } from './onTop';
 
 export type TabLine = { id: string; kind: string; icon: string; name: string; target?: string; at: 'tab' | 'float' | 'min' | 'out'; arr?: boolean };
 
-export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt, onList, onOutAt, onWinIn }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
+export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, onFloatAt, onList, onOutAt, onWinIn, more }: { tabs: TabLine[]; shown: string | null; all: TabLine[]; onPick: (id: string) => void; onClose: (id: string) => void;
+  /** G9 §2: lines below the ▾ list (창 배치 — save · the saved ones · manage), a group each */ more?: { id: string; text: string; off?: string; run: () => void }[][];
   /** a line of the ▾ list pressed — that window forward, whatever its place (S7-71 §2 c) */ onList?: (id: string) => void;
   /** the tab's own menu (a right click · Shift + F10 on it) */ onMenu?: (id: string, x: number, y: number) => void;
   /** a tab dragged along the row and let go: before `before` (null: the end) */ onMove?: (id: string, before: string | null) => void;
@@ -96,6 +97,16 @@ export function TabStrip({ tabs, shown, all, onPick, onClose, onMenu, onMove, on
                 <span className="core-menu-mark" aria-hidden="true">{x.id === shown ? '✓' : ''}</span><Icon name={x.icon} size={16} />
                 <span className="core-grow">{x.name}{x.target ? ` — ${x.target}` : ''}</span>
                 <span className="t-tick core-tabs-at" data-at={x.at === 'float' && x.arr ? 'arr' : x.at}>{t(`core.tabs.at.${x.at === 'float' && x.arr ? 'arr' : x.at}`)}</span>
+              </div>
+            ))}
+            {(more ?? []).filter((g) => g.length).map((g, gi) => (
+              <div key={gi} role="group" className="core-tabs-more">
+                {g.map((x) => (
+                  <div key={x.id} role="menuitem" tabIndex={-1} aria-disabled={x.off ? true : undefined} className={`core-menu-line t-body${x.off ? ' off' : ''}`} data-cmd={x.id} {...tip({ name: x.text, off: x.off })}
+                    onClick={() => { if (x.off) return; setList(false); x.run(); }} onKeyDown={(e) => { if (e.key === 'Enter' && !x.off) { setList(false); x.run(); } }}>
+                    <span className="core-menu-mark" aria-hidden="true" /><span className="core-grow">{x.text}</span>
+                  </div>
+                ))}
               </div>
             ))}
           </div>

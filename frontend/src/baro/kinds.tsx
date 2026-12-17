@@ -17,7 +17,9 @@ import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
 import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
 import { WhatifBody } from './whatifBody';
-import { ImpactBody } from './impactBody';
+import { ImpactBody, ImpactResult } from './impactBody';
+import { SimilarBody } from './similarBody';
+import { SIMILAR } from './similar';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
@@ -166,7 +168,17 @@ export const KINDS = defineKinds(withDoubleLooks(withRollTarget(withEmptyMenus([
     id: 'impact', term: 'baro.kind.impact', one: 'baro.kind.impact.one', icon: 'a-verdict',
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll'], same: ['product'], mixed: 'refuse', order: 'tree' },
-    options: [], Body: ImpactBody, min: { w: 560, h: 360 },
+    options: [], Body: ImpactBody, detail: { result: ImpactResult } /* (rc9 §5: its cells by state — the detail pane's band counts them) */, min: { w: 560, h: 360 },
+  },
+  { // rc9 비슷한 것 찾기 (시험) (S8_rc9_step0_similar §0): one equipment × model (a roll · bar picked → its equipment × model; the
+    //  rolls picked narrow [이상 bar]) · three tabs under one tool row · the kept parts base only. The switch similarOn — off:
+    //  its open command says '시험 — 꺼짐'.
+    id: 'similar', term: 'baro.kind.similar', one: 'baro.kind.similar.one', icon: 'a-compare', ...(SIMILAR.on ? {} : { off: 'baro.off.similar' }),
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.compare' }], unit: 'baro-unit-roll',
+    follows: 'product', takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' }, // (several groups: paged — the first drawn, the line says how many)
+    options: (['tab', 'cams', 'axes', 'cross', 'ref'] as const).map((key) => ({ key, term: `baro.opt.sim.${key}`, scope: 'window' as const,
+      initial: ({ tab: 'odd', cams: '1111', axes: 'xy', cross: 'in', ref: 'roll' } as const)[key], calc: false, onTarget: 'keep' as const, place: {} })),
+    Body: SimilarBody, min: { w: 640, h: 420 },
   },
   ...(['rollsum'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: 'a-report',

@@ -28,6 +28,11 @@ export function windowId(app: string, fresh?: string): string {
 }
 
 type Started = { ws: Ws; sync: Sync; host: string; newer: boolean; unsaved: string[]; moved: { boards: number; wins: number } | null };
+/** This page (one JS realm): its token and birth. Module level — a frame started twice in one page (React StrictMode's
+ *  double mount in dev) is one page, not a duplicated tab: two tokens made the second start take a new id and copy the
+ *  frame's windows (G9 check: a separate window drew a copy of the window it was sent). */
+const PAGE = { token: newId(), born: Date.now() };
+
 
 function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void; live: (key: string, body: unknown, t: 'live' | 'ptr') => void; readOnly: () => void }): Started {
   const me = windowId(def.id);
@@ -36,7 +41,7 @@ function start(def: AppDef, on: { model: () => void; focus: (id: string | null) 
   if (l.newer) ws.writable = false;
   const sync = openSync({
     me, ws, channel: openChannel(def.id), newId,
-    here: { build: def.build ?? { name: 'dev', made: 0, shape: def.shape }, frame: true, page: { token: newId(), born: Date.now() } },
+    here: { build: def.build ?? { name: 'dev', made: 0, shape: def.shape }, frame: true, page: PAGE },
     on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.readOnly, renamed: on.renamed, signal: (t, key, body) => on.live(key, body, t) },
   });
   // (rc5 #1: the 작업판 of shape 1 became tabs — said once: how many of this frame's)

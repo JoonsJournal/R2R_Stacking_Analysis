@@ -35,7 +35,7 @@ import { RepLine } from '../RepLine';
 import { CtxBand } from '../CtxBand';
 
 const CTX_LEVEL: Record<string, 'roll' | 'bar'> = { 'baro-unit-roll': 'roll', 'baro-unit-bar': 'bar' }; // (7-나 걸음 2: the windows that show the context strip)
-import { SEP_WIN } from '../sepWin';
+import { G9, SEP_WIN } from '../sepWin';
 import { spanZoomNow, spanZoomReady } from '../../lib/useChartNav';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
@@ -79,6 +79,11 @@ function detailRows(tree: BaroTree, refs: TargetRef[]): [string, string][] {
 
 /** The result tab until a window gives results (UI_08 Q4): rolls → the diagnosis in the frame that has it · bars →
  *  the Bar analysis there (ARCH_요약 #8 — the address mark switches this browser's frame, as [DB 연결] does). */
+/** rc9 §5: the detail pane's band — the result rows' states (ids as the rows' `data-band` — 'band-' first: never a word core
+ *  holds, L-2) · words · colours (영향 보기's marks). */
+const RESULT_BAND = [{ id: 'band-big', term: 'baro.band.big', color: '#E07B00' }, { id: 'band-small', term: 'baro.band.small', color: '#F2B266' },
+  { id: 'band-none', term: 'baro.band.none', color: '#9AA3AF' }, { id: 'band-cannot', term: 'baro.band.cannot', color: '#D5DAE1' }];
+
 function resultSay(tree: BaroTree, refs: TargetRef[]) {
   const go = (screen: 'roll' | 'bar', params?: Record<string, string>) => () => {
     toLegacy({ tree, screen, root: refs[0]?.root ?? null, members: refs, params, say: () => {}, words: (n) => t('baro.say.narrowed', n) });
@@ -131,7 +136,7 @@ export function baroApp(): AppDef {
     kinds: KINDS,
     tree,
     // (U-133 · review S5-11 조건 2: a data set received before the dummy split says so on its name — the explorer's root · the list)
-    roots: async () => (await readDatasets()).map((d) => { names.set(d.id, d.name); return { id: d.id, name: d.dummyReload ? t('baro.ds.dummyReload', { name: d.name }) : d.name, n: d.n_bars, isDefault: d.default }; }),
+    roots: async () => (await readDatasets()).map((d) => { names.set(d.id, d.name); return { id: d.id, name: d.dummyReload ? t('baro.ds.dummyReload', { name: d.name }) : d.name, n: d.n_bars, isDefault: d.default, stamp: d.updated ?? null }; }), // (G9 §3: `stamp` — the data set's 'updated')
     server, // (step 7: the frame's result store asks through the one adapter)
     // S4-32: the server's jobs (every one — the old frames' too) for the status line; a root made again cannot be stopped
     jobs: {
@@ -181,14 +186,16 @@ export function baroApp(): AppDef {
     detailKinds: ['roll', 'bar'],
     detailRows: (refs: TargetRef[]) => detailRows(tree, refs),
     resultSay: (refs: TargetRef[]) => resultSay(tree, refs),
+    // (rc9 §5 · S8_rc9_step0_similar: the line above '결과' — the states a result marks its rows with (영향 보기's cells))
+    resultBand: RESULT_BAND,
     // menu lines of this process (UI_07 E-69 · E-70): kept in place, off with the reason (U-46 · U-45)
     tabs: RIBBON_TABS,
     // the 1판's group order on the frame's tabs (R-17 · R-18)
     // 검토 S7-58 §4 · FEEDBACK_1201 M1: 홈 = the windows used most — the rest on their own tabs (and Ctrl K)
     homeKinds: ['fprun', 'rollmatrix', 'bar3d', 'causean'],
     groupOrder: {
-      'tab.file': ['baro.g.data', 'baro.g.ws', 'baro.g.export', 'baro.g.info'],
-      'tab.home': ['core.group.start', 'baro.g.import', 'baro.g.save', 'core.group.windows', 'baro.g.often', 'core.group.arrange', 'core.group.find', 'baro.g.export'],
+      'tab.file': ['baro.g.data', 'baro.g.ws', 'core.group.ws', 'baro.g.export', 'baro.g.info'], // (G9 §3: the frame's 작업 공간 group where the off one was)
+      'tab.home': ['core.group.start', 'baro.g.import', 'baro.g.save', 'core.group.save', 'core.group.windows', 'baro.g.often', 'core.group.arrange', 'core.group.find', 'baro.g.export'],
     },
     searchPlace: 'baro.search.place',
     search: (text, o) => search(tree, text, o),
@@ -214,6 +221,8 @@ export function baroApp(): AppDef {
         if (REP.on && row?.of === 'bar' && !g && refs.length && refs.every((r) => r.kind !== 'bar') && !(c.cur?.kind === 'bar' && refs === c.members && within(tree, c.cur, refs))) { const why = repWhy(refs); if (why) return { off: why, hide: false }; }
         return g; })()),
     sepWin: SEP_WIN.on, // (별도 창 걸음 0 · U-188: the switch — off: '다른 브라우저 탭으로' as before)
+    g9: { ...G9 }, // (G9 §1 · §2 · §3 — each switch apart)
+    wsNote: 'baro.ws.note', // (G9 §3: the save window's line in this app's words)
     unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [

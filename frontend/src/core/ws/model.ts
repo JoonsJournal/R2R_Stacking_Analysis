@@ -47,6 +47,8 @@ export const K = {
   hostLead: (id: string) => `host.${P(id)}.lead`,
   hostAt: (id: string) => `host.${P(id)}.at`,
   hostSide: (id: string) => `host.${P(id)}.side`,
+  /** G9 §2: a saved 창 배치 — one value, replaced whole (core/ws/layout · busKind 'ws' · an older build keeps it unread). */
+  layout: (id: string) => `layout.${P(id)}`,
 };
 
 /** Which bus kind a key travels in (ARCH_01 6.3 · ARCH_03 6.3). */

@@ -23,6 +23,7 @@ import { runXlsx } from './exportJob';
 import { qualityReportUrl } from './qualityReport';
 import { LoadProgressPanel } from './dbSteps';
 import { AlignPanel } from './alignPanel';
+import { G9 } from './sepWin';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
@@ -51,8 +52,9 @@ export const ROWS: Row[] = [
   { id: 'go.data', term: 'baro.c.go.data', one: 'baro.c1.go.data', icon: 'o-db', places: [f('baro.g.data')], panel: 'datasets' }, // (8단계 §2-3: the 2판 data set window)
   { id: 'data.db', term: 'baro.c.data.db', one: 'baro.c1.data.db', icon: 'a-dbin', places: [f('baro.g.data'), h('baro.g.import')], panel: 'db' }, // (8단계 §2-1: the 2판 modal — not the old ① screen)
   { id: 'data.file', term: 'baro.c.data.file', one: 'baro.c1.data.file', icon: 'a-filein', places: [f('baro.g.data'), h('baro.g.import')], panel: 'file' }, // (8단계 §2-2: the 2판 modal)
-  { id: 'ws.save', term: 'baro.c.ws.save', one: 'baro.c1.ws.save', icon: 'save', places: [f('baro.g.ws'), h('baro.g.save')], later: 'baro.off.u46' },
-  { id: 'ws.open', term: 'baro.c.ws.open', one: 'baro.c1.ws.open', icon: 'folder', places: [f('baro.g.ws')], later: 'baro.off.u46' },
+  // (G9 §3: the frame's 작업 공간 저장 · 열기 do it — these off buttons leave the ribbon while the switch is on)
+  { id: 'ws.save', term: 'baro.c.ws.save', one: 'baro.c1.ws.save', icon: 'save', places: G9.wsFile ? [] : [f('baro.g.ws'), h('baro.g.save')], later: 'baro.off.u46' },
+  { id: 'ws.open', term: 'baro.c.ws.open', one: 'baro.c1.ws.open', icon: 'folder', places: G9.wsFile ? [] : [f('baro.g.ws')], later: 'baro.off.u46' },
   { id: 'export.img', term: 'baro.c.export.img', one: 'baro.c1.export.img', icon: 'img', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], view: 'export.img', /* (U-191 카드 PNG: on the 원인 분석 tab too — the card on the tab shown) */ off: 'baro.off.imgByWindow' }, // (U-109: on while the window in use gives a picture),
   { id: 'export.xlsx', term: 'baro.c.export.xlsx', one: 'baro.c1.export.xlsx', icon: 'xls', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.xlsx', off: 'baro.off.byWindow' },
   { id: 'export.md', term: 'baro.c.export.md', one: 'baro.c1.export.md', icon: 'md', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], view: 'export.md', off: 'baro.off.byWindow' }, // (차례 8 걸음 1: the window that has a report — 원인 분석 · 진단)
@@ -89,7 +91,8 @@ export const ROWS: Row[] = [
   // 도구 · 보기 · 도움말
   { id: 'tool.tune', term: 'baro.c.tool.tune', one: 'baro.c1.tool.tune', icon: 'a-tune', places: [o('baro.g.tune')], panel: 'tune' }, // (8단계 §2-5: the 2판 modal)
   { id: 'tool.settings', term: 'baro.c.tool.settings', one: 'baro.c1.tool.settings', icon: 'gear', places: [o('baro.g.tune')], panel: 'settings' }, // (8단계 §2-4)
-  { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
+  // (G9 §2: the frame's 보기 › 창 배치 ▾ does it — this off button leaves the ribbon while the switch is on)
+  { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: G9.layouts ? [] : [o('baro.g.layout')], later: 'baro.off.lastLayout' },
   { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], href: 'manual/index.html' }, // (S7-174a · U-203: rc8 — the manual made from docs (scripts/make_manual.py), a browser tab)
   { id: 'help.keys', term: 'baro.c.help.keys', one: 'baro.c1.help.keys', icon: 'kbd', places: [hp('baro.g.help')], panel: 'keys' }, // (S7-174a)
   { id: 'help.changes', term: 'baro.c.help.changes', one: 'baro.c1.help.changes', icon: 'book', places: [hp('baro.g.build')], panel: 'changes' },
@@ -130,7 +133,7 @@ export function ribbonCommands(tree: BaroTree, unitOf: (kind: string) => string 
   return ROWS.map((x): Command => ({
     id: `baro.${x.id}`, term: x.term, one: x.one, icon: x.icon, scope: 'app',
     // (걸음 2-3: a 넘기기 line is in the quick menus' 넘기기 ▸ too — the frame leaves the off ones out)
-    place: { ribbon: x.places, search: true, ...(x.id === 'help.keys' ? { key: '?' } : {}), // (S7-174a: '?' opens the key help — the frame's one key map)
+    place: { ribbon: x.places, search: !(G9.wsFile && (x.id === 'ws.save' || x.id === 'ws.open')) /* (G9 §3: the frame's own are found) */, ...(x.id === 'help.keys' ? { key: '?' } : {}), // (S7-174a: '?' opens the key help — the frame's one key map)
       ...('level' in x && x.level?.pass ? { menu: 'pass' as const, at: PASS_AT } : {}) },
     ...('later' in x ? { later: x.later, run: () => {} } : 'href' in x ? { run: () => { window.open(new URL(x.href as string, document.baseURI).href, '_blank', 'noopener'); } } : 'view' in x ? {
       when: (cx) => (cx.can?.(x.view) ? null : x.off), run: (cx) => { cx.view?.(x.view); },

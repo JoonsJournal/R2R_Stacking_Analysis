@@ -67,6 +67,7 @@ registerTerms({
   'core.detail.path': '위치',
   'core.detail.none': '선택한 것 없음',
   'core.detail.noResult': '결과를 내는 창이 아직 없습니다 — 다음 판에서',
+  'core.detail.band': '상태별 수 — 누르면 그 상태의 줄만(다시 누르면 모두)',
   'core.detail.noOption': '이 창에는 옵션이 없습니다',
   'core.map.grid.ctrlWheel': '두 축을 함께 확대 — 칸이 찌그러지지 않게',
   'core.map.grid.drag': '영역(두 축) — 창 안의 것 · 퀵 메뉴의 "이것들을 고름"으로 묶음에',
@@ -135,6 +136,9 @@ registerTerms({
   'core.say.sideBySide': '창 {n}개를 좌우로 나란히 — 창마다 제 묶음',
   'core.win.side': '견줌 {i} / {k}',
   'core.win.outDrop': '놓으면 별도 창', 'core.cmd.winHome': '본창으로', 'core.say.sepOut': '별도 창으로 뺐음 — {name}', 'core.say.sepBack': '되돌리기', 'core.say.sepBlocked': '별도 창이 열리지 않음 — 팝업이 막혔을 수 있음', 'core.say.sepRetry': '별도 창으로 열기', // (별도 창 걸음 0)
+  'core.cmd.winToSep': '별도 창으로', 'core.cmd.sepNew': '새 별도 창', 'core.cmd.sepOf': '{name} 외 {n}', 'core.say.sepFull': '탭이 많음 — 새 별도 창으로', // (G9 §1 별도 창의 탭 여럿)
+  'core.group.layout': '창 배치', 'core.cmd.layouts': '창 배치', 'core.cmd.layoutsOne': '창을 놓은 자리를 이름으로 저장하고 다시 불러옴 — 고른 것은 담지 않음', 'core.layout.save': '지금 배치 저장…', 'core.layout.manage': '배치 관리…', 'core.layout.none': '저장한 배치 없음', 'core.layout.noWin': '창이 없음 — 저장할 배치가 없습니다', 'core.layout.name': '배치 이름', 'core.layout.saveBtn': '저장', 'core.layout.cancel': '취소', 'core.layout.replaceAsk': '"{name}" 이(가) 이미 있음 — 바꿀까요', 'core.layout.replaceBtn': '바꾸기', 'core.layout.full': '배치는 {n} 개까지 — 배치 관리에서 하나를 지우고 저장하세요', 'core.layout.saved': '배치 "{name}" 저장 — 창 {n} 개', 'core.layout.loaded': '배치 "{name}" — 창 {n} 개 · 새로 연 것 {m}', 'core.layout.outsMore': '별도 창 {n} 개 더', 'core.layout.outOpen': '열기', 'core.layout.screenAsk': '다른 모니터 자리는 브라우저의 허락이 필요', 'core.layout.screenAllow': '허락', 'core.layout.drop': '지우기', 'core.layout.dropped': '배치 "{name}" 지움', 'core.layout.taken': '같은 이름의 배치가 있음', 'core.layout.wins': '창 {n}', 'core.layout.recent': '최근 창 배치', 'core.layout.manageNote': '이름을 고치면 바로 바뀝니다 (Enter 또는 칸을 떠날 때)', // (G9 §2 창 배치)
+  'core.group.ws': '작업 공간', 'core.group.save': '저장', 'core.wsfile.save': '작업 공간 저장', 'core.wsfile.saveOne': '고른 것 · 창 · 옵션 · 창 배치를 파일로 — 측정값은 넣지 않음', 'core.wsfile.open': '작업 공간 열기', 'core.wsfile.openOne': '저장한 작업 공간 파일을 열어 지금 것과 바꿈', 'core.wsfile.name': '파일 이름', 'core.wsfile.defaultName': '작업공간_{at}', 'core.wsfile.note': '고른 대상의 이름은 들어갑니다 · 측정값은 들어가지 않습니다', 'core.wsfile.saveBtn': '저장', 'core.wsfile.cancel': '취소', 'core.wsfile.saved': '작업 공간 저장 — {name}', 'core.wsfile.notWs': '작업 공간 파일이 아님', 'core.wsfile.newer': '더 새 판에서 만든 파일 — 열 수 없음', 'core.wsfile.noCheck': '자료 목록을 받지 못함 — 열지 않았습니다', 'core.wsfile.otherAsk': '이 파일의 자료가 여기 없음 — 창 배치만 열 수 있습니다 (대상 없이)', 'core.wsfile.layoutOnly': '창 배치만 열기', 'core.wsfile.closeAsk': '지금 열린 창 {n} 개가 닫힙니다', 'core.wsfile.saveFirst': '지금 것을 먼저 저장', 'core.wsfile.openBtn': '열기', 'core.wsfile.opened': '작업 공간 "{name}" — 창 {n} 개', 'core.wsfile.differ': '자료가 저장 때와 다름 — 없는 대상 {n} 개는 빠짐', // (G9 §3 작업 공간 파일)
   'core.win.noFollow': '따르지 않음 — {why}', 'core.win.sideAsk': '나란히 보려면 ', 'core.win.sideOpen': '나란히 열기', // (검토 S7-100 §2 — X1(G))
   'core.menu.sideBySide': '{name} — 묶음마다 나란히 열기 ({n})', 'core.off.notMixed': '고른 것이 한 묶음 — 그대로 엽니다', 'core.off.sideMax': '묶음 {n}개 — {max}개까지 나란히 엽니다',
   'core.menu.detail': '상세 보기', 'core.menu.detailGroup': '상세', // (검토 S7-104 §2: 상세 보기 · 속성 one line)

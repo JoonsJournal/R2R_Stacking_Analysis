@@ -69,6 +69,48 @@ export function sortRows(rows: CandRow[], by: { k: Key; dir: 1 | -1 } | null): C
     return (typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number)) * by.dir; });
 }
 
+/** rc9 §5 실험 후보 숲 그림: per equipment (one row each — the ranking is the equipment's in either row kind) its effect and
+ *  interval as the server gave them · the bars at or under B and at or under C (this answer's cut and the other cut's
+ *  answer — B only = ≤ B − ≤ C) · the largest effect first; rows without an effect left out. */
+export type ForestRow = { equip: string; cls: string; effect: number; lo: number | null; hi: number | null; few: boolean; c: number | null; b: number | null; n: number };
+export function forestRows(rows: CandRow[], other: CandRow[] | null, cut: 'B' | 'C'): ForestRow[] {
+  const seen = new Set<string>(), alt = new Map((other ?? []).map((r) => [r.equip, r.rank?.bad_observed ?? null] as const));
+  const out: ForestRow[] = [];
+  for (const r of rows) {
+    const k = r.rank;
+    if (seen.has(r.equip) || !k || k.effect == null || k.cls === '자료 부족') continue;
+    seen.add(r.equip);
+    const here = k.bad_observed ?? null, there = alt.has(r.equip) ? alt.get(r.equip)! : null;
+    const atC = cut === 'C' ? here : there, atB = cut === 'B' ? here : there;
+    out.push({ equip: r.equip, cls: k.cls, effect: k.effect, lo: k.ci_lo, hi: k.ci_hi, few: k.cls === '표본 적음', c: atC, b: atB != null && atC != null ? Math.max(0, atB - atC) : null, n: k.n_bars });
+  }
+  return out.sort((a, b) => b.effect - a.effect || a.equip.localeCompare(b.equip));
+}
+
+/** The forest beside the table: x = the table's own effect axis (0 the vertical line) · point = effect · whiskers = the
+ *  interval · right: the share of bars at or under C (dark) and B only (light) stacked. */
+function EqcandForest({ rows, lim, col }: { rows: ForestRow[]; lim: number; col: (n: string) => string }) {
+  const RH = 18, LW = 74, AX = 160, BW = 90, top = 18, W = LW + AX + 12 + BW + 8, X = (v: number) => LW + ((v + lim) / (2 * lim)) * AX;
+  const share = rows.reduce((m, r) => (r.n > 0 && r.c != null ? Math.max(m, (r.c + (r.b ?? 0)) / r.n) : m), 0) || 1;
+  return (
+    <svg data-testid="eqcand-forest" data-n={rows.length} width={W} height={top + rows.length * RH + 6} role="img" aria-label={t('baro.eqcand.forest')} style={{ flex: 'none', color: col('text-2') }}>
+      <text x={LW} y={11} fontSize={10} fill="currentColor">{t('baro.eqcand.forestEffect')}</text>
+      <text x={LW + AX + 12} y={11} fontSize={10} fill="currentColor">{t('baro.eqcand.forestBC')}</text>
+      <line x1={X(0)} x2={X(0)} y1={top - 2} y2={top + rows.length * RH} stroke={col('stroke-3')} />
+      {rows.map((r, i) => { const y = top + i * RH + RH / 2, c = CLS_COLOR[r.cls] ?? col('stroke-3'), bw = (v: number | null) => (v != null && r.n > 0 ? (BW * v) / r.n / share : 0);
+        return (
+          <g key={r.equip} data-testid="eqcand-forest-row" data-equip={r.equip} data-v={r.effect} data-lo={r.lo ?? ''} data-hi={r.hi ?? ''} data-c={r.c ?? ''} data-b={r.b ?? ''}>
+            <title>{`${r.equip} · ${r.effect >= 0 ? '+' : ''}${fmt(r.effect, 2)} (${fmt(r.lo ?? NaN, 2)} ~ ${fmt(r.hi ?? NaN, 2)}) · ${t('baro.eqcand.forestTip', { c: r.c ?? '–', b: r.b ?? '–', n: r.n })}`}</title>
+            <text x={LW - 6} y={y + 4} fontSize={11} textAnchor="end" fill={col('text-1')}>{r.equip}</text>
+            {r.lo != null && r.hi != null && <><line x1={X(r.lo)} x2={X(r.hi)} y1={y} y2={y} stroke={c} strokeWidth={2} strokeDasharray={r.few ? '3 2' : undefined} />
+              <line x1={X(r.lo)} x2={X(r.lo)} y1={y - 4} y2={y + 4} stroke={c} /><line x1={X(r.hi)} x2={X(r.hi)} y1={y - 4} y2={y + 4} stroke={c} /></>}
+            <circle cx={X(r.effect)} cy={y} r={3.5} fill={r.few ? 'none' : c} stroke={c} />
+            <rect x={LW + AX + 12} y={y - 5} width={bw(r.c)} height={10} fill={CLS_COLOR['문제']} />
+            <rect x={LW + AX + 12 + bw(r.c)} y={y - 5} width={bw(r.b)} height={10} fill={CLS_COLOR['문제']} fillOpacity={0.35} />
+          </g>); })}
+    </svg>);
+}
+
 export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, view, lead }: BodyProps) {
   const th = theme();
   const col = (n: string) => color(n, th);
@@ -79,6 +121,9 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, v
   const q = useMemo(() => (root ? candQuestion(root, resolved.key, eqKey ? eqKey.split(',') : [], cut, ph, rowBy) : null), [root, resolved.key, eqKey, cut, ph, rowBy]);
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Cands | null;
+  // (rc9 §5 숲 그림: the other cut's answer — its ≤ B / ≤ C counts for the stacked bars; the same question the [B | C] switch asks)
+  const q2 = useMemo(() => (root ? candQuestion(root, resolved.key, eqKey ? eqKey.split(',') : [], cut === 'C' ? 'B' : 'C', ph, rowBy) : null), [root, resolved.key, eqKey, cut, ph, rowBy]);
+  const d2 = (useResult(`${win}~cut`, q2, 'sum').cell?.data ?? null) as Cands | null;
   // (걸음 3: the ribbon's 'Excel 로' — the server writes the same rows: sheets 후보 · 조건)
   const xurl = `/api/eqview/candidates.xlsx?${enc({ cut, ph, eqs: eqKey, by: rowBy === 'ep' ? 'ep' : '', dataset: root })}`;
   useWindowHandlers(win, { 'export.xlsx': () => { void runXlsx(xurl, `experiment_candidates_${cut}${rowBy === 'ep' ? '_ep' : ''}.xlsx`, (s) => say?.(s)); } }, (id) => id !== 'export.xlsx' || !!d);
@@ -89,6 +134,7 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, v
   const picked = (view.get('eqcand.picked') as string | null | undefined) ?? null;
   const setPicked = (v: string | null) => view.set('eqcand.picked', v);
   const rows = useMemo(() => sortRows((d?.rows ?? []).filter((x) => !opt.judged || (x.rank && !SAMPLE.has(x.rank.cls))), by), [d, by, opt.judged]);
+  const forest = useMemo(() => forestRows(rows, d2?.rows ?? null, cut), [rows, d2, cut]); // (the table's rows — the same numbers in the same set)
   useEffect(() => { report?.({ line: d ? t(d.by === 'ep' ? 'baro.eqcand.lineEp' : 'baro.eqcand.line', { a: d.rows.length, b: d.n_all }) : null }); }, [d?.rows.length, d?.n_all, d?.by, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <div className="small muted" data-testid="eqcand-body" style={{ padding: 12 }}>{t('baro.eqcand.loading')}</div>;
   const cc = { eq: [d.split_can, d.split_n] as [number, number], model: [0, 0] as [number, number] };
@@ -109,7 +155,8 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, v
       {d.available && d.rows.length > 0 && d.judged === 0 && <div className="warn-txt" data-testid="eqcand-few">{t('baro.eqcand.few', { b: d.levels.judge_min_bars ?? 50, r: d.levels.judge_min_rolls ?? 5 })}</div>}
       {pending && <div data-testid="eqcand-pending" style={{ color: col('text-3') }}>{t('baro.eqcand.pending', { a: d.l1?.done ?? 0, b: d.l1?.total ?? 0 })}</div>}
       {weak && <div data-testid="eqcand-split-line" style={{ color: col('text-3') }}>{t('baro.eqcand.splitHead', { ph: t(`baro.eqmap.ph.${ph}`) })} {splitLine({ groups: d.split_groups ?? 0 }, cc)}</div>}
-      <table style={{ borderCollapse: 'collapse', marginTop: 6 }} data-testid="eqcand-table"><thead><tr>
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', marginTop: 6 }}>
+      <table style={{ borderCollapse: 'collapse' }} data-testid="eqcand-table"><thead><tr>
         {head('equip', '설비')}{head('cls', '판정', true)}{head('effect', '설비 효과 %p', true)}{head('bad', d.by === 'ep' ? `${cut} 이하 몫` : `${cut} 이하 ÷ 기대`, d.by !== 'ep')}{head(null, '추세', true)}{head('n', '표본', d.by !== 'ep')}
         {head('phen', '주 현상')}{!weak && head(null, `가름 — ${t(`baro.eqmap.ph.${ph}`)}`)}{head(null, '다음에 확인할 것')}
       </tr></thead><tbody>
@@ -137,6 +184,8 @@ export function EqcandBody({ resolved, win, opt, tip, menu, look, report, say, v
                 {nx.length ? <>{nx[0]}{nx.length > 1 && <span style={{ color: col('text-3') }}> 외 {nx.length - 1}</span>}</> : ''}</td>
             </tr>); })}
       </tbody></table>
+      {forest.length > 0 && <EqcandForest rows={forest} lim={lim} col={col} />}
+      </div>
       {!rows.length && <div data-testid="eqcand-none" style={{ marginTop: 8 }}>{t('baro.eqcand.none')}</div>}
       <div style={{ marginTop: 8, color: col('text-3') }} data-testid="eqcand-legend">{t('baro.eqcand.legend', { cut })}</div>
     </div>

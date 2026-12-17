@@ -4,3 +4,5 @@ export { openStore, placeOf, memoryRaw, later, shapesOf, type Store, type Rec, t
 export { makeClock, type Clock } from './clock';
 export { copyText, type CopyResult } from './copy';
 export { fileName, namePart, stamp, newId } from './names';
+export { screensAsk, screensCan } from './screens';
+export { pickText, saveText } from './files';

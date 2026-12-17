@@ -175,6 +175,24 @@ function SizeSpread({ s }: { s: Size }) {
 }
 
 /** rc8 판 6 ①: the plate's marks — big = a full orange disc · small = half · none = a ring · cannot = a dash. */
+/** rc9 §5 the detail pane's '결과': one line per cell (phenomenon × result — mark · effect) marked with its state for the
+ *  frame's band (big · small (seen as small) · none · cannot) — the body's question (the store answers once). */
+export const bandOfState = (s: Cell['state']): string => `band-${s === 'yes' ? 'small' : s}`;
+export function ImpactResult({ resolved, win }: BodyProps) {
+  const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
+  const root = resolved.units[0]?.ref.root ?? null;
+  const [eq, product] = (rolls[0] ?? '').split('|');
+  const q = useMemo<Question | null>(() => (root && eq && product ? { what: 'eqview.impact', root, target: resolved.key, cond: { eq, product, rolls: rolls.map((r) => r.split('|').slice(2).join('|')) } } : null),
+    [root, eq, product, rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const d = (useResult(win, q, 'sum').cell?.data ?? null) as Answer | null;
+  if (!d || d.state !== 'ready') return null;
+  return (
+    <ul className="core-detail-list t-body" data-testid="impact-result" data-n={d.cells.length}>
+      {d.cells.map((c) => { const w = cellWords(c);
+        return <li key={`${c.ph}|${c.y}`} data-band={bandOfState(c.state)} data-ph={c.ph} data-y={c.y}>{`${t(`baro.impact.ph.${c.ph}`)} × ${t(`baro.impact.y.${c.y}`)} — ${w.arrow}${w.glyph} ${w.num}`}</li>; })}
+    </ul>);
+}
+
 export function Mark({ state }: { state: Cell['state'] }) {
   if (state === 'cannot') return <span className="muted" style={{ fontSize: 16 }}>—</span>;
   const r = 10;

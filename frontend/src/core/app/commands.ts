@@ -46,6 +46,10 @@ export type Deps = {
   presenting: boolean; togglePresent(): void;
   folded: boolean; toggleFold(): void;
   startOpen(): void; findFocus(): void;
+  /** G9 §2 (`layouts` on): 보기 › 창 배치 ▾ — the menu (save · the saved ones · manage) · the two dialogs (search). */
+  layouts?: { menu(): void; save(): void; manage(): void; none: boolean; noWin: boolean };
+  /** G9 §3 (`wsFile` on): 파일 › 작업 공간 저장 · 열기 (홈 › 저장 too) — off: the app's off buttons, as before. */
+  wsFile?: { save(): void; open(): void };
 };
 
 const H = { tab: 'tab.home', windows: 'core.group.windows', arrange: 'core.group.arrange' };
@@ -144,6 +148,19 @@ export function frameCommands(d: Deps): Command[] {
     // rc5 #1 (S9a §2 · 11 · 13): 창 배열 — the tabs and the floating windows into cells · 모두 탭으로
     ...(['side', 'tile', 'stack', 'none'] as const).map((l): Command => ({ id: `arrange.${l}`, term: `core.cmd.arrange.${l}`, icon: { none: 'l1', side: 'llr', tile: 'l22', stack: 'ltb' }[l], scope: 'app',
       on: () => (l === 'none' ? !d.arr : d.arr === l), run: () => d.arrange(l), place: { ribbon: [{ tab: H.tab, group: H.arrange }, { tab: V.tab, group: H.arrange }], search: true } })), // (S7-71 §2 a: 보기 too — U-168)
+    // G9 §2: 창 배치 ▾ (save · load · manage) — off (the switch): not listed, as before
+    ...(d.layouts ? [
+      { id: 'layout.menu', term: 'core.cmd.layouts', one: 'core.cmd.layoutsOne', icon: 'newwin', scope: 'app', run: () => d.layouts!.menu(), place: { ribbon: { tab: V.tab, group: 'core.group.layout', big: true } } },
+      { id: 'layout.save', term: 'core.layout.save', scope: 'app', when: () => (d.layouts!.noWin ? 'core.layout.noWin' : null), run: () => d.layouts!.save(), place: { search: true } },
+      { id: 'layout.manage', term: 'core.layout.manage', scope: 'app', when: () => (d.layouts!.none ? 'core.layout.none' : null), run: () => d.layouts!.manage(), place: { search: true } },
+    ] as Command[] : []),
+    // G9 §3: 작업 공간 파일 — the app's groups place them (its groupOrder names 'core.group.ws' · 'core.group.save')
+    ...(d.wsFile ? [
+      { id: 'wsfile.save', term: 'core.wsfile.save', one: 'core.wsfile.saveOne', icon: 'save', scope: 'app', run: () => d.wsFile!.save(),
+        place: { ribbon: [{ tab: 'tab.file', group: 'core.group.ws', big: true }, { tab: H.tab, group: 'core.group.save', big: true }], search: true } },
+      { id: 'wsfile.open', term: 'core.wsfile.open', one: 'core.wsfile.openOne', icon: 'folder', scope: 'app', run: () => d.wsFile!.open(),
+        place: { ribbon: [{ tab: 'tab.file', group: 'core.group.ws', big: true }], search: true } },
+    ] as Command[] : []),
     { id: 'cmd.explorer', term: 'core.explorer.show', icon: 'sbl', scope: 'app', on: () => d.explorerShown, run: () => d.toggleExplorer(), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
     { id: 'cmd.detail', term: 'core.cmd.detailToggle', icon: 'sbr', scope: 'app', on: () => d.detailOpen, run: () => d.toggleDetail(),
       place: { ribbon: { tab: V.tab, group: V.group }, key: 'Ctrl+.', search: true } }, // (the candidate key — UI_06 B-28)

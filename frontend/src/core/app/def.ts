@@ -15,7 +15,8 @@ import type { Fence, TargetRef } from '../targets/types';
 import type { Kinds } from '../windows/kind';
 
 /** A root the explorer shows (a data set in this app, a store in the invented one). */
-export type Root = { id: string; name: string; n?: number; isDefault?: boolean };
+export type Root = { id: string; name: string; n?: number; isDefault?: boolean;
+  /** G9 §3: the root's version as the server says it (when it last changed) — a workspace file keeps it and compares. */ stamp?: string | null };
 
 export type AppTree = TreeView & {
   readonly version: number;
@@ -76,6 +77,13 @@ export type AppDef = {
   /** The term of the old frame's mark on a command that goes there (the same as the app's own such commands). */
   oldBadge?: string;
   /** 별도 창 걸음 0 (switch): a tab let go outside the browser window opens as a separate window · off: as before */ sepWin?: boolean;
+  /** G9 (S8 rc9 걸음 0 · 9단계 남은 몫): three switches, each off = as before. `sepTabs` §1 — a separate window holds several
+   *  windows as tabs (its menu '별도 창으로 ▸' · a tab dropped on an open separate window) · `layouts` §2 — 창 배치 저장 ·
+   *  불러오기 · `wsFile` §3 — 작업 공간 파일. */
+  g9?: { sepTabs?: boolean; layouts?: boolean; wsFile?: boolean };
+  /** G9 §3: term key of the save window's line on what the file holds (the app's words for the names that go in · none: the
+   *  frame's). */
+  wsNote?: string;
   /** The explorer's kinds of filter (one choice each, '' = none) and sort keys (the first = the usual one) — their
    *  meaning is the process's, the panel · chips · memory are the frame's (UI_07 E-27 ~ E-33). Texts are term keys. */
   filters?: { id: string; term: string; options: { id: string; term: string }[] }[];
@@ -97,6 +105,9 @@ export type AppDef = {
   /** The result tab when no window gives one yet (UI_08 Q4 — e.g. "진단은 옛 틀에서 엽니다" + [진단 열기]). */
   resultSay?(refs: TargetRef[]): { term: string; action?: { term: string; run: () => void };
     /** Said instead of `term` when the window followed already shows its result's line (S4-25 §2 (나)). */ more?: string } | null;
+  /** rc9 §5: a line above the detail pane's '결과' — per state the count of the rows a result marks `data-band="<id>"` ·
+   *  pressed: only those rows. The ids · term keys · colours are the app's. None: no line. */
+  resultBand?: { id: string; term: string; color: string }[];
   /** The search's own groups over the app's tree, within what was received (UI_08 Q-4 ~ Q-9): `cur` is the current
    *  one (Q11 — a line found from the current one's place). A line may be off with its reason. Texts are words. */
   search?(text: string, o: { root: string | null; cur: TargetRef | null }): { id: string; head: string; icon?: string; total: number;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextWords, sortRows, type CandRow } from './eqcandBody';
+import { forestRows, nextWords, sortRows, type CandRow } from './eqcandBody';
 import './terms';
 
 // 7단계 차례 6: 실험 후보 — the words of '다음에 확인할 것' and the column sort (rows without a value stay at the bottom).
@@ -18,5 +18,15 @@ describe('실험 후보', () => {
     expect(sortRows(rs, { k: 'effect', dir: -1 }).map((r) => r.equip)).toEqual(['C', 'A', 'D', 'B']);
     expect(sortRows(rs, null).map((r) => r.equip)).toEqual(['A', 'B', 'C', 'D']);
     expect(sortRows([row('X', 1, 0.2), row('Y', 1), row('Z', 1, 0.5)], { k: 'phen', dir: -1 }).map((r) => r.equip)).toEqual(['Z', 'X', 'Y']);
+  });
+  it('rc9 §5 the forest: the table\'s effect · interval as they are · largest first · one per equipment · ≤ C and B only from the two cuts', () => {
+    const at = (r: CandRow, n: number): CandRow => ({ ...r, rank: r.rank ? { ...r.rank, bad_observed: n } : null });
+    const rs = [at(row('A', -1), 4), at(row('B', null), 0), at(row('C', 2), 1), at(row('D', -3), 9), { ...at(row('C', 2), 1), model: 'M2' }];
+    const other = [at(row('A', -1), 10), at(row('C', 2), 1), at(row('D', -3), 12)];
+    const f = forestRows(rs, other, 'C');
+    expect(f.map((x) => x.equip)).toEqual(['C', 'A', 'D']);
+    expect(f[1]).toMatchObject({ effect: -1, lo: -2, hi: 0, c: 4, b: 6, n: 100 });
+    expect(forestRows(rs, other, 'B')[1]).toMatchObject({ c: 10, b: 0 }); // (cut B: this answer is ≤ B — the other's ≤ C is larger here: B only never under 0)
+    expect(forestRows(rs, null, 'C')[0]).toMatchObject({ c: 1, b: null });
   });
 });

@@ -3,7 +3,7 @@
 // key by key never lose a window nor put one in two places (§1-3). The invented process only (L-4).
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { allOf, seenOf, arrange, arrangeThese, arrangedOf, arrOf, cloneFrame, cloneWindow, closeOthers, closeWindow, floatsOf, front, frontOf, minimize, minsOf, moveHost, openSide, openWindow, pickTab, pinWindow, raise, reorder, restore, setCuts, setRect, shownTab, tabsOf, toFloat, toTab, unarrange } from './place';
+import { allOf, hasRoom, moveAllHost, putHostAt, SEP_MAX, sepHit, sepHosts, seenOf, arrange, arrangeThese, arrangedOf, arrOf, cloneFrame, cloneWindow, closeOthers, closeWindow, floatsOf, front, frontOf, minimize, minsOf, moveHost, openSide, openWindow, pickTab, pinWindow, raise, reorder, restore, setCuts, setRect, shownTab, tabsOf, toFloat, toTab, unarrange } from './place';
 import { K, openWs, type Envelope } from './model';
 import { view } from './view';
 import { ref } from '../testkit/process';
@@ -308,4 +308,87 @@ describe('two browser windows merged key by key never lose a window nor put one 
       }
     });
   }
+});
+
+describe('G9 §1 별도 창의 탭 여럿 (sepTabs)', () => {
+  const S = 'hs', T = 'ht';
+  const at = (f: ReturnType<typeof frame>, h: string, r: { x: number; y: number; w: number; h: number }) => f.act(putHostAt(f.w(), { host: h, at: r }));
+  it('a separate host holds several windows: each a tab in the order moved there, the last moved shown; the main window keeps the rest', () => {
+    const f = frame();
+    const a = f.open(), b = f.open(), c = f.open(), d = f.open();
+    f.act(moveHost(f.w(), { win: b, to: S }));
+    f.act(moveHost(f.w(), { win: d, to: S }));
+    f.act(moveHost(f.w(), { win: a, to: S }));
+    expect([tabsOf(f.w(), S), shownTab(f.w(), S), tabsOf(f.w(), H)]).toEqual([[b, d, a], a, [c]]);
+    expect(allOf(f.w(), S).every((id) => f.w().windows[id].place?.host === S)).toBe(true);
+  });
+  it('[본창으로] one tab: the end of the main row, shown there; the separate window shows a neighbour', () => {
+    const f = frame();
+    const a = f.open(), b = f.open(), c = f.open();
+    for (const x of [a, b]) f.act(moveHost(f.w(), { win: x, to: S }));
+    f.act(moveHost(f.w(), { win: b, to: H }));
+    expect([tabsOf(f.w(), S), shownTab(f.w(), S), tabsOf(f.w(), H), shownTab(f.w(), H)]).toEqual([[a], a, [c, b], b]);
+  });
+  it('the screen rect is written only when it differs; the listed separate windows are those with a rect and a window', () => {
+    const f = frame();
+    const a = f.open(), b = f.open(), c = f.open();
+    expect(putHostAt(f.w(), { host: S, at: { x: 10, y: 20, w: 800, h: 600 } })).toHaveLength(1);
+    at(f, S, { x: 10, y: 20, w: 800, h: 600 });
+    expect(putHostAt(f.w(), { host: S, at: { x: 10.2, y: 20, w: 800, h: 600 } })).toEqual([]);
+    expect(putHostAt(f.w(), { host: S, at: { x: 11, y: 20, w: 800, h: 600 } })).toHaveLength(1);
+    at(f, T, { x: 1000, y: 0, w: 400, h: 300 });
+    expect(sepHosts(f.w(), H)).toEqual([]); // (a rect but no window yet)
+    f.act(moveHost(f.w(), { win: a, to: S })); f.act(moveHost(f.w(), { win: b, to: S })); f.act(moveHost(f.w(), { win: c, to: T }));
+    expect(sepHosts(f.w(), H)).toEqual([{ host: S, first: a, n: 2, at: { x: 10, y: 20, w: 800, h: 600 } }, { host: T, first: c, n: 1, at: { x: 1000, y: 0, w: 400, h: 300 } }]);
+    expect(sepHosts(f.w(), S).map((x) => x.host)).toEqual([T]); // (a separate window does not list itself)
+  });
+  it('a drop inside a separate window\'s rect: that host — outside every rect, on its own rect, a rect with no window: none', () => {
+    const f = frame();
+    const a = f.open(), b = f.open();
+    at(f, S, { x: 100, y: 100, w: 400, h: 300 }); at(f, T, { x: 600, y: 100, w: 400, h: 300 });
+    f.act(moveHost(f.w(), { win: a, to: S })); f.act(moveHost(f.w(), { win: b, to: T }));
+    expect(sepHit(f.w(), { me: H, sx: 100, sy: 100 })).toBe(S);
+    expect(sepHit(f.w(), { me: H, sx: 499, sy: 399 })).toBe(S);
+    expect(sepHit(f.w(), { me: H, sx: 500, sy: 200 })).toBeNull();
+    expect(sepHit(f.w(), { me: H, sx: 700, sy: 200 })).toBe(T);
+    expect(sepHit(f.w(), { me: T, sx: 700, sy: 200 })).toBeNull();
+    expect(sepHit(f.w(), { me: T, sx: 200, sy: 200 })).toBe(S);
+    f.act(moveHost(f.w(), { win: b, to: H }));
+    expect(sepHit(f.w(), { me: H, sx: 700, sy: 200 })).toBeNull();
+    f.ws.apply([{ key: K.hostAt('hx'), value: { x: 0, y: 0, w: 'big' } }]);
+    expect(sepHosts(f.w(), H).map((x) => x.host)).toEqual([S]);
+  });
+  it(`a separate window holds ${SEP_MAX} windows at most`, () => {
+    const f = frame();
+    const wins = Array.from({ length: SEP_MAX + 1 }, () => f.open());
+    for (const x of wins.slice(0, SEP_MAX - 1)) f.act(moveHost(f.w(), { win: x, to: S }));
+    expect(hasRoom(f.w(), S)).toBe(true);
+    f.act(moveHost(f.w(), { win: wins[SEP_MAX - 1], to: S }));
+    expect([allOf(f.w(), S).length, hasRoom(f.w(), S), hasRoom(f.w(), H)]).toEqual([SEP_MAX, false, true]);
+  });
+  it('the browser\'s ✕: every tab to the end of the main row in its order, the one shown there shown; its tab · rect go', () => {
+    const f = frame();
+    const a = f.open(), b = f.open(), c = f.open(), d = f.open(), e = f.open();
+    at(f, S, { x: 0, y: 0, w: 500, h: 400 });
+    for (const x of [d, a, c]) f.act(moveHost(f.w(), { win: x, to: S }));
+    f.act(reorder(f.w(), { host: S, win: c, before: d })); // (the separate window's row: c d a)
+    f.act(pickTab(f.w(), { host: S, win: d }));
+    f.act(moveAllHost(f.w(), { from: S, to: H }));
+    expect([tabsOf(f.w(), H), shownTab(f.w(), H), allOf(f.w(), S), f.w().hosts[S]?.tab, f.w().hosts[S]?.at ?? null]).toEqual([[b, e, c, d, a], d, [], undefined, null]);
+    expect(sepHosts(f.w(), H)).toEqual([]);
+    expect(moveAllHost(f.w(), { from: H, to: H })).toEqual([]);
+  });
+  it('two replicas move the same tab at once (to the separate window · home · another frame): one window, one place', () => {
+    const A = frame('wa', 1), B = frame('wb', 2);
+    const a = A.open(), b = A.open();
+    B.ws.receive([...A.ws.model].map(([key, e]) => ({ key, ...e } as Envelope)));
+    const sa = A.ws.apply(moveHost(A.w(), { win: a, to: S })).sent;
+    const sb = B.ws.apply(moveAllHost(B.w(), { from: H, to: T })).sent;
+    A.ws.receive(sb); B.ws.receive(sa);
+    for (const f of [A, B]) {
+      const w = f.w(), seen = [H, S, T].flatMap((h) => allOf(w, h));
+      expect(seen.sort()).toEqual([a, b].sort());
+    }
+    expect(JSON.stringify([...A.ws.model].sort())).toBe(JSON.stringify([...B.ws.model].sort()));
+  });
 });

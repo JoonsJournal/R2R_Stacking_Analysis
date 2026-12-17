@@ -1,0 +1,135 @@
+{
+ "_comment": "A workspace file of shape 2 written by rc9 (G9 §3 toFile — invented process: core/testkit). Every later build must open it (ARCH_시험 M-3). Never edit (no layout in it: a layout's field name is a process id word — L-2; file.test.ts covers layouts); add file-3.json when the shape changes.",
+ "format": "anda.ws",
+ "shape": 2,
+ "app": "test-app",
+ "saved": "2026-12-17T10:00:00.000Z",
+ "made_by": "rc9",
+ "roots": [
+  {
+   "id": "st1",
+   "stamp": "2026-12-17T09:00:00"
+  }
+ ],
+ "entries": {
+  "group.g1.pos.box": "A1",
+  "group.g1.target": "s1",
+  "group.g1.view.zoom": 2,
+  "host.main.side": {
+   "detail": {
+    "open": true
+   }
+  },
+  "host.main.tab": "w1",
+  "host.hs.at": {
+   "x": 1600,
+   "y": 40,
+   "w": 800,
+   "h": 600
+  },
+  "host.hs.tab": "w4",
+  "kind.line.opt.smooth": false,
+  "root": "st1",
+  "roots.st1.unit": "cm",
+  "set.s1": {
+   "id": "s1",
+   "origin": {
+    "how": "explorer"
+   },
+   "members": [
+    {
+     "root": "st1",
+     "kind": "shelf",
+     "id": "A"
+    },
+    {
+     "root": "st1",
+     "kind": "box",
+     "id": "A1"
+    }
+   ],
+   "cur": {
+    "root": "st1",
+    "kind": "box",
+    "id": "A1"
+   },
+   "span": null,
+   "fence": {},
+   "kept": false,
+   "at": 2,
+   "by": "w0"
+  },
+  "win.w1": {
+   "kind": "line",
+   "group": "g1",
+   "binding": {
+    "set": "follow",
+    "pick": "all"
+   }
+  },
+  "win.w1.opt": {
+   "smooth": true
+  },
+  "win.w1.own.zoom": 4,
+  "win.w1.place": {
+   "host": "main",
+   "at": "tab",
+   "ord": 1
+  },
+  "win.w2": {
+   "kind": "grid",
+   "group": "g1",
+   "binding": {
+    "set": "follow",
+    "pick": "all"
+   }
+  },
+  "win.w2.place": {
+   "host": "main",
+   "at": "float",
+   "ord": 2,
+   "rect": {
+    "x": 40,
+    "y": 30,
+    "w": 500,
+    "h": 360
+   },
+   "z": 1
+  },
+  "win.w3": {
+   "kind": "line",
+   "group": "g1",
+   "binding": {
+    "set": "follow",
+    "pick": "all"
+   }
+  },
+  "win.w3.place": {
+   "host": "main",
+   "at": "tab",
+   "ord": 3
+  },
+  "win.w3.view": {
+   "for": "st1/box:A1",
+   "v": {
+    "y": [
+     0,
+     2
+    ]
+   }
+  },
+  "win.w4": {
+   "kind": "grid",
+   "group": "g1",
+   "binding": {
+    "set": "follow",
+    "pick": "all"
+   }
+  },
+  "win.w4.place": {
+   "host": "hs",
+   "at": "tab",
+   "ord": 1
+  }
+ }
+}
