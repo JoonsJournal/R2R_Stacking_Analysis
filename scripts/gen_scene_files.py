@@ -7,7 +7,8 @@ day = a new roll, D1 §5). The layer values are the scene's own (rolltrend_synth
 X · Y) — no new shape model; to them: a camera offset per equipment (the camera centre is not at its design place) and the
 design even-layer offset (−1100 µm in X), as gen_stacker_like.py. Times: a bar every 40 min from 06:00, 1.5 s a layer.
 
-rc9 (검토 S8-13a §5 · S8-13b §2-2 · 걸음 0 사행 셈 §3): X23 · X24 (meander 38.4 · 3.4) · X25 (1,200 layers) · X26 (210 bars) · X27 (no usable bar).
+rc9 (검토 S8-13a §5 · S8-13b §2-2 · 걸음 0 사행 셈 §3): X23 · X24 (meander 38.4 · 3.4) · X25 (1,200 layers) · X26 (210 bars) · X27 (no usable bar) ·
+X33 (검토 S8-21 §4 ② — X33A · X33B · X33C: one model on three equipments for the cards' compare row).
 Usage (backend's python — the scenes import app.*):
   cd backend && env -u VIRTUAL_ENV uv run python ../scripts/gen_scene_files.py --out DIR [--scenes X16,X17,X20,X21,X22] [--seed N]
 Then load DIR's zips into a scratch copy (POST /load · new_dataset_name). Ground truth: DIR/scene_files_manifest.json
@@ -74,7 +75,9 @@ def main() -> None:
     ap.add_argument("--scenes", default=",".join(DEFAULT_SCENES))
     ap.add_argument("--seed", type=int, default=20261210)
     a = ap.parse_args()
-    m = write(a.out, tuple(s.strip() for s in a.scenes.split(",") if s.strip()), a.seed)
+    want = [x.strip() for x in a.scenes.split(",") if x.strip()]
+    want = [y for x in want for y in (("X33A", "X33B", "X33C") if x == "X33" else (x,))]  # (검토 S8-21 §4 ②: X33 = one model on three equipments)
+    m = write(a.out, tuple(want), a.seed)
     for s in m["scenes"]:
         print(f"{s['equip']}: {len(s['rolls'])} rolls · {sum(d['bars'] for d in s['rolls'])} bars — {s['name']}")
     print(f"→ {a.out / 'upload'}")
