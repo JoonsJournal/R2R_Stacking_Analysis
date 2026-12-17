@@ -809,7 +809,8 @@ SCENES["X28"]["parity_grow"] = 0.2  # (rolltrend_synth: Y of the odd layers + 0.
 scene("X29", "4 층 걸음 되풀이 — +1.2 · −0.4 · −1.2 · +0.4 µm (검토 S8-15 §3)", lambda sc, r, b, u: {"ty": _STEP4[int(round((b + u) * (sc["layers"] - 1))) % 4] / 10.0, "tx": 0.25 * u},
       n_rolls=4, nb=16, layers=240)
 # 검토 S8-21 §4 ② · X33 (the card's compare row — 판 2 · 판 3): one model on three equipments, several rolls each — X33A and X33B
-#  show the same pull (radius, 1/r) and the same meander (38.4 layers) at a little different sizes · X33C shows neither. In the scene
+#  show the same pull (radius, 1/r — X7's × 3 · × 2.4: the app's min_effect_um 6 must be passed, X7 is sized for the tests' 1 ~ 2)
+#  and the same meander (38.4 layers) at a little different sizes · X33C shows neither. In the scene
 #  files (gen_scene_files --scenes X33) they share the product of every scene, so the compare row finds the other two.
 def _x33(k_r, k_s):
     def f(sc, r, b, u):
@@ -821,8 +822,8 @@ def _x33(k_r, k_s):
     return f
 
 
-scene("X33A", "견줌 줄 — 장력 + 사행 38.4 층 (같은 모델 셋 가운데 하나 · 검토 S8-21 §4 ②)", _x33(1.0, 0.6), n_rolls=5, nb=16, layers=240)
-scene("X33B", "견줌 줄 — 장력 0.8 배 + 사행 38.4 층 ± 0.45 (같은 모델의 둘째 설비)", _x33(0.8, 0.45), n_rolls=5, nb=16, layers=240)
+scene("X33A", "견줌 줄 — 장력 3 배 + 사행 38.4 층 (같은 모델 셋 가운데 하나 · 검토 S8-21 §4 ②)", _x33(3.0, 0.6), n_rolls=5, nb=16, layers=240)
+scene("X33B", "견줌 줄 — 장력 2.4 배 + 사행 38.4 층 ± 0.45 (같은 모델의 둘째 설비)", _x33(2.4, 0.45), n_rolls=5, nb=16, layers=240)
 scene("X33C", "견줌 줄 — 없음 (같은 모델의 셋째 설비)", lambda sc, r, b, u: {"tx": 0.25 * u}, n_rolls=5, nb=16, layers=240)
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
       expect=dict(side="none"))
