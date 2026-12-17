@@ -3156,5 +3156,9 @@
  "baro.wi7.m4.window": "在另一个窗口",
  "baro.wi7.m4.more": "还有 {n} 卷 — 展开",
  "baro.wi7.m4.byChanged": "变化多的在前",
- "baro.wi7.m4.byRoll": "卷的顺序"
+ "baro.wi7.m4.byRoll": "卷的顺序",
+ "baro.wi.m1bar.mlHead": "裕度线 — 层 × 裕度",
+ "baro.wi.m1bar.mlX": "层 1 → {n}",
+ "baro.wi.m1bar.mlKey": "浅粗线 = 现在 · 蓝虚线 = 假设 · 虚线 = A · B · C 界限 · 下方刻度 = 等级首次下降的层",
+ "baro.wi.m1bar.mlSame": "重合为一条线 — 等级 · 裕度不变"
 }

@@ -3156,5 +3156,9 @@
  "baro.wi7.m4.window": "In another window",
  "baro.wi7.m4.more": "{n} more rolls — expand",
  "baro.wi7.m4.byChanged": "Most changed first",
- "baro.wi7.m4.byRoll": "Roll order"
+ "baro.wi7.m4.byRoll": "Roll order",
+ "baro.wi.m1bar.mlHead": "Margin line — layer × margin",
+ "baro.wi.m1bar.mlX": "layer 1 → {n}",
+ "baro.wi.m1bar.mlKey": "faint thick = now · blue dotted = assumed · dashed = A · B · C limits · ticks below = the first layer the grade dropped",
+ "baro.wi.m1bar.mlSame": "One line — grade · margin unchanged"
 }

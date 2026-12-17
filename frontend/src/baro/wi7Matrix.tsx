@@ -43,7 +43,7 @@ export function Wi7Matrix({ bars, onBar, onRoll, onWindow }: { bars: WiBar[]; on
   const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
   const L = useMemo(() => wiRows(bars, byChanged), [bars, byChanged]);
   const rows = all ? L.rows : L.rows.slice(0, MAXROWS);
-  const longest = Math.max(1, ...rows.map((r) => r.bars.length)), cw = cellW(w, NAME, longest), W = NAME + cw * longest, H = rows.length * ROW;
+  const longest = rows.reduce((m, r) => Math.max(m, r.bars.length), 1), cw = cellW(w, NAME, longest), W = NAME + cw * longest, H = rows.length * ROW;
   useEffect(() => {
     const el = box.current; if (!el) return;
     const ro = new ResizeObserver(() => setW(Math.max(200, el.clientWidth))); ro.observe(el);
