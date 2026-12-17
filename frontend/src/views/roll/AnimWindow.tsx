@@ -50,7 +50,8 @@ const PLAY_SEND_MS = 1000 / 30; // (하얘짐 A: the play place sent at most 30 
 // 검토 S8-8 R-5: drawn only when something shown changed (the place · the size · the view · an option · the theme · the canvas
 // epoch) — 0 a second when still (it was 60) · at most 30 a second playing (15 with ?animdbg=fps15) — the place follows the clock
 const DRAW_GAP_MS = 1000 / 30;
-type G = { __animDraws?: number; __animSafe?: number; __animBack?: number };
+type G = { __animDraws?: number; __animSafe?: number; __animBack?: number; __animFrameErr?: number };
+const frameErrSeen = new Set<string>(); // (검토 S8-15f §5: a swallowed frame error said once per text — the count in window.__animFrameErr)
 const setData = (el: HTMLElement, k: string, v: string) => { if (el.dataset[k] !== v) el.dataset[k] = v; }; // (R-5 가 3: a DOM write only when the value changes)
 const setText = (el: HTMLElement, v: string) => { if (el.textContent !== v) el.textContent = v; };
 
@@ -204,16 +205,17 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     ctx.save(); ctx.scale(r, r);
     const tcs = turn !== 'off' ? d.cams.map((cm, i) => (turnCams.split(',').includes(cm.name) ? i : -1)).filter((i) => i >= 0) : [], T = <M extends [number, number] | null>(ms: M[]) => turnFrameMany(ms, tcs, turn);
     const now0 = moveBetween(d, kind, ref, seq, sp_, smooth && c.playing), ghost = tcs.length && turnGhost ? now0.map((m, i) => (tcs.includes(i) ? m : null)) : undefined;
-    const drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: T(barStart(d, kind, ref, bi, odd)), now: T(now0), ghost,
+    let drawn: ReturnType<typeof draw>;
+    try { drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: T(barStart(d, kind, ref, bi, odd)), now: T(now0), ghost,
       startsAgo: startsAgo.map(T), sameAgo: sameAgo.map(T), trail: trail.map(T), trailLine: line.map(T), join, arrows, maxUm, agePhase, ...(inkOn ? { ink: inkT, small: 12 } : {}), flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
-    ctx.restore();
+    } finally { ctx.restore(); } // (검토 S8-15f §5: an error inside draw never leaves a save without its restore — the state stack would grow each frame)
     // (S7-190b ④: the same frame unturned on the left — one play position, one view; the turned one is the main canvas)
     const c2 = cv2.current, ctx2 = c2 && tcs.length && turnSide ? animContext(c2, safe) : null;
     if (c2 && ctx2 && sz.W2 && sz.H2) { const W2 = sz.W2, H2 = sz.H2, r2 = canvasScale(W2, H2, dbg.has('scale1') ? 1 : undefined);
       if (c2.width !== Math.round(W2 * r2) || c2.height !== Math.round(H2 * r2)) { c2.width = Math.round(W2 * r2); c2.height = Math.round(H2 * r2); }
       ctx2.save(); ctx2.scale(r2, r2);
-      draw(ctx2, W2, H2, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: now0, startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, ...(inkOn ? { ink: inkT, small: 12 } : {}), flash: null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
-      ctx2.restore(); if (!c.playing) setData(c2, 'pos', String(Math.round(p * 1000) / 1000)); }
+      try { draw(ctx2, W2, H2, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: now0, startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, ...(inkOn ? { ink: inkT, small: 12 } : {}), flash: null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl); } finally { ctx2.restore(); }
+      if (!c.playing) setData(c2, 'pos', String(Math.round(p * 1000) / 1000)); }
     if (!c.playing) setData(canvas, 'pos', String(Math.round(p * 1000) / 1000));
     if (!LS.announce && !c.playing) { setData(canvas, 'pts', JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'ghost', JSON.stringify(drawn.ghost.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'turn', tcs.length ? `${turnCams}:${turn}` : ''); } // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none · R-5 가 3: written only when changed)
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
@@ -252,7 +254,10 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     const tick = (t: number) => {
       if (!on) return;
       if (lastDraw.current.fn !== frameRef.current) { lastDraw.current.fn = frameRef.current; forceDraw.current = true; } // (an option · the state · the theme changed: drawn once)
-      try { frameRef.current(t); } catch (e) { console.warn('animation frame', e); } // (one bad frame never stops the loop)
+      try { frameRef.current(t); } catch (e) { // (one bad frame never stops the loop · the same text said once · counted)
+        const g = window as unknown as G; g.__animFrameErr = (g.__animFrameErr ?? 0) + 1;
+        const k = String(e).slice(0, 200); if (!frameErrSeen.has(k)) { frameErrSeen.add(k); console.warn('animation frame', e); }
+      }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
