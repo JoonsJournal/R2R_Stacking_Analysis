@@ -245,7 +245,7 @@ def _remake(job: compjobs.CJob, r: pd.DataFrame) -> None:
 
 def _have(p: Path, st: str) -> dict[str, str]:
     k = phenom.read(p, st)
-    return {} if k.empty else dict(zip(k["roll"].astype(str), k["row_fp"].astype(str), strict=True))
+    return {} if k.empty else {phenom.rkey(e, pr, r): str(f) for e, pr, r, f in zip(k["eq"].astype(str), k["product"].astype(str), k["roll"].astype(str), k["row_fp"], strict=True)}  # (night 1217: keyed by equipment · model · roll)
 
 
 def _start(labels_of: Callable, eq_pass: Callable, ctx: Callable, front: list[str] | None, waiter: str | None, all_: bool, remake: bool = False) -> dict:

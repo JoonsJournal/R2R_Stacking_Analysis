@@ -112,12 +112,18 @@ def roll_table(bf: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values(["eq", "t0", "roll"], ignore_index=True)
 
 
+def rkey(eq, product, roll) -> str:
+    """A roll's key in the map (rc9 night 1217): equipment · model · roll — a roll's name alone repeats across equipments (the
+    scene files' R1 … R5 on every equipment; a field that names rolls by day) and the rows overwrote each other."""
+    return f"{eq}|{product}|{roll}"
+
+
 def todo(rolls: pd.DataFrame, done: dict[str, str], front: list[str] | None = None, bad_share: dict[str, float] | None = None,
          all_: bool = False) -> list[tuple[str, str, str]]:
     """§1-4 — the rolls still to measure, in order: (1) the asking window's equipment (`front` — the order only, never the
     values) → (2) the others by their bad-grade share, larger first → (3) inside one equipment, its cells of 3 rolls or more
     first, each cell's latest rolls first, up to CAP → (4) the cells of 1 ~ 2 rolls → (5) past CAP only with all_.
-    done: roll → its row_fp in the file (a roll is to do when it has no row or another row_fp)."""
+    done: rkey(eq, product, roll) → its row_fp in the file (a roll is to do when it has no row or another row_fp)."""
     if rolls.empty:
         return []
     front = list(front or [])
@@ -134,7 +140,7 @@ def todo(rolls: pd.DataFrame, done: dict[str, str], front: list[str] | None = No
             for i, x in enumerate(g.itertuples()):
                 if i >= CAP and not all_:
                     break
-                if done.get(x.roll) != x.row_fp:
+                if done.get(rkey(x.eq, x.product, x.roll)) != x.row_fp:
                     out.append((x.eq, x.product, x.roll))
     return out
 
@@ -195,10 +201,10 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
     every WRITE_ROLLS rolls / WRITE_S s and at the end. check() raises to stop (between rolls) — the rows so far are kept."""
     kept = read(ds, stamp)
     fam = getattr(stamp, "fam", None)
-    rows = {} if kept.empty else {str(r["roll"]): r for r in kept.to_dict("records")}
-    live = set(rolls["roll"])
+    rows = {} if kept.empty else {rkey(r["eq"], r["product"], r["roll"]): r for r in kept.to_dict("records")}
+    live = {rkey(r.eq, r.product, r.roll) for r in rolls.itertuples()}
     rows = {k: v for k, v in rows.items() if k in live}  # (a roll gone from the data set leaves the file)
-    fps = {r.roll: r.row_fp for r in rolls.itertuples()}
+    fps = {rkey(r.eq, r.product, r.roll): r.row_fp for r in rolls.itertuples()}
     # (③: a kept roll of the same content whose roll families are stale is to do — those families alone; the equipment
     #  families stale → that equipment's pass again, no roll measured for them)
     only_of: dict[str, frozenset] = {}
@@ -213,7 +219,7 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
             eq_stale.append(str(r["eq"]))
     have = {k: (str(r["row_fp"]) if k not in only_of else "~stale") for k, r in rows.items()}
     plan = todo(rolls, have, front, bad_share, all_)
-    info = {r.roll: r for r in rolls.itertuples()}
+    info = {rkey(r.eq, r.product, r.roll): r for r in rolls.itertuples()}
     touched: list[str] = []
     last, since = time.time(), 0
 
@@ -241,7 +247,7 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
     def one(item: tuple) -> tuple[tuple, object, float]:  # (the main process: one roll — as before)
         t = time.time()
         try:
-            o = only_of.get(item[2])
+            o = only_of.get(rkey(*item))
             return item, (labels_of(*item, only=o) if o else labels_of(*item)), (time.time() - t) * 1000
         except Exception as e:  # noqa: BLE001
             return item, e, (time.time() - t) * 1000
@@ -263,11 +269,12 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
             if isinstance(lab, BaseException):  # (review S7-85b §3 (나): one roll that cannot be read is that roll's '읽지 못함' — the pass goes on)
                 log.warning("현상 지도: 롤 %s 를 읽지 못함(그 롤만 '판단 못 함') — %s", roll, f"{type(lab).__name__}: {lab}"[:200])
                 lab = {k: {"seen": False, "err": True} for k in FAMILIES}
-            x = info[roll]
+            rk = rkey(eq, prod, roll)
+            x = info[rk]
             new = flat(eq, prod, roll, x.row_fp, x.t0, int(x.n_bars), lab, ms)
-            o = only_of.get(roll)
-            if o and roll in rows:  # (③: the families not made again keep their values — and their place in `err`)
-                old = rows[roll]
+            o = only_of.get(rk)
+            if o and rk in rows:  # (③: the families not made again keep their values — and their place in `err`)
+                old = rows[rk]
                 for k in FAMILIES:
                     if k not in o:
                         for c in (f"{k}_seen", f"{k}_hit", f"{k}_v", f"{k}_x", *(("radius_dx", "radius_dy") if k == "radius" else ())):
@@ -277,8 +284,8 @@ def run(ds: Path, stamp: str, rolls: pd.DataFrame, labels_of: Callable[[str, str
             for k in ROLL_FAMS:
                 new[f"{k}_stamp"] = (fam or {}).get(k)
             for k in EQ_FAMS:
-                new[f"{k}_stamp"] = (rows.get(roll) or {}).get(f"{k}_stamp")
-            rows[roll] = new
+                new[f"{k}_stamp"] = (rows.get(rk) or {}).get(f"{k}_stamp")
+            rows[rk] = new
             if not o:  # (③: a roll re-measured in full touches its equipment's pass · a family-only redo does not — the stale
                 touched.append(eq)  # equipment families are in eq_stale)
             since += 1
