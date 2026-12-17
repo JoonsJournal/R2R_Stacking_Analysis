@@ -160,14 +160,14 @@ describe('G9 §2 창 배치 — capture and apply', () => {
 });
 
 describe('G9 §2 창 배치 — kept in the model', () => {
-  const L = (name: string, at = 1): Layout => ({ name, at, wins: [], arr: null, tab: null, outs: [] });
+  const mkL = (name: string, at = 1): Layout => ({ name, at, wins: [], arr: null, tab: null, outs: [] });
   it(`${LAYOUT_MAX} at most; the same name replaces (its id kept); the most recent first`, () => {
     const f = frame();
-    for (let i = 1; i <= LAYOUT_MAX; i++) { const s = saveLayout(f.ws.model, { layout: L(`b${i}`, i), newId: f.newId }); if (s === 'full') throw new Error('full'); f.act(s.changes); }
+    for (let i = 1; i <= LAYOUT_MAX; i++) { const s = saveLayout(f.ws.model, { layout: mkL(`b${i}`, i), newId: f.newId }); if (s === 'full') throw new Error('full'); f.act(s.changes); }
     expect(layoutsOf(f.ws.model).map((x) => x.layout.name)).toEqual(Array.from({ length: LAYOUT_MAX }, (_, i) => `b${LAYOUT_MAX - i}`));
-    expect(saveLayout(f.ws.model, { layout: L('new', 99), newId: f.newId })).toBe('full');
+    expect(saveLayout(f.ws.model, { layout: mkL('new', 99), newId: f.newId })).toBe('full');
     const id = layoutNamed(f.ws.model, 'b3')!.id;
-    const s = saveLayout(f.ws.model, { layout: L(' b3 ', 100), newId: f.newId });
+    const s = saveLayout(f.ws.model, { layout: mkL(' b3 ', 100), newId: f.newId });
     expect(s).toMatchObject({ id, replaced: true });
     if (s !== 'full') f.act(s.changes);
     expect(layoutsOf(f.ws.model)[0]).toMatchObject({ id, layout: { at: 100 } });
@@ -175,11 +175,11 @@ describe('G9 §2 창 배치 — kept in the model', () => {
   });
   it('renamed (another\'s name refused) · removed — one key each, the family the model does not read as a window', () => {
     const f = frame();
-    for (const n of ['a', 'b']) { const s = saveLayout(f.ws.model, { layout: L(n), newId: f.newId }); if (s !== 'full') f.act(s.changes); }
+    for (const n of ['a', 'b']) { const s = saveLayout(f.ws.model, { layout: mkL(n), newId: f.newId }); if (s !== 'full') f.act(s.changes); }
     const a = layoutNamed(f.ws.model, 'a')!.id;
     expect(renameLayout(f.ws.model, { id: a, name: 'b' })).toBe('taken');
     const c = renameLayout(f.ws.model, { id: a, name: 'c' });
-    expect(c).toEqual([{ key: layoutKey(a), value: { ...L('a'), name: 'c' } }]);
+    expect(c).toEqual([{ key: layoutKey(a), value: { ...mkL('a'), name: 'c' } }]);
     if (c !== 'taken') f.act(c);
     f.act(dropLayout(f.ws.model, layoutNamed(f.ws.model, 'b')!.id));
     expect(layoutsOf(f.ws.model).map((x) => x.layout.name)).toEqual(['c']);
