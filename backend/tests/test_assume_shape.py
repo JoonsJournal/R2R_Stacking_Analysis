@@ -160,3 +160,15 @@ def test_the_glyph_places_are_barnorms_own(wired):
     now = r["now"]["pct"]
     assert now and all(now[k] == pytest.approx(by[k], abs=0.06) for k in now if k in by), (now, by)
     assert set(r["after"]["pct"]) and all(0 <= v <= 100 for v in r["after"]["pct"].values())
+
+
+@pytest.mark.parametrize("turn", [180, 90])
+def test_the_margin_line(wired, turn):
+    """걸음 0 판 8 §2: the margin line per layer — its last value = the answer's margin (now · assumed) · 180° one line (the same)."""
+    r = shape.bar_m1(wired, 2, turn, store.key)
+    ml = r["margin_line"]
+    assert len(ml["z"]) == len(ml["now"]) == len(ml["after"]) and set(ml["limits"]) == {"A", "B", "C"}
+    last = lambda xs: [v for v in xs if v is not None][-1]  # noqa: E731
+    assert abs(last(ml["now"]) - r["now"]["margin"]) < 0.01 and abs(last(ml["after"]) - r["after"]["margin"]) < 0.01
+    if turn == 180:
+        assert ml["now"] == ml["after"]
