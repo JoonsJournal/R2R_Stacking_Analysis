@@ -1,3 +1,10 @@
+**12/17 19:53 — S8-20d 받음 · 새 분석 '비슷한 것 찾기 (시험)' §0 · §1 · §2(표까지) 코드 됨(rc9wt · 올리지 않음): tsc 0 · 유닛 947(+6) · 백엔드 similar 13 + base 5 · 빌드 0 · barshape 0**
+
+- 백엔드 `eqview/similar.py`(238 — dist · floor · times · likeness · size_ratio · left_why · near · rescore · odd · bar_overlay) · `GET /eqview/similar/odd` · `/near` · `/bar`(읽기만 — 바탕을 안 만듦 · 없으면 missing + 롤 수 · 어림) · 프런트 `baro/similarBody.tsx`(244) · `similar.ts`(110) · 종류 `similar` · 리본 설비 분석 › 비교 · 스위치 `SIMILAR.on` · 낱말 72.
+- [이상 bar]: 머리 수 · ① 띠(롤 경계 · 쉼 30 분 + 점선 · 다시 시작 테 · 층 수 다름 빈 점 · 짧게 끝남 ✕ · 눈금 1 · 2 · 3) · ② 먼 차례 표 20 + 더 보기 · ③ 겹쳐 그림 여덟 · 제 롤 | 설비 × 모델 기준 · 카메라 · 축 줄이면 다시 셈. [찾기]: 표(꼴 거리 막대 · r · 크기 비 · 잡음 바닥 · 견주지 않는 묶음 회색).
+- **정한 것(검토자 확인)**: 묶음 여럿은 넘겨 봄(PageUp · Down) · 고른 롤 줄임은 bar 를 눌러도 남음 · 쉼 = 30 분 고정(설정 gap_minutes 안 읽음) · '짧게 끝남' = why '층 수 부족' 만 · 크기 비는 신호마다 가운데를 뺀 놈 · 바탕이 꺼져 있으면 [만들기] 대신 한 줄.
+- 남은 것: [찾기] 왼쪽 공통 모양 여덟 + 이웃 파랑 겹침 · 두 번 누름 → 성분 비교 · §3 관리도 · §4 3D · 점검 · 사진 · 설명서 · 큰 사본 답 시간.
+
 **12/17 19:10 — G9 §3 작업 공간 파일 코드 됨(rc9wt · 올리지 않음): tsc 0 · 유닛 941(+12) · 빌드 0 — G9 §1 ~ §3 모두 코드로 섬 · 시험 · 올림은 밤 뒤**
 
 - `core/ws/file.ts`(toFile · fromFile · openChanges · leakOf) · `core/app/wsfile.tsx`(저장 창 · 내려받기 · 열기 — 꼴 · 자료 확인 · 물음 · 한 번의 act) · `core/platform/files.ts`(내려받기 · 파일 고르기 — http 에서도) · 표본 `samples/file-2.json`(M-3) · 스위치 `g9.wsFile` 켬.
