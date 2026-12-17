@@ -18,6 +18,7 @@ import { BAND_HATCH, RollBand } from './rollBand';
 import { plateOn, PLATE_BL, PLATE_OR } from '../../lib/cardPlate';
 import { useTheme } from '../../lib/theme';
 import { PlatePanel } from './platePanel';
+import { CmpRow, modelOf } from './cmpRow';
 
 export const RADIUS_CARD = { on: true };
 
@@ -119,7 +120,7 @@ function RadiusMotion({ at, k, fills, words }: { at: (p: number) => { x: number;
     </div>);
 }
 
-export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamily; rolls: CauseRoll[]; onRoll?: (roll: string) => void }) {
+export function RadiusCard({ eq, f, rolls, onRoll, onGroup }: { eq: string; f: CauseFamily; rolls: CauseRoll[]; onRoll?: (roll: string) => void; onGroup?: (eq: string, product: string) => void }) {
   const w = useWinWords();
   const dark = useTheme() === 'dark';
   const g = f as Radius;
@@ -233,7 +234,8 @@ export function RadiusCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
           {motionP}
         </div>
         <div style={{ marginTop: 12 }}><PlatePanel testid="radius-plate-cmp" title={w('baro.card.radius.p.cmp', {}, '설비 · 모델끼리 견줌 — 바깥의 모양 → 심의 모양 (같은 과장 · 같은 눈금)')}>
-          <div className="small muted" data-testid="radius-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 설비 · 모델 사이의 견줌은 다음 판에서')}</div></PlatePanel></div>
+          {plateOn('cardcmp') ? <CmpRow ph="radius" eq={eq} product={modelOf(rolls)} bare onPick={onGroup} /> // (걸음 0 견줌줄 §2 · rc9 걸음 2)
+            : <div className="small muted" data-testid="radius-plate-cmp-none">{w('baro.card.sway.p.cmpNone', {}, '없음 — 설비 · 모델 사이의 견줌은 다음 판에서')}</div>}</PlatePanel></div>
         <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.radius.p.foot', {}, '가로축은 누적 적층수(롤 길이를 몰라도 됨) · 심 = 0(심 쪽 세 bar 의 가운데) · 재료: 이미 셈하는 Scale X · Y 와 롤마다의 방향 — 새 셈 없음')}</div>
       </div>);
   }

@@ -3131,5 +3131,19 @@
  "baro.disp.running": "Recomputing — {s} {p} %",
  "baro.disp.report": "Recompute done — {e} equipment · {b} bars back (cameras found ① {w1} · ② {w2} · ③ {w3} · not found {x})",
  "baro.fm.site": "Data's site",
- "baro.fm.siteNote": "Its country · time zone are written into the data set (one data set = one site)"
+ "baro.fm.siteNote": "Its country · time zone are written into the data set (one data set = one site)",
+ "baro.setp.cardPlate.cardcmp": "Card compare row (plates 2 · 3)",
+ "baro.card.cmp.title": "Equipment · model compared",
+ "baro.card.cmp.none": "No group to compare — no group of the same model or equipment shows this phenomenon",
+ "baro.card.cmp.swayNum": "period {p} layers · ± {a} µm · rolls {k} / {n}",
+ "baro.card.cmp.radiusNum": "X {dx} · Y {dy} µm · rolls {k} / {n}",
+ "baro.card.cmp.swayRead": "Same period on several equipments = the model (sheet) side · this equipment only = the equipment (guide · roller) side — a way to look, not a verdict",
+ "baro.card.cmp.radiusRead": "Same way on several equipments of the model = the sheet · winding side · this equipment only = the tension · equipment side — a way to look",
+ "baro.card.cmp.gain": "× {x}",
+ "baro.card.settle.p.afterX": "from the start, bar 1 → 12 · |difference from its level| µm",
+ "baro.card.settle.p.afterStart": "roll start · n {n}",
+ "baro.card.settle.p.afterLong": "stop over {m} min · n {n}",
+ "baro.card.settle.p.afterShort": "stop {lo} ~ {hi} min · n {n}",
+ "baro.card.settle.p.afterFew": "(n {n} — few)",
+ "baro.card.settle.p.afterFoot": "orange = roll start · blue = after a long stop · grey dotted = after a short stop · band = 25 ~ 75 % — the same after stops = the equipment settling when it restarts · only at the roll start = the roll (outer winding) side — a way to look"
 }

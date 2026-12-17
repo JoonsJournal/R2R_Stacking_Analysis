@@ -18,13 +18,14 @@ import { BAND_HATCH, RollBand } from './rollBand';
 import { plateOn, PLATE_BL, PLATE_OR } from '../../lib/cardPlate';
 import { useTheme } from '../../lib/theme';
 import { PlatePanel } from './platePanel';
+import { AfterLines, type After } from './afterLines';
 
 export const SETTLE_CARD = { on: true }; // (the switch — off: no card)
 
 type Fit = { A: number; tau: number; level: number; k0: number } | null;
 type StopAt = { bar: number; gap_min: number; jump: number };
 type Split = { n: number; first: { ng: number; bars: number; rate: number | null }; rest: { ng: number; bars: number; rate: number | null } } | null;
-type Settle = CauseFamily & { fit?: Fit[]; settled_at?: (number | null)[]; stop_at?: StopAt[][]; ng_split?: Split };
+type Settle = CauseFamily & { fit?: Fit[]; settled_at?: (number | null)[]; stop_at?: StopAt[][]; ng_split?: Split; after?: After };
 
 const median = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const quant = (xs: number[], q: number): number => { const s = [...xs].sort((a, b) => a - b); const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
@@ -185,7 +186,12 @@ export function SettleCard({ eq, f, rolls, onRoll }: { eq: string; f: CauseFamil
           <PlatePanel testid="settle-plate-over" title={w('baro.card.settle.p.over', {}, '처음을 맞춘 겹친 선')} foot={w('baro.card.settle.p.overFoot', {}, '옅은 선 = 롤마다 · 점선 = 맞춘 곡선 · 0 = 제 수준')}>
             <Overlay width={380} lines={s.found.map((x) => ({ d: dev(x.i), roll: rolls[x.i]?.roll ?? '' }))} fit={s.rep.fit} n={s.n} nth={(k) => w('baro.card.settle.nth', { n: k }, `${k} 번째 bar`)} aria={w('baro.card.settle.overAria', {}, '롤마다의 처음 — 가운데 선과 띠')} onRoll={onRoll} /></PlatePanel>
           <PlatePanel testid="settle-plate-heat" title={s.found.length < rolls.length ? w('baro.card.settle.p.heatFound', { k: s.found.length, n: rolls.length }, `롤 × 처음 12 bar — 나온 롤만(${s.found.length} / ${rolls.length})`) : w('baro.card.settle.p.heat', {}, '롤 × 처음 12 bar')} foot={w('baro.card.settle.p.heatFoot', { top: top.toFixed(1) }, `옅음 0 — 짙음 ${top.toFixed(1)} µm · 흰 테 = 긴 쉼 뒤 · 모든 롤이 처음에 짙음 = 설비의 버릇`)}>{heatSvg}</PlatePanel>
-          <PlatePanel testid="settle-plate-stop" title={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} foot={w('baro.card.settle.p.stopFoot', {}, '점선 = 롤의 처음 · 다시 나오고 쉼이 길수록 큼 = 열·안정 쪽 · 안 나옴 = 시트 쪽')}>{stopP}</PlatePanel>
+          <PlatePanel testid="settle-plate-stop" title={w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가')} foot={plateOn('cardcmp') && g.after ? w('baro.card.settle.p.afterFoot', {}, '주황 = 롤의 처음 · 파랑 = 긴 쉼 뒤 · 회색 점선 = 짧은 쉼 뒤 · 띠 = 25 ~ 75 % — 쉼 뒤에도 같은 꼴 = 설비가 다시 시작할 때의 자리 잡기 · 롤의 처음에만 = 롤(감김 바깥) 쪽 — 보는 법') : w('baro.card.settle.p.stopFoot', {}, '점선 = 롤의 처음 · 다시 나오고 쉼이 길수록 큼 = 열·안정 쪽 · 안 나옴 = 시트 쪽')}>{plateOn('cardcmp') && g.after ? ( // (걸음 0 견줌줄 §3 · rc9 걸음 2: the answer's after — the middle and its band per start kind)
+            <AfterLines a={g.after} words={{ aria: w('baro.card.settle.p.stopT', {}, '쉼 뒤에도 같은가'), x: w('baro.card.settle.p.afterX', {}, '시작점부터 bar 1 → 12 · |제 수준과의 차| µm'),
+              start: (n) => w('baro.card.settle.p.afterStart', { n }, `롤의 처음 · n ${n}`),
+              long: (m, n) => w('baro.card.settle.p.afterLong', { m: Math.round(m), n }, `쉼 ${Math.round(m)} 분 넘음 · n ${n}`),
+              short: (lo, hi, n) => w('baro.card.settle.p.afterShort', { lo: Math.round(lo), hi: Math.round(hi), n }, `쉼 ${Math.round(lo)} ~ ${Math.round(hi)} 분 · n ${n}`),
+              few: (n) => w('baro.card.settle.p.afterFew', { n }, `(n ${n} — 적음)`) }} />) : stopP}</PlatePanel>
         </div>
         <div className="small muted" style={{ marginTop: 10 }}>{w('baro.card.settle.p.foot', {}, '재료: 이미 셈하는 시작값의 곡선 · 크기 · 쉼 — 새 셈 없음')}</div>
       </div>);

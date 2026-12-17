@@ -3131,5 +3131,19 @@
  "baro.disp.running": "重新计算中 — {s} {p} %",
  "baro.disp.report": "重新计算完成 — 设备 {e} · 恢复 bar {b}(找回相机 ① {w1} · ② {w2} · ③ {w3} · 未找回 {x})",
  "baro.fm.site": "数据的站点",
- "baro.fm.siteNote": "国家 · 时区写入数据集(一个数据集 = 一个站点)"
+ "baro.fm.siteNote": "国家 · 时区写入数据集(一个数据集 = 一个站点)",
+ "baro.setp.cardPlate.cardcmp": "卡片的对比行（图 2 · 3）",
+ "baro.card.cmp.title": "设备 · 型号对比",
+ "baro.card.cmp.none": "没有可对比的组 — 同型号或同设备中没有出现该现象的组",
+ "baro.card.cmp.swayNum": "周期 {p} 层 · ± {a} µm · 卷 {k} / {n}",
+ "baro.card.cmp.radiusNum": "横 {dx} · 纵 {dy} µm · 卷 {k} / {n}",
+ "baro.card.cmp.swayRead": "同一周期出现在多台设备 = 型号（片材）方面 · 仅此设备 = 设备（导辊 · 辊）方面 — 是看法，不是判定",
+ "baro.card.cmp.radiusRead": "同一方向出现在同型号的多台设备 = 片材 · 卷绕方面 · 仅此设备 = 张力 · 设备方面 — 是看法",
+ "baro.card.cmp.gain": "× {x}",
+ "baro.card.settle.p.afterX": "从起点 bar 1 → 12 · |与自身水平之差| µm",
+ "baro.card.settle.p.afterStart": "卷的开头 · n {n}",
+ "baro.card.settle.p.afterLong": "停机超过 {m} 分 · n {n}",
+ "baro.card.settle.p.afterShort": "停机 {lo} ~ {hi} 分 · n {n}",
+ "baro.card.settle.p.afterFew": "(n {n} — 较少)",
+ "baro.card.settle.p.afterFoot": "橙 = 卷的开头 · 蓝 = 长停机后 · 灰虚线 = 短停机后 · 带 = 25 ~ 75 % — 停机后也相同 = 设备重新开始时的定位 · 仅在卷的开头 = 卷（外层卷绕）方面 — 是看法"
 }

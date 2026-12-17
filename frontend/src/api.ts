@@ -528,6 +528,10 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
   facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string; undecided: string | null; p_other?: number; p_undecided?: number; /* (차례 5 걸음 2 — the shares as numbers) */ curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[]; note?: string;
   arrows?: { corner: string; camera?: string; actual: (number | null)[]; expected: (number | null)[] }[]; say?: string[] }; // (RC7 6-4: cam_flip only)
+/** 걸음 0 견줌줄 §0: one group of the compare row (sway: amp · period · radius: dx · dy · way) · other = its kind differs (orange). */
+export type CardCmpGroup = { eq: string; product: string; same?: 'model' | 'eq'; n_hit: number; n_seen: number; amp?: number | null; period?: number | null;
+  dx?: number | null; dy?: number | null; way?: 'usual' | 'reverse' | 'none' | null; other?: boolean };
+export type CardCmp = { ph: 'sway' | 'radius'; me: CardCmpGroup | null; others: CardCmpGroup[]; none: boolean; stamp?: string | null };
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; E_pct?: Record<string, number | null>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
 /** U-183 C (backend eqview/camsigma): per equipment × camera × axis — σ µm · its other three · the whole · the place. */
 export type FactorLevel = { key: string; name?: string; bar: number; roll: number | null; eqm: number | null; q25: number | null; q75: number | null; chip: 'eq' | 'roll' | 'bar' | null; n_eqm: number; n_roll: number };
@@ -905,6 +909,8 @@ export const api = {
       `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  /** 걸음 0 견줌줄 §0 ~ §2 (rc9 · step 2): the card's compare row — this group beside ≤ 6 others, from the phenomenon map only. */
+  cardCmp: (ph: 'sway' | 'radius', eq: string, product: string) => get<CardCmp>(`/eqview/cardcmp${q({ ph, eq, product })}`),
   /** 7단계 차례 5 걸음 1: the group Sankey of one equipment × model (backend eqview/flow — counts only). */
   eqviewFlow: (eq: string, model: string, rolls: string[], exclude: string[] = []) =>
     get<CauseFlow>(`/eqview/flow${q({ eq, model, rolls: rolls.join(','), exclude: exclude.join(',') })}`),
