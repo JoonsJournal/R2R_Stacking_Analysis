@@ -185,3 +185,14 @@ def test_m1_twist_now_is_stored_and_a_turn_moves_it(wired):
     assert got["twist1"] != got["twist0"] or got["tilt1"] != got["tilt0"]
     out = shp.m1_twist(wired, [{"kind": "M1", "cam": 2, "turn": 90, "rolls": ["no-such-roll"]}], "R-other", store.key)
     assert out["twist1"] == pytest.approx(out["twist0"], abs=1e-3) and out["tilt1"] == pytest.approx(out["tilt0"], abs=1e-3)
+
+
+def test_the_cause_carries_the_deciding_line_length(wired):
+    """걸음 0 판 8 §4: the cause gives the deciding line's design length (µm) for %p = 100 × µm ÷ L."""
+    r = shape.bar_m1(wired, 2, 90, store.key)
+    for side in ("now", "after"):
+        c = r[side]["cause"]
+        if c and c.get("status") == "ok":
+            assert c["len_um"] is not None and c["len_um"] > 0, c
+            got = sum(f["um"] or 0.0 for f in c["factors"]) * 100 / c["len_um"]
+            assert got <= 100 - (r[side]["margin"] or 0) + 0.5  # (the factors shown are part of the margin taken)
