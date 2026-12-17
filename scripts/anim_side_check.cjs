@@ -39,7 +39,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const pos = await body.evaluate((e) => [e.querySelector('[data-testid=anim-canvas]')?.getAttribute('data-pos'), e.querySelector('[data-testid=anim-canvas-before]')?.getAttribute('data-pos')]);
     check(`③ one play position: after ${pos[0]} · before ${pos[1]}`, pos[0] != null && pos[0] === pos[1], { pos });
     if (OUT) await shot(body, { path: `${OUT}/S7b_anim_side_180_d1920.png` });
-    await body.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(2000);
+    await body.getByTestId(`turn-deg-${CAM}-90`).first().click(); await p.waitForTimeout(2000); // (U-212: the camera's own buttons)
     const head90 = (await body.getByTestId('anim-side-head').innerText().catch(() => '')).replace(/\s+/g, ' ');
     check(`④ the group's 90° → "${head90}"`, new RegExp(`돌린 뒤 — ${CAM} 90°`).test(head90), { head90 });
     if (OUT) await shot(body, { path: `${OUT}/S7b_anim_side_90_d1920.png` });

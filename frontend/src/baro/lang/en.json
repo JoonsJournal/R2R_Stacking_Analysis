@@ -3160,5 +3160,9 @@
  "baro.wi.m1bar.mlHead": "Margin line — layer × margin",
  "baro.wi.m1bar.mlX": "layer 1 → {n}",
  "baro.wi.m1bar.mlKey": "faint thick = now · blue dotted = assumed · dashed = A · B · C limits · ticks below = the first layer the grade dropped",
- "baro.wi.m1bar.mlSame": "One line — grade · margin unchanged"
+ "baro.wi.m1bar.mlSame": "One line — grade · margin unchanged",
+ "baro.turn.all": "All four",
+ "baro.turn.headPer": "Turn view — {list} · display only (judgment · grade unchanged)",
+ "baro.turn.whatifOneTurn": "What-if takes one camera at a time — turn only one",
+ "baro.an.sideAfterPer": "after — {list}"
 }

@@ -3,6 +3,8 @@
 // first values again. The scene copy's SCX16 (a camera turned 180°): the turn card's [FP ▸] opens it with FP3 · 180° and all
 // eight rows. Values compared by the rows' data- attributes (value-min · value-max).
 // 검토 S8-8 R-2: ⑥ the turn about the origin on the measured values (a value · the datum line · the rule's line).
+// U-212 (검토 S8-19a): the buttons are each camera's own (turn-deg-FP3-90 · turn-all-0) · ⑦ a mixed value (FP1 180° · FP2 270° ·
+// FP3 90°) = each camera turned alone · FP4 as measured · the marks (data-degs · no data-deg).
 // Usage: [EQ=SCX16] node scripts/turn_view_check.cjs <base> [out]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
@@ -46,14 +48,14 @@ const settle = (p) => p.waitForTimeout(1800);
     check(`① off: no row turned · no head`, KEYS.every((k) => off[k] && !off[k].t) && !(await p.getByTestId('turn-head').count()), off);
     if (OUT) await shot(p, { path: `${OUT}/U202_fp_off_d1920.png` });
     // ② FP3 · 90°: FP3's two rows change · the other six as off
-    await p.getByTestId('turn-deg-90').first().click(); await settle(p);
+    await p.getByTestId('turn-deg-FP3-90').first().click(); await settle(p);
     const t90 = await rows(p), others = KEYS.filter((k) => !k.startsWith('FP3'));
     check(`② FP3 90°: FP3 x · y changed (${off.FP3x?.lo}…${off.FP3x?.hi} → ${t90.FP3x?.lo}…${t90.FP3x?.hi}) · marked · six the same`,
       t90.FP3x?.t === 90 && t90.FP3y?.t === 90 && !same(off, t90, ['FP3x']) && same(off, t90, others) && (await p.getByTestId('fprun-turned-mark').count()) >= 2, { off, t90 });
     if (OUT) { await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart][data-key=FP3x]').first().scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(800); // (FP3's rows in the picture)
       await shot(p, { path: `${OUT}/U202_fp_FP3_90_d1920.png` }); }
     // ③ FP1 on too: four rows turned
-    await p.getByTestId('turn-cam-FP1').first().click(); await settle(p);
+    await p.getByTestId('turn-deg-FP1-90').first().click(); await settle(p);
     const t2 = await rows(p);
     check(`③ FP1 · FP3 90°: turned ${KEYS.filter((k) => t2[k]?.t).join(',')} · FP2 · FP4 the same · head ${await p.getByTestId('turn-head').first().getAttribute('data-cams')}`,
       KEYS.filter((k) => t2[k]?.t).join(',') === 'FP1x,FP1y,FP3x,FP3y' && same(off, t2, ['FP2x', 'FP2y', 'FP4x', 'FP4y']), { t2 });
@@ -65,12 +67,12 @@ const settle = (p) => p.waitForTimeout(1800);
       await settle(p); return n;
     };
     const had = await flipTo('x');
-    const mir = { head: await p.getByTestId('turn-head').count(), dis: await p.getByTestId('turn-deg-90').first().isDisabled(), why: (await p.getByTestId('turn-why').first().innerText().catch(() => '')).trim() };
+    const mir = { head: await p.getByTestId('turn-head').count(), dis: await p.getByTestId('turn-deg-FP3-90').first().isDisabled(), why: (await p.getByTestId('turn-why').first().innerText().catch(() => '')).trim() };
     await flipTo('off');
-    const after = await p.getByTestId('turn-deg-90').first().isDisabled();
+    const after = await p.getByTestId('turn-deg-FP3-90').first().isDisabled();
     check(`⑤ 뒤집어 보기 X 켬(${had}) → 돌려 보기 꺼짐(머리 ${mir.head}) · 각도 단추 꺼짐 '${mir.why}' · 끔 → 단추 다시(${!after})`, had === 1 && mir.head === 0 && mir.dis && /뒤집어 보기/.test(mir.why) && !after, mir);
     // ④ off again: the first values
-    await p.getByTestId('turn-deg-0').first().click(); await settle(p);
+    await p.getByTestId('turn-all-0').first().click(); await settle(p);
     const back = await rows(p);
     check(`④ off again: the eight rows as at first`, same(off, back, KEYS) && KEYS.every((k) => !back[k].t), { off, back });
     // ⑥ (검토 S8-8 R-2 · field 12/15) 값 종류 = 측정값 · FP3 alone: 90° X ← −Y · Y ← X · 180° X ← −X · Y ← −Y · 270° X ← Y · Y ← −X
@@ -79,7 +81,7 @@ const settle = (p) => p.waitForTimeout(1800);
     await fw.locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().click().catch(() => {}); await p.waitForTimeout(300);
     const rawN = await p.locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.raw"]').count();
     if (rawN) { await p.locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.raw"]').first().click(); await fw.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 }); await settle(p); }
-    await p.getByTestId('turn-cam-FP1').first().click().catch(() => {}); await settle(p); // (FP1 let go — FP3 alone)
+    await p.getByTestId('turn-all-0').first().click().catch(() => {}); await settle(p); // (all off — FP3 alone below)
     const m0 = await rows(p);
     const fp3 = async (name) => { if (!OUT) return; const el = p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart][data-key=FP3x]').first(); await el.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(600);
       const a = await el.boundingBox(), y2 = await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart][data-key=FP3y]').first().boundingBox();
@@ -89,7 +91,7 @@ const settle = (p) => p.waitForTimeout(1800);
         const o = { x: fvOf(m0.FP3x).v, y: fvOf(m0.FP3y).v, dx: Number(m0.FP3x?.dt), dy: Number(m0.FP3y?.dt) };
     const got = {};
     for (const deg of [90, 180, 270]) {
-      await p.getByTestId(`turn-deg-${deg}`).first().click(); await settle(p);
+      await p.getByTestId(`turn-deg-FP3-${deg}`).first().click(); await settle(p);
       const r = await rows(p), [fx, fy, fdx, fdy] = want[deg];
       if (deg === 90) { await p.getByTestId('turn-head').first().scrollIntoViewIfNeeded().catch(() => {}); await fp3('S8g_R2_turn_FP3_raw_90');
         if (OUT) { await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(1200); const h = p.getByTestId('turn-head').first(); await h.scrollIntoViewIfNeeded().catch(() => {}); // (S8-10 §2-6: the rule's line at 1366 — not cut)
@@ -98,12 +100,32 @@ const settle = (p) => p.waitForTimeout(1800);
       const rule = (await p.getByTestId('turn-rule').first().innerText().catch(() => '')).trim();
       got[deg] = { x: fvOf(r.FP3x).v, y: fvOf(r.FP3y).v, dx: Number(r.FP3x?.dt), dy: Number(r.FP3y?.dt), rule, ok: near(fvOf(r.FP3x).v, fx(o)) && near(fvOf(r.FP3y).v, fy(o)) && near(Number(r.FP3x?.dt), fdx(o)) && near(Number(r.FP3y?.dt), fdy(o)) && rule.startsWith(`${deg}°`) };
     }
-    await p.getByTestId('turn-deg-0').first().click(); await settle(p);
+    await p.getByTestId('turn-all-0').first().click(); await settle(p);
     check(`⑥ 측정값(${rawN}) FP3 (x, y) = (${o.x}, ${o.y}) · Datum (${o.dx}, ${o.dy}) → 90° (${got[90]?.x}, ${got[90]?.y}) · 180° (${got[180]?.x}, ${got[180]?.y}) · 270° (${got[270]?.x}, ${got[270]?.y}) · Datum 선 함께 · 머리 '${got[90]?.rule}'`,
       rawN > 0 && Number.isFinite(o.x) && [90, 180, 270].every((dg) => got[dg]?.ok), { o, got });
+    // ⑦ U-212 (검토 S8-19a §3): each camera its own angle — FP1 180° · FP2 270° · FP3 90° at once = each camera turned alone ·
+    //   FP4 as measured · the bar's and the head's data-degs 'FP1:180,FP2:270,FP3:90' (no data-deg: several angles)
+    const MIX = [['FP1', 180], ['FP2', 270], ['FP3', 90]], base = await rows(p), alone = {};
+    for (const [c, g] of MIX) { await p.getByTestId(`turn-deg-${c}-${g}`).first().click(); await settle(p); alone[c] = await rows(p); await p.getByTestId(`turn-deg-${c}-0`).first().click(); await settle(p); }
+    for (const [c, g] of MIX) await p.getByTestId(`turn-deg-${c}-${g}`).first().click();
+    await settle(p);
+    const mix = await rows(p), bar = p.getByTestId('turn-bar').first(), head = p.getByTestId('turn-head').first();
+    const mk = { bar: await bar.getAttribute('data-degs'), barDeg: await bar.getAttribute('data-deg'), head: await head.getAttribute('data-degs').catch(() => null),
+      text: (await head.innerText().catch(() => '')).replace(/\s+/g, ' '), rules: await p.locator('[data-testid=turn-head] [data-testid^=turn-rule-]').count() };
+    const each = MIX.map(([c, g]) => ({ c, g, t: [mix[`${c}x`]?.t, mix[`${c}y`]?.t], same: same(alone[c], mix, [`${c}x`, `${c}y`]) && fvOf(alone[c][`${c}y`]).v === fvOf(mix[`${c}y`]).v }));
+    if (OUT) { await head.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(600); await shot(p, { path: `${OUT}/U212_fp_mixed_d1920.png` });
+      await shot(bar, { path: `${OUT}/U212_turn_bar_d1920.png` });
+      await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(1200); await bar.scrollIntoViewIfNeeded().catch(() => {});
+      const wide = await bar.evaluate((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > window.innerWidth + 1);
+      console.log(`(1366: the turn row ${wide ? 'SCROLLS' : 'wraps — no scroll'})`); await shot(bar, { path: `${OUT}/U212_turn_bar_1366.png` });
+      await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(1200); }
+    await p.getByTestId('turn-all-0').first().click(); await settle(p);
+    check(`⑦ 섞은 각도 FP1 180° · FP2 270° · FP3 90° = 카메라마다 혼자 돌린 값 · FP4 그대로 · data-degs ${mk.bar} · 머리 '${mk.text.slice(0, 60)}' · 규칙 ${mk.rules} 줄`,
+      each.every((e) => e.t[0] === e.g && e.t[1] === e.g && e.same) && same(base, mix, ['FP4x', 'FP4y']) && !mix.FP4x?.t
+        && mk.bar === 'FP1:180,FP2:270,FP3:90' && mk.head === mk.bar && mk.barDeg === null && mk.rules === 3, { each, mk });
   } catch (e) { errors.push(String(e).slice(0, 300)); }
   await b.close();
   if (errors.length) console.log('errors:', errors);
   console.log(`${res.filter((r) => r.ok).length} / ${res.length} ok`);
-  process.exit(res.length === 7 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
+  process.exit(res.length === 8 && res.every((r) => r.ok) && !errors.length ? 0 : 1);
 })();

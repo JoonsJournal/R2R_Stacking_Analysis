@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FpRun, FpRunSeries } from '../api';
 import rule from '../../../backend/tests/fixtures/turn_rule.json';
-import { groupTurn, groupTurnOf, letGoIfElsewhere, pageEpoch, turnNow, turnRun, type TurnDeg, type TurnedSeries } from './turnRun';
-import { turnMove } from './turnView';
+import { allAt, degOf, degsOf, degsSig, groupTurn, groupTurnOf, letGoIfElsewhere, pageEpoch, turnNow, turnRun, turnTag, turnedCams, usedDegs, withDeg, type TurnDeg, type TurnedSeries } from './turnRun';
+import { turnFramePer, turnMove } from './turnView';
 
 // U-202 (검토 S7-163f §2-1): several cameras turned in the FP run — the values per camera = turnMove · the one rule table ·
 // a camera whose X row alone is shown still turns (its Y read behind) · the others as they are · off = the same run.
@@ -99,29 +99,89 @@ describe('turnRun — several cameras, the one rule', () => {
     expect(turnRun(d, null)).toBe(d);
     expect(turnRun(d, { cams: [], deg: 90 })).toBe(d);
     expect(turnRun(d, { cams: ['FP1'], deg: 0 })).toBe(d);
+    expect(turnRun(d, { degs: {} })).toBe(d);
   });
 
-  it('the group value applies on its equipment only', () => {
-    expect(turnNow({ eq: 'EQ1', cams: ['FP3'], deg: 90 }, 'EQ1')).toEqual({ cams: ['FP3'], deg: 90 });
-    expect(turnNow({ eq: 'EQ1', cams: ['FP3'], deg: 90 }, 'EQ2')).toBeNull();
+  it('the group value applies on its equipment only (the U-212 form · the old {cams, deg} read)', () => {
+    expect(turnNow({ eq: 'EQ1', degs: { FP3: 90 } }, 'EQ1')).toEqual({ degs: { FP3: 90 } });
+    expect(turnNow({ eq: 'EQ1', cams: ['FP3'], deg: 90 }, 'EQ1')).toEqual({ degs: { FP3: 90 } });
+    expect(turnNow({ eq: 'EQ1', degs: { FP3: 90 } }, 'EQ2')).toBeNull();
     expect(turnNow({ eq: 'EQ1', cams: ['FP3'], deg: 0 }, 'EQ1')).toBeNull();
+    expect(turnNow({ eq: 'EQ1', degs: {} }, 'EQ1')).toBeNull();
     expect(turnNow(undefined, 'EQ1')).toBeNull();
   });
 
-  it('the group value: its equipment · data set only · set before this page was opened → off (the cameras kept)', () => {
-    const v = groupTurn('EQ1', 'ds1', ['FP3'], 90);
-    expect(groupTurnOf(v, 'EQ1', 'ds1')).toEqual({ cams: ['FP3'], deg: 90 });
+  it('the group value: its equipment · data set only · set before this page was opened → none turned', () => {
+    const v = groupTurn('EQ1', 'ds1', { FP3: 90, FP1: 180 });
+    expect(groupTurnOf(v, 'EQ1', 'ds1')).toEqual({ degs: { FP1: 180, FP3: 90 } });
     expect(groupTurnOf(v, 'EQ1', 'ds2')).toBeNull();
     expect(groupTurnOf(v, 'EQ2', 'ds1')).toBeNull();
-    expect(groupTurnOf({ ...v, at: pageEpoch() - 1 }, 'EQ1', 'ds1')).toEqual({ cams: ['FP3'], deg: 0 });
+    expect(groupTurnOf({ ...v, at: pageEpoch() - 1 }, 'EQ1', 'ds1')).toEqual({ degs: {} });
+    // (U-212 §2-1: a value left in the workspace in the old form reads as each camera at that angle)
+    expect(groupTurnOf({ eq: 'EQ1', ds: 'ds1', cams: ['FP1', 'FP3'], deg: 270, at: pageEpoch() + 1 }, 'EQ1', 'ds1')).toEqual({ degs: { FP1: 270, FP3: 270 } });
+    expect(groupTurnOf({ eq: 'EQ1', ds: 'ds1', cams: ['FP1'], deg: 0, at: pageEpoch() + 1 }, 'EQ1', 'ds1')).toEqual({ degs: {} });
   });
 
   it('let go when the target is another equipment or data set — not while it is not resolved yet', () => {
-    const v = groupTurn('EQ1', 'ds1', ['FP3'], 90);
+    const v = groupTurn('EQ1', 'ds1', { FP3: 90 });
     let n = 0; const clear = () => { n += 1; };
     letGoIfElsewhere(v, 'EQ1', 'ds1', clear); letGoIfElsewhere(v, 'EQ1', undefined, clear); letGoIfElsewhere(v, '', 'ds1', clear);
     expect(n).toBe(0);
     letGoIfElsewhere(v, 'EQ2', 'ds1', clear); letGoIfElsewhere(v, 'EQ1', 'ds2', clear);
     expect(n).toBe(2);
+  });
+});
+
+// U-212 (검토 S8-19a §3): each camera its own angle — a mixed value equals each camera turned alone · '넷 모두 90°' = the old
+// {cams: four, deg: 90} · the old form read · the rule table (turn_rule.json) as before (the tests above).
+const MIX = { FP1: 180, FP2: 270, FP3: 90 } as const;
+const rOf = (g: number) => (g === 90 ? 'r90' : g === 180 ? 'r180' : 'r270') as 'r90' | 'r180' | 'r270';
+describe('U-212 — each camera its own angle', () => {
+  it('turnRun: a mixed value · each row = that camera turned alone · FP4 as measured', () => {
+    const d0 = four(), mixed = turnRun(d0, { degs: { ...MIX } });
+    for (const [cam, g] of Object.entries(MIX)) {
+      const alone = turnRun(d0, { degs: { [cam]: g } });
+      for (const ax of ['x', 'y']) { expect(at(mixed, cam, ax)).toEqual(at(alone, cam, ax)); expect(at(mixed, cam, ax).turned).toBe(g); }
+    }
+    for (const ax of ['x', 'y']) expect(at(mixed, 'FP4', ax)).toBe(at(d0, 'FP4', ax)); // (the very object)
+  });
+
+  it("turnFramePer: each camera by its own angle = turnMove of that camera alone · none → the same list", () => {
+    const ms: ([number, number] | null)[] = [[1, 2], [3, -4], [-5, 6], [7, 8]], per = [MIX.FP1, MIX.FP2, MIX.FP3, 0];
+    const out = turnFramePer(ms, per);
+    per.forEach((g, i) => expect(out[i]).toEqual(g ? turnMove(ms[i]!, rOf(g)) : ms[i]));
+    expect(out[3]).toBe(ms[3]);
+    expect(turnFramePer([[1, 2], null], [90, 90])).toEqual([turnMove([1, 2], 'r90'), null]);
+    expect(turnFramePer(ms, [0, 0, 0, 0])).toBe(ms);
+    expect(turnFramePer(ms, [])).toBe(ms);
+  });
+
+  it("'넷 모두 90°' = the old {cams: four, deg: 90} — the run · the value", () => {
+    const d0 = four(), cams = ['FP1', 'FP2', 'FP3', 'FP4'];
+    expect(turnRun(d0, { degs: allAt(cams, 90) })).toEqual(turnRun(d0, { cams, deg: 90 }));
+    expect(degsOf({ cams, deg: 90 })).toEqual(allAt(cams, 90));
+    expect(allAt(cams, 0)).toEqual({});
+  });
+
+  it('the FP chart and the animation give the same FP2 Y for one mixed value', () => {
+    const d0 = four(), mixed = turnRun(d0, { degs: { ...MIX } });
+    const frame = turnFramePer(['FP1', 'FP2', 'FP3', 'FP4'].map((c) => [at(d0, c, 'x').v![0]!, at(d0, c, 'y').v![0]!] as [number, number]), [MIX.FP1, MIX.FP2, MIX.FP3, 0]);
+    expect(frame[1]![1]).toBe(at(mixed, 'FP2', 'y').v![0]); // (datum 0: the moves = the values)
+  });
+
+  it('the helpers: cameras in name order · a camera\'s angle · the angles in use · the key · the animation mark · one camera set', () => {
+    const t = { degs: { FP3: 90, FP1: 180 } } as const;
+    expect(turnedCams(t)).toEqual(['FP1', 'FP3']);
+    expect(degOf(t, 'FP1')).toBe(180); expect(degOf(t, 'FP2')).toBe(0);
+    expect(usedDegs({ degs: { ...MIX, FP4: 90 } })).toEqual([90, 180, 270]);
+    expect(degsSig(t)).toBe('FP1:180,FP3:90'); expect(degsSig(null)).toBe('');
+    expect(turnTag(t)).toBe('FP1:r180,FP3:r90');
+    expect(turnTag({ degs: { FP3: 90, FP1: 90 } })).toBe('FP1,FP3:r90'); // (one angle: the U-202 mark as it was)
+    expect(turnTag({ degs: {} })).toBe('');
+    expect(withDeg(t, 'FP2', 270)).toEqual({ FP1: 180, FP2: 270, FP3: 90 });
+    expect(withDeg(t, 'FP1', 0)).toEqual({ FP3: 90 });
+    expect(t.degs).toEqual({ FP3: 90, FP1: 180 }); // (the input kept)
+    expect(degsOf({ degs: { FP1: 45, FP2: 0, FP3: 90 } })).toEqual({ FP3: 90 }); // (no other angle · 0 not written)
+    expect(degsOf({ FP1: 180, FP2: 0 })).toEqual({ FP1: 180 }); expect(turnedCams({ FP3: 90, FP1: 180 })).toEqual(['FP1', 'FP3']); // (the angles themselves)
   });
 });

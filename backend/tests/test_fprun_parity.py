@@ -216,3 +216,49 @@ def test_xlsx_turned_cameras_say_so_and_carry_the_shown_values(client):
         assert f(b[6]) == pytest.approx(-f(a[7]), abs=1e-6)  # (X ← −Y)
         assert f(b[7]) == pytest.approx(f(a[6]), abs=1e-6)  # (Y ← X)
     assert ("FP1", "x") in by and c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1@45").status_code == 422
+
+
+def test_turn_arg_forms():
+    """U-212 (검토 S8-19a §2-6): turn=FP1:180,FP2:270,FP3:90 (each camera its own angle) · the old FP1,FP3@90 still read ·
+    0° not kept · none → None · a wrong form → 422."""
+    from fastapi import HTTPException
+
+    from app.main import _turn_arg
+
+    assert _turn_arg("FP1:180,FP2:270,FP3:90") == {"FP1": 180, "FP2": 270, "FP3": 90}
+    assert _turn_arg("FP1,FP3@90") == {"FP1": 90, "FP3": 90}
+    assert _turn_arg("FP3@90") == _turn_arg("FP3:90") == {"FP3": 90}
+    assert _turn_arg("FP1:0,FP3:90,") == {"FP3": 90}
+    for none in (None, "", "FP1@0", "FP1:0", "@90"):
+        assert _turn_arg(none) is None
+    for bad in ("FP1", "FP1:45", "FP1:x", ":90", "FP1@x", "FP1@90@180", "FP1:90,FP1:180", "FP1,FP3@45"):
+        with pytest.raises(HTTPException) as e:
+            _turn_arg(bad)
+        assert e.value.status_code == 422, bad
+
+
+def test_xlsx_mixed_angles_each_camera_as_turned_alone(client):
+    """U-212 (검토 S8-19a §3): turn=FP1:180,FP2:270,FP3:90 — each camera's rows = that camera turned alone (its own '⟳ θ°') ·
+    FP4 as measured · the old form and the new one give the same file (FP3 alone: the file as before)."""
+    from app import xlsx
+
+    c, ds = client
+    q = _q(c, ds)
+    rd = lambda r: xlsx.read_back(r.content, 1)  # noqa: E731
+    plain = rd(c.get(f"/equipments/EQA/fp-run.xlsx?{q}"))
+    mixed = rd(c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1:180,FP2:270,FP3:90"))
+    assert mixed[0][-1] == "돌려 보기" and len(mixed) == len(plain)
+    alone = {cam: rd(c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn={cam}:{deg}")) for cam, deg in (("FP1", 180), ("FP2", 270), ("FP3", 90))}
+    cams = set()
+    for k, row in enumerate(mixed[1:], start=1):
+        cam = row[5]
+        cams.add(cam)
+        if cam in alone:
+            assert row == alone[cam][k], (cam, k)
+        else:
+            assert row[:10] == plain[k][:10] and row[10] in ("", None)
+    assert {"FP1", "FP2", "FP3"} <= cams
+    old = c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP3@90").content
+    assert c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP3:90").content == old
+    assert c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1,FP3@90").content == c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1:90,FP3:90").content
+    assert c.get(f"/equipments/EQA/fp-run.xlsx?{q}&turn=FP1:90,FP1:180").status_code == 422

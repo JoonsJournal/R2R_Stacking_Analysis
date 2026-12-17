@@ -7,6 +7,7 @@ import { turnedSource } from './fpGuides';
 export type Turn = 'off' | 'r90' | 'r180' | 'r270';
 export const TURNS: Turn[] = ['off', 'r90', 'r180', 'r270'];
 export const turnDeg = (t: Turn): number => (t === 'r90' ? 90 : t === 'r180' ? 180 : t === 'r270' ? 270 : 0);
+export const turnOfDeg = (deg: number): Turn => (deg === 90 ? 'r90' : deg === 180 ? 'r180' : deg === 270 ? 'r270' : 'off');
 
 /** One camera's move (DX, DY — about its own start) turned back. */
 export function turnMove(m: [number, number], turn: Turn): [number, number] {
@@ -26,8 +27,9 @@ export function turnFrame<T extends [number, number] | null>(ms: T[], c: number,
   return ms.map((m, i) => (i === c && m ? (turnMove(m as [number, number], turn) as T) : m));
 }
 
-/** U-202: a frame with several cameras turned back (the same angle) — the others as they are; a new list (the input kept). */
-export function turnFrameMany<T extends [number, number] | null>(ms: T[], cs: number[], turn: Turn): T[] {
-  if (turn === 'off' || !cs.length) return ms;
-  return ms.map((m, i) => (cs.includes(i) && m ? (turnMove(m as [number, number], turn) as T) : m));
+/** U-212 (검토 S8-19a §2-3): a frame with each camera turned back by its own angle (`degs[i]` — 0: as it is); a new list (the
+ *  input kept · none turned: the same list). Each camera by the one rule (turnMove). */
+export function turnFramePer<T extends [number, number] | null>(ms: T[], degs: number[]): T[] {
+  if (!degs.some((g) => turnOfDeg(g) !== 'off')) return ms;
+  return ms.map((m, i) => { const t = turnOfDeg(degs[i] ?? 0); return t !== 'off' && m ? (turnMove(m as [number, number], t) as T) : m; });
 }

@@ -31,8 +31,8 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     if (cid) { await p.locator(`[data-tab-win="${cid}"]`).first().click({ button: 'middle' }).catch(() => {}); await p.waitForTimeout(500); }
     await W.arrange(p, 'side'); await p.waitForTimeout(2000);
     const fp = p.getByTestId('fprun-body').last();
-    await fp.getByTestId('turn-cam-FP1').first().click(); await p.waitForTimeout(600);
-    await fp.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(2500);
+    await fp.getByTestId('turn-deg-FP1-90').first().click(); await p.waitForTimeout(600); // (U-212: each camera its own buttons)
+    await fp.getByTestId('turn-deg-FP3-90').first().click(); await p.waitForTimeout(2500);
     const a1 = await p.getByTestId('anim-body').last().getAttribute('data-turn'), h1 = await p.getByTestId('turn-head').first().getAttribute('data-cams');
     const stale = await p.getByTestId('anim-carried').count(); // (the carried '… 돌려 보기 FP3 180°' line goes once the turn is changed)
     check(`① 나란히: FP 머리 ${h1} · 애니메이션 "${a1}" · 넘어옴 줄 ${stale}`, h1 === 'FP1,FP3' && /FP1/.test(a1 ?? '') && /FP3/.test(a1 ?? '') && /90/.test(a1 ?? '') && stale === 0, { h1, a1, stale });

@@ -2,7 +2,8 @@
 // animation opens on those rolls with the group's value on that camera · turn ('넘어옴' line), its head '돌려 보기 — {cam} {θ}° ·
 // 보이기만…', no shadow at first; '돌리기 전 자리 보임' on → one shadow; the FP chart in the same group (the card's [FP ▸]) and the
 // animation share the value both ways; [끄기] → the picture as without the turn (the turned camera back on its shadow's place). The scene copy (scripts/gen_scene_files.py): SCX16 =
-// FP3 turned 180° · SCX21 = 90°. Usage: [EQ=SCX16 CAM=FP3 DEG=180] node scripts/anim_turn_check.cjs <base> [outDir]
+// FP3 turned 180° · SCX21 = 90°. U-212 (검토 S8-19a): each camera its own buttons (turn-deg-FP3-90) · ⑥ a mixed value (FP1 180° with
+// the camera at 90°) shared both ways — the chart's rows each at its angle · the animation's mark 'FP1:r180,FP3:r90'. Usage: [EQ=SCX16 CAM=FP3 DEG=180] node scripts/anim_turn_check.cjs <base> [outDir]
 const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs');
@@ -47,13 +48,16 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 });
     await W.arrange(p, 'tile'); await p.waitForTimeout(2500); // (the animation and the chart side by side — both drawn)
     const fp = p.getByTestId('fprun-body').last(); await fp.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 });
-    await fp.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(2000);
+    await fp.getByTestId(`turn-deg-${CAM}-90`).first().click(); await p.waitForTimeout(2000);
     const a90 = await body.getAttribute('data-turn'), c90 = (await read()).turn;
     check(`⑤ the FP chart's 90° → the animation "${a90}" · canvas "${c90}"`, a90 === `${CAM}:r90` && c90 === `${CAM}:r90`, { a90, c90 });
-    await body.getByTestId('turn-cam-FP1').first().click(); await p.waitForTimeout(2000);
-    const fpT = await fp.locator('[data-testid=fprun-chart]').evaluateAll((es) => es.filter((e) => Number(e.getAttribute('data-turned') || 0) > 0).map((e) => e.getAttribute('data-key')));
-    check(`⑥ the animation's FP1 → the FP chart's turned rows ${[...new Set(fpT)].join(',')}`, [...new Set(fpT)].sort().join(',') === ['FP1x', 'FP1y', `${CAM}x`, `${CAM}y`].sort().join(','), { fpT });
-    await body.getByTestId('turn-cam-FP1').first().click(); await body.getByTestId(`turn-deg-${DEG}`).first().click(); await p.waitForTimeout(2000);
+    await body.getByTestId('turn-deg-FP1-180').first().click(); await p.waitForTimeout(2000); // (U-212: FP1 at its own angle — the camera stays at 90°)
+    const fpT = await fp.locator('[data-testid=fprun-chart]').evaluateAll((es) => es.filter((e) => Number(e.getAttribute('data-turned') || 0) > 0).map((e) => `${e.getAttribute('data-key')}:${e.getAttribute('data-turned')}`));
+    const want6 = [...new Set(['FP1x:180', 'FP1y:180', `${CAM}x:90`, `${CAM}y:90`])].sort().join(','), tag6 = [['FP1', 180], [CAM, 90]].sort((a, c) => (a[0] < c[0] ? -1 : 1)).map(([c, g]) => `${c}:r${g}`).join(',');
+    const a6 = await body.getAttribute('data-turn'), c6 = (await read()).turn;
+    check(`⑥ the animation's FP1 180° (${CAM} 90°) → the FP chart's turned rows ${[...new Set(fpT)].join(',')} · the animation "${a6}" · canvas "${c6}"`,
+      [...new Set(fpT)].sort().join(',') === want6 && a6 === tag6 && c6 === tag6, { fpT, a6, c6 });
+    await body.getByTestId('turn-deg-FP1-0').first().click(); await body.getByTestId(`turn-deg-${CAM}-${DEG}`).first().click(); await p.waitForTimeout(2000);
     Object.assign(on, await read()); // (tiled: the canvas has another size — the turned picture read again here)
     await body.getByTestId('turn-off').first().click(); await p.waitForTimeout(2500);
     const off = await read(), turnOff = await body.getAttribute('data-turn');

@@ -74,7 +74,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rollanim"]').first().click();
     const anim = p.getByTestId('anim-body').last(); await anim.waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
     // (U-202: the turn's buttons in the body — the group's one value; the head's [만약 보기에서 등급 ▸])
-    await anim.getByTestId('turn-cam-FP3').first().click(); await anim.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(1000);
+    await anim.getByTestId('turn-deg-FP3-90').first().click(); await p.waitForTimeout(1000); // (U-212: the camera's own buttons)
     await p.getByTestId('anim-turn-head').first().waitFor({ timeout: 30000 });
     await anim.getByTestId('turn-whatif').first().click();
     body = p.getByTestId('whatif-body').last(); await body.waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
@@ -86,10 +86,10 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await model(process.env.EQ || '');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.fprun"]').first().click();
     const fp = p.getByTestId('fprun-body').last(); await fp.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(1500);
-    await fp.getByTestId('turn-cam-FP3').first().click(); await fp.getByTestId('turn-deg-270').first().click(); await p.waitForTimeout(1000);
-    await fp.getByTestId('turn-cam-FP1').first().click(); await p.waitForTimeout(600);
+    await fp.getByTestId('turn-deg-FP3-270').first().click(); await p.waitForTimeout(1000);
+    await fp.getByTestId('turn-deg-FP1-180').first().click(); await p.waitForTimeout(600); // (U-212: a second camera at its own angle)
     const two = { off: await fp.getByTestId('turn-whatif').first().isDisabled(), why: await fp.getByTestId('turn-whatif').first().getAttribute('title') };
-    await fp.getByTestId('turn-cam-FP1').first().click(); await p.waitForTimeout(600);
+    await fp.getByTestId('turn-deg-FP1-0').first().click(); await p.waitForTimeout(600);
     await fp.getByTestId('turn-whatif').first().click();
     body = p.getByTestId('whatif-body').last(); await body.waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
     const f = { m1: await body.getByTestId('wi-m1').isChecked().catch(() => false), cam: await body.getByTestId('wi-m1-cam').inputValue().catch(() => ''), turn: await body.getByTestId('wi-m1-turn').inputValue().catch(() => ''),

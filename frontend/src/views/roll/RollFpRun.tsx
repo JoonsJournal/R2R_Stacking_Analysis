@@ -36,7 +36,7 @@ import { gridLines } from '../../lib/gridLines';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { canvasScale, fitCanvas } from '../../lib/canvasSize';
 import { fpGuides, turnedSource, type Guides } from '../../lib/fpGuides';
-import { turnRun, type TurnedSeries } from '../../lib/turnRun';
+import { CAMS as TURN_CAMS, degsOf, degsSig, turnRun, turnedCams, type TurnedSeries } from '../../lib/turnRun';
 import { TurnBar, TurnHead } from './TurnBar';
 import type { SelSpan } from '../../lib/link';
 import { useLinkPointer, useWinLink } from '../../lib/winLink';
@@ -299,16 +299,17 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const dMeasured: FpRun | null = (zoom && part && partFits) ? part : full;
   // U-202 (검토 S7-163f §1-2): the group's '돌려 보기' — the chosen cameras' X · Y rows drawn turned back in place (every value
   // the chart reads from here on is the shown one: scales · moving average · guides · export); shown only
-  const turnOn = V.turn && V.turn.deg && V.turn.cams.length ? V.turn : null;
-  const turnKey = turnOn ? `${turnOn.cams.join(',')}@${turnOn.deg}` : '';
+  const turnOn = V.turn && turnedCams(V.turn).length ? V.turn : null; // (U-212: each camera its own angle)
+  const turnKey = degsSig(turnOn);
   const d: FpRun | null = useMemo(() => turnRun(dMeasured, turnOn), [dMeasured, turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // 검토 S8-8 R-2: a turned row moves to its partner axis's height → its hand-made value axis (수동 · 🔒) is let go and the row
   // fitted again (said in one line under the head); '같은 눈금' keeps the width only, as ever
   const [turnFreed, setTurnFreed] = useState(0);
   const turnCamsWas = useRef<string>('');
   useEffect(() => {
-    const was = turnCamsWas.current.split(',').filter(Boolean), now = turnOn ? turnOn.cams : [];
-    const moved = turnKey !== turnCamsWas.current ? [...new Set([...was.map((x) => x.split('@')[0]), ...now])] : [];
+    // (U-212: the cameras whose angle changed — 'FP1:180,FP3:90' then and now)
+    const was = Object.fromEntries(turnCamsWas.current.split(',').filter(Boolean).map((x) => x.split(':'))), now = degsOf(turnOn);
+    const moved = TURN_CAMS.filter((c) => String(was[c] ?? '') !== String(now[c] ?? ''));
     turnCamsWas.current = turnKey;
     if (!moved.length) return;
     const n = { ...vref.current }, gone = Object.keys(n).filter((k) => moved.some((c) => k.startsWith(`${c}x`) || k.startsWith(`${c}y`) || k.startsWith(`__s|${c}x`) || k.startsWith(`__s|${c}y`)));
@@ -391,7 +392,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [flipRaw] = useWinOpt<'off' | 'r90' | 'r180' | 'r270' | 'x' | 'y'>('roll', 'fprun.flip', 'off'); // (U-183 W-4: 뒤집어 보기 — one axis mirrored)
   const flipAx = flipRaw === 'x' || flipRaw === 'y' ? flipRaw : 'off'; // (U-202: the turns are the group's '돌려 보기' now — drawn in place, not faint)
   // (검토 S7-169 §1: the mirror and the turn never on together — the mirror turned on lets the turn go; the turn's buttons are off while the mirror is on)
-  useEffect(() => { if (flipAx !== 'off' && V.turn?.deg && V.setTurn) V.setTurn(V.turn.cams, 0); }, [flipAx]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (flipAx !== 'off' && turnedCams(V.turn).length && V.setTurn) V.setTurn({}); }, [flipAx]); // eslint-disable-line react-hooks/exhaustive-deps
   const oneCam = useMemo(() => { const cs = [...new Set(charts.filter((c) => c.axis !== 'm').map((c) => c.cam))]; return cs.length === 1 ? cs[0] : null; }, [charts]);
   const guides = useMemo(() => {
     const out: Record<string, Guides> = {};
@@ -825,7 +826,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     setCopied(went ? Lr.current.w('baro.fprun.copied', { n: lines.length - 1 }, `${lines.length - 1}층 복사함`) : Lr.current.w('baro.fprun.copyFailed', {}, '복사하지 못함 (브라우저가 막음)'));
     window.setTimeout(() => setCopied(null), 2500);
   };
-  const xlsxCols = (a: number, b: number) => { void downloadUrl(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: a, x1: b, ...(turnOn ? { turn: `${turnOn.cams.join(',')}@${turnOn.deg}` } : {}) }), 'fp-run.xlsx'); }; // (U-202: the server turns those columns by the same table) // (7.1: never the window's address)
+  const xlsxCols = (a: number, b: number) => { void downloadUrl(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: a, x1: b, ...(turnOn ? { turn: turnKey } : {}) }), 'fp-run.xlsx'); }; // (U-202 · U-212: the server turns those columns by the same table — 'FP1:180,FP3:90') // (7.1: never the window's address)
   const chain = (bis: number[]) => {  // Bar 보기에서 차례로 보기: the first bar, ④'s 이전 · 다음 within these bars (RC6 7)
     const uids = bis.map((i) => d.bars[i]?.uid).filter(Boolean) as string[];
     const h = hrefOf(bis[0], null); if (h) go(h, uids);
@@ -1055,9 +1056,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       </div>}
       {own && <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={V.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />}
       {V.setTurn && <div className="turn-sticky" data-testid="turn-sticky">{/* (the turn's buttons and head stay in view while the rows below are scrolled to — FP3's rows with what turns them) */}
-      <TurnBar turn={V.turn ?? { cams: [], deg: 0 }} set={V.setTurn} w={w}
+      <TurnBar turn={V.turn ?? { degs: {} }} set={V.setTurn} w={w}
         off={flipAx !== 'off' ? w('baro.turn.mirrorOn', {}, '뒤집어 보기가 켜져 있음 — 끄면 돌려 볼 수 있음') : null} />
-      {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!(turnOn.cams, 0)} w={w} whatif={V.turnWhatif ?? null}
+      {turnOn && V.setTurn && <TurnHead turn={turnOn} off={() => V.setTurn!({})} w={w} whatif={V.turnWhatif ?? null}
         hidden={lim || camOn ? w('baro.turn.hidden', {}, '돌려 보는 동안 그 줄에서 감춤 — 추세 띠 · 분석 표지 · 한계 판정') : null} />}
       {turnOn && turnFreed > 0 && <div className="small muted" data-testid="turn-freed" style={{ padding: '0 8px' }}>{w('baro.turn.freed', { n: turnFreed }, `돌린 줄 ${turnFreed} 개의 손으로 정한 값 범위를 풀고 다시 맞춤`)}</div>}
       </div>}

@@ -12,8 +12,8 @@ import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
 import { canvasScale } from '../../lib/canvasSize';
-import { turnDeg, turnFrameMany, type Turn } from '../../lib/turnView';
-import { turnOfDeg } from '../../lib/turnRun';
+import { turnFramePer } from '../../lib/turnView';
+import { degsOf, degsSig, turnTag, turnedCams, usedDegs } from '../../lib/turnRun';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
 import { downloadUrl } from '../../lib/download';
 import { fmt, rollCode } from '../../lib/format';
@@ -102,9 +102,13 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const [join, setJoin] = useWinOpt('roll', 'anim.join', true);
   const [arrows, setArrows] = useWinOpt<'split' | 'one' | 'off'>('roll', 'anim.arrows', 'split');
   // U-200 (검토 S7-158a): '돌려 보기' — one camera's moves turned back (the FP chart's rule · lib/turnView) · its place before, faint
-  // U-202 (검토 S7-163f §1-3): the group's value (the FP chart's too) — the cameras · one angle; the shadow an option (off)
-  const turnG = H?.turn && H.turn.deg && H.turn.cams.length ? H.turn : null;
-  const turn: Turn = turnG ? turnOfDeg(turnG.deg) : 'off', turnCams = turnG ? turnG.cams.join(',') : '';
+  // U-202 (검토 S7-163f §1-3): the group's value (the FP chart's too); the shadow an option (off)
+  // U-212 (검토 S8-19a §2-3): each camera its own angle — `turnSig` 'FP1:180,FP3:90' ('' none) carries it into the drawing
+  const turnSig = H?.turn ? degsSig(H.turn) : '', turnAny = turnSig !== '';
+  const sideAfter = (() => { // (the side-by-side head: one angle → as U-202 'FP1,FP3 90°' · several → each camera its angle)
+    const t = degsOf(H?.turn), cs = turnedCams(H?.turn), gs = usedDegs(H?.turn), list = cs.map((c) => `${c} ${t[c]}°`).join(' · ');
+    return gs.length <= 1 ? wd('baro.an.sideAfter', { c: cs.join(','), d: gs[0] ?? 0 }, `돌린 뒤 — ${cs.join(',')} ${gs[0] ?? 0}°`) : wd('baro.an.sideAfterPer', { list }, `돌린 뒤 — ${list}`);
+  })();
   const [turnGhost] = useWinOpt<boolean>('roll', 'anim.turnGhost', false);
   const [turnSide] = useWinOpt<boolean>('roll', 'anim.turnSide', false); // (S7-190b ④: before · after side by side)
   const [smooth, setSmooth] = useWinOpt('roll', 'anim.smooth', true);
@@ -203,7 +207,8 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     const r = canvasScale(W, H, dbg.has('scale1') ? 1 : undefined); // (하얘짐 A: the backing only when its size changes · an upper end)
     if (canvas.width !== Math.round(W * r) || canvas.height !== Math.round(H * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); (window as unknown as G).__animBack = ((window as unknown as G).__animBack ?? 0) + 1; } // (검토 S8-15d §3: the backing set — counted)
     ctx.save(); ctx.scale(r, r);
-    const tcs = turn !== 'off' ? d.cams.map((cm, i) => (turnCams.split(',').includes(cm.name) ? i : -1)).filter((i) => i >= 0) : [], T = <M extends [number, number] | null>(ms: M[]) => turnFrameMany(ms, tcs, turn);
+    const tdegs = turnAny ? degsOf({ degs: Object.fromEntries(turnSig.split(',').map((x) => { const [c, g] = x.split(':'); return [c, Number(g)]; })) }) : {};
+    const per = d.cams.map((cm) => tdegs[cm.name] ?? 0), tcs = per.map((g, i) => (g ? i : -1)).filter((i) => i >= 0), T = <M extends [number, number] | null>(ms: M[]) => turnFramePer(ms, per);
     const now0 = moveBetween(d, kind, ref, seq, sp_, smooth && c.playing), ghost = tcs.length && turnGhost ? now0.map((m, i) => (tcs.includes(i) ? m : null)) : undefined;
     let drawn: ReturnType<typeof draw>;
     try { drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: T(barStart(d, kind, ref, bi, odd)), now: T(now0), ghost,
@@ -217,7 +222,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
       try { draw(ctx2, W2, H2, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: now0, startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, ...(inkOn ? { ink: inkT, small: 12 } : {}), flash: null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl); } finally { ctx2.restore(); }
       if (!c.playing) setData(c2, 'pos', String(Math.round(p * 1000) / 1000)); }
     if (!c.playing) setData(canvas, 'pos', String(Math.round(p * 1000) / 1000));
-    if (!LS.announce && !c.playing) { setData(canvas, 'pts', JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'ghost', JSON.stringify(drawn.ghost.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'turn', tcs.length ? `${turnCams}:${turn}` : ''); } // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none · R-5 가 3: written only when changed)
+    if (!LS.announce && !c.playing) { setData(canvas, 'pts', JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'ghost', JSON.stringify(drawn.ghost.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'turn', tcs.length ? turnTag({ degs: tdegs }) : ''); } // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none · R-5 가 3: written only when changed)
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
     if (handle.current) { const l = `${(100 * p) / Math.max(1, last)}%`; if (handle.current.style.left !== l) handle.current.style.left = l; }
@@ -246,7 +251,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         if (same) LS.keep();
         LS.choose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = LS.get().n;
       } }
-  }, [cvEpoch, d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, inkOn, inkT, turn, turnCams, turnGhost, turnSide, safe, dbg]);  
+  }, [cvEpoch, d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, inkOn, inkT, turnSig, turnGhost, turnSide, safe, dbg]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
@@ -287,7 +292,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     forceDraw.current = true;
     (window as unknown as G).__animSafe = safe ? 1 : 0;
     return () => { window.clearTimeout(timer); ro?.disconnect(); a?.removeEventListener('contextlost', lost); b?.removeEventListener('contextlost', lost); };
-  }, [d, seq, safe, turn, turnSide]);
+  }, [d, seq, safe, turnAny, turnSide]);
   // (R-5 다: ⓘ — draws a second · the canvas's size · lost canvases · safe mode — numbers the floor can read out; written once a second)
   const gfx = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
@@ -580,9 +585,9 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         <span ref={gfx} data-testid="anim-gfx" className="muted" style={{ cursor: 'help' }} aria-label={wd('baro.an.gfxAria', {}, '그리기 상태')}>ⓘ</span>
         <span ref={diagEl} className="chip" data-testid="anim-diag" />
         <span className="muted">{wd('baro.an.infoLine', { f: factor, m: fmt(maxUm, 1) }, `· 편차 ×${factor} · 화살표 최대 = ${fmt(maxUm, 1)} µm`)}{kind === 'rel' ? wd('baro.an.relNote', {}, " · Datum 상대값: bar 의 시작 = 기준(겹침)") : ''}</span></div>
-      {turn !== 'off' && turnSide && <div className="row small" style={{ gap: 8 }} data-testid="anim-side-head"><b style={{ flex: 1 }}>{wd('baro.an.sideBefore', {}, '돌리기 전 — 있는 그대로')}</b><b style={{ flex: 1 }}>{wd('baro.an.sideAfter', { c: turnCams, d: turnDeg(turn) }, `돌린 뒤 — ${turnCams} ${turnDeg(turn)}°`)}</b></div>}
-      <div style={{ display: turn !== 'off' && turnSide ? 'grid' : 'block', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-      {turn !== 'off' && turnSide && <canvas key={safe ? 'cpu2' : 'gpu2'} ref={cv2} data-testid="anim-canvas-before" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)' }} />}
+      {turnAny && turnSide && <div className="row small" style={{ gap: 8 }} data-testid="anim-side-head"><b style={{ flex: 1 }}>{wd('baro.an.sideBefore', {}, '돌리기 전 — 있는 그대로')}</b><b style={{ flex: 1 }}>{sideAfter}</b></div>}
+      <div style={{ display: turnAny && turnSide ? 'grid' : 'block', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      {turnAny && turnSide && <canvas key={safe ? 'cpu2' : 'gpu2'} ref={cv2} data-testid="anim-canvas-before" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)' }} />}
       <div style={{ position: 'relative' }}>
         <canvas key={safe ? 'cpu' : 'gpu'} ref={cv} data-testid="anim-canvas" data-safe={safe ? 1 : 0} style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
           onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => (HL ? HL.tip(null, 0, 0) : setTip(null))} />

@@ -3160,5 +3160,9 @@
  "baro.wi.m1bar.mlHead": "裕度线 — 层 × 裕度",
  "baro.wi.m1bar.mlX": "层 1 → {n}",
  "baro.wi.m1bar.mlKey": "浅粗线 = 现在 · 蓝虚线 = 假设 · 虚线 = A · B · C 界限 · 下方刻度 = 等级首次下降的层",
- "baro.wi.m1bar.mlSame": "重合为一条线 — 等级 · 裕度不变"
+ "baro.wi.m1bar.mlSame": "重合为一条线 — 等级 · 裕度不变",
+ "baro.turn.all": "四个全部",
+ "baro.turn.headPer": "旋转查看 — {list} · 仅显示(判定 · 等级不变)",
+ "baro.turn.whatifOneTurn": "假设分析一次一个相机 — 只旋转一个",
+ "baro.an.sideAfterPer": "旋转后 — {list}"
 }

@@ -979,19 +979,38 @@ def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "a
                     headers={"Content-Disposition": f'attachment; filename="FP_run_{eq}.xlsx"'})
 
 
-def _turn_arg(turn: str | None) -> tuple[frozenset, int] | None:
-    """U-202: 'FP1,FP3@90' → (cameras, angle) · None: none / off · 422: not that form."""
+def _turn_arg(turn: str | None) -> dict[str, int] | None:
+    """U-202 · U-212 (검토 S8-19a §2-6): each camera's angle — 'FP1:180,FP2:270,FP3:90' (each camera its own) or the old
+    'FP1,FP3@90' (one angle for those cameras) → {cam: angle} (0° not kept) · None: none / off · 422: not that form."""
     if not turn:
         return None
+    bad = "turn must be CAM:DEG,… (e.g. FP1:180,FP3:90) or CAMS@DEG (e.g. FP1,FP3@90)"
+    out: dict[str, int] = {}
     try:
-        cams, deg = turn.split("@")
-        d = int(deg)
+        if "@" in turn:
+            cams, deg = turn.split("@")
+            pairs = [(c, int(deg)) for c in cams.split(",") if c] or [("", int(deg))]
+        else:
+            pairs = []
+            for part in turn.split(","):
+                if not part:
+                    continue
+                c, sep, deg = part.partition(":")
+                if not sep or not c:
+                    raise ValueError(part)
+                pairs.append((c, int(deg)))
     except ValueError:
-        raise HTTPException(422, "turn must be CAMS@DEG (e.g. FP1,FP3@90)") from None
-    if d not in (0, 90, 180, 270):
-        raise HTTPException(422, "turn's angle must be 0, 90, 180 or 270")
-    cs = frozenset(c for c in cams.split(",") if c)
-    return (cs, d) if d and cs else None
+        raise HTTPException(422, bad) from None
+    seen: set[str] = set()
+    for c, d in pairs:
+        if d not in (0, 90, 180, 270):
+            raise HTTPException(422, "turn's angle must be 0, 90, 180 or 270")
+        if c in seen and "@" not in turn:  # (the new form names each camera once — the old one may repeat a name, as before)
+            raise HTTPException(422, f"{bad} — {c} named twice")
+        seen.add(c)
+        if c and d:
+            out[c] = d
+    return out or None
 
 
 def _turned_xy(sx: dict, sy: dict, i: int, deg: int, key: str) -> tuple[float | None, float | None]:
@@ -1008,7 +1027,7 @@ def _turned_xy(sx: dict, sy: dict, i: int, deg: int, key: str) -> tuple[float | 
 
 
 def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool, layers: str | None, ma: int, parity: str,
-                 x0: int | None, x1: int | None, job=None, turn: tuple[frozenset, int] | None = None) -> bytes:
+                 x0: int | None, x1: int | None, job=None, turn: dict[str, int] | None = None) -> bytes:
     """The run chart's xlsx body (RC8 묶음 C: also as a server job — read, rows, write)."""
     from . import xlsx
     if job is not None:
@@ -1036,12 +1055,13 @@ def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool,
             sx, sy = by.get((cam, "x")), by.get((cam, "y"))
             row = [b["roll_id"], b["label"], layer_name.shown(lo["layer"][i], b.get("dummy", 0)), "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
                    sx["v"][i] if sx else None, sy["v"][i] if sy else None, sx["ma"][i] if sx else None, sy["ma"][i] if sy else None]
-            if turn:
-                on = cam in turn[0] and sx is not None and sy is not None
+            if turn:  # (U-212: each camera its own angle)
+                deg = turn.get(cam, 0)
+                on = bool(deg) and sx is not None and sy is not None
                 if on:
-                    row[6], row[7] = _turned_xy(sx, sy, i, turn[1], "v")
-                    row[8], row[9] = _turned_xy(sx, sy, i, turn[1], "ma")
-                row.append(f"⟳ {turn[1]}°" if on else "")
+                    row[6], row[7] = _turned_xy(sx, sy, i, deg, "v")
+                    row[8], row[9] = _turned_xy(sx, sy, i, deg, "ma")
+                row.append(f"⟳ {deg}°" if on else "")
             rows.append(row)
     if job is not None:
         job.step(1)

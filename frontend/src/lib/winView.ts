@@ -30,10 +30,10 @@ export type WinView = {
   dataset: string | null;
   /** The 2판 frame: the old frame's other screens (the bar chain to ④, the diagnosis rows) are not here yet. */
   hosted: boolean;
-  /** U-202 (검토 S7-163f §1-1): the group's '돌려 보기' — the cameras chosen (kept while off) · the angle (0 = off) on this
-   *  equipment · and its setter (none: the old frame — not offered). */
-  turn?: { cams: string[]; deg: 0 | 90 | 180 | 270 } | null;
-  setTurn?: (cams: string[], deg: 0 | 90 | 180 | 270) => void;
+  /** U-202 (검토 S7-163f §1-1) · U-212 (검토 S8-19a §2-1): the group's '돌려 보기' — each camera's own angle on this equipment
+   *  (`{}` = none turned) · and its setter (the whole value · none: the old frame — not offered). */
+  turn?: { degs: { [cam: string]: 90 | 180 | 270 | undefined } } | null;
+  setTurn?: (degs: { [cam: string]: 90 | 180 | 270 | undefined }) => void;
   /** rc7 M1 §2-3: the 만약 보기 window opened with M1 on that camera · angle · the window's rolls (none: not offered). */
   turnWhatif?: ((cam: string, deg: 0 | 90 | 180 | 270) => void) | null;
 };

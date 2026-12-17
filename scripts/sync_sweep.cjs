@@ -65,7 +65,7 @@ const turnOpen = async (p) => {
 };
 const turnHead = async (p) => ({ n: await p.getByTestId('turn-head').count(), deg: await p.getByTestId('turn-head').first().getAttribute('data-deg').catch(() => null),
   cams: await p.getByTestId('turn-head').first().getAttribute('data-cams').catch(() => null), bar: await p.getByTestId('turn-bar').first().getAttribute('data-cams').catch(() => null),
-  barDeg: await p.getByTestId('turn-bar').first().getAttribute('data-deg').catch(() => null) });
+  barDeg: await p.getByTestId('turn-bar').first().getAttribute('data-deg').catch(() => null), degs: await p.getByTestId('turn-bar').first().getAttribute('data-degs').catch(() => null) }); // (U-212: data-degs 'FP3:180' · data-deg only with one angle)
 const turnedRows = (p) => p.getByTestId('fprun-body').last().locator('[data-testid=fprun-chart]').evaluateAll((es) => [...new Set(es.filter((e) => Number(e.getAttribute('data-turned') || 0) > 0).map((e) => e.getAttribute('data-key')))].sort());
 const noTurnCard = (id) => console.log(`skip ${id} — 회전 카드가 있는 설비가 아님(EV_EQ=SCX16 · 장면 사본)`);
 const CASES = {
@@ -217,7 +217,7 @@ const CASES = {
     await p.getByTestId('cause-card-turn-anim').first().click(); await p.getByTestId('anim-body').last().waitFor({ timeout: 120000 }); await p.waitForTimeout(1500);
     await W.arrange(p, 'tile'); await p.waitForTimeout(2000);
     const fp = p.getByTestId('fprun-body').last(), an = () => p.getByTestId('anim-body').last().getAttribute('data-turn');
-    await fp.getByTestId('turn-deg-90').first().click(); await p.waitForTimeout(1500);
+    await fp.getByTestId(`turn-deg-${cam}-90`).first().click(); await p.waitForTimeout(1500); // (U-212: the camera's own buttons)
     const a90 = await an();
     // the animation's tab let go outside the page → a separate window takes it
     const aid = (await W.wins(p)).find((x) => x.kind === 'rollanim')?.id;
@@ -230,9 +230,9 @@ const CASES = {
     let sep = null, back = null;
     if (pop) {
       await pop.getByTestId('anim-body').first().waitFor({ timeout: 120000 }).catch(() => {}); await pop.waitForTimeout(2000);
-      await W.winOf(p, 'fprun'); await p.getByTestId('fprun-body').last().getByTestId('turn-deg-270').first().click(); await p.waitForTimeout(2500);
+      await W.winOf(p, 'fprun'); await p.getByTestId('fprun-body').last().getByTestId(`turn-deg-${cam}-270`).first().click(); await p.waitForTimeout(2500);
       sep = await pop.getByTestId('anim-body').first().getAttribute('data-turn').catch(() => null);
-      await pop.getByTestId('turn-deg-180').first().click(); await p.waitForTimeout(2500);
+      await pop.getByTestId(`turn-deg-${cam}-180`).first().click(); await p.waitForTimeout(2500);
       back = await p.getByTestId('turn-head').first().getAttribute('data-deg').catch(() => null);
       await pop.close().catch(() => {});
     }
@@ -251,7 +251,7 @@ const CASES = {
     check(`S44 고름이 설비 안에서 바뀜 → 그대로(${h1.cams} ${h1.deg}°) · 다른 설비 ${OTHER} 를 다녀옴 → 끔(머리 ${h2.n} · 카메라 '${h2.bar ?? ''}')`,
       h1.n === 1 && h1.deg === h0.deg && h1.cams === h0.cams && h2.n === 0 && !h2.bar, { h0, h1, h2 });
   },
-  async S45(p) { // (라) a refresh → off (the cameras kept) · another data set → off
+  async S45(p) { // (라) a refresh → off (U-212: nothing turned — the value before the page is {}) · another data set → off
     if (!(await turnOpen(p))) return noTurnCard('S45');
     const h0 = await turnHead(p);
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
@@ -261,8 +261,8 @@ const CASES = {
     const d0 = p.locator('[role=treeitem][aria-level="1"]'); await p.getByPlaceholder('이름으로 거르기').fill(''); await p.waitForTimeout(600);
     const other = d0.nth(1); let h2 = null;
     if (await other.count()) { await other.click(); await p.waitForTimeout(3000); await d0.first().click(); await p.waitForTimeout(3000); await W.winOf(p, 'fprun').catch(() => {}); await p.waitForTimeout(1500); h2 = await turnHead(p); }
-    check(`S45 새로 고침 → 끔(머리 ${h1.n} · 카메라 '${h1.bar}' 기억 · 각도 ${h1.barDeg}) · 데이터 세트를 다녀옴 → 끔(머리 ${h2?.n ?? '—'})`,
-      h0.n === 1 && h1.n === 0 && h1.bar === h0.cams && h1.barDeg === '0' && (!h2 || h2.n === 0), { h0, h1, h2 });
+    check(`S45 새로 고침 → 끔(머리 ${h1.n} · 돌린 카메라 '${h1.bar}' · 각도 ${h1.barDeg} · '${h1.degs}') · 데이터 세트를 다녀옴 → 끔(머리 ${h2?.n ?? '—'})`,
+      h0.n === 1 && h1.n === 0 && h1.bar === '' && h1.degs === '' && h1.barDeg === '0' && (!h2 || h2.n === 0), { h0, h1, h2 });
   },
   async S41(p) { // (검토 S7-164 §6 ② · 166 §1-5 pickMany: a window's button that picks several rolls picks them all at once — the explorer's foot 'roll n' = the button's)
     const EV = process.env.EV_EQ || 'EQ102'; // (an equipment whose cause analysis finds a family — the big copy's most phenomena: EQ102)
