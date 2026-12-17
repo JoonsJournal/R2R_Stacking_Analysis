@@ -121,15 +121,19 @@ const detailText = async (p) => ((await p.locator('.core-detail, [data-area="det
       r: e.querySelectorAll('td')[3]?.textContent ?? '', size: e.querySelectorAll('td')[4]?.textContent ?? '' })));
     check(`⑥ [찾기] ${nState}: ${rows.length} rows · first ${rows[0] ? `${rows[0].eq}·${rows[0].model} ${rows[0].times} · r ${rows[0].r} · size ${rows[0].size}` : '—'}`,
       nState === 'ready' && rows.length >= 1 && rows.every((x) => x.tds === 6), { nState, rows: rows.slice(0, 3) });
+    // (S8-21 ⑤-b: at first the nearest three by 꼴 거리 are in blue — rows with a number, the table's first; then a 4th row pressed
+    //  pushes the first out)
     await body.getByTestId('similar-shapes').waitFor({ timeout: 60000 }).catch(() => {});
-    const k = Math.min(4, rows.length), sel = [];
-    for (let i = 0; i < k; i++) { await body.getByTestId('similar-near-row').nth(i).click(); await p.waitForTimeout(900); sel.push(await body.getByTestId('similar-near-row').evaluateAll((l) => l.map((e) => Number(e.getAttribute('data-sel'))))); }
-    await p.waitForTimeout(2000);
-    const others = Number(await body.getByTestId('similar-shapes').getAttribute('data-others').catch(() => -1));
-    const s3 = sel[2] ?? [], s4 = sel[3] ?? [];
-    check(`⑥ rows pressed → blue: after 3 ${s3.slice(0, 4).join(',')} · after 4 ${s4.slice(0, 4).join(',')} (the first dropped) · common shape others ${others}`,
-      rows.length >= 4 ? (s3[0] === 1 && s3[1] === 2 && s3[2] === 3 && s4[0] === 0 && s4[3] > 0 && s4.filter((x) => x > 0).length === 3 && others === 3) : others === Math.min(3, rows.length), { sel, others });
+    await p.waitForFunction(() => document.querySelector('[data-testid=similar-shapes]')?.getAttribute('data-state') !== 'wait', null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1500);
+    const selNow = () => body.getByTestId('similar-near-row').evaluateAll((l) => l.map((e) => Number(e.getAttribute('data-sel'))));
+    const want = Math.min(3, rows.filter((x) => x.times !== '').length), s0 = await selNow();
+    const others0 = Number(await body.getByTestId('similar-shapes').getAttribute('data-others').catch(() => -1));
+    const floorLine = (await body.getByTestId('similar-floor').innerText().catch(() => '')).trim();
     if (OUT) await shot(win, { path: `${OUT}/SIM_near_d1920.png` });
+    let s4 = null, others4 = null;
+    if (rows.length >= 4) { await body.getByTestId('similar-near-row').nth(3).click(); await p.waitForTimeout(2500); s4 = await selNow(); others4 = Number(await body.getByTestId('similar-shapes').getAttribute('data-others').catch(() => -1)); }
+    check(`⑥ at first the nearest ${want} in blue: ${s0.slice(0, 5).join(',')} · common shape others ${others0} · floor "${floorLine}"${s4 ? ` · the 4th pressed → ${s4.slice(0, 5).join(',')} (the first dropped) · others ${others4}` : ''}`,
+      s0.slice(0, want).every((x, i) => x === i + 1) && s0.slice(want).every((x) => x === 0) && others0 === want && (!s4 || (want < 3 || (s4[0] === 0 && s4[1] === 1 && s4[2] === 2 && s4[3] === 3 && others4 === 3))), { s0, s4, others0, others4 });
     await body.locator('[data-testid=similar-shape-view][data-view="3d"]').click();
     await p.waitForFunction(() => document.querySelector('[data-testid=similar-shape3d]')?.getAttribute('data-state') === 'ready', null, { timeout: 120000 }).catch(() => {});
     const s3d = body.getByTestId('similar-shape3d'), s3dState = await s3d.getAttribute('data-state').catch(() => null), canvas = await s3d.locator('canvas').count();

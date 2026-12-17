@@ -18,7 +18,7 @@ import { PooledBody } from './pooledBody';
 import { EqmapBody, EqmapPicked, EqmapResult } from './eqmapBody';
 import { WhatifBody } from './whatifBody';
 import { ImpactBody, ImpactResult } from './impactBody';
-import { SimilarBody } from './similarBody';
+import { SimilarBody, SimilarTargetPart } from './similarBody';
 import { SIMILAR } from './similar';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
@@ -178,7 +178,7 @@ export const KINDS = defineKinds(withDoubleLooks(withRollTarget(withEmptyMenus([
     follows: 'product', takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' }, // (several groups: paged — the first drawn, the line says how many)
     options: (['tab', 'cams', 'axes', 'cross', 'ref'] as const).map((key) => ({ key, term: `baro.opt.sim.${key}`, scope: 'window' as const,
       initial: ({ tab: 'odd', cams: '1111', axes: 'xy', cross: 'in', ref: 'roll' } as const)[key], calc: false, onTarget: 'keep' as const, place: {} })),
-    Body: SimilarBody, min: { w: 640, h: 420 },
+    Body: SimilarBody, detail: { target: SimilarTargetPart } /* (S8-21 ①: the bar pressed here named in '대상' — else 롤 요약) */, min: { w: 640, h: 420 },
   },
   ...(['rollsum'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: 'a-report',

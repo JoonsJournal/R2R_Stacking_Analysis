@@ -3346,5 +3346,9 @@
  "baro.band.small": "小",
  "baro.band.none": "无",
  "baro.band.cannot": "无法判断",
- "core.detail.band": "按状态计数 — 点击只显示该状态的行(再点显示全部)"
+ "core.detail.band": "按状态计数 — 点击只显示该状态的行(再点显示全部)",
+ "baro.sim.headScored": "bar {n} 个（计 {m}） · 超过 2 倍 {a}（{p} %） · 超过 3 倍 {b}",
+ "baro.sim.floorOne": "此组只有 1 卷 — 噪声底按对比方计算",
+ "baro.sim.chart.one": "{n} 卷 — 控制图从 2 卷起（界限从 5 卷起）",
+ "baro.sim.glFull": "已打开 {n} 个 3D 窗口 — 关闭一个即可查看"
 }

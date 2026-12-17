@@ -3,7 +3,7 @@
 // §2 the neighbours' overlay toggle (three at most); §3 the boundaries among the rolls, the scale's top and the reading line;
 // §4 the fake bar's layers (the cameras to the 3D's corner columns) and its height.
 import { describe, expect, it } from 'vitest';
-import { bandOf, chartRead, chartTop, epochSpots, farRows, headOf, mmdd, narrowRolls, nearLine, shapeLayers, shapeZ, signalName, SIMILAR, toggleCam, toggleNear, whenMs,
+import { bandOf, chartRead, chartTop, epochSpots, farRows, headOf, mmdd, narrowRolls, nearFirst, nearLine, shapeLayers, shapeZ, signalName, SIMILAR, toggleCam, toggleNear, whenMs,
   type ChartAnswer, type Corners, type ChartRoll, type NearAnswer, type OddAnswer, type OddBar } from './similar';
 import { KINDS } from './kinds';
 
@@ -31,7 +31,7 @@ describe('similar §1 — band · far order · head', () => {
   it('puts the far bars first and counts the head', () => {
     expect(farRows(ANS, 's').map((r) => r.uid)).toEqual(['a2', 'b0', 'a0', 'b1', 'a1', 'b2']);
     expect(farRows(ANS, 's')[0].roll).toBe('R1');
-    expect(headOf(ANS, 's')).toEqual({ n: 7, a: 2, p: 33.3, b: 1, c: 2 }); // (a2 after a stop · b0 a roll's first)
+    expect(headOf(ANS, 's')).toEqual({ n: 7, m: 6, a: 2, p: 33.3, b: 1, c: 2 }); // (a2 after a stop · b0 a roll's first · a3 ended short: 6 scored — the share's denominator)
   });
   it('keeps the narrowing when only a bar is pressed', () => {
     const roll = (r: string) => ({ kind: 'roll', id: `EQ1|M1|${r}` });
@@ -58,6 +58,10 @@ describe('similar §1 — band · far order · head', () => {
     const d: Extract<NearAnswer, { state: 'ready' }> = { state: 'ready', signals: [0], cross: true, me: { eq: 'EQ1', model: 'M1', why: null, floor: 0.5 },
       near: [row('EQ2', 'M1', null), row('EQ1', 'M2', 1.2), row('EQ1', 'M3', 4), row('EQ3', 'M1', 5)], left: [], missing: [] };
     expect(nearLine(d)).toEqual({ first: row('EQ1', 'M2', 1.2), sameEq: 2 });
+    // (S8-21 ⑤-b: the overlay at first — the nearest three with a number, the '—' rows not taken)
+    expect(nearFirst([row('EQ1', 'M2', 1.2), row('EQ1', 'M3', 4), row('EQ3', 'M1', 5), row('EQ4', 'M1', 6), row('EQ2', 'M1', null)])).toEqual(['EQ1|M2', 'EQ1|M3', 'EQ3|M1']);
+    expect(nearFirst([row('EQ1', 'M2', 1.2), row('EQ2', 'M1', null)])).toEqual(['EQ1|M2']);
+    expect(nearFirst([])).toEqual([]);
   });
 });
 

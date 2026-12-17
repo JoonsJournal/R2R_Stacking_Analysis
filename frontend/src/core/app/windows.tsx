@@ -53,7 +53,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
   const used = useRef<string[]>([]);
   if (W.focused && used.current[0] !== W.focused) used.current = [W.focused, ...used.current.filter((x) => x !== W.focused)].slice(0, 64);
   const glMax = def.glMax ?? 4;
-  const glOn = [...drawn, ...P.floats].filter((id) => def.kinds.get(W.w.windows[id]?.kind ?? '')?.gl);
+  const glOn = [...drawn, ...P.floats].filter((id) => def.kinds.get(W.w.windows[id]?.kind ?? '')?.gl || reports[id]?.gl); // (a window that shows 3D at times — while it says so)
   const glRest = new Set(glOn.length > glMax ? [...glOn].sort((a, b) => { const r = (x: string) => { const i = used.current.indexOf(x); return i < 0 ? 999 : i; }; return r(a) - r(b); }).slice(glMax).filter((x) => x !== W.focused) : []);
   const noPick = !S.members.length;
   const order = allOf(W.w, W.host);
@@ -129,7 +129,7 @@ export function BoardArea({ def, W, S, P, showPicked, onTabMenu, goExplorer, cov
                 leadRef={ledBy ? lead!.ref : null}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
-                say={(text) => W.setSay({ text })} />}
+                say={(text) => W.setSay({ text })} glFull={glOn.filter((x) => x !== id).length >= glMax ? glMax : 0} />}
             </WindowBox>
           );
         };

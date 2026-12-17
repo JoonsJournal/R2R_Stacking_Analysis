@@ -3346,5 +3346,9 @@
  "baro.band.small": "Small",
  "baro.band.none": "None",
  "baro.band.cannot": "Cannot judge",
- "core.detail.band": "Counts by state — click: only those rows (again: all)"
+ "core.detail.band": "Counts by state — click: only those rows (again: all)",
+ "baro.sim.headScored": "{n} bars ({m} scored) · over 2× {a} ({p} %) · over 3× {b}",
+ "baro.sim.floorOne": "This group has 1 roll — the noise floor is the compared group's",
+ "baro.sim.chart.one": "{n} roll — the chart needs 2 rolls (the limit 5 rolls)",
+ "baro.sim.glFull": "{n} 3D windows are open — close one to see this"
 }

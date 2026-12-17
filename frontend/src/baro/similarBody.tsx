@@ -12,8 +12,11 @@ import type { BodyProps } from '../core/windows/kind';
 import type { BarDetail, LayerSeries } from '../api';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import Bar3D from '../views/bar/Bar3D';
+import { BarTargetPart } from './barDetailParts';
 import { useOldSettings } from './oldSettings';
-import { bandOf, chartRead, chartTop, epochSpots, FAR_PAGE, farRows, headOf, MARK2, MARK3, mmdd, narrowRolls, nearLine, shapeLayers, shapeZ, signalName, toggleCam, toggleNear,
+import { RollTargetPart } from './rollDetailParts';
+import { baroTree } from './treeRef';
+import { bandOf, chartRead, chartTop, epochSpots, FAR_PAGE, farRows, headOf, MARK2, MARK3, mmdd, narrowRolls, nearFirst, nearLine, shapeLayers, shapeZ, signalName, toggleCam, toggleNear,
   type BarShape, type ChartAnswer, type NearAnswer, type OddAnswer, type ScoreKey, type Shape3DAnswer, type ShapesAnswer } from './similar';
 
 const ORANGE = '#E07B00', GREY = '#9AA0A6', BLUE = '#1F5FBF';
@@ -26,7 +29,13 @@ export function SimilarBody(p: BodyProps) {
   const cams = /^[01]{4}$/.test(String(opt.cams)) && String(opt.cams) !== '0000' ? String(opt.cams) : '1111';
   const axes = ['x', 'y', 'xy'].includes(String(opt.axes)) ? String(opt.axes) : 'xy';
   const cross = String(opt.cross) === 'over' ? 'over' : 'in';
-  useEffect(() => { report?.({ line: t('baro.sim.trial') }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- ('시험' in the head)
+  // (S8-21 ④: [찾기] › [3D] shown — this window counts as one of the frame's 3D windows; at the limit the button says so ·
+  //  back to 선 그림 (or another tab) — not counted, the canvas taken down: its WebGL context let go)
+  const [as3d, setAs3d] = useState(false);
+  const glFull = p.glFull ?? 0;
+  useEffect(() => { if (glFull && as3d) setAs3d(false); }, [glFull, as3d]);
+  const gl = tab === 'near' && as3d && !glFull;
+  useEffect(() => { report?.({ line: t('baro.sim.trial'), ...(gl ? { gl: true } : {}) }); }, [gl]); // eslint-disable-line react-hooks/exhaustive-deps -- ('시험' in the head)
   const u = resolved.units[0];
   const model = u?.ref.kind === 'product' ? u.ref : null;
   const [eq, product] = (model?.id ?? '').split('|');
@@ -48,7 +57,8 @@ export function SimilarBody(p: BodyProps) {
       <div style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'auto' }}>
         {!model ? <div className="empty small">{t('baro.sim.pick')}</div>
           : tab === 'odd' ? <OddTab key={model.id} {...p} root={model.root} eq={eq} product={product} cams={cams} axes={axes} win={win} pick={pick} />
-          : tab === 'near' ? <NearTab key={model.id} root={model.root} eq={eq} product={product} cams={cams} axes={axes} cross={cross === 'over'} win={win} pick={pick} pickMany={p.pickMany} open={p.open} marks={u?.marks ?? []} />
+          : tab === 'near' ? <NearTab key={model.id} root={model.root} eq={eq} product={product} cams={cams} axes={axes} cross={cross === 'over'} win={win} pick={pick} pickMany={p.pickMany} open={p.open} marks={u?.marks ?? []}
+            as3d={gl} setAs3d={setAs3d} glFull={glFull} />
           : <ChartTab key={model.id} root={model.root} eq={eq} product={product} cams={cams} axes={axes} win={win} pick={pick} marks={u?.marks ?? []} />}
       </div>
     </div>);
@@ -56,7 +66,7 @@ export function SimilarBody(p: BodyProps) {
 
 type OddProps = BodyProps & { root: string; eq: string; product: string; cams: string; axes: string };
 
-function OddTab({ resolved, opt, setOpt, win, pick, root, eq, product, cams, axes }: OddProps) {
+function OddTab({ resolved, opt, setOpt, win, pick, pickMany, lead, bound, root, eq, product, cams, axes }: OddProps) {
   const marks = resolved.units[0]?.marks ?? [];
   const prev = useRef<string[]>([]);
   const rolls = useMemo(() => (prev.current = narrowRolls(marks, prev.current)), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -84,13 +94,21 @@ function OddTab({ resolved, opt, setOpt, win, pick, root, eq, product, cams, axe
   }
   const barRoll = (uid: string) => { for (const x of d.rolls) if (x.bars.some((b) => b.uid === uid)) return x.roll; return null; };
   const cur = sel && barRoll(sel.uid) ? sel : markBar && barRoll(markBar) ? { uid: markBar, roll: barRoll(markBar)! } : null;
-  const pickBar = (uid: string, roll: string) => { setSel({ uid, roll }); pick({ root, kind: 'bar', id: uid }, {}); };
+  // (S8-21 ① — 걸음 0 §1: a dot · a far row pressed → the app's pick IS that bar (the detail pane's '대상' names it) and the
+  //  frame's '지금 묶음' — the group · its representative stay in this window's head only. Its roll told to the tree first, as
+  //  the roll matrix's cell: the window keeps reading this group before that roll's bars are read.)
+  const pickBar = (uid: string, roll: string) => {
+    setSel({ uid, roll });
+    const ref: TargetRef = { root, kind: 'bar', id: uid };
+    baroTree()?.place(ref, { root, kind: 'roll', id: `${eq}|${product}|${roll}` });
+    if (bound || !pickMany || !lead) pick(ref, {}); else { pickMany([ref]); lead(ref); }
+  };
   const pickRoll = (roll: string) => pick({ root, kind: 'roll', id: `${eq}|${product}|${roll}` } as TargetRef, {});
   const h = headOf(d, key);
   return (
     <div data-testid="similar-odd" data-state="ready" data-bars={d.n_bars} data-over2={h.a} data-over3={h.b} style={{ padding: 8 }}>
       <div className="row" style={{ gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
-        <b data-testid="similar-head">{t('baro.sim.head', { n: h.n, a: h.a, p: h.p, b: h.b })}</b>
+        <b data-testid="similar-head">{t(h.m < h.n ? 'baro.sim.headScored' : 'baro.sim.head', { n: h.n, m: h.m, a: h.a, p: h.p, b: h.b })}</b>
         <span className="small muted">{t('baro.sim.headRestart', { c: h.c })}</span>
         <span style={{ flex: 1 }} />
         {(['roll', 'ep'] as const).map((k) => <button key={k} type="button" className="core-btn t-body" data-testid="similar-ref" data-ref={k} aria-pressed={(key === 's_ep') === (k === 'ep')}
@@ -213,19 +231,19 @@ const NEIGH = ['#5B9BFF', '#9CC6FF', '#2E6FE0'] as const; // (the neighbours ove
 const NEIGH_DASH = [undefined, '4 2', '1 2'] as const;
 const PLATE = '#22262B'; // (the common shape's plate — dark, so its white line reads in either theme)
 
-type NearProps = { root: string; eq: string; product: string; cams: string; axes: string; cross: boolean; win: string; pick: BodyProps['pick']; pickMany?: BodyProps['pickMany']; open?: BodyProps['open']; marks?: { kind: string; id: string }[] };
+type NearProps = { root: string; eq: string; product: string; cams: string; axes: string; cross: boolean; win: string; pick: BodyProps['pick']; pickMany?: BodyProps['pickMany']; open?: BodyProps['open']; marks?: { kind: string; id: string }[];
+  /** [3D] shown (the body's — counted by the frame) · the frame's 3D windows at the limit (that number · 0: room) */ as3d: boolean; setAs3d: (v: boolean) => void; glFull: number };
 
 /** §2 [찾기]: left — the group's common shape (eight small line pictures, white line + 25 ~ 75 % band) with up to three
  *  neighbours from the table in blue · [선 그림 | 3D] (3D: §4 — the common shape as one bar); right — the groups by 꼴 거리 (d ÷ the larger
  *  noise floor — a bar up to 3 ×) · 닮음 r · 크기 비 · rolls; the groups left out grey at the end. A row pressed: in or out
  *  of the overlay · pressed twice: 성분 비교 with this group and that one (the pick, then the window — as 원인 분석's 넘기기). */
-function NearTab({ root, eq, product, cams, axes, cross, win, pick, pickMany, open, marks = [] }: NearProps) {
+function NearTab({ root, eq, product, cams, axes, cross, win, pick, pickMany, open, marks = [], as3d, setAs3d, glFull }: NearProps) {
   const q = useMemo<Question | null>(() => ({ what: 'eqview.similar.near', root, target: `similar|${eq}|${product}`, cond: { eq, model: product, cams, axes, cross } }), [root, eq, product, cams, axes, cross]);
   const r = useResult(`${win}~near`, q, 'sum');
   const d = (r.cell?.data ?? null) as NearAnswer | null;
   const [n, setN] = useState(FAR_PAGE);
-  const [sel, setSel] = useState<string[]>([]);
-  const [as3d, setAs3d] = useState(false);
+  const [sel, setSel] = useState<string[] | null>(null); // (null: not pressed yet — the nearest three, S8-21 ⑤-b)
   if (!d) return <div className="empty small" data-testid="similar-near" data-state="wait">{t('baro.sim.wait')}</div>;
   if (d.state === 'missing') return <div className="small" data-testid="similar-near" data-state="missing" style={{ padding: 12 }}>{d.est_s != null ? t('baro.sim.missing', { n: d.n_rolls, s: d.est_s }) : t('baro.sim.missingNoEst', { n: d.n_rolls })}</div>;
   if (d.me.why) return <div className="small" data-testid="similar-near" data-state="me" style={{ padding: 12 }}>{t('baro.sim.meWhy', { why: t(`baro.sim.left.${d.me.why}`) })}</div>;
@@ -238,20 +256,22 @@ function NearTab({ root, eq, product, cams, axes, cross, win, pick, pickMany, op
     window.setTimeout(() => open('partcmp'), 0); // (after the pick has landed — 원인 분석's toWhatif: opened in the same tick it saw the old pick)
   };
   const cell = { padding: '2px 6px' } as const;
-  const shownSel = sel.filter((k) => d.near.some((x) => keyOf(x.eq, x.model) === k));
+  const shownSel = (sel ?? nearFirst(d.near)).filter((k) => d.near.some((x) => keyOf(x.eq, x.model) === k));
   return (
     <div data-testid="similar-near" data-state="ready" data-n={d.near.length} style={{ padding: 8, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr)', gap: 12, alignItems: 'start' }}>
       <div data-testid="similar-shape-side">
         <div className="row small" style={{ gap: 4, alignItems: 'center', marginBottom: 4 }}>
-          {([false, true] as const).map((v) => <button key={String(v)} type="button" className="core-btn t-body" data-testid="similar-shape-view" data-view={v ? '3d' : 'line'} aria-pressed={as3d === v}
-            style={{ fontWeight: as3d === v ? 700 : 400 }} onClick={() => setAs3d(v)}>{t(v ? 'baro.sim.view.3d' : 'baro.sim.view.line')}</button>)}
+          {([false, true] as const).map((v) => (v && glFull ? <span key="gl" className="small muted" data-testid="similar-gl-full" data-n={glFull}>{t('baro.sim.glFull', { n: glFull })}</span>
+            : <button key={String(v)} type="button" className="core-btn t-body" data-testid="similar-shape-view" data-view={v ? '3d' : 'line'} aria-pressed={as3d === v}
+              style={{ fontWeight: as3d === v ? 700 : 400 }} onClick={() => setAs3d(v)}>{t(v ? 'baro.sim.view.3d' : 'baro.sim.view.line')}</button>))}
         </div>
         {as3d ? <Shape3D root={root} eq={eq} product={product} win={win} near={shownSel[0] ?? null}
             roll={marks.filter((m) => m.kind === 'roll' && m.id.startsWith(`${eq}|${product}|`)).map((m) => m.id.split('|').slice(2).join('|'))[0] ?? null} />
           : <ShapePanel root={root} eq={eq} product={product} cams={cams} axes={axes} win={win} sel={shownSel} />}
       </div>
       <div>
-        <div className="small" data-testid="similar-floor">{t('baro.sim.floor', { f: d.me.floor != null ? d.me.floor.toFixed(2) : '—' })}</div>
+        <div className="small" data-testid="similar-floor" data-one={(d.me.n_rolls ?? 0) <= 1 ? 1 : 0}>{(d.me.n_rolls ?? 0) <= 1 ? t('baro.sim.floorOne') /* (S8-21 ⑤-b: its own floor is 0 — the times use the other group's: max(f_A, f_B)) */
+          : t('baro.sim.floor', { f: d.me.floor != null ? d.me.floor.toFixed(2) : '—' })}</div>
         <table className="t-body small" style={{ borderCollapse: 'collapse', width: '100%', marginTop: 4 }}>
           <thead><tr>{['eq', 'model', 'times', 'r', 'size', 'rolls'].map((c) => <th key={c} style={{ ...cell, textAlign: 'left', fontWeight: 500 }}>{t(`baro.sim.ncol.${c}`)}</th>)}</tr></thead>
           <tbody>
@@ -260,13 +280,13 @@ function NearTab({ root, eq, product, cams, axes, cross, win, pick, pickMany, op
               return (
                 <tr key={k} data-testid="similar-near-row" data-eq={x.eq} data-model={x.model} data-times={x.times ?? ''} data-sel={si >= 0 ? si + 1 : 0} title={t('baro.sim.nearHint')}
                   style={{ cursor: 'pointer', borderTop: '1px solid var(--stroke-1)', background: si >= 0 ? 'rgba(91, 155, 255, 0.14)' : undefined }}
-                  onClick={(e) => { if (e.detail > 1) return; setSel((s) => toggleNear(s.filter((y) => d.near.some((z) => keyOf(z.eq, z.model) === y)), k)); }}
+                  onClick={(e) => { if (e.detail > 1) return; setSel((s) => toggleNear((s ?? nearFirst(d.near)).filter((y) => d.near.some((z) => keyOf(z.eq, z.model) === y)), k)); }}
                   onDoubleClick={() => toParts(x.eq, x.model)}>
                   <td style={cell}>{si >= 0 && <span style={{ display: 'inline-block', width: 10, height: 3, background: NEIGH[si], verticalAlign: 'middle', marginRight: 4 }} />}{x.eq}</td><td style={cell}>{x.model}</td>
                   <td style={{ ...cell, minWidth: 140 }}>{x.times == null ? '—' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <svg width={80} height={10} aria-hidden><rect x={0} y={1} width={80 * Math.min(1, x.times / top)} height={8} fill={x.times >= MARK3 ? GREY : BLUE} fillOpacity={0.7} />
                       {[1, MARK2, MARK3].map((v) => <line key={v} x1={(80 * v) / top} x2={(80 * v) / top} y1={0} y2={10} stroke="currentColor" strokeOpacity={0.5} />)}</svg>{x.times.toFixed(2)}</span>}</td>
-                  <td style={cell}>{x.r == null ? '—' : x.r.toFixed(2)}</td><td style={cell}>{x.size == null ? '—' : x.size.toFixed(2)}</td><td style={cell}>{x.n_rolls ?? ''}</td>
+                  <td style={cell}>{x.r == null || !Number.isFinite(x.r) ? '—' : x.r.toFixed(2)}</td><td style={cell}>{x.size == null || !Number.isFinite(x.size) ? '—' : x.size.toFixed(2)}</td><td style={cell}>{x.n_rolls ?? ''}</td>
                 </tr>);
             })}
             {d.left.map((x) => (
@@ -394,7 +414,8 @@ function ChartTab({ root, eq, product, cams, axes, win, pick, marks }: { root: s
   const picked = narrowRolls(marks, []);
   if (!d) return <div className="empty small" data-testid="similar-chart" data-state="wait">{t('baro.sim.wait')}</div>;
   if (d.state === 'missing') return <div className="small" data-testid="similar-chart" data-state="missing" style={{ padding: 12 }}>{d.est_s != null ? t('baro.sim.missing', { n: d.n_rolls, s: d.est_s }) : t('baro.sim.missingNoEst', { n: d.n_rolls })}</div>;
-  if (d.why === 'few_bars' || d.why === 'flat') return <div className="small" data-testid="similar-chart" data-state={d.why} style={{ padding: 12 }}>{t(d.why === 'flat' ? 'baro.sim.chart.flat' : 'baro.sim.chart.fewBars')}</div>;
+  if (d.why === 'few_bars' || d.why === 'flat' || d.why === 'few') return <div className="small" data-testid="similar-chart" data-state={d.why} style={{ padding: 12 }}>
+    {d.why === 'few' ? t('baro.sim.chart.one', { n: d.n_shaped ?? d.rolls.length }) : t(d.why === 'flat' ? 'baro.sim.chart.flat' : 'baro.sim.chart.fewBars')}</div>;
   const pickRoll = (roll: string) => pick({ root, kind: 'roll', id: `${eq}|${product}|${roll}` } as TargetRef, {});
   const rd = chartRead(d);
   return (
@@ -473,4 +494,13 @@ function OutTable({ d, picked, onRoll }: { d: ChartReady; picked: string[]; onRo
             </tr>))}</tbody>
         </table>}
     </div>);
+}
+
+/** The detail pane's '대상' (S8-21 ① — 걸음 0 §1): the bar pressed here (the app's pick · this window's mark) by its name label,
+ *  as a Bar window says it — none pressed: the roll windows' 롤 요약 of the group. */
+export function SimilarTargetPart(p: BodyProps) {
+  const u = p.resolved.units[0];
+  const m = u?.marks.find((x) => x.kind === 'bar') ?? (p.resolved.cur.ref?.kind === 'bar' ? p.resolved.cur.ref : null);
+  if (u && m) return <BarTargetPart key={m.id} {...p} resolved={{ ...p.resolved, units: [{ ...u, ref: m, marks: [] }], pages: [] }} />;
+  return <RollTargetPart {...p} />;
 }

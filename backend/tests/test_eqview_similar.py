@@ -94,6 +94,8 @@ def test_rescore_all_signals_is_the_base_and_one_camera_follows_that_camera():
 
 
 def test_bar_overlay_shape_band_and_signals():
+    global RNG
+    RNG = np.random.default_rng(11)  # (its own draws — the module's RNG made it depend on the tests run before it)
     r = roll("R0", [bar(f"R0B{k:02d}", SHAPE) for k in range(7)] + [bar("R0B07", SHAPE, skip="층 수 부족")])
     red = B.reduce(r)
     o = SM.bar_overlay(red, "R0B03")

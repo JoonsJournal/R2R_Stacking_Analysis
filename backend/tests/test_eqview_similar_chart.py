@@ -74,3 +74,24 @@ def test_chart_and_shapes_answers_read_the_kept_base_only(kept):  # noqa: F811
     assert c["rolls"][0]["t0"] == "2026-11-01T00" and c["few"] and c["limit"] is None  # (four rolls — no limit)
     s = main.eqview_similar_shapes("EQ1", "M1", others="EQ2|M9")
     assert s["state"] == "ready" and len(s["me"]["P_ep"]) == 8 and s["others"] == [] and s["missing"] == [{"eq": "EQ2", "model": "M9"}]
+
+
+def test_one_roll_is_few_not_flat_and_flat_only_when_the_rolls_equal_the_shape():
+    # (S8-21 ⑤-a: one roll IS its group's common shape — distance 0 — 'few' with the count, not 'flat')
+    base, t0s = series([SHAPE], n_bars=24)
+    c = SM.chart(base, [], None, t0s)
+    assert base.get("P_ep") is not None and len(c["rolls"]) == 1
+    assert c["why"] == "few" and c["n_shaped"] == 1 and c["few"] and c["limit"] is None and c["mid"] is None
+    flat, t0f = series([SHAPE] * 3, n_bars=8, noise=0.0)
+    f = SM.chart(flat, [], None, t0f)
+    assert f["why"] == "flat" and len(f["rolls"]) == 3
+    assert SM.chart(series([SHAPE] * 2, n_bars=12)[0], [], None)["why"] == "few_rolls"  # (two rolls: drawn, no limit)
+
+
+def test_likeness_of_a_flat_form_is_none_not_zero():
+    # (S8-21 ⑤-b (3): a flat shape (zero variance about each signal's mean) — r cannot be told: None, shown '—')
+    a = SHAPE.reshape(-1)
+    flat = np.repeat(np.arange(8.0)[:, None], SHAPE.shape[1], axis=1).reshape(-1)  # (an offset per signal — no form)
+    assert SM.likeness(a, flat) is None and SM.likeness(flat, a) is None and SM.likeness(flat, flat) is None
+    assert SM.size_ratio(flat, a) is None and SM.size_ratio(a, flat) == 0.0
+    assert abs(SM.likeness(a, 2 * a) - 1.0) < 1e-9

@@ -88,8 +88,9 @@ export function farRows(d: Extract<OddAnswer, { state: 'ready' }>, key: ScoreKey
   return out.sort((a, b) => b.score - a.score || (at.get(b.roll) ?? 0) - (at.get(a.roll) ?? 0) || b.order - a.order);
 }
 
-/** The head's numbers: bars · over 2 × (its share of the scored) · over 3 × · of those over 2 ×, after a stop (restarted). */
-export function headOf(d: Extract<OddAnswer, { state: 'ready' }>, key: ScoreKey): { n: number; a: number; p: number; b: number; c: number } {
+/** The head's numbers: bars · the scored (m — the share's denominator: a bar ended short has no score) · over 2 × (its share
+ *  of the scored) · over 3 × · of those over 2 ×, after a stop (restarted). */
+export function headOf(d: Extract<OddAnswer, { state: 'ready' }>, key: ScoreKey): { n: number; m: number; a: number; p: number; b: number; c: number } {
   let a = 0, b = 0, c = 0, m = 0;
   for (const r of d.rolls) for (const x of r.bars) {
     const s = x[key];
@@ -98,7 +99,7 @@ export function headOf(d: Extract<OddAnswer, { state: 'ready' }>, key: ScoreKey)
     if (s >= MARK2) { a++; if (x.restart) c++; }
     if (s >= MARK3) b++;
   }
-  return { n: d.n_bars, a, p: m ? Math.round((1000 * a) / m) / 10 : 0, b, c };
+  return { n: d.n_bars, m, a, p: m ? Math.round((1000 * a) / m) / 10 : 0, b, c };
 }
 
 /** The rolls the [이상 bar] tab narrows to: the picked rolls (marks) · only bars picked → the rolls it had (a bar pressed in
@@ -124,6 +125,11 @@ export const SIMILAR_SHAPES: Analysis = {
 
 /** The neighbours drawn over the common shape (blue) — at most three. */
 export const NEAR_MAX = 3;
+/** The overlay at first (S8-21 ⑤-b): the nearest by 꼴 거리 — the answer's order (rows with a number first) — up to `max`;
+ *  rows without a number ('—') are not taken. */
+export function nearFirst(rows: { eq: string; model: string; times: number | null }[], max = NEAR_MAX): string[] {
+  return rows.filter((x) => x.times != null).slice(0, max).map((x) => `${x.eq}|${x.model}`);
+}
 /** A table row pressed: its group in or out of the overlay ('eq|model'); a fourth pushes the oldest out. */
 export function toggleNear(list: string[], key: string, max = NEAR_MAX): string[] {
   if (list.includes(key)) return list.filter((x) => x !== key);
@@ -137,7 +143,7 @@ export type ChartRoll = { roll: string; t0: string | null; n: number | null; n_u
   out: boolean; since: number | null; since_at?: string };
 export type ChartEpoch = { at: string; source: 'epoch' | 'record'; how: string; memo?: string };
 export type ChartAnswer = { state: 'ready'; eq: string; model: string; signals: number[]; rolls: ChartRoll[]; mid: number | null; limit: number | null; limit_um: number | null;
-  few: boolean; why: string | null; epochs: ChartEpoch[]; n_out: number; last_out: string | null; shift: { at: string; n: number }[] }
+  few: boolean; why: string | null; /** why 'few': the rolls with a shape (under two — no chart) */ n_shaped?: number; epochs: ChartEpoch[]; n_out: number; last_out: string | null; shift: { at: string; n: number }[] }
   | { state: 'missing'; n_rolls: number; est_s: number | null; on: boolean };
 export const SIMILAR_CHART: Analysis = {
   url: (q) => `/eqview/similar/chart?${enc({ eq: String(q.cond?.eq ?? ''), model: String(q.cond?.model ?? ''), cams: String(q.cond?.cams ?? '1111'), axes: String(q.cond?.axes ?? 'xy') })}`,

@@ -83,19 +83,32 @@ def times(d: float | None, fa: float | None, fb: float | None) -> float | None:
     return None if d is None or m <= 0 else float(d / m)
 
 
+FLAT_UM = 1e-6   # (a form whose RMS about its signals' own means is below this — flat: no likeness · no size ratio)
+
+
+def _form(v: np.ndarray) -> float | None:
+    """The form's norm (each signal's mean taken out) — None when it is flat (RMS under FLAT_UM) or not finite."""
+    n = float(np.linalg.norm(v))
+    return n if np.isfinite(n) and v.size and n / np.sqrt(v.size) > FLAT_UM else None
+
+
 def likeness(a, b, sig: list[int] | None = None) -> float | None:
-    """닮음 r: the correlation of the two shapes with each signal's own mean taken out (the form only)."""
+    """닮음 r: the correlation of the two shapes with each signal's own mean taken out (the form only) — None when either
+    form is flat (zero variance: r cannot be told — shown '—', never 0)."""
     sig = list(range(S)) if sig is None else sig
     x, y = _center(_sub(a, sig), len(sig)), _center(_sub(b, sig), len(sig))
-    nx, ny = float(np.linalg.norm(x)), float(np.linalg.norm(y))
-    return None if nx <= 0 or ny <= 0 else float((x * y).sum() / (nx * ny))
+    nx, ny = _form(x), _form(y)
+    if nx is None or ny is None:
+        return None
+    r = float((x * y).sum() / (nx * ny))
+    return r if np.isfinite(r) else None
 
 
 def size_ratio(a, b, sig: list[int] | None = None) -> float | None:
     """크기 비 ‖P_B‖ ÷ ‖P_A‖ — each signal's mean taken out (the base's size: the form's size, not the offset's)."""
     sig = list(range(S)) if sig is None else sig
-    na, nb = float(np.linalg.norm(_center(_sub(a, sig), len(sig)))), float(np.linalg.norm(_center(_sub(b, sig), len(sig))))
-    return None if na <= 0 else nb / na
+    na, nb = _form(_center(_sub(a, sig), len(sig))), float(np.linalg.norm(_center(_sub(b, sig), len(sig))))
+    return None if na is None or not np.isfinite(nb) else nb / na
 
 
 def left_why(base: dict | None) -> str | None:
@@ -296,6 +309,7 @@ def shape3d(base: dict | None, roll: str | None = None) -> dict | None:
 
 CHART_K = 4.45         # (limit = middle + 4.45 × MAD — U-140's '3σ 맞먹음': 3 × 1.4826)
 CHART_MIN_ROLLS = 5    # (fewer rolls with a shape → no limit: '롤이 적어 금 없음')
+CHART_MIN_DRAWN = 2    # (fewer rolls with a shape → no chart: 'few' — one roll IS the common shape, its distance 0 says nothing)
 SHIFT_RUN = 2          # (a boundary followed at once by this many rolls outside → '경계 뒤로 모양이 바뀜')
 
 
@@ -315,7 +329,8 @@ def _first_t0(base: dict) -> dict[str, str]:
 
 def chart(base: dict | None, epochs: list[dict] | None = None, sig: list[int] | None = None, t0s: dict[str, str] | None = None) -> dict:
     """§3 '모양의 관리도': each roll's distance from the group's common shape d_r = dist(P_roll, P_ep) (the chosen signals) in
-    time order · times = d_r ÷ median(d_r) · the limit = median(times) + 4.45 × MAD(times) (≥ 5 rolls — else none, 'few') ·
+    time order (fewer than two rolls with a shape: none — why 'few', n_shaped; 'flat' only when the rolls' distances are 0)
+    · times = d_r ÷ median(d_r) · the limit = median(times) + 4.45 × MAD(times) (≥ 5 rolls — else none, 'few') ·
     the rolls outside (times above the limit) · per roll the days since the nearest boundary before it · the boundaries
     (epochs: [{at, source, …}] — the camera periods' and the equipment records') sorted · `shift`: the boundaries right after
     which SHIFT_RUN rolls or more in a row are outside (a reading, not a verdict). t0s: roll → its start (the roll table's;
@@ -341,7 +356,10 @@ def chart(base: dict | None, epochs: list[dict] | None = None, sig: list[int] | 
         out["why"] = "few_bars"
         return out
     ds = [x["d"] for x in rows if x["d"] is not None]
-    mid = float(np.median(ds)) if ds else 0.0
+    if len(ds) < CHART_MIN_DRAWN:
+        out.update(why="few", n_shaped=len(ds))
+        return out
+    mid = float(np.median(ds))
     if mid <= 0:
         out["why"] = "flat"
         return out

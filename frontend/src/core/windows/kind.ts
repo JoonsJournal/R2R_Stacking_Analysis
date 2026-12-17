@@ -39,7 +39,9 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
    *  (the point · the span · the condition …). Told again when it changes. */
   report?: (r: WinReport) => void;
   /** The frame's one line (what just happened — a file given, a long job started: 12-나). */
-  say?: (text: string) => void };
+  say?: (text: string) => void;
+  /** S9a §5-2: the WebGL windows drawn beside this one are at `AppDef.glMax` — that number (0: room for one more). */
+  glFull?: number };
 
 /** A window's words for its frame (step 11): the head's one line and the tool row's notes. */
 /** A place's quick menu (NOTE_1125 8.5): where (`place`), the target under the pointer (`ref`), the place's targets (`refs` —
@@ -49,7 +51,8 @@ export type WinReport = { line?: string | null;
   /** A × after the head's line (review S5-4 ④ — e.g. the group's period: let go from any window that asks in it): its
    *  tooltip's term and the window's handler it runs (by id — the report is compared as text). */
   lineClear?: { term: string; cmd: string } | null;
-  notes?: { id: string; text: string; short?: { name: string; one?: string; text?: string }; late?: boolean }[] };
+  notes?: { id: string; text: string; short?: { name: string; one?: string; text?: string }; late?: boolean }[];
+  /** It draws on a WebGL canvas now (a kind without `gl` that shows 3D only at times) — counted as one of `glMax`. */ gl?: boolean };
 
 /** An option of a kind (ARCH_05 6.2 — the scope decides where its value lives: ARCH_01 6.1). */
 /** A window kind's option (ARCH_05 6.2 — stage 4 step 3): whose it is (`scope` — where it lives, ARCH_01 6.1), its form
