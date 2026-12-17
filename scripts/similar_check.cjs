@@ -23,13 +23,13 @@ const BLUE = '#1F5FBF';
 const mid = (l) => (l.length ? [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] : null);
 
 async function startOff(p) { if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); } }
-async function pickModel(p) {
-  if (EQ) { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(700); }
+async function pickModel(p, eq = EQ, model = MODEL) {
+  await p.getByPlaceholder('이름으로 거르기').fill(eq ?? ''); await p.waitForTimeout(700);
   const e1 = p.locator('[role=treeitem][aria-level="1"]').first(); // (⑨ pressed the data set's row — it may have folded it)
   if ((await e1.getAttribute('aria-expanded')) === 'false') { await e1.locator('.core-fold').click(); await p.waitForTimeout(500); }
   const e2 = p.locator('[role=treeitem][aria-level="2"]').first();
   if ((await e2.getAttribute('aria-expanded')) !== 'true') { await e2.locator('.core-fold').click(); await p.waitForTimeout(500); }
-  const rows = p.locator('[role=treeitem][aria-level="3"]'), row = (MODEL ? rows.filter({ hasText: MODEL }) : rows).first();
+  const rows = p.locator('[role=treeitem][aria-level="3"]'), row = (model ? rows.filter({ hasText: model }) : rows).first();
   await row.click(); await p.waitForTimeout(700);
   return (await row.innerText()).split('\n')[0].trim();
 }
@@ -209,7 +209,7 @@ const detailText = async (p) => ((await p.locator('.core-detail, [data-area="det
       check(`⑨ 실험 후보: forest ${got.f.length} rows · table ${Object.keys(got.t).length} equipment with an effect · differing ${bad.length}`, got.f.length >= 1 && got.f.length === Object.keys(got.t).length && bad.length === 0, { bad: bad.slice(0, 4), t: Object.entries(got.t).slice(0, 3) });
       if (OUT) await shot(p.locator('section.core-win[data-kind="eqcand"]').last(), { path: `${OUT}/SIM_eqcand_forest_d1920.png` }); }
     // ⑩ 영향 보기 → the detail pane's '결과' band
-    { await W.closeAll(p); await pickModel(p);
+    { await W.closeAll(p); await pickModel(p, process.env.IMPACT_EQ ?? '', process.env.IMPACT_MODEL ?? ''); // (the impact view's cells: a group that has them — the explorer's first unless told)
       await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.locator('.core-ribbon [data-cmd="open.impact"]').first().click();
       await p.getByTestId('impact-cell').first().waitFor({ timeout: 180000 }); await p.waitForTimeout(1500);
       const cells = await p.getByTestId('impact-cell').evaluateAll((l) => l.map((e) => e.getAttribute('data-state')));
