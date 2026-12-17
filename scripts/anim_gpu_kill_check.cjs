@@ -15,7 +15,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {
-    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    await p.goto(`${BASE}/?shell=v07&unfinished=1&animdbg=gpu`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200); // (U-214: the GPU canvas asked for — CPU is the first value)
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
     await W.closeAll(p);
     await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(800);

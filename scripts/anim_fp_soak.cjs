@@ -16,6 +16,7 @@ const W = require('./lib/win.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || 'SCX16', DUR = Number(process.env.DUR || 1800), SPEED = process.env.SPEED || '240';
 const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN === '1';
 (async () => {
+  let drawMs = null;
   const b = await chromium.launch({ headless: !SHOWN, channel: 'chrome', ...(SHOWN ? { args: ['--ignore-gpu-blocklist'] } : {}) });
   require('./lib/onePagesOff.cjs').oldPagesFor(b); // (S8-1: this check reads the old body — the one pages off)
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
@@ -99,13 +100,16 @@ const errors = [], MODE = process.env.MODE || 'pop', SHOWN = process.env.SHOWN =
       prev = now; prevF = fetches;
     }
     await mark('end');
+    // (검토 S8-20a §1-5: one draw's ms — the window keeps the last 4,000 · median · p95 · the canvas kind)
+    drawMs = await anw.evaluate(() => { const ms = [...(window.__animDrawMs ?? [])].sort((a, b) => a - b); const q = (f) => (ms.length ? +ms[Math.min(ms.length - 1, Math.floor(f * ms.length))].toFixed(2) : null);
+      return { n: ms.length, med: q(0.5), p95: q(0.95), safe: window.__animSafe ?? null }; }).catch(() => null);
     await gpuLog('after');
   } catch (e) { errors.push(String(e).slice(0, 300)); }
   await b.close();
   const sum = (f) => rows.reduce((s, r) => s + (f(r) ?? 0), 0), n = rows.length || 1;
   const summary = { rows: rows.length, sentPerS: +(sum((r) => r.sentPerS) / n).toFixed(1), resizedPer10s: +(sum((r) => (r.resized.fp ?? 0) + (r.resized.anim ?? 0) + (r.resized.main ?? 0)) / n).toFixed(1),
     fetchesPer10s: +(sum((r) => r.fetches) / n).toFixed(1), heapEnd: rows.at(-1)?.heapMB, heapStart: rows[0]?.heapMB, lost: rows.at(-1)?.lost ?? null,
-    fps: { fp: +(sum((r) => r.fps.fp) / n).toFixed(1), anim: +(sum((r) => r.fps.anim) / n).toFixed(1) }, drawsPerS: +(sum((r) => r.drawsPerS) / n).toFixed(1), mode: MODE, shown: SHOWN, errors: errors.length };
+    fps: { fp: +(sum((r) => r.fps.fp) / n).toFixed(1), anim: +(sum((r) => r.fps.anim) / n).toFixed(1) }, drawsPerS: +(sum((r) => r.drawsPerS) / n).toFixed(1), drawMs, mode: MODE, shown: SHOWN, errors: errors.length };
   console.log(JSON.stringify(summary));
   if (errors.length) console.log('errors:', errors.slice(0, 3));
   if (OUT) fs.writeFileSync(OUT, JSON.stringify({ summary, rows }, null, 1));

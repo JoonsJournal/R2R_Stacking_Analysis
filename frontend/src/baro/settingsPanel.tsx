@@ -77,10 +77,10 @@ export function SettingsPanel({ root }: { root: string | null }) {
           </div>
         </div>}
         {sec === 'gfx' && <div data-testid="setp-gfx-body" style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: '14px 12px', alignItems: 'center' }}>
-          <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.animSafe')}</span>
+          <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.animGpu')}</span>
           <label className="row" style={{ gap: 6, alignItems: 'center' }}>
-            <input type="checkbox" data-testid="setp-anim-safe" checked={animSafe} onChange={(e) => { setAnimSafe(e.target.checked); setAnimSafeS(e.target.checked); }} />
-            <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.animSafeNote')}</span></label>
+            <input type="checkbox" data-testid="setp-anim-gpu" checked={!animSafe} onChange={(e) => { setAnimSafe(!e.target.checked); setAnimSafeS(!e.target.checked); }} />{/* (U-214: GPU — off at first) */}
+            <span className="small" style={{ color: 'var(--text-2)' }}>{t('baro.setp.animGpuNote')}</span></label>
           <span className="t-body" style={{ fontWeight: 600 }}>{t('baro.setp.gfxGl')}</span>
           <span className="small" data-testid="gfx-renderer" style={{ color: isSoftwareRenderer(rendererName()) ? 'var(--status-warn)' : 'var(--text-2)' }}>{t('baro.setp.gl', { name: rendererName() ?? '—' })}{isSoftwareRenderer(rendererName()) ? t('baro.setp.glSoft') : ''}</span>
         </div>}

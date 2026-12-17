@@ -3174,5 +3174,8 @@
  "baro.wi7.m4.twist": "Twist",
  "baro.wi7.m4.twistLegend": "colour = twist index (its place in the data set · five steps) · orange = large (top two) · grey = below · top = now · bottom = assumed",
  "baro.wi.m1bar.facBad": "Does not add up — {n} factors",
- "baro.wi.m1bar.facEndOff": "= {v} {u} · offset −{o}"
+ "baro.wi.m1bar.facEndOff": "= {v} {u} · offset −{o}",
+ "baro.opt.anim.gpu": "Draw with graphics acceleration (GPU) — turn off if it goes white",
+ "baro.setp.animGpu": "Draw the animation with graphics acceleration (GPU)",
+ "baro.setp.animGpuNote": "Off at first (drawn on the CPU) — do not turn on where the animation goes white (this PC only)"
 }

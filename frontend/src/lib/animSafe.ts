@@ -8,15 +8,20 @@
 //    scale 1 (the screen's pixel ratio not used).
 export const ANIM_SAFE_KEY = 'anda.baro.animSafe';
 
+// 검토 S8-20a U-214 (field 12/17: CPU — not white for 5 min+ · GPU — white in ~30 s): the CPU canvas is the first value. This PC's
+// value has three states: '1' = CPU (rc8's switch turned on — kept) · '0' = the person chose the GPU · none = CPU (the new first value).
 export function animSafeOn(): boolean {
-  try { return localStorage.getItem(ANIM_SAFE_KEY) === '1'; } catch { return false; }
+  try { return localStorage.getItem(ANIM_SAFE_KEY) !== '0'; } catch { return true; }
 }
 export function setAnimSafe(on: boolean): void {
-  try { if (on) localStorage.setItem(ANIM_SAFE_KEY, '1'); else localStorage.removeItem(ANIM_SAFE_KEY); } catch { /* the browser's own */ }
+  try { localStorage.setItem(ANIM_SAFE_KEY, on ? '1' : '0'); } catch { /* the browser's own */ }
 }
 
-export type AnimDbg = 'cpu' | 'fps15' | 'nosend' | 'noink' | 'nokeep' | 'scale1';
-const KNOWN: AnimDbg[] = ['cpu', 'fps15', 'nosend', 'noink', 'nokeep', 'scale1'];
+export type AnimDbg = 'cpu' | 'gpu' | 'fps15' | 'nosend' | 'noink' | 'nokeep' | 'scale1';
+const KNOWN: AnimDbg[] = ['cpu', 'gpu', 'fps15', 'nosend', 'noink', 'nokeep', 'scale1']; // (gpu: U-214 — the CPU first value off in this window only)
+
+/** The window's first mode: ?animdbg=cpu → CPU · ?animdbg=gpu → GPU · else this PC's value (CPU unless the GPU was chosen). */
+export const safeFirst = (dbg: Set<AnimDbg>, pc: boolean = animSafeOn()): boolean => (dbg.has('cpu') ? true : dbg.has('gpu') ? false : pc);
 
 /** The address's ?animdbg= switches (unknown words left out). */
 export function animDbg(search: string = typeof location === 'undefined' ? '' : location.search): Set<AnimDbg> {

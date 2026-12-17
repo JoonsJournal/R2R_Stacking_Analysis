@@ -32,7 +32,7 @@ import { LAYER, PLAYHEAD } from '../../lib/palette';
 import { useUI } from '../../store';
 import { useRememberWindow } from '../../lib/windowLayout';
 import { canvasLost, useCanvasEpoch } from '../../lib/canvasKeep';
-import { animContext, animDbg, animSafeOn, drawKey, setAnimSafe } from '../../lib/animSafe';
+import { animContext, animDbg, animSafeOn, drawKey, safeFirst, setAnimSafe } from '../../lib/animSafe';
 
 type State = 'stopped' | 'playing' | 'paused';
 /** 5단계 차례 7 · 애니메이션 걸음 7: the group's span (a 2판 window — the FP run chart's span is the group's choice) → the
@@ -50,7 +50,7 @@ const PLAY_SEND_MS = 1000 / 30; // (하얘짐 A: the play place sent at most 30 
 // 검토 S8-8 R-5: drawn only when something shown changed (the place · the size · the view · an option · the theme · the canvas
 // epoch) — 0 a second when still (it was 60) · at most 30 a second playing (15 with ?animdbg=fps15) — the place follows the clock
 const DRAW_GAP_MS = 1000 / 30;
-type G = { __animDraws?: number; __animSafe?: number; __animBack?: number; __animFrameErr?: number };
+type G = { __animDraws?: number; __animSafe?: number; __animBack?: number; __animFrameErr?: number; __animDrawMs?: number[] };
 const frameErrSeen = new Set<string>(); // (검토 S8-15f §5: a swallowed frame error said once per text — the count in window.__animFrameErr)
 const setData = (el: HTMLElement, k: string, v: string) => { if (el.dataset[k] !== v) el.dataset[k] = v; }; // (R-5 가 3: a DOM write only when the value changes)
 const setText = (el: HTMLElement, v: string) => { if (el.textContent !== v) el.textContent = v; };
@@ -151,12 +151,13 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const cvEpoch = useCanvasEpoch(); // (검토 S7-163d B: drawn again after the GPU lost the canvas · the page shown again)
   const dbg = useMemo(() => animDbg(), []);
   // 검토 S8-8 R-5 나: safe mode (CPU) — this PC's switch · ?animdbg=cpu · or the canvas lost once (a new canvas, said in a line)
-  const [safe, setSafe] = useState(() => animSafeOn() || dbg.has('cpu'));
-  // (검토 S8-10 §2-1: the window's option '안전 모드(CPU)' = this PC's switch — set here, set there · turned off: back to the GPU canvas)
-  const [optSafe, setOptSafe] = useWinOpt<boolean>('roll', 'anim.safe', animSafeOn());
-  const optSeen = useRef(optSafe);
-  useEffect(() => { if (optSeen.current === optSafe) return; optSeen.current = optSafe; setAnimSafe(optSafe); setSafe(optSafe || dbg.has('cpu')); if (!optSafe) setLostSafe(false); }, [optSafe]); // eslint-disable-line react-hooks/exhaustive-deps
-  const keepSafe = () => { setAnimSafe(true); setOptSafe(true); setLostSafe(false); };
+  const [safe, setSafe] = useState(() => safeFirst(dbg));
+  // (검토 S8-10 §2-1 · S8-20a U-214: the window's option '그래픽 가속(GPU)으로 그리기 — 하얘지면 끔' (off at first) = this PC's switch —
+  //  set here, set there · turned on: the GPU canvas · off: the CPU one)
+  const [optGpu, setOptGpu] = useWinOpt<boolean>('roll', 'anim.gpu', !animSafeOn());
+  const optSeen = useRef(optGpu);
+  useEffect(() => { if (optSeen.current === optGpu) return; optSeen.current = optGpu; setAnimSafe(!optGpu); setSafe(!optGpu || dbg.has('cpu')); if (optGpu) setLostSafe(false); }, [optGpu]); // eslint-disable-line react-hooks/exhaustive-deps
+  const keepSafe = () => { setAnimSafe(true); setOptGpu(false); setLostSafe(false); };
   const [lostSafe, setLostSafe] = useState(false);
   const lostHere = useRef(0);
   // (the canvases' css size — read when they resize, never in a frame · R-5 가 5)
@@ -185,6 +186,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     if (!forceDraw.current && c.playing && t - lastD.t < (dbg.has('fps15') ? 1000 / 15 : DRAW_GAP_MS) - 2) return;
     forceDraw.current = false; lastD.key = dk; lastD.t = t; lastD.n += 1;
     (window as unknown as G).__animDraws = ((window as unknown as G).__animDraws ?? 0) + 1;
+    const tDraw = performance.now(); // (검토 S8-20a §1-5: one draw's ms on the CPU canvas — the last 4,000 kept for the soak's median · p95)
     const sp_ = toSeqPos(p), i = Math.max(0, Math.min(seq.n - 1, Math.round(sp_))), bi = seq.bar[Math.floor(Math.min(seq.n - 1, sp_))], ki = seq.k[Math.floor(Math.min(seq.n - 1, sp_))];
     const odd = d.bars[bi].odd[ki];
     // the afterimages: the earlier bars' starts and their same layer number, this bar's layers just passed (2.5)
@@ -222,6 +224,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
       try { draw(ctx2, W2, H2, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: now0, startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, ...(inkOn ? { ink: inkT, small: 12 } : {}), flash: null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl); } finally { ctx2.restore(); }
       if (!c.playing) setData(c2, 'pos', String(Math.round(p * 1000) / 1000)); }
     if (!c.playing) setData(canvas, 'pos', String(Math.round(p * 1000) / 1000));
+    { const g = window as unknown as G, ms = g.__animDrawMs ?? (g.__animDrawMs = []); ms.push(performance.now() - tDraw); if (ms.length > 4000) ms.splice(0, ms.length - 4000); }
     if (!LS.announce && !c.playing) { setData(canvas, 'pts', JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'ghost', JSON.stringify(drawn.ghost.map((q) => [Math.round(q[0]), Math.round(q[1])]))); setData(canvas, 'turn', tcs.length ? turnTag({ degs: tdegs }) : ''); } // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none · R-5 가 3: written only when changed)
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)

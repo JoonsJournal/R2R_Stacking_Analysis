@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { animDbg, animSafeOn, drawKey, setAnimSafe } from './animSafe';
+import { animDbg, animSafeOn, drawKey, safeFirst, setAnimSafe } from './animSafe';
 
 const mem = new Map<string, string>(); // (node: a minimal localStorage)
 Object.assign(globalThis, { localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } } });
@@ -11,11 +11,18 @@ describe('animSafe', () => {
     expect(animDbg('?x=1').size).toBe(0);
     expect(animDbg('').size).toBe(0);
   });
-  it('the switch: off at first · on · off again (the key removed)', () => {
+  it("U-214 (검토 S8-20a): CPU is the first value — none → CPU · '1' → CPU · '0' → GPU", () => {
+    localStorage.removeItem('anda.baro.animSafe'); expect(animSafeOn()).toBe(true);
+    localStorage.setItem('anda.baro.animSafe', '1'); expect(animSafeOn()).toBe(true);
+    setAnimSafe(false); expect(animSafeOn()).toBe(false); expect(localStorage.getItem('anda.baro.animSafe')).toBe('0');
+    setAnimSafe(true); expect(localStorage.getItem('anda.baro.animSafe')).toBe('1');
     localStorage.removeItem('anda.baro.animSafe');
-    expect(animSafeOn()).toBe(false);
-    setAnimSafe(true); expect(animSafeOn()).toBe(true);
-    setAnimSafe(false); expect(animSafeOn()).toBe(false); expect(localStorage.getItem('anda.baro.animSafe')).toBeNull();
+  });
+  it('U-214: the address marks — cpu → CPU · gpu → GPU in this window · else this PC', () => {
+    expect(safeFirst(animDbg('?animdbg=gpu'), true)).toBe(false);
+    expect(safeFirst(animDbg('?animdbg=cpu'), false)).toBe(true);
+    expect(safeFirst(animDbg(''), true)).toBe(true);
+    expect(safeFirst(animDbg(''), false)).toBe(false);
   });
   it('a draw key changes with the place · the size · the view — not below a thousandth of a step', () => {
     const v = { factor: 200, zoom: 1, tx: 0, ty: 0 };

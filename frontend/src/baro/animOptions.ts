@@ -38,8 +38,9 @@ export const ANIM_OPTIONS: OptionDef[] = [
   // (S7-190b ④ · U-200 '되면': before and after the turn side by side — one play position · off at first)
   { key: 'turnSide', term: T('turnSide'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   num('factor', 1, 5000, 1, 200),
-  // 검토 S8-10 §2-1: '안전 모드(CPU)' in the window itself (detail '옵션' · ⋯) — this PC's switch (설정 › 그래픽) is the same value
-  { key: 'safe', term: T('safe'), scope: 'kind', type: 'flag', initial: false, firstFrom: () => animSafeOn(), calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  // 검토 S8-10 §2-1 · S8-20a U-214: '그래픽 가속(GPU)으로 그리기 — 하얘지면 끔' in the window itself (detail '옵션' · ⋯) — off at first
+  //  (the CPU canvas is the first value) · this PC's switch (설정 › 그래픽) is the same value
+  { key: 'gpu', term: T('gpu'), scope: 'kind', type: 'flag', initial: false, firstFrom: () => !animSafeOn(), calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   // the group's — the FP run chart's very one
   ...FPRUN_OPTIONS.filter((o) => o.key === 'parity'),
 ];
@@ -48,4 +49,4 @@ export const ANIM_OPTIONS: OptionDef[] = [
 export const ANIM_KEYS: Record<string, string> = { 'anim.kind': 'value', 'anim.unit': 'unit', 'anim.ng': 'ng', 'anim.speed': 'speedLayer',
   'anim.speedBar': 'speedBar', 'anim.loop': 'loop', 'anim.nStart': 'nStart', 'anim.nSame': 'nSame', 'anim.trailSec': 'trailSec',
   'anim.join': 'join', 'anim.arrows': 'arrows', 'anim.smooth': 'smooth', 'anim.square': 'square', 'anim.modes': 'modes',
-  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turnGhost': 'turnGhost', 'anim.turnSide': 'turnSide', 'anim.safe': 'safe' };
+  'anim.diag': 'diag', 'anim.autoF': 'factorAuto', 'anim.factor': 'factor', 'anim.turnGhost': 'turnGhost', 'anim.turnSide': 'turnSide', 'anim.gpu': 'gpu' };

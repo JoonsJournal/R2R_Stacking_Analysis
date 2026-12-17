@@ -30,7 +30,7 @@ async function openAnim(p, q = '') {
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   try {
-    const body = await openAnim(p);
+    const body = await openAnim(p, '&animdbg=gpu'); // (U-214: CPU is the first value — ① ~ ④ look at the GPU canvas and its loss)
     const cv = () => body.locator('[data-testid=anim-canvas]').first();
     // ① still
     const s0 = await draws(p); await p.waitForTimeout(10000); const s1 = await draws(p);
@@ -71,11 +71,14 @@ async function openAnim(p, q = '') {
     }
     await p.getByTestId('setp').first().waitFor({ timeout: 10000 }).catch(() => {});
     await p.getByTestId('setp-gfx').first().click().catch(() => {}); await p.waitForTimeout(300); // (S8-10 §2-1: 설정 › 그래픽)
-    const sw = p.getByTestId('setp-anim-safe').first(), was = await sw.isChecked().catch(() => null);
-    if (was === false) await sw.check();
+    // (U-214: '그래픽 가속(GPU)으로 그리기' — off at first → the CPU canvas; turned on → the GPU canvas)
+    const sw = p.getByTestId('setp-anim-gpu').first(), was = await sw.isChecked().catch(() => null);
+    const b0 = await openAnim(p), c0 = await b0.locator('[data-testid=anim-canvas]').first().getAttribute('data-safe');
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1000);
+    await p.evaluate(() => localStorage.setItem('anda.baro.animSafe', '0'));
     const b3 = await openAnim(p);
     const c6 = await b3.locator('[data-testid=anim-canvas]').first().getAttribute('data-safe');
-    check(`⑥ 설정 '애니메이션 안전 모드(CPU)' 처음 ${was === false ? '꺼짐' : String(was)} → 켬 → 안전 모드 ${c6}`, was === false && c6 === '1', { was, c6 });
+    check(`⑥ 설정 'GPU 로 그리기' 처음 ${was === false ? '꺼짐' : String(was)} → CPU ${c0} · 켬 → 안전 모드 ${c6}`, was === false && c0 === '1' && c6 === '0', { was, c0, c6 });
     await p.evaluate(() => localStorage.removeItem('anda.baro.animSafe'));
   } catch (e) { errors.push(String(e).slice(0, 300)); }
   await b.close();
