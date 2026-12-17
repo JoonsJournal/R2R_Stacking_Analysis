@@ -138,6 +138,9 @@ def build(ref: str, version: str, out_dir: Path, offline: bool = False) -> Path:
     version = clean_version(version)
     top = f"{TOP}_{version}"
     m = manifest()
+    # (검토 S8-18 §1: an annotated tag names a tag object — `git show -s` then prints the tag's header first and the day was read
+    #  from it: the ref is read as its commit once, here)
+    ref = subprocess.run(["git", "rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
     with tempfile.TemporaryDirectory(prefix="bundle_") as tmp:
         src = Path(tmp) / "src"
         src.mkdir()
