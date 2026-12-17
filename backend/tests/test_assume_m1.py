@@ -123,3 +123,21 @@ def test_s8_8_r2_the_field_table_and_about_a_datum_is_the_same_grade():
         assert tf.turn_back(p, int(t))[0].tolist() == want
         d = np.array([[4.0, -9.0]])
         assert np.allclose(tf.turn_back(p, int(t)) - tf.turn_back(d, int(t)), tf.turn_back(p - d, int(t)))
+
+
+def test_an_m1_result_carries_twist_and_the_file_keeps_it(tmp_path):
+    """걸음 0 판 8 §3: an M1 scenario's rows carry the twist callable's four values (only M1 — an M2 / none scenario does not ask) ·
+    the results file keeps the columns."""
+    from app.assume import store as ast
+    a = _true(3)
+    x = _x(a, 300)
+    asked = []
+    tw = lambda u, st, r: asked.append((u, r)) or {"twist0": 1.0, "twist1": 0.5, "tilt0": 0.2, "tilt1": 0.1}  # noqa: E731
+    d = sc.canonical({"steps": [{"kind": "M1", "cam": 2, "turn": 90}]})
+    rows, _ = sc.run([{"uid": "u1", "roll": "R1"}], d, lambda u: x, lambda u: judge.judge(x)["grade0"], twist=tw)
+    assert rows[0]["twist1"] == 0.5 and asked == [("u1", "R1")]
+    rows0, _ = sc.run([{"uid": "u1", "roll": "R1"}], sc.canonical({"steps": []}), lambda u: x, lambda u: judge.judge(x)["grade0"], twist=tw)
+    assert "twist0" not in rows0[0] and len(asked) == 1
+    p = ast.write(tmp_path, "k", "s", d, rows, {})
+    import pandas as pd
+    assert {"twist0", "twist1", "tilt0", "tilt1"} <= set(pd.read_parquet(p).columns)

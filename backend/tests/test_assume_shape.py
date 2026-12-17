@@ -172,3 +172,16 @@ def test_the_margin_line(wired, turn):
     assert abs(last(ml["now"]) - r["now"]["margin"]) < 0.01 and abs(last(ml["after"]) - r["after"]["margin"]) < 0.01
     if turn == 180:
         assert ml["now"] == ml["after"]
+
+
+def test_m1_twist_now_is_stored_and_a_turn_moves_it(wired):
+    """걸음 0 판 8 §3: twist0 = the stored twist · a 90° turn of a camera changes the assumed twist or tilt · a span that leaves the
+    bar's roll out changes nothing."""
+    from app.assume import shape as shp
+    row = store.bf[store.bf["uid"] == wired].iloc[-1]
+    got = shp.m1_twist(wired, [{"kind": "M1", "cam": 2, "turn": 90}], None, store.key)
+    assert set(got) == {"twist0", "twist1", "tilt0", "tilt1"}
+    assert got["twist0"] == pytest.approx(float(row["twist_um_per_100"]), abs=1e-3)
+    assert got["twist1"] != got["twist0"] or got["tilt1"] != got["tilt0"]
+    out = shp.m1_twist(wired, [{"kind": "M1", "cam": 2, "turn": 90, "rolls": ["no-such-roll"]}], "R-other", store.key)
+    assert out["twist1"] == pytest.approx(out["twist0"], abs=1e-3) and out["tilt1"] == pytest.approx(out["tilt0"], abs=1e-3)

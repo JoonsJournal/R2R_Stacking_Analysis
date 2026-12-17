@@ -1752,7 +1752,11 @@ def assume_bars(key: str):
         raise HTTPException(404, "no result for this key")
     _, df = got
     bars = {str(u): [None if g0 != g0 else g0, None if g1 != g1 else g1] for u, g0, g1 in zip(df["uid"], df["grade0"], df["grade1"])}
-    return {"bars": bars, "label": assume.LABEL}
+    out = {"bars": bars, "label": assume.LABEL}
+    if "twist0" in df.columns:  # (걸음 0 판 8 §3: an M1 result — per bar [twist now, assumed, tilt now, assumed] for the matrix's twist colour)
+        f = lambda v: None if v is None or v != v else float(v)  # noqa: E731
+        out["twist"] = {str(u): [f(a), f(b), f(c), f(e)] for u, a, b, c, e in zip(df["uid"], df["twist0"], df["twist1"], df["tilt0"], df["tilt1"])}
+    return out
 
 
 @data.get("/assume/result.xlsx")

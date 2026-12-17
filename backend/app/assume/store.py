@@ -21,7 +21,10 @@ def write(ds: Path, k: str, stamp: str, defn: dict, rows: list[dict], sums: dict
                 (d / f"{meta.stem}.parquet").unlink(missing_ok=True)
         except (OSError, ValueError):
             pass
-    pd.DataFrame(rows, columns=["uid", "roll", "eq", "product", "grade0", "grade1", "margin0", "margin1", "drop0", "drop1", "changed"]).to_parquet(d / f"{k}.parquet", index=False)
+    cols = ["uid", "roll", "eq", "product", "grade0", "grade1", "margin0", "margin1", "drop0", "drop1", "changed"]
+    if any("twist0" in r for r in rows):  # (걸음 0 판 8 §3: an M1 result keeps its twist · tilt columns)
+        cols += ["twist0", "twist1", "tilt0", "tilt1"]
+    pd.DataFrame(rows, columns=cols).to_parquet(d / f"{k}.parquet", index=False)
     (d / f"{k}.json").write_text(json.dumps({"key": k, "stamp": stamp, "defn": defn, "sums": sums, "at": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False), encoding="utf-8")
     return d / f"{k}.parquet"
 

@@ -170,3 +170,40 @@ def bar_m1_d(uid: str, cam: int, turn: int, key: str) -> dict | None:
     flat = np.asarray(d2, float).reshape(-1, 8)
     return {"uid": uid, "cam": name, "turn": int(turn),
             "after": {c: [None if not np.isfinite(v) else round(float(v), 4) for v in flat[:, i]] for i, c in enumerate(pipeline.L_COLUMNS)}}
+
+
+TT = ("twist_um_per_100", "tilt_x_um_per_layer", "tilt_y_um_per_layer")
+
+
+def m1_twist(uid: str, steps: list[dict], roll: str | None, key: str) -> dict:
+    """걸음 0 판 8 §3 — the twist · tilt indices of a bar now (the stored values) and under the scenario's M1 steps (each M1 in
+    its span turns its camera back in the Datum view — the same as bar_m1's 'after' shape; 15.7 ms / bar on the big copy).
+    → {twist0, twist1, tilt0, tilt1} (tilt = the larger of |X| · |Y| per layer) · {} when the bar's Datum view is not there."""
+    from barshape import pipeline
+
+    from .. import store as S
+    try:
+        base = S.bar_layers(uid, "datum", None, key)
+        g = S.bar_geometry(uid)
+        d_all = base.get("d_all")
+        bf = S.store.bf
+        row = bf[bf["uid"] == uid]
+        if d_all is None or row.empty:
+            return {}
+        row = row.iloc[-1]
+        d = np.array(d_all, dtype=float, copy=True)
+        for a in steps:
+            if a.get("rolls") and str(roll) not in {str(r) for r in a["rolls"]}:
+                continue
+            name = f"FP{int(a['cam']) + 1}"
+            if name in g["chans"]:
+                j = g["chans"].index(name)
+                d[:, j] = turn_back(d[:, j], int(a["turn"]))
+        _, _, _, feats = pipeline.datum_view(np.asarray(S.store.layers[uid]["layer_idx"]), d, base["odd"], g["nom"], g["P"], g["corner_cols"], pipeline.DATUM_N)
+        now = {k: _num(row.get(k)) for k in TT}
+        aft = {k: _num(feats.get(k)) for k in TT}
+        tilt = lambda v: None if v["tilt_x_um_per_layer"] is None or v["tilt_y_um_per_layer"] is None else round(max(abs(v["tilt_x_um_per_layer"]), abs(v["tilt_y_um_per_layer"])), 4)  # noqa: E731
+        r4 = lambda v: None if v is None else round(v, 4)  # noqa: E731
+        return {"twist0": r4(now["twist_um_per_100"]), "twist1": r4(aft["twist_um_per_100"]), "tilt0": tilt(now), "tilt1": tilt(aft)}
+    except Exception:  # noqa: BLE001 — a bar whose view cannot be made: no indices (the grades stay)
+        return {}

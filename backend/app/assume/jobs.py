@@ -12,7 +12,10 @@ def start(k: str, bars: list[dict], defn: dict, inputs: Callable, ours: Callable
           ctx: Callable[[], object] | None = None, root: str | None = None, place: str | None = None, extra: Callable[[], dict] | None = None) -> compjobs.CJob:
     def work(job: compjobs.CJob) -> None:
         job.enter("judge", len(bars))
-        rows, left = sc.run(bars, defn, inputs, ours, progress=lambda i, n: job.step(i), stop=lambda: job.cancel_ev.is_set())
+        from .. import store as S
+        from . import shape as shp
+        rows, left = sc.run(bars, defn, inputs, ours, progress=lambda i, n: job.step(i), stop=lambda: job.cancel_ev.is_set(),
+                            twist=lambda u, st, r: shp.m1_twist(u, st, r, S.store.key))  # (걸음 0 판 8 §3: M1 only — ≤ 20 ms / bar)
         job.check()  # (cancelled between bars → Cancelled: nothing written)
         write(rows, {**sc.summary(rows, left), **(extra() if extra else {})})  # (P4: the between-bar result — made in the job's thread)
         job.result = {"key": k, "n": len(rows), "left": sum(left.values())}

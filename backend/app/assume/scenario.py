@@ -85,9 +85,11 @@ def _m4_trend(x: dict) -> dict:
 
 
 def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None], ours: Callable[[str], str | None],
-        progress: Callable[[int, int], None] | None = None, stop: Callable[[], bool] | None = None) -> tuple[list[dict], dict]:
+        progress: Callable[[int, int], None] | None = None, stop: Callable[[], bool] | None = None,
+        twist: Callable[[str, list[dict], str | None], dict] | None = None) -> tuple[list[dict], dict]:
     """bars: [{uid, roll, eq, product}] → (rows of the judged bars, {reason: count} of the left-out). Stops between bars."""
     d = canonical(defn)
+    m1 = [a for a in d.get("steps") or [] if a.get("kind") == "M1"]  # (걸음 0 판 8 §3: an M1 scenario's rows carry twist · tilt now / assumed)
     rows, out = [], {}
     for i, b in enumerate(bars):
         if stop and stop():
@@ -108,7 +110,8 @@ def run(bars: list[dict], defn: dict | None, inputs: Callable[[str], dict | None
             else:
                 rows.append({"uid": b["uid"], "roll": b.get("roll"), "eq": b.get("eq"), "product": b.get("product"),
                              **{k: r[k] for k in ("grade0", "grade1", "margin0", "margin1", "drop0", "drop1", "changed")},
-                             "outside": transforms.outside(d, b.get("roll"))})  # (rc7 M1: judged as it is — outside the span)
+                             "outside": transforms.outside(d, b.get("roll")),  # (rc7 M1: judged as it is — outside the span)
+                             **(twist(b["uid"], m1, b.get("roll")) if twist and m1 else {})})
         if why:
             out[why] = out.get(why, 0) + 1
     if progress:
