@@ -1,3 +1,9 @@
+**12/17 15:53 — r9d: 유닛 910 · 빌드 · 백엔드 1405 지남 · e2e 902 · 진 2(rc6_valuefit [seoul] [utc]) → 점검 탓으로 가름 · 고침 `bdeccd0c` · 게이트 r9e 시작(15:52)**
+
+- **까닭**: spec 의 query() 가 `performance.getEntriesByType('resource')` 의 마지막 fp-run 물음으로 기대값을 셈 — 브라우저는 resource 기록을 **처음 250 개만** 남김. 넘으면 뒤의 물음(Datum 상대값 `value=rel`)이 목록에 없어 옛 `value=actual` 로 셈 → V9 · V10 이 짐. 디버그 줄로 봄: 차트는 −6.2 ~ 5.6(상대값)인데 마지막 기록은 value=actual. **U-212 앞(`383bfc28`)에서도 혼자 돌리면 [seoul] 이 짐** — 물음 수가 경계 언저리라 차례 · 판에 따라 오감(r9c 전부에서는 지남).
+- 고침: 같은 읽기를 하는 spec 셋(rc6_valuefit · rc6_bar_valuefit · rc6_criteria)에 페이지 앞 `setResourceTimingBufferSize(100000)` — 혼자 **24 / 24**. 앱 바뀜 없음.
+- **게이트 r9e**(rc9 `bdeccd0c` · e2ewt · 15:52 ~ 17:00 무렵). 끝까지 다른 것 안 돌림.
+
 **12/17 14:43 — CHECK_rc9 줄 · 사진 · 게이트 r9d 시작**
 
 - `de4dd5b5` CHECK_rc9: 끄는 곳 0-7 견줌 줄 · 0-8 만약 보기 ④ · 대목 넷(견줌 줄 · 판 7 ④ · 판 8 · U-212 — 점검 줄). 영향 ② ④ 의 '[셈하기] · 결정 점 마진' 은 이미 있던 줄에 있음.
