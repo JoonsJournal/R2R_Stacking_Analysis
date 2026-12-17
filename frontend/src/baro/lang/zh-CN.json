@@ -3164,5 +3164,10 @@
  "baro.turn.all": "四个全部",
  "baro.turn.headPer": "旋转查看 — {list} · 仅显示(判定 · 等级不变)",
  "baro.turn.whatifOneTurn": "假设分析一次一个相机 — 只旋转一个",
- "baro.an.sideAfterPer": "旋转后 — {list}"
+ "baro.an.sideAfterPer": "旋转后 — {list}",
+ "baro.wi.m1bar.facHead": "叠加因素瀑布 — 现在 / 假设 ({unit})",
+ "baro.wi.m1bar.facNow": "现在",
+ "baro.wi.m1bar.facAfter": "假设",
+ "baro.wi.m1bar.facRest": "其余",
+ "baro.wi.m1bar.facMain": "决定因素：{main} ({lw})"
 }

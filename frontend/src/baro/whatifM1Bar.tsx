@@ -14,8 +14,9 @@ import { Glyph } from './glyphs/Glyph';
 import { useOldSettings } from './oldSettings';
 import { MATRIX_METRIC } from './optCarry';
 import { M1MarginLine, type MarginLine } from './m1MarginLine';
+import { M1Factors } from './m1Factors';
 
-type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[] };
+type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[]; len_um?: number | null };
 type Side = { shape: Record<string, number | null> | null; pct?: Record<string, number> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null; cause?: Cause | null;
   grade: string | null; margin: number | null; drop: number | null; deciding: string | null };
 type Ans = { uid: string; cam: string; turn: number; now?: Side; after?: Side; changed?: string[]; grade_changed?: boolean; left?: string; margin_line?: MarginLine };
@@ -133,6 +134,7 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
             <div className="small" style={{ color: 'var(--text-2)' }}>{t('baro.wi.m1bar.topFoot')}</div>
           </div>); })()}
         {a.margin_line && a.margin_line.z.length > 1 && <M1MarginLine m={a.margin_line} drop0={a.now?.drop ?? null} drop1={a.after?.drop ?? null} />}{/* (걸음 0 판 8 §2) */}
+        {a.now?.cause?.status === 'ok' && a.after?.cause?.status === 'ok' && <M1Factors now={{ ...a.now.cause, margin: a.now.margin }} after={{ ...a.after.cause, margin: a.after.margin }} />}{/* (걸음 0 판 8 §4) */}
         {three && det && <div data-testid="whatif-m1bar-3d" data-exag={three.exag} style={{ width: 280 }}>
           <div style={{ height: 260, position: 'relative' }}><Bar3D mini detail={three.assumed} before={det.layers} beforeColor={NOW} colorSpec={three.color} exaggeration={three.exag} glWords={(k, f) => { const x = t(k); return x === k ? f : x; }} /></div>
           <div className="small" data-testid="whatif-m1bar-3d-key" style={{ marginTop: 4, color: 'var(--text-2)' }}>

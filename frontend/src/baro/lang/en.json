@@ -3164,5 +3164,10 @@
  "baro.turn.all": "All four",
  "baro.turn.headPer": "Turn view — {list} · display only (judgment · grade unchanged)",
  "baro.turn.whatifOneTurn": "What-if takes one camera at a time — turn only one",
- "baro.an.sideAfterPer": "after — {list}"
+ "baro.an.sideAfterPer": "after — {list}",
+ "baro.wi.m1bar.facHead": "Overlapping factor waterfall — now / assumed ({unit})",
+ "baro.wi.m1bar.facNow": "Now",
+ "baro.wi.m1bar.facAfter": "Assumed",
+ "baro.wi.m1bar.facRest": "rest",
+ "baro.wi.m1bar.facMain": "Deciding factor: {main} ({lw})"
 }
