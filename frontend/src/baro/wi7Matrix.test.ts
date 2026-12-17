@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellW, moved, wiRows } from './wi7Matrix';
+import { cellW, moved, twistInk, wiRows } from './wi7Matrix';
 
 const b = (roll: string, g0: string, g1: string, i = 0) => ({ uid: `${roll}-${i}`, roll, grade0: g0, grade1: g1 });
 
@@ -17,5 +17,10 @@ describe('wi7Matrix (걸음 0 판 7 ④ §1)', () => {
   it('a cell at least 3 px — a long roll scrolls', () => {
     expect(cellW(656, 56, 20)).toBe(30);
     expect(cellW(656, 56, 206)).toBe(3);
+  });
+  it('the twist gauge: none faint · the top fifth deepest', () => {
+    expect(twistInk(null)).toBe('rgba(127,127,127,0.18)');
+    expect(twistInk(95)).toBe('rgba(251,146,60,1.00)');
+    expect(twistInk(30)).toBe('rgba(251,146,60,0.49)');
   });
 });

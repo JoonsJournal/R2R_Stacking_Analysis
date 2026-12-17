@@ -66,6 +66,17 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
   const p2 = steps.find((s) => s.kind === 'P2') as Extract<Step, { kind: 'P2' }> | undefined;
   const box = useRef<HTMLDivElement>(null);
   const [showSteps, setShowSteps] = useState(() => steps.length === 0); // (S8-2 W-c: the list under the chips — folded when an assumption is chosen · open when none)
+  // (걸음 0 판 8 §3: an M1 result — the bars' twist place now · assumed for the matrix's [비틀림]; asked once per result key)
+  const [twistPct, setTwistPct] = useState<Record<string, [number | null, number | null]> | null>(null);
+  const dKey = (d as { key?: string } | null)?.key ?? null;
+  useEffect(() => {
+    setTwistPct(null);
+    if (!dKey || !root || !steps.some((s) => s.kind === 'M1')) return;
+    let live = true;
+    fetch(`/api/assume/bars?dataset=${encodeURIComponent(root)}&key=${encodeURIComponent(dKey)}`).then((x) => (x.ok ? x.json() : null))
+      .then((j: { twist_pct?: Record<string, [number | null, number | null]> } | null) => { if (live) setTwistPct(j?.twist_pct ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, [dKey, root]); // eslint-disable-line react-hooks/exhaustive-deps
   const fifth = plateOn('first') ? <WhatifFirst scope={scope} chips={steps as unknown as { kind: string; [k: string]: unknown }[]} root={root} name={(x) => stepWord(x as unknown as Step)} onAdd={(x) => put(x as unknown as Step)}
         onPick={(us) => { if (!root) return; const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} /> : null; // (S8-6a §2 · S8-7 F-2: ⑤ — at the top before a result · beside ⑥ with one)
   if (!eq) return <div className="small muted" data-testid="whatif-body" style={{ padding: 12 }}>{t('baro.wi.pick')}</div>;
@@ -110,7 +121,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
       {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
       {!d && fifth}
       <div style={{ minWidth: 0 }}>
-      {d && <Result fifth={fifth} d={d} onMatrix={open ? () => open('rollmatrix') : undefined}
+      {d && <Result fifth={fifth} d={d} twist={twistPct} onMatrix={open ? () => open('rollmatrix') : undefined}
         onBars={(us) => { if (!root) return; const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }}
         third={m2 ? <PlatePanel testid="wi7-p3" title={t('baro.wi7.p3')}><Curve auto scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} /></PlatePanel> : undefined}
         onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
@@ -127,7 +138,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
     </div>);
 }
 
-function Result({ d, onPick, third, onMatrix, fifth, onBars }: { d: Answer; /** 판 7 ④ (wi7matrix): bars picked from the matrix in the window */ onBars?: (uids: string[]) => void; /** S8-7 F-2: ⑤ beside ⑥ */ fifth?: ReactNode; onPick: (from: string, to: string) => void; /** S8-2 W-a: ③ in ① ②'s row */ third?: ReactNode; /** W-b: ④'s way — the roll matrix window */ onMatrix?: () => void }) {
+function Result({ d, onPick, third, onMatrix, fifth, onBars, twist }: { d: Answer; /** 판 7 ④ (wi7matrix): bars picked from the matrix in the window */ onBars?: (uids: string[]) => void; /** 판 8 §3 */ twist?: Record<string, [number | null, number | null]> | null; /** S8-7 F-2: ⑤ beside ⑥ */ fifth?: ReactNode; onPick: (from: string, to: string) => void; /** S8-2 W-a: ③ in ① ②'s row */ third?: ReactNode; /** W-b: ④'s way — the roll matrix window */ onMatrix?: () => void }) {
   const left = Object.values(d.left ?? {}).reduce((a, b) => a + b, 0);
   // (검토 S7-143 §3-2: the lowest line that has bars — C, else B; nothing moved: said)
   const useC = (d.le_c[0] ?? 0) > 0 || (d.le_c[1] ?? 0) > 0, ln = useC ? d.le_c : d.le_b, g = useC ? 'C' : 'B';
@@ -175,7 +186,7 @@ function Result({ d, onPick, third, onMatrix, fifth, onBars }: { d: Answer; /** 
           <Dumbbell bars={d.bars ?? []} g={g} /></PlatePanel>
       </div>;
       return m4 ? <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12, alignItems: 'start' }}>
-        <PlatePanel testid="wi7-p4-panel" title={t('baro.wi7.m4.title')}><Wi7Matrix bars={d.bars ?? []} onBar={(u) => onBars?.([u])} onRoll={(us) => us.length && onBars?.(us)} onWindow={onMatrix} /></PlatePanel>
+        <PlatePanel testid="wi7-p4-panel" title={t('baro.wi7.m4.title')}><Wi7Matrix bars={d.bars ?? []} twist={twist} onBar={(u) => onBars?.([u])} onRoll={(us) => us.length && onBars?.(us)} onWindow={onMatrix} /></PlatePanel>
         {rest}</div> : <div style={{ marginTop: 12 }}>{rest}</div>;
     })() : fifth && <div style={{ marginTop: 12 }}>{fifth}</div>}
   </>);

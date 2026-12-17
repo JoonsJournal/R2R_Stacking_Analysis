@@ -46,6 +46,16 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       check(`⑧ 3D 90°: 칸 ${await three.count()}`, (await three.count()) === 1, {});
     }
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_90_d1920.png` });
+    { // (걸음 0 판 8 §3: an M1 result's ④ matrix offers [비틀림] — two grids (now above · assumed below) coloured by the twist gauge)
+      const m4 = body.getByTestId('wi7-p4'), tb = body.getByTestId('wi7-m4-twist');
+      await tb.waitFor({ timeout: 15000 }).catch(() => {});
+      const has = await tb.count();
+      const h0 = has ? await body.getByTestId('wi7-m4-canvas').evaluate((c) => c.clientHeight) : 0;
+      if (has) { await tb.click(); await p.waitForTimeout(300); }
+      const h1 = has ? await body.getByTestId('wi7-m4-canvas').evaluate((c) => c.clientHeight) : 0;
+      if (OUT && has) { await m4.scrollIntoViewIfNeeded(); await shot(m4, { path: `${OUT}/M1_matrix_twist_d1920.png` }); }
+      check(`⑨ 판 8 §3 [비틀림]: 단추 ${has} · ${await m4.getAttribute('data-metric')} · 높이 ${h0} → ${h1}`, has === 1 && (await m4.getAttribute('data-metric')) === 'twist' && h1 > 2 * h0, { h0, h1 });
+    }
     await p.context().close();
     // ② 180° — no grade moves · said · ② ③ folded
     await model(process.env.EQ || '');

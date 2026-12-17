@@ -3169,5 +3169,8 @@
  "baro.wi.m1bar.facNow": "现在",
  "baro.wi.m1bar.facAfter": "假设",
  "baro.wi.m1bar.facRest": "其余",
- "baro.wi.m1bar.facMain": "决定因素：{main} ({lw})"
+ "baro.wi.m1bar.facMain": "决定因素：{main} ({lw})",
+ "baro.wi7.m4.grade": "等级",
+ "baro.wi7.m4.twist": "扭曲",
+ "baro.wi7.m4.twistLegend": "颜色 = 扭曲指数（在数据集中的位置 · 五档）· 橙色越深越大 · 上 = 现在 · 下 = 假设"
 }

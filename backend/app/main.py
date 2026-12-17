@@ -1776,6 +1776,15 @@ def assume_bars(key: str):
     if "twist0" in df.columns:  # (걸음 0 판 8 §3: an M1 result — per bar [twist now, assumed, tilt now, assumed] for the matrix's twist colour)
         f = lambda v: None if v is None or v != v else float(v)  # noqa: E731
         out["twist"] = {str(u): [f(a), f(b), f(c), f(e)] for u, a, b, c, e in zip(df["uid"], df["twist0"], df["twist1"], df["tilt0"], df["tilt1"])}
+        try:  # (the twist's place among the data set's clean bars — barnorm's own population: the matrix colours by the glyph gauge's fifths)
+            from . import barnorm
+            from .store import store as _st
+            arr = barnorm.Ctx(_st.bf, barnorm.cached_table(_st.registry.path(_st.data.info["id"]), _st.bf)).cols.get("twist_um_per_100")
+            if arr is not None and arr.size:
+                pc = lambda v: None if v is None else round(float((np.searchsorted(arr, v, "left") + np.searchsorted(arr, v, "right")) / 2 / arr.size * 100), 1)  # noqa: E731
+                out["twist_pct"] = {u: [pc(v[0]), pc(v[1])] for u, v in out["twist"].items()}
+        except Exception:  # noqa: BLE001 — no place then (the screen colours by the values' own spread)
+            pass
     return out
 
 
