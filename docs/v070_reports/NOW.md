@@ -1,3 +1,10 @@
+**12/17 11:26 — r9b 도는 동안 코드만(rc9wt · 올리지 않음 · tsc 0) — 시험은 r9b 끝 뒤**
+
+- **견줌 줄 걸음 2**(걸음 0 견줌줄 §1 ~ §3 · 스위치 `cardcmp` 처음 켬): `views/cause/cmpRow.tsx` — 판 2 · 판 3 의 '설비 · 모델끼리 견줌' 칸(지금까지 '없음 — 다음 판에서')에 `GET /eqview/cardcmp` 의 묶음 ≤ 7(지금 굵은 테 · 갈래가 다르면 주황 테) · 사행 = 작은 물결(가로 = 지금 주기 × 3 · 12 ~ 400 · 세로 ± 진폭 × 2 · 넘치면 ▶) · 변하는 모양 = 바깥 → 심 네모 둘 + ↖ ↘ — · 줄에 과장 하나 · 수 줄 · 읽는 한 줄. 판 4 '쉼 뒤에도 같은가' = 답의 `after` 로 선 셋(롤 처음 주황 · 긴 쉼 파랑 · 짧은 쉼 회색 점선 · 25 ~ 75 % 띠 · 범례의 분 · n < 3 '(n 2 — 적음)') — `afterLines.tsx`. 낱말 15 (ko · en · zh). 단위 시험 `cmpRow.test.ts`.
+- 남은 몫: 작은 그림을 누르면 그 묶음으로(지금은 누름 없음 — 롤이 없는 묶음을 고르는 길을 CauseView 에서 찾아야) · g2 · g3 · g4_check 줄 · 사진.
+- **tick try / finally**(S8-15f §5): 두 그리기의 save … restore 를 try / finally 로 · 삼킨 예외는 같은 글이면 한 번만 · 수 `window.__animFrameErr`.
+- **`make_bundle --ref`**: 태그를 commit 으로 풀어 읽음(`^{commit}`).
+
 **12/17 11:22 — S8-18 · S8-18a 받음: 판 2 다시 멈춤(짓던 재료 — pmap 56 행 · lo · hi · lens — 올리지 않고 버림) · `make_bundle --ref` 고침은 남김(시험 뒤 올림) · `r0_fp*` 의 뜻(코드 읽기만)**
 
 - **`r0_fp{1..4}_{x,y}`**(barshape/dataset.py:126 · pipeline.analyze_fp): bar 의 **모든 층의 가운데 값**(첫 층 아님) — 날것 FP(카메라 영상 중심 기준 µm)에서 **설계의 홀짝 어긋남(nominal.parity_offset)만 뺀 것** · Datum 을 빼기 전 · 단위 µm. **`b_rel_fp*`** = r0 − (같은 설비 · 모델 · 카메라 시기(epoch)의 쓸 수 있는 bar 들 r0 의 가운데) — '평소 자리에서 뺀 값'.
