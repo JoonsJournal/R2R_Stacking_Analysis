@@ -103,6 +103,7 @@ const drawn = (sel) => {
         await p.waitForTimeout(800);
         const f1 = await p.evaluate(finger, one);
         const wtab = p.locator(`[data-area="tabs"] [data-tab-win="${id}"]`);
+        if (!(await wtab.count())) { console.log(`arranged ${kind} (${pk}) — opened side by side for several groups (no tab of its own) · not remounted here`); continue; } // (rc9 similar: two equipments picked → two windows side by side — S8-20e 받음)
         await wtab.click({ button: 'right' }); await p.waitForTimeout(300);
         await p.locator('[data-testid=quick-menu] [data-cmd="win.clone"]').first().click(); await p.waitForTimeout(800);
         const gone = !(await p.locator(one).count());

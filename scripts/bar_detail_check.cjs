@@ -39,7 +39,7 @@ const KINDS = ['fpchart', 'barindex', 'barfpall', 'baroverlap', 'barprof', 'barc
       // (rc5 #6 · S9f 6: '결과' — rc8's MARGIN card at the top · pressed → the cause window)
       await tab('result'); const mp = p.getByTestId('bar-margin-part'); await mp.waitFor({ timeout: 20000 }).catch(() => {});
       r.mg = await mp.locator('[data-testid=card-margin]').count();
-      r.first = await p.locator('[role=tabpanel]').filter({ has: mp }).first().evaluate((el) => { const c = el.querySelector('[data-testid=bar-margin-part]'); const all = [...el.querySelectorAll('[data-testid]')]; return all[0] === c || all.indexOf(c) <= 1 ? 1 : 0; }).catch(() => 0);
+      r.first = await p.locator('[role=tabpanel]').filter({ has: mp }).first().evaluate((el) => { const c = el.querySelector('[data-testid=bar-margin-part]'); const all = [...el.querySelectorAll('[data-testid]')].filter((x) => x.getAttribute('data-testid') !== 'detail-band' || getComputedStyle(x).display !== 'none'); /* (rc9 S8-20 §5b: the result band is there, hidden, when the kind has no band rows) */ return all[0] === c || all.indexOf(c) <= 1 ? 1 : 0; }).catch(() => 0);
       if (kind === 'bar3d' && r.mg) { await mp.locator('[data-testid=card-margin]').click(); await p.waitForTimeout(2500); r.cause = await p.locator('section.core-win[data-kind=barcause]').count(); }
       if (OUT && kind === 'barindex') await shot(p, { path: `${OUT}/S9f_bar_detail_margin_d1920.png` });
     } catch (e) { r.note = String(e).split('\n')[0].slice(0, 100); }

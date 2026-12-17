@@ -43,7 +43,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const c = p.getByTestId('radius-card').first();
     const plate = await c.getAttribute('data-plate'), film = await c.getByTestId('radius-film-plate').count(), panels = await Promise.all(['radius-plate-sc', 'radius-plate-path', 'radius-plate-motion-panel', 'radius-plate-cmp'].map((t) => c.getByTestId(t).count()));
     const x0 = await c.getByTestId('radius-plate-motion-x').getAttribute('x2'); await c.locator('input[type=range]').fill('0'); await p.waitForTimeout(200);
-    const x1 = await c.getByTestId('radius-plate-motion-x').getAttribute('x2'), none = await c.getByTestId('radius-plate-cmp-none').count();
+    const x1 = await c.getByTestId('radius-plate-motion-x').getAttribute('x2'), none = (await c.getByTestId('radius-plate-cmp-none').count()) + (await c.locator('[data-testid=cmp-radius][data-none="1"]').count()); // (rc9 견줌 줄: the fixture's group has no others)
     const [d] = await Promise.all([p.waitForEvent('download'), c.getByTestId('radius-card-png').click()]); const buf = require('fs').readFileSync(await d.path()), ratio = buf.readUInt32BE(16) / buf.readUInt32BE(20);
     check(`판 3: plate ${plate} · film ${film} · panels ${panels.join('')} · 견줌 없음 ${none} · X bar ${x0} → ${x1} · 그림으로 ${ratio.toFixed(3)}`, plate === '1' && film === 6 && panels.every((n) => n === 1) && none === 1 && x0 !== x1 && Math.abs(ratio - 1.5) < 0.002, { plate, film, panels, none, x0, x1, ratio });
     await ctx.close(); }

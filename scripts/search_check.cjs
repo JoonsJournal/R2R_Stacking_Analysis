@@ -74,7 +74,8 @@ const BASE = process.argv[2];
       shown0 === 1 && shown1 === 0 && shown2 === 1 && offLine === 'true' && (await a.locator('.core-frame.present').count()) === 0, { shown0, shown1, shown2, offLine });
     await typeFind(a, '작업 공간');
     const f2 = await lines(a);
-    check('Q-6: a command kept for later (U-46) is not listed', !f2.some((l) => l[1].includes('작업 공간 저장')), f2);
+    // (rc9 G9 §3 (wsFile on): 작업 공간 저장 · 열기 are commands now — listed and on; U-46's 'kept for later' no longer holds)
+    check('Q-6 · G9 §3: 작업 공간 저장 · 열기 listed (wsFile on)', f2.some((l) => l[1].includes('작업 공간 저장')) && f2.some((l) => l[1].includes('작업 공간 열기')), f2);
     await a.keyboard.press('Escape'); await a.waitForTimeout(100);
     check('Q-14: Esc empties and closes', (await a.inputValue('[data-testid=search-input]')) === '' && (await a.locator('[data-testid=search-list]').count()) === 0);
     const code = r0.roll.split('@')[0];

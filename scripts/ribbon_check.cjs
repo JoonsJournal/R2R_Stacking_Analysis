@@ -42,9 +42,10 @@ const BASE = process.argv[2];
 
     // U-46: kept in place, off, with the reason
     await tab(a, 'tab.file'); await a.waitForTimeout(150);
-    const save = a.locator('[data-cmd="baro.ws.save"]').first();
-    check('R-19 · U-46: 작업 공간 저장 stays in its place, off, with its reason', (await save.getAttribute('aria-disabled')) === 'true' && (await save.getAttribute('data-tip-off')) === '시연 뒤에 엽니다 (U-46)',
-      [await save.getAttribute('aria-disabled'), await save.getAttribute('data-tip-off')]);
+    // (rc9 G9 §3 (wsFile on): the off 작업 공간 저장 left the ribbon — the core's 작업 공간 저장 · 열기 are on in its place)
+    const save = a.locator('.core-ribbon [data-cmd="wsfile.save"]').first(), open = a.locator('.core-ribbon [data-cmd="wsfile.open"]').first();
+    check('R-19 · G9 §3: 작업 공간 저장 · 열기 on in 파일 (the old off line gone)', (await save.count()) === 1 && (await open.count()) === 1 && (await save.getAttribute('aria-disabled')) !== 'true' && !(await a.locator('[data-cmd="baro.ws.save"]').count()),
+      [await save.count(), await open.count(), await save.getAttribute('aria-disabled').catch(() => null)]);
     const dbs = await a.locator('[data-cmd="baro.data.db"]').count();
     await tab(a, 'tab.home'); await a.waitForTimeout(150);
     check('R-17 · R-18: one command in two places (DB 연결 on 파일 and 홈)', dbs === 1 && (await a.locator('[data-cmd="baro.data.db"]').count()) === 1);

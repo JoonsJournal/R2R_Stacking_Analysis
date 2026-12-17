@@ -48,7 +48,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     const c = p.getByTestId('sway-card').first();
     const plate = await c.getAttribute('data-plate'), film = await c.getByTestId('sway-film-plate').count(), panels = await Promise.all(['sway-plate-path', 'sway-plate-fold', 'sway-plate-motion-panel', 'sway-plate-cmp'].map((t) => c.getByTestId(t).count()));
     const y0 = await c.getByTestId('sway-plate-motion-bar').getAttribute('y2'); await c.locator('input[type=range]').fill('18'); await p.waitForTimeout(200);
-    const y1 = await c.getByTestId('sway-plate-motion-bar').getAttribute('y2'), none = await c.getByTestId('sway-plate-cmp-none').count(), bracket = await c.getByTestId('sway-flow-bracket').count(), dotsRow = await c.getByTestId('sway-dots').count(); // (S7-191 ② -2: one bracket · no dots row)
+    const y1 = await c.getByTestId('sway-plate-motion-bar').getAttribute('y2'), none = (await c.getByTestId('sway-plate-cmp-none').count()) + (await c.locator('[data-testid=cmp-sway][data-none="1"]').count()) /* (rc9 견줌 줄: the fixture's group has no others — the compare row says so) */, bracket = await c.getByTestId('sway-flow-bracket').count(), dotsRow = await c.getByTestId('sway-dots').count(); // (S7-191 ② -2: one bracket · no dots row)
     check(`판 2: plate ${plate} · film ${film} · panels ${panels.join('')} · 견줌 없음 ${none} · bar ${y0} → ${y1} · 괄호 ${bracket} · 점 줄 ${dotsRow}`, plate === '1' && film === 6 && panels.every((n) => n === 1) && none === 1 && y0 !== y1 && bracket === 1 && dotsRow === 0, { plate, film, panels, none, y0, y1, bracket, dotsRow });
     await p.context().close(); }
   await b.close();
