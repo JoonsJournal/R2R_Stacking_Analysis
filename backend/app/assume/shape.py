@@ -142,7 +142,10 @@ def bar_m1(uid: str, cam: int, turn: int, key: str) -> dict | None:
     ch = [k for k in SHOW if (sides["now"]["shape"] or {}).get(k) is not None and (sides["after"]["shape"] or {}).get(k) is not None
           and abs(sides["now"]["shape"][k] - sides["after"]["shape"][k]) > 1e-9]
     r2 = lambda m: [None if not np.isfinite(v) else round(float(v), 2) for v in np.asarray(m, float)]  # noqa: E731
-    lim = {k: _num(x.get(k)) for k in ("A", "B", "C")}
+    def lim1(v) -> float | None:  # (the bar's limits are per-layer columns (grade_a …) — one value: their middle)
+        a_ = np.asarray(v, float) if v is not None else np.array([])
+        return round(float(np.nanmedian(a_)), 2) if a_.size and np.isfinite(a_).any() else None
+    lim = {k: lim1(x.get(k)) for k in ("A", "B", "C")}
     return {"uid": uid, "cam": name, "turn": int(turn), "now": sides["now"], "after": sides["after"], "changed": ch,
             "grade_changed": bool(jd["changed"]),
             # (걸음 0 판 8 §2: the margin line — per layer now · assumed (judge.rejudge's own) · the bar's A · B · C limits)

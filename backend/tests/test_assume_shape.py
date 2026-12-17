@@ -168,6 +168,7 @@ def test_the_margin_line(wired, turn):
     r = shape.bar_m1(wired, 2, turn, store.key)
     ml = r["margin_line"]
     assert len(ml["z"]) == len(ml["now"]) == len(ml["after"]) and set(ml["limits"]) == {"A", "B", "C"}
+    assert all(isinstance(v, float) for v in ml["limits"].values()), ml["limits"]  # (the limits are columns per layer — one value each)
     last = lambda xs: [v for v in xs if v is not None][-1]  # noqa: E731
     assert abs(last(ml["now"]) - r["now"]["margin"]) < 0.01 and abs(last(ml["after"]) - r["after"]["margin"]) < 0.01
     if turn == 180:
