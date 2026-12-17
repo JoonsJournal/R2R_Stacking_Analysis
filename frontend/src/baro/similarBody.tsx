@@ -32,7 +32,7 @@ export function SimilarBody(p: BodyProps) {
   const [eq, product] = (model?.id ?? '').split('|');
   const name = model ? `${eq} · ${product}` : '';
   return (
-    <div data-testid="similar-body" data-tab={tab} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <div data-testid="similar-body" data-tab={tab} data-group={model?.id ?? ''} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div className="row small" data-testid="similar-tools" style={{ gap: 6, padding: '6px 8px', alignItems: 'center', flexWrap: 'wrap', borderBottom: '1px solid var(--stroke-1)' }}>
         <span data-testid="similar-trial" title={t('baro.sim.trial')} style={{ padding: '0 6px', borderRadius: 3, border: `1px solid ${ORANGE}`, color: ORANGE, fontWeight: 600 }}>{t('baro.sim.trialMark')}</span>
         {TABS.map((k) => <button key={k} type="button" className="core-btn t-body" data-testid={`similar-tab-${k}`} aria-pressed={tab === k} style={{ fontWeight: tab === k ? 700 : 400 }} onClick={() => setOpt('tab', k)}>{t(`baro.sim.tab.${k}`)}</button>)}

@@ -25,6 +25,8 @@ const mid = (l) => (l.length ? [...l].sort((a, b) => a - b)[Math.floor(l.length 
 async function startOff(p) { if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); } }
 async function pickModel(p) {
   if (EQ) { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(700); }
+  const e1 = p.locator('[role=treeitem][aria-level="1"]').first(); // (⑨ pressed the data set's row — it may have folded it)
+  if ((await e1.getAttribute('aria-expanded')) === 'false') { await e1.locator('.core-fold').click(); await p.waitForTimeout(500); }
   const e2 = p.locator('[role=treeitem][aria-level="2"]').first();
   if ((await e2.getAttribute('aria-expanded')) !== 'true') { await e2.locator('.core-fold').click(); await p.waitForTimeout(500); }
   const rows = p.locator('[role=treeitem][aria-level="3"]'), row = (MODEL ? rows.filter({ hasText: MODEL }) : rows).first();
@@ -106,7 +108,7 @@ const detailText = async (p) => ((await p.locator('.core-detail, [data-area="det
     const far0 = (await body.getByTestId('similar-far').innerText()).replace(/\s+/g, ' '), h0 = head;
     await body.locator('[data-testid=similar-ref][data-ref="ep"]').click(); await p.waitForTimeout(1500);
     const far1 = (await body.getByTestId('similar-far').innerText()).replace(/\s+/g, ' '), h1 = (await body.getByTestId('similar-head').innerText()).trim();
-    check(`⑤ '설비 × 모델 기준' → far table changed ${far0 !== far1} · head "${h1}"`, far0 !== far1, { h0, h1 });
+    check(`⑤ '설비 × 모델 기준' → far table changed ${far0 !== far1} · head "${h1}"${bd.rolls <= 1 ? ' · (roll 1: the roll is the group — the same order is right)' : ''}`, far0 !== far1 || bd.rolls <= 1, { h0, h1 });
     await body.locator('[data-testid=similar-ref][data-ref="roll"]').click();
     for (const c of [2, 3, 4]) { await body.locator(`[data-testid=similar-cam][data-cam="${c}"]`).click(); await p.waitForTimeout(300); }
     await body.locator('[data-testid=similar-axis][data-axis="xy"]').click(); await p.waitForTimeout(1500);
@@ -135,6 +137,18 @@ const detailText = async (p) => ((await p.locator('.core-detail, [data-area="det
     if (OUT) await shot(win, { path: `${OUT}/SIM_near_3d_d1920.png` });
     check(`⑥ [3D] → the common shape as a bar: ${s3dState} · canvas ${canvas} · layers ${await s3d.getAttribute('data-n-layers').catch(() => '')} · ×${await s3d.getAttribute('data-exag').catch(() => '')}`, s3dState === 'ready' && canvas === 1, { s3dState, canvas });
     await body.locator('[data-testid=similar-shape-view][data-view="line"]').click(); await p.waitForTimeout(300);
+    // (검토 S8-20e 조건 ①: a row double-clicked opens 성분 비교 with the two groups — this window still shows the group it had)
+    if (rows.length) {
+      const g0 = await body.getAttribute('data-group');
+      await body.getByTestId('similar-near-row').first().dblclick(); await p.waitForTimeout(2500);
+      const pc = await p.locator('section.core-win[data-kind=partcmp]').count();
+      const simTab = p.locator('[data-area="tabs"] [data-tab-win][data-kind="similar"]').first(); // (a hidden tab is not drawn — shown again to read its group)
+      if (await simTab.count()) { await simTab.click(); await p.waitForTimeout(1500); }
+      const g1 = await p.getByTestId('similar-body').last().getAttribute('data-group').catch(() => null);
+      const many = (await p.getByTestId('similar-body').last().innerText().catch(() => '')).match(/묶음 \d+ 개 가운데[^\n]*/)?.[0] ?? '';
+      check(`⑥b 두 번 누름 → 성분 비교 ${pc} · this window's group ${g0} → ${g1} ${many ? `· '${many.slice(0, 40)}'` : ''}`, pc >= 1 && g1 === g0, { pc, g0, g1, many });
+      await p.locator('section.core-win[data-kind=partcmp] [data-cmd="win.close"]').first().click().catch(() => {}); await p.waitForTimeout(500);
+    }
     // ⑦ [모양의 관리도]
     await body.getByTestId('similar-tab-chart').click();
     await p.waitForFunction(() => { const s = document.querySelector('[data-testid=similar-chart]')?.getAttribute('data-state'); return s && s !== 'wait'; }, null, { timeout: 120000 }).catch(() => {});
@@ -143,8 +157,7 @@ const detailText = async (p) => ((await p.locator('.core-detail, [data-area="det
       dots: await body.getByTestId('similar-chart-dot').count(), limitLine: await body.getByTestId('similar-chart-limit').count(), outRows: await body.getByTestId('similar-chart-out-row').count(),
       read: (await body.getByTestId('similar-chart-read').innerText().catch(() => '')).replace(/\s+/g, ' '), outBox: (await body.getByTestId('similar-chart-out').innerText().catch(() => '')).replace(/\s+/g, ' ') };
     const few = /롤이 적어 금 없음/.test(cv.read + cv.outBox);
-    check(`⑦ 관리도 ${cState}: ${cv.dots} points of ${cv.rolls} rolls · limit ${cv.limit || '—'} (line ${cv.limitLine}) ${few ? "· '롤이 적어 금 없음'" : ''} · outside ${cv.out} = table ${cv.outRows} · "${cv.read.slice(0, 60)}"`,
-      cState === 'ready' && cv.dots >= 1 && (cv.limitLine === 1 || few) && cv.out === cv.outRows, cv);
+    check(`⑦ 관리도 ${cState}: ${cv.dots} points of ${cv.rolls} rolls · limit ${cv.limit || '—'} (line ${cv.limitLine}) ${few ? "· '롤이 적어 금 없음'" : ''} · outside ${cv.out} = table ${cv.outRows} · "${cv.read.slice(0, 60)}"`, (cState === 'ready' && cv.dots >= 1 && (cv.limitLine === 1 || few) && cv.out === cv.outRows) || (cv.rolls < 2 && ['flat', 'few'].includes(cState)), cv); // (a group of one roll: nothing to chart — said, not a failure)
     if (OUT) await shot(win, { path: `${OUT}/SIM_chart_d1920.png` });
     if (cv.dots) {
       const dot = body.getByTestId('similar-chart-dot').nth(Math.floor(cv.dots / 2)), roll = await dot.getAttribute('data-roll');
