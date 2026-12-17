@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { cellW, moved, wiRows } from './wi7Matrix';
+
+const b = (roll: string, g0: string, g1: string, i = 0) => ({ uid: `${roll}-${i}`, roll, grade0: g0, grade1: g1 });
+
+describe('wi7Matrix (걸음 0 판 7 ④ §1)', () => {
+  it('raised · lowered · the same', () => {
+    expect([moved(b('R', 'C', 'A')), moved(b('R', 'A', 'B')), moved(b('R', 'B', 'B'))]).toEqual([-1, 1, 0]);
+  });
+  it('rows in roll order · ▲ + ▼ = the off-diagonal of ② · grades now = ①', () => {
+    const L = wiRows([b('R1', 'C', 'B', 0), b('R1', 'B', 'B', 1), b('R2', 'A', 'C', 0), b('R2', 'B', 'A', 1), b('R2', 'D', 'D', 2)]);
+    expect(L.rows.map((r) => r.roll)).toEqual(['R1', 'R2']);
+    expect([L.up, L.down]).toEqual([2, 1]);
+    expect(L.now).toEqual({ C: 1, B: 2, A: 1, D: 1 });
+    expect(wiRows([b('R1', 'C', 'B'), b('R2', 'A', 'C', 0), b('R2', 'B', 'A', 1)], true).rows[0].roll).toBe('R2');
+  });
+  it('a cell at least 3 px — a long roll scrolls', () => {
+    expect(cellW(656, 56, 20)).toBe(30);
+    expect(cellW(656, 56, 206)).toBe(3);
+  });
+});

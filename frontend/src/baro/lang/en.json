@@ -3145,5 +3145,16 @@
  "baro.card.settle.p.afterLong": "stop over {m} min · n {n}",
  "baro.card.settle.p.afterShort": "stop {lo} ~ {hi} min · n {n}",
  "baro.card.settle.p.afterFew": "(n {n} — few)",
- "baro.card.settle.p.afterFoot": "orange = roll start · blue = after a long stop · grey dotted = after a short stop · band = 25 ~ 75 % — the same after stops = the equipment settling when it restarts · only at the roll start = the roll (outer winding) side — a way to look"
+ "baro.card.settle.p.afterFoot": "orange = roll start · blue = after a long stop · grey dotted = after a short stop · band = 25 ~ 75 % — the same after stops = the equipment settling when it restarts · only at the roll start = the roll (outer winding) side — a way to look",
+ "baro.setp.cardPlate.wi7matrix": "What-if ④ roll matrix inside the window",
+ "baro.wi7.m4.title": "④ Roll matrix",
+ "baro.wi7.m4.now": "Now",
+ "baro.wi7.m4.after": "Assumed",
+ "baro.wi7.m4.diff": "Changed only",
+ "baro.wi7.m4.legend": "▲ raised · ▼ lowered · faint = the same",
+ "baro.wi7.m4.axis": "← the roll's first bar · the roll's end →",
+ "baro.wi7.m4.window": "In another window",
+ "baro.wi7.m4.more": "{n} more rolls — expand",
+ "baro.wi7.m4.byChanged": "Most changed first",
+ "baro.wi7.m4.byRoll": "Roll order"
 }

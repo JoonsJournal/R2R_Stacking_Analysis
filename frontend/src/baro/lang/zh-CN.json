@@ -3145,5 +3145,16 @@
  "baro.card.settle.p.afterLong": "停机超过 {m} 分 · n {n}",
  "baro.card.settle.p.afterShort": "停机 {lo} ~ {hi} 分 · n {n}",
  "baro.card.settle.p.afterFew": "(n {n} — 较少)",
- "baro.card.settle.p.afterFoot": "橙 = 卷的开头 · 蓝 = 长停机后 · 灰虚线 = 短停机后 · 带 = 25 ~ 75 % — 停机后也相同 = 设备重新开始时的定位 · 仅在卷的开头 = 卷（外层卷绕）方面 — 是看法"
+ "baro.card.settle.p.afterFoot": "橙 = 卷的开头 · 蓝 = 长停机后 · 灰虚线 = 短停机后 · 带 = 25 ~ 75 % — 停机后也相同 = 设备重新开始时的定位 · 仅在卷的开头 = 卷（外层卷绕）方面 — 是看法",
+ "baro.setp.cardPlate.wi7matrix": "假设视图 ④ 卷矩阵放在窗口内",
+ "baro.wi7.m4.title": "④ 卷矩阵",
+ "baro.wi7.m4.now": "现在",
+ "baro.wi7.m4.after": "假设",
+ "baro.wi7.m4.diff": "仅变化",
+ "baro.wi7.m4.legend": "▲ 上升 · ▼ 下降 · 浅色 = 不变",
+ "baro.wi7.m4.axis": "← 卷的第一个 bar · 卷的末尾 →",
+ "baro.wi7.m4.window": "在另一个窗口",
+ "baro.wi7.m4.more": "还有 {n} 卷 — 展开",
+ "baro.wi7.m4.byChanged": "变化多的在前",
+ "baro.wi7.m4.byRoll": "卷的顺序"
 }

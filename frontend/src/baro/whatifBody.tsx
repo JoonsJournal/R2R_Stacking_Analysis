@@ -13,6 +13,7 @@ import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import { gradeColor } from '../lib/grade';
+import { Wi7Matrix } from './wi7Matrix';
 import { OptCarryLine, useOptCarry } from './optCarry';
 import { WhatifM1Bar } from './whatifM1Bar';
 
@@ -110,6 +111,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
       {!d && fifth}
       <div style={{ minWidth: 0 }}>
       {d && <Result fifth={fifth} d={d} onMatrix={open ? () => open('rollmatrix') : undefined}
+        onBars={(us) => { if (!root) return; const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }}
         third={m2 ? <PlatePanel testid="wi7-p3" title={t('baro.wi7.p3')}><Curve auto scope={scope} cam={m2.cam} axis={m2.axis} root={root} target={m2.target} onTarget={plateOn('m2handle') ? (v) => put({ ...m2, target: v }) : undefined} /></PlatePanel> : undefined}
         onPick={(from, to) => { const us = (d.bars ?? []).filter((b) => b.grade0 === from && b.grade1 === to).map((b) => b.uid); if (!root) return; // (②③ → those bars are the pick — §6 나)
         const refs = us.slice(0, 200).map((u) => ({ root, kind: 'bar', id: u })); if (pickMany) pickMany(refs); else refs.forEach((x, i) => pick(x, i ? { ctrl: true } : {})); }} />}
@@ -125,7 +127,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
     </div>);
 }
 
-function Result({ d, onPick, third, onMatrix, fifth }: { d: Answer; /** S8-7 F-2: ⑤ beside ⑥ */ fifth?: ReactNode; onPick: (from: string, to: string) => void; /** S8-2 W-a: ③ in ① ②'s row */ third?: ReactNode; /** W-b: ④'s way — the roll matrix window */ onMatrix?: () => void }) {
+function Result({ d, onPick, third, onMatrix, fifth, onBars }: { d: Answer; /** 판 7 ④ (wi7matrix): bars picked from the matrix in the window */ onBars?: (uids: string[]) => void; /** S8-7 F-2: ⑤ beside ⑥ */ fifth?: ReactNode; onPick: (from: string, to: string) => void; /** S8-2 W-a: ③ in ① ②'s row */ third?: ReactNode; /** W-b: ④'s way — the roll matrix window */ onMatrix?: () => void }) {
   const left = Object.values(d.left ?? {}).reduce((a, b) => a + b, 0);
   // (검토 S7-143 §3-2: the lowest line that has bars — C, else B; nothing moved: said)
   const useC = (d.le_c[0] ?? 0) > 0 || (d.le_c[1] ?? 0) > 0, ln = useC ? d.le_c : d.le_b, g = useC ? 'C' : 'B';
@@ -164,12 +166,18 @@ function Result({ d, onPick, third, onMatrix, fifth }: { d: Answer; /** S8-7 F-2
       {third}
     </div>}
     <div className="muted" style={{ marginTop: 6 }}>{t('baro.wi.legend')}</div>
-    {!only180 && d.up + d.down > 0 ? <div style={{ display: 'grid', gridTemplateColumns: fifth ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12, alignItems: 'start' }}>
-      {fifth}{/* (S8-2 W-b: ④ ⑤ drawn only with their numbers — ⑤ after step 0 · ④'s way is the button in ⑥) */}
-      <PlatePanel testid="wi7-p6" title={t('baro.wi7.p6', { g })} foot={t('baro.wi7.p6foot')}>
-        {onMatrix && <div style={{ marginBottom: 6 }}><button type="button" className="core-btn t-body" data-testid="wi7-matrix" onClick={onMatrix}>{t('baro.wi.matrix')}</button></div>}
-        <Dumbbell bars={d.bars ?? []} g={g} /></PlatePanel>
-    </div> : fifth && <div style={{ marginTop: 12 }}>{fifth}</div>}
+    {!only180 && d.up + d.down > 0 ? (() => {
+      const m4 = plateOn('wi7matrix') && (d.bars ?? []).length > 0; // (걸음 0 판 7 ④ §1: the roll matrix inside the window — left half of the bottom row)
+      const rest = <div style={{ display: 'grid', gridTemplateColumns: fifth || m4 ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
+        {fifth}{/* (S8-2 W-b: ④ ⑤ drawn only with their numbers — ⑤ after step 0 · ④'s way is the button in ⑥) */}
+        <PlatePanel testid="wi7-p6" title={t('baro.wi7.p6', { g })} foot={t('baro.wi7.p6foot')}>
+          {onMatrix && !m4 && <div style={{ marginBottom: 6 }}><button type="button" className="core-btn t-body" data-testid="wi7-matrix" onClick={onMatrix}>{t('baro.wi.matrix')}</button></div>}
+          <Dumbbell bars={d.bars ?? []} g={g} /></PlatePanel>
+      </div>;
+      return m4 ? <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 12, alignItems: 'start' }}>
+        <PlatePanel testid="wi7-p4-panel" title={t('baro.wi7.m4.title')}><Wi7Matrix bars={d.bars ?? []} onBar={(u) => onBars?.([u])} onRoll={(us) => us.length && onBars?.(us)} onWindow={onMatrix} /></PlatePanel>
+        {rest}</div> : <div style={{ marginTop: 12 }}>{rest}</div>;
+    })() : fifth && <div style={{ marginTop: 12 }}>{fifth}</div>}
   </>);
 }
 
