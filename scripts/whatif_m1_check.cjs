@@ -45,7 +45,11 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       if (OUT && await three.count()) { await three.scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(body.getByTestId('whatif-m1bar'), { path: `${OUT}/M1_3d_90_d${process.env.W || 1920}.png` }); }
       check(`⑧ 3D 90°: 칸 ${await three.count()}`, (await three.count()) === 1, {});
     }
-    if (OUT) await shot(body, { path: `${OUT}/M1_whatif_90_d1920.png` });
+    if (OUT) { // (검토 S8-20: the plate 7 picture — ① ② at the top, ④ under them: the body scrolled to its top · the M1 bar view folded away)
+      await body.evaluate((el) => { const sc = el.closest('[data-testid=whatif-body]') ?? el; sc.scrollTop = 0; for (const e of el.querySelectorAll('*')) if (e.scrollTop) e.scrollTop = 0; });
+      await p.waitForTimeout(300);
+      await shot(body, { path: `${OUT}/M1_whatif_90_d1920.png` });
+    }
     { // (걸음 0 판 8 §3: an M1 result's ④ matrix offers [비틀림] — two grids (now above · assumed below) coloured by the twist gauge)
       const m4 = body.getByTestId('wi7-p4'), tb = body.getByTestId('wi7-m4-twist');
       await tb.waitFor({ timeout: 15000 }).catch(() => {});
