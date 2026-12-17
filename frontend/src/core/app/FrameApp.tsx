@@ -247,10 +247,10 @@ export function FrameApp({ def }: { def: AppDef }) {
   };
   // structure test ② (V070_PLAN2 4-3): a window to a new browser tab — the tab takes it (`?take=<window>`), the same window
   // in the same group (the bus carries the model)
-  const winTabLine = (id?: string) => (!id || !W.w.windows[id] ? [] : [[{ id: 'win.toBrowserTab', text: t('core.cmd.winToTab'), run: () => {
+  const winTabLine = (id?: string, sep = true) => (!id || !W.w.windows[id] ? [] : [[{ id: 'win.toBrowserTab', text: t('core.cmd.winToTab'), run: () => {
     // (noopener: a tab opened by script copies this tab's session store — its window id — and would be taken for a copy)
     const u = new URL(location.href); u.searchParams.set('take', id); window.open(u.toString(), '_blank', 'noopener');
-  } }, ...sepLines(id)]]);
+  } }, ...(sep ? sepLines(id) : [])]]); // (G9 §1: '별도 창으로 ▸' on the tab · head menus — not in a body's menu, which keeps its twelve lines)
   // G9 §1 ①: '별도 창으로 ▸' — 새 별도 창 · each open separate window (its first tab's name + '외 n') · in a separate window [본창으로] too
   const sepLines = (id: string) => {
     if (!sepTabs) return [];
@@ -351,7 +351,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
-      {menu && <QuickMenu x={menu.x} y={menu.y} head={[menu.head ?? (menu.ref ? nameOf(menu.ref) : ''), def.menuHead?.({ ...(menu.win ? ctxOf(menu.win) : ctx()), hit: menu.ref ?? undefined, hits: menu.refs })].filter(Boolean).join(' · ')} groups={(() => { if (menu.tab) return [...winPlaceLine(menu.win), ...winTabLine(menu.win), ...winOptionsLine(menu.win)]; const frameLines = [...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win)] : []), ...winOptionsLine(menu.win)]; // (걸음 2-5 ②: the frame's window lines count toward the twelve)
+      {menu && <QuickMenu x={menu.x} y={menu.y} head={[menu.head ?? (menu.ref ? nameOf(menu.ref) : ''), def.menuHead?.({ ...(menu.win ? ctxOf(menu.win) : ctx()), hit: menu.ref ?? undefined, hits: menu.refs })].filter(Boolean).join(' · ')} groups={(() => { if (menu.tab) return [...winPlaceLine(menu.win), ...winTabLine(menu.win), ...winOptionsLine(menu.win)]; const frameLines = [...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win, false)] : []), ...winOptionsLine(menu.win)]; // (걸음 2-5 ②: the frame's window lines count toward the twelve)
           const nFrame = frameLines.reduce((n, g) => n + g.length, 0);
           const own = menuGroups(cmds, menu.win ? { ...ctxOf(menu.win), inWindow: true } : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind, def.tabs, nFrame);
           // (… and last, still over twelve: the frame's window lines one line '창' — U-129)

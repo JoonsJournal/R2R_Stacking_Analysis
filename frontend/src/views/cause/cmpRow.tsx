@@ -47,9 +47,9 @@ export function CmpRow({ ph, eq, product, onPick, bare }: { ph: 'sway' | 'radius
     api.cardCmp(ph, eq, product).then((x) => { if (live) setD(x); }).catch(() => { if (live) setD(null); });
     return () => { live = false; };
   }, [ph, eq, product]);
-  if (!d || !d.me) return null;
+  if (!d && eq && product) return null; // (asking)
   const title = w('baro.card.cmp.title', {}, '설비 · 모델끼리 견줌');
-  if (d.none) {
+  if (!d || d.none || !d.me) { // (no model to ask with — a fixture's rolls carry none — said the same way) // (rc9 night 1217: no phenomenon map row for this group (a fixture · a new data set) — said, not an empty panel)
     return (
       <div data-testid={`cmp-${ph}`} data-none="1" className="small muted" style={{ marginTop: 8 }}>
         {!bare && <><b>{title}</b> · </>}{w('baro.card.cmp.none', {}, '견줄 묶음 없음 — 같은 모델 · 같은 설비에서 이 현상이 선 묶음이 없음')}

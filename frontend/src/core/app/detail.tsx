@@ -44,7 +44,7 @@ export function DetailArea({ def, W, S, D, source, nameOf, winLine }: { def: App
           : winLine ? (<>{/* (S4-25: what the window shows, said here too — then where the rest is) */}
               <div className="core-detail-say t-body" data-testid="detail-winline"><span className="t-label">{t('core.detail.winLine')}</span><span>{winLine}</span></div>
               {r && !parts.includes('result') && <DetailSay text={t(r.more ?? r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} />}</>)
-          : parts.includes('result') ? null /* (a kind with its own '결과' says it — not the frame's 'none yet' above it) */
+          : parts.includes('result') ? (r ? <DetailSay text={t(r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} /> : null) /* (a kind with its own '결과' says it — not the frame's 'none yet' above it · 검토 S8-20e: the app's own result line stays above it) */
           : r ? <DetailSay text={t(r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} /> : <DetailSay text={t('core.detail.noResult')} />}{slot('result')}</>,
         // step 12: the window's options placed in the detail pane (UI_05 Q7 — 표시 옵션 opens this tab)
         option: (() => {
