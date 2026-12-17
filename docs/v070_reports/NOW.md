@@ -1,3 +1,18 @@
+**12/17 18:46 — G9 §1 코드 됨(rc9wt · 올리지 않음): tsc 0 · 유닛 920(+7) · core numstat(아래 그대로)**
+
+```
+42	6	frontend/src/core/app/FrameApp.tsx
+4	0	frontend/src/core/app/def.ts
+2	2	frontend/src/core/app/windows.tsx
+2	0	frontend/src/core/frame/frame.css
+1	0	frontend/src/core/terms/index.ts
+84	1	frontend/src/core/ws/place.test.ts
+43	0	frontend/src/core/ws/place.ts
+```
+- 별도 창이 제 화면 네모를 `host.<h>.at` 에(처음 · 크기 바뀜 · 2 초마다 다를 때) · 본창이 놓은 점이 그 안이면 그 host 로 · 메뉴 '별도 창으로 ▸'(새 별도 창 + 별도 창마다 '이름 외 n' · 가득이면 흐림) · 탭 9 한도 · 브라우저 ✕ = 탭 모두 본창 끝에 같은 차례(`moveAllHost`) · 별도 창 안은 탭만(떠 있음 · 내림 없음) · 스위치 `AppDef.g9.sepTabs`(baro 켬 · layouts · wsFile 꺼짐).
+- **정한 것(검토자 확인)**: ✕ 때 별도 창에서 보이던 탭이 본창에서도 보이는 탭 · 별도 창에서 본창 위로 탭을 놓으면 새 별도 창(본창은 제 네모를 안 적음 — 머리를 본창 탭 줄로 끌면 지금처럼 돌아옴) · 네모가 겹치면 host id 차례의 첫 것 · 별도 창에서 연 '새 별도 창' 의 from = 본창 · 별도 창 안 탭 메뉴에 최소화 · 띄우기 · 칸 바꾸기 없음.
+- 다음: §2 창 배치 저장 코드(21:25 까지 tsc · 단위 · 그 뒤 코드만) → 21:52 밤.
+
 **12/17 18:41 — S8-20c 받음: G9 §1(별도 창의 탭 여럿 · 스위치 sepTabs) 코드만 짓는 중(rc9wt · tsc · 단위만 · 21:25 뒤 시험 없음 · 올리지 않음) → 21:52 night_1217 → 밤 동안 §2 코드 → 밤 뒤 §1 · §2 시험 · 올림**
 
 **12/17 18:23 — 견줌 줄 사진: 큰 사본으로는 못 찍음(까닭 가름)**
