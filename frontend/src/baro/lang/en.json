@@ -3172,5 +3172,7 @@
  "baro.wi.m1bar.facMain": "Deciding factor: {main} ({lw})",
  "baro.wi7.m4.grade": "Grade",
  "baro.wi7.m4.twist": "Twist",
- "baro.wi7.m4.twistLegend": "colour = twist index (its place in the data set · five steps) · deeper orange = larger · top = now · bottom = assumed"
+ "baro.wi7.m4.twistLegend": "colour = twist index (its place in the data set · five steps) · orange = large (top two) · grey = below · top = now · bottom = assumed",
+ "baro.wi.m1bar.facBad": "Does not add up — {n} factors",
+ "baro.wi.m1bar.facEndOff": "= {v} {u} · offset −{o}"
 }

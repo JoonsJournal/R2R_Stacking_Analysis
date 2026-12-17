@@ -195,5 +195,5 @@ def test_the_cause_carries_the_deciding_line_length(wired):
         c = r[side]["cause"]
         if c and c.get("status") == "ok":
             assert c["len_um"] is not None and c["len_um"] > 0, c
-            got = sum(f["um"] or 0.0 for f in c["factors"]) * 100 / c["len_um"]
-            assert got <= 100 - (r[side]["margin"] or 0) + 0.5  # (the factors shown are part of the margin taken)
+            got = sum(f["um"] or 0.0 for f in c["factors"]) * 100 / c["len_um"]  # (S8-20 G8-1: every factor — the giving-back ones too)
+            assert got <= 100 - (r[side]["margin"] or 0) + 0.5  # (the net of the factors is part of the margin taken — '나머지' ≥ 0)

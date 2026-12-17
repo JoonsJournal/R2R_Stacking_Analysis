@@ -39,7 +39,12 @@ const NAME = 56, ROW = 16, MAXROWS = 24;
 const short = (i: number) => `R${String(i + 1).padStart(2, '0')}`;
 
 /** 걸음 0 판 8 §3: the twist gauge's colour — the glyph gauge's fifths of the data set (0 · none → faint · 5 → strong orange). */
-export const twistInk = (pct: number | null | undefined): string => { const g = gaugeOf(pct); return g == null || g === 0 ? 'rgba(127,127,127,0.18)' : `rgba(251,146,60,${(0.15 + 0.17 * g).toFixed(2)})`; };
+// (검토 S8-20 G7-1: 1 ~ 3 = grey of rising depth · 4 ~ 5 = orange — '주황 = 큼' reads at a glance, as 판 8: dark = none · orange = large)
+export const twistInk = (pct: number | null | undefined): string => {
+  const g = gaugeOf(pct);
+  if (g == null || g === 0) return 'rgba(127,127,127,0.12)';
+  return g >= 4 ? (g === 5 ? 'rgba(251,146,60,1.00)' : 'rgba(251,146,60,0.65)') : `rgba(150,150,150,${(0.18 + 0.14 * g).toFixed(2)})`;
+};
 
 export function Wi7Matrix({ bars, onBar, onRoll, onWindow, twist }: { bars: WiBar[]; onBar?: (uid: string) => void; onRoll?: (uids: string[]) => void; onWindow?: () => void;
   /** 판 8 §3 (an M1 result): per bar the twist's place now · assumed (%) — a [비틀림] metric drawn as two grids */ twist?: Record<string, [number | null, number | null]> | null }) {

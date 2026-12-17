@@ -19,8 +19,9 @@ describe('wi7Matrix (걸음 0 판 7 ④ §1)', () => {
     expect(cellW(656, 56, 206)).toBe(3);
   });
   it('the twist gauge: none faint · the top fifth deepest', () => {
-    expect(twistInk(null)).toBe('rgba(127,127,127,0.18)');
+    expect(twistInk(null)).toBe('rgba(127,127,127,0.12)');
     expect(twistInk(95)).toBe('rgba(251,146,60,1.00)');
-    expect(twistInk(30)).toBe('rgba(251,146,60,0.49)');
+    expect(twistInk(70)).toBe('rgba(251,146,60,0.65)');
+    expect(twistInk(30)).toBe('rgba(150,150,150,0.46)'); // (the lower three fifths grey — 검토 S8-20 G7-1)
   });
 });

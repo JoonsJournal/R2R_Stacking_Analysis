@@ -80,7 +80,7 @@ def _cause(x: dict, r: dict, params: dict) -> dict | None:
     ln = x.get("L") if dec.get("lw") == "L" else x.get("W") if dec.get("lw") == "W" else None
     ln = float(np.nanmax(np.asarray(ln, float))) if ln is not None and np.size(ln) and np.isfinite(np.asarray(ln, float)).any() else None
     return {"status": "ok", "layer": a.get("layer"), "camera": dec.get("point"), "axis": dec.get("axis"), "lw": dec.get("lw"),
-            "main": a.get("main_factor"), "factors": fs[:5],
+            "main": a.get("main_factor"), "factors": fs,  # (S8-20 G8-1: every factor — the ones that give margin back too: the bars' sum = 100 − margin)
             "len_um": None if ln is None or ln <= 0 else round(ln, 3)}  # (걸음 0 판 8 §4: the deciding line's design length — %p = 100 × µm ÷ L)
 
 

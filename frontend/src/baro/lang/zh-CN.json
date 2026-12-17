@@ -3172,5 +3172,7 @@
  "baro.wi.m1bar.facMain": "决定因素：{main} ({lw})",
  "baro.wi7.m4.grade": "等级",
  "baro.wi7.m4.twist": "扭曲",
- "baro.wi7.m4.twistLegend": "颜色 = 扭曲指数（在数据集中的位置 · 五档）· 橙色越深越大 · 上 = 现在 · 下 = 假设"
+ "baro.wi7.m4.twistLegend": "颜色 = 扭曲指数（在数据集中的位置 · 五档）· 橙 = 大（上两档）· 灰 = 以下 · 上 = 现在 · 下 = 假设",
+ "baro.wi.m1bar.facBad": "合计不符 — 因素 {n} 个",
+ "baro.wi.m1bar.facEndOff": "= {v} {u} · 抵消 −{o}"
 }
