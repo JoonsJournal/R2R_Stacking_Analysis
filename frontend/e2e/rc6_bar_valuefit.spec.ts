@@ -3,6 +3,8 @@
 // the layer components per cell; interaction.axis_keys = screen puts the zoom key on the values. Checked against the API's
 // layer values (computed apart). Fixture: scripts/e2e_fixture.py.
 import { expect, type Locator, type Page, test } from '@playwright/test';
+// (r9d: the read of the page's resource list — the browser keeps 250 entries by default; past that later asks are not listed)
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => performance.setResourceTimingBufferSize(100000)); });
 
 // RC7 5-3: ④'s own FP charts (FP 전체 tab · FP windows, also by ?fp=) are off at first — this file checks them, so on
 // (12/1 · V19: series() reads the screen's own /fp-series request from the resource timings — the Bar screen now makes more

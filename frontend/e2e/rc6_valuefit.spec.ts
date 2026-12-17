@@ -43,6 +43,9 @@ async function check(page: Page, what: string) {
 }
 
 test('V1 · V2 · V3 · V9 · V7 · V10: the value axis is 80 % of the shown values, the parity\'s own', async ({ page }) => {
+  // (r9d: the browser keeps 250 resource entries by default — past that the chart's later fp-run asks are not listed and query()
+  //  read an old one (value=actual for the Datum-relative chart): the list made long enough before the page loads)
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(100000));
   await page.goto('/roll/E2E');
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
   await check(page, 'V1 전체');

@@ -4,6 +4,8 @@
 // span), V15 ("값 맞춤 (이 구간)" fits the chosen span). Read from the row's marks (4.9; the draw writes data-line-* ·
 // data-ma-pts), the expected axis from the API's unthinned values. Fixture: scripts/e2e_fixture.py (/roll/E2E).
 import { expect, type Locator, type Page, test } from '@playwright/test';
+// (r9d: the read of the page's resource list — the browser keeps 250 entries by default; past that later asks are not listed)
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => performance.setResourceTimingBufferSize(100000)); });
 
 const ZOOM_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 interface Run { series: { v: (number | null)[] }[]; layer_of: { odd: boolean[] } }
