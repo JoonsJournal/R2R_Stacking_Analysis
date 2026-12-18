@@ -2,7 +2,7 @@
 // the options · the popover's rules (1 ~ 4 a group) · ③ the waterfall's steps end at the low mean (sum = the head's margin
 // difference, the closure a step) · ② the shared axis and the histogram bars.
 import { describe, expect, it } from 'vitest';
-import { AFTER_MIN, LOUD, MAX_STEPS, MODELFIT, afterStep, afterTip, bandCol, bandLayout, bigShareLine, camIn, closureTip, headMiss, phStrong, firstGroups, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
+import { AFTER_MIN, LOUD, MAX_STEPS, MODELFIT, afterStep, afterTip, bandCol, bandLayout, bigShareLine, camIn, closureTip, headMiss, phNoneStrong, phStrong, pickState, spreadFracs, firstGroups, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
   trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type ModelRow, type Parts, type RankRow, type Ready } from './modelfit';
 import { oneModelOf } from './eqrankBody';
 import { t } from '../core/terms';
@@ -331,5 +331,31 @@ describe('modelfit REVIEW S8-24b §1 — the closure in four · the waterfall\'s
     expect(s.map((x) => x.kind)).toEqual(['factor', 'factor', 'factor', 'others', 'less', 'less', 'lessOthers', 'after', 'closure']);
     expect(s[3].n).toBe(4);
     expect(stepsSum(s)).toBeCloseTo(3.1918, 6);
+  });
+});
+
+describe('modelfit REVIEW S8-25 §3 나 · §2 ⑤ — the picker\'s bar · no data set · ④ none more', () => {
+  const m = (model: string, spread: number | null, bad_b?: number | null): ModelRow => ({ model, n_eq: 3, judge: 3, trend: 0, cannot: 0, n_bars: 100, spread, bad_b, eqs: [] });
+  it('the spread bar is each row\'s share of the largest spread shown — none for a row without one', () => {
+    expect(spreadFracs([m('A', 4), m('B', 1), m('C', null), m('D', 0)])).toEqual([1, 0.25, null, 0]);
+    expect(spreadFracs([m('A', 0), m('B', 0)])).toEqual([0, 0]);
+    expect(spreadFracs([m('A', null)])).toEqual([null]);
+    expect(spreadFracs([])).toEqual([]);
+  });
+  it('the picker\'s state: no root → one line \'데이터 세트를 먼저 여세요\' (never waiting) · the answer not here → wait · no row → none', () => {
+    expect(pickState('', null)).toBe('noset');
+    expect(pickState('', { rows: [m('A', 1)] })).toBe('noset');
+    expect(pickState('ds', null)).toBe('wait');
+    expect(pickState('ds', { rows: [] })).toBe('none');
+    expect(pickState('ds', { rows: [m('A', 1, 12.5)] })).toBe('rows');
+    expect(t('baro.mf.pk.noSet')).toBe('데이터 세트를 먼저 여세요');
+    expect(t('baro.mf.pk.bad')).toBe('B 이하 %');
+  });
+  it('④ no row strong → said once at the top; one strong row → the rows say it each', () => {
+    const r = (g: number | null, l: number | null) => ({ good: { pct: g }, low: { pct: l } });
+    expect(phNoneStrong([r(100, 58.3), r(40, 40), r(null, null), r(10, null)])).toBe(true);
+    expect(phNoneStrong([r(100, 58.3), r(null, 30)])).toBe(false);
+    expect(phNoneStrong([])).toBe(false);
+    expect(t('baro.mf.ph.noneMore')).toBe('이 두 무리 사이에 더 많이 나온 현상 없음');
   });
 });

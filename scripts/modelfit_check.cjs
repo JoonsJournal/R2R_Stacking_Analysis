@@ -32,6 +32,13 @@
 //   ⑱ (§4) 설비 순위 on MODEL (its equipments — the picker's row): the basis line '기준: 데이터 세트 전체 대비 … 보이는 줄 n / N' · [이 모델만으로 보기 ▸ 모델 맞춤 보기]
 //      opens 모델 맞춤 보기 on MODEL
 //   ⑲ (차 a) ④ a row pressed twice → 원인 분석 opens on the low group's first equipment
+//   ⑯c (REVIEW S8-25 §3 나) the picker: a 'B 이하 %' column = the server's bad_b per model · 'top − bottom' a bar with its number
+//      at the bar's end · the table 50 ~ 60 % of the window's width (the 560 px floor in a narrow one)
+//   ⑳ (S8-25 §3 나) the head's numbers (and the grey 'after · 어긋남' mark) ≥ 20 px bold · their words 12 px under them
+//   ㉑ (S8-25 §3 나) ④ no row strong → one top line '이 두 무리 사이에 더 많이 나온 현상 없음', no row saying '낮은 무리에 더 많지
+//      않음' · else no top line and each faint row says it
+//   (S8-25 §2 ⑤ — no data set: the picker's one line '데이터 세트를 먼저 여세요' — not reachable here: the page always has one;
+//    the vitest pickState holds it)
 //   ⑫ no page error
 //   (the switch MODELFIT: a module constant read when the kinds are built — no runtime way to turn it off; not checked here)
 // Pictures (outDir): MF_modelfit_d1920.png (dark · 1920 × 1440 · the whole window) · MF_modelfit_1366.png (light · 1366 × 768) ·
@@ -165,6 +172,22 @@ async function withoutExplorer(p, run) {
         const cells = await p.locator('[data-testid=modelfit-pick-row] td[data-cam]').count();
         check(`⑯b nothing picked: head count "${cnt}" (not 1) · '견줄 수 있음' tooltip "${jt}" (server Σ judge_cam ${camSum}) · cells with their own count ${cells} / ${shown.length}`,
           !cnt.startsWith('1') && jt.includes(`(카메라 의심 ${camSum} 포함)`) && srv.every((r) => typeof r.judge_cam === 'number') && cells === shown.length, { cnt, jt, camSum, cells });
+        // ⑯c (S8-25 §3 나) 'B 이하 %' — a column, each cell the server's bad_b (the whole model) · 'top − bottom' a bar with its number at
+        //  the bar's end (a row without a spread: '—') · the table up to 60 % of the window's width (more than the third it had)
+        { const pk = await p.evaluate(() => { const w = [...document.querySelectorAll('section.core-win[data-kind="modelfit"]')].pop(); const tb = w?.querySelector('[data-testid=modelfit-pick-table]');
+            const pick = w?.querySelector('[data-testid=modelfit-picker]');
+            const rows = [...(w?.querySelectorAll('[data-testid=modelfit-pick-row]') ?? [])].map((r) => { const bar = r.querySelector('[data-testid=modelfit-pick-bar]'), sc = r.querySelector('[data-testid=modelfit-pick-spread]');
+              const num = bar?.nextElementSibling, bb = bar?.getBoundingClientRect(), nb = num?.getBoundingClientRect();
+              return { m: r.getAttribute('data-model'), bad: r.querySelector('[data-testid=modelfit-pick-bad]')?.getAttribute('data-v') ?? null, spread: sc?.getAttribute('data-v') ?? null,
+                bar: !!bar, end: bb && nb ? nb.left >= bb.right - 1 && Math.abs((nb.top + nb.bottom) / 2 - (bb.top + bb.bottom) / 2) < 8 : null, txt: (sc?.textContent ?? '').trim() }; });
+            return { head: w?.querySelectorAll('[data-testid=modelfit-pick-badhead]').length ?? 0, headTxt: (w?.querySelector('[data-testid=modelfit-pick-badhead]')?.textContent ?? '').trim(),
+              tw: tb ? Math.round(tb.getBoundingClientRect().width) : 0, pw: pick ? Math.round(pick.getBoundingClientRect().width) : 0, rows }; });
+          const badOff = pk.rows.filter((x) => { const r = srv.find((y) => y.model === x.m); return !r || (r.bad_b == null ? x.bad !== '' : !near(Number(x.bad), r.bad_b, 1e-9)); });
+          const barOff = pk.rows.filter((x) => (x.spread === '' ? x.bar || x.txt !== '—' : !x.bar || x.end !== true || !x.txt.endsWith('%p')));
+          const share = pk.pw ? pk.tw / pk.pw : 0;
+          check(`⑯c picker: column "${pk.headTxt}" ${pk.head} · cells = server bad_b (differing ${badOff.length} / ${pk.rows.length}) · 'top − bottom' bars with the number at the end (wrong ${barOff.length}) · table ${pk.tw} px of ${pk.pw} (${Math.round(100 * share)} % — 50 ~ 61, or the 560 px floor in a narrow window)`,
+            pk.head === 1 && pk.headTxt === 'B 이하 %' && pk.rows.length > 0 && srv.every((r) => 'bad_b' in r) && badOff.length === 0 && barOff.length === 0 && pk.rows.some((x) => x.bar) && ((share >= 0.5 && share <= 0.61) || (share > 0.61 && pk.tw <= 562)),
+            { head: pk.head, headTxt: pk.headTxt, badOff: badOff.slice(0, 3), barOff: barOff.slice(0, 3), tw: pk.tw, pw: pk.pw }); }
         if (OUT) { await p.setViewportSize({ width: 1920, height: 1080 }); await withoutExplorer(p, async () => { await p.waitForTimeout(600); await shot(p.locator('section.core-win[data-kind="modelfit"]').last(), { path: `${OUT}/MF_modelfit_pick_d1920.png` }); }); }
         const pickRow = shown.find((x) => x.m === MODEL) ? MODEL : shown[0]?.m;
         await p.locator(`[data-testid=modelfit-pick-row][data-model="${pickRow}"]`).click();
@@ -232,6 +255,17 @@ async function withoutExplorer(p, run) {
     { const fall = body.getByTestId('modelfit-fall'), sum = await fall.getAttribute('data-sum'), total = await fall.getAttribute('data-total'), diff = await body.getByTestId('modelfit-nums').getAttribute('data-diff');
       check(`⑥ waterfall Σ ${sum} = total ${total} = head diff ${diff} (0.001) · answer total ${a0.waterfall?.total}`, near(sum, total) && near(total, diff) && near(total, a0.waterfall?.total), { sum, total, diff }); }
 
+    // ⑳ (S8-25 §3 나) the head's numbers 20 px bold (the grey 'after · 어긋남' mark too) · their words under them at 12 px
+    { const hf = await body.evaluate((b) => { const px = (e) => { const s = getComputedStyle(e); return { fs: parseFloat(s.fontSize), fw: Number(s.fontWeight) || (s.fontWeight === 'bold' ? 700 : 400) }; };
+        const nums = [...b.querySelectorAll('[data-testid=modelfit-num]')].map((e) => ({ ...px(e), faint: e.hasAttribute('data-faint'), y: e.getBoundingClientRect().bottom }));
+        const caps = [...b.querySelectorAll('[data-testid=modelfit-num-cap]')].map((e) => ({ ...px(e), y: e.getBoundingClientRect().top }));
+        const miss = b.querySelector('[data-testid=modelfit-head-miss]');
+        return { nums, caps, miss: miss ? px(miss) : null }; });
+      const big = hf.nums.filter((x) => !x.faint);
+      const under = hf.caps.length === hf.nums.length && hf.caps.every((c, i) => c.y >= hf.nums[i].y - 1);
+      check(`⑳ head numbers: ${big.length} at ${big.map((x) => `${x.fs}px/${x.fw}`).join(' · ')} (≥ 20 · bold) · miss mark ${hf.miss ? `${hf.miss.fs}px/${hf.miss.fw}` : 'none'} · words ${hf.caps.map((x) => x.fs).join(' · ')} px (12) under them ${under}`,
+        big.length >= 3 && big.every((x) => x.fs >= 20 && x.fw >= 600) && (!hf.miss || (hf.miss.fs >= 20 && hf.miss.fw >= 600)) && hf.caps.length > 0 && hf.caps.every((x) => Math.abs(x.fs - 12) < 0.5) && under, hf); }
+
     // ⑰ (아 · S8-24b §1) the closure in four parts (capped · after · other · round — they add up to the closure) · the 'after' part a
     //   named step '등급이 정해진 뒤 더 잃음' when |after| ≥ 0.3, the grey step then closure − after (its tooltip without the 'after'
     //   part) · the head's grey mark by headMiss' rule · (차 b · S8-24b §2) [그림으로 내보내기] → a PNG, the buttons and the
@@ -271,6 +305,17 @@ async function withoutExplorer(p, run) {
       const per = await body.getByTestId('modelfit-badb').evaluateAll((l) => l.map((e) => ({ eq: e.closest('[data-testid=modelfit-eq]')?.getAttribute('data-eq'), v: Number(e.getAttribute('data-v')) })));
       const bad = per.filter((x) => { const r = a0.rows.find((y) => y.eq === x.eq); return !r || Math.abs(r.bad_b - x.v) > 1e-9; });
       check(`⑦ ② line "${line}" = answer "${want}" · per equipment 'B 이하' ${per.length} = ranking (differing ${bad.length})`, line === want && per.length > 0 && bad.length === 0, { line, want, bad }); }
+
+    // ㉑ (S8-25 §3 나) ④: no row strong → one line at the top '이 두 무리 사이에 더 많이 나온 현상 없음' and no row says
+    //   '낮은 무리에 더 많지 않음' (all faint) · some strong → no top line, the faint rows say it each
+    { const ph = await body.evaluate((b) => ({ rows: [...b.querySelectorAll('[data-testid=modelfit-ph-row]')].map((r) => ({ k: r.getAttribute('data-key'), strong: r.getAttribute('data-strong') === '1',
+        op: Number(getComputedStyle(r).opacity), said: (r.querySelector('[data-testid=modelfit-ph-notmore]')?.textContent ?? '').trim() })),
+        top: [...b.querySelectorAll('[data-testid=modelfit-ph-none]')].map((e) => (e.textContent ?? '').trim()) }));
+      const none = ph.rows.length > 0 && ph.rows.every((r) => !r.strong);
+      const ok = none ? ph.top.length === 1 && ph.top[0] === '이 두 무리 사이에 더 많이 나온 현상 없음' && ph.rows.every((r) => r.said === '' && r.op < 0.9)
+        : ph.top.length === 0 && ph.rows.every((r) => (r.strong ? r.said === '' : r.said === '낮은 무리에 더 많지 않음' && r.op < 0.9));
+      check(`㉑ ④ rows ${ph.rows.length} · strong ${ph.rows.filter((r) => r.strong).length} → ${none ? `one top line "${ph.top[0] ?? ''}" (${ph.top.length}) · rows saying it ${ph.rows.filter((r) => r.said).length}` : `no top line (${ph.top.length}) · faint rows each say it ${ph.rows.filter((r) => !r.strong && r.said).length} / ${ph.rows.filter((r) => !r.strong).length}`}`,
+        ph.rows.length > 0 && ok, ph); }
 
     // ⑤ an equipment pressed → moved to the low group
     { const s0 = await sides(), g0 = a0.groups;

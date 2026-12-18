@@ -271,3 +271,18 @@ def test_the_model_picker_counts_by_the_same_levels():
     rc = {r["model"]: r for r in mf.models(t, LV, ph=ph)["rows"]}
     assert rc["MA"]["judge_cam"] == 1 and rc["MB"]["judge_cam"] == 0 and rc["MC"]["judge_cam"] == 0
     assert rc["MA"]["judge"] == rows["MA"]["judge"]  # (the comparable count includes the camera-marked one)
+
+
+def test_the_model_picker_says_each_models_share_b_or_worse():
+    """REVIEW S8-25 §3 나: per model — the share (%) of its bars graded B or worse (every equipment's, the period's · of `eqs`),
+    read as the answer's bad_b (B + C of _share)."""
+    a = _table({"E1": (3.0, 6, 10), "E2": (-8.0, 6, 10)}, model="MA")  # (E2's margin ≈ 86 → grade 2 = B)
+    b = _table({"E1": (2.0, 6, 10)}, model="MB")
+    t = pd.concat([a, b], ignore_index=True)
+    rows = {r["model"]: r for r in mf.models(t, LV)["rows"]}
+    assert rows["MA"]["bad_b"] == 50.0 and rows["MB"]["bad_b"] == 0.0
+    # (the answer's own reading on the same bars: E2 alone all B or worse · E1 none)
+    m = mf.margins(mf.select(t, "MA"), ["E1"], ["E2"])
+    assert m["good"]["bad_b"] == 0.0 and m["low"]["bad_b"] == 100.0
+    # (of `eqs` only: E1's bars — none B or worse in either model)
+    assert [r["bad_b"] for r in mf.models(t, LV, eqs=["E1"])["rows"]] == [0.0, 0.0]

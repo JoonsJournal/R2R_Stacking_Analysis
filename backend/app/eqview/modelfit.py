@@ -271,8 +271,9 @@ def models(bars: pd.DataFrame, lv: dict, eqs: list[str] | None = None, frm: pd.T
     equipments · comparable (judge) · trend only · cannot · 'top − bottom' = the best comparable equipment's margin middle − the
     worst one's (None under two comparable) · the equipments' names. Nothing new reckoned: counts and middles of the same table.
     `judge_cam` (REVIEW S8-24b §2 ③): how many of the comparable ones are camera-marked (cam_eqs over `ph` — the answer's own
-    camera rule; 0 without phenomenon rows) — `judge` includes them. Ordered by comparable (most first), then trend only, then
-    equipments, then the name."""
+    camera rule; 0 without phenomenon rows) — `judge` includes them. `bad_b` (REVIEW S8-25 §3 나): the share (%) of the model's
+    bars (all its equipments — the period's · of `eqs`) graded B or worse, read as the answer's bad_b (_share: B + C); None with
+    no bar. Ordered by comparable (most first), then trend only, then equipments, then the name."""
     m = bars
     if eqs:
         m = m[m["equip"].isin(eqs)]
@@ -283,13 +284,16 @@ def models(bars: pd.DataFrame, lv: dict, eqs: list[str] | None = None, frm: pd.T
     rows = []
     if len(m):
         g = m.groupby(["model", "equip"], sort=True).agg(nb=("margin", "size"), nr=("roll", "nunique"), mid=("margin", "median")).reset_index()
+        shares = {str(k): _share(v) for k, v in m.groupby("model", sort=True)["grade"]}
         for model, x in g.groupby("model", sort=True):
+            sh = shares.get(str(model)) or {"B": None, "C": None}
             lvl = [_level(int(nb), int(nr), lv) for nb, nr in zip(x["nb"], x["nr"], strict=True)]
             mids = [float(v) for v, k in zip(x["mid"], lvl, strict=True) if k == "judge"]
             cams = cam_eqs(ph, str(model))
             jc = sum(1 for e, k in zip(x["equip"], lvl, strict=True) if k == "judge" and str(e) in cams)
             rows.append({"model": str(model), "n_eq": int(len(x)), "judge": lvl.count("judge"), "judge_cam": int(jc), "trend": lvl.count("trend"), "cannot": lvl.count("cannot"),
                          "n_bars": int(x["nb"].sum()), "spread": round(max(mids) - min(mids), 4) if len(mids) >= 2 else None,
+                         "bad_b": None if sh["B"] is None else round(sh["B"] + sh["C"], 2),
                          "eqs": [str(e) for e in x["equip"]]})
     rows.sort(key=lambda r: (-r["judge"], -r["trend"], -r["n_eq"], r["model"]))
     return {"name": {"analysis": "eqview.modelfit.models"}, "rows": rows, "levels": {k: lv[k] for k in ("judge_min_bars", "judge_min_rolls", "show_min_bars", "show_min_rolls") if k in lv}}

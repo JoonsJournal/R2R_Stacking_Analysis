@@ -55,8 +55,10 @@ export const MODELFIT_Q: Analysis = {
 
 // ── the model picker (REVIEW S8-24 §3 자 — GET /eqview/modelfit/models) ──────────────────────────────────────────────────
 
-/** `judge_cam` (REVIEW S8-24b §2 ③): the comparable ones that are camera-marked (in `judge`) — absent from an older answer. */
-export type ModelRow = { model: string; n_eq: number; judge: number; judge_cam?: number; trend: number; cannot: number; n_bars: number; spread: number | null; eqs: string[] };
+/** `judge_cam` (REVIEW S8-24b §2 ③): the comparable ones that are camera-marked (in `judge`) — absent from an older answer.
+ *  `bad_b` (REVIEW S8-25 §3 나): the share (%) of the model's bars (all its equipments) graded B or worse — the answer's bad_b
+ *  reading; null with no bar · absent from an older answer. */
+export type ModelRow = { model: string; n_eq: number; judge: number; judge_cam?: number; trend: number; cannot: number; n_bars: number; spread: number | null; bad_b?: number | null; eqs: string[] };
 export type ModelsAnswer = { rows: ModelRow[] };
 export const MODELS_Q: Analysis = {
   url: (q) => `/eqview/modelfit/models?${enc({ eqs: ((q.cond?.eqs as string[]) ?? []).join(','), ...(q.cond?.frm ? { from: String(q.cond.frm) } : {}), ...(q.cond?.to ? { to: String(q.cond.to) } : {}) })}`,
@@ -71,6 +73,16 @@ export function sortModels(rows: ModelRow[]): ModelRow[] {
 export function camIn(rows: ModelRow[]): number | null {
   if (!rows.length || rows.some((r) => r.judge_cam == null)) return null;
   return rows.reduce((a, r) => a + (r.judge_cam ?? 0), 0);
+}
+/** The picker's state (REVIEW S8-25 §2 ⑤): no data set at all (no root from the units nor the explorer) → 'noset' (one line
+ *  '데이터 세트를 먼저 여세요' — never an empty table or an endless wait) · the answer not here → 'wait' · no model → 'none'. */
+export type PickState = 'noset' | 'wait' | 'none' | 'rows';
+export const pickState = (root: string, d: ModelsAnswer | null): PickState => (!root ? 'noset' : !d ? 'wait' : !d.rows?.length ? 'none' : 'rows');
+/** The picker's 'top − bottom' bar (REVIEW S8-25 §3 나): each row's spread as a share (0 ~ 1) of the largest spread among the
+ *  rows shown — null for a row without one (under two comparable); 0 when every spread is 0. */
+export function spreadFracs(rows: ModelRow[]): (number | null)[] {
+  const top = rows.reduce((a, r) => (r.spread != null && Number.isFinite(r.spread) && r.spread > a ? r.spread : a), 0);
+  return rows.map((r) => (r.spread == null || !Number.isFinite(r.spread) ? null : top > 0 ? Math.max(0, r.spread) / top : 0));
 }
 
 // ── the groups kept with the window ('MODEL:EQ1,EQ2' — a group of another model is not used) ─────────────────────────────
@@ -275,6 +287,9 @@ export function headMiss(a: Pick<Answer, 'waterfall'>, tr: Tr): string {
 /** REVIEW S8-24a §2: a row stays strong only when the low group's hit-roll share is higher than the good group's (a side not
  *  seen counts as 0) — else it is drawn faint and says '낮은 무리에 더 많지 않음' (the dumbbell alone must not read 'because of'). */
 export const phStrong = (r: { good: { pct: number | null }; low: { pct: number | null } }): boolean => (r.low.pct ?? 0) > (r.good.pct ?? 0);
+/** REVIEW S8-25 §3 나: no row strong (every one '낮은 무리에 더 많지 않음') → ④ says it once at the top ('이 두 무리 사이에 더 많이
+ *  나온 현상 없음') and the rows are only faint (not each said). False with no row. */
+export const phNoneStrong = (rows: { good: { pct: number | null }; low: { pct: number | null } }[]): boolean => rows.length > 0 && rows.every((r) => !phStrong(r));
 /** Σ d of the steps (= total when the closure is a step). */
 export const stepsSum = (s: Step[]) => s.reduce((a, x) => a + x.d, 0);
 

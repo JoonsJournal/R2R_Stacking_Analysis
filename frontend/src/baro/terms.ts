@@ -1928,6 +1928,11 @@ registerTerms({
   'baro.mf.pk.rowTip': '누르면 {model} 로 그림 — 탐색기의 고름도 {model}(설비 {n} 대)',
   'baro.mf.pk.foot': '줄을 누르면 그 모델로 그림 — 탐색기의 고름도 그 모델(그 모델을 돈 설비 모두)',
   'baro.mf.pk.none': '쓸 bar 가 있는 모델이 없음(마진 · 등급이 있는 bar)',
+  // (REVIEW S8-25 §3 나 · §2 ⑤: the picker's 'B 이하 %' of the whole model · no data set · ④ no row more on the low side)
+  'baro.mf.pk.bad': 'B 이하 %',
+  'baro.mf.pk.badTip': '그 모델 전체(모든 설비)의 bar 가운데 등급 B 이하의 몫 — 문제가 있는 모델부터 찾을 때',
+  'baro.mf.pk.noSet': '데이터 세트를 먼저 여세요',
+  'baro.mf.ph.noneMore': '이 두 무리 사이에 더 많이 나온 현상 없음',
   'baro.mf.png': '그림으로 내보내기',
   'baro.mf.pngTip': "이 창 그대로 PNG 로 — '시험' 표지가 그림에 남음",
   'baro.mf.ph.dbl': '두 번 누르면 낮은 무리 첫 설비 {eq} 의 원인 분석을 이 현상으로',

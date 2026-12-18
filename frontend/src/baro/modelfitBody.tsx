@@ -19,13 +19,15 @@ import { carryCell } from './carry';
 import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
 import { repAnswer, repOf } from './rep';
-import { LOUD, afterStep, afterTip, bandCol, bandLayout, camIn, closureTip, firstGroups, groupsKey, groupsOf, headMiss, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, phStrong, pp, repPair, sharedAxis, sizeUnit, sortModels, stepsSum,
+import { LOUD, afterStep, afterTip, bandCol, bandLayout, camIn, closureTip, firstGroups, groupsKey, groupsOf, headMiss, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, phNoneStrong, phStrong, pickState, pp, repPair, sharedAxis, sizeUnit, sortModels, spreadFracs, stepsSum,
   trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
 const BLUE = PLATE_BL, ORANGE = PLATE_OR, YELLOW = '#eab308', GREY = '#9AA0A6';
 const METRICS: Metric[] = ['mid', 'b', 'c'];
 /** (REVIEW S8-24 §3 다) the explanation lines and the reading line. */
 const LINE = 14;
+/** (REVIEW S8-25 §3 나: the head's numbers are what this window is read by first — 20 px bold, their words under them at 12 px) */
+const NUM_PX = 20, NUM_CAP_PX = 12;
 
 // ── the one question (the body and the detail pane's parts ask the same — the store asks it once) ──────────────────────
 
@@ -173,22 +175,32 @@ function Picker({ p, root: root0, eqs }: { p: BodyProps; root: string; eqs: stri
   const th = { fontWeight: 500, padding: '4px 8px', whiteSpace: 'nowrap' } as const;
   // (REVIEW S8-24b §2 ③: '견줄 수 있음' counts the camera-marked ones too — said on its head (all rows) and on each cell (that model))
   const cams = camIn(rows);
+  // (REVIEW S8-25 §2 ⑤: no data set at all → one line, not an empty table or an endless wait · §3 나: 'top − bottom' a bar, the
+  //  number at its end · 'B 이하 %' of the whole model · the table up to 60 % of the window's width)
+  const st = pickState(root, d);
+  const fr = spreadFracs(rows);
   return (
-    <div data-testid="modelfit-picker" data-n={rows.length} style={{ padding: '8px 10px', overflow: 'auto' }}>
+    <div data-testid="modelfit-picker" data-n={rows.length} data-state={st} style={{ padding: '8px 10px', overflow: 'auto' }}>
       <div className="row" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}><b>{t('baro.mf.pk.title')}</b><span className="muted" style={{ fontSize: LINE }}>{t('baro.mf.pk.one')}</span></div>
-      {!d ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.wait')}</div>
-        : !rows.length ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.pk.none')}</div>
-        : <table className="t-body" style={{ borderCollapse: 'collapse', marginTop: 6, minWidth: 560 }}>
+      {st === 'noset' ? <div className="small muted" data-testid="modelfit-pick-noset" style={{ padding: 8, fontSize: LINE }}>{t('baro.mf.pk.noSet')}</div>
+        : st === 'wait' ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.wait')}</div>
+        : st === 'none' ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.pk.none')}</div>
+        : <table className="t-body" data-testid="modelfit-pick-table" style={{ borderCollapse: 'collapse', marginTop: 6, width: '60%', minWidth: 560 }}>
           <thead><tr className="muted" style={{ textAlign: 'right' }}>
             <th style={{ ...th, textAlign: 'left' }}>{t('baro.mf.pk.model')}</th><th style={th}>{t('baro.mf.pk.n')}</th><th style={th} data-testid="modelfit-pick-judge" title={cams == null ? undefined : t('baro.mf.pk.judgeTip', { n: cams })}>{t('baro.mf.pk.judge')}</th>
-            <th style={th}>{t('baro.mf.pk.trend')}</th><th style={th} title={t('baro.mf.pk.spreadTip')}>{t('baro.mf.pk.spread')}</th></tr></thead>
-          <tbody>{rows.map((m) => (
-            <tr key={m.model} data-testid="modelfit-pick-row" data-model={m.model} data-judge={m.judge} tabIndex={0} title={t('baro.mf.pk.rowTip', { model: m.model, n: m.eqs.length })}
+            <th style={th}>{t('baro.mf.pk.trend')}</th><th style={th} data-testid="modelfit-pick-badhead" title={t('baro.mf.pk.badTip')}>{t('baro.mf.pk.bad')}</th>
+            <th style={{ ...th, textAlign: 'left', width: '40%' }} title={t('baro.mf.pk.spreadTip')}>{t('baro.mf.pk.spread')}</th></tr></thead>
+          <tbody>{rows.map((m, i) => { const f = fr[i];
+            return <tr key={m.model} data-testid="modelfit-pick-row" data-model={m.model} data-judge={m.judge} tabIndex={0} title={t('baro.mf.pk.rowTip', { model: m.model, n: m.eqs.length })}
               style={{ borderTop: '1px solid var(--stroke-1)', cursor: 'pointer', textAlign: 'right', opacity: m.judge ? 1 : 0.6 }}
               onClick={(e) => { e.stopPropagation(); choose(m); }} onKeyDown={(e) => { if (e.key === 'Enter') choose(m); }}>
               <td style={{ padding: '4px 8px', textAlign: 'left', fontWeight: 600 }}>{m.model}</td><td style={{ padding: '4px 8px' }}>{m.n_eq}</td>
               <td style={{ padding: '4px 8px', fontWeight: 600 }} data-cam={m.judge_cam ?? undefined} title={m.judge_cam == null ? undefined : t('baro.mf.pk.judgeCam', { n: m.judge_cam })}>{m.judge}</td><td style={{ padding: '4px 8px' }}>{m.trend}</td>
-              <td style={{ padding: '4px 8px' }}>{m.spread == null ? '—' : `${pp(m.spread)} %p`}</td></tr>))}</tbody>
+              <td style={{ padding: '4px 8px', whiteSpace: 'nowrap' }} data-testid="modelfit-pick-bad" data-v={m.bad_b ?? ''}>{m.bad_b == null ? '—' : `${pct1(m.bad_b)} %`}</td>
+              <td style={{ padding: '4px 8px', textAlign: 'left' }} data-testid="modelfit-pick-spread" data-v={m.spread ?? ''}>
+                {f == null ? '—' : <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div data-testid="modelfit-pick-bar" data-frac={f.toFixed(3)} style={{ flex: `0 0 ${Math.round(f * 75)}%`, minWidth: 2, height: 10, borderRadius: 2, background: GREY }} />
+                  <span style={{ whiteSpace: 'nowrap' }}>{`${pp(m.spread)} %p`}</span></div>}</td></tr>; })}</tbody>
         </table>}
       <div className="muted" style={{ marginTop: 6, fontSize: LINE }}>{t('baro.mf.pk.foot')}</div>
     </div>);
@@ -221,7 +233,7 @@ function Head({ c }: { c: Ctx }) {
         {h && <div className="row" data-testid="modelfit-nums" data-diff={h.diff ?? ''} style={{ gap: 16, alignItems: 'flex-end' }}>
           <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
             <Num v={h.diff == null ? '—' : `${h.diff > 0 ? '−' : '+'}${Math.abs(h.diff).toFixed(2)} %p`} k="baro.mf.num.diff" />
-            {miss && <span data-testid="modelfit-head-miss" title={missTip || undefined} style={{ color: GREY, fontSize: 13, paddingTop: 3, whiteSpace: 'nowrap' }}>{miss}</span>}
+            {miss && <span data-testid="modelfit-head-miss" title={missTip || undefined} style={{ color: GREY, fontSize: NUM_PX, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{miss}</span>}
           </div>
           <Num v={`${pct1(h.badGood)} → ${pct1(h.badLow)} %`} k="baro.mf.num.bad" />
           <Num v={h.top2.join(' · ') || '—'} k="baro.mf.num.top" />
@@ -231,7 +243,8 @@ function Head({ c }: { c: Ctx }) {
     </div>);
 }
 const Num = ({ v, k, faint }: { v: string; k: string; faint?: boolean }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', opacity: faint ? 0.5 : 1 }}><b style={{ fontSize: 15 }}>{v}</b><span className="small muted">{t(k)}</span></div>);
+  <div style={{ display: 'flex', flexDirection: 'column', opacity: faint ? 0.5 : 1 }}><b data-testid="modelfit-num" data-faint={faint ? 1 : undefined} style={{ fontSize: NUM_PX, fontWeight: 700, lineHeight: 1.2 }}>{v}</b>
+    <span className="muted" data-testid="modelfit-num-cap" style={{ fontSize: NUM_CAP_PX }}>{t(k)}</span></div>);
 
 // ── ① who stacks it well ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -351,11 +364,14 @@ function Phenomena({ d, onPh2 }: { d: Answer; onPh2?: (ph: string) => void }) {
   const ph = d.phenomena;
   const X = (v: number) => `${5 + v * 0.9}%`; // (the dumbbell: 0 ~ 100 % over 5 ~ 95 % of its cell)
   const grid = [0, 50, 100];
+  // (REVIEW S8-25 §3 나: no row strong → said once at the top, the rows only faint — not '낮은 무리에 더 많지 않음' on every row)
+  const none = !!ph && !ph.why && phNoneStrong(ph.rows);
   return (
     <div data-testid="modelfit-ph" data-why={ph?.why ?? ''} style={{ border: '1.5px dashed var(--stroke-2, #888)', borderRadius: 8, padding: 8, minWidth: 0, minHeight: 0, overflow: 'auto' }}>
       <div className="row small" style={{ gap: 8, alignItems: 'baseline' }}><b>{t('baro.mf.b4')}</b>
         <span style={{ padding: '0 6px', border: '1px dashed currentColor', borderRadius: 10 }}>{t('baro.mf.guess')}</span></div>
       {!ph || ph.why ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.noPh')}</div> : <>
+        {none && <div data-testid="modelfit-ph-none" style={{ marginTop: 4, fontSize: LINE, fontWeight: 600 }}>{t('baro.mf.ph.noneMore')}</div>}
         <table className="t-body small" style={{ borderCollapse: 'collapse', width: '100%', marginTop: 4, tableLayout: 'auto' }}>
           <thead><tr className="muted" style={{ whiteSpace: 'nowrap' }}><th style={{ textAlign: 'left', fontWeight: 500 }}>{t('baro.mf.ph.col')}</th><th style={{ fontWeight: 500, width: '46%' }} data-testid="modelfit-ph-hithead">{t('baro.mf.ph.hit')}</th>
             <th style={{ fontWeight: 500, padding: '0 6px', whiteSpace: 'nowrap' }}>{t('baro.mf.ph.size')}</th><th style={{ fontWeight: 500, padding: '0 6px', whiteSpace: 'nowrap' }}>{t('baro.mf.ph.impact')}</th><th /></tr></thead>
@@ -378,7 +394,7 @@ function Phenomena({ d, onPh2 }: { d: Answer; onPh2?: (ph: string) => void }) {
               <td style={{ padding: '4px 2px', textAlign: 'center', whiteSpace: 'nowrap' }} data-testid="modelfit-ph-impact" data-n={marks?.length ?? 0}
                 title={r.impact ? Object.entries(r.impact).map(([e, x]) => `${e} ${markOf(x)}`).join(' · ') : undefined}>
                 {!marks ? '—' : marks.length === 1 ? markOf(marks[0].s) : marks.map((m) => `${m.eq} ${markOf(m.s)}`).join(' · ')}</td>
-              <td style={{ padding: '4px 2px', fontSize: 11, whiteSpace: 'nowrap' }} data-testid="modelfit-ph-notmore">{strong ? '' : t('baro.mf.ph.notMore')}</td>
+              <td style={{ padding: '4px 2px', fontSize: 11, whiteSpace: 'nowrap' }} data-testid="modelfit-ph-notmore">{strong || none ? '' : t('baro.mf.ph.notMore')}</td>
             </tr>; })}
             <tr><td /><td style={{ padding: '0 2px' }}><svg width="100%" height={14} style={{ display: 'block' }} data-testid="modelfit-ph-axis">
               {grid.map((v) => <text key={v} x={X(v)} y={11} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.7}>{`${v} %`}</text>)}</svg></td><td /><td /><td /></tr>
