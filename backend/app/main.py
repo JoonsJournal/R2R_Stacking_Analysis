@@ -3249,14 +3249,15 @@ def eqview_warm():
     background — compare(C) → map A → quality → profiles → candidates (the heavy shared tables: L1's roll table and rows ·
     compare.frame) — one job per data set and stamp (the frame's job list: '준비 중 a / b' · can be stopped). The map B and
     relation answers wait for their windows (per phenomenon · per index — not all made ahead)."""
-    from . import compjobs
+    from . import compare, compjobs
     from .eqview import job as l1job
-    steps = [("compare", "설비 비교"), ("map", "현상 지도"), ("quality", "품질 색"), ("profiles", "설비 × 요인"), ("cand", "실험 후보")]
+    steps = [("compare", "설비 비교"), ("map", "현상 지도"), ("quality", "품질 색"), ("profiles", "설비 × 요인"), ("cand", "실험 후보"), ("modelfit", "모델 맞춤")]
     calls = [lambda: compare_equipments("C"),
              lambda: eqview_map(kind="A", ph=None, eqs="", models="", frm=None, to=None, piece="grid"),
              lambda: eqview_quality(metric="c", eqs="", models="", frm=None, to=None),
              lambda: eqview_profiles(""),
-             lambda: eqview_candidates("C", "settle", "", "", None, None, "eq")]
+             lambda: eqview_candidates("C", "settle", "", "", None, None, "eq"),
+             lambda: _modelfit_polish(_modelfit_bars(), compare.levels())]
 
     def work(job) -> None:
         for (k, label), call in zip(steps, calls):
@@ -3266,7 +3267,7 @@ def eqview_warm():
             call()
             job.step(1, label)
     key = f"warm|{store.key}|{l1job.stamp()}"
-    return compjobs.start("warm", key, steps, work, _job_ctx(), [0.2] * 5, root=(store.data.info.get("id") if store.data else None)).snapshot()
+    return compjobs.start("warm", key, steps, work, _job_ctx(), [0.2] * 6, root=(store.data.info.get("id") if store.data else None)).snapshot()
 
 
 def _flowmany_target(eqs: str, models: str, frm: str | None, to: str | None):
@@ -3463,6 +3464,14 @@ def eqview_quality(metric: str = Query("mid", pattern="^(c|b|mid)$"), eqs: str =
         raise HTTPException(422, str(e)) from None
 
 
+def _modelfit_polish(bars: pd.DataFrame, lv: dict) -> tuple[str, object]:
+    """The data set's margin polish (equipment effect · residual — the tags' ground): once per data set and levels — /eqview/warm
+    makes it ahead so a model's first answer stays fast (U-215 · 1.2 s → the model's own share)."""
+    from .eqview import modelfit as mf
+    sstamp = f"{store.key}|{'|'.join(str(x) for x in lv.values())}"
+    return sstamp, store.memo(("eqview.modelfit.polish", sstamp), lambda: mf.polish(bars, f"{sstamp}|polish"))
+
+
 def _modelfit_bars() -> pd.DataFrame:
     """모델 맞춤 보기: the data set's usable bars (in_stats · final margin · grade · groups · factors parsed) — kept per data set."""
     from .eqview import modelfit as mf
@@ -3535,8 +3544,7 @@ def eqview_modelfit(model: str, eqs: str = "", frm: str | None = Query(None, ali
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
     bars = _modelfit_bars()
-    sstamp = f"{store.key}|{'|'.join(str(x) for x in lv.values())}"
-    pol = store.memo(("eqview.modelfit.polish", sstamp), lambda: mf.polish(bars, f"{sstamp}|polish"))
+    sstamp, pol = _modelfit_polish(bars, lv)
     ph = store.memo(("eqview.modelfit.phenom", st, job.moved(), store.key), lambda: phenom.read(p, st) if p is not None else pd.DataFrame())
     m = mf.select(bars, model, sp(eqs) or None, a, b)
     lim = store.memo(("eqview.modelfit.limits", model, eqs, frm, to, store.key),

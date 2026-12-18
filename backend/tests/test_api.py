@@ -407,9 +407,11 @@ def test_eqview_warm_makes_the_first_answers_once(client, monkeypatch):
     import time
 
     from app.eqview import candidates
-    calls = []
-    real = candidates.join
+    from app.eqview import modelfit as mf
+    calls, pols = [], []
+    real, rpol = candidates.join, mf.polish
     monkeypatch.setattr(candidates, "join", lambda *a, **k: calls.append(1) or real(*a, **k))
+    monkeypatch.setattr(mf, "polish", lambda *a, **k: pols.append(1) or rpol(*a, **k))
     j = client.post("/eqview/warm").json()
     ds = next(d["id"] for d in client.get("/datasets").json() if d.get("default"))
     for _ in range(200):
@@ -421,6 +423,12 @@ def test_eqview_warm_makes_the_first_answers_once(client, monkeypatch):
     made = len(calls)  # (0 or 1 — an earlier test may have asked it already: it is kept either way)
     client.get("/eqview/candidates?cut=C&ph=settle")
     assert made <= 1 and len(calls) == made  # (the window's first ask after the warm job: the kept answer — nothing computed)
+    pm = len(pols)  # (U-215: the warm job makes the data set's margin polish — a model's first ask keeps it)
+    from app.main import _modelfit_bars
+    b = _modelfit_bars()
+    model = str(b["model"].iloc[0]) if len(b) else "none"  # (the small set may have no graded bars — the polish is kept either way)
+    assert client.get(f"/eqview/modelfit?model={model}").status_code == 200
+    assert pm <= 1 and len(pols) == pm
     assert client.post("/eqview/warm").json()["job_id"] == j["job_id"]  # (the same data set and stamp: the same job)
 
 
