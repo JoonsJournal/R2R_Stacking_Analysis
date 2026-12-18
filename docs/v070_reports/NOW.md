@@ -1,3 +1,5 @@
+**12/18 10:22 — U-215 걸음 가 덧: 데이터 세트 준비(/eqview/warm)에 '모델 맞춤' 한 걸음 `d7d3b961` — 다듬기를 미리 만듦 · 큰 사본 준비 5.8 s 뒤 모델의 첫 답 CM09 325 ms · CM01 225 ms(받는 값 500 안 — 앞 1236 ms) · test_api warm + modelfit 8 지남. 창(나 · 다 · 라)은 짓는 중.**
+
 **12/18 10:12 — U-215 걸음 가 올림 `d81711fa` · 나 · 다 · 라(창) 짓는 중**
 
 - 서버 `eqview/modelfit.py`(345) · `GET /eqview/modelfit` · `impact/fall.fall_groups`(+74 — _capped · OFF 를 부름 · fall() 그대로) · 시험 7 + impact · polish · split 21 · barshape 0 · core 0.
