@@ -57,6 +57,12 @@ async function detailTab(p, id) {
 const detailText = async (p) => ((await p.locator('.core-detail, [data-area="detail"]').first().innerText().catch(() => '')) || '').replace(/\s+/g, ' ');
 
 (async () => {
+  // (S8-27 ②: not told a group and none found within 40 asks — nothing to test: a skip, not a failure)
+  if (!EQ) {
+    const g = await readyGroup().catch(() => null);
+    if (!g) { console.log('skip 시험할 묶음 없음 — 제 공통 모양이 서고 이웃이 있는 설비 × 모델을 40 번 안에 찾지 못함'); process.exit(75); } // (night: exit 75 = skipped with the reason — S7-132)
+    EQ = g.eq; MODEL = g.model; console.log(`(group: ${EQ} · ${MODEL} — the first whose own shape stands and has neighbours)`);
+  }
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: 'dark' });
   const p = await ctx.newPage();
@@ -68,7 +74,6 @@ const detailText = async (p) => ((await p.locator('.core-detail, [data-area="det
   try {
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     await startOff(p); await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
-    if (!EQ) { const g = await readyGroup().catch(() => null); if (g) { EQ = g.eq; MODEL = g.model; console.log(`(group: ${EQ} · ${MODEL} — the first whose own shape stands and has neighbours)`); } }
     const modelName = await pickModel(p, EQ, MODEL);
     // ① open · the '시험' mark · the base
     await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(150);
