@@ -1,3 +1,9 @@
+**12/18 13:05 — S8-24a 받음 · 1 · 2 코드만 써 둠(게이트 r9i 가 도는 동안 아무것도 안 돌림 — 끝나면 시험 · 올림) · 3 읽음**
+
+- 1: fall_groups 의 쪽마다 off_big(1 %p 넘게 어긋난 bar 수) · off_big_pct(%) — 있는 키 · fall() 그대로 · 머리 '마진 차' 옆 잿빛 '어긋남 x %p'(|어긋남| > 0.5) · 툴팁 '요인의 합이 마진과 1 %p 넘게 다른 bar — 좋은 a % · 낮은 b %'.
+- 2: ④ 줄은 낮은 무리의 나온 롤 몫이 좋은 무리보다 높을 때만 진하게 · 아니면 옅게(0.45) + 줄 끝 '낮은 무리에 더 많지 않음'(한쪽을 보지 못했으면 0 으로 셈).
+- **3(읽기만)**: `eqview/levels.py` 의 `contribution(bf, eqs)`(GET /eqview/levels?eqs=)는 **지수 열둘(µm — tilt · bow …)** 을 가르고 **요인 열둘(마진 %p — f_datum …)** 은 아님 · 모델 · 기간 거름 없음(설비만) · bar 고르는 규칙도 다름(valid & usable — modelfit 은 in_stats + 마진 + 등급). **그러나 속의 `parts(x, eq, ep, ro)` 는 그대로 쓸 수 있음**: 모델 하나면 ep = eq 라 모델 몫 0 → 남는 셋 = 설비 사이 · 롤 사이 · 롤 안 bar. 물음의 꼴: `GET /eqview/modelfit/levels?model=&eqs=&from=&to=` — modelfit 의 bar 표 · select 를 그대로 · 요인마다 levels.parts. 더할 것: 순수 함수 하나(factor_levels) · 길 · 100 넘게 쓴 bar 를 맞춘 뒤로 셀지 · bar 50 아래면 None 의 뜻. 답 시간은 게이트 뒤에 잼(큰 사본 CM09).
+
 **12/18 12:59 — S8-24 아 · 자 · 차 · §4 기준 줄 올림 `c91f1ebf`(+443 −30 · core 0 · 유닛 978 · 백엔드 fall · modelfit · similar · labels 27 · modelfit_check **21 / 21**) · 사진 MF_modelfit_pick_d1920 · 게이트 r9i 도는 중(끝날 때까지 다른 것 안 돌림)**
 
 - **아 — 어긋남 셋으로**(툴팁 · 답의 waterfall.parts): CM09(지금 무리 EQ029 / EQ011) 어긋남 −0.09 = 100 넘게 쓴 bar 6 −0.05 · 1 %p 넘게 어긋난 bar 8 −0.06 · 반올림 +0.02. 아침의 0.48 은 앞 무리의 것(그때도 0.38 이 100 넘게 쓴 bar). **CM01 −1.92 가운데 −1.98 이 100 넘게 쓴 bar 12** · 1 %p 넘음 +0.00 · 반올림 +0.06 — 크게 어긋나는 모델은 거의 모두 '100 넘게 쓴 bar' 탓.
