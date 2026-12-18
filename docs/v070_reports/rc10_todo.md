@@ -19,6 +19,48 @@
 - **줄을 채우는 길**: 창 종류 서른여섯 + 상세 창 '결과' 탭 + 풍선을 코드에서 훑어 '그림 없이 수 · 글만 그리는 결과' 를 세어 이 표에 더함(rc8 첫 걸음에 하기로 했던 것 — 아직 안 함 · 어림 40 ~ 60 줄). 이 판(1 ~ 7)은 rc9 에서 손댄 창만.
 - 지킬 것(U-187 §7-5): 익숙한 그림이 처음 값 · 낯선 그림은 단추 뒤 + '읽는 법' 한 줄 · 색 + 꼴 · 카드로 내보내기.
 
+### 1b. 코드 훑기로 채운 줄 (12/18 09:1x · 읽기만 · rc9 머리 — 창 종류의 '결과' · '선택 항목' 부분과 원인 분석 탭)
+
+중요한 차례(결과의 머리 · 판정 같은 줄 먼저). 그림은 앱에 이미 있는 꼴에서 고름 · 재료는 모두 있는 값(새 셈 0).
+
+| # | 자리 | 지금 글로만 말하는 것 | 바꿀 그림 | 재료 |
+|---|---|---|---|---|
+| 8 | 설비 요약 '결과'(eqsummaryBody:57) | 결론 글 + 판정 + '설비 효과(95 %) +x %p (lo ~ hi)' + 추세 | 결론 줄 옆에 신뢰 구간 막대 하나(CompareView 진단의 chain-bar) | effect · ci · cls · trend |
+| 9 | 설비 순위 '결과'(eqrankBody:174) | 갈래 수(문제 · 보통 · 우수 · 표본 적음 · 자료 부족) + 요약 글 | 갈래 몫 쌓은 막대 하나(GradeDistBar 꼴) | effects[].cls |
+| 10 | 원인 분석 '설비 · 롤' 판정표(CauseView:483) | 현상마다 롤의 크기 µm · 공통 · ± · T5/T13 · 판정 글 | 현상마다 롤 점 띠 + 공통 줄 + ± 띠(rollBand 꼴) | per_roll · share · verdict |
+| 11 | 원인 분석 판정 몫 줄(CauseView:318) | '크기 … 가운데 공통 … · 롤마다 ± …(공통 몫 %)' | 두 몫 막대(공통 ↔ 롤마다 — diag-bar) | share.common · spread |
+| 12 | 원인 분석 근거 풀이(CauseView:~428) | '점수 … → … pct(범위)' · × 2 · ÷ 4 걸음 글 | 앞 → 근거마다 → 지금의 계단 선(TrendSpark 꼴) | score · pct · range · 근거 |
+| 13 | 실험 후보 '결과'(eqcandBody:224) | 갈래마다 수 + 조건 줄 | 갈래 쌓은 막대(9 와 같음) | rows[].rank.cls |
+| 14 | 실험 후보 · 설비 순위 '선택 항목'(eqcandBody:206 · eqrankBody:154) | '설비 효과 x %p (lo ~ hi)' · 기준 아래 bar % · 차례 | 신뢰 구간 막대 하나 + 기준 아래 % 작은 게이지 | effect · ci · bad_ratio |
+| 15 | 요인 파레토 '결과'(eqparetoBody:97) | '80 % 까지 k 개' 이름 몫 글 | 작은 파레토(몫 막대 + 누적 선 · 앞 k 색) | factors[].share · cum |
+| 16 | 요인 '결과'(eqfactorsBody:105) | 요인마다 '다름 — 낮음 · 높음' | 요인마다 낮음 ↔ 높음 갈라진 막대 | lo · hi 수 |
+| 17 | 요인 '선택 항목'(eqfactorsBody:88) | 요인 여섯 '± x %p (lo ~ hi) · bar n' | 요인 신뢰 구간 막대(CompareView cmp-factor 줄) | cells[].diff_pp · ci |
+| 18 | 수준 '결과' · '선택 항목'(eqlevelsBody:75) | '가장 큼: p' 수 · 넷의 % 줄 | 지수마다 100 % 쌓은 막대(수준 색 넷) | row[PARTS] 몫 |
+| 19 | 현상 지도 '결과'(eqmapBody:167) | 현상마다 '설비 n · 가장 높음 eq v' + 칸 상태 수 | 현상마다 작은 막대(가장 높은 몫) + 상태 수 띠 | cells[].state · v |
+| 20 | 현상 지도 B · 설비 × 모델 비교 '결과'(eqgridBody:217) | 색 이름 · 크기 · 칸 수 · 가장 높은 · 낮은 칸 글 | 알려진 값의 최소 ~ 최대 점 띠(높음 · 낮음 표시) | vs[] · st |
+| 21 | 관계 보기 '결과'(relationBody:187) | 강 · 약 · 없음 · 판단 불가 수 | 상태 쌓은 막대(몸의 칸 색) — S8-20 §5b 의 띠와 같은 길 | by[state] |
+| 22 | 원인 흐름 '결과'(causeflowBody:86) | '읽은 롤 a / b' · 셋째 열 · 큰 흐름 넷 글 | 읽은 몫 게이지 + 큰 흐름 넷 가로 막대 | n_read · links[].value |
+| 23 | 관리도(설비) '결과'(eqcontrolBody:217) | '한계 밖 롤 n' 표 · '바뀐 점' · 모델마다 가운데 ± 3σ 글 | 작은 관리 띠(한계 띠 위 밖 점 · 바뀐 점 표시) | points · change · by_model |
+| 24 | 설비 기록 '결과'(eqtimelineBody:171) | 기록 갈래 수 · '수준이 바뀐 롤 n' · '현상 — 나온 롤 a / b' | 나온 / 본 게이지 + 기록 갈래 수 막대 | kinds · marks · changes |
+| 25 | 롤 비교 '결과'(rollcmpBody:187) | 묶음마다 '롤 n · 평균의 가운데 · 폭' | 묶음마다 롤 평균 점(같은 축) + 가운데 금 | series[].ys |
+| 26 | 롤 겹침 '결과'(rolloverlayBody:280) | '가장 튀는 bar' 다섯 · 반복 층 목록 | 튀는 정도 가로 막대 다섯 · 층 0 ~ N 띠 위의 눈금 | deviations · repeatLayers |
+| 27 | 성분 비교 '결과'(partcmpBody:310) | 묶음마다 groupLine 글 + 표 + v3 글 | 묶음마다 대표 크기 막대 · 일치도 게이지 · v3 막대 셋(표는 아래에 남김) | repeat.R · v1 · v2 · v3 |
+| 28 | Bar 원인 '결과' 요인의 레벨(factorLevelsPart:11) | 이 bar / 롤 / 설비 × 모델 [q25 ~ q75] 표 | 요인마다 설비 × 모델 IQR 띠 위에 이 bar · 롤 점 | bar · roll · eqm · q25 · q75 |
+| 29 | Bar 성분 '결과' 추세 표(TrendTable:24) | 방향 · 기울기 · 변화량 · 마진 소모 · 지수 몫 | 층 띠 위의 구간 막대(색 = 기울기 · 마진) — 표는 아래 | k_start · k_end · slope · margin_pp |
+| 30 | Bar 지수 '결과' 결론(IndexStory:24) | '결론 — 지수' 글 + 구간 · 사건 · 결정 층 단추 | 층 띠에 구간 · 사건 · 결정 층 표시(EventRail · MinStrip 꼴) | segments · events · decisive |
+| 31 | 롤 진단 머리(DiagPanel:41) | 'bar 안: … (rho)' · '롤 방향' · margin_line 글 | rho · 마진 줄의 작은 막대(아래 옆 막대는 이미 있음) | head.rho · margin_line |
+| 32 | 롤 진단 요인 · 후보(DiagPanel:64 · 93) | 요인 세기 · 맞는 것 / 어긋난 것 글 · 후보 pct (lo ~ hi) | 후보마다 diag-bar(원인 분석 후보와 같게) | p · pct · range |
+| 33 | 마진 등급 · 롤 만약(MarginGrade:80) | 지금 % · '없애면' % 표 | 롤마다 아령(지금 → 갈래마다 없앤 뒤) — 표는 아래 | now · groups[].gain_pp |
+| 34 | 마진 등급 · 하락 요인 순위(MarginGrade:106) | 갈래 · 요인마다 n · 평균 %p | 평균 %p 가로 막대(CAUSE_COLORS) | n · mean_pp |
+| 35 | 설비 요약 진단(CompareView:151) | '설비 안 변동: 모델 x % · 롤 · bar' · 몫 / p 표 | 변동 몫 100 % 막대 하나(p < 0.05 표시) | variance · tests |
+| 36 | 원인 분석 카메라 탭 표 · 글 · 시작 차(CauseView:531 ~ 544) | 관계 X / Y · 고유 흔들림 수 · '돌아가 설치됨' · 'T15' 글 · 롤 × 축 µm 표 | 4 × 2 점 격자(CamGrid) + 흔들림 막대 · 네 모서리 그림 문자(CamArrows)에 표시 · 축마다 작은 선 | relation · noise · tests · start_offset |
+| 37 | 원인 분석 사행 · 시각 · 다시 시작 · 롤 위치 탭의 글 줄(CauseView:491 ~ 549) | 주기 · T12 · T5 · 끝 ÷ 처음 · 능선 표 · 롤 표 · 정지 n · T4 / T14 · 모양 · T17 글 | 롤마다 능선(lib/ridge) · 날짜에 롤 점(기록 눈금) · T4 / T14 · T17 를 Mark 동그라미로 | ridges · D0 · stops · tests |
+| 38 | 영향 보기 '결과'(impactBody:181) | 칸마다 'ph × y — 화살표 수' 줄 | 줄 앞에 몸의 Mark 동그라미 | cells[].state |
+| 39 | Bar 원인 · 다시 잡은 Datum 표(CausePanel:305) | 표준 · 21 ~ 40 층 · 추세 절편의 최종 등급 · MARGIN 표 | 등급 알약 셋 나란히 | rb.* |
+
+- 훑은 길: kinds.tsx 의 `detail: { … result }` 부분을 모두 · Body 마다 svg / canvas 와 표의 수를 세고 글로만 말하는 곳을 읽음. 이미 그림이 있는 몸(FP 연속 차트 · 매트릭스 · 롤 통계 · 비슷한 것 찾기 · 만약 보기 · 히트맵 · Datum · 애니메이션 · 원인 카드) · 보고서 · 입력 표는 뺌.
+- 다음(rc10 걸음 0 앞): 이 39 줄에 '남김(까닭)' 을 검토자와 가름 — 수 둘셋이면 남김(원칙 안).
+
 ## 2. 판 8 — '함께 달라지는 것' · '현장이 읽는 한 줄' (글 초안 · 걸음 0 §5)
 
 ### 2-1. 함께 달라지는 것 — 롤의 흐름 두 선
