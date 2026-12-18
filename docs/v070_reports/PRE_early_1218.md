@@ -66,3 +66,12 @@
 2. 나눈 시간: load · curves · find_cuts 세 번 · node_vals.
 3. 앱 길(`View.part` 17 대)의 시간 · 메모리 · 캐시 밀림.
 4. 빈 몫: partsbase 357 가운데 `P_ep` 없는 수.
+
+## 7. S8-25a 의 둘 — 그림의 재료 (읽기로 답할 수 있는 것)
+
+| 재료 | 읽기로 본 답 | 잴 것(게이트 뒤) |
+|---|---|---|
+| 설비마다 '층을 따라 마진' 한 줄(층 → 그 층까지의 마진 · bar 의 가운데 · 두 층씩) | `layer_disp.margin_calc` 에서만 남(§1 · §2 — heavy · partsbase 에 없음). field_settle 의 `curves`(두 층씩 평균) → 설비마다 `median_curve` 그대로. 답 크기 = 설비 12 × ≈ 288 점(576 층 ÷ 2) ≈ 3.5 k 수(JSON ≈ 30 KB) — 작음. 셈의 무게는 읽기(§2 의 100 ~ 160 MB) | 큰 사본 CM09(설비 12)에서 읽기 + 곡선 시간 |
+| 설비마다 '층을 따라 모드 여섯'(같은 눈금) | **partsbase 로는 안 됨** — 40 칸 눈금 · 모드 어휘도 다름(Tx Ty Sx Sy Ax By Kx Ky ≠ layer_disp 의 tx ty dx dy rot shear). **층의 표에서 새로 냄** — 같은 읽기에 열 여섯만 더함(마진 줄과 한 번에) · 답 크기 설비 12 × 288 × 6 ≈ 21 k 수(≈ 170 KB) | 같은 읽기에서 열 여섯을 더했을 때의 늘어남 |
+
+- 두 재료는 한 번 읽기로 함께 나옴 — `pq.read_table(columns=[uid, layer_idx, margin_calc, tx, ty, dx, dy, rot, shear], filters=uid in …)` → 두 층씩 → 설비마다 가운데. 무리 곡선(§1)은 그 위에서 설비를 모은 것.
