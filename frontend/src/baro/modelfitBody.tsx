@@ -358,7 +358,7 @@ function Phenomena({ d, onPh2 }: { d: Answer; onPh2?: (ph: string) => void }) {
       {!ph || ph.why ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.noPh')}</div> : <>
         <table className="t-body small" style={{ borderCollapse: 'collapse', width: '100%', marginTop: 4, tableLayout: 'auto' }}>
           <thead><tr className="muted" style={{ whiteSpace: 'nowrap' }}><th style={{ textAlign: 'left', fontWeight: 500 }}>{t('baro.mf.ph.col')}</th><th style={{ fontWeight: 500, width: '46%' }} data-testid="modelfit-ph-hithead">{t('baro.mf.ph.hit')}</th>
-            <th style={{ fontWeight: 500 }}>{t('baro.mf.ph.size')}</th><th style={{ fontWeight: 500 }}>{t('baro.mf.ph.impact')}</th><th /></tr></thead>
+            <th style={{ fontWeight: 500, padding: '0 6px', whiteSpace: 'nowrap' }}>{t('baro.mf.ph.size')}</th><th style={{ fontWeight: 500, padding: '0 6px', whiteSpace: 'nowrap' }}>{t('baro.mf.ph.impact')}</th><th /></tr></thead>
           <tbody>{ph.rows.map((r) => { const g = r.good.pct, l = r.low.pct;
             const marks = impactMarks(r.impact);
             // (REVIEW S8-24a §2: strong only when the low group shows it on more of its rolls — else faint, said at the row end)
@@ -378,7 +378,7 @@ function Phenomena({ d, onPh2 }: { d: Answer; onPh2?: (ph: string) => void }) {
               <td style={{ padding: '4px 2px', textAlign: 'center', whiteSpace: 'nowrap' }} data-testid="modelfit-ph-impact" data-n={marks?.length ?? 0}
                 title={r.impact ? Object.entries(r.impact).map(([e, x]) => `${e} ${markOf(x)}`).join(' · ') : undefined}>
                 {!marks ? '—' : marks.length === 1 ? markOf(marks[0].s) : marks.map((m) => `${m.eq} ${markOf(m.s)}`).join(' · ')}</td>
-              <td style={{ padding: '4px 2px', fontSize: 11 }} data-testid="modelfit-ph-notmore">{strong ? '' : t('baro.mf.ph.notMore')}</td>
+              <td style={{ padding: '4px 2px', fontSize: 11, whiteSpace: 'nowrap' }} data-testid="modelfit-ph-notmore">{strong ? '' : t('baro.mf.ph.notMore')}</td>
             </tr>; })}
             <tr><td /><td style={{ padding: '0 2px' }}><svg width="100%" height={14} style={{ display: 'block' }} data-testid="modelfit-ph-axis">
               {grid.map((v) => <text key={v} x={X(v)} y={11} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.7}>{`${v} %`}</text>)}</svg></td><td /><td /><td /></tr>
