@@ -1,0 +1,160 @@
+"""모델 맞춤 보기 (시험 · U-215 · 걸음 0 S8_rc9_step0_modelfit §2 · §7): the ranking and its levels · the tags ◆ base / ◇ fit
+from the data set's margin polish · the default groups (judge · loose · none) · the camera equipments left out of them · the
+between-groups waterfall closing at 0 with one planted factor standing alone · a bar that used more than 100 scaled · the
+intervals seeded (the same answer twice) · ② the histogram and grade shares · ④ the phenomena read · the impact marks read only."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from app.eqview import modelfit as mf
+from app.impact.fall import fall_groups
+from barshape import cause
+
+LV = {"judge_min_bars": 50, "judge_min_rolls": 5, "show_min_bars": 15, "show_min_rolls": 2}
+
+
+def _bar(uid, eq, model, roll, f: dict, margin=None, t="2026-12-01 00:00:00") -> dict:
+    g = {gk: sum(v for k, v in f.items() if cause.FACTOR_GROUP[k] == gk) for gk in cause.GROUPS}
+    m = 100.0 - sum(g.values()) if margin is None else margin
+    grade = 1 if m >= 90 else 2 if m >= 80 else 3
+    return {"uid": uid, "equip": eq, "model": model, "roll": roll, "t": pd.Timestamp(t), "margin": m, "grade": float(grade), "G": g, "F": f,
+            "twist_um_per_100": 1.0 + f.get("f_twist", 0.0)}
+
+
+def _base_f() -> dict:
+    return {k: 0.5 for k in cause.SHAPE_FACTORS}  # (Σ 6 — margin 94)
+
+
+def _table(spec: dict[str, tuple[float, int, int]], model="M", rng=None, twist: dict | None = None) -> pd.DataFrame:
+    """spec: eq → (margin shift, rolls, bars per roll) — the shift is put on f_residual (negative shift = more use)."""
+    rng = rng or np.random.default_rng(0)
+    rows = []
+    for eq, (shift, nr, nb) in spec.items():
+        for r in range(nr):
+            for k in range(nb):
+                f = _base_f()
+                f["f_residual"] += -shift + rng.normal(0, 0.05)
+                f["f_twist"] += (twist or {}).get(eq, 0.0)
+                rows.append(_bar(f"{eq}-{model}-{r}-{k}", eq, model, f"R{r}", f))
+    return pd.DataFrame(rows)
+
+
+def test_ranking_order_levels_and_the_default_groups():
+    t = _table({"E1": (3.0, 6, 10), "E2": (2.0, 6, 10), "E3": (1.0, 6, 10), "E4": (0.0, 6, 10), "E5": (-1.0, 6, 10), "E6": (-2.0, 2, 8), "E7": (5.0, 1, 5)})
+    rows = mf.rank(t, LV, "mid", "s")
+    assert [r["eq"] for r in rows] == ["E1", "E2", "E3", "E4", "E5", "E6", "E7"]  # (the one that cannot be told apart last, even if best)
+    lv = {r["eq"]: r["level"] for r in rows}
+    assert lv["E1"] == "judge" and lv["E6"] == "trend" and lv["E7"] == "cannot"
+    e1 = rows[0]
+    assert e1["n_rolls"] == 6 and e1["n_bars"] == 60 and len(e1["roll_mids"]) == 6 and e1["lo"] <= e1["mid"] <= e1["hi"]
+    assert e1["share"]["A"] == 100.0 and e1["bad_b"] == 0.0
+    g = mf.default_groups(rows)
+    assert g == {"good": ["E1", "E2"], "low": ["E4", "E5"], "loose": False}
+    # (b · c: lower is better — E6's B-or-worse share is 0 like the others: the margin breaks the tie)
+    assert [r["eq"] for r in mf.rank(t, LV, "b", "s")][:2] == ["E1", "E2"]
+
+
+def test_loose_none_and_the_camera_equipments():
+    t = _table({"E1": (3.0, 6, 10), "E2": (2.0, 6, 10), "E3": (1.0, 3, 6), "E4": (0.0, 3, 6)})
+    rows = mf.rank(t, LV, "mid", "s")
+    assert mf.default_groups(rows) == {"good": ["E1", "E2"], "low": ["E3", "E4"], "loose": True}
+    rows_cam = mf.rank(t, LV, "mid", "s", cams={"E2"})
+    assert mf.default_groups(rows_cam) is None and rows_cam[1]["cam"] is True  # (three left — no groups)
+    one = mf.answer(_table({"E1": (0.0, 6, 10)}), "M", LV, "set")
+    assert one["groups"] is None and one["why"] == "one_eq" and len(one["rows"]) == 1
+    few = mf.answer(_table({"E1": (0.0, 6, 10), "E2": (1.0, 6, 10), "E3": (2.0, 6, 10)}), "M", LV, "set")
+    assert few["groups"] is None and few["why"] == "few" and few["waterfall"] is None
+    # (asked groups: taken as given — one each)
+    asked = mf.answer(_table({"E1": (0.0, 6, 10), "E2": (1.0, 6, 10), "E3": (2.0, 6, 10)}), "M", LV, "set", good="E3", low="E1")
+    assert asked["groups"]["good"] == ["E3"] and asked["groups"]["low"] == ["E1"] and asked["groups"]["asked"]
+
+
+def test_waterfall_one_planted_factor_stands_alone_and_closes():
+    """Low uses Twist 3 %p more, every other factor the same constant → Twist ≈ 3 alone · total 3 · closure 0."""
+    t = _table({"G1": (0.0, 6, 10), "G2": (0.0, 6, 10), "L1": (0.0, 6, 10), "L2": (0.0, 6, 10)}, twist={"L1": 3.0, "L2": 3.0}, rng=np.random.default_rng(5))
+    t["F"] = [{**f, "f_residual": 0.5} for f in t["F"]]  # (no noise: the planted factor is the only difference)
+    t["G"] = [{gk: sum(v for k, v in f.items() if cause.FACTOR_GROUP[k] == gk) for gk in cause.GROUPS} for f in t["F"]]
+    t["margin"] = [100.0 - sum(f.values()) for f in t["F"]]
+    w = mf.waterfall(t, ["G1", "G2"], ["L1", "L2"], "k")
+    assert abs(w["total"] - 3.0) < 1e-9 and abs(w["closure"]) < 1e-9 and not w["loud"] and w["off_bars"] == 0
+    assert [f["key"] for f in w["top"]] == ["f_twist"] and abs(w["top"][0]["d"] - 3.0) < 1e-9
+    assert w["others"]["n"] == 0 and w["less"] == []
+    assert all(abs(f["d"]) < 1e-9 for f in w["factors"] if f["key"] != "f_twist")
+    assert w["top"][0]["index"] == {"col": "twist_um_per_100", "good": 1.5, "low": 4.5}
+    assert w["lo"] <= w["total"] <= w["hi"]
+    assert mf.waterfall(t, ["G1", "G2"], ["L1", "L2"], "k") == w  # (seeded — the same answer twice)
+
+
+def test_a_bar_spending_over_100_is_capped_and_a_mismatch_is_said():
+    rng = np.random.default_rng(3)
+    t = _table({"G1": (0.0, 5, 10), "L1": (0.0, 5, 10)}, rng=rng)
+    i = t.index[t["equip"] == "L1"][0]
+    f = {k: 0.0 for k in cause.SHAPE_FACTORS}
+    f["f_twist"] = 150.0
+    t.at[i, "F"], t.at[i, "G"], t.at[i, "margin"] = f, {"group_trend": 150.0, "group_jitter": 0.0, "group_datum": 0.0}, 0.0
+    w = mf.waterfall(t, ["G1"], ["L1"], "k")
+    assert w["capped"] == 1 and w["off_bars"] == 0 and abs(w["closure"]) < 1e-9
+    tw = next(x for x in w["factors"] if x["key"] == "f_twist")
+    assert abs(tw["d"] - (100.0 - 0.5) / 50) < 1e-6  # (scaled to 100: that bar's twist 100, not 150)
+    # a bar whose final margin is 20 %p under 100 − Σ: counted, and the closure says it (0.4 %p over 50 bars — quiet · 0.6 — said)
+    j = t.index[t["equip"] == "L1"][1]
+    t.at[j, "margin"] = t.at[j, "margin"] - 20.0
+    w2 = mf.waterfall(t, ["G1"], ["L1"], "k")
+    assert w2["off_bars"] == 1 and abs(w2["closure"] - 0.4) < 1e-6 and not w2["loud"]
+    t.at[j, "margin"] = t.at[j, "margin"] - 10.0
+    assert mf.waterfall(t, ["G1"], ["L1"], "k")["loud"]
+
+
+def test_fall_groups_intervals_need_rolls_and_are_seeded():
+    rng = np.random.default_rng(4)
+    t = _table({"G1": (0.0, 4, 10), "L1": (-1.0, 4, 10)}, rng=rng)
+    w = mf.waterfall(t, ["G1"], ["L1"], "k")
+    assert w["lo"] is None and abs(w["total"] - 1.0) < 0.1  # (four rolls a side — under fall's MIN_ROLLS: no interval)
+    a = fall_groups([], [], "k")
+    assert a["total"] is None and a["closure"] is None
+
+
+def test_the_tags_from_the_margin_polish():
+    """E0 is 3 %p better in every model (◆ base) · E1 only in model M (◇ fit) · the rest none."""
+    rng = np.random.default_rng(7)
+    parts = []
+    for model in ("M", "P", "Q"):
+        spec = {f"E{i}": (3.0 if i == 0 or (i == 1 and model == "M") else 0.0, 4, 6) for i in range(5)}
+        parts.append(_table(spec, model=model, rng=rng))
+    t = pd.concat(parts, ignore_index=True)
+    pol = mf.polish(t, "stamp")
+    rows = {r["eq"]: r for r in mf.rank(mf.select(t, "M"), LV, "mid", "s", pol)}
+    assert rows["E0"]["tag"] == "base" and rows["E1"]["tag"] == "fit" and rows["E2"]["tag"] is None
+    # (an equipment of this model only — the polish cannot tell: no tag)
+    solo = pd.concat([t, _table({"E9": (3.0, 4, 6)}, model="M", rng=rng)], ignore_index=True)
+    pol2 = mf.polish(solo, "stamp")
+    assert {r["eq"]: r for r in mf.rank(mf.select(solo, "M"), LV, "mid", "s", pol2)}["E9"]["tag"] is None
+
+
+def test_the_answer_margins_phenomena_and_limits():
+    t = _table({"E1": (3.0, 6, 10), "E2": (2.0, 6, 10), "E3": (-8.0, 6, 10), "E4": (-12.0, 6, 10)})
+    ph = pd.DataFrame([{"eq": e, "product": "M", "roll": f"R{r}", "settle_seen": True, "settle_hit": e in ("E3", "E4") and r < 3,
+                        "settle_v": 4.0 if e == "E4" else 2.0, "sway_seen": False, "sway_hit": False, "sway_v": None}
+                       for e in ("E1", "E2", "E3", "E4") for r in range(6)])
+    seen = []
+    a = mf.answer(t, "M", LV, "set", ph=ph, limits=mf.one_limit(pd.DataFrame({"grade_a": [90.0, 90.0], "grade_b": [80.0, 80.0], "grade_c": [70.0, 70.0]})),
+                  impact=lambda e: seen.append(e) or ({"cells": [{"ph": "settle", "y": "margin", "state": "big"}]} if e == "E4" else None))
+    assert a["head"]["n_eq"] == 4 and a["head"]["judge"] == 4 and a["head"]["n_rolls"] == 24 and a["head"]["basis"] == "model_only"
+    assert a["groups"]["good"] == ["E1", "E2"] and a["groups"]["low"] == ["E3", "E4"] and sorted(seen) == ["E3", "E4"]
+    mg = a["margins"]
+    assert mg["step"] == 0.5 and sum(mg["good"]["counts"]) == 120 and len(mg["good"]["counts"]) == len(mg["low"]["counts"])
+    assert mg["good"]["bad_b"] == 0.0 and mg["low"]["share"]["B"] > 0
+    assert a["limits"]["limits"] == {"A": 90.0, "B": 80.0, "C": 70.0}
+    w = a["waterfall"]
+    assert abs(w["total"] - (mg["good"]["mean"] - mg["low"]["mean"])) < 1e-3 and w["top"][0]["key"] == "f_residual"
+    rows = {r["key"]: r for r in a["phenomena"]["rows"]}
+    assert len(rows) == 7 and rows["settle"]["good"] == {"hit": 0, "seen": 12, "pct": 0.0, "size": None}
+    assert rows["settle"]["low"]["hit"] == 6 and rows["settle"]["low"]["seen"] == 12 and rows["settle"]["low"]["size"] == 3.0
+    assert rows["settle"]["impact"] == {"E3": None, "E4": "big"} and rows["sway"]["low"]["seen"] == 0 and rows["jig"]["impact"] is None
+    assert mf.one_limit(pd.DataFrame({"grade_a": [90.0, 85.0], "grade_b": [80.0, 80.0], "grade_c": [70.0, 70.0]}))["why"] == "many"
+    assert mf.one_limit(None) == {"limits": None, "why": "none"}
+    # (no phenomenon rows — '④ after the map is made' · no factors — '③ recompute the data set')
+    b = mf.answer(t.assign(F=[{}] * len(t)), "M", LV, "set")
+    assert b["phenomena"]["why"] == "no_phenom" and b["waterfall"] == {"why": "no_factors"}
+    assert mf.answer(t, "X", LV, "set")["why"] == "no_bars"

@@ -3463,6 +3463,89 @@ def eqview_quality(metric: str = Query("mid", pattern="^(c|b|mid)$"), eqs: str =
         raise HTTPException(422, str(e)) from None
 
 
+def _modelfit_bars() -> pd.DataFrame:
+    """모델 맞춤 보기: the data set's usable bars (in_stats · final margin · grade · groups · factors parsed) — kept per data set."""
+    from .eqview import modelfit as mf
+
+    def make():
+        q = quality.bar_quality()
+        fin = q["final"] if "final" in q else pd.Series(dtype=float)
+        fm = q["final_margin"] if "final_margin" in q else pd.Series(dtype=float)
+        return mf.bars_table(store.bf, fin, fm)
+    return store.memo(("eqview.modelfit.bars", store.key), make)
+
+
+def _modelfit_limits(model: str, eqs: list[str], uids: set[str]) -> dict:
+    """The engine's grade limits (the layer rows' grade_a · b · c) of the model's bars — one set for all, else none and why.
+    Per equipment its bars' distinct limit rows are kept (lazy data sets: the parts' four columns only — read, never written)."""
+    from barshape import dataset as _dsmod
+    from .eqview import modelfit as mf
+    v = store.view
+    lazy = getattr(getattr(v, "data", None), "lazy_path", None) if v is not None else None
+    cols = ["uid", "grade_a", "grade_b", "grade_c"]
+
+    def of(e: str) -> pd.DataFrame:
+        try:
+            if lazy is not None:
+                f = Path(lazy) / _dsmod.PARTS / _dsmod._part_dir(e) / "layers.parquet"
+                df = pd.read_parquet(f, columns=cols) if f.exists() else pd.DataFrame()
+            else:
+                df = v.part(e, "layers") if v is not None else pd.DataFrame()
+        except Exception:  # noqa: BLE001 — the limits are a drawing aid
+            df = pd.DataFrame()
+        if not len(df) or not all(c in df for c in cols):
+            return pd.DataFrame(columns=cols)
+        df = df[cols].copy()
+        df["uid"] = df["uid"].astype(str)
+        return df.round(3).drop_duplicates(ignore_index=True)
+    parts = [store.memo(("eqview.modelfit.lim_eq", e, store.key), lambda e=e: of(e)) for e in eqs]
+    parts = [x[x["uid"].isin(uids)] for x in parts if len(x)]
+    return mf.one_limit(pd.concat(parts) if parts else None)
+
+
+def _modelfit_rolls() -> pd.DataFrame:
+    """The rolls' eq · product · roll · t0 (what _impact_summary reads) — L1's roll table without its row stamps (those cost 2 s
+    on the big copy and only the map needs them): the same bars (valid · ng), the same first start."""
+    def make():
+        bf = store.bf
+        b = bf[bf["status"].isin(["valid", "ng"])]
+        if b.empty:
+            return pd.DataFrame(columns=["eq", "product", "roll", "t0"])
+        g = b.assign(eq=b["equip_id"].astype(str), product=b["product"].astype(str), roll=b["roll_id"].astype(str),
+                     t=b["start_time"] if "start_time" in b else "").groupby(["eq", "product", "roll"], sort=False)["t"].min()
+        return g.astype(str).rename("t0").reset_index()
+    return store.memo(("eqview.modelfit.rolls", store.key), make)
+
+
+@data.get("/eqview/modelfit")
+def eqview_modelfit(model: str, eqs: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None, good: str = "", low: str = "",
+                    metric: str = Query("mid", pattern="^(mid|b|c)$")):
+    """모델 맞춤 보기 (시험 · U-215 · 걸음 0 S8_rc9_step0_modelfit §2): one model's equipment ranking · two groups' margins ·
+    the between-groups waterfall (impact.fall.fall_groups) · the phenomena compared (read only). Reads only: the bars table,
+    the data set's margin polish, the phenomenon rows and the grade limits are kept in-process (a group change reckons ② ③ ④
+    alone)."""
+    from . import compare
+    from .eqview import job, phenom, target
+    from .eqview import modelfit as mf
+    sp = lambda x: [v for v in x.split(",") if v]  # noqa: E731
+    lv = compare.levels()
+    st, p = job.stamp(), job.ds_path()
+    try:
+        a, b = target._when(frm), target._when(to, end=True)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    bars = _modelfit_bars()
+    sstamp = f"{store.key}|{'|'.join(str(x) for x in lv.values())}"
+    pol = store.memo(("eqview.modelfit.polish", sstamp), lambda: mf.polish(bars, f"{sstamp}|polish"))
+    ph = store.memo(("eqview.modelfit.phenom", st, job.moved(), store.key), lambda: phenom.read(p, st) if p is not None else pd.DataFrame())
+    m = mf.select(bars, model, sp(eqs) or None, a, b)
+    lim = store.memo(("eqview.modelfit.limits", model, eqs, frm, to, store.key),
+                     lambda: _modelfit_limits(model, sorted(m["equip"].unique()), set(m["uid"])))
+    rt = _modelfit_rolls()
+    return mf.answer(bars, model, lv, sstamp, metric, sp(eqs) or None, a, b, sp(good), sp(low), pol, ph if len(ph) else None, lim,
+                     impact=lambda e: _impact_summary(e, model, rt))
+
+
 @data.get("/eqview/disp-missing")
 def disp_missing():
     """검토 S7-165c 라: '셈한 층 값이 없는 설비 n / N' of the data set in use (headers only — the screens ask it at open)."""

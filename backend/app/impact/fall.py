@@ -100,3 +100,77 @@ def fall(rolls: list[dict], key: str) -> dict:
                               "hi": None if hi is None else round(float(hi[i]), 4), "by_roll": top(DG[:, i]),
                               "factors": [{"key": f, "name": _labels.name(f), "d": round(float(ef[j]), 4), "by_roll": top(DF[:, j])} for j, f in enumerate(F) if _cause.FACTOR_GROUP[f] == g]})
     return out
+
+
+def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
+    """모델 맞춤 보기 ③ (걸음 0 U-215 §2-3): the same split between two groups of bars that are NOT paired (two groups of
+    equipment of one model) — rolls of each side: [{roll, groups [{group: %p}], factors [{factor: %p}], margin [final margin %p]}].
+
+      d_k      mean_k(low) − mean_k(good) over each side's bars (k a group · a factor; 'used more' by low is positive)
+      total    mean margin(good) − mean margin(low) — the margin the low side lost (positive = low is worse)
+      closure  total − Σ_k d_k (factors) — 0 when each bar's 100 − Σ groups meets its final margin
+      capped · check   as fall(): a bar that used more than 100 scaled (_capped) · the bars off by more than OFF %p
+      interval each side's rolls drawn again N_BOOT times (seed_of(key)) — the total and every group · factor
+    A bar without groups · factors or a finite margin is left out (counted in `left_out`). No trimming (no pairs to trim)."""
+    G, F = list(_cause.GROUPS), list(_cause.SHAPE_FACTORS)
+    keys = G + F
+
+    def side(rolls: list[dict]) -> tuple[np.ndarray, np.ndarray, dict]:
+        S, N = [], []  # (per roll: the sums of [margin, groups…, factors…] and its bar count)
+        info = {"n_bars": 0, "off": 0, "capped": 0, "left_out": 0, "n_rolls": 0, "off_sum": 0.0}
+        for r in rolls:
+            gr, fr, mg = r.get("groups") or [], r.get("factors") or [], r.get("margin") or []
+            s, n = np.zeros(1 + len(keys)), 0
+            for j in range(len(mg)):
+                m = mg[j]
+                g0 = gr[j] if j < len(gr) else None
+                f0 = fr[j] if j < len(fr) else None
+                if m is None or not np.isfinite(m) or not g0 or not f0:
+                    info["left_out"] += 1
+                    continue
+                g, f, c = _capped(g0, f0)
+                info["capped"] += c
+                miss = (100.0 - sum(float(v or 0.0) for v in g.values())) - float(m)
+                info["off"] += abs(miss) > OFF
+                info["off_sum"] += miss
+                s += np.array([float(m)] + [float(g.get(k, 0.0) or 0.0) for k in G] + [float(f.get(k, 0.0) or 0.0) for k in F])
+                n += 1
+            if n:
+                S.append(s)
+                N.append(n)
+        info["n_bars"], info["n_rolls"] = int(sum(N)), len(N)
+        return np.asarray(S, float).reshape(-1, 1 + len(keys)), np.asarray(N, float), info
+
+    Sg, Ng, ig = side(good)
+    Sl, Nl, il = side(low)
+    out: dict = {"total": None, "lo": None, "hi": None, "closure": None, "groups": [], "factors": [],
+                 "good": ig, "low": il, "check": {"n_bars": ig["n_bars"] + il["n_bars"], "off": ig["off"] + il["off"]},
+                 "capped": ig["capped"] + il["capped"], "paired": False}
+    if not len(Ng) or not len(Nl):
+        return out
+    mg, ml = Sg.sum(0) / Ng.sum(), Sl.sum(0) / Nl.sum()
+    d = ml - mg  # [margin, groups…, factors…]
+    total = -float(d[0])
+    dF = d[1 + len(G):]
+    out["total"] = round(total, 4)
+    out["closure"] = round(total - float(dF.sum()), 4)
+    lo = hi = None
+    if len(Ng) >= MIN_ROLLS and len(Nl) >= MIN_ROLLS:
+        rng = np.random.default_rng(seed_of(key))
+        ia = rng.integers(0, len(Ng), size=(N_BOOT, len(Ng)))
+        ib = rng.integers(0, len(Nl), size=(N_BOOT, len(Nl)))
+        bd = Sl[ib].sum(1) / Nl[ib].sum(1)[:, None] - Sg[ia].sum(1) / Ng[ia].sum(1)[:, None]  # [boot × (1 + keys)]
+        bd[:, 0] = -bd[:, 0]
+        lo, hi = np.quantile(bd, 0.025, axis=0), np.quantile(bd, 0.975, axis=0)
+        out["lo"], out["hi"] = round(float(lo[0]), 4), round(float(hi[0]), 4)
+    for i, k in enumerate(keys, start=1):
+        row = {"key": k, "name": _labels.name(k), "d": round(float(d[i]), 4), "good": round(float(mg[i]), 4), "low": round(float(ml[i]), 4),
+               "lo": None if lo is None else round(float(lo[i]), 4), "hi": None if hi is None else round(float(hi[i]), 4)}
+        if k in _cause.FACTOR_GROUP:
+            row["group"] = _cause.FACTOR_GROUP[k]
+            out["factors"].append(row)
+        else:
+            out["groups"].append(row)
+    for s in (ig, il):
+        s["off_mean"] = round(s.pop("off_sum") / s["n_bars"], 4) if s["n_bars"] else None  # (the side's mean of (100 − Σ) − margin)
+    return out
