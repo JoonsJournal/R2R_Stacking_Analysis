@@ -94,3 +94,15 @@
 | M5 | 띠 ④ 를 요인마다 '누구의 것인가(설비 사이 · 롤 사이 · 롤 안 bar)'로 — levels.parts 를 modelfit 의 bar 표로 부름 | S8-24a 3 · 현장 둘째 판 수 뒤 걸음 0 |
 | M6 | 쓰지 않게 된 낱말 baro.mf.ph.fit · baro.mf.others | rc10 정리 |
 | M7 | '100 넘게 쓴 bar'(요인 합 > 100 인데 마진 90 대) — 어긋남의 거의 모두(CM01 −1.98 / −1.92) · 현장 첫 수도 어긋남 25 % | 엔진의 요인 셈(barshape)을 볼 일 — 0.7 에서는 손대지 않음(U-93) · 0.8 물음으로 |
+
+### 3c. 12/18 처음 구간(S8-25 다 · S8-25a · NOTE_1218b) — 걸음 0 앞의 재료 (글만)
+
+| # | 것 | 바탕 |
+|---|---|---|
+| E1 | `backend/app/eqview/early.py`(순수) — field_settle 의 curves · median_curve · find_cuts · node_vals 를 그대로 · bar 마다 구간 변화 · 잃은 마진을 함수로 · barshape 0 | PRE_early §4 |
+| E2 | 읽기는 호출자가 `pq.read_table(columns=…, filters=uid in …)` 로 — 앱의 LazyLayers(열 전부 · 설비 8 캐시)를 거치지 않음 · 두 층씩 줄인 뒤 원래 표를 놓음 | PRE_early §2 · §6(CM03 1.01 GB) |
+| E3 | warm 에는 얹지 않음 — 창을 열 때 고른 모델 하나 · 또는 `<ds>/early/<model>.json` 을 L1 끝 훅에서 | PRE_early §3 · §6 |
+| E4 | 모드 어휘 하나로 — 성분 비교(Tx Ty Sx Sy Ax By Kx Ky · 칸 눈금) ↔ layer_disp(tx ty dx dy rot shear · 층 눈금) | PRE_early §1 |
+| E5 | 그림: 성분 비교 Panel(층 x · 신호 여덟 · Datum 칠) + 꺾이는 층 세로선 · M1MarginLine 을 무리 둘로 · 구간 폭포(모델 맞춤 FallBar 의 걸음 = 구간) | PRE_early §5 |
+| E6 | 가설 가르기(NOTE_1218b): 처음 구간에서 X · Y 가 서로 반대(장력 A) / 같은 쪽(열 · 받침 · 측정 B C F) · 골짜기가 늘 같은 층이면 조건(E) — 같은 읽기에 X · Y 를 나란히 | NOTE_1218b §2 |
+| E7 | field_settle `load()` 의 설비 폴더 이름 `%XX` 바뀜 — 현장 설비 이름에 `.` · 빈칸이 있으면 모든 파일을 읽음 | PRE_early §2 주의 — 검토자에게 알림 |
