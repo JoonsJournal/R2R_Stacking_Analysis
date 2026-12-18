@@ -16,7 +16,7 @@ import { GLYPH_KEYS } from '../lib/glyphs';
 import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
 import { repAnswer, repOf } from './rep';
-import { bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, isWant0, mmdd, moveEq, moveOff, pct1, pp, sharedAxis, stepsSum, waterfallSteps,
+import { bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, isWant0, mmdd, moveEq, moveOff, pct1, pp, sharedAxis, sizeUnit, stepsSum, waterfallSteps,
   type Answer, type Factor, type Metric, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
 const BLUE = PLATE_BL, ORANGE = PLATE_OR, YELLOW = '#eab308', GREY = '#9AA0A6';
@@ -277,7 +277,7 @@ function Phenomena({ d }: { d: Answer }) {
                 {g != null && <circle cx={5 + (g / 100) * W} cy={9} r={4} fill="var(--surface-1, #fff)" stroke={BLUE} strokeWidth={2} />}
                 {l != null && <circle cx={5 + (l / 100) * W} cy={9} r={4} fill={ORANGE} />}</svg>
                 <div className="muted" style={{ fontSize: 10 }}>{`${pct1(g)} → ${pct1(l)} %`}</div></td>
-              <td style={{ padding: '3px 2px', textAlign: 'center', whiteSpace: 'nowrap' }}>{r.good.size == null && r.low.size == null ? '—' : `${r.good.size == null ? '—' : pct1(r.good.size)} → ${r.low.size == null ? '—' : pct1(r.low.size)}`}</td>
+              <td style={{ padding: '3px 2px', textAlign: 'center', whiteSpace: 'nowrap' }}>{r.good.size == null && r.low.size == null ? '—' : `${r.good.size == null ? '—' : pct1(r.good.size)} → ${r.low.size == null ? '—' : pct1(r.low.size)}${sizeUnit(r.key)}`}</td>
               <td style={{ padding: '3px 2px', textAlign: 'center' }} title={marks.join(' · ')}>{r.impact ? Object.values(r.impact).map((s) => (s ? MARK[s] ?? '—' : '—')).join(' ') : '—'}</td>
               <td style={{ padding: '3px 2px', textAlign: 'center', opacity: 0.45, whiteSpace: 'nowrap' }}>{t('baro.mf.later')}</td>
             </tr>; })}</tbody>

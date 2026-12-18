@@ -3,7 +3,7 @@
 // difference, the closure a step) · ② the shared axis and the histogram bars.
 import { describe, expect, it } from 'vitest';
 import { MODELFIT, bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, moveEq, moveOff, sharedAxis, splitName, stepsSum, waterfallSteps,
-  type Answer, type Factor, type Margins, type RankRow, type Ready } from './modelfit';
+  sizeUnit, type Answer, type Factor, type Margins, type RankRow, type Ready } from './modelfit';
 import { KINDS } from './kinds';
 import { cellOf, kindRows, levelOf } from './levels';
 import './terms';
@@ -142,5 +142,11 @@ describe('modelfit level row (§1)', () => {
   });
   it('the switch: on → no off · off → \'시험 — 꺼짐\'', () => {
     expect(KINDS.get('modelfit')?.off).toBe(MODELFIT.on ? undefined : 'baro.off.modelfit');
+  });
+});
+
+describe('modelfit ④ size unit', () => {
+  it('µm for the three sizes · × for the camera ratio · none for the rest', () => {
+    expect(['settle', 'radius', 'sway', 'cam_noise', 'jig', 'cam_flip'].map(sizeUnit)).toEqual([' µm', ' µm', ' µm', ' ×', '', '']);
   });
 });

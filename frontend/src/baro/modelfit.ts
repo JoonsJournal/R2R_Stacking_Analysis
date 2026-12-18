@@ -197,6 +197,8 @@ export function headNums(a: Answer): Head {
   return { diff, badGood: g?.bad_b ?? null, badLow: l?.bad_b ?? null, top2: (w?.top ?? []).slice(0, 2).map((f) => splitName(f.name)[0]) };
 }
 
+/** ④ size unit per phenomenon (eqview/measure._read): settle · radius · sway = µm · cam_noise = × (its ratio) · others none. */
+export const sizeUnit = (k: string): string => (k === 'settle' || k === 'radius' || k === 'sway' ? ' µm' : k === 'cam_noise' ? ' ×' : '');
 export const pct1 = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v * 10) / 10}`);
 export const pp = (v: number | null | undefined, sign = false) => (v == null ? '—' : `${sign && v > 0 ? '+' : ''}${(Math.round(v * 100) / 100).toFixed(2)}`);
 /** 'YYYY-MM-DD…' → 'MM/DD'. */
