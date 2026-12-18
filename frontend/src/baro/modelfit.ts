@@ -54,17 +54,26 @@ export function groupsOf(v: unknown, model: string): string[] {
 
 export type Want = { size: number; trend: boolean; cam: boolean };
 export const WANT0: Want = { size: 2, trend: false, cam: false };
-/** The first groups by the window's options (the server's rule — §2-1 — with the size · trend · camera set here): the comparable
- *  ones (and the trend ones when asked, or when too few) without the camera-marked ones (unless asked) — the top `size` good ·
- *  the bottom `size` low. Too few: null. `rows` in ranking order. */
+/** The first groups by the window's options (the server's rule — REVIEW S8-24 §3 사, with the size · trend · camera set here):
+ *  the comparable ones (with the trend ones when asked) without the camera-marked ones (unless asked) — `size` each when the
+ *  pool holds 2 × size, else as many as half the pool holds (two or three → one each); a pool under two → the trend ones
+ *  join (the same rule over them). Still under two: null. `loose` = a trend one is in a group. `rows` in ranking order. */
 export function firstGroups(rows: RankRow[], w: Want): { good: string[]; low: string[]; loose: boolean } | null {
   const k = Math.max(1, Math.min(MAX_GROUP, Math.round(w.size) || 2));
-  const tries: [Level[], boolean][] = w.trend ? [[['judge', 'trend'], true]] : [[['judge'], false], [['judge', 'trend'], true]];
-  for (const [levels, loose] of tries) {
+  const tries: Level[][] = w.trend ? [['judge', 'trend']] : [['judge'], ['judge', 'trend']];
+  const lv = new Map(rows.map((r) => [r.eq, r.level]));
+  for (const levels of tries) {
     const pool = rows.filter((r) => levels.includes(r.level) && (w.cam || !r.cam)).map((r) => r.eq);
-    if (pool.length >= 2 * k) return { good: pool.slice(0, k), low: pool.slice(pool.length - k), loose: loose && pool.some((e) => rows.find((r) => r.eq === e)?.level === 'trend') };
+    const n = Math.min(k, Math.floor(pool.length / 2));
+    if (n >= 1) { const good = pool.slice(0, n), low = pool.slice(pool.length - n); return { good, low, loose: [...good, ...low].some((e) => lv.get(e) === 'trend') }; }
   }
   return null;
+}
+/** The groups' members of the trend level (the chip '경향 포함' sits by the group that has one). */
+export const trendIn = (rows: RankRow[], eqs: string[]) => eqs.some((e) => rows.find((r) => r.eq === e)?.level === 'trend');
+/** [대표 bar 3D 나란히] (REVIEW S8-24 §2): each group's first equipment that has a representative bar — null for a group with none. */
+export function repPair(g: { good: string[]; low: string[] }, has: (eq: string) => boolean): [string | null, string | null] {
+  return [g.good.find(has) ?? null, g.low.find(has) ?? null];
 }
 export const isWant0 = (w: Want) => w.size === WANT0.size && w.trend === WANT0.trend && w.cam === WANT0.cam;
 
@@ -92,10 +101,14 @@ export function moveEq(g: { good: string[]; low: string[] }, eq: string, to: Mov
 // ── ① the ranking band ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type Col = { row: RankRow; x: number; side: 'good' | 'low' | null };
-export type BandLayout = { cols: Col[]; cannot: RankRow[]; w: number; scroll: boolean; y0: number; y1: number; boxes: { side: 'good' | 'low'; x0: number; x1: number }[] };
+export type BandLayout = { cols: Col[]; cannot: RankRow[]; w: number; scroll: boolean; y0: number; y1: number; boxes: { side: 'good' | 'low'; x0: number; x1: number }[]; cannotX: number };
+/** ① a column's width (REVIEW S8-24 §3 가): the window's width spread over the columns (the folded box one of them) — 84 ~ 150 px;
+ *  past 150 the band does not stretch further, under 84 it scrolls sideways. */
+export const COL_MIN = 84, COL_MAX = 150;
+export const bandCol = (n: number, avail: number, left: number) => Math.max(COL_MIN, Math.min(COL_MAX, Math.floor((avail - left - 8) / Math.max(1, n))));
 /** The columns (ranked, the ones that cannot be told apart folded at the end unless `open`) · the scale (every roll's middle ·
  *  interval · the model's middle, padded, at least 4 %p) · the group boxes (a run of neighbouring columns of one group each). */
-export function bandLayout(rows: RankRow[], groups: { good: string[]; low: string[] } | null, o: { colW: number; left: number; modelMid: number | null; open?: boolean }): BandLayout {
+export function bandLayout(rows: RankRow[], groups: { good: string[]; low: string[] } | null, o: { colW: number; left: number; modelMid: number | null; open?: boolean; width?: number }): BandLayout {
   const shown = rows.filter((r) => r.level !== 'cannot' || o.open), cannot = o.open ? [] : rows.filter((r) => r.level === 'cannot');
   const side = (eq: string) => (groups?.good.includes(eq) ? 'good' : groups?.low.includes(eq) ? 'low' : null);
   const cols = shown.map((row, i) => ({ row, x: o.left + (i + 0.5) * o.colW, side: side(row.eq) }) as Col);
@@ -114,29 +127,50 @@ export function bandLayout(rows: RankRow[], groups: { good: string[]; low: strin
     if (last && last.side === c.side && i > 0 && cols[i - 1].side === c.side) last.x1 = c.x + o.colW / 2;
     else boxes.push({ side: c.side, x0: c.x - o.colW / 2, x1: c.x + o.colW / 2 });
   });
-  const n = cols.length + (cannot.length ? 1 : 0);
-  return { cols, cannot, w: o.left + n * o.colW, scroll: rows.length > BAND_MAX, y0, y1, boxes };
+  const n = cols.length + (cannot.length ? 1 : 0), need = o.left + n * o.colW, w = Math.max(need, o.width ?? 0);
+  // (the folded box at the band's right end — 판 15 — when the band is wider than its columns)
+  const cannotX = w - o.colW / 2;
+  return { cols, cannot, w, scroll: rows.length > BAND_MAX || need > (o.width ?? Infinity), y0, y1, boxes, cannotX };
 }
 
 // ── ③ the waterfall (good mean → low mean) ─────────────────────────────────────────────────────────────────────────────
 
-export type Step = { key: string; name: string; en: string | null; d: number; from: number; to: number; kind: 'factor' | 'others' | 'less' | 'closure' };
+export type Step = { key: string; name: string; en: string | null; d: number; from: number; to: number; n: number; kind: 'factor' | 'others' | 'less' | 'lessOthers' | 'closure' };
 /** '경사 (Tilt)' → ['경사', 'Tilt'] (the server's names carry the English in brackets). */
 export function splitName(s: string): [string, string | null] {
   const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(s);
   return m ? [m[1], m[2]] : [s, null];
 }
-/** The steps: the five largest factors (used more by the low group — the margin goes down by d) · the others summed · the ones
- *  used less (d < 0 — the margin goes up) · the closure (total − Σ d: what the factors do not account for — its own step, so the
- *  steps always end at the low group's mean). from → to in margin %. */
+/** ③ at most this many steps (REVIEW S8-24 §3 나). */
+export const MAX_STEPS = 9;
+const TOP_MORE = 5, TOP_LESS = 2;
+/** The steps (REVIEW S8-24 §3 나): the five largest factors used more by the low group (the margin goes down by d) · '그 밖 n'
+ *  (the rest summed) · the two largest used less (d < 0 — the margin goes up) · '그 밖 덜 씀' (the rest of those summed) · the
+ *  closure (total − Σ d: what the factors do not account for — its own step, so the steps always end at the low group's mean).
+ *  Never more than MAX_STEPS: when all five kinds are there, the fifth 'more' factor joins '그 밖' (nothing is dropped — the sum
+ *  stays the margin difference). A 'rest' of exactly one known factor is shown by its name. from → to in margin %. */
 export function waterfallSteps(w: Ready, goodMean: number): Step[] {
+  const byKey = new Map(w.factors.map((f) => [f.key, f]));
+  const top = [...w.top].sort((a, b) => b.d - a.d).slice(0, TOP_MORE);
+  const restKeys = w.top.length > TOP_MORE ? [...w.top].sort((a, b) => b.d - a.d).slice(TOP_MORE).map((f) => f.key) : [];
+  const more = { n: w.others.n + restKeys.length, d: w.others.d + restKeys.reduce((a, k) => a + (byKey.get(k)?.d ?? 0), 0), keys: [...w.others.keys, ...restKeys] };
+  const lessAll = [...w.less].sort((a, b) => a.d - b.d);
+  const less = lessAll.slice(0, TOP_LESS), lessRest = lessAll.slice(TOP_LESS);
+  const lr = { n: lessRest.length, d: lessRest.reduce((a, f) => a + f.d, 0), keys: lessRest.map((f) => f.key) };
+  const hasClosure = w.closure != null && w.closure !== 0;
+  const count = () => top.length + (more.n > 0 && more.d !== 0 ? 1 : 0) + less.length + (lr.n > 0 && lr.d !== 0 ? 1 : 0) + (hasClosure ? 1 : 0);
+  while (count() > MAX_STEPS && top.length > 1) { const f = top.pop()!; more.n += 1; more.d += f.d; more.keys.unshift(f.key); }
   const out: Step[] = [];
   let at = goodMean;
-  const add = (key: string, name: string, d: number, kind: Step['kind']) => { const [a, en] = splitName(name); out.push({ key, name: a, en, d, from: at, to: at - d, kind }); at -= d; };
-  for (const f of w.top) add(f.key, f.name, f.d, 'factor');
-  if (w.others.n > 0 && w.others.d !== 0) add('others', '', w.others.d, 'others');
-  for (const f of w.less) add(f.key, f.name, f.d, 'less');
-  if (w.closure != null && w.closure !== 0) add('closure', '', w.closure, 'closure');
+  const add = (key: string, name: string, d: number, kind: Step['kind'], n = 1) => { const [a, en] = splitName(name); out.push({ key, name: a, en, d, from: at, to: at - d, n, kind }); at -= d; };
+  for (const f of top) add(f.key, f.name, f.d, 'factor');
+  if (more.n > 0 && more.d !== 0) {
+    const one = more.n === 1 ? byKey.get(more.keys[0]) : undefined;
+    if (one) add(one.key, one.name, more.d, 'factor'); else add('others', '', more.d, 'others', more.n);
+  }
+  for (const f of less) add(f.key, f.name, f.d, 'less');
+  if (lr.n > 0 && lr.d !== 0) { if (lr.n === 1) add(lessRest[0].key, lessRest[0].name, lr.d, 'less'); else add('others_less', '', lr.d, 'lessOthers', lr.n); }
+  if (hasClosure) add('closure', '', w.closure!, 'closure');
   return out;
 }
 /** Σ d of the steps (= total when the closure is a step). */
@@ -195,6 +229,15 @@ export function headNums(a: Answer): Head {
   const g = a.margins?.good, l = a.margins?.low;
   const diff = w?.total ?? (g?.mean != null && l?.mean != null ? Math.round((g.mean - l.mean) * 1e4) / 1e4 : null);
   return { diff, badGood: g?.bad_b ?? null, badLow: l?.bad_b ?? null, top2: (w?.top ?? []).slice(0, 2).map((f) => splitName(f.name)[0]) };
+}
+
+/** ④ the impact marks (REVIEW S8-24 §3 라): the low group's equipments all in one state → that one mark (eq null) · else one
+ *  per equipment, named. null — the phenomenon has none in 영향 보기. */
+export function impactMarks(imp: Record<string, string | null> | null): { eq: string | null; s: string | null }[] | null {
+  if (!imp) return null;
+  const e = Object.entries(imp);
+  if (!e.length) return null;
+  return e.every(([, s]) => s === e[0][1]) ? [{ eq: null, s: e[0][1] }] : e.map(([eq, s]) => ({ eq, s }));
 }
 
 /** ④ size unit per phenomenon (eqview/measure._read): settle · radius · sway = µm · cam_noise = × (its ratio) · others none. */

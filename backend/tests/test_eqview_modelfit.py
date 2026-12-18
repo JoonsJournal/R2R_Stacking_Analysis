@@ -56,14 +56,21 @@ def test_ranking_order_levels_and_the_default_groups():
 
 
 def test_loose_none_and_the_camera_equipments():
+    """REVIEW S8-24 §3 사: comparable non-camera ≥ 4 → two each · 2 ~ 3 → one each · fewer → the trend ones too (loose)."""
     t = _table({"E1": (3.0, 6, 10), "E2": (2.0, 6, 10), "E3": (1.0, 3, 6), "E4": (0.0, 3, 6)})
     rows = mf.rank(t, LV, "mid", "s")
-    assert mf.default_groups(rows) == {"good": ["E1", "E2"], "low": ["E3", "E4"], "loose": True}
+    assert mf.default_groups(rows) == {"good": ["E1"], "low": ["E2"], "loose": False}  # (two comparable — one each, no trend)
     rows_cam = mf.rank(t, LV, "mid", "s", cams={"E2"})
-    assert mf.default_groups(rows_cam) is None and rows_cam[1]["cam"] is True  # (three left — no groups)
+    assert rows_cam[1]["cam"] is True
+    assert mf.default_groups(rows_cam) == {"good": ["E1"], "low": ["E4"], "loose": True}  # (one comparable — the trend ones join)
+    assert mf.default_groups(mf.rank(t, LV, "mid", "s", cams={"E1", "E2"})) == {"good": ["E3"], "low": ["E4"], "loose": True}
+    assert mf.default_groups(mf.rank(t, LV, "mid", "s", cams={"E1", "E2", "E3"})) is None  # (one left)
+    three = mf.answer(_table({"E1": (0.0, 6, 10), "E2": (1.0, 6, 10), "E3": (2.0, 6, 10), "E4": (5.0, 3, 6)}), "M", LV, "set")
+    assert three["groups"]["good"] == ["E3"] and three["groups"]["low"] == ["E1"] and not three["groups"]["loose"] and three["why"] is None
+    assert three["waterfall"] is not None  # (three comparable — one each; the better trend one E4 stays out)
     one = mf.answer(_table({"E1": (0.0, 6, 10)}), "M", LV, "set")
     assert one["groups"] is None and one["why"] == "one_eq" and len(one["rows"]) == 1
-    few = mf.answer(_table({"E1": (0.0, 6, 10), "E2": (1.0, 6, 10), "E3": (2.0, 6, 10)}), "M", LV, "set")
+    few = mf.answer(_table({"E1": (0.0, 6, 10), "E7": (1.0, 1, 5)}), "M", LV, "set")
     assert few["groups"] is None and few["why"] == "few" and few["waterfall"] is None
     # (asked groups: taken as given — one each)
     asked = mf.answer(_table({"E1": (0.0, 6, 10), "E2": (1.0, 6, 10), "E3": (2.0, 6, 10)}), "M", LV, "set", good="E3", low="E1")

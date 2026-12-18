@@ -16,11 +16,13 @@ import { GLYPH_KEYS } from '../lib/glyphs';
 import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
 import { repAnswer, repOf } from './rep';
-import { bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, isWant0, mmdd, moveEq, moveOff, pct1, pp, sharedAxis, sizeUnit, stepsSum, waterfallSteps,
-  type Answer, type Factor, type Metric, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
+import { bandCol, bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, pp, repPair, sharedAxis, sizeUnit, stepsSum,
+  trendIn, waterfallSteps, type Answer, type Factor, type Metric, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
 const BLUE = PLATE_BL, ORANGE = PLATE_OR, YELLOW = '#eab308', GREY = '#9AA0A6';
 const METRICS: Metric[] = ['mid', 'b', 'c'];
+/** (REVIEW S8-24 §3 다) the explanation lines and the reading line. */
+const LINE = 14;
 
 // ── the one question (the body and the detail pane's parts ask the same — the store asks it once) ──────────────────────
 
@@ -85,17 +87,19 @@ export function ModelfitBody(p: BodyProps) {
     window.setTimeout(() => { p.open?.('eqsummary'); window.setTimeout(() => pickEq(eq), 0); }, 0);
   };
   const two = d?.groups ? [d.groups.good[0], d.groups.low[0]] : null;
-  // ([대표 bar 3D 나란히]: each first equipment's representative bar — the app's kept answer (baro/rep). A group with none (two
-  //  shapes · few bars · not reckoned) would open a 3D window that only says 'bar 를 고르세요': the button is off, the why said
-  //  per equipment in the ribbon's words. The answer not read yet: on, as the ribbon's gate)
+  // ([대표 bar 3D 나란히] — REVIEW S8-24 §2: each group's first equipment that HAS a representative bar — the app's kept answer
+  //  (baro/rep); the tooltip names the two used. A group with none (two shapes · few bars · not reckoned) → off, the why said per
+  //  equipment of that group in the ribbon's words. The answer not read yet: on with the groups' firsts, as the ribbon's gate)
   const repAns = c.root ? repAnswer(c.root) : null;
-  const off3d = two && repAns ? two.map((eq) => { const x = repOf(repAns, epRef(eq)); if ('ref' in x) return '';
-    const w = ['split', 'few', 'many', 'missing'].includes(x.why) ? x.why : 'none'; return `${eq} — ${t(`baro.rep.why.${w}`)}`; }).filter(Boolean).join(' · ') : '';
+  const repWhy = (eq: string) => { const x = repOf(repAns, epRef(eq)); if ('ref' in x) return null; return ['split', 'few', 'many', 'missing'].includes(x.why) ? x.why : 'none'; };
+  const pair3d: [string | null, string | null] | null = d?.groups ? (repAns ? repPair(d.groups, (eq) => repWhy(eq) == null) : [d.groups.good[0], d.groups.low[0]]) : null;
+  const off3d = d?.groups && pair3d ? (['good', 'low'] as const).map((sd, i) => (pair3d[i] ? ''
+    : `${t(sd === 'good' ? 'baro.mf.good' : 'baro.mf.low')}: ${d.groups![sd].map((eq) => `${eq} — ${t(`baro.rep.why.${repWhy(eq) ?? 'none'}`)}`).join(' · ')}`)).filter(Boolean).join(' / ') : '';
   // (§4 아래 단추: the two groups' first equipments × this model as two groups — the pick, then the window (원인 분석's 넘기기 way);
   //  the kinds that take one equipment × model (영향 보기 · 만약 보기) get the low group's first)
-  const pass = (kind: string, both: boolean) => {
-    if (!two) return;
-    const refs = (both ? two : [two[1]]).map(epRef);
+  const pass = (kind: string, both: boolean, eqs: (string | null)[] | null = two) => {
+    if (!eqs || eqs.some((e) => !e)) return;
+    const refs = (both ? eqs as string[] : [eqs[1] as string]).map(epRef);
     if (p.pickMany) p.pickMany(refs); else refs.forEach((x, i) => p.pick(x, i ? { ctrl: true } : {}));
     window.setTimeout(() => p.open?.(kind), 0);
   };
@@ -103,7 +107,7 @@ export function ModelfitBody(p: BodyProps) {
     <div data-testid="modelfit-body" data-model={model} data-state={!model ? 'none' : !d ? 'wait' : d.why ?? 'ready'} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <Head c={c} />
       {c.models.length > 1 && <div className="small muted" data-testid="modelfit-pages" style={{ padding: '2px 8px' }}>{t('baro.mf.pages', { n: c.models.length, k: Math.max(1, c.models.indexOf(model) + 1), name: model })}</div>}
-      <div style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'auto', opacity: c.old ? 0.55 : 1 }} onClick={() => setPop(null)}>
+      <div data-testid="modelfit-scroll" style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'auto', opacity: c.old ? 0.55 : 1, display: 'flex', flexDirection: 'column' }} onClick={() => setPop(null)}>
         {!model ? <div className="empty small">{t('baro.mf.pick')}</div>
           : !d ? <div className="empty small" data-testid="modelfit-wait">{t('baro.mf.wait')}</div>
           : d.why === 'no_bars' ? <div className="empty small" data-testid="modelfit-empty">{t('baro.mf.noBars', { model })}</div>
@@ -114,10 +118,12 @@ export function ModelfitBody(p: BodyProps) {
             {d.why === 'one_eq' ? <div className="small muted" data-testid="modelfit-state" data-why="one_eq" style={{ padding: 10 }}>{t('baro.mf.oneEq')}</div>
               : !d.groups ? <div className="small muted" data-testid="modelfit-state" data-why="few" style={{ padding: 10 }}>{t('baro.mf.few', { n: d.head.n_eq })}</div>
               : <Chain d={d} hover={d.rows.find((r) => r.eq === hover) ?? null} factor={String(opt.factor ?? '')} setFactor={(k) => setOpt('factor', k)} />}
-            {d.groups && <div className="row small" data-testid="modelfit-buttons" style={{ gap: 6, padding: '6px 8px', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--stroke-1)' }}>
-              <span className="muted" style={{ flex: '1 1 320px' }} data-testid="modelfit-read">{readLine(d)}</span>
+            {d.groups && <div className="row small" data-testid="modelfit-buttons" style={{ flex: 'none', gap: 6, padding: '6px 8px', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--stroke-1)' }}>
+              <span style={{ flex: '1 1 320px', fontSize: LINE, color: 'var(--ink)' }} data-testid="modelfit-read">{readLine(d)}</span>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="bar3d" aria-disabled={off3d ? true : undefined} data-off={off3d || undefined}
-                title={off3d || t('baro.mf.go.both')} style={off3d ? { opacity: 0.5, cursor: 'not-allowed' } : undefined} onClick={() => { if (!off3d) pass('bar3d', true); }}>{t('baro.mf.go.bar3d')}</button>
+                data-eqs={pair3d ? pair3d.filter(Boolean).join(',') : undefined}
+                title={off3d || t('baro.mf.go.bar3dTip', { a: pair3d?.[0] ?? '—', b: pair3d?.[1] ?? '—' })} style={off3d ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+                onClick={() => { if (!off3d) pass('bar3d', true, pair3d); }}>{t('baro.mf.go.bar3d')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="fprun" title={t('baro.mf.go.both')} onClick={() => pass('fprun', true)}>{t('baro.kind.fprun')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="partcmp" title={t('baro.mf.go.both')} onClick={() => pass('partcmp', true)}>{t('baro.mf.go.partcmp')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="impact" title={t('baro.mf.go.low')} onClick={() => pass('impact', false)}>{t('baro.mf.go.impact')}</button>
@@ -161,31 +167,43 @@ const Num = ({ v, k, faint }: { v: string; k: string; faint?: boolean }) => (
 
 // ── ① who stacks it well ───────────────────────────────────────────────────────────────────────────────────────────────
 
-const COL = 84, LEFT = 40, H1 = 190, T1 = 22, B1 = 10;
+const LEFT = 40, H1 = 190, T1 = 22, B1 = 10;
 // (a double press told by two presses on one equipment within 450 ms — the first press changes the app's pick, which may draw the
 //  body again before the browser's dblclick, so the last press is kept outside the component)
 let lastPress = { eq: '', at: 0 };
 function Band({ d, c, groups, hover, setHover, sel, open, setOpen, onEq, onEq2, reset }: { d: Answer; c: Ctx; groups: { good: string[]; low: string[] }; hover: string | null; setHover: (e: string | null) => void;
   sel: string; open: boolean; setOpen: (v: boolean) => void; onEq: (eq: string, x: number, y: number) => void; onEq2: (eq: string) => void; reset: () => void }) {
-  const L = useMemo(() => bandLayout(d.rows, groups, { colW: COL, left: LEFT, modelMid: d.head.mid, open }), [d, groups.good.join(), groups.low.join(), open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (REVIEW S8-24 §3 가: the equipments spread to the window's width — a column 84 ~ 150 px, past that the band scrolls sideways)
+  const box = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState(1200);
+  useEffect(() => { const el = box.current; if (!el) return undefined; const ro = new ResizeObserver(() => setAvail(Math.max(360, el.clientWidth - 16))); ro.observe(el); return () => ro.disconnect(); }, []);
+  const nCol = (open ? d.rows.length : d.rows.filter((r) => r.level !== 'cannot').length) + (!open && d.rows.some((r) => r.level === 'cannot') ? 1 : 0);
+  const COL = bandCol(nCol, avail, LEFT);
+  const L = useMemo(() => bandLayout(d.rows, groups, { colW: COL, left: LEFT, modelMid: d.head.mid, open, width: avail }), [d, groups.good.join(), groups.low.join(), open, COL, avail]); // eslint-disable-line react-hooks/exhaustive-deps
   const Y = (v: number) => T1 + (1 - (v - L.y0) / (L.y1 - L.y0)) * (H1 - T1 - B1);
   const ticks = useMemo(() => { const st = L.y1 - L.y0 > 12 ? 4 : L.y1 - L.y0 > 6 ? 2 : 1; const o: number[] = []; for (let v = Math.ceil(L.y0 / st) * st; v <= L.y1; v += st) o.push(v); return o; }, [L.y0, L.y1]);
   const asked = !!d.groups?.asked;
+  const sbW = Math.min(COL - 24, 110);
+  // (REVIEW S8-24 §3 사: '경향 포함' — a chip by the name of the group that holds a trend one; on its first box only)
+  const chipAt = new Set<number>();
+  (['good', 'low'] as const).forEach((sd) => { const i = L.boxes.findIndex((x) => x.side === sd); if (i >= 0 && trendIn(d.rows, groups[sd])) chipAt.add(i); });
   return (
-    <div data-testid="modelfit-band" data-n={L.cols.length} data-cannot={L.cannot.length} data-scroll={L.scroll ? 1 : 0} style={{ padding: '6px 8px 2px' }}>
-      <div className="row small" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-        <b>{t('baro.mf.b1')}</b><span className="muted">{t('baro.mf.b1.legend')}</span>
+    <div ref={box} data-testid="modelfit-band" data-n={L.cols.length} data-cannot={L.cannot.length} data-scroll={L.scroll ? 1 : 0} data-col={COL} style={{ flex: 'none', padding: '6px 8px 2px' }}>
+      <div className="row" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <b className="small">{t('baro.mf.b1')}</b><span className="muted" style={{ fontSize: LINE }}>{t('baro.mf.b1.legend')}</span>
         <span style={{ flex: 1 }} />
-        {d.groups?.loose && <span className="muted" data-testid="modelfit-loose">{t('baro.mf.loose')}</span>}
         <button type="button" className="core-btn t-body" data-testid="modelfit-reset" disabled={!asked} onClick={(e) => { e.stopPropagation(); reset(); }}>{t('baro.mf.reset')}</button>
       </div>
       <div style={{ overflowX: 'auto' }}>
-        <svg width={Math.max(L.w + 8, 360)} height={H1 + 62} role="img" aria-label={t('baro.mf.b1')}>
+        <svg width={L.w} height={H1 + 62} role="img" aria-label={t('baro.mf.b1')} data-testid="modelfit-band-svg" style={{ display: 'block' }}>
           <text x={4} y={12} fontSize={10} fill="currentColor" opacity={0.7}>{t('baro.mf.axis')}</text>
           {ticks.map((v) => <g key={v}><line x1={LEFT - 4} x2={L.w} y1={Y(v)} y2={Y(v)} stroke="currentColor" strokeOpacity={0.1} /><text x={LEFT - 6} y={Y(v) + 3} fontSize={10} textAnchor="end" fill="currentColor">{v}</text></g>)}
-          {L.boxes.map((b, i) => { const col = b.side === 'good' ? BLUE : ORANGE; return <g key={i} data-testid="modelfit-box" data-side={b.side}>
+          {L.boxes.map((b, i) => { const col = b.side === 'good' ? BLUE : ORANGE, cx = (b.x0 + b.x1) / 2; return <g key={i} data-testid="modelfit-box" data-side={b.side}>
             <rect x={b.x0 + 2} y={T1 - 4} width={b.x1 - b.x0 - 4} height={H1 + 56 - T1} rx={6} fill={col} fillOpacity={0.1} stroke={col} strokeOpacity={0.7} />
-            <text x={(b.x0 + b.x1) / 2} y={T1 - 8} fontSize={11} fontWeight={700} textAnchor="middle" fill={col}>{t(b.side === 'good' ? 'baro.mf.good' : 'baro.mf.low')}</text></g>; })}
+            <text x={chipAt.has(i) ? cx - 30 : cx} y={T1 - 8} fontSize={12} fontWeight={700} textAnchor="middle" fill={col}>{t(b.side === 'good' ? 'baro.mf.good' : 'baro.mf.low')}</text>
+            {chipAt.has(i) && <g data-testid="modelfit-loose" data-side={b.side}><title>{t('baro.mf.looseTip')}</title>
+              <rect x={cx + 6} y={T1 - 20} width={56} height={15} rx={7.5} fill={col} fillOpacity={0.18} stroke={col} strokeOpacity={0.8} />
+              <text x={cx + 34} y={T1 - 9} fontSize={10} textAnchor="middle" fill={col}>{t('baro.mf.loose')}</text></g>}</g>; })}
           {d.head.mid != null && <g><line x1={LEFT} x2={LEFT + L.cols.length * COL} y1={Y(d.head.mid)} y2={Y(d.head.mid)} stroke="currentColor" strokeOpacity={0.5} strokeDasharray="4 4" />
             <text x={LEFT + L.cols.length * COL - 2} y={Y(d.head.mid) - 3} fontSize={10} textAnchor="end" fill="currentColor" opacity={0.8}>{t('baro.mf.modelMid', { v: pct1(d.head.mid) })}</text></g>}
           {L.cols.map(({ row: r, x, side }) => {
@@ -196,21 +214,21 @@ function Band({ d, c, groups, hover, setHover, sel, open, setOpen, onEq, onEq2, 
               onClick={(e) => { e.stopPropagation(); const now = Date.now(), two = lastPress.eq === r.eq && now - lastPress.at < 450; lastPress = two ? { eq: '', at: 0 } : { eq: r.eq, at: now }; if (two) onEq2(r.eq); else onEq(r.eq, x + COL / 2 - 8, H1 + 10); }}>
               <rect x={x - COL / 2 + 4} y={T1} width={COL - 8} height={H1 + 50 - T1} fill="transparent" stroke={sel === r.eq || hover === r.eq ? 'currentColor' : 'none'} strokeOpacity={sel === r.eq ? 0.5 : 0.2} rx={4} />
               <title>{tip}</title>
-              {r.roll_mids.map((m, i) => <circle key={m.roll} data-testid="modelfit-roll" cx={x + ((i % 5) - 2) * 4.5} cy={Y(m.mid)} r={2} fill={col} fillOpacity={0.6}><title>{`${m.roll} · ${pct1(m.mid)} % · bar ${m.n}`}</title></circle>)}
+              {r.roll_mids.map((m, i) => <circle key={m.roll} data-testid="modelfit-roll" cx={x + ((i % 5) - 2) * 5} cy={Y(m.mid)} r={2.2} fill={col} fillOpacity={0.6}><title>{`${m.roll} · ${pct1(m.mid)} % · bar ${m.n}`}</title></circle>)}
               {r.lo != null && r.hi != null && <line x1={x} x2={x} y1={Y(r.hi)} y2={Y(r.lo)} stroke={col} strokeWidth={1.5} />}
-              <circle cx={x} cy={Y(r.mid)} r={6} fill={big ? col : 'var(--surface-1, #fff)'} stroke={col} strokeWidth={2} />
-              {r.tag && <text x={x + 14} y={T1 + 10} fontSize={11} fill="currentColor" data-testid="modelfit-tag" data-tag={r.tag}><title>{t(`baro.mf.tag.${r.tag}`)}</title>{r.tag === 'base' ? '◆' : '◇'}</text>}
+              <circle cx={x} cy={Y(r.mid)} r={6.5} fill={big ? col : 'var(--surface-1, #fff)'} stroke={col} strokeWidth={2} />
+              {r.tag && <text x={x + 16} y={T1 + 10} fontSize={11} fill="currentColor" data-testid="modelfit-tag" data-tag={r.tag}><title>{t(`baro.mf.tag.${r.tag}`)}</title>{r.tag === 'base' ? '◆' : '◇'}</text>}
               {r.cam && <g data-testid="modelfit-cam"><rect x={x - 22} y={T1 + 1} width={44} height={13} rx={6} fill={YELLOW} /><text x={x} y={T1 + 11} fontSize={9} textAnchor="middle" fill="#1f2937">{t('baro.mf.cam')}</text><title>{t('baro.mf.camTip')}</title></g>}
-              <text x={x} y={H1 + 4} fontSize={11} fontWeight={600} textAnchor="middle" fill="currentColor">{r.eq}</text>
-              <text x={x} y={H1 + 17} fontSize={9.5} textAnchor="middle" fill="currentColor" opacity={0.75}>{t('baro.mf.rb', { r: r.n_rolls, b: r.n_bars })}</text>
-              <ShareBar x={x - 28} y={H1 + 22} w={56} s={r.share} />
-              <text x={x} y={H1 + 41} fontSize={9.5} textAnchor="middle" fill="currentColor" data-testid="modelfit-badb" data-v={r.bad_b}>{t('baro.mf.badB', { v: pct1(r.bad_b) })}</text>
+              <text x={x} y={H1 + 4} fontSize={12} fontWeight={600} textAnchor="middle" fill="currentColor">{r.eq}</text>
+              <text x={x} y={H1 + 17} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.75}>{t('baro.mf.rb', { r: r.n_rolls, b: r.n_bars })}</text>
+              <ShareBar x={x - sbW / 2} y={H1 + 22} w={sbW} s={r.share} />
+              <text x={x} y={H1 + 41} fontSize={10} textAnchor="middle" fill="currentColor" data-testid="modelfit-badb" data-v={r.bad_b}>{t('baro.mf.badB', { v: pct1(r.bad_b) })}</text>
             </g>;
           })}
-          {L.cannot.length > 0 && (() => { const x = LEFT + L.cols.length * COL + COL / 2; return <g data-testid="modelfit-cannot" style={{ cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+          {L.cannot.length > 0 && (() => { const x = L.cannotX; return <g data-testid="modelfit-cannot" style={{ cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
             <rect x={x - COL / 2 + 4} y={T1} width={COL - 8} height={H1 + 50 - T1} rx={6} fill="none" stroke="currentColor" strokeOpacity={0.4} strokeDasharray="4 4" />
             {L.cannot.map((r, i) => <circle key={r.eq} cx={x - 20 + (i % 5) * 10} cy={Y(Math.min(L.y1, Math.max(L.y0, r.mid)))} r={3.5} fill="none" stroke="currentColor" strokeOpacity={0.6}><title>{`${r.eq} · ${pct1(r.mid)} %`}</title></circle>)}
-            <text x={x} y={H1 + 4} fontSize={10.5} textAnchor="middle" fill="currentColor">{t('baro.mf.cannotN', { n: L.cannot.length })}</text>
+            <text x={x} y={H1 + 4} fontSize={11} textAnchor="middle" fill="currentColor">{t('baro.mf.cannotN', { n: L.cannot.length })}</text>
             <text x={x} y={H1 + 30} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.75}>{t('baro.mf.unfold')}</text></g>; })()}
         </svg>
       </div>
@@ -246,125 +264,157 @@ function Chain({ d, hover, factor, setFactor }: { d: Answer; hover: RankRow | nu
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
   useEffect(() => { const el = box.current; if (!el) return undefined; const ro = new ResizeObserver(() => setW(Math.max(560, el.clientWidth))); ro.observe(el); return () => ro.disconnect(); }, []);
+  // (REVIEW S8-24 §3 가 · 마: wide — ④ ③② side by side filling the height left (at least 420 px) · narrow — ③② first, ④ under them)
+  const wide = w >= 1400;
   return (
-    <div ref={box} style={{ display: 'grid', gridTemplateColumns: w >= 1400 ? 'minmax(300px, 0.8fr) minmax(0, 2fr)' : 'minmax(0, 1fr)', gap: 10, padding: '4px 8px' }}>
-      <Phenomena d={d} />
-      <FallAndGrade d={d} hover={hover} factor={factor} setFactor={setFactor} />
+    <div ref={box} data-testid="modelfit-chainbox" data-wide={wide ? 1 : 0} style={{ flex: wide ? '1 0 420px' : 'none', minHeight: wide ? 420 : undefined, display: 'grid',
+      gridTemplateColumns: wide ? 'minmax(340px, 0.8fr) minmax(0, 2fr)' : 'minmax(0, 1fr)', gridTemplateRows: wide ? 'minmax(0, 1fr)' : undefined, gap: 10, padding: '4px 8px' }}>
+      {wide ? <><Phenomena d={d} /><FallAndGrade d={d} hover={hover} factor={factor} setFactor={setFactor} fill /></>
+        : <><FallAndGrade d={d} hover={hover} factor={factor} setFactor={setFactor} fill={false} /><Phenomena d={d} /></>}
     </div>);
 }
 
 const MARK: Record<string, string> = { big: '●', small: '◐', none: '○', cannot: '—' };
-/** ④ (rc9 — read only): the seven phenomena · hit rolls good ○ ── ● low · the hit rolls' middle size · the impact marks kept
- *  for the low group's equipments ('—' none made). Dashed — '추정'; '좋은 수준으로 맞추면' · '설명되는 몫' are 0.7.1's. */
+const markOf = (s: string | null) => (s ? MARK[s] ?? '—' : '—');
+/** ④ (rc9 — read only): the seven phenomena · hit rolls good ○ ── ● low on a 0 ~ 100 % axis · the hit rolls' middle size · the
+ *  impact marks kept for the low group's equipments (one when they agree, else each named — '—' none made). Dashed — '추정';
+ *  '좋은 수준으로 맞추면' · '설명되는 몫' are 0.7.1's — one line under the table (REVIEW S8-24 §3 라). */
 function Phenomena({ d }: { d: Answer }) {
   const ph = d.phenomena;
-  const W = 84;
+  const X = (v: number) => `${5 + v * 0.9}%`; // (the dumbbell: 0 ~ 100 % over 5 ~ 95 % of its cell)
+  const grid = [0, 50, 100];
   return (
-    <div data-testid="modelfit-ph" data-why={ph?.why ?? ''} style={{ border: '1.5px dashed var(--stroke-2, #888)', borderRadius: 8, padding: 8, minWidth: 0, overflowX: 'auto' }}>
+    <div data-testid="modelfit-ph" data-why={ph?.why ?? ''} style={{ border: '1.5px dashed var(--stroke-2, #888)', borderRadius: 8, padding: 8, minWidth: 0, minHeight: 0, overflow: 'auto' }}>
       <div className="row small" style={{ gap: 8, alignItems: 'baseline' }}><b>{t('baro.mf.b4')}</b>
         <span style={{ padding: '0 6px', border: '1px dashed currentColor', borderRadius: 10 }}>{t('baro.mf.guess')}</span></div>
       {!ph || ph.why ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.noPh')}</div> : <>
-        <table className="t-body small" style={{ borderCollapse: 'collapse', width: '100%', marginTop: 4 }}>
-          <thead><tr className="muted"><th style={{ textAlign: 'left', fontWeight: 500 }}>{t('baro.mf.ph.col')}</th><th style={{ fontWeight: 500 }}>{t('baro.mf.ph.hit')}</th><th style={{ fontWeight: 500 }}>{t('baro.mf.ph.size')}</th><th style={{ fontWeight: 500 }}>{t('baro.mf.ph.impact')}</th>
-            <th style={{ fontWeight: 500, opacity: 0.5 }}>{t('baro.mf.ph.fit')}</th></tr></thead>
+        <table className="t-body small" style={{ borderCollapse: 'collapse', width: '100%', marginTop: 4, tableLayout: 'auto' }}>
+          <thead><tr className="muted" style={{ whiteSpace: 'nowrap' }}><th style={{ textAlign: 'left', fontWeight: 500 }}>{t('baro.mf.ph.col')}</th><th style={{ fontWeight: 500, width: '46%' }} data-testid="modelfit-ph-hithead">{t('baro.mf.ph.hit')}</th>
+            <th style={{ fontWeight: 500 }}>{t('baro.mf.ph.size')}</th><th style={{ fontWeight: 500 }}>{t('baro.mf.ph.impact')}</th></tr></thead>
           <tbody>{ph.rows.map((r) => { const g = r.good.pct, l = r.low.pct;
-            const marks = r.impact ? Object.entries(r.impact).map(([e, s]) => `${e} ${s ? MARK[s] ?? '—' : '—'}`) : [];
+            const marks = impactMarks(r.impact);
             return <tr key={r.key} data-testid="modelfit-ph-row" data-key={r.key} data-good={g ?? ''} data-low={l ?? ''} style={{ borderTop: '1px solid var(--stroke-1)' }}>
-              <td style={{ padding: '3px 2px', whiteSpace: 'nowrap' }}><Glyph set="ph" k={r.key} size={18} /> {t(`baro.glyph.ph.${r.key}`)}</td>
-              <td style={{ padding: '3px 2px' }}><svg width={W + 10} height={18}><title>{t('baro.mf.ph.tip', { a: r.good.hit, b: r.good.seen, c: r.low.hit, d: r.low.seen })}</title>
-                <line x1={5} x2={W + 5} y1={9} y2={9} stroke="currentColor" strokeOpacity={0.12} />
-                {g != null && l != null && <line x1={5 + (g / 100) * W} x2={5 + (l / 100) * W} y1={9} y2={9} stroke="currentColor" strokeOpacity={0.6} strokeWidth={2} />}
-                {g != null && <circle cx={5 + (g / 100) * W} cy={9} r={4} fill="var(--surface-1, #fff)" stroke={BLUE} strokeWidth={2} />}
-                {l != null && <circle cx={5 + (l / 100) * W} cy={9} r={4} fill={ORANGE} />}</svg>
-                <div className="muted" style={{ fontSize: 10 }}>{`${pct1(g)} → ${pct1(l)} %`}</div></td>
-              <td style={{ padding: '3px 2px', textAlign: 'center', whiteSpace: 'nowrap' }}>{r.good.size == null && r.low.size == null ? '—' : `${r.good.size == null ? '—' : pct1(r.good.size)} → ${r.low.size == null ? '—' : pct1(r.low.size)}${sizeUnit(r.key)}`}</td>
-              <td style={{ padding: '3px 2px', textAlign: 'center' }} title={marks.join(' · ')}>{r.impact ? Object.values(r.impact).map((s) => (s ? MARK[s] ?? '—' : '—')).join(' ') : '—'}</td>
-              <td style={{ padding: '3px 2px', textAlign: 'center', opacity: 0.45, whiteSpace: 'nowrap' }}>{t('baro.mf.later')}</td>
-            </tr>; })}</tbody>
+              <td style={{ padding: '4px 2px', whiteSpace: 'nowrap' }}><Glyph set="ph" k={r.key} size={18} /> {t(`baro.glyph.ph.${r.key}`)}</td>
+              <td style={{ padding: '4px 2px' }}><svg width="100%" height={18} style={{ display: 'block' }}><title>{t('baro.mf.ph.tip', { a: r.good.hit, b: r.good.seen, c: r.low.hit, d: r.low.seen })}</title>
+                {grid.map((v) => <line key={v} x1={X(v)} x2={X(v)} y1={2} y2={16} stroke="currentColor" strokeOpacity={0.12} />)}
+                <line x1={X(0)} x2={X(100)} y1={9} y2={9} stroke="currentColor" strokeOpacity={0.12} />
+                {g != null && l != null && <line x1={X(g)} x2={X(l)} y1={9} y2={9} stroke="currentColor" strokeOpacity={0.6} strokeWidth={2} />}
+                {g != null && <circle cx={X(g)} cy={9} r={4.5} fill="var(--surface-1, #fff)" stroke={BLUE} strokeWidth={2} />}
+                {l != null && <circle cx={X(l)} cy={9} r={4.5} fill={ORANGE} />}</svg>
+                <div className="muted" style={{ fontSize: 10.5, paddingLeft: '5%' }}>{`${pct1(g)} → ${pct1(l)} %`}</div></td>
+              <td style={{ padding: '4px 2px', textAlign: 'center', whiteSpace: 'nowrap' }}>{r.good.size == null && r.low.size == null ? '—' : `${r.good.size == null ? '—' : pct1(r.good.size)} → ${r.low.size == null ? '—' : pct1(r.low.size)}${sizeUnit(r.key)}`}</td>
+              <td style={{ padding: '4px 2px', textAlign: 'center', whiteSpace: 'nowrap' }} data-testid="modelfit-ph-impact" data-n={marks?.length ?? 0}
+                title={r.impact ? Object.entries(r.impact).map(([e, x]) => `${e} ${markOf(x)}`).join(' · ') : undefined}>
+                {!marks ? '—' : marks.length === 1 ? markOf(marks[0].s) : marks.map((m) => `${m.eq} ${markOf(m.s)}`).join(' · ')}</td>
+            </tr>; })}
+            <tr><td /><td style={{ padding: '0 2px' }}><svg width="100%" height={14} style={{ display: 'block' }} data-testid="modelfit-ph-axis">
+              {grid.map((v) => <text key={v} x={X(v)} y={11} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.7}>{`${v} %`}</text>)}</svg></td><td /><td /></tr>
+          </tbody>
         </table>
-        <div className="small muted" style={{ marginTop: 6 }}>{t('baro.mf.ph.legend')}</div>
-        <div className="small" style={{ marginTop: 4, opacity: 0.5 }} data-testid="modelfit-ph-later">{t('baro.mf.ph.share')}</div>
+        <div className="muted" style={{ marginTop: 6, fontSize: LINE }}>{t('baro.mf.ph.legend')}</div>
+        <div style={{ marginTop: 4, opacity: 0.6, fontSize: LINE }} data-testid="modelfit-ph-later">{t('baro.mf.ph.share')}</div>
       </>}
     </div>);
 }
 
 /** ③ + ② on one margin axis: the waterfall from the good mean (blue line) down to the low mean (orange line) — the bars' sum
  *  is the head's margin difference (the closure a step of its own) — then the two groups' histograms back to back, their
- *  means on the same lines, the grade limits (yellow dashed — when one set holds for all) and the grade-share bars. */
-function FallAndGrade({ d, hover, factor, setFactor }: { d: Answer; hover: RankRow | null; factor: string; setFactor: (k: string) => void }) {
+ *  means on the same lines, the grade limits (yellow dashed — when one set holds for all) and the grade-share bars. `fill`:
+ *  the plot takes the height its cell has (REVIEW S8-24 §3 가); else a fixed height. */
+function FallAndGrade({ d, hover, factor, setFactor, fill }: { d: Answer; hover: RankRow | null; factor: string; setFactor: (k: string) => void; fill: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(820);
-  useEffect(() => { const el = box.current; if (!el) return undefined; const ro = new ResizeObserver(() => setW(Math.max(520, el.clientWidth))); ro.observe(el); return () => ro.disconnect(); }, []);
+  const [sz, setSz] = useState({ w: 820, h: 380 });
+  useEffect(() => { const el = box.current; if (!el) return undefined; const ro = new ResizeObserver(() => setSz({ w: Math.max(520, el.clientWidth), h: Math.max(300, el.clientHeight) })); ro.observe(el); return () => ro.disconnect(); }, []);
+  const w = sz.w;
   const m = d.margins!, wf = d.waterfall && d.waterfall.why === null ? (d.waterfall as Ready) : null;
   const gm = m.good?.mean ?? null, lm = m.low?.mean ?? null;
   const steps = useMemo(() => (wf && gm != null ? waterfallSteps(wf, gm) : []), [wf, gm]);
   const ax = useMemo(() => sharedAxis(m, steps), [m, steps]);
-  const H = 350, T = 16, B = 96, L = 36;
+  const H = fill ? sz.h : 380, T = 16, B = 104, L = 36;
   const Y = (v: number) => T + (1 - (v - ax.y0) / (ax.y1 - ax.y0)) * (H - T - B);
   const clampY = (v: number) => Y(Math.min(ax.y1, Math.max(ax.y0, v)));
-  const fallW = Math.round((w - L) * 0.64), gx0 = L + fallW + 20, gw = w - gx0 - 70, cx = gx0 + gw / 2;
+  const SB = 34, SG = 6; // (② the grade-share bars: width · gap)
+  const fallW = Math.round((w - L) * 0.62), gx0 = L + fallW + 20, gw = w - gx0 - (2 * SB + SG + 14), cx = gx0 + gw / 2;
   const slot = steps.length ? (fallW - 110) / steps.length : 0, X = (i: number) => L + 100 + (i + 0.5) * slot;
   const hg = histBars(m.good, m.lo, m.step, ax.y0, ax.y1), hl = histBars(m.low, m.lo, m.step, ax.y0, ax.y1);
   const ticks: number[] = []; { const st = ax.y1 - ax.y0 > 12 ? 4 : ax.y1 - ax.y0 > 6 ? 2 : 1; for (let v = Math.ceil(ax.y0 / st) * st; v <= ax.y1; v += st) ticks.push(v); }
   const lim = d.limits.limits;
   const sum = stepsSum(steps);
+  // (REVIEW S8-24 §3 바: 'B 이하 a % → b %' — 16 px bold, good blue · low orange; the term's words kept, its two numbers coloured)
+  const bl = t('baro.mf.badLine', { a: '\u0001', b: '\u0002' }).split(/(\u0001|\u0002)/);
+  const shareX = w - (2 * SB + SG) - 4;
   return (
-    <div ref={box} data-testid="modelfit-chain" style={{ minWidth: 0 }}>
+    <div data-testid="modelfit-chain" style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div className="row small" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <b>{t('baro.mf.b3')}</b><span style={{ padding: '0 6px', border: '1px solid currentColor', borderRadius: 10 }}>{t('baro.mf.calc')}</span><span className="muted">{t('baro.mf.b3.one')}</span>
         <span style={{ flex: 1 }} /><b>{t('baro.mf.b2')}</b><span className="muted">{t('baro.mf.b2.one')}</span>
       </div>
-      <svg width={w} height={H} role="img" aria-label={t('baro.mf.b3')} data-testid="modelfit-fall" data-sum={sum.toFixed(4)} data-total={wf?.total ?? ''} data-steps={steps.length} data-y0={ax.y0} data-y1={ax.y1}>
-        <text x={2} y={10} fontSize={10} fill="currentColor" opacity={0.7}>{t('baro.mf.axis')}</text>
-        {ticks.map((v) => <g key={v}><line x1={L} x2={w - 60} y1={Y(v)} y2={Y(v)} stroke="currentColor" strokeOpacity={0.1} /><text x={L - 4} y={Y(v) + 3} fontSize={10} textAnchor="end" fill="currentColor">{v}</text></g>)}
-        {/* the two means — from the waterfall's start · end straight to ②'s mean dots */}
-        {gm != null && <g data-testid="modelfit-mean" data-side="good" data-v={gm}><line x1={L} x2={cx} y1={clampY(gm)} y2={clampY(gm)} stroke={BLUE} strokeWidth={1.2} strokeDasharray="2 3" />
-          <line x1={L} x2={L + 96} y1={clampY(gm)} y2={clampY(gm)} stroke={BLUE} strokeWidth={3} /><text x={L + 2} y={clampY(gm) - 5} fontSize={11} fontWeight={700} fill={BLUE}>{t('baro.mf.goodMean', { v: pct1(gm) })}</text></g>}
-        {lm != null && <g data-testid="modelfit-mean" data-side="low" data-v={lm}><line x1={steps.length ? X(steps.length - 1) : L} x2={cx} y1={clampY(lm)} y2={clampY(lm)} stroke={ORANGE} strokeWidth={2} />
-          <text x={cx - 6} y={clampY(lm) + 14} fontSize={11} fontWeight={700} textAnchor="end" fill={ORANGE}>{t('baro.mf.lowMean', { v: pct1(lm) })}</text></g>}
-        {!wf ? <text x={L + 70} y={H / 2} fontSize={12} fill="currentColor" data-testid="modelfit-nofactors">{t('baro.mf.noFactors')}</text>
-          : steps.map((s, i) => <FallBar key={s.key} s={s} x={X(i)} w={Math.min(48, slot * 0.7)} Y={clampY} yLabel={H - B + 14 + (slot < 90 && i % 2 ? 26 : 0)} on={factor === s.key} onPick={() => setFactor(s.key)}
-            next={i < steps.length - 1 ? X(i + 1) : null} />)}
-        {/* ② back to back: good left (blue) · low right (orange) */}
-        <line x1={cx} x2={cx} y1={T} y2={H - B} stroke="currentColor" strokeOpacity={0.3} />
-        {hg.bars.map((b, i) => <rect key={`g${i}`} data-testid="modelfit-hist" data-side="good" x={cx - b.w * (gw / 2 - 4)} y={Y(b.b)} width={b.w * (gw / 2 - 4)} height={Math.max(1, Y(b.a) - Y(b.b) - 0.5)} fill={BLUE} fillOpacity={0.55}><title>{`${b.a} ~ ${b.b} % · bar ${b.n}`}</title></rect>)}
-        {hl.bars.map((b, i) => <rect key={`l${i}`} data-testid="modelfit-hist" data-side="low" x={cx} y={Y(b.b)} width={b.w * (gw / 2 - 4)} height={Math.max(1, Y(b.a) - Y(b.b) - 0.5)} fill={ORANGE} fillOpacity={0.55}><title>{`${b.a} ~ ${b.b} % · bar ${b.n}`}</title></rect>)}
-        {gm != null && <circle cx={cx} cy={clampY(gm)} r={4.5} fill={BLUE} />}
-        {lm != null && <circle cx={cx} cy={clampY(lm)} r={4.5} fill={ORANGE} />}
-        {(hg.below + hl.below > 0) && <text x={cx} y={H - B + 12} fontSize={9.5} textAnchor="middle" fill="currentColor" opacity={0.7}>{t('baro.mf.below', { a: hg.below, b: hl.below })}</text>}
-        {lim && (['A', 'B', 'C'] as const).map((k, i) => { const v = lim[k]; if (v == null || v <= ax.y0 || v >= ax.y1) return null;
-          return <g key={k} data-testid="modelfit-limit" data-k={k} data-v={v}><line x1={gx0} x2={gx0 + gw} y1={Y(v)} y2={Y(v)} stroke={YELLOW} strokeDasharray="5 4" strokeWidth={1.4} />
-            <text x={gx0} y={Y(v) - 3} fontSize={10} fill={YELLOW}>{`${k} | ${['B', 'C', 'D'][i]}`}</text></g>; })}
-        {(['good', 'low'] as const).map((sd, i) => { const s = m[sd]?.share; if (!s) return null; const x = w - 56 + i * 26, h = H - B - T;
-          const a = (s.A ?? 0) / 100, b = (s.B ?? 0) / 100, cc = (s.C ?? 0) / 100, col = sd === 'good' ? BLUE : ORANGE;
-          return <g key={sd} data-testid="modelfit-share" data-side={sd} data-a={s.A ?? ''}><title>{`A ${pct1(s.A)} · B ${pct1(s.B)} · C ${pct1(s.C)} %`}</title>
-            <rect x={x} y={T} width={18} height={h * a} fill={col} fillOpacity={0.35} /><rect x={x} y={T + h * a} width={18} height={h * b} fill={col} fillOpacity={0.7} /><rect x={x} y={T + h * (a + b)} width={18} height={h * cc} fill={col} />
-            <text x={x + 9} y={H - B + 12} fontSize={10} textAnchor="middle" fill={col}>{t(sd === 'good' ? 'baro.mf.goodS' : 'baro.mf.lowS')}</text></g>; })}
-        {hover && <g data-testid="modelfit-hover" data-eq={hover.eq}><line x1={L} x2={w - 60} y1={clampY(hover.mid)} y2={clampY(hover.mid)} stroke="currentColor" strokeOpacity={0.45} strokeDasharray="1 3" />
-          <text x={w - 62} y={clampY(hover.mid) - 3} fontSize={10} textAnchor="end" fill="currentColor" opacity={0.8}>{`${hover.eq} ${pct1(hover.mid)}`}</text></g>}
-        <text x={gx0 + gw / 2} y={H - 22} fontSize={12} textAnchor="middle" fill="currentColor" data-testid="modelfit-badline">{t('baro.mf.badLine', { a: pct1(m.good?.bad_b), b: pct1(m.low?.bad_b) })}</text>
-      </svg>
-      {wf && <div className="small muted" data-testid="modelfit-fall-foot">{t('baro.mf.fallFoot', { d: pp(wf.total) })}</div>}
-      {wf?.loud && <div className="small" data-testid="modelfit-loud" style={{ color: ORANGE }}>{t('baro.mf.loud', { x: pp(Math.abs(wf.closure ?? 0)), n: wf.off_bars })}</div>}
-      {wf && wf.capped > 0 && <div className="small muted">{t('baro.mf.capped', { n: wf.capped })}</div>}
+      <div ref={box} style={{ position: 'relative', flex: fill ? '1 1 auto' : 'none', minHeight: fill ? 300 : undefined, height: fill ? undefined : H }}>
+        <svg width={w} height={H} role="img" aria-label={t('baro.mf.b3')} data-testid="modelfit-fall" data-sum={sum.toFixed(4)} data-total={wf?.total ?? ''} data-steps={steps.length} data-y0={ax.y0} data-y1={ax.y1}
+          style={{ position: 'absolute', left: 0, top: 0 }}>
+          <text x={2} y={10} fontSize={10} fill="currentColor" opacity={0.7}>{t('baro.mf.axis')}</text>
+          {ticks.map((v) => <g key={v}><line x1={L} x2={shareX - 6} y1={Y(v)} y2={Y(v)} stroke="currentColor" strokeOpacity={0.1} /><text x={L - 4} y={Y(v) + 3} fontSize={10} textAnchor="end" fill="currentColor">{v}</text></g>)}
+          {/* the two means — from the waterfall's start · end straight to ②'s mean dots */}
+          {gm != null && <g data-testid="modelfit-mean" data-side="good" data-v={gm}><line x1={L} x2={cx} y1={clampY(gm)} y2={clampY(gm)} stroke={BLUE} strokeWidth={1.2} strokeDasharray="2 3" />
+            <line x1={L} x2={L + 96} y1={clampY(gm)} y2={clampY(gm)} stroke={BLUE} strokeWidth={3} /><text x={L + 2} y={clampY(gm) - 5} fontSize={12} fontWeight={700} fill={BLUE}>{t('baro.mf.goodMean', { v: pct1(gm) })}</text></g>}
+          {lm != null && <g data-testid="modelfit-mean" data-side="low" data-v={lm}><line x1={steps.length ? X(steps.length - 1) : L} x2={cx} y1={clampY(lm)} y2={clampY(lm)} stroke={ORANGE} strokeWidth={2} />
+            <text x={cx - 6} y={clampY(lm) + 14} fontSize={12} fontWeight={700} textAnchor="end" fill={ORANGE}>{t('baro.mf.lowMean', { v: pct1(lm) })}</text></g>}
+          {!wf ? <text x={L + 70} y={H / 2} fontSize={12} fill="currentColor" data-testid="modelfit-nofactors">{t('baro.mf.noFactors')}</text>
+            : steps.map((s, i) => <FallBar key={s.key} s={s} x={X(i)} w={Math.min(52, slot * 0.66)} slot={slot} Y={clampY} yLabel={H - B + 12} on={factor === s.key} onPick={() => setFactor(s.key)}
+              next={i < steps.length - 1 ? X(i + 1) : null} />)}
+          {/* ② back to back: good left (blue) · low right (orange) */}
+          <line x1={cx} x2={cx} y1={T} y2={H - B} stroke="currentColor" strokeOpacity={0.3} />
+          {hg.bars.map((b, i) => <rect key={`g${i}`} data-testid="modelfit-hist" data-side="good" x={cx - b.w * (gw / 2 - 4)} y={Y(b.b)} width={b.w * (gw / 2 - 4)} height={Math.max(1, Y(b.a) - Y(b.b) - 0.5)} fill={BLUE} fillOpacity={0.55}><title>{`${b.a} ~ ${b.b} % · bar ${b.n}`}</title></rect>)}
+          {hl.bars.map((b, i) => <rect key={`l${i}`} data-testid="modelfit-hist" data-side="low" x={cx} y={Y(b.b)} width={b.w * (gw / 2 - 4)} height={Math.max(1, Y(b.a) - Y(b.b) - 0.5)} fill={ORANGE} fillOpacity={0.55}><title>{`${b.a} ~ ${b.b} % · bar ${b.n}`}</title></rect>)}
+          {gm != null && <circle cx={cx} cy={clampY(gm)} r={4.5} fill={BLUE} />}
+          {lm != null && <circle cx={cx} cy={clampY(lm)} r={4.5} fill={ORANGE} />}
+          {(hg.below + hl.below > 0) && <text x={cx} y={H - B + 12} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.7}>{t('baro.mf.below', { a: hg.below, b: hl.below })}</text>}
+          {lim && (['A', 'B', 'C'] as const).map((k, i) => { const v = lim[k]; if (v == null || v <= ax.y0 || v >= ax.y1) return null;
+            return <g key={k} data-testid="modelfit-limit" data-k={k} data-v={v}><line x1={gx0} x2={gx0 + gw} y1={Y(v)} y2={Y(v)} stroke={YELLOW} strokeDasharray="5 4" strokeWidth={1.4} />
+              <text x={gx0} y={Y(v) - 3} fontSize={10} fill={YELLOW}>{`${k} | ${['B', 'C', 'D'][i]}`}</text></g>; })}
+          {(['good', 'low'] as const).map((sd, i) => { const s = m[sd]?.share; if (!s) return null; const x = shareX + i * (SB + SG), h = H - B - T;
+            const col = sd === 'good' ? BLUE : ORANGE;
+            const segs = ([['A', s.A, 0.35], ['B', s.B, 0.7], ['C', s.C, 1]] as const).reduce<{ k: string; v: number; y: number; hh: number; op: number }[]>((o, [k, v, op]) => {
+              const y = o.length ? o[o.length - 1].y + o[o.length - 1].hh : T; o.push({ k, v: v ?? 0, y, hh: h * ((v ?? 0) / 100), op }); return o; }, []);
+            return <g key={sd} data-testid="modelfit-share" data-side={sd} data-a={s.A ?? ''}><title>{`A ${pct1(s.A)} · B ${pct1(s.B)} · C ${pct1(s.C)} %`}</title>
+              {segs.map((g) => <g key={g.k}><rect x={x} y={g.y} width={SB} height={g.hh} fill={col} fillOpacity={g.op} />
+                {g.hh > 16 && <text data-testid="modelfit-share-n" x={x + SB / 2} y={g.y + g.hh / 2 + 4} fontSize={11} fontWeight={600} textAnchor="middle" fill={g.op < 0.5 ? 'currentColor' : '#fff'}>{`${g.k} ${Math.round(g.v)}`}</text>}</g>)}
+              <text x={x + SB / 2} y={H - B + 14} fontSize={11} textAnchor="middle" fill={col}>{t(sd === 'good' ? 'baro.mf.goodS' : 'baro.mf.lowS')}</text></g>; })}
+          {hover && <g data-testid="modelfit-hover" data-eq={hover.eq}><line x1={L} x2={shareX - 6} y1={clampY(hover.mid)} y2={clampY(hover.mid)} stroke="currentColor" strokeOpacity={0.45} strokeDasharray="1 3" />
+            <text x={shareX - 8} y={clampY(hover.mid) - 3} fontSize={10} textAnchor="end" fill="currentColor" opacity={0.8}>{`${hover.eq} ${pct1(hover.mid)}`}</text></g>}
+          <text x={gx0 + gw / 2} y={H - 26} fontSize={16} fontWeight={700} textAnchor="middle" fill="currentColor" data-testid="modelfit-badline">
+            {bl.map((x, i) => (x === '\u0001' ? <tspan key={i} fill={BLUE}>{pct1(m.good?.bad_b)}</tspan> : x === '\u0002' ? <tspan key={i} fill={ORANGE}>{pct1(m.low?.bad_b)}</tspan> : x))}</text>
+        </svg>
+      </div>
+      {wf && <div className="muted" style={{ fontSize: LINE }} data-testid="modelfit-fall-foot">{t('baro.mf.fallFoot', { d: pp(wf.total) })}</div>}
+      {wf?.loud && <div data-testid="modelfit-loud" style={{ color: ORANGE, fontSize: LINE }}>{t('baro.mf.loud', { x: pp(Math.abs(wf.closure ?? 0)), n: wf.off_bars })}</div>}
+      {wf && wf.capped > 0 && <div className="muted" style={{ fontSize: LINE }}>{t('baro.mf.capped', { n: wf.capped })}</div>}
     </div>);
 }
 
-function FallBar({ s, x, w, Y, yLabel, on, onPick, next }: { s: Step; x: number; w: number; Y: (v: number) => number; yLabel: number; on: boolean; onPick: () => void; next: number | null }) {
+/** A step's name (one slot, two lines — REVIEW S8-24 §3 나): the factor's Korean name · '그 밖 n' · '그 밖 덜 씀' · '어긋남'. */
+export const stepName = (s: Step) => (s.kind === 'others' ? t('baro.mf.othersN', { n: s.n }) : s.kind === 'lessOthers' ? t('baro.mf.othersLess') : s.kind === 'closure' ? t('baro.mf.closure') : s.name);
+
+function FallBar({ s, x, w, slot, Y, yLabel, on, onPick, next }: { s: Step; x: number; w: number; slot: number; Y: (v: number) => number; yLabel: number; on: boolean; onPick: () => void; next: number | null }) {
   const top = Y(Math.max(s.from, s.to)), bot = Y(Math.min(s.from, s.to));
-  const col = s.kind === 'less' ? BLUE : s.kind === 'closure' ? GREY : ORANGE;
-  const name = s.kind === 'others' ? t('baro.mf.others') : s.kind === 'closure' ? t('baro.mf.closure') : s.name;
+  const less = s.kind === 'less' || s.kind === 'lessOthers';
+  const col = less ? BLUE : s.kind === 'closure' ? GREY : ORANGE;
+  const name = stepName(s);
   const gk = s.key.replace(/^f_/, '');
+  const pick = s.kind === 'factor' || s.kind === 'less';
+  const fs = slot < 84 ? 10.5 : 11.5; // (a narrow slot — the names stay in one slot, smaller)
   return (
-    <g data-testid="modelfit-step" data-key={s.key} data-kind={s.kind} data-d={s.d} style={{ cursor: s.kind === 'factor' || s.kind === 'less' ? 'pointer' : 'default' }} onClick={(e) => { e.stopPropagation(); if (s.kind === 'factor' || s.kind === 'less') onPick(); }}>
+    <g data-testid="modelfit-step" data-key={s.key} data-kind={s.kind} data-d={s.d} style={{ cursor: pick ? 'pointer' : 'default' }} onClick={(e) => { e.stopPropagation(); if (pick) onPick(); }}>
       <title>{`${name}${s.en ? ` (${s.en})` : ''} · ${pp(-s.d, true)} %p`}</title>
-      <rect x={x - w / 2} y={top} width={w} height={Math.max(1.5, bot - top)} fill={col} fillOpacity={s.kind === 'less' ? 0.45 : s.kind === 'closure' ? 0.15 : s.kind === 'others' ? 0.6 : 0.9}
+      <rect x={x - w / 2} y={top} width={w} height={Math.max(1.5, bot - top)} fill={col} fillOpacity={less ? 0.45 : s.kind === 'closure' ? 0.15 : s.kind === 'others' ? 0.6 : 0.9}
         stroke={on ? 'currentColor' : s.kind === 'closure' ? GREY : 'none'} strokeWidth={on ? 2 : 1} strokeDasharray={s.kind === 'closure' ? '3 3' : undefined} />
       {next != null && <line x1={x + w / 2} x2={next - w / 2} y1={Y(s.to)} y2={Y(s.to)} stroke="currentColor" strokeOpacity={0.35} />}
-      <text x={x} y={top - 4} fontSize={11} fontWeight={600} textAnchor="middle" fill={s.kind === 'less' ? BLUE : 'currentColor'}>{pp(-s.d, true)}</text>
-      {GLYPH_KEYS.solid.includes(gk) && <g transform={`translate(${x - 9} ${yLabel - 12})`}><Glyph set="solid" k={gk} size={18} title={false} /></g>}
-      <text x={x} y={yLabel + 18} fontSize={10.5} textAnchor="middle" fill="currentColor">{name}</text>
-      {s.en && <text x={x} y={yLabel + 31} fontSize={9.5} textAnchor="middle" fill="currentColor" opacity={0.7}>{`(${s.en})`}</text>}
+      <text x={x} y={top - 4} fontSize={11.5} fontWeight={600} textAnchor="middle" fill={less ? BLUE : 'currentColor'}>{pp(-s.d, true)}</text>
+      {/* every step a glyph — a factor without one (and the summed · closure steps) three dots */}
+      {GLYPH_KEYS.solid.includes(gk) ? <g data-testid="modelfit-step-glyph" transform={`translate(${x - 10} ${yLabel - 4})`}><Glyph set="solid" k={gk} size={20} title={false} /></g>
+        : <g data-testid="modelfit-step-glyph" fill="currentColor" opacity={0.8}>{[-6, 0, 6].map((dx) => <circle key={dx} cx={x + dx} cy={yLabel + 6} r={2.2} />)}</g>}
+      <text x={x} y={yLabel + 32} fontSize={fs} textAnchor="middle" fill="currentColor">{name}</text>
+      {s.en && <text x={x} y={yLabel + 46} fontSize={fs - 1} textAnchor="middle" fill="currentColor" opacity={0.7}>{`(${s.en})`}</text>}
     </g>);
 }
 
@@ -420,7 +470,7 @@ export function ModelfitResultPart(p: BodyProps) {
   if (!d || !d.groups || !d.margins) return <div className="small muted" data-testid="modelfit-d-result" data-state="none">{d ? t('baro.mf.d.noGroups') : t('baro.mf.wait')}</div>;
   const h = headNums(d), wf = d.waterfall && d.waterfall.why === null ? (d.waterfall as Ready) : null;
   const steps = wf && d.margins.good?.mean != null ? waterfallSteps(wf, d.margins.good.mean) : [];
-  const rows: [string, string][] = steps.map((s) => [s.kind === 'others' ? t('baro.mf.others') : s.kind === 'closure' ? t('baro.mf.closure') : `${s.name}${s.en ? ` (${s.en})` : ''}`, pp(-s.d, true)]);
+  const rows: [string, string][] = steps.map((s) => [`${stepName(s)}${s.en ? ` (${s.en})` : ''}`, pp(-s.d, true)]);
   const copy = () => {
     const txt = [`${t('baro.mf.title', { model: c.model })}\t${basisLine(d)}`, `${t('baro.mf.num.diff')}\t${pp(h.diff)}`, `${t('baro.mf.num.bad')}\t${pct1(h.badGood)} → ${pct1(h.badLow)}`,
       `${t('baro.mf.num.top')}\t${h.top2.join(' · ')}`, readLine(d), ...rows.map((r) => r.join('\t')), `${t('baro.mf.d.sum')}\t${pp(-stepsSum(steps), true)}`].join('\n');

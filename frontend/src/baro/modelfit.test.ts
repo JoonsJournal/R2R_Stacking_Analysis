@@ -2,8 +2,8 @@
 // the options · the popover's rules (1 ~ 4 a group) · ③ the waterfall's steps end at the low mean (sum = the head's margin
 // difference, the closure a step) · ② the shared axis and the histogram bars.
 import { describe, expect, it } from 'vitest';
-import { MODELFIT, bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, moveEq, moveOff, sharedAxis, splitName, stepsSum, waterfallSteps,
-  sizeUnit, type Answer, type Factor, type Margins, type RankRow, type Ready } from './modelfit';
+import { MAX_STEPS, MODELFIT, bandCol, bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
+  trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type RankRow, type Ready } from './modelfit';
 import { KINDS } from './kinds';
 import { cellOf, kindRows, levelOf } from './levels';
 import './terms';
@@ -42,14 +42,27 @@ describe('modelfit ① ranking layout', () => {
   });
 });
 
+const WANT2 = { size: 2, trend: false, cam: false };
 describe('modelfit groups', () => {
   const rows = [row('A', 95), row('B', 94, 'judge', true), row('C', 93, 'trend'), row('D', 92), row('E', 91), row('F', 90), row('G', 89, 'trend')];
-  it('the first groups: comparable, no camera · trend when asked or too few · size 1 ~ 4', () => {
+  it('the first groups (REVIEW S8-24 사): comparable, no camera · ≥ 2 × size → size each · 2 ~ 3 → one each · under two → trend join', () => {
     expect(firstGroups(rows, { size: 2, trend: false, cam: false })).toEqual({ good: ['A', 'D'], low: ['E', 'F'], loose: false });
     expect(firstGroups(rows, { size: 2, trend: false, cam: true })).toEqual({ good: ['A', 'B'], low: ['E', 'F'], loose: false });
     expect(firstGroups(rows, { size: 1, trend: true, cam: false })).toEqual({ good: ['A'], low: ['G'], loose: true });
-    expect(firstGroups(rows, { size: 3, trend: false, cam: false })).toEqual({ good: ['A', 'C', 'D'], low: ['E', 'F', 'G'], loose: true }); // (four comparable — the trend ones join)
-    expect(firstGroups(rows, { size: 4, trend: false, cam: false })).toBeNull();
+    expect(firstGroups(rows, { size: 3, trend: false, cam: false })).toEqual({ good: ['A', 'D'], low: ['E', 'F'], loose: false }); // (four comparable — two each, no trend)
+    expect(firstGroups(rows, { size: 3, trend: true, cam: false })).toEqual({ good: ['A', 'C', 'D'], low: ['E', 'F', 'G'], loose: true }); // (trend asked)
+    const three = [row('A', 95), row('B', 94), row('C', 93, 'trend'), row('D', 92)];
+    expect(firstGroups(three, { size: 2, trend: false, cam: false })).toEqual({ good: ['A'], low: ['D'], loose: false }); // (three comparable — one each)
+    const one = [row('A', 95), row('B', 94, 'trend'), row('C', 93, 'trend'), row('D', 92, 'cannot')];
+    expect(firstGroups(one, { size: 2, trend: false, cam: false })).toEqual({ good: ['A'], low: ['C'], loose: true }); // (one comparable — the trend ones join)
+    expect(firstGroups([row('A', 95), row('D', 92, 'cannot')], WANT2)).toBeNull();
+    expect(trendIn(one, ['A'])).toBe(false);
+    expect(trendIn(one, ['C'])).toBe(true);
+  });
+  it('[대표 bar 3D 나란히]: each group\'s first equipment with a representative', () => {
+    const has = (e: string) => e !== 'A' && e !== 'E';
+    expect(repPair({ good: ['A', 'B'], low: ['E', 'F'] }, has)).toEqual(['B', 'F']);
+    expect(repPair({ good: ['A'], low: ['F'] }, has)).toEqual([null, 'F']);
   });
   it('the popover: 1 ~ 4 a group, never emptied', () => {
     const g = { good: ['A', 'B'], low: ['E'] };
@@ -93,6 +106,12 @@ describe('modelfit ③ waterfall · ② shared axis', () => {
     expect(cm.closure).toBeCloseTo(0.4848, 3);
     const s = waterfallSteps(cm, 94.3869);
     expect(stepsSum(s)).toBeCloseTo(3.1918, 9);
+    // (REVIEW S8-24 나: ≤ 9 steps — the fifth 'more' factor joins '그 밖' · two 'less' + '그 밖 덜 씀' · the closure)
+    expect(s.length).toBeLessThanOrEqual(MAX_STEPS);
+    expect(s.map((x) => x.kind)).toEqual(['factor', 'factor', 'factor', 'factor', 'others', 'less', 'less', 'lessOthers', 'closure']);
+    expect(s.map((x) => x.key).slice(5, 7)).toEqual(['f_twist', 'f_scale_drift']);
+    expect(s[4].n).toBe(3);
+    expect(s[7].n).toBe(3);
     expect(s[s.length - 1].to).toBeCloseTo(91.1951, 9);
   });
   it('names: "경사 (Tilt)" → name · English', () => {
@@ -142,6 +161,30 @@ describe('modelfit level row (§1)', () => {
   });
   it('the switch: on → no off · off → \'시험 — 꺼짐\'', () => {
     expect(KINDS.get('modelfit')?.off).toBe(MODELFIT.on ? undefined : 'baro.off.modelfit');
+  });
+});
+
+describe('modelfit ③ step cap · ① column · ④ impact marks', () => {
+  it('fewer kinds → the five largest kept; a rest of one known factor by its name', () => {
+    const w = ready([f('a', 1), f('b', 0.9), f('c', 0.8), f('d', 0.7), f('e', 0.6)], [f('x', -0.5), f('y', -0.3), f('z', -0.1)], 0, 3);
+    const s = waterfallSteps(w, 90);
+    expect(s.map((x) => x.kind)).toEqual(['factor', 'factor', 'factor', 'factor', 'factor', 'less', 'less', 'less', 'closure']); // (z alone — named)
+    expect(s[7].key).toBe('z');
+    expect(stepsSum(s)).toBeCloseTo(3, 9);
+  });
+  it('the column spreads to the width, 84 ~ 150 px', () => {
+    expect(bandCol(10, 1900, 40)).toBe(150);
+    expect(bandCol(10, 1300, 40)).toBe(125);
+    expect(bandCol(30, 1300, 40)).toBe(84);
+    const L = bandLayout([row('A', 95), row('X', 90, 'cannot')], null, { colW: 150, left: 40, modelMid: null, width: 1800 });
+    expect(L.w).toBe(1800);
+    expect(L.cannotX).toBe(1800 - 75);
+  });
+  it('impact marks: one when the low group agrees, else each named', () => {
+    expect(impactMarks({ E1: 'none', E2: 'none' })).toEqual([{ eq: null, s: 'none' }]);
+    expect(impactMarks({ E1: null, E2: null })).toEqual([{ eq: null, s: null }]);
+    expect(impactMarks({ E1: 'big', E2: null })).toEqual([{ eq: 'E1', s: 'big' }, { eq: 'E2', s: null }]);
+    expect(impactMarks(null)).toBeNull();
   });
 });
 

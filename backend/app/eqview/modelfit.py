@@ -22,7 +22,7 @@ from .stats import boot
 
 METRICS = ("mid", "b", "c")
 N_BOOT = 400
-K = 2                   # (the default groups: the top two · the bottom two — §2-1)
+K = 2                   # (the default groups: the top two · the bottom two — four or more comparable; one each for two ~ three)
 MAX_GROUP = 4           # (a group holds 1 ~ 4 equipments — §4)
 BIN = 0.5               # (② the histogram's bin, %p)
 TOP = 5                 # (③ the five largest factors, the rest summed)
@@ -144,12 +144,16 @@ def rank(m: pd.DataFrame, lv: dict, metric: str, stamp: str, pol: dict | None = 
 
 
 def default_groups(rows: list[dict]) -> dict | None:
-    """§2-1: the comparable, non-camera equipments' top two = good · bottom two = low; under four → the trend ones too
-    (loose); still under four → None. `rows` in ranking order."""
-    for levels, loose in ((("judge",), False), (("judge", "trend"), True)):
+    """The first groups (REVIEW S8-24 §3 사 — replaces step 0 §2-1): among the comparable, non-camera equipments four or more
+    → the top two = good · the bottom two = low; two or three → the top one · the bottom one; fewer → the trend ones too (the
+    same rule over them). Still under two → None. `loose` = a trend one is in a group. `rows` in ranking order."""
+    lv = {r["eq"]: r["level"] for r in rows}
+    for levels in (("judge",), ("judge", "trend")):
         pool = [r["eq"] for r in rows if r["level"] in levels and not r["cam"]]
-        if len(pool) >= 2 * K:
-            return {"good": pool[:K], "low": pool[-K:], "loose": loose}
+        k = K if len(pool) >= 2 * K else 1 if len(pool) >= 2 else 0
+        if k:
+            good, low = pool[:k], pool[-k:]
+            return {"good": good, "low": low, "loose": any(lv[e] == "trend" for e in good + low)}
     return None
 
 
