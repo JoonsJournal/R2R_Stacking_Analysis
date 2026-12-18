@@ -225,7 +225,7 @@ def waterfall(m: pd.DataFrame, good: list[str], low: list[str], key: str) -> dic
             "others": {"n": len(rest), "d": round(sum(f["d"] for f in rest), 4), "keys": [f["key"] for f in rest]},
             "less": neg, "factors": a["factors"], "groups": a["groups"], "closure": a["closure"], "loud": loud,
             "off_bars": off, "capped": a["capped"], "n_bars": a["check"]["n_bars"], "good": a["good"], "low": a["low"], "paired": False,
-            "parts": a.get("parts")}  # (REVIEW S8-24 §3 아: the closure split — capped · big · round, fall.closure_parts)
+            "parts": a.get("parts")}  # (REVIEW S8-24 §3 아 · S8-24b §1-1: the closure split — capped · after · other · round, fall.closure_parts)
 
 
 # ── ④ cause → shape (read only) ────────────────────────────────────────────────────────────────────────────────────────
@@ -265,11 +265,14 @@ def _mark(summ: dict | None, ph: str) -> str | None:
 
 # ── the model picker (REVIEW S8-24 §3 자) ─────────────────────────────────────────────────────────────────────────────
 
-def models(bars: pd.DataFrame, lv: dict, eqs: list[str] | None = None, frm: pd.Timestamp | None = None, to: pd.Timestamp | None = None) -> dict:
+def models(bars: pd.DataFrame, lv: dict, eqs: list[str] | None = None, frm: pd.Timestamp | None = None, to: pd.Timestamp | None = None,
+           ph: pd.DataFrame | None = None) -> dict:
     """Every model of the bars table (the period's · of `eqs` if given) counted by the same level rules the answer uses — its
     equipments · comparable (judge) · trend only · cannot · 'top − bottom' = the best comparable equipment's margin middle − the
     worst one's (None under two comparable) · the equipments' names. Nothing new reckoned: counts and middles of the same table.
-    Ordered by comparable (most first), then trend only, then equipments, then the name."""
+    `judge_cam` (REVIEW S8-24b §2 ③): how many of the comparable ones are camera-marked (cam_eqs over `ph` — the answer's own
+    camera rule; 0 without phenomenon rows) — `judge` includes them. Ordered by comparable (most first), then trend only, then
+    equipments, then the name."""
     m = bars
     if eqs:
         m = m[m["equip"].isin(eqs)]
@@ -283,7 +286,9 @@ def models(bars: pd.DataFrame, lv: dict, eqs: list[str] | None = None, frm: pd.T
         for model, x in g.groupby("model", sort=True):
             lvl = [_level(int(nb), int(nr), lv) for nb, nr in zip(x["nb"], x["nr"], strict=True)]
             mids = [float(v) for v, k in zip(x["mid"], lvl, strict=True) if k == "judge"]
-            rows.append({"model": str(model), "n_eq": int(len(x)), "judge": lvl.count("judge"), "trend": lvl.count("trend"), "cannot": lvl.count("cannot"),
+            cams = cam_eqs(ph, str(model))
+            jc = sum(1 for e, k in zip(x["equip"], lvl, strict=True) if k == "judge" and str(e) in cams)
+            rows.append({"model": str(model), "n_eq": int(len(x)), "judge": lvl.count("judge"), "judge_cam": int(jc), "trend": lvl.count("trend"), "cannot": lvl.count("cannot"),
                          "n_bars": int(x["nb"].sum()), "spread": round(max(mids) - min(mids), 4) if len(mids) >= 2 else None,
                          "eqs": [str(e) for e in x["equip"]]})
     rows.sort(key=lambda r: (-r["judge"], -r["trend"], -r["n_eq"], r["model"]))

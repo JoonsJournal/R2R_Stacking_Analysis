@@ -25,8 +25,8 @@ from ..eqview.stats import seed_of
 TRIM = 0.2  # (검토 S8-15a → S8-15b §2: per roll and side, the bars ranked by their whole use (Σ groups, scaled) — the top and the
 #  bottom 20 % left out; the same bars for every group and factor, so the split still adds up · a side that would keep under 3: not cut)
 OFF = 0.5  # (%p — 검토 S8-15a §2: the final margin is an integer (the DB's MARGIN) — its rounding)
-BIG = 1.0  # (%p — REVIEW S8-24 §3 아: fall_groups' closure split — an uncapped bar off by more than this is 'big', else 'round')
-PARTS = ("capped", "big", "round")
+BIG = 1.0  # (%p — REVIEW S8-24 §3 아 · S8-24b §1-1: fall_groups' closure split — an uncapped bar off by more than this is 'after' / 'other', else 'round')
+PARTS = ("capped", "after", "other", "round")
 
 
 def _capped(g: dict, f: dict) -> tuple[dict, dict, bool]:
@@ -112,6 +112,8 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
       total    mean margin(good) − mean margin(low) — the margin the low side lost (positive = low is worse)
       closure  total − Σ_k d_k (factors) — 0 when each bar's 100 − Σ groups meets its final margin
       capped · check   as fall(): a bar that used more than 100 scaled (_capped) · the bars off by more than OFF %p
+      off_big · off_big_pct   per side: the bars off by more than BIG %p (capped ones too, after scaling) · their share of
+               the side's bars in % (None with no bar) — REVIEW S8-24a §1
       interval each side's rolls drawn again N_BOOT times (seed_of(key)) — the total and every group · factor
     A bar without groups · factors or a finite margin is left out (counted in `left_out`). No trimming (no pairs to trim)."""
     G, F = list(_cause.GROUPS), list(_cause.SHAPE_FACTORS)
@@ -119,7 +121,7 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
 
     def side(rolls: list[dict]) -> tuple[np.ndarray, np.ndarray, dict]:
         S, N = [], []  # (per roll: the sums of [margin, groups…, factors…] and its bar count)
-        info = {"n_bars": 0, "off": 0, "capped": 0, "left_out": 0, "n_rolls": 0, "off_sum": 0.0}
+        info = {"n_bars": 0, "off": 0, "capped": 0, "left_out": 0, "n_rolls": 0, "off_sum": 0.0, "off_big": 0}
         part = {k: [0, 0.0] for k in PARTS}  # (REVIEW S8-24 §3 아: per kind of bar — its count and Σ miss; popped below)
         for r in rolls:
             gr, fr, mg = r.get("groups") or [], r.get("factors") or [], r.get("margin") or []
@@ -135,8 +137,11 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
                 info["capped"] += c
                 miss = (100.0 - sum(float(v or 0.0) for v in g.values())) - float(m)
                 info["off"] += abs(miss) > OFF
+                info["off_big"] += abs(miss) > BIG  # (REVIEW S8-24a §1: capped bars too — after the scaling)
                 info["off_sum"] += miss
-                pk = "capped" if c else "big" if abs(miss) > BIG else "round"
+                # (S8-24b §1-1: miss > BIG — the bar lost more margin after its grade was decided (cause.analyze splits at the last
+                #  grade-drop layer, the final margin is the last layer's) · miss < −BIG — other · |miss| ≤ BIG — the integer's rounding)
+                pk = "capped" if c else "after" if miss > BIG else "other" if miss < -BIG else "round"
                 part[pk][0] += 1
                 part[pk][1] += miss
                 s += np.array([float(m)] + [float(g.get(k, 0.0) or 0.0) for k in G] + [float(f.get(k, 0.0) or 0.0) for k in F])
@@ -145,6 +150,9 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
                 S.append(s)
                 N.append(n)
         info["n_bars"], info["n_rolls"] = int(sum(N)), len(N)
+        info["off_big"] = int(info["off_big"])
+        # (REVIEW S8-24a §1: the side's share of bars whose |(100 − Σ groups) − margin| > BIG %p — count ÷ bars, %)
+        info["off_big_pct"] = round(100.0 * info["off_big"] / info["n_bars"], 2) if info["n_bars"] else None
         info["parts"] = part
         return np.asarray(S, float).reshape(-1, 1 + len(keys)), np.asarray(N, float), info
 
@@ -186,11 +194,15 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
 
 
 def closure_parts(pg: dict, pl: dict, ng: int, nl: int, closure: float | None) -> dict | None:
-    """REVIEW S8-24 §3 아 — the closure told apart. With each bar's factors summing to its groups, closure = mean miss(low) −
-    mean miss(good) (miss = (100 − Σ groups) − final margin); that mean split by the kind of bar: `capped` (used more than 100 —
-    scaled) · `big` (uncapped, off by more than BIG %p) · `round` (the rest — the integer margin's rounding). Each part = Σ miss
-    of its bars on the low side ÷ the low side's bars − the same on the good side; `rest` = closure − Σ parts (factors that do
-    not sum to their groups — 0 when they do)."""
+    """REVIEW S8-24 §3 아 · S8-24b §1-1 — the closure told apart. With each bar's factors summing to its groups, closure =
+    mean miss(low) − mean miss(good) (miss = (100 − Σ groups) − final margin); that mean split by the kind of bar:
+      `capped`  used more than 100 (scaled — its miss is 0 − final margin)
+      `after`   uncapped, miss > BIG %p — the margin lost after the grade was decided (cause.analyze splits the factors at the
+                last grade-drop layer; the table's final margin is the last layer's, further down — so 100 − Σ ≥ final margin)
+      `other`   uncapped, miss < −BIG %p (the sum of the factors more than the margin lost — not explained here)
+      `round`   uncapped, |miss| ≤ BIG %p (the integer margin's rounding)
+    Each part = Σ miss of its bars on the low side ÷ the low side's bars − the same on the good side (positive: the low side
+    lost more that way); `rest` = closure − Σ parts (factors that do not sum to their groups — 0 when they do)."""
     if not ng or not nl or closure is None:
         return None
     out: dict = {}

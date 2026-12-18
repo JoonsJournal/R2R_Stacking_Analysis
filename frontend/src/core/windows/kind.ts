@@ -100,6 +100,8 @@ export type WindowKind = {
    *  level of it (filled upward by the tree) instead of the pick; the lead without that level (above it) leaves the window
    *  as it is. None: the window does not follow the lead. */
   follows?: string;
+  /** S8-24b §2 ①: nothing picked — its body is drawn with no unit (it shows its own way in) instead of the frame's 'pick' line. */
+  bodyWhenEmpty?: boolean;
   /** Term keys: a kind not in this build stays in its place, off with its reason (U-46); its one-line meaning. */
   off?: string; one?: string;
   /** Window options a new window of this kind takes from the window it is opened from (the same key — a window option of

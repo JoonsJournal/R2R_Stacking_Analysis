@@ -23,8 +23,12 @@
 //      (skipped with a note when the data set has none)
 //   ⑯ (REVIEW S8-24 자) nothing picked → the window draws the model picker (not the frame's empty line): its rows = the server's
 //      /eqview/modelfit/models, comparable most first · a row pressed → the window draws that model and the explorer's pick is it
-//      (picture MF_modelfit_pick_d1920.png — dark 1920)
-//   ⑰ (아 · 차 b) the closure step's tooltip names three parts that add up to the closure (0.01) · [그림으로 내보내기] saves a PNG
+//      (picture MF_modelfit_pick_d1920.png — dark 1920) · ⑯b (S8-24b §2 ① · ③) the window's head count is not '1개' (the kind's
+//      core `bodyWhenEmpty` — no stand-in unit) · '견줄 수 있음' has the tooltip '(카메라 의심 n 포함)' (n = Σ the server's judge_cam)
+//   ⑰ (아 · S8-24b §1 · 차 b) the server's four parts (capped · after · other · round) add up to the closure · the 'after' part a
+//      named step '등급이 정해진 뒤 더 잃음' when |after| ≥ 0.3 (the grey step then closure − after, its tooltip without that part)
+//      · the head's grey mark by headMiss' rule · [그림으로 내보내기] saves a PNG — the buttons and the explanation lines under ③ ④
+//      marked data-png-skip, the reading line not
 //   ⑱ (§4) 설비 순위 on MODEL (its equipments — the picker's row): the basis line '기준: 데이터 세트 전체 대비 … 보이는 줄 n / N' · [이 모델만으로 보기 ▸ 모델 맞춤 보기]
 //      opens 모델 맞춤 보기 on MODEL
 //   ⑲ (차 a) ④ a row pressed twice → 원인 분석 opens on the low group's first equipment
@@ -155,6 +159,12 @@ async function withoutExplorer(p, run) {
       { const srv = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id; return (await (await fetch(`/api/eqview/modelfit/models?dataset=${ds}`)).json()).rows; });
         const shown = await p.getByTestId('modelfit-pick-row').evaluateAll((l) => l.map((e) => ({ m: e.getAttribute('data-model'), j: Number(e.getAttribute('data-judge')) })));
         const sorted = shown.every((x, i) => i === 0 || shown[i - 1].j >= x.j), same = shown.length === srv.length && shown.every((x) => srv.some((r) => r.model === x.m && r.judge === x.j));
+        // (S8-24b §2 ①: no stand-in unit — the head's count is not '1개' · ③ '견줄 수 있음' says the camera-marked ones it holds)
+        const cnt = ((await p.locator('section.core-win[data-kind="modelfit"] .core-win-count').last().innerText().catch(() => '')) ?? '').trim();
+        const jt = (await p.getByTestId('modelfit-pick-judge').first().getAttribute('title').catch(() => null)) ?? '', camSum = srv.reduce((a, r) => a + (r.judge_cam ?? 0), 0);
+        const cells = await p.locator('[data-testid=modelfit-pick-row] td[data-cam]').count();
+        check(`⑯b nothing picked: head count "${cnt}" (not 1) · '견줄 수 있음' tooltip "${jt}" (server Σ judge_cam ${camSum}) · cells with their own count ${cells} / ${shown.length}`,
+          !cnt.startsWith('1') && jt.includes(`(카메라 의심 ${camSum} 포함)`) && srv.every((r) => typeof r.judge_cam === 'number') && cells === shown.length, { cnt, jt, camSum, cells });
         if (OUT) { await p.setViewportSize({ width: 1920, height: 1080 }); await withoutExplorer(p, async () => { await p.waitForTimeout(600); await shot(p.locator('section.core-win[data-kind="modelfit"]').last(), { path: `${OUT}/MF_modelfit_pick_d1920.png` }); }); }
         const pickRow = shown.find((x) => x.m === MODEL) ? MODEL : shown[0]?.m;
         await p.locator(`[data-testid=modelfit-pick-row][data-model="${pickRow}"]`).click();
@@ -222,18 +232,39 @@ async function withoutExplorer(p, run) {
     { const fall = body.getByTestId('modelfit-fall'), sum = await fall.getAttribute('data-sum'), total = await fall.getAttribute('data-total'), diff = await body.getByTestId('modelfit-nums').getAttribute('data-diff');
       check(`⑥ waterfall Σ ${sum} = total ${total} = head diff ${diff} (0.001) · answer total ${a0.waterfall?.total}`, near(sum, total) && near(total, diff) && near(total, a0.waterfall?.total), { sum, total, diff }); }
 
-    // ⑰ (아) the closure step's tooltip: three parts adding up to the closure · (차 b) [그림으로 내보내기] → a PNG
-    { const st = body.locator('[data-testid=modelfit-step][data-kind="closure"]');
+    // ⑰ (아 · S8-24b §1) the closure in four parts (capped · after · other · round — they add up to the closure) · the 'after' part a
+    //   named step '등급이 정해진 뒤 더 잃음' when |after| ≥ 0.3, the grey step then closure − after (its tooltip without the 'after'
+    //   part) · the head's grey mark by headMiss' rule · (차 b · S8-24b §2) [그림으로 내보내기] → a PNG, the buttons and the
+    //   explanation lines under ③ ④ marked data-png-skip, the reading line not
+    { const wf = a0.waterfall, pr = wf?.parts, KEYS = ['capped', 'after', 'other', 'round'];
+      const prSum = pr ? KEYS.reduce((a, k) => a + (pr[k]?.d ?? 0), 0) + (pr.rest ?? 0) : null;
+      const af = pr?.after && Math.abs(pr.after.d) >= 0.3 ? pr.after.d : null, grey = wf?.closure == null ? null : af != null ? wf.closure - af : wf.closure;
+      const stA = body.locator('[data-testid=modelfit-step][data-kind="after"]'), nA = await stA.count(), dA = nA ? Number(await stA.getAttribute('data-d')) : null;
+      const nameA = nA ? ((await stA.locator('text').allTextContents()).join(' ')) : '';
+      const st = body.locator('[data-testid=modelfit-step][data-kind="closure"]'), nC = await st.count();
       const tip = (await st.getAttribute('data-tip').catch(() => null)) ?? '', title = (await st.locator('title').first().textContent().catch(() => '')) ?? '';
-      const m = /^어긋남 ([+-]?[\d.]+) %p = (.*)$/.exec(tip), bits = m ? m[2].split(' · ') : [];
+      const m = /^어긋남 ([+-]?[\d.]+) %p = (.*)$/.exec(tip.split('\n')[0]), bits = m ? m[2].split(' · ') : [];
       const vals = bits.map((x) => Number((/([+-]?[\d.]+)$/.exec(x) ?? [])[1]));
-      const sum = vals.reduce((a, v) => a + v, 0), pr = a0.waterfall?.parts;
-      const named = ['100 을 넘게 쓴 bar', '1 %p 넘게 어긋난 bar', '반올림'].filter((w) => bits.some((x) => x.includes(w))).length;
+      const sum = vals.reduce((a, v) => a + v, 0);
+      const WORDS = ['100 을 넘게 쓴 bar', '등급이 정해진 뒤 더 잃은 bar', '그 밖(우리 셈이 표보다 1 %p 넘게 낮음) bar', '반올림'];
+      const named = WORDS.filter((w) => bits.some((x) => x.includes(w))).length, afterInGrey = bits.some((x) => x.includes(WORDS[1]));
+      const tipOk = grey == null || Math.abs(grey) < 1e-4 ? nC === 0 : (m && bits.length >= 1 && named === bits.filter((x) => !x.startsWith('요인 합')).length && Math.abs(sum - Number(m[1])) <= 0.01
+        && near(Number(m[1]), -grey, 0.006) && title === tip && (af == null || !afterInGrey));
+      const stepOk = af == null ? nA === 0 : nA === 1 && near(dA, af, 1e-4) && nameA.replace(/\s+/g, ' ').includes('등급이 정해진 뒤') && nameA.includes('더 잃음');
+      // (the head: '등급 뒤 더 잃음 x %p' past 0.5 · '어긋남 y %p' for what is left past 0.5 — modelfit.ts headMiss)
+      const hm = ((await body.getByTestId('modelfit-head-miss').innerText().catch(() => '')) ?? '').trim();
+      const ha = pr?.after && Math.abs(pr.after.d) > 0.5 ? pr.after.d : null, hr = wf?.closure == null ? null : ha != null ? wf.closure - ha : wf.closure;
+      const headOk = (ha == null ? !hm.includes('등급 뒤 더 잃음') : hm.includes(`등급 뒤 더 잃음 ${(Math.round(ha * 100) / 100).toFixed(2)} %p`)) && (hr != null && Math.abs(hr) > 0.5 ? hm.includes('어긋남') : !hm.includes('어긋남'));
+      // (the picture: the buttons and the explanation lines left out — the reading line kept)
+      const skip = await body.evaluate((b) => ({ row: b.querySelector('[data-testid=modelfit-buttons]')?.hasAttribute('data-png-skip') ?? null, gos: b.querySelector('[data-testid=modelfit-gos]')?.hasAttribute('data-png-skip') ?? null,
+        read: !!b.querySelector('[data-testid=modelfit-read]')?.closest('[data-png-skip]'), foot: b.querySelector('[data-testid=modelfit-fall-foot]')?.hasAttribute('data-png-skip') ?? null,
+        ph: [...b.querySelectorAll('[data-testid=modelfit-ph-legend], [data-testid=modelfit-ph-later]')].map((e) => e.hasAttribute('data-png-skip')) }));
+      const skipOk = skip.row === false && skip.gos === true && !skip.read && skip.foot === true && skip.ph.every(Boolean);
       let file = null;
       try { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), body.getByTestId('modelfit-png').click()]); file = dl.suggestedFilename(); if (OUT) await dl.saveAs(`${OUT}/MF_modelfit_export.png`); } catch (e) { file = `none (${String(e).slice(0, 60)})`; }
-      check(`⑰ closure tooltip "${tip}" — parts ${bits.length} (named ${named} of 3) Σ ${sum.toFixed(2)} = closure ${m?.[1]} (0.01 · answer −closure ${-a0.waterfall?.closure} · server parts ${pr ? ['capped', 'big', 'round'].map((k) => `${k} ${pr[k].n}/${pr[k].d}`).join(' · ') + ` rest ${pr.rest}` : 'none'}) · <title> the same ${title === tip} · [그림으로 내보내기] → ${file}`,
-        m && bits.length >= 1 && named === bits.filter((x) => !x.startsWith('요인 합')).length && Math.abs(sum - Number(m[1])) <= 0.01 && near(Number(m[1]), -a0.waterfall?.closure, 0.006) && title === tip && /^모델맞춤_.*\.png$/.test(file ?? ''),
-        { tip, bits, sum, pr, file }); }
+      check(`⑰ server parts ${pr ? KEYS.map((k) => `${k} ${pr[k]?.n}/${pr[k]?.d}`).join(' · ') + ` rest ${pr.rest}` : 'none'} Σ ${prSum?.toFixed(4)} = closure ${wf?.closure} · 'after' step ${nA} (d ${dA} · want ${af} · "${nameA}") · grey "${tip.split('\n')[0]}" — parts ${bits.length} (named ${named}) Σ ${sum.toFixed(2)} = ${m?.[1]} (want −(closure − after) ${grey == null ? '—' : (-grey).toFixed(3)}) · <title> the same ${title === tip} · head "${hm}" · png skip ${JSON.stringify(skip)} · [그림으로 내보내기] → ${file}`,
+        pr && Object.keys(pr).sort().join(',') === 'after,capped,other,rest,round' && near(prSum, wf.closure, 0.002) && tipOk && stepOk && headOk && skipOk && /^모델맞춤_.*\.png$/.test(file ?? ''),
+        { tip, bits, sum, pr, af, grey, nA, dA, nameA, hm, skip, file }); }
 
     // ⑦ ②'s B-or-worse line · each equipment's
     { const line = (await body.getByTestId('modelfit-badline').textContent()).trim(), want = `B 이하 ${pct1(a0.margins?.good?.bad_b)} % → ${pct1(a0.margins?.low?.bad_b)} %`;

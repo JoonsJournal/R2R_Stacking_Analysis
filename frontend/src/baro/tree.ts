@@ -75,6 +75,9 @@ export class BaroTree implements TreeView {
     if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { for (const id of this.followed.values()) this.leave(id, true); });
   }
   /** The data set the explorer shows (the explorer's source tells it — a rebuild of another is not followed). */
+  /** The data set the explorer shows now (null: none yet) — a window with no unit reads its root here (U-215 모델 고르기). */
+  shownRoot(): string | null { return this.shown; }
+
   showing(root: string): void {
     if (this.shown === root) return;
     this.shown = root;

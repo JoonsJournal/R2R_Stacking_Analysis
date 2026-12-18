@@ -173,30 +173,73 @@ def _roll(name: str, bars: list[tuple[dict, float]]) -> dict:
     return {"roll": name, "groups": gs, "factors": [f for f, _ in bars], "margin": [m for _, m in bars]}
 
 
-def test_the_closure_split_into_capped_big_and_round():
-    """REVIEW S8-24 §3 아: closure = mean miss(low) − mean miss(good), split by the kind of bar — capped (used > 100) · big
-    (uncapped, |miss| > 1 %p) · round (the rest); the three add up to the closure (rest 0 — factors sum to their groups)."""
+PARTS4 = ("capped", "after", "other", "round")
+
+
+def test_the_closure_split_into_capped_after_other_and_round():
+    """REVIEW S8-24 §3 아 · S8-24b §1-1: closure = mean miss(low) − mean miss(good) (miss = (100 − Σ groups) − final margin),
+    split by the kind of bar — capped (used > 100) · after (uncapped, miss > 1 %p: lost after the grade was decided) · other
+    (uncapped, miss < −1 %p) · round (uncapped, |miss| ≤ 1 %p); the four add up to the closure (rest 0 — factors sum to
+    their groups)."""
     k0 = cause.SHAPE_FACTORS[0]
     one = lambda v: {k: (v if k == k0 else 0.0) for k in cause.SHAPE_FACTORS}  # noqa: E731
     good = [_roll("G1", [(one(10.0), 90.0), (one(10.0), 89.7), (one(10.0), 90.0), (one(10.0), 90.0)])]  # (a round miss +0.3)
     low = [_roll("L1", [(one(120.0), 3.0),    # (capped: scaled to 100 → miss 0 − 3 = −3)
-                        (one(10.0), 95.0),    # (big: 90 − 95 = −5)
+                        (one(10.0), 85.0),    # (after: 90 − 85 = +5 — lost after the grade)
+                        (one(10.0), 93.0),    # (other: 90 − 93 = −3)
                         (one(10.0), 90.4),    # (round: −0.4)
-                        (one(12.0), 88.0)])]  # (exact)
+                        (one(12.0), 88.0)])]  # (round: exact)
     a = fall_groups(good, low, "k")
     p = a["parts"]
-    assert p["capped"] == {"d": -0.75, "n": 1, "n_good": 0, "n_low": 1}
-    assert p["big"]["d"] == -1.25 and p["big"]["n"] == 1
-    assert abs(p["round"]["d"] - (-0.4 / 4 - 0.3 / 4)) < 1e-9 and p["round"]["n_good"] == 4 and p["round"]["n_low"] == 2
-    assert abs(sum(p[k]["d"] for k in ("capped", "big", "round")) - a["closure"]) <= 1e-3 and abs(p["rest"]) <= 1e-3
-    assert a["closure"] == round(a["low"]["off_mean"] - a["good"]["off_mean"], 4)
+    assert set(p) == {*PARTS4, "rest"}
+    assert p["capped"] == {"d": -0.6, "n": 1, "n_good": 0, "n_low": 1}
+    assert p["after"] == {"d": 1.0, "n": 1, "n_good": 0, "n_low": 1}
+    assert p["other"] == {"d": -0.6, "n": 1, "n_good": 0, "n_low": 1}
+    assert abs(p["round"]["d"] - (-0.4 / 5 - 0.3 / 4)) < 1e-4 and p["round"]["n_good"] == 4 and p["round"]["n_low"] == 2
+    assert abs(sum(p[k]["d"] for k in PARTS4) - a["closure"]) <= 1e-3 and abs(p["rest"]) <= 1e-3
+    assert abs(a["closure"] - (-0.355)) <= 1e-4
+    assert abs(a["closure"] - round(a["low"]["off_mean"] - a["good"]["off_mean"], 4)) <= 1e-4
+    # (the after part alone on the good side: positive on good → negative d — low − good)
+    g2 = [_roll("G2", [(one(10.0), 88.0), (one(10.0), 90.0)])]  # (good miss +2 — after)
+    l2 = [_roll("L2", [(one(10.0), 90.0), (one(10.0), 90.0)])]
+    assert fall_groups(g2, l2, "k")["parts"]["after"] == {"d": -1.0, "n": 1, "n_good": 1, "n_low": 0}
+    # (exactly 1 %p either way — round)
+    l3 = [_roll("L3", [(one(10.0), 89.0), (one(10.0), 91.0)])]
+    p3 = fall_groups(l2, l3, "k")["parts"]
+    assert p3["round"]["n_low"] == 2 and p3["after"]["n"] == 0 and p3["other"]["n"] == 0
     # (nothing else changed: no groups → no parts, the old keys as they were)
     assert fall_groups([], low, "k")["parts"] is None and "parts" not in a["good"] and "parts" not in a["low"]
     # (modelfit's waterfall carries them)
     t = _table({"E1": (3.0, 6, 10), "E2": (2.0, 6, 10), "E3": (0.0, 6, 10), "E4": (-1.0, 6, 10)})
     w = mf.waterfall(t, ["E1"], ["E4"], "k")
-    assert set(w["parts"]) == {"capped", "big", "round", "rest"}
-    assert abs(sum(w["parts"][k]["d"] for k in ("capped", "big", "round")) + w["parts"]["rest"] - w["closure"]) <= 1e-3
+    assert set(w["parts"]) == {*PARTS4, "rest"}
+    assert abs(sum(w["parts"][k]["d"] for k in PARTS4) + w["parts"]["rest"] - w["closure"]) <= 1e-3
+
+
+def test_the_share_of_bars_off_by_more_than_1pp_per_side():
+    """REVIEW S8-24a §1: per side, the bars whose |(100 − Σ groups) − margin| > 1 %p ÷ the side's bars (capped ones counted after
+    the scaling · exactly 1 %p not counted · a bar left out not in the count) — the old keys as they were."""
+    k0 = cause.SHAPE_FACTORS[0]
+    one = lambda v: {k: (v if k == k0 else 0.0) for k in cause.SHAPE_FACTORS}  # noqa: E731
+    good = [_roll("G1", [(one(10.0), 90.0), (one(10.0), 88.5),   # (miss +1.5 — counted)
+                         (one(10.0), 89.0),                      # (miss +1.0 — exactly 1, not counted)
+                         (one(10.0), 90.0), (one(10.0), 90.0)])]
+    low = [_roll("L1", [(one(120.0), 3.0),    # (capped: scaled to 100 → miss −3 — counted)
+                        (one(10.0), 95.0),    # (miss −5 — counted)
+                        (one(10.0), 90.4),    # (miss −0.4)
+                        (one(12.0), 88.0),    # (exact)
+                        (one(10.0), float("nan"))])]  # (no finite margin — left out)
+    a = fall_groups(good, low, "k")
+    assert a["good"]["n_bars"] == 5 and a["good"]["off_big"] == 1 and a["good"]["off_big_pct"] == 20.0
+    assert a["low"]["n_bars"] == 4 and a["low"]["left_out"] == 1 and a["low"]["off_big"] == 2 and a["low"]["off_big_pct"] == 50.0
+    assert a["check"] == {"n_bars": 9, "off": a["good"]["off"] + a["low"]["off"]} and a["good"]["off"] == 2  # (OFF 0.5: 1.5 and 1.0)
+    # (a side with no bar: None · the other side still counted)
+    e = fall_groups([], low, "k")
+    assert e["good"]["off_big_pct"] is None and e["good"]["off_big"] == 0 and e["low"]["off_big_pct"] == 50.0
+    # (modelfit's waterfall carries them on each side)
+    t = _table({"E1": (3.0, 6, 10), "E2": (2.0, 6, 10), "E3": (0.0, 6, 10), "E4": (-1.0, 6, 10)})
+    w = mf.waterfall(t, ["E1"], ["E4"], "k")
+    assert w["good"]["off_big_pct"] == 0.0 and w["low"]["off_big_pct"] == 0.0 and w["good"]["off_big"] == 0
 
 
 def test_the_model_picker_counts_by_the_same_levels():
@@ -218,3 +261,13 @@ def test_the_model_picker_counts_by_the_same_levels():
     h = mf.answer(t, "MA", LV, "s")["head"]
     assert (h["n_eq"], h["judge"], h["trend"], h["cannot"]) == (4, 2, 1, 1)
     assert mf.models(t, LV, eqs=["E9"])["rows"] == [{**rows["MC"]}]
+    # (REVIEW S8-24b §2 ③: the comparable ones that are camera-marked, per model — the answer's own rule (cam_eqs); a trend one
+    #  marked is not counted · a mark on another model's roll not counted · no phenomenon rows: 0)
+    assert all(r["judge_cam"] == 0 for r in out["rows"])
+    ph = pd.DataFrame([{"eq": "E1", "product": "MA", "roll": "R0", "cam_flip_hit": True},
+                       {"eq": "E3", "product": "MA", "roll": "R0", "cam_flip_hit": True},   # (E3 is trend only in MA)
+                       {"eq": "E2", "product": "MA", "roll": "R1", "cam_flip_hit": False},
+                       {"eq": "E5", "product": "MA", "roll": "R0", "cam_flip_hit": True}])  # (E5 is MB's — not MA's)
+    rc = {r["model"]: r for r in mf.models(t, LV, ph=ph)["rows"]}
+    assert rc["MA"]["judge_cam"] == 1 and rc["MB"]["judge_cam"] == 0 and rc["MC"]["judge_cam"] == 0
+    assert rc["MA"]["judge"] == rows["MA"]["judge"]  # (the comparable count includes the camera-marked one)

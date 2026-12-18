@@ -21,12 +21,19 @@ export type Side = { n: number; mean: number | null; counts: number[]; share: Sh
 export type Margins = { step: number; lo: number | null; good: Side | null; low: Side | null };
 export type Factor = { key: string; name: string; group?: string; d: number; good: number; low: number; lo: number | null; hi: number | null;
   index: { col: string; good: number | null; low: number | null } | null };
-/** ③ the closure told apart (REVIEW S8-24 §3 아 — impact/fall closure_parts): each part's %p and its bars (both sides). */
+/** ③ the closure told apart (REVIEW S8-24 §3 아 · S8-24b §1-1 — impact/fall closure_parts): each part's %p (low − good) and its
+ *  bars (both sides). miss = (100 − Σ groups) − final margin: `capped` used > 100 · `after` uncapped, miss > 1 %p (lost after the
+ *  grade was decided) · `other` uncapped, miss < −1 %p · `round` uncapped, |miss| ≤ 1 %p · `rest` factors ≠ groups. */
 export type Part = { d: number; n: number; n_good: number; n_low: number };
-export type Parts = { capped: Part; big: Part; round: Part; rest: number };
+export type PartKey = 'capped' | 'after' | 'other' | 'round';
+export const PART_KEYS: readonly PartKey[] = ['capped', 'after', 'other', 'round'];
+export type Parts = Record<PartKey, Part> & { rest: number };
+/** ③ one side's check (impact/fall fall_groups `side` info): `off_big_pct` — the share (%) of its bars whose factors' sum differs
+ *  from the margin by more than 1 %p (REVIEW S8-24a §1; null with no bar · absent from an older answer). */
+export type FallSide = { n_bars: number; n_rolls: number; off_big?: number; off_big_pct?: number | null };
 export type Waterfall = { why: 'no_factors' } | { why: null; total: number | null; lo: number | null; hi: number | null; closure: number | null; loud: boolean;
   off_bars: number; capped: number; n_bars: number; paired: false; top: Factor[]; less: Factor[]; factors: Factor[]; parts?: Parts | null;
-  others: { n: number; d: number; keys: string[] }; good: { n_bars: number; n_rolls: number }; low: { n_bars: number; n_rolls: number } };
+  others: { n: number; d: number; keys: string[] }; good: FallSide; low: FallSide };
 export type PhSide = { hit: number; seen: number; pct: number | null; size: number | null };
 export type PhRow = { key: string; good: PhSide; low: PhSide; impact: Record<string, string | null> | null };
 export type Answer = {
@@ -48,7 +55,8 @@ export const MODELFIT_Q: Analysis = {
 
 // ── the model picker (REVIEW S8-24 §3 자 — GET /eqview/modelfit/models) ──────────────────────────────────────────────────
 
-export type ModelRow = { model: string; n_eq: number; judge: number; trend: number; cannot: number; n_bars: number; spread: number | null; eqs: string[] };
+/** `judge_cam` (REVIEW S8-24b §2 ③): the comparable ones that are camera-marked (in `judge`) — absent from an older answer. */
+export type ModelRow = { model: string; n_eq: number; judge: number; judge_cam?: number; trend: number; cannot: number; n_bars: number; spread: number | null; eqs: string[] };
 export type ModelsAnswer = { rows: ModelRow[] };
 export const MODELS_Q: Analysis = {
   url: (q) => `/eqview/modelfit/models?${enc({ eqs: ((q.cond?.eqs as string[]) ?? []).join(','), ...(q.cond?.frm ? { from: String(q.cond.frm) } : {}), ...(q.cond?.to ? { to: String(q.cond.to) } : {}) })}`,
@@ -57,11 +65,12 @@ export const MODELS_Q: Analysis = {
 export function sortModels(rows: ModelRow[]): ModelRow[] {
   return [...rows].sort((a, b) => b.judge - a.judge || b.trend - a.trend || b.n_eq - a.n_eq || (a.model < b.model ? -1 : a.model > b.model ? 1 : 0));
 }
-/** Nothing picked: the window draws its picker. The kind takes the data set when nothing is picked (`takes.empty: 'root'`);
- *  the data set is not a unit it takes, so the app's fill (baro/app/def) gives it this one stand-in unit — a product without a
- *  model (the body reads model '' → the picker). Only a data set → product, only while the switch is on; else none. */
-export function pickerFill(m: { root: string; kind: string }, unit: string): { root: string; kind: string; id: string } | null {
-  return MODELFIT.on && unit === 'product' && m.kind === 'dataset' ? { root: m.root, kind: 'product', id: '' } : null;
+/** The picker's '견줄 수 있음' head tooltip (REVIEW S8-24b §2 ③): '(카메라 의심 n 포함)' — n summed over the rows shown; '' when the
+ *  answer does not say (an older answer). Nothing picked: the kind says `bodyWhenEmpty` (core/windows/kind) — the body gets no unit
+ *  and draws the picker (S8-24b §2 ①: no stand-in unit). */
+export function camIn(rows: ModelRow[]): number | null {
+  if (!rows.length || rows.some((r) => r.judge_cam == null)) return null;
+  return rows.reduce((a, r) => a + (r.judge_cam ?? 0), 0);
 }
 
 // ── the groups kept with the window ('MODEL:EQ1,EQ2' — a group of another model is not used) ─────────────────────────────
@@ -156,7 +165,7 @@ export function bandLayout(rows: RankRow[], groups: { good: string[]; low: strin
 
 // ── ③ the waterfall (good mean → low mean) ─────────────────────────────────────────────────────────────────────────────
 
-export type Step = { key: string; name: string; en: string | null; d: number; from: number; to: number; n: number; kind: 'factor' | 'others' | 'less' | 'lessOthers' | 'closure' };
+export type Step = { key: string; name: string; en: string | null; d: number; from: number; to: number; n: number; kind: 'factor' | 'others' | 'less' | 'lessOthers' | 'after' | 'closure' };
 /** '경사 (Tilt)' → ['경사', 'Tilt'] (the server's names carry the English in brackets). */
 export function splitName(s: string): [string, string | null] {
   const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(s);
@@ -169,7 +178,11 @@ const TOP_MORE = 5, TOP_LESS = 2;
  *  (the rest summed) · the two largest used less (d < 0 — the margin goes up) · '그 밖 덜 씀' (the rest of those summed) · the
  *  closure (total − Σ d: what the factors do not account for — its own step, so the steps always end at the low group's mean).
  *  Never more than MAX_STEPS: when all five kinds are there, the fifth 'more' factor joins '그 밖' (nothing is dropped — the sum
- *  stays the margin difference). A 'rest' of exactly one known factor is shown by its name. from → to in margin %. */
+ *  stays the margin difference). A 'rest' of exactly one known factor is shown by its name. from → to in margin %.
+ *  REVIEW S8-24b §1-2: the factor steps close the two groups' difference at the grade layer (100 − Σ — always closed); the
+ *  closure's 'after' part (the margin lost after the grade was decided — low − good) is then a named step of its own
+ *  ('등급이 정해진 뒤 더 잃음') when |after| ≥ AFTER_MIN, and the grey step keeps the rest (capped · other · round · rest =
+ *  closure − after); under AFTER_MIN the closure stays one grey step as before. The named step counts toward MAX_STEPS. */
 export function waterfallSteps(w: Ready, goodMean: number): Step[] {
   const byKey = new Map(w.factors.map((f) => [f.key, f]));
   const top = [...w.top].sort((a, b) => b.d - a.d).slice(0, TOP_MORE);
@@ -178,8 +191,10 @@ export function waterfallSteps(w: Ready, goodMean: number): Step[] {
   const lessAll = [...w.less].sort((a, b) => a.d - b.d);
   const less = lessAll.slice(0, TOP_LESS), lessRest = lessAll.slice(TOP_LESS);
   const lr = { n: lessRest.length, d: lessRest.reduce((a, f) => a + f.d, 0), keys: lessRest.map((f) => f.key) };
-  const hasClosure = w.closure != null && w.closure !== 0;
-  const count = () => top.length + (more.n > 0 && more.d !== 0 ? 1 : 0) + less.length + (lr.n > 0 && lr.d !== 0 ? 1 : 0) + (hasClosure ? 1 : 0);
+  const after = afterStep(w);
+  const grey = w.closure == null ? null : after != null ? r4(w.closure - after) : w.closure;
+  const hasClosure = grey != null && grey !== 0;
+  const count = () => top.length + (more.n > 0 && more.d !== 0 ? 1 : 0) + less.length + (lr.n > 0 && lr.d !== 0 ? 1 : 0) + (after != null ? 1 : 0) + (hasClosure ? 1 : 0);
   while (count() > MAX_STEPS && top.length > 1) { const f = top.pop()!; more.n += 1; more.d += f.d; more.keys.unshift(f.key); }
   const out: Step[] = [];
   let at = goodMean;
@@ -191,21 +206,75 @@ export function waterfallSteps(w: Ready, goodMean: number): Step[] {
   }
   for (const f of less) add(f.key, f.name, f.d, 'less');
   if (lr.n > 0 && lr.d !== 0) { if (lr.n === 1) add(lessRest[0].key, lessRest[0].name, lr.d, 'less'); else add('others_less', '', lr.d, 'lessOthers', lr.n); }
-  if (hasClosure) add('closure', '', w.closure!, 'closure');
+  if (after != null) add('after', '', after, 'after');
+  if (hasClosure) add('closure', '', grey!, 'closure');
   return out;
 }
-/** The closure step's tooltip (REVIEW S8-24 §3 아): '어긋남 c %p = 100 을 넘게 쓴 bar n 개 d · 1 %p 넘게 어긋난 bar n 개 d · 반올림 d'
- *  — the server's three parts (they add up to the closure; a part with no bar left out · a 'rest' past 0.005 said last). Signed
- *  as the step's own label (the margin's change: − closure), so the tooltip and the bar read the same number. */
-export function closureTip(w: { closure: number | null; parts?: Parts | null }, tr: (k: string, s?: Record<string, string | number>) => string): string {
-  if (w.closure == null) return '';
-  const f = (v: number) => { const x = Math.round(-v * 100) / 100; return `${x > 0 ? '+' : ''}${(x === 0 ? 0 : x).toFixed(2)}`; };
-  const p = w.parts;
-  if (!p) return tr('baro.mf.closureTip0', { c: f(w.closure) });
-  const bits = (['capped', 'big', 'round'] as const).filter((k) => k === 'round' || p[k].n > 0).map((k) => tr(`baro.mf.part.${k}`, { n: p[k].n, d: f(p[k].d) }));
-  if (Math.abs(p.rest) > 0.005) bits.push(tr('baro.mf.part.rest', { d: f(p.rest) }));
-  return tr('baro.mf.closureTip', { c: f(w.closure), parts: bits.join(' · ') });
+/** ③ the 'after' part is a named step from this many %p (REVIEW S8-24b §1-2); under it, it stays in the grey step. */
+export const AFTER_MIN = 0.3;
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+/** The 'after' part drawn as its own step — its d (low − good: positive = the low group lost more after its grade) — or null (no
+ *  closure · no parts or an older answer without the key · |d| under AFTER_MIN). */
+export function afterStep(w: { closure: number | null; parts?: Parts | null }): number | null {
+  const d = w.parts?.after?.d;
+  return w.closure != null && d != null && Math.abs(d) >= AFTER_MIN ? d : null;
 }
+/** The grey step's tooltip (REVIEW S8-24 §3 아 · S8-24b §1-1): '어긋남 c %p = 100 을 넘게 쓴 bar n 개 d · 등급이 정해진 뒤 더 잃은 bar
+ *  n 개 d · 그 밖 … n 개 d · 반올림 d' — the server's parts (they add up to the closure; a part with no bar left out · a 'rest' past
+ *  0.005 said last). `split` (the grey step when the 'after' part is a step of its own — afterStep): c = closure − after and the
+ *  'after' part left out. Without `split` (the head's mark): the whole closure, every part. Signed as the step's own label (the
+ *  margin's change: − closure), so the tooltip and the bar read the same number. */
+type Tr = (k: string, s?: Record<string, string | number>) => string;
+type Sides = { good?: { off_big_pct?: number | null }; low?: { off_big_pct?: number | null } };
+const signed = (v: number) => { const x = Math.round(-v * 100) / 100; return `${x > 0 ? '+' : ''}${(x === 0 ? 0 : x).toFixed(2)}`; };
+export function closureTip(w: { closure: number | null; parts?: Parts | null } & Sides, tr: Tr, split = false): string {
+  if (w.closure == null) return '';
+  const p = w.parts;
+  const share = bigShareLine(w, tr); // (REVIEW S8-24a §1: each side's share of bars off by more than 1 %p — a line of its own)
+  const tail = share ? `\n${share}` : '';
+  const after = split ? afterStep(w) : null;
+  const c = after != null ? r4(w.closure - after) : w.closure;
+  if (!p) return tr('baro.mf.closureTip0', { c: signed(c) }) + tail;
+  const bits = PART_KEYS.filter((k) => (k === 'round' ? !!p.round : !(k === 'after' && after != null) && (p[k]?.n ?? 0) > 0))
+    .map((k) => tr(`baro.mf.part.${k}`, { n: p[k].n, d: signed(p[k].d) }));
+  if (Math.abs(p.rest) > 0.005) bits.push(tr('baro.mf.part.rest', { d: signed(p.rest) }));
+  return tr('baro.mf.closureTip', { c: signed(c), parts: bits.join(' · ') }) + tail;
+}
+/** The named step's tooltip (REVIEW S8-24b §1-2): '등급이 정해진 뒤 더 잃음 d %p — …' with its bars on each side; '' when the
+ *  step is not drawn. */
+export function afterTip(w: { closure: number | null; parts?: Parts | null }, tr: Tr): string {
+  const a = afterStep(w), p = w.parts?.after;
+  if (a == null || !p) return '';
+  return tr('baro.mf.afterTip', { d: signed(a), n: p.n, a: p.n_good, b: p.n_low });
+}
+/** REVIEW S8-24a §1: '요인의 합이 마진과 1 %p 넘게 다른 bar — 좋은 a % · 낮은 b %' (the server's per-side share) — '' when
+ *  either side has none (an older answer · a side with no bar). */
+export function bigShareLine(w: Sides, tr: Tr): string {
+  const a = w.good?.off_big_pct, b = w.low?.off_big_pct;
+  if (a == null || b == null) return '';
+  return tr('baro.mf.bigShare', { a: pct1(a), b: pct1(b) });
+}
+/** ③ the closure over this many %p is said (the server's LOUD — app/eqview/modelfit.py). */
+export const LOUD = 0.5;
+/** The head's grey mark beside '마진 차' (REVIEW S8-24a §1 · S8-24b §1-3): '등급 뒤 더 잃음 x %p' (the 'after' part, signed — low −
+ *  good) when |after| > LOUD; then '어긋남 y %p' (|what is left of the closure| — the whole closure when the 'after' mark is not
+ *  shown) when that is > LOUD; both joined by ' · '; else ''. An answer without parts: '어긋남 |closure|' past LOUD as before. */
+export function headMiss(a: Pick<Answer, 'waterfall'>, tr: Tr): string {
+  const w = a.waterfall && a.waterfall.why === null ? a.waterfall : null;
+  if (!w || w.closure == null) return '';
+  const c = w.closure, af = w.parts?.after?.d;
+  const bits: string[] = [];
+  let rest = c;
+  if (af != null && Math.abs(af) > LOUD) { bits.push(tr('baro.mf.num.after', { x: pp(af) })); rest = r4(c - af); }
+  if (Math.abs(rest) > LOUD) bits.push(tr('baro.mf.num.miss', { x: pp(Math.abs(rest)) }));
+  return bits.join(' · ');
+}
+
+// ── ④ the phenomena rows ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/** REVIEW S8-24a §2: a row stays strong only when the low group's hit-roll share is higher than the good group's (a side not
+ *  seen counts as 0) — else it is drawn faint and says '낮은 무리에 더 많지 않음' (the dumbbell alone must not read 'because of'). */
+export const phStrong = (r: { good: { pct: number | null }; low: { pct: number | null } }): boolean => (r.low.pct ?? 0) > (r.good.pct ?? 0);
 /** Σ d of the steps (= total when the closure is a step). */
 export const stepsSum = (s: Step[]) => s.reduce((a, x) => a + x.d, 0);
 

@@ -3557,18 +3557,23 @@ def eqview_modelfit(model: str, eqs: str = "", frm: str | None = Query(None, ali
 @data.get("/eqview/modelfit/models")
 def eqview_modelfit_models(eqs: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
     """모델 맞춤 보기 · 모델 고르기 (REVIEW S8-24 §3 자): every model counted from the same bars table and level rules as
-    /eqview/modelfit (equipments · comparable · trend only · top − bottom of the comparable ones' margin middles) — no new statistics."""
+    /eqview/modelfit (equipments · comparable · trend only · top − bottom of the comparable ones' margin middles) — no new statistics.
+    REVIEW S8-24b §2 ③: the comparable ones that are camera-marked counted per model (`judge_cam` — the same phenomenon rows
+    /eqview/modelfit reads)."""
     from . import compare
+    from .eqview import job, phenom, target
     from .eqview import modelfit as mf
-    from .eqview import target
     sp = lambda x: [v for v in x.split(",") if v]  # noqa: E731
     lv = compare.levels()
+    st, p = job.stamp(), job.ds_path()
     try:
         a, b = target._when(frm), target._when(to, end=True)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
     bars = _modelfit_bars()
-    return store.memo(("eqview.modelfit.models", eqs, frm, to, tuple(lv.values()), store.key), lambda: mf.models(bars, lv, sp(eqs) or None, a, b))
+    ph = store.memo(("eqview.modelfit.phenom", st, job.moved(), store.key), lambda: phenom.read(p, st) if p is not None else pd.DataFrame())
+    return store.memo(("eqview.modelfit.models", eqs, frm, to, tuple(lv.values()), st, job.moved(), store.key),
+                      lambda: mf.models(bars, lv, sp(eqs) or None, a, b, ph if len(ph) else None))
 
 
 @data.get("/eqview/disp-missing")

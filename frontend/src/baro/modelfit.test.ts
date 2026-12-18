@@ -2,8 +2,8 @@
 // the options · the popover's rules (1 ~ 4 a group) · ③ the waterfall's steps end at the low mean (sum = the head's margin
 // difference, the closure a step) · ② the shared axis and the histogram bars.
 import { describe, expect, it } from 'vitest';
-import { MAX_STEPS, MODELFIT, bandCol, bandLayout, closureTip, firstGroups, pickerFill, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
-  trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type ModelRow, type RankRow, type Ready } from './modelfit';
+import { AFTER_MIN, LOUD, MAX_STEPS, MODELFIT, afterStep, afterTip, bandCol, bandLayout, bigShareLine, camIn, closureTip, headMiss, phStrong, firstGroups, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
+  trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type ModelRow, type Parts, type RankRow, type Ready } from './modelfit';
 import { oneModelOf } from './eqrankBody';
 import { t } from '../core/terms';
 import { KINDS } from './kinds';
@@ -17,6 +17,13 @@ const ready = (top: Factor[], less: Factor[], others: number, total: number): Re
   const sum = top.reduce((a, x) => a + x.d, 0) + less.reduce((a, x) => a + x.d, 0) + others;
   return { why: null, total, lo: null, hi: null, closure: Math.round((total - sum) * 1e4) / 1e4, loud: false, off_bars: 0, capped: 0, n_bars: 100, paired: false, top, less,
     factors: [...top, ...less], others: { n: others ? 2 : 0, d: others, keys: [] }, good: { n_bars: 50, n_rolls: 5 }, low: { n_bars: 50, n_rolls: 5 } };
+};
+/** One closure part (REVIEW S8-24b §1-1): its d (low − good) and its bars on each side. */
+const P = (d: number, nGood: number, nLow: number) => ({ d, n: nGood + nLow, n_good: nGood, n_low: nLow });
+/** The four parts adding up to `closure` — `after` given, the rest spread over capped · other · round. */
+const parts4 = (closure: number, after: number): Parts => {
+  const left = closure - after;
+  return { capped: P(left * 0.25, 0, 1), after: P(after, 2, 20), other: P(left * 0.25, 0, 3), round: P(left * 0.5, 100, 100), rest: 0 };
 };
 
 describe('modelfit ① ranking layout', () => {
@@ -197,13 +204,13 @@ describe('modelfit ④ size unit', () => {
 });
 
 describe('modelfit REVIEW S8-24 §3 아 · 자 · §4', () => {
-  it('아: the closure tooltip names the three parts and they add up to the closure', () => {
+  it('아: the closure tooltip names the parts and they add up to the closure', () => {
     // (signed as the step's label — the margin's change, − closure)
-    const w = { closure: -0.48, parts: { capped: { d: -0.38, n: 8, n_good: 1, n_low: 7 }, big: { d: -0.09, n: 16, n_good: 4, n_low: 12 }, round: { d: -0.01, n: 900, n_good: 450, n_low: 450 }, rest: 0 } };
-    expect(closureTip(w, t)).toBe('어긋남 +0.48 %p = 100 을 넘게 쓴 bar 8 개 +0.38 · 1 %p 넘게 어긋난 bar 16 개 +0.09 · 반올림 +0.01');
+    const w = { closure: -0.48, parts: { capped: P(-0.38, 1, 7), after: P(0, 0, 0), other: P(-0.09, 4, 12), round: P(-0.01, 450, 450), rest: 0 } };
+    expect(closureTip(w, t)).toBe('어긋남 +0.48 %p = 100 을 넘게 쓴 bar 8 개 +0.38 · 그 밖(우리 셈이 표보다 1 %p 넘게 낮음) bar 16 개 +0.09 · 반올림 +0.01');
     // (a part with no bar left out · a rest past 0.005 said · no parts: the closure alone)
-    expect(closureTip({ closure: 0.1, parts: { capped: { d: 0, n: 0, n_good: 0, n_low: 0 }, big: { d: 0.09, n: 16, n_good: 4, n_low: 12 }, round: { d: -0.01, n: 900, n_good: 450, n_low: 450 }, rest: 0.02 } }, t))
-      .toBe('어긋남 -0.10 %p = 1 %p 넘게 어긋난 bar 16 개 -0.09 · 반올림 +0.01 · 요인 합 ≠ 묶음 합 -0.02');
+    expect(closureTip({ closure: 0.1, parts: { capped: P(0, 0, 0), after: P(0.09, 4, 12), other: P(0, 0, 0), round: P(-0.01, 450, 450), rest: 0.02 } }, t))
+      .toBe('어긋남 -0.10 %p = 등급이 정해진 뒤 더 잃은 bar 16 개 -0.09 · 반올림 +0.01 · 요인 합 ≠ 묶음 합 -0.02');
     expect(closureTip({ closure: 0.2, parts: null }, t)).toBe('어긋남 -0.20 %p');
     expect(closureTip({ closure: null }, t)).toBe('');
   });
@@ -213,13 +220,56 @@ describe('modelfit REVIEW S8-24 §3 아 · 자 · §4', () => {
     expect(sortModels(rows).map((r) => r.model)).toEqual(['CM03', 'CM02', 'CM00', 'CM01', 'CM05']);
     expect(rows[0].model).toBe('CM01'); // (a copy — the answer is not reordered in place)
   });
-  it('자: nothing picked — the kind takes the data set, filled to the picker\'s stand-in (model \'\') · only data set → product', () => {
+  it('자 · S8-24b §2 ①: nothing picked — the kind says bodyWhenEmpty (the body draws the picker with no unit) · no data set stand-in', () => {
     const k = KINDS.get('modelfit')!;
     expect(MODELFIT.on).toBe(true);
-    expect((k.takes as { empty?: string }).empty).toBe('root');
-    expect(pickerFill({ root: 'ds', kind: 'dataset' }, 'product')).toEqual({ root: 'ds', kind: 'product', id: '' });
-    expect(pickerFill({ root: 'ds', kind: 'dataset' }, 'bar')).toBeNull();
-    expect(pickerFill({ root: 'ds', kind: 'eq' }, 'product')).toBeNull();
+    expect(k.bodyWhenEmpty).toBe(true);
+    expect((k.takes as { empty?: string }).empty).toBeUndefined(); // (the old hook: the data set filled to a product '' — gone)
+    expect(KINDS.list.filter((x) => x.bodyWhenEmpty).map((x) => x.id)).toEqual(['modelfit']);
+  });
+  it('S8-24b §2 ③: the picker\'s \'견줄 수 있음\' says the camera-marked ones it includes', () => {
+    const m = (model: string, judge: number, cam?: number): ModelRow => ({ model, n_eq: judge, judge, judge_cam: cam, trend: 0, cannot: 0, n_bars: 100, spread: null, eqs: [] });
+    expect(camIn([m('A', 4, 1), m('B', 3, 2), m('C', 1, 0)])).toBe(3);
+    expect(camIn([m('A', 4, 1), m('B', 3)])).toBeNull(); // (an older answer — not said)
+    expect(camIn([])).toBeNull();
+    expect(t('baro.mf.pk.judgeCam', { n: 2 })).toBe('(카메라 의심 2 포함)');
+    expect(t('baro.mf.pk.judgeTip', { n: 3 })).toContain('(카메라 의심 3 포함)');
+  });
+  it('S8-24a §1: the head\'s grey mismatch mark only past 0.5 %p (|closure|) · none without factors', () => {
+    expect(LOUD).toBe(0.5);
+    expect(headMiss({ waterfall: ready([f('a', 1)], [], 0, 1.6) }, t)).toBe('어긋남 0.60 %p');
+    expect(headMiss({ waterfall: ready([f('a', 3)], [], 0, 0.13) }, t)).toBe('어긋남 2.87 %p'); // (negative closure — its size)
+    expect(headMiss({ waterfall: ready([f('a', 1)], [], 0, 1.5) }, t)).toBe(''); // (exactly 0.5 — quiet, as the server's LOUD)
+    expect(headMiss({ waterfall: { why: 'no_factors' } }, t)).toBe('');
+    expect(headMiss({ waterfall: null }, t)).toBe('');
+  });
+  it('S8-24b §1-3: the head names the \'after\' part past 0.5 · what is left of the closure past 0.5 as \'어긋남\'', () => {
+    const w = (closure: number, after: number) => ({ ...ready([f('a', 3)], [], 0, 3 + closure), parts: parts4(closure, after) });
+    expect(headMiss({ waterfall: w(2.87, 2.8) }, t)).toBe('등급 뒤 더 잃음 2.80 %p'); // (the field's: all of it lost after the grade)
+    expect(headMiss({ waterfall: w(2.0, 1.0) }, t)).toBe('등급 뒤 더 잃음 1.00 %p · 어긋남 1.00 %p');
+    expect(headMiss({ waterfall: w(0.6, 0.4) }, t)).toBe('어긋남 0.60 %p'); // (the 'after' part quiet — the whole closure, as before)
+    expect(headMiss({ waterfall: w(1.2, 0.5) }, t)).toBe('어긋남 1.20 %p'); // (exactly 0.5 — quiet)
+    expect(headMiss({ waterfall: w(-0.6, -0.6) }, t)).toBe('등급 뒤 더 잃음 -0.60 %p'); // (the good group lost more after its grade)
+    expect(headMiss({ waterfall: w(0.4, 0.4) }, t)).toBe('');
+  });
+  it('S8-24a §1: the mismatch tooltip says each side\'s share of bars off by more than 1 %p', () => {
+    const sides = { good: { off_big_pct: 22 }, low: { off_big_pct: 72.4 } };
+    expect(bigShareLine(sides, t)).toBe('요인의 합이 마진과 1 %p 넘게 다른 bar — 좋은 22 % · 낮은 72.4 %');
+    expect(closureTip({ closure: 0.2, parts: null, ...sides }, t)).toBe('어긋남 -0.20 %p\n요인의 합이 마진과 1 %p 넘게 다른 bar — 좋은 22 % · 낮은 72.4 %');
+    // (an older answer · a side with no bar: the line left out)
+    expect(bigShareLine({ good: { off_big_pct: 22 }, low: { off_big_pct: null } }, t)).toBe('');
+    expect(bigShareLine({}, t)).toBe('');
+    expect(closureTip({ closure: 0.2, parts: null, good: { off_big_pct: 22 } }, t)).toBe('어긋남 -0.20 %p');
+  });
+  it('S8-24a §2: a ④ row is strong only when the low group shows it on more of its rolls', () => {
+    const r = (g: number | null, l: number | null) => ({ good: { pct: g }, low: { pct: l } });
+    expect(phStrong(r(58.3, 100))).toBe(true);
+    expect(phStrong(r(100, 58.3))).toBe(false); // (more in the good group — the field's 12 / 12 vs 7 / 12)
+    expect(phStrong(r(40, 40))).toBe(false);
+    expect(phStrong(r(null, null))).toBe(false);
+    expect(phStrong(r(0, 0))).toBe(false);
+    expect(phStrong(r(null, 30))).toBe(true); // (a side not seen counts as 0)
+    expect(phStrong(r(10, null))).toBe(false);
   });
   it('§4: 설비 순위 reads one model from its units\' model marks', () => {
     const u = (eq: string, from: { kind: string; id: string }[]) => ({ ref: { root: 'r', kind: 'eq', id: eq }, marks: [], from: from.map((x) => ({ root: 'r', ...x })) });
@@ -227,5 +277,59 @@ describe('modelfit REVIEW S8-24 §3 아 · 자 · §4', () => {
     expect(oneModelOf([u('EQ1', [{ kind: 'product', id: 'EQ1|CM09' }]), u('EQ2', [{ kind: 'product', id: 'EQ2|CM01' }])])).toBeNull();
     expect(oneModelOf([u('EQ1', [{ kind: 'product', id: 'EQ1|CM09' }]), u('EQ2', [{ kind: 'eq', id: 'EQ2' }])])).toBeNull();
     expect(oneModelOf([u('EQ1', [{ kind: 'dataset', id: 'r' }])])).toBeNull();
+  });
+});
+
+describe('modelfit REVIEW S8-24b §1 — the closure in four · the waterfall\'s end in two', () => {
+  const four: Parts = { capped: P(0.2, 0, 1), after: P(1.5, 2, 20), other: P(-0.1, 0, 3), round: P(0.4, 100, 100), rest: 0 };
+  it('the four parts in the tooltip · the grey step\'s (split) leaves the \'after\' part out and says closure − after', () => {
+    const w = { ...ready([f('a', 3)], [], 0, 5), parts: four };
+    expect(w.closure).toBe(2);
+    expect(closureTip(w, t)).toBe('어긋남 -2.00 %p = 100 을 넘게 쓴 bar 1 개 -0.20 · 등급이 정해진 뒤 더 잃은 bar 22 개 -1.50 · 그 밖(우리 셈이 표보다 1 %p 넘게 낮음) bar 3 개 +0.10 · 반올림 -0.40');
+    expect(closureTip(w, t, true)).toBe('어긋남 -0.50 %p = 100 을 넘게 쓴 bar 1 개 -0.20 · 그 밖(우리 셈이 표보다 1 %p 넘게 낮음) bar 3 개 +0.10 · 반올림 -0.40');
+    expect(afterTip(w, t)).toBe('등급이 정해진 뒤 더 잃음 -1.50 %p — 요인은 등급이 마지막으로 떨어진 층에서 가르고, 표의 마진은 끝 층까지 더 내려간 값 · 그 차가 1 %p 넘는 bar 22 개(좋은 2 · 낮은 20)');
+  });
+  it('the factors end at the grade layer → the named step \'등급이 정해진 뒤 더 잃음\' → the grey rest; the sum stays the difference', () => {
+    const w = { ...ready([f('a', 3)], [], 0, 5), parts: four };
+    const s = waterfallSteps(w, 90);
+    expect(s.map((x) => x.kind)).toEqual(['factor', 'after', 'closure']);
+    expect(s[1].from).toBeCloseTo(87, 9); // (where the factor steps end — the two groups' difference at the grade layer closed)
+    expect(s[1].d).toBe(1.5);
+    expect(s[2].d).toBeCloseTo(0.5, 9);
+    expect(stepsSum(s)).toBeCloseTo(5, 9);
+    expect(s[s.length - 1].to).toBeCloseTo(85, 9);
+    expect(afterStep(w)).toBe(1.5);
+  });
+  it('the named step only from AFTER_MIN (0.3 %p, its size) — under it one grey step as before', () => {
+    expect(AFTER_MIN).toBe(0.3);
+    const at = (closure: number, after: number) => ({ ...ready([f('a', 3)], [], 0, 3 + closure), parts: parts4(closure, after) });
+    const under = at(2, 0.29), s0 = waterfallSteps(under, 90);
+    expect(s0.map((x) => x.kind)).toEqual(['factor', 'closure']);
+    expect(s0[1].d).toBe(2);
+    expect(afterStep(under)).toBeNull();
+    expect(afterTip(under, t)).toBe('');
+    expect(closureTip(under, t, true)).toContain('등급이 정해진 뒤 더 잃은 bar 22 개 -0.29'); // (the grey step keeps the part)
+    expect(waterfallSteps(at(2, 0.3), 90).map((x) => x.kind)).toEqual(['factor', 'after', 'closure']); // (exactly 0.3 — drawn)
+    const all = waterfallSteps(at(2, 2), 90); // (all of the closure lost after the grade — no grey step left)
+    expect(all.map((x) => x.kind)).toEqual(['factor', 'after']);
+    expect(stepsSum(all)).toBeCloseTo(5, 9);
+    const neg = waterfallSteps(at(-0.5, -0.4), 90); // (the good group lost more after its grade — the margin goes up)
+    expect(neg.map((x) => x.kind)).toEqual(['factor', 'after', 'closure']);
+    expect(neg[1].to).toBeGreaterThan(neg[1].from);
+    expect(stepsSum(neg)).toBeCloseTo(2.5, 9);
+    // (no parts · an older answer's parts without 'after': as before)
+    expect(waterfallSteps(ready([f('a', 3)], [], 0, 5), 90).map((x) => x.kind)).toEqual(['factor', 'closure']);
+    const old = { ...ready([f('a', 3)], [], 0, 5), parts: { capped: P(1, 0, 1), big: P(0.9, 0, 9), round: P(0.1, 9, 9), rest: 0 } as unknown as Parts };
+    expect(waterfallSteps(old, 90).map((x) => x.kind)).toEqual(['factor', 'closure']);
+    expect(closureTip(old, t, true)).toBe('어긋남 -2.00 %p = 100 을 넘게 쓴 bar 1 개 -1.00 · 반올림 -0.10');
+  });
+  it('the named step counts toward the nine — one more factor joins \'그 밖\'', () => {
+    const cm = ready([f('f_residual', 1.1599), f('f_scale_jitter', 0.9274), f('f_tilt', 0.7427), f('f_envelope', 0.6147), f('f_rotation_jitter', 0.2705)],
+      [f('f_twist', -0.6794), f('f_scale_drift', -0.4151), f('f_scale_profile', -0.0778), f('f_zigzag', -0.0282), f('f_bow', -0.0208)], 0.2129, 3.1918);
+    const s = waterfallSteps({ ...cm, parts: parts4(cm.closure!, 0.4) }, 94.3869);
+    expect(s.length).toBe(MAX_STEPS);
+    expect(s.map((x) => x.kind)).toEqual(['factor', 'factor', 'factor', 'others', 'less', 'less', 'lessOthers', 'after', 'closure']);
+    expect(s[3].n).toBe(4);
+    expect(stepsSum(s)).toBeCloseTo(3.1918, 6);
   });
 });
