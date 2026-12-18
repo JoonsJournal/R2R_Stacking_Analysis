@@ -131,7 +131,7 @@ export function analysisCell(a: Analysis, p: Picked, on: boolean = REP.on): Seen
 }
 
 // ── the conditions of ○ ───────────────────────────────────────────────────────────────────────────────────────────
-type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6' | 'stats6' | 'over4' | 'rollN';
+type Cond = 'oneEp' | 'eqOneModel' | 'oneModel' | 'sameEp' | 'sameEq' | 'eq2model2' | 'side' | 'sameEpOrSide' | 'nRule' | 'upTo6' | 'cmp6' | 'stats6' | 'over4' | 'rollN' | 'models4';
 const PARTS_EPS = 6, PARTS_ROLLS = 20;
 const CMP_EPS = 6, CMP_ROLLS = 5; // (rc5 #4 — 프로파일 비교: groups · rolls a group · 검토 S7-81 Q1) // (검토 S7-59a §2 — 성분 비교: equipment × model 1 ~ 6 · rolls up to 20 on one sheet)
 const side = (p: Picked): Seen => (p.n.ep >= 2 && p.n.ep <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.ep } : seen('none', p.n.ep > SIDE_MAX ? whyGroups(p.n.ep) : whyOff({ how: 'pick', what: 'model' })));
@@ -153,6 +153,9 @@ const COND: Record<Cond, (p: Picked) => Seen> = {
   over4: (p) => (p.n.ep >= 1 && p.n.ep <= 4 && p.n.roll <= 40 ? seen('open') : seen('none', { term: 'baro.level.why.sheet', slots: { n: p.n.ep, m: 4 } })), // (겹쳐 보기 — four groups · ten rolls each: 검토 S7-81 Q1 · 12/3 잼)
   upTo6: (p) => (p.n.ep >= 1 && p.n.ep <= PARTS_EPS && p.n.roll <= PARTS_ROLLS ? seen('open') : seen('none', { term: 'baro.level.why.parts', slots: { n: p.n.ep, r: p.n.roll } })),
   // (rc6 걸음 3 · 걸음 0 §4-1: rolls picked for a Bar window — 1 → its representative · 2 ~ 4 → a window each · 5 and more off, said)
+  // (rc9 모델 맞춤 보기 (U-215 §1): product models 1 → opens · 2 ~ 4 → paged (the kind's max 1 · over 'page') · 5 and more off ·
+  //  none counted yet → '제품 모델을 하나 고르세요')
+  models4: (p) => (p.n.model >= 1 && p.n.model <= SIDE_MAX ? seen('open') : seen('none', p.n.model > SIDE_MAX ? { term: 'baro.level.why.models4', slots: { n: p.n.model, max: SIDE_MAX } } : whyOff({ how: 'pickOne', what: 'model' }))),
   rollN: (p) => (p.n.roll <= 1 ? seen('open') : p.n.roll <= SIDE_MAX ? { cell: 'open', why: null, side: p.n.roll } : seen('none', { term: 'baro.level.why.rolls4', slots: { n: p.n.roll, max: SIDE_MAX } })),
 };
 
@@ -219,6 +222,10 @@ export const groupsRow = (id: string, c: Cond = 'cmp6'): KindRow => ({ id, of: '
  *  roll · a bar (read up); an equipment, several, a model across equipment: no line, the ribbon off with '제품 모델을 고르세요'.
  *  Never split while it is '시험' (the equipment as a whole — rc7). */
 export const whatifRow = (id: string): KindRow => ({ id, of: 'roll', cells: cells('✕ ✕ ✕ ✕ ✕ ● ○ ● ●'), why: { how: 'pick', what: 'model' }, cond: { 'R+': 'sameEp' } });
+/** 모델 맞춤 보기's row (rc9 · U-215 §1): the pick read as its product models — one opens, two ~ four paged, five and more off;
+ *  nothing picked · the data set: off ('제품 모델을 하나 고르세요' — the window is one model's). A roll · a bar read up to its model. */
+export const modelRow = (id: string): KindRow => ({ id, of: 'eq', cells: cells('✕ ✕ ○ ○ ○ ● ○ ● ●'), why: { how: 'pickOne', what: 'model' },
+  cond: { 'E+': 'models4', E1: 'models4', P: 'models4', 'R+': 'models4' } });
 /** A Bar 분석 kind's row: a bar picked, nothing else (걸음 0 §4 · §10 물음 1 — no way down from a roll). */
 // (rc6 걸음 3 · 걸음 0 §4-1: with the 성분 바탕 on, a Bar window opens above a bar too — on the representative bar (the app's fill ·
 //  물음 ④): a roll or an equipment × model ●, rolls 2 ~ 4 · groups 2 ~ 4 a window each, more off. Off: a bar only, as before.)
@@ -233,6 +240,7 @@ export function kindRows(kinds: { id: string; unit?: string; takes: { unit: stri
   return kinds.flatMap((k) => {
     const s7 = KIND_LEVEL[k.id] ? STAGE7.find((r) => r.id === KIND_LEVEL[k.id]) : undefined;
     if (s7) return [{ ...s7, id: k.id }]; // (7단계: the kind's own row of the stage's table)
+    if (k.id === 'modelfit') return [modelRow(k.id)]; // (rc9 U-215: one product model)
     if (k.id === 'whatif' || k.id === 'impact') return [whatifRow(k.id)]; // (검토 S7-150 ② · 영향 보기 — the same row)
     if (k.id === 'partcmp') return [partsRow(k.id)]; // (S7-59a: many groups on one sheet)
     if (k.id === 'rollcmp') return [groupsRow(k.id)]; // (rc5 #4: groups on one sheet — U-164 (가))

@@ -211,9 +211,10 @@ export function baroApp(): AppDef {
     menuHead: (c) => raisedLine(pickedLevel(pickedOf(c), tree, c)),
     // (7단계 차례 1 · filter_pass_check: a row's menu holds twelve lines — 현상 지도 B is entered from map A's cell (one step at
     //  a time — 설계 §8) and 설비 × 모델 비교 from the ribbon: their open lines leave a target's menu; the ribbon keeps them)
+    // (rc9 U-215 모델 맞춤 보기: the explorer's model (equipment × model) menu only — not the equipment · roll · bar menus)
     // (rc9 night 1217 bar_menu: '비슷한 것 찾기' on a bar's menu added a '설비 분석 ▸' line (13 > 12 — U-129) — hidden there; it stays
     //  on the ribbon · the explorer's equipment · model · roll menus, and a bar pick still opens it from the ribbon)
-    gate: (kind, c) => ((MENU_QUIET.has(kind) || (kind === 'similar' && c.hit?.kind === 'bar')) && c.hit ? { off: null, hide: true }
+    gate: (kind, c) => ((MENU_QUIET.has(kind) || (kind === 'similar' && c.hit?.kind === 'bar') || (kind === 'modelfit' && c.hit?.kind !== 'product')) && c.hit ? { off: null, hide: true }
       : (() => { const refs = c.hit && !c.members.some((m) => sameRef(m, c.hit!)) ? [c.hit] : c.members; const row = LEVEL_ROWS.get(kind);
         // (rc6 걸음 3: a Bar window over rolls 2 ~ 4 — a window each roll (its representative); else the groups, as before)
         const rollsEach = row?.of === 'bar' && refs.length > 1 && refs.every((r) => r.kind === 'roll');

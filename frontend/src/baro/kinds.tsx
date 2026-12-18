@@ -20,6 +20,8 @@ import { WhatifBody } from './whatifBody';
 import { ImpactBody, ImpactResult } from './impactBody';
 import { SimilarBody, SimilarTargetPart } from './similarBody';
 import { SIMILAR } from './similar';
+import { ModelfitBody, ModelfitPickedPart, ModelfitResultPart, ModelfitTargetPart } from './modelfitBody';
+import { MODELFIT } from './modelfit';
 import { EQMAP_CARRY, EQMAP_OPTIONS } from './eqmapOptions';
 import { makeGridBody, makeGridParts } from './eqgridBody';
 import { EQTIMELINE_OPTIONS, EqtimelineBody, EqtimelinePicked, EqtimelineResult } from './eqtimelineBody';
@@ -179,6 +181,23 @@ export const KINDS = defineKinds(withDoubleLooks(withRollTarget(withEmptyMenus([
     options: (['tab', 'cams', 'axes', 'cross', 'ref'] as const).map((key) => ({ key, term: `baro.opt.sim.${key}`, scope: 'window' as const,
       initial: ({ tab: 'odd', cams: '1111', axes: 'xy', cross: 'in', ref: 'roll' } as const)[key], calc: false, onTarget: 'keep' as const, place: {} })),
     Body: SimilarBody, detail: { target: SimilarTargetPart } /* (S8-21 ①: the bar pressed here named in '대상' — else 롤 요약) */, min: { w: 640, h: 420 },
+  },
+  { // rc9 모델 맞춤 보기 (시험) (U-215 · S8_rc9_step0_modelfit §1): one product model — the equipments ranked · two groups compared
+    //  (margins · the between-groups waterfall · the phenomena, read only). Its level row: one model 1 · models 2 ~ 4 paged · 5 and
+    //  more off (baro/levels modelRow) · the explorer's model menu only (baro/app/def gate). The switch modelfitOn — off: its open
+    //  command says '시험 — 꺼짐'. The groups · the equipment · factor pressed are kept with the window (not options one sets).
+    id: 'modelfit', term: 'baro.kind.modelfit', one: 'baro.kind.modelfit.one', icon: 'a-compare', ...(MODELFIT.on ? {} : { off: 'baro.off.modelfit' }),
+    ribbon: [{ tab: 'tab.eq', group: 'baro.g.compare' }], // (no unit band — an equipment analysis, as 설비 요약)
+    follows: 'product', takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    options: [
+      { key: 'metric', term: 'baro.opt.mf.metric', scope: 'window' as const, type: 'pick' as const, initial: 'mid', calc: false, onTarget: 'keep' as const, place: { detail: true },
+        values: (['mid', 'b', 'c'] as const).map((id) => ({ id, term: `baro.opt.mf.metric.${id}` })) },
+      { key: 'size', term: 'baro.opt.mf.size', scope: 'window' as const, type: 'number' as const, initial: 2, min: 1, max: 4, step: 1, calc: false, onTarget: 'keep' as const, place: { detail: true } },
+      { key: 'trend', term: 'baro.opt.mf.trend', scope: 'window' as const, type: 'flag' as const, initial: false, calc: false, onTarget: 'keep' as const, place: { detail: true } },
+      { key: 'cam', term: 'baro.opt.mf.cam', scope: 'window' as const, type: 'flag' as const, initial: false, calc: false, onTarget: 'keep' as const, place: { detail: true } },
+      ...(['good', 'low', 'sel', 'factor'] as const).map((key) => ({ key, term: `baro.opt.mf.${key}`, scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} })),
+    ],
+    Body: ModelfitBody, detail: { target: ModelfitTargetPart, picked: ModelfitPickedPart, result: ModelfitResultPart }, min: { w: 720, h: 520 },
   },
   ...(['rollsum'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: 'a-report',

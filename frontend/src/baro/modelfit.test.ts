@@ -1,0 +1,146 @@
+// rc9 모델 맞춤 보기 (시험) — the pure layout (baro/modelfit): ① the ranking's columns · scale · group boxes · the first groups by
+// the options · the popover's rules (1 ~ 4 a group) · ③ the waterfall's steps end at the low mean (sum = the head's margin
+// difference, the closure a step) · ② the shared axis and the histogram bars.
+import { describe, expect, it } from 'vitest';
+import { MODELFIT, bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, moveEq, moveOff, sharedAxis, splitName, stepsSum, waterfallSteps,
+  type Answer, type Factor, type Margins, type RankRow, type Ready } from './modelfit';
+import { KINDS } from './kinds';
+import { cellOf, kindRows, levelOf } from './levels';
+import './terms';
+
+const row = (eq: string, mid: number, level: RankRow['level'] = 'judge', cam = false, rolls: number[] = [mid]): RankRow => ({ eq, rank: 0, n_rolls: rolls.length, n_bars: 10 * rolls.length, mid,
+  lo: mid - 1, hi: mid + 1, roll_mids: rolls.map((m, i) => ({ roll: `R${i}`, mid: m, n: 10 })), share: { A: 90, B: 10, C: 0 }, bad_b: 10, bad_c: 0, level, tag: null, cam });
+const f = (key: string, d: number, name = `${key} (${key.toUpperCase()})`): Factor => ({ key, name, d, good: 1, low: 1 + d, lo: null, hi: null, index: null });
+const ready = (top: Factor[], less: Factor[], others: number, total: number): Ready => {
+  const sum = top.reduce((a, x) => a + x.d, 0) + less.reduce((a, x) => a + x.d, 0) + others;
+  return { why: null, total, lo: null, hi: null, closure: Math.round((total - sum) * 1e4) / 1e4, loud: false, off_bars: 0, capped: 0, n_bars: 100, paired: false, top, less,
+    factors: [...top, ...less], others: { n: others ? 2 : 0, d: others, keys: [] }, good: { n_bars: 50, n_rolls: 5 }, low: { n_bars: 50, n_rolls: 5 } };
+};
+
+describe('modelfit ① ranking layout', () => {
+  const rows = [row('A', 95), row('B', 94), row('C', 93, 'trend'), row('D', 92), row('E', 91), row('X', 99, 'cannot')];
+  it('columns in rank order · the ones that cannot be told apart folded · group boxes over neighbouring columns', () => {
+    const L = bandLayout(rows, { good: ['A', 'B'], low: ['D', 'E'] }, { colW: 80, left: 40, modelMid: 93 });
+    expect(L.cols.map((c) => c.row.eq)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(L.cannot.map((r) => r.eq)).toEqual(['X']);
+    expect(L.cols.map((c) => c.side)).toEqual(['good', 'good', null, 'low', 'low']);
+    expect(L.boxes).toEqual([{ side: 'good', x0: 40, x1: 200 }, { side: 'low', x0: 280, x1: 440 }]);
+    expect(L.w).toBe(40 + 6 * 80);
+    expect(L.y0).toBeLessThanOrEqual(90);
+    expect(L.y1).toBeGreaterThanOrEqual(100); // (the folded one's middle is in the scale too)
+    expect(bandLayout(rows, null, { colW: 80, left: 40, modelMid: null, open: true }).cols).toHaveLength(6);
+  });
+  it('a group split by another column → two boxes · scroll past 14', () => {
+    const L = bandLayout(rows, { good: ['A', 'C'], low: ['E'] }, { colW: 80, left: 0, modelMid: null });
+    expect(L.boxes.map((b) => b.side)).toEqual(['good', 'good', 'low']);
+    const many = Array.from({ length: 15 }, (_, i) => row(`E${i}`, 90 + i * 0.1));
+    expect(bandLayout(many, null, { colW: 80, left: 0, modelMid: null }).scroll).toBe(true);
+  });
+  it('the scale is at least 4 %p', () => {
+    const L = bandLayout([row('A', 95), row('B', 95)], null, { colW: 80, left: 0, modelMid: 95 });
+    expect(L.y1 - L.y0).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('modelfit groups', () => {
+  const rows = [row('A', 95), row('B', 94, 'judge', true), row('C', 93, 'trend'), row('D', 92), row('E', 91), row('F', 90), row('G', 89, 'trend')];
+  it('the first groups: comparable, no camera · trend when asked or too few · size 1 ~ 4', () => {
+    expect(firstGroups(rows, { size: 2, trend: false, cam: false })).toEqual({ good: ['A', 'D'], low: ['E', 'F'], loose: false });
+    expect(firstGroups(rows, { size: 2, trend: false, cam: true })).toEqual({ good: ['A', 'B'], low: ['E', 'F'], loose: false });
+    expect(firstGroups(rows, { size: 1, trend: true, cam: false })).toEqual({ good: ['A'], low: ['G'], loose: true });
+    expect(firstGroups(rows, { size: 3, trend: false, cam: false })).toEqual({ good: ['A', 'C', 'D'], low: ['E', 'F', 'G'], loose: true }); // (four comparable — the trend ones join)
+    expect(firstGroups(rows, { size: 4, trend: false, cam: false })).toBeNull();
+  });
+  it('the popover: 1 ~ 4 a group, never emptied', () => {
+    const g = { good: ['A', 'B'], low: ['E'] };
+    expect(moveOff(g, 'A', 'good')).toBe('baro.mf.move.already');
+    expect(moveOff(g, 'E', 'good')).toBe('baro.mf.move.empty'); // (the low group would be empty)
+    expect(moveOff(g, 'E', 'none')).toBe('baro.mf.move.empty');
+    expect(moveOff(g, 'A', 'none')).toBeNull();
+    expect(moveOff(g, 'C', 'none')).toBe('baro.mf.move.out');
+    expect(moveOff({ good: ['A', 'B', 'C', 'D'], low: ['E'] }, 'F', 'good')).toBe('baro.mf.move.full');
+    expect(moveEq(g, 'C', 'low')).toEqual({ good: ['A', 'B'], low: ['E', 'C'] });
+    expect(moveEq(g, 'B', 'low')).toEqual({ good: ['A'], low: ['E', 'B'] });
+    expect(moveEq(g, 'A', 'none')).toEqual({ good: ['B'], low: ['E'] });
+    expect(moveEq(g, 'E', 'good')).toBe(g); // (off — unchanged)
+    expect(moveEq({ good: [], low: [] }, 'A', 'good')).toEqual({ good: ['A'], low: [] }); // (too few for the first groups — a press starts them)
+  });
+  it('kept with the window per model', () => {
+    expect(groupsOf(groupsKey('CM09', ['A', 'B']), 'CM09')).toEqual(['A', 'B']);
+    expect(groupsOf(groupsKey('CM09', ['A']), 'CM10')).toEqual([]);
+    expect(groupsKey('CM09', [])).toBe('');
+    expect(groupsOf(undefined, 'CM09')).toEqual([]);
+  });
+});
+
+describe('modelfit ③ waterfall · ② shared axis', () => {
+  it('the steps go from the good mean down to the low mean — their sum is the margin difference (closure a step)', () => {
+    const w = ready([f('f_tilt', 1.2), f('f_envelope', 0.6)], [f('f_twist', -0.4)], 0.2, 2.0);
+    const s = waterfallSteps(w, 94);
+    expect(s.map((x) => x.kind)).toEqual(['factor', 'factor', 'others', 'less', 'closure']);
+    expect(stepsSum(s)).toBeCloseTo(2.0, 9);
+    expect(s[0].from).toBe(94);
+    expect(s[s.length - 1].to).toBeCloseTo(92, 9);
+    for (let i = 1; i < s.length; i++) expect(s[i].from).toBeCloseTo(s[i - 1].to, 9);
+    expect(s[3].to).toBeGreaterThan(s[3].from); // (used less — the margin goes up)
+    expect([s[0].name, s[0].en]).toEqual(['f_tilt', 'F_TILT']);
+  });
+  it('closure 0 → no closure step · the server\'s real numbers (CM09 big copy) add up', () => {
+    const w = ready([f('a', 1)], [], 0, 1);
+    expect(waterfallSteps(w, 90).map((x) => x.kind)).toEqual(['factor']);
+    const cm = ready([f('f_residual', 1.1599), f('f_scale_jitter', 0.9274), f('f_tilt', 0.7427), f('f_envelope', 0.6147), f('f_rotation_jitter', 0.2705)],
+      [f('f_twist', -0.6794), f('f_scale_drift', -0.4151), f('f_scale_profile', -0.0778), f('f_zigzag', -0.0282), f('f_bow', -0.0208)], 0.2129, 3.1918);
+    expect(cm.closure).toBeCloseTo(0.4848, 3);
+    const s = waterfallSteps(cm, 94.3869);
+    expect(stepsSum(s)).toBeCloseTo(3.1918, 9);
+    expect(s[s.length - 1].to).toBeCloseTo(91.1951, 9);
+  });
+  it('names: "경사 (Tilt)" → name · English', () => {
+    expect(splitName('경사 (Tilt)')).toEqual(['경사', 'Tilt']);
+    expect(splitName('국부 변형·측정 (Residual)')).toEqual(['국부 변형·측정', 'Residual']);
+    expect(splitName('그 밖')).toEqual(['그 밖', null]);
+  });
+  const m: Margins = { step: 0.5, lo: 80, good: { n: 100, mean: 94, counts: [1, ...Array(20).fill(0), 10, 20, 30, 20, 10, 9], share: { A: 99, B: 1, C: 0 }, bad_b: 1 },
+    low: { n: 50, mean: 91, counts: [0, ...Array(18).fill(0), 5, 10, 20, 10, 5, 0, 0, 0], share: { A: 80, B: 20, C: 0 }, bad_b: 20 } };
+  it('the shared axis holds both means and every step, not the far tail', () => {
+    const w = ready([f('a', 3)], [], 0, 3);
+    const ax = sharedAxis(m, waterfallSteps(w, 94));
+    expect(ax.y0).toBeLessThanOrEqual(91);
+    expect(ax.y1).toBeGreaterThanOrEqual(94);
+    expect(ax.y0).toBeGreaterThan(80); // (the one bar at 80 % is a tail — counted apart)
+    expect(ax.y1 - ax.y0).toBeGreaterThanOrEqual(4);
+  });
+  it('the histogram bars: widths by the side\'s largest bin · outside the axis counted apart', () => {
+    const h = histBars(m.good, m.lo, m.step, 89, 93);
+    expect(h.below).toBe(1);
+    expect(h.above).toBe(9);
+    expect(h.bars.reduce((a, b) => (b.w > a ? b.w : a), 0)).toBe(1);
+    expect(h.bars.every((b) => b.a >= 89 && b.b <= 93)).toBe(true);
+    expect(h.bars.reduce((a, b) => a + b.n, 0) + h.below + h.above).toBe(100);
+    expect(histBars(null, 80, 0.5, 0, 1)).toEqual({ bars: [], below: 0, above: 0 });
+  });
+  it('the head: margin difference = the waterfall total · B or worse · two largest factors', () => {
+    const a = { margins: m, waterfall: ready([f('f_tilt', 2, '경사 (Tilt)'), f('f_bow', 1, '휨 (Bow)')], [], 0, 3) } as unknown as Answer;
+    expect(headNums(a)).toEqual({ diff: 3, badGood: 1, badLow: 20, top2: ['경사', '휨'] });
+    const b = { margins: m, waterfall: { why: 'no_factors' } } as unknown as Answer;
+    expect(headNums(b).diff).toBe(3);
+  });
+});
+
+describe('modelfit level row (§1)', () => {
+  const r = kindRows(KINDS.list).find((x) => x.id === 'modelfit')!;
+  const ep = (eq: string, m: string) => ({ root: 'd', kind: 'product', id: `${eq}|${m}` });
+  it('one model opens · two ~ four paged (open) · five off · nothing off', () => {
+    expect(r).toBeTruthy();
+    expect(cellOf(r, levelOf([ep('E1', 'M1')])).cell).toBe('open');
+    expect(cellOf(r, levelOf([ep('E1', 'M1'), ep('E2', 'M1')])).cell).toBe('open');
+    expect(cellOf(r, levelOf(['M1', 'M2', 'M3', 'M4'].map((m) => ep('E1', m)))).cell).toBe('open');
+    const five = cellOf(r, levelOf(['M1', 'M2', 'M3', 'M4', 'M5'].map((m) => ep('E1', m))));
+    expect(five.cell).toBe('none');
+    expect(five.why).toMatchObject({ term: 'baro.level.why.models4' });
+    expect(cellOf(r, levelOf([{ root: 'd', kind: 'eq', id: 'E1' }, { root: 'd', kind: 'eq', id: 'E2' }])).cell).toBe('none'); // (equipments, their models not read: '제품 모델을 하나 고르세요')
+  });
+  it('the switch: on → no off · off → \'시험 — 꺼짐\'', () => {
+    expect(KINDS.get('modelfit')?.off).toBe(MODELFIT.on ? undefined : 'baro.off.modelfit');
+  });
+});
