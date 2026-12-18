@@ -224,7 +224,8 @@ def waterfall(m: pd.DataFrame, good: list[str], low: list[str], key: str) -> dic
     return {"why": None, "total": a["total"], "lo": a["lo"], "hi": a["hi"], "top": pos[:TOP],
             "others": {"n": len(rest), "d": round(sum(f["d"] for f in rest), 4), "keys": [f["key"] for f in rest]},
             "less": neg, "factors": a["factors"], "groups": a["groups"], "closure": a["closure"], "loud": loud,
-            "off_bars": off, "capped": a["capped"], "n_bars": a["check"]["n_bars"], "good": a["good"], "low": a["low"], "paired": False}
+            "off_bars": off, "capped": a["capped"], "n_bars": a["check"]["n_bars"], "good": a["good"], "low": a["low"], "paired": False,
+            "parts": a.get("parts")}  # (REVIEW S8-24 §3 아: the closure split — capped · big · round, fall.closure_parts)
 
 
 # ── ④ cause → shape (read only) ────────────────────────────────────────────────────────────────────────────────────────
@@ -260,6 +261,33 @@ def _mark(summ: dict | None, ph: str) -> str | None:
         if c.get("ph") == ph and c.get("y") == "margin":
             return c.get("state")
     return None
+
+
+# ── the model picker (REVIEW S8-24 §3 자) ─────────────────────────────────────────────────────────────────────────────
+
+def models(bars: pd.DataFrame, lv: dict, eqs: list[str] | None = None, frm: pd.Timestamp | None = None, to: pd.Timestamp | None = None) -> dict:
+    """Every model of the bars table (the period's · of `eqs` if given) counted by the same level rules the answer uses — its
+    equipments · comparable (judge) · trend only · cannot · 'top − bottom' = the best comparable equipment's margin middle − the
+    worst one's (None under two comparable) · the equipments' names. Nothing new reckoned: counts and middles of the same table.
+    Ordered by comparable (most first), then trend only, then equipments, then the name."""
+    m = bars
+    if eqs:
+        m = m[m["equip"].isin(eqs)]
+    if frm is not None:
+        m = m[m["t"] >= frm]
+    if to is not None:
+        m = m[m["t"] <= to]
+    rows = []
+    if len(m):
+        g = m.groupby(["model", "equip"], sort=True).agg(nb=("margin", "size"), nr=("roll", "nunique"), mid=("margin", "median")).reset_index()
+        for model, x in g.groupby("model", sort=True):
+            lvl = [_level(int(nb), int(nr), lv) for nb, nr in zip(x["nb"], x["nr"], strict=True)]
+            mids = [float(v) for v, k in zip(x["mid"], lvl, strict=True) if k == "judge"]
+            rows.append({"model": str(model), "n_eq": int(len(x)), "judge": lvl.count("judge"), "trend": lvl.count("trend"), "cannot": lvl.count("cannot"),
+                         "n_bars": int(x["nb"].sum()), "spread": round(max(mids) - min(mids), 4) if len(mids) >= 2 else None,
+                         "eqs": [str(e) for e in x["equip"]]})
+    rows.sort(key=lambda r: (-r["judge"], -r["trend"], -r["n_eq"], r["model"]))
+    return {"name": {"analysis": "eqview.modelfit.models"}, "rows": rows, "levels": {k: lv[k] for k in ("judge_min_bars", "judge_min_rolls", "show_min_bars", "show_min_rolls") if k in lv}}
 
 
 # ── the answer ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -346,4 +374,4 @@ def bars_table(bf: pd.DataFrame, final: pd.Series, final_margin: pd.Series) -> p
     return d.reset_index(drop=True)
 
 
-__all__ = ["answer", "bars_table", "polish", "one_limit", "rank", "default_groups", "waterfall", "margins", "phenomena"]
+__all__ = ["answer", "bars_table", "models", "polish", "one_limit", "rank", "default_groups", "waterfall", "margins", "phenomena"]

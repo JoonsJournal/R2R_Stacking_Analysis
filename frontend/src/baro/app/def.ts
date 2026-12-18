@@ -31,6 +31,7 @@ import '../terms';
 import { BaroTree, fenced } from '../tree';
 import { setBaroTree } from '../treeRef';
 import { askRep, onRepCame, REP, repAnswer, repFill, repOf } from '../rep';
+import { pickerFill } from '../modelfit';
 import { RepLine } from '../RepLine';
 import { CtxBand } from '../CtxBand';
 
@@ -130,7 +131,7 @@ export function baroApp(): AppDef {
     ups: { 1: boardsToTabs },
     // (U-174 · S7-71a: the representative below the '지금 묶음' — rc6 reckons it; rc5 holds the place, always none)
     // (rc6 걸음 2: the representative bar of the '지금 묶음' for the following Bar windows — baro/rep · repOn)
-    leadFill: { fill: repFill, term: 'baro.lead.rep' },
+    leadFill: { fill: (m, unit) => pickerFill(m, unit) ?? repFill(m, unit), term: 'baro.lead.rep' }, // (REVIEW S8-24 §3 자: nothing picked → 모델 맞춤 보기's picker)
     title: 'baro.app',
     build: { name: String(import.meta.env.VITE_BUILD_NAME ?? 'dev'), made: Number(import.meta.env.VITE_BUILD_MADE ?? 0), shape: 2 },
     kinds: KINDS,

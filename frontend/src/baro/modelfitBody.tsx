@@ -13,11 +13,13 @@ import type { BodyProps } from '../core/windows/kind';
 import { copyText } from '../core/platform/copy';
 import { PLATE_BL, PLATE_OR } from '../lib/cardPlate';
 import { GLYPH_KEYS } from '../lib/glyphs';
+import { saveCardPng } from '../lib/cardPng';
+import { carryCell } from './carry';
 import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
 import { repAnswer, repOf } from './rep';
-import { bandCol, bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, pp, repPair, sharedAxis, sizeUnit, stepsSum,
-  trendIn, waterfallSteps, type Answer, type Factor, type Metric, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
+import { bandCol, bandLayout, closureTip, firstGroups, groupsKey, groupsOf, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, pp, repPair, sharedAxis, sizeUnit, sortModels, stepsSum,
+  trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
 const BLUE = PLATE_BL, ORANGE = PLATE_OR, YELLOW = '#eab308', GREY = '#9AA0A6';
 const METRICS: Metric[] = ['mid', 'b', 'c'];
@@ -97,6 +99,17 @@ export function ModelfitBody(p: BodyProps) {
     : `${t(sd === 'good' ? 'baro.mf.good' : 'baro.mf.low')}: ${d.groups![sd].map((eq) => `${eq} — ${t(`baro.rep.why.${repWhy(eq) ?? 'none'}`)}`).join(' · ')}`)).filter(Boolean).join(' / ') : '';
   // (§4 아래 단추: the two groups' first equipments × this model as two groups — the pick, then the window (원인 분석's 넘기기 way);
   //  the kinds that take one equipment × model (영향 보기 · 만약 보기) get the low group's first)
+  // (REVIEW S8-24 §3 차 (a): ④ a row pressed twice → the low group's first equipment × this model in 원인 분석 on that phenomenon —
+  //  U-181's carry (the map cell's way: its rolls that showed it, its family · tab); the pick first, the window after it has landed)
+  const toCause = (ph: string) => {
+    const eq = d?.groups?.low[0];
+    if (!eq || !p.open) return;
+    pickEq(eq); carryCell(c.root, eq, model, ph);
+    window.setTimeout(() => p.open?.('causean'), 0);
+  };
+  // (§3 차 (b): [그림으로 내보내기] — the cards' PNG (lib/cardPng, as 영향 보기 · 만약 보기): the window as it is, '시험' in the head)
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const png = () => { if (bodyRef.current) void saveCardPng(bodyRef.current, `모델맞춤_${model}`); };
   const pass = (kind: string, both: boolean, eqs: (string | null)[] | null = two) => {
     if (!eqs || eqs.some((e) => !e)) return;
     const refs = (both ? eqs as string[] : [eqs[1] as string]).map(epRef);
@@ -104,11 +117,11 @@ export function ModelfitBody(p: BodyProps) {
     window.setTimeout(() => p.open?.(kind), 0);
   };
   return (
-    <div data-testid="modelfit-body" data-model={model} data-state={!model ? 'none' : !d ? 'wait' : d.why ?? 'ready'} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <div ref={bodyRef} data-testid="modelfit-body" data-model={model} data-state={!model ? 'none' : !d ? 'wait' : d.why ?? 'ready'} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <Head c={c} />
       {c.models.length > 1 && <div className="small muted" data-testid="modelfit-pages" style={{ padding: '2px 8px' }}>{t('baro.mf.pages', { n: c.models.length, k: Math.max(1, c.models.indexOf(model) + 1), name: model })}</div>}
       <div data-testid="modelfit-scroll" style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'auto', opacity: c.old ? 0.55 : 1, display: 'flex', flexDirection: 'column' }} onClick={() => setPop(null)}>
-        {!model ? <div className="empty small">{t('baro.mf.pick')}</div>
+        {!model ? <Picker p={p} root={c.root} eqs={c.eqs} />
           : !d ? <div className="empty small" data-testid="modelfit-wait">{t('baro.mf.wait')}</div>
           : d.why === 'no_bars' ? <div className="empty small" data-testid="modelfit-empty">{t('baro.mf.noBars', { model })}</div>
           : <>
@@ -117,8 +130,8 @@ export function ModelfitBody(p: BodyProps) {
             {pop && <Popover groups={groups} pop={pop} move={move} />}
             {d.why === 'one_eq' ? <div className="small muted" data-testid="modelfit-state" data-why="one_eq" style={{ padding: 10 }}>{t('baro.mf.oneEq')}</div>
               : !d.groups ? <div className="small muted" data-testid="modelfit-state" data-why="few" style={{ padding: 10 }}>{t('baro.mf.few', { n: d.head.n_eq })}</div>
-              : <Chain d={d} hover={d.rows.find((r) => r.eq === hover) ?? null} factor={String(opt.factor ?? '')} setFactor={(k) => setOpt('factor', k)} />}
-            {d.groups && <div className="row small" data-testid="modelfit-buttons" style={{ flex: 'none', gap: 6, padding: '6px 8px', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--stroke-1)' }}>
+              : <Chain d={d} hover={d.rows.find((r) => r.eq === hover) ?? null} factor={String(opt.factor ?? '')} setFactor={(k) => setOpt('factor', k)} onPh2={p.open ? toCause : undefined} />}
+            {d.groups && <div className="row small" data-testid="modelfit-buttons" data-png-skip style={{ flex: 'none', gap: 6, padding: '6px 8px', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--stroke-1)' }}>
               <span style={{ flex: '1 1 320px', fontSize: LINE, color: 'var(--ink)' }} data-testid="modelfit-read">{readLine(d)}</span>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="bar3d" aria-disabled={off3d ? true : undefined} data-off={off3d || undefined}
                 data-eqs={pair3d ? pair3d.filter(Boolean).join(',') : undefined}
@@ -128,9 +141,48 @@ export function ModelfitBody(p: BodyProps) {
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="partcmp" title={t('baro.mf.go.both')} onClick={() => pass('partcmp', true)}>{t('baro.mf.go.partcmp')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="impact" title={t('baro.mf.go.low')} onClick={() => pass('impact', false)}>{t('baro.mf.go.impact')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="whatif" title={t('baro.mf.go.low')} onClick={() => pass('whatif', false)}>{t('baro.mf.go.whatif')}</button>
+              <button type="button" className="core-btn t-body" data-testid="modelfit-png" title={t('baro.mf.pngTip')} onClick={png}>{t('baro.mf.png')}</button>
             </div>}
           </>}
       </div>
+    </div>);
+}
+
+/** 모델 고르기 (REVIEW S8-24 §3 자): nothing picked — every model counted by the answer's own level rules (GET
+ *  /eqview/modelfit/models — the same bars table), comparable most first. A row pressed: the explorer's pick becomes that model
+ *  (its equipments × the model — the frame's pickAll, the way 비슷한 것 찾기 · 원인 분석's 넘기기 tell the tree) and this window,
+ *  following the pick, draws it. */
+function Picker({ p, root, eqs }: { p: BodyProps; root: string; eqs: string[] }) {
+  const per = periodOf(p.fence);
+  const q = useMemo<Question | null>(() => (root ? { what: 'eqview.modelfit.models', root, target: 'modelfit|models', cond: { eqs, frm: per?.from ?? '', to: per?.to ?? '' } } : null),
+    [root, eqs.join(','), per?.from, per?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useResult(`${p.win}~mfpick`, q, 'sum');
+  const d = (r.cell?.data ?? null) as ModelsAnswer | null;
+  const rows = useMemo(() => (d ? sortModels(d.rows) : []), [d]);
+  const choose = (m: ModelRow) => {
+    const refs = m.eqs.map((eq) => ({ root, kind: 'product', id: `${eq}|${m.model}` }) as TargetRef);
+    if (!refs.length) return;
+    if (p.pickMany) p.pickMany(refs); else refs.forEach((x, i) => p.pick(x, i ? { ctrl: true } : {}));
+  };
+  const th = { fontWeight: 500, padding: '4px 8px', whiteSpace: 'nowrap' } as const;
+  return (
+    <div data-testid="modelfit-picker" data-n={rows.length} style={{ padding: '8px 10px', overflow: 'auto' }}>
+      <div className="row" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}><b>{t('baro.mf.pk.title')}</b><span className="muted" style={{ fontSize: LINE }}>{t('baro.mf.pk.one')}</span></div>
+      {!d ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.wait')}</div>
+        : !rows.length ? <div className="small muted" style={{ padding: 8 }}>{t('baro.mf.pk.none')}</div>
+        : <table className="t-body" style={{ borderCollapse: 'collapse', marginTop: 6, minWidth: 560 }}>
+          <thead><tr className="muted" style={{ textAlign: 'right' }}>
+            <th style={{ ...th, textAlign: 'left' }}>{t('baro.mf.pk.model')}</th><th style={th}>{t('baro.mf.pk.n')}</th><th style={th}>{t('baro.mf.pk.judge')}</th>
+            <th style={th}>{t('baro.mf.pk.trend')}</th><th style={th} title={t('baro.mf.pk.spreadTip')}>{t('baro.mf.pk.spread')}</th></tr></thead>
+          <tbody>{rows.map((m) => (
+            <tr key={m.model} data-testid="modelfit-pick-row" data-model={m.model} data-judge={m.judge} tabIndex={0} title={t('baro.mf.pk.rowTip', { model: m.model, n: m.eqs.length })}
+              style={{ borderTop: '1px solid var(--stroke-1)', cursor: 'pointer', textAlign: 'right', opacity: m.judge ? 1 : 0.6 }}
+              onClick={(e) => { e.stopPropagation(); choose(m); }} onKeyDown={(e) => { if (e.key === 'Enter') choose(m); }}>
+              <td style={{ padding: '4px 8px', textAlign: 'left', fontWeight: 600 }}>{m.model}</td><td style={{ padding: '4px 8px' }}>{m.n_eq}</td>
+              <td style={{ padding: '4px 8px', fontWeight: 600 }}>{m.judge}</td><td style={{ padding: '4px 8px' }}>{m.trend}</td>
+              <td style={{ padding: '4px 8px' }}>{m.spread == null ? '—' : `${pp(m.spread)} %p`}</td></tr>))}</tbody>
+        </table>}
+      <div className="muted" style={{ marginTop: 6, fontSize: LINE }}>{t('baro.mf.pk.foot')}</div>
     </div>);
 }
 
@@ -260,7 +312,7 @@ function Popover({ groups, pop, move }: { groups: { good: string[]; low: string[
 
 // ── ④ → ③ → ② ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function Chain({ d, hover, factor, setFactor }: { d: Answer; hover: RankRow | null; factor: string; setFactor: (k: string) => void }) {
+function Chain({ d, hover, factor, setFactor, onPh2 }: { d: Answer; hover: RankRow | null; factor: string; setFactor: (k: string) => void; onPh2?: (ph: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
   useEffect(() => { const el = box.current; if (!el) return undefined; const ro = new ResizeObserver(() => setW(Math.max(560, el.clientWidth))); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -269,8 +321,8 @@ function Chain({ d, hover, factor, setFactor }: { d: Answer; hover: RankRow | nu
   return (
     <div ref={box} data-testid="modelfit-chainbox" data-wide={wide ? 1 : 0} style={{ flex: wide ? '1 0 420px' : 'none', minHeight: wide ? 420 : undefined, display: 'grid',
       gridTemplateColumns: wide ? 'minmax(340px, 0.8fr) minmax(0, 2fr)' : 'minmax(0, 1fr)', gridTemplateRows: wide ? 'minmax(0, 1fr)' : undefined, gap: 10, padding: '4px 8px' }}>
-      {wide ? <><Phenomena d={d} /><FallAndGrade d={d} hover={hover} factor={factor} setFactor={setFactor} fill /></>
-        : <><FallAndGrade d={d} hover={hover} factor={factor} setFactor={setFactor} fill={false} /><Phenomena d={d} /></>}
+      {wide ? <><Phenomena d={d} onPh2={onPh2} /><FallAndGrade d={d} hover={hover} factor={factor} setFactor={setFactor} fill /></>
+        : <><FallAndGrade d={d} hover={hover} factor={factor} setFactor={setFactor} fill={false} /><Phenomena d={d} onPh2={onPh2} /></>}
     </div>);
 }
 
@@ -279,7 +331,7 @@ const markOf = (s: string | null) => (s ? MARK[s] ?? '—' : '—');
 /** ④ (rc9 — read only): the seven phenomena · hit rolls good ○ ── ● low on a 0 ~ 100 % axis · the hit rolls' middle size · the
  *  impact marks kept for the low group's equipments (one when they agree, else each named — '—' none made). Dashed — '추정';
  *  '좋은 수준으로 맞추면' · '설명되는 몫' are 0.7.1's — one line under the table (REVIEW S8-24 §3 라). */
-function Phenomena({ d }: { d: Answer }) {
+function Phenomena({ d, onPh2 }: { d: Answer; onPh2?: (ph: string) => void }) {
   const ph = d.phenomena;
   const X = (v: number) => `${5 + v * 0.9}%`; // (the dumbbell: 0 ~ 100 % over 5 ~ 95 % of its cell)
   const grid = [0, 50, 100];
@@ -293,7 +345,8 @@ function Phenomena({ d }: { d: Answer }) {
             <th style={{ fontWeight: 500 }}>{t('baro.mf.ph.size')}</th><th style={{ fontWeight: 500 }}>{t('baro.mf.ph.impact')}</th></tr></thead>
           <tbody>{ph.rows.map((r) => { const g = r.good.pct, l = r.low.pct;
             const marks = impactMarks(r.impact);
-            return <tr key={r.key} data-testid="modelfit-ph-row" data-key={r.key} data-good={g ?? ''} data-low={l ?? ''} style={{ borderTop: '1px solid var(--stroke-1)' }}>
+            return <tr key={r.key} data-testid="modelfit-ph-row" data-key={r.key} data-good={g ?? ''} data-low={l ?? ''} style={{ borderTop: '1px solid var(--stroke-1)', cursor: onPh2 ? 'pointer' : undefined }}
+              title={onPh2 && d.groups ? t('baro.mf.ph.dbl', { eq: d.groups.low[0] }) : undefined} onDoubleClick={onPh2 ? () => onPh2(r.key) : undefined}>
               <td style={{ padding: '4px 2px', whiteSpace: 'nowrap' }}><Glyph set="ph" k={r.key} size={18} /> {t(`baro.glyph.ph.${r.key}`)}</td>
               <td style={{ padding: '4px 2px' }}><svg width="100%" height={18} style={{ display: 'block' }}><title>{t('baro.mf.ph.tip', { a: r.good.hit, b: r.good.seen, c: r.low.hit, d: r.low.seen })}</title>
                 {grid.map((v) => <line key={v} x1={X(v)} x2={X(v)} y1={2} y2={16} stroke="currentColor" strokeOpacity={0.12} />)}
@@ -361,7 +414,7 @@ function FallAndGrade({ d, hover, factor, setFactor, fill }: { d: Answer; hover:
             <text x={cx - 6} y={clampY(lm) + 14} fontSize={12} fontWeight={700} textAnchor="end" fill={ORANGE}>{t('baro.mf.lowMean', { v: pct1(lm) })}</text></g>}
           {!wf ? <text x={L + 70} y={H / 2} fontSize={12} fill="currentColor" data-testid="modelfit-nofactors">{t('baro.mf.noFactors')}</text>
             : steps.map((s, i) => <FallBar key={s.key} s={s} x={X(i)} w={Math.min(52, slot * 0.66)} slot={slot} Y={clampY} yLabel={H - B + 12} on={factor === s.key} onPick={() => setFactor(s.key)}
-              next={i < steps.length - 1 ? X(i + 1) : null} />)}
+              next={i < steps.length - 1 ? X(i + 1) : null} tip={s.kind === 'closure' ? closureTip(wf, t) : undefined} />)}
           {/* ② back to back: good left (blue) · low right (orange) */}
           <line x1={cx} x2={cx} y1={T} y2={H - B} stroke="currentColor" strokeOpacity={0.3} />
           {hg.bars.map((b, i) => <rect key={`g${i}`} data-testid="modelfit-hist" data-side="good" x={cx - b.w * (gw / 2 - 4)} y={Y(b.b)} width={b.w * (gw / 2 - 4)} height={Math.max(1, Y(b.a) - Y(b.b) - 0.5)} fill={BLUE} fillOpacity={0.55}><title>{`${b.a} ~ ${b.b} % · bar ${b.n}`}</title></rect>)}
@@ -395,7 +448,7 @@ function FallAndGrade({ d, hover, factor, setFactor, fill }: { d: Answer; hover:
 /** A step's name (one slot, two lines — REVIEW S8-24 §3 나): the factor's Korean name · '그 밖 n' · '그 밖 덜 씀' · '어긋남'. */
 export const stepName = (s: Step) => (s.kind === 'others' ? t('baro.mf.othersN', { n: s.n }) : s.kind === 'lessOthers' ? t('baro.mf.othersLess') : s.kind === 'closure' ? t('baro.mf.closure') : s.name);
 
-function FallBar({ s, x, w, slot, Y, yLabel, on, onPick, next }: { s: Step; x: number; w: number; slot: number; Y: (v: number) => number; yLabel: number; on: boolean; onPick: () => void; next: number | null }) {
+function FallBar({ s, x, w, slot, Y, yLabel, on, onPick, next, tip }: { s: Step; x: number; w: number; slot: number; Y: (v: number) => number; yLabel: number; on: boolean; onPick: () => void; next: number | null; tip?: string }) {
   const top = Y(Math.max(s.from, s.to)), bot = Y(Math.min(s.from, s.to));
   const less = s.kind === 'less' || s.kind === 'lessOthers';
   const col = less ? BLUE : s.kind === 'closure' ? GREY : ORANGE;
@@ -404,8 +457,8 @@ function FallBar({ s, x, w, slot, Y, yLabel, on, onPick, next }: { s: Step; x: n
   const pick = s.kind === 'factor' || s.kind === 'less';
   const fs = slot < 84 ? 10.5 : 11.5; // (a narrow slot — the names stay in one slot, smaller)
   return (
-    <g data-testid="modelfit-step" data-key={s.key} data-kind={s.kind} data-d={s.d} style={{ cursor: pick ? 'pointer' : 'default' }} onClick={(e) => { e.stopPropagation(); if (pick) onPick(); }}>
-      <title>{`${name}${s.en ? ` (${s.en})` : ''} · ${pp(-s.d, true)} %p`}</title>
+    <g data-testid="modelfit-step" data-key={s.key} data-kind={s.kind} data-d={s.d} data-tip={tip || undefined} style={{ cursor: pick ? 'pointer' : 'default' }} onClick={(e) => { e.stopPropagation(); if (pick) onPick(); }}>
+      <title>{tip || `${name}${s.en ? ` (${s.en})` : ''} · ${pp(-s.d, true)} %p`}</title>{/* (REVIEW S8-24 §3 아: the closure's three parts) */}
       <rect x={x - w / 2} y={top} width={w} height={Math.max(1.5, bot - top)} fill={col} fillOpacity={less ? 0.45 : s.kind === 'closure' ? 0.15 : s.kind === 'others' ? 0.6 : 0.9}
         stroke={on ? 'currentColor' : s.kind === 'closure' ? GREY : 'none'} strokeWidth={on ? 2 : 1} strokeDasharray={s.kind === 'closure' ? '3 3' : undefined} />
       {next != null && <line x1={x + w / 2} x2={next - w / 2} y1={Y(s.to)} y2={Y(s.to)} stroke="currentColor" strokeOpacity={0.35} />}

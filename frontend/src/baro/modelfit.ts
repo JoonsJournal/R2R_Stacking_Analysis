@@ -21,8 +21,11 @@ export type Side = { n: number; mean: number | null; counts: number[]; share: Sh
 export type Margins = { step: number; lo: number | null; good: Side | null; low: Side | null };
 export type Factor = { key: string; name: string; group?: string; d: number; good: number; low: number; lo: number | null; hi: number | null;
   index: { col: string; good: number | null; low: number | null } | null };
+/** ③ the closure told apart (REVIEW S8-24 §3 아 — impact/fall closure_parts): each part's %p and its bars (both sides). */
+export type Part = { d: number; n: number; n_good: number; n_low: number };
+export type Parts = { capped: Part; big: Part; round: Part; rest: number };
 export type Waterfall = { why: 'no_factors' } | { why: null; total: number | null; lo: number | null; hi: number | null; closure: number | null; loud: boolean;
-  off_bars: number; capped: number; n_bars: number; paired: false; top: Factor[]; less: Factor[]; factors: Factor[];
+  off_bars: number; capped: number; n_bars: number; paired: false; top: Factor[]; less: Factor[]; factors: Factor[]; parts?: Parts | null;
   others: { n: number; d: number; keys: string[] }; good: { n_bars: number; n_rolls: number }; low: { n_bars: number; n_rolls: number } };
 export type PhSide = { hit: number; seen: number; pct: number | null; size: number | null };
 export type PhRow = { key: string; good: PhSide; low: PhSide; impact: Record<string, string | null> | null };
@@ -42,6 +45,24 @@ export const MODELFIT_Q: Analysis = {
     low: ((q.cond?.low as string[]) ?? []).join(','), metric: String(q.cond?.metric ?? 'mid'),
     ...(q.cond?.frm ? { from: String(q.cond.frm) } : {}), ...(q.cond?.to ? { to: String(q.cond.to) } : {}) })}`,
 };
+
+// ── the model picker (REVIEW S8-24 §3 자 — GET /eqview/modelfit/models) ──────────────────────────────────────────────────
+
+export type ModelRow = { model: string; n_eq: number; judge: number; trend: number; cannot: number; n_bars: number; spread: number | null; eqs: string[] };
+export type ModelsAnswer = { rows: ModelRow[] };
+export const MODELS_Q: Analysis = {
+  url: (q) => `/eqview/modelfit/models?${enc({ eqs: ((q.cond?.eqs as string[]) ?? []).join(','), ...(q.cond?.frm ? { from: String(q.cond.frm) } : {}), ...(q.cond?.to ? { to: String(q.cond.to) } : {}) })}`,
+};
+/** The picker's order: comparable most first · then trend only · then equipments · then the name (the server's, kept here). */
+export function sortModels(rows: ModelRow[]): ModelRow[] {
+  return [...rows].sort((a, b) => b.judge - a.judge || b.trend - a.trend || b.n_eq - a.n_eq || (a.model < b.model ? -1 : a.model > b.model ? 1 : 0));
+}
+/** Nothing picked: the window draws its picker. The kind takes the data set when nothing is picked (`takes.empty: 'root'`);
+ *  the data set is not a unit it takes, so the app's fill (baro/app/def) gives it this one stand-in unit — a product without a
+ *  model (the body reads model '' → the picker). Only a data set → product, only while the switch is on; else none. */
+export function pickerFill(m: { root: string; kind: string }, unit: string): { root: string; kind: string; id: string } | null {
+  return MODELFIT.on && unit === 'product' && m.kind === 'dataset' ? { root: m.root, kind: 'product', id: '' } : null;
+}
 
 // ── the groups kept with the window ('MODEL:EQ1,EQ2' — a group of another model is not used) ─────────────────────────────
 
@@ -172,6 +193,18 @@ export function waterfallSteps(w: Ready, goodMean: number): Step[] {
   if (lr.n > 0 && lr.d !== 0) { if (lr.n === 1) add(lessRest[0].key, lessRest[0].name, lr.d, 'less'); else add('others_less', '', lr.d, 'lessOthers', lr.n); }
   if (hasClosure) add('closure', '', w.closure!, 'closure');
   return out;
+}
+/** The closure step's tooltip (REVIEW S8-24 §3 아): '어긋남 c %p = 100 을 넘게 쓴 bar n 개 d · 1 %p 넘게 어긋난 bar n 개 d · 반올림 d'
+ *  — the server's three parts (they add up to the closure; a part with no bar left out · a 'rest' past 0.005 said last). Signed
+ *  as the step's own label (the margin's change: − closure), so the tooltip and the bar read the same number. */
+export function closureTip(w: { closure: number | null; parts?: Parts | null }, tr: (k: string, s?: Record<string, string | number>) => string): string {
+  if (w.closure == null) return '';
+  const f = (v: number) => { const x = Math.round(-v * 100) / 100; return `${x > 0 ? '+' : ''}${(x === 0 ? 0 : x).toFixed(2)}`; };
+  const p = w.parts;
+  if (!p) return tr('baro.mf.closureTip0', { c: f(w.closure) });
+  const bits = (['capped', 'big', 'round'] as const).filter((k) => k === 'round' || p[k].n > 0).map((k) => tr(`baro.mf.part.${k}`, { n: p[k].n, d: f(p[k].d) }));
+  if (Math.abs(p.rest) > 0.005) bits.push(tr('baro.mf.part.rest', { d: f(p.rest) }));
+  return tr('baro.mf.closureTip', { c: f(w.closure), parts: bits.join(' · ') });
 }
 /** Σ d of the steps (= total when the closure is a step). */
 export const stepsSum = (s: Step[]) => s.reduce((a, x) => a + x.d, 0);

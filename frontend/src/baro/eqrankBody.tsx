@@ -20,6 +20,7 @@ import { niceTicks } from '../views/timeline/rows';
 import { fmt } from '../lib/format';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
+import { MODELFIT } from './modelfit';
 import './oldParts.css';
 
 export const EQRANK_OPTIONS: OptionDef[] = [
@@ -108,7 +109,16 @@ function Rank({ cut, view, shape = 'value', keep, picked, onPick, onMenu, onCoun
   );
 }
 
-export function EqrankBody({ lead, resolved, opt, tip, menu, report, view: wv }: BodyProps) {
+/** REVIEW S8-24 §4 (1201c E3): the one model the pick resolves to — the units' model marks (an equipment × model · a roll) all of
+ *  one model; else null (the data set whole · several models · equipments only). */
+export function oneModelOf(units: BodyProps['resolved']['units']): string | null {
+  const ms = new Set<string>();
+  for (const u of units) for (const r of [...u.marks, ...u.from]) if (r.kind === 'product' || r.kind === 'roll') { const m = r.id.split('|')[1]; if (m) ms.add(m); }
+  if (ms.size !== 1 || units.some((u) => !u.marks.length && !u.from.some((f) => f.kind === 'product' || f.kind === 'roll'))) return null;
+  return [...ms][0];
+}
+
+export function EqrankBody({ lead, resolved, opt, tip, menu, report, open, view: wv }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = resolved.units[0]?.ref.root ?? '';
@@ -125,12 +135,19 @@ export function EqrankBody({ lead, resolved, opt, tip, menu, report, view: wv }:
   const [width, setWidth] = useState(800);
   const [count, setCount] = useState({ shown: 0, all: 0 });
   useEffect(() => { report?.({ line: count.all && count.shown < count.all ? t('baro.eqtimeline.line.shown', { a: count.shown, b: count.all }) : null }); }, [count.shown, count.all, resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const model = whole ? null : oneModelOf(resolved.units);
   const settings = useOldSettings();
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setWidth(el.clientWidth - 24)); ro.observe(el); return () => ro.disconnect(); }, [settings.k]); // (the box exists once the settings are ready)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (root && currentDataset() !== root) setApiDataset(root);
   return (
     <div ref={box} className="baro-eqrank-body baro-old" data-testid="eqrank-body" data-ds={root} data-cut={cut} data-picked={picked ?? ''} style={{ position: 'absolute', inset: 0, overflow: 'auto', scrollbarGutter: 'stable' /* (검토 S7-88 §2-1: the bar's room always kept — the width measured never moves when a bar comes) */, padding: 8 }}>
+      {/* (REVIEW S8-24 §4: the ranking's basis said — a model filtered here is not 'that model only'; the way to it beside) */}
+      <div className="row t-body" data-testid="eqrank-basis" data-model={model ?? ''} style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
+        <span>{t('baro.eqrank.basis', { n: count.shown, N: count.all })}</span>
+        {MODELFIT.on && model && open && <button type="button" className="core-link t-body" data-testid="eqrank-to-modelfit" title={t('baro.eqrank.toModelfitTip', { model })}
+          onClick={() => open('modelfit')}>{t('baro.eqrank.toModelfit')}</button>}
+      </div>
       {root && (
         <MemoryRouter key={root} initialEntries={['/equipment?view=compare']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}>

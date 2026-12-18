@@ -3554,6 +3554,23 @@ def eqview_modelfit(model: str, eqs: str = "", frm: str | None = Query(None, ali
                      impact=lambda e: _impact_summary(e, model, rt))
 
 
+@data.get("/eqview/modelfit/models")
+def eqview_modelfit_models(eqs: str = "", frm: str | None = Query(None, alias="from"), to: str | None = None):
+    """모델 맞춤 보기 · 모델 고르기 (REVIEW S8-24 §3 자): every model counted from the same bars table and level rules as
+    /eqview/modelfit (equipments · comparable · trend only · top − bottom of the comparable ones' margin middles) — no new statistics."""
+    from . import compare
+    from .eqview import modelfit as mf
+    from .eqview import target
+    sp = lambda x: [v for v in x.split(",") if v]  # noqa: E731
+    lv = compare.levels()
+    try:
+        a, b = target._when(frm), target._when(to, end=True)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    bars = _modelfit_bars()
+    return store.memo(("eqview.modelfit.models", eqs, frm, to, tuple(lv.values()), store.key), lambda: mf.models(bars, lv, sp(eqs) or None, a, b))
+
+
 @data.get("/eqview/disp-missing")
 def disp_missing():
     """검토 S7-165c 라: '셈한 층 값이 없는 설비 n / N' of the data set in use (headers only — the screens ask it at open)."""

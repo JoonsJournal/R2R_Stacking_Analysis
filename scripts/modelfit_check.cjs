@@ -21,6 +21,13 @@
 //   ⑭ (마) at 1366: ③ is above ④
 //   ⑮ (사) a model with exactly three comparable (non-camera) equipments — found through the API — gets one-and-one groups
 //      (skipped with a note when the data set has none)
+//   ⑯ (REVIEW S8-24 자) nothing picked → the window draws the model picker (not the frame's empty line): its rows = the server's
+//      /eqview/modelfit/models, comparable most first · a row pressed → the window draws that model and the explorer's pick is it
+//      (picture MF_modelfit_pick_d1920.png — dark 1920)
+//   ⑰ (아 · 차 b) the closure step's tooltip names three parts that add up to the closure (0.01) · [그림으로 내보내기] saves a PNG
+//   ⑱ (§4) 설비 순위 on MODEL (its equipments — the picker's row): the basis line '기준: 데이터 세트 전체 대비 … 보이는 줄 n / N' · [이 모델만으로 보기 ▸ 모델 맞춤 보기]
+//      opens 모델 맞춤 보기 on MODEL
+//   ⑲ (차 a) ④ a row pressed twice → 원인 분석 opens on the low group's first equipment
 //   ⑫ no page error
 //   (the switch MODELFIT: a module constant read when the kinds are built — no runtime way to turn it off; not checked here)
 // Pictures (outDir): MF_modelfit_d1920.png (dark · 1920 × 1440 · the whole window) · MF_modelfit_1366.png (light · 1366 × 768) ·
@@ -142,7 +149,22 @@ async function withoutExplorer(p, run) {
       //  the level table's ✕ at D ('제품 모델을 하나 고르세요') is not reachable — the data set's row cannot be picked)
       const l0 = await ribbonLine(p), n0 = got.length;
       await p.locator('.core-ribbon [data-cmd="open.modelfit"]').first().click(); await p.waitForTimeout(1500);
-      const e0 = { body: await p.getByTestId('modelfit-body').count(), empty: (await p.locator('section.core-win[data-kind="modelfit"]').last().innerText().catch(() => '')).replace(/\s+/g, ' '), asked: got.length - n0 };
+      await p.getByTestId('modelfit-pick-row').first().waitFor({ timeout: 60000 }).catch(() => {});
+      const e0 = { body: await p.getByTestId('modelfit-body').count(), state: await p.getByTestId('modelfit-body').last().getAttribute('data-state').catch(() => null), picker: await p.getByTestId('modelfit-picker').count(), asked: got.length - n0 };
+      // ⑯ the picker: its rows = the server's (comparable most first) · a picture · a row pressed → that model drawn, the explorer's pick it
+      { const srv = await p.evaluate(async () => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id; return (await (await fetch(`/api/eqview/modelfit/models?dataset=${ds}`)).json()).rows; });
+        const shown = await p.getByTestId('modelfit-pick-row').evaluateAll((l) => l.map((e) => ({ m: e.getAttribute('data-model'), j: Number(e.getAttribute('data-judge')) })));
+        const sorted = shown.every((x, i) => i === 0 || shown[i - 1].j >= x.j), same = shown.length === srv.length && shown.every((x) => srv.some((r) => r.model === x.m && r.judge === x.j));
+        if (OUT) { await p.setViewportSize({ width: 1920, height: 1080 }); await withoutExplorer(p, async () => { await p.waitForTimeout(600); await shot(p.locator('section.core-win[data-kind="modelfit"]').last(), { path: `${OUT}/MF_modelfit_pick_d1920.png` }); }); }
+        const pickRow = shown.find((x) => x.m === MODEL) ? MODEL : shown[0]?.m;
+        await p.locator(`[data-testid=modelfit-pick-row][data-model="${pickRow}"]`).click();
+        await p.waitForFunction((m) => { const e = [...document.querySelectorAll('[data-testid=modelfit-body]')].pop(); return e && e.getAttribute('data-model') === m && !['wait', 'none'].includes(e.getAttribute('data-state') ?? ''); }, pickRow, { timeout: 120000 }).catch(() => {});
+        const drawn = await p.getByTestId('modelfit-body').last().getAttribute('data-model'), st = await p.getByTestId('modelfit-body').last().getAttribute('data-state');
+        const sel = await p.locator('[role=treeitem][aria-selected="true"]').evaluateAll((l) => l.map((e) => (e.textContent ?? '').trim().slice(0, 40)));
+        const want = srv.find((r) => r.model === pickRow), foot = ((await p.getByTestId('explorer-foot').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+        check(`⑯ nothing picked → picker (state ${e0.state} · rows ${shown.length} = server ${srv.length} · same ${same} · comparable desc ${sorted} — top ${shown.slice(0, 3).map((x) => `${x.m} ${x.j}`).join(' · ')}) · asked /eqview/modelfit ${e0.asked}× · row ${pickRow} pressed → drawn ${drawn} (${st}) · explorer foot "${foot}" (its ${want?.eqs.length} equipments × ${pickRow}) · rows shown picked ${sel.length} all ${pickRow} ${sel.length > 0 && sel.every((x) => x.includes(pickRow))}`,
+          e0.body === 1 && e0.state === 'none' && e0.picker === 1 && e0.asked === 0 && shown.length > 0 && same && sorted && drawn === pickRow && st !== 'none' && foot.includes(`설비 ${want?.eqs.length}`) && sel.length > 0 && sel.every((x) => x.includes(pickRow)),
+          { e0, shown: shown.slice(0, 5), srv: srv.slice(0, 3), drawn, st, foot, sel: sel.slice(0, 5) }); }
       await W.closeAll(p);
       await pickModel(p, EQ, MODEL); const l1 = await ribbonLine(p);
       const body1 = await openModelfit(p); const m1 = await body1.getAttribute('data-model'), pg1 = await p.getByTestId('modelfit-pages').count();
@@ -152,8 +174,8 @@ async function withoutExplorer(p, run) {
       if (!l2.off) { await openModelfit(p); pg2 = await p.getByTestId('modelfit-pages').count(); pgText = (await p.getByTestId('modelfit-pages').first().innerText().catch(() => '')).trim(); }
       await W.closeAll(p);
       const { eqRow: e5 } = await showEq(p, EQ5); await e5.click(); await p.waitForTimeout(600); const l5 = await ribbonLine(p);
-      check(`② levels: nothing → ribbon ${l0.off ? 'off' : 'on'} (the frame's rule) · window empty "${e0.empty.slice(-24)}" · body ${e0.body} · asked ${e0.asked} · one model → on, opens ${m1} (pages ${pg1}) · ${EQ2} (two models) → ${l2.off ? 'off' : 'on'} · paged "${pgText}" · ${EQ5} (five +) → ${l5.off ? 'off' : 'on'} "${l5.why}"`,
-        l0.has && !l0.off && e0.body === 0 && /탐색기에서 선택하면 그립니다/.test(e0.empty) && e0.asked === 0 && !l1.off && m1 === MODEL && pg1 === 0 && !l2.off && pg2 === 1 && l5.off && /제품 모델 \d+개/.test(l5.why), { l0, e0, l1, m1, pg1, l2, pg2, l5 });
+      check(`② levels: nothing → ribbon ${l0.off ? 'off' : 'on'} (the frame's rule) · window: the picker ${e0.picker} (REVIEW S8-24 자 — not the frame's empty line) · asked ${e0.asked} · one model → on, opens ${m1} (pages ${pg1}) · ${EQ2} (two models) → ${l2.off ? 'off' : 'on'} · paged "${pgText}" · ${EQ5} (five +) → ${l5.off ? 'off' : 'on'} "${l5.why}"`,
+        l0.has && !l0.off && e0.body === 1 && e0.picker === 1 && e0.asked === 0 && !l1.off && m1 === MODEL && pg1 === 0 && !l2.off && pg2 === 1 && l5.off && /제품 모델 \d+개/.test(l5.why), { l0, e0, l1, m1, pg1, l2, pg2, l5 });
       await W.closeAll(p); }
 
     // the window on MODEL
@@ -199,6 +221,19 @@ async function withoutExplorer(p, run) {
     // ⑥ Σ steps = total = the head's difference
     { const fall = body.getByTestId('modelfit-fall'), sum = await fall.getAttribute('data-sum'), total = await fall.getAttribute('data-total'), diff = await body.getByTestId('modelfit-nums').getAttribute('data-diff');
       check(`⑥ waterfall Σ ${sum} = total ${total} = head diff ${diff} (0.001) · answer total ${a0.waterfall?.total}`, near(sum, total) && near(total, diff) && near(total, a0.waterfall?.total), { sum, total, diff }); }
+
+    // ⑰ (아) the closure step's tooltip: three parts adding up to the closure · (차 b) [그림으로 내보내기] → a PNG
+    { const st = body.locator('[data-testid=modelfit-step][data-kind="closure"]');
+      const tip = (await st.getAttribute('data-tip').catch(() => null)) ?? '', title = (await st.locator('title').first().textContent().catch(() => '')) ?? '';
+      const m = /^어긋남 ([+-]?[\d.]+) %p = (.*)$/.exec(tip), bits = m ? m[2].split(' · ') : [];
+      const vals = bits.map((x) => Number((/([+-]?[\d.]+)$/.exec(x) ?? [])[1]));
+      const sum = vals.reduce((a, v) => a + v, 0), pr = a0.waterfall?.parts;
+      const named = ['100 을 넘게 쓴 bar', '1 %p 넘게 어긋난 bar', '반올림'].filter((w) => bits.some((x) => x.includes(w))).length;
+      let file = null;
+      try { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), body.getByTestId('modelfit-png').click()]); file = dl.suggestedFilename(); if (OUT) await dl.saveAs(`${OUT}/MF_modelfit_export.png`); } catch (e) { file = `none (${String(e).slice(0, 60)})`; }
+      check(`⑰ closure tooltip "${tip}" — parts ${bits.length} (named ${named} of 3) Σ ${sum.toFixed(2)} = closure ${m?.[1]} (0.01 · answer −closure ${-a0.waterfall?.closure} · server parts ${pr ? ['capped', 'big', 'round'].map((k) => `${k} ${pr[k].n}/${pr[k].d}`).join(' · ') + ` rest ${pr.rest}` : 'none'}) · <title> the same ${title === tip} · [그림으로 내보내기] → ${file}`,
+        m && bits.length >= 1 && named === bits.filter((x) => !x.startsWith('요인 합')).length && Math.abs(sum - Number(m[1])) <= 0.01 && near(Number(m[1]), -a0.waterfall?.closure, 0.006) && title === tip && /^모델맞춤_.*\.png$/.test(file ?? ''),
+        { tip, bits, sum, pr, file }); }
 
     // ⑦ ②'s B-or-worse line · each equipment's
     { const line = (await body.getByTestId('modelfit-badline').textContent()).trim(), want = `B 이하 ${pct1(a0.margins?.good?.bad_b)} % → ${pct1(a0.margins?.low?.bad_b)} %`;
@@ -313,6 +348,38 @@ async function withoutExplorer(p, run) {
       if (!found.m) console.log(`     ⑮ skipped: none of the ${found.n} models has exactly three comparable equipments`);
       else check(`⑮ ${found.m}: comparable ${found.j.join(',')} → groups ${found.g?.good.join(',')} / ${found.g?.low.join(',')} (one each — the top · the bottom) · loose ${found.g?.loose}`,
         found.g && found.g.good.length === 1 && found.g.low.length === 1 && found.g.good[0] === found.j[0] && found.g.low[0] === found.j[2] && !found.g.loose, found); }
+
+    // ⑲ (차 a) ④ a row pressed twice → 원인 분석 on the low group's first equipment
+    { await W.closeAll(p); await pickModel(p, EQ, MODEL); const bm = await openModelfit(p); await p.waitForTimeout(800);
+      const a = lastOf(MODEL)?.j, low0 = a?.groups?.low[0];
+      const row = bm.locator('[data-testid=modelfit-ph-row]').first(), ph = await row.getAttribute('data-key');
+      await row.dblclick(); await p.waitForTimeout(1500);
+      await p.locator('section.core-win[data-kind="causean"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(3000);
+      const cw = await p.evaluate(() => { const w = [...document.querySelectorAll('section.core-win[data-kind="causean"]')].pop(); const b = w?.querySelector('[data-testid=cause-body]');
+        return w ? { eq: b?.getAttribute('data-eq') ?? null, models: b?.getAttribute('data-models') ?? null, fam: w.querySelector('[data-testid=cause-carried]')?.getAttribute('data-fam') ?? null, head: (w.querySelector('.core-win-head')?.textContent ?? '').trim().slice(0, 50) } : null; });
+      check(`⑲ ④ row ${ph} pressed twice → 원인 분석 ${cw ? `open on ${cw.eq} (models ${cw.models} · carried ${cw.fam ?? 'none'}) "${cw.head}"` : 'not open'} = the low group's first ${low0} × ${MODEL}`,
+        cw && cw.eq === low0 && (cw.head.includes(low0) || cw.eq === low0), { cw, low0, ph }); }
+
+    // ⑱ (§4) 설비 순위 on EQ × MODEL: the basis line and the way to 모델 맞춤 보기
+    //  (설비 순위 opens at P — one model across its equipments (an equipment × model is ↑, through 넘기기): the model picked through
+    //   the picker's row — every equipment × MODEL)
+    { await W.closeAll(p); await unpick(p); await p.getByPlaceholder('이름으로 거르기').fill(''); await p.waitForTimeout(500);
+      await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(250);
+      await p.locator('.core-ribbon [data-cmd="open.modelfit"]').first().click();
+      await p.locator(`[data-testid=modelfit-pick-row][data-model="${MODEL}"]`).click({ timeout: 60000 }); await p.waitForTimeout(1500);
+      await W.closeAll(p);
+      // (a press on the tab already shown folds the ribbon — another tab first)
+      await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.waitForTimeout(150); await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(250);
+      await p.locator('.core-ribbon [data-cmd="open.eqrank"]').first().click();
+      const er = p.getByTestId('eqrank-body').last(); await er.waitFor({ timeout: 60000 });
+      await p.getByTestId('eqrank-panel').last().waitFor({ timeout: 120000 }).catch(() => {}); await p.waitForTimeout(800);
+      const basis = ((await p.getByTestId('eqrank-basis').last().innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim(), bm = await p.getByTestId('eqrank-basis').last().getAttribute('data-model').catch(() => null);
+      const link = p.getByTestId('eqrank-to-modelfit').last(), has = await link.count();
+      let drawn = null;
+      if (has) { await link.click(); await p.getByTestId('modelfit-body').last().waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1500); drawn = await p.getByTestId('modelfit-body').last().getAttribute('data-model').catch(() => null); }
+      check(`⑱ 설비 순위 head "${basis}" (model ${bm}) · [이 모델만으로 보기 ▸ 모델 맞춤 보기] ${has} → 모델 맞춤 보기 on ${drawn}`,
+        /^기준: 데이터 세트 전체 대비\(모델 섞임을 뺀 설비 효과\) · 보이는 줄 \d+ \/ \d+/.test(basis) && !/보이는 줄 0 \/ 0/.test(basis) && bm === MODEL && has === 1 && drawn === MODEL, { basis, bm, has, drawn }); }
 
     // ⑭ (마) light · 1366: MODEL again — ③ above ④ · picture
     { await W.closeAll(p); await p.setViewportSize({ width: 1366, height: 768 }); await theme(p, 'light');

@@ -188,7 +188,9 @@ export const KINDS = defineKinds(withDoubleLooks(withRollTarget(withEmptyMenus([
     //  command says '시험 — 꺼짐'. The groups · the equipment · factor pressed are kept with the window (not options one sets).
     id: 'modelfit', term: 'baro.kind.modelfit', one: 'baro.kind.modelfit.one', icon: 'a-compare', ...(MODELFIT.on ? {} : { off: 'baro.off.modelfit' }),
     ribbon: [{ tab: 'tab.eq', group: 'baro.g.compare' }], // (no unit band — an equipment analysis, as 설비 요약)
-    follows: 'product', takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    // (REVIEW S8-24 §3 자: nothing picked — the data set, filled to the picker's stand-in unit (modelfit pickerFill): the body draws
+    //  the model picker instead of the frame's '탐색기에서 선택하면 그립니다')
+    follows: 'product', takes: { unit: 'product', way: 'page', fit: 'both', downFrom: ['eq'], mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree', ...(MODELFIT.on ? { empty: 'root' as const } : {}) },
     options: [
       { key: 'metric', term: 'baro.opt.mf.metric', scope: 'window' as const, type: 'pick' as const, initial: 'mid', calc: false, onTarget: 'keep' as const, place: { detail: true },
         values: (['mid', 'b', 'c'] as const).map((id) => ({ id, term: `baro.opt.mf.metric.${id}` })) },

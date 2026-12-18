@@ -432,6 +432,17 @@ def test_eqview_warm_makes_the_first_answers_once(client, monkeypatch):
     assert client.post("/eqview/warm").json()["job_id"] == j["job_id"]  # (the same data set and stamp: the same job)
 
 
+def test_eqview_modelfit_models_route(client):
+    """REVIEW S8-24 §3 자: the model picker — every model of the bars table, comparable most first, counted as the answer's head."""
+    d = client.get("/eqview/modelfit/models").json()
+    rows = d["rows"]
+    assert [r["judge"] for r in rows] == sorted((r["judge"] for r in rows), reverse=True)
+    for r in rows[:2]:
+        h = client.get(f"/eqview/modelfit?model={r['model']}").json()["head"]
+        assert (h["n_eq"], h["judge"], h["trend"], h["cannot"]) == (r["n_eq"], r["judge"], r["trend"], r["cannot"])
+    assert client.get("/eqview/modelfit/models?from=2026-01-01T00:00:00Z").status_code == 422  # (a zone: refused, as the answer)
+
+
 def test_eqview_relation_points_route(client):
     """차례 6 걸음 3: the pair's row is the table's (the same q · state) · an unknown x: 422."""
     t = client.get("/eqview/relation?y=bow_um").json()

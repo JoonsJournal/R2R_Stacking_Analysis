@@ -2,8 +2,10 @@
 // the options · the popover's rules (1 ~ 4 a group) · ③ the waterfall's steps end at the low mean (sum = the head's margin
 // difference, the closure a step) · ② the shared axis and the histogram bars.
 import { describe, expect, it } from 'vitest';
-import { MAX_STEPS, MODELFIT, bandCol, bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
-  trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type RankRow, type Ready } from './modelfit';
+import { MAX_STEPS, MODELFIT, bandCol, bandLayout, closureTip, firstGroups, pickerFill, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
+  trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type ModelRow, type RankRow, type Ready } from './modelfit';
+import { oneModelOf } from './eqrankBody';
+import { t } from '../core/terms';
 import { KINDS } from './kinds';
 import { cellOf, kindRows, levelOf } from './levels';
 import './terms';
@@ -191,5 +193,39 @@ describe('modelfit ③ step cap · ① column · ④ impact marks', () => {
 describe('modelfit ④ size unit', () => {
   it('µm for the three sizes · × for the camera ratio · none for the rest', () => {
     expect(['settle', 'radius', 'sway', 'cam_noise', 'jig', 'cam_flip'].map(sizeUnit)).toEqual([' µm', ' µm', ' µm', ' ×', '', '']);
+  });
+});
+
+describe('modelfit REVIEW S8-24 §3 아 · 자 · §4', () => {
+  it('아: the closure tooltip names the three parts and they add up to the closure', () => {
+    // (signed as the step's label — the margin's change, − closure)
+    const w = { closure: -0.48, parts: { capped: { d: -0.38, n: 8, n_good: 1, n_low: 7 }, big: { d: -0.09, n: 16, n_good: 4, n_low: 12 }, round: { d: -0.01, n: 900, n_good: 450, n_low: 450 }, rest: 0 } };
+    expect(closureTip(w, t)).toBe('어긋남 +0.48 %p = 100 을 넘게 쓴 bar 8 개 +0.38 · 1 %p 넘게 어긋난 bar 16 개 +0.09 · 반올림 +0.01');
+    // (a part with no bar left out · a rest past 0.005 said · no parts: the closure alone)
+    expect(closureTip({ closure: 0.1, parts: { capped: { d: 0, n: 0, n_good: 0, n_low: 0 }, big: { d: 0.09, n: 16, n_good: 4, n_low: 12 }, round: { d: -0.01, n: 900, n_good: 450, n_low: 450 }, rest: 0.02 } }, t))
+      .toBe('어긋남 -0.10 %p = 1 %p 넘게 어긋난 bar 16 개 -0.09 · 반올림 +0.01 · 요인 합 ≠ 묶음 합 -0.02');
+    expect(closureTip({ closure: 0.2, parts: null }, t)).toBe('어긋남 -0.20 %p');
+    expect(closureTip({ closure: null }, t)).toBe('');
+  });
+  it('자: the picker sorts comparable most first (then trend only · equipments · name)', () => {
+    const m = (model: string, judge: number, trend = 0, n_eq = judge + trend): ModelRow => ({ model, n_eq, judge, trend, cannot: 0, n_bars: 100, spread: null, eqs: [] });
+    const rows = [m('CM01', 1, 3), m('CM02', 4), m('CM03', 4, 1), m('CM00', 1, 3), m('CM05', 0, 0, 2)];
+    expect(sortModels(rows).map((r) => r.model)).toEqual(['CM03', 'CM02', 'CM00', 'CM01', 'CM05']);
+    expect(rows[0].model).toBe('CM01'); // (a copy — the answer is not reordered in place)
+  });
+  it('자: nothing picked — the kind takes the data set, filled to the picker\'s stand-in (model \'\') · only data set → product', () => {
+    const k = KINDS.get('modelfit')!;
+    expect(MODELFIT.on).toBe(true);
+    expect((k.takes as { empty?: string }).empty).toBe('root');
+    expect(pickerFill({ root: 'ds', kind: 'dataset' }, 'product')).toEqual({ root: 'ds', kind: 'product', id: '' });
+    expect(pickerFill({ root: 'ds', kind: 'dataset' }, 'bar')).toBeNull();
+    expect(pickerFill({ root: 'ds', kind: 'eq' }, 'product')).toBeNull();
+  });
+  it('§4: 설비 순위 reads one model from its units\' model marks', () => {
+    const u = (eq: string, from: { kind: string; id: string }[]) => ({ ref: { root: 'r', kind: 'eq', id: eq }, marks: [], from: from.map((x) => ({ root: 'r', ...x })) });
+    expect(oneModelOf([u('EQ1', [{ kind: 'product', id: 'EQ1|CM09' }]), u('EQ2', [{ kind: 'roll', id: 'EQ2|CM09|R1' }])])).toBe('CM09');
+    expect(oneModelOf([u('EQ1', [{ kind: 'product', id: 'EQ1|CM09' }]), u('EQ2', [{ kind: 'product', id: 'EQ2|CM01' }])])).toBeNull();
+    expect(oneModelOf([u('EQ1', [{ kind: 'product', id: 'EQ1|CM09' }]), u('EQ2', [{ kind: 'eq', id: 'EQ2' }])])).toBeNull();
+    expect(oneModelOf([u('EQ1', [{ kind: 'dataset', id: 'r' }])])).toBeNull();
   });
 });

@@ -25,6 +25,8 @@ from ..eqview.stats import seed_of
 TRIM = 0.2  # (검토 S8-15a → S8-15b §2: per roll and side, the bars ranked by their whole use (Σ groups, scaled) — the top and the
 #  bottom 20 % left out; the same bars for every group and factor, so the split still adds up · a side that would keep under 3: not cut)
 OFF = 0.5  # (%p — 검토 S8-15a §2: the final margin is an integer (the DB's MARGIN) — its rounding)
+BIG = 1.0  # (%p — REVIEW S8-24 §3 아: fall_groups' closure split — an uncapped bar off by more than this is 'big', else 'round')
+PARTS = ("capped", "big", "round")
 
 
 def _capped(g: dict, f: dict) -> tuple[dict, dict, bool]:
@@ -118,6 +120,7 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
     def side(rolls: list[dict]) -> tuple[np.ndarray, np.ndarray, dict]:
         S, N = [], []  # (per roll: the sums of [margin, groups…, factors…] and its bar count)
         info = {"n_bars": 0, "off": 0, "capped": 0, "left_out": 0, "n_rolls": 0, "off_sum": 0.0}
+        part = {k: [0, 0.0] for k in PARTS}  # (REVIEW S8-24 §3 아: per kind of bar — its count and Σ miss; popped below)
         for r in rolls:
             gr, fr, mg = r.get("groups") or [], r.get("factors") or [], r.get("margin") or []
             s, n = np.zeros(1 + len(keys)), 0
@@ -133,19 +136,24 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
                 miss = (100.0 - sum(float(v or 0.0) for v in g.values())) - float(m)
                 info["off"] += abs(miss) > OFF
                 info["off_sum"] += miss
+                pk = "capped" if c else "big" if abs(miss) > BIG else "round"
+                part[pk][0] += 1
+                part[pk][1] += miss
                 s += np.array([float(m)] + [float(g.get(k, 0.0) or 0.0) for k in G] + [float(f.get(k, 0.0) or 0.0) for k in F])
                 n += 1
             if n:
                 S.append(s)
                 N.append(n)
         info["n_bars"], info["n_rolls"] = int(sum(N)), len(N)
+        info["parts"] = part
         return np.asarray(S, float).reshape(-1, 1 + len(keys)), np.asarray(N, float), info
 
     Sg, Ng, ig = side(good)
     Sl, Nl, il = side(low)
+    pg, pl = ig.pop("parts"), il.pop("parts")
     out: dict = {"total": None, "lo": None, "hi": None, "closure": None, "groups": [], "factors": [],
                  "good": ig, "low": il, "check": {"n_bars": ig["n_bars"] + il["n_bars"], "off": ig["off"] + il["off"]},
-                 "capped": ig["capped"] + il["capped"], "paired": False}
+                 "capped": ig["capped"] + il["capped"], "paired": False, "parts": None}
     if not len(Ng) or not len(Nl):
         return out
     mg, ml = Sg.sum(0) / Ng.sum(), Sl.sum(0) / Nl.sum()
@@ -173,4 +181,20 @@ def fall_groups(good: list[dict], low: list[dict], key: str) -> dict:
             out["groups"].append(row)
     for s in (ig, il):
         s["off_mean"] = round(s.pop("off_sum") / s["n_bars"], 4) if s["n_bars"] else None  # (the side's mean of (100 − Σ) − margin)
+    out["parts"] = closure_parts(pg, pl, ig["n_bars"], il["n_bars"], out["closure"])
+    return out
+
+
+def closure_parts(pg: dict, pl: dict, ng: int, nl: int, closure: float | None) -> dict | None:
+    """REVIEW S8-24 §3 아 — the closure told apart. With each bar's factors summing to its groups, closure = mean miss(low) −
+    mean miss(good) (miss = (100 − Σ groups) − final margin); that mean split by the kind of bar: `capped` (used more than 100 —
+    scaled) · `big` (uncapped, off by more than BIG %p) · `round` (the rest — the integer margin's rounding). Each part = Σ miss
+    of its bars on the low side ÷ the low side's bars − the same on the good side; `rest` = closure − Σ parts (factors that do
+    not sum to their groups — 0 when they do)."""
+    if not ng or not nl or closure is None:
+        return None
+    out: dict = {}
+    for k in PARTS:
+        out[k] = {"d": round(pl[k][1] / nl - pg[k][1] / ng, 4), "n": int(pl[k][0] + pg[k][0]), "n_good": int(pg[k][0]), "n_low": int(pl[k][0])}
+    out["rest"] = round(closure - sum(out[k]["d"] for k in PARTS), 4)
     return out
