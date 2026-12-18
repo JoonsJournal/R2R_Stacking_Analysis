@@ -6,6 +6,7 @@
 // 모델 전체에서 ▸]) · ③ Datum 진단 (the first 20 layers' cloud · the three bases' final margin as dots on the grade scale, the
 // standard one with its uncertainty) → the foot. Words and tables stay in [자세히 ▸] and the detail pane. No new reckoning —
 // everything from the answers the panel already has (MarginCause · the what-if). Words from the terms (a 2판 window only).
+import { rebaseStd } from './rebaseStd';
 import { useEffect, type ReactNode } from 'react';
 import type { BarDetail, FactorLevel, MarginCause } from '../../api';
 import { fmt } from '../../lib/format';
@@ -179,8 +180,8 @@ function CamPanel({ r, cams, lims, wd }: { r: MarginCause; cams: Cam[]; lims: [G
  *  uncertainty as a whisker) · one line: the same grade on all three, or not. */
 function DatumPanel({ r, lims, wd }: { r: MarginCause; lims: [Grade, number][]; wd: WD }) {
   const rb = r.rebase;
-  const rows = rb ? ([['company', wd('baro.g14.dStd', {}, '표준 Datum')], ['mid', wd('baro.g14.dMid', {}, '21 ~ 40 층')], ['trend', wd('baro.g14.dTrend', {}, '추세 절편')]] as const)
-    .map(([k, n]) => ({ k, n, m: rb[k]?.final_margin ?? null, g: rb[k]?.final_grade ?? null })) : [];
+  const rows = rb ? ([['std', wd('baro.g14.dStd', {}, '표준 Datum'), rebaseStd(rb)], ['mid', wd('baro.g14.dMid', {}, '21 ~ 40 층'), rb.mid], ['trend', wd('baro.g14.dTrend', {}, '추세 절편'), rb.trend]] as const)
+    .map(([k, n, b]) => ({ k, n, m: b?.final_margin ?? null, g: b?.final_grade ?? null })) : [];
   const ms = rows.map((x) => x.m).filter((v): v is number => v != null), se = r.datum_quality?.datum_se_pp ?? null;
   const gs = [...new Set(rows.map((x) => x.g).filter(Boolean))];
   const [lo, hi] = ms.length ? spanOf3(ms, se, lims) : [0, 100];

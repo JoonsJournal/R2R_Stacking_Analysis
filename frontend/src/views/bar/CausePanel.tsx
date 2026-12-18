@@ -3,6 +3,7 @@
 // up, µm and %p side by side, the grade limit lines), the decisive camera on the camera-chip layout, the layers
 // where the grade dropped. A factor focuses its profile column, a camera its pillar line, a layer the layer.
 // The numbers: GET /bars/u/{uid}/margin-cause (barshape.cause — the same arrays as the margin table).
+import { rebaseStd } from './rebaseStd';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type BarDetail, type BarContext, type FactorLevel, type MarginCause } from '../../api';
 import { useAsync } from '../../hooks';
@@ -304,7 +305,7 @@ function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
       </div>
       <table className="mini" data-testid="rebase">
         <thead><tr><th>기준</th><th>표준 Datum</th><th>21~40층</th><th>추세 절편</th></tr></thead>
-        <tbody><tr><td>최종 등급 · MARGIN</td><td>{cell(rb.company)}</td><td>{cell(rb.mid)}</td><td>{cell(rb.trend)}</td></tr></tbody>
+        <tbody><tr><td>최종 등급 · MARGIN</td><td>{cell(rebaseStd(rb) ?? {})}</td><td>{cell(rb.mid)}</td><td>{cell(rb.trend)}</td></tr></tbody>
       </table>
       {q && q.status === 'ok' && (
         <div data-testid="datum-quality">
