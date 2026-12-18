@@ -15,6 +15,10 @@ afterEach(() => { vi.unstubAllGlobals(); });
 const picked = (level: string) => ({ level, n: { eq: 2, model: 2, roll: 0, bar: 0 }, empty: false }) as never;
 
 describe('the grid window', () => {
+  it('S8-24 §4: map B takes the colour only from map A (not 설비 × 모델 비교\'s quality colour)', () => {
+    expect(KINDS.get('eqmapb')?.carry).toEqual(['colour']);
+    expect(KINDS.get('eqmapb')?.carryFrom).toEqual(['eqmap']);
+  });
   it('two kinds, one body: the colour they open with · an unknown colour → the kind\'s first', () => {
     expect(EQMAPB_OPTIONS.find((o) => o.key === 'colour')!.initial).toBe('settle');
     expect(EQCOMPARE_OPTIONS.find((o) => o.key === 'colour')!.initial).toBe('q.mid'); // (S7-30 §3 ③)

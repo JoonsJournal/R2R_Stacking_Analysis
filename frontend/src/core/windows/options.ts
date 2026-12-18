@@ -28,7 +28,7 @@ export function optionsOf(w: Workspace, kind: WindowKind, win: string): Record<s
 /** A new window's options from the window it is opened from (its kind's `carry` — U-27): the same key, a window option of
  *  the new kind that the other kind has too, a value the new kind allows. None: nothing carried. */
 export function carryOptions(w: Workspace, kind: WindowKind, win: string, from: { win: string; kind: WindowKind } | null): Change[] {
-  if (!from || !kind.carry?.length || !w.windows[from.win]) return [];
+  if (!from || !kind.carry?.length || !w.windows[from.win] || (kind.carryFrom && !kind.carryFrom.includes(from.kind.id))) return [];
   const had = optionsOf(w, from.kind, from.win);
   const opt: Record<string, unknown> = {};
   for (const key of kind.carry) {

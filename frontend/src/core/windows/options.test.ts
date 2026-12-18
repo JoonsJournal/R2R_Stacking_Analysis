@@ -124,6 +124,11 @@ describe('a new window takes the carried options from the window it is opened fr
     expect(open(D, 'B').half).toBe('a'); // (the new window is in another group)
     expect(open(P, 'C').look).toBe('a');
   });
+  it('carryFrom: only from the kinds named — another kind with the same key carries nothing', () => {
+    const only = { ...D, carryFrom: ['other'] } as WindowKind;
+    expect(opened('b')(only, 'B').look).toBe('a');
+    expect(opened('b')({ ...D, carryFrom: ['src'] } as WindowKind, 'C').look).toBe('b');
+  });
   it('opened from nothing: nothing carried', () => {
     expect(carryOptions(view(openWs('w2', null, new Map(), makeClock(() => 1)).model), D, 'X', null)).toEqual([]);
   });

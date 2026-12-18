@@ -105,6 +105,8 @@ export type WindowKind = {
   /** Window options a new window of this kind takes from the window it is opened from (the same key — a window option of
    *  both · a value this kind allows): what the user looked at goes on (U-27 — e.g. the value kind). */
   carry?: string[];
+  /** Only from these kinds (none: from any kind that has the key) — a key two kinds share with other meanings is not carried. */
+  carryFrom?: string[];
   /** The places of its quick menu where its options' lines show (NOTE_1125 8.5 — 12 lines; none: every place). */
   optionsAt?: string[];
   /** Its window is done — the seven steps (ARCH_05 6.9 · ARCH_07 6.2 — "켬", step 15). A kind not done opens the old
