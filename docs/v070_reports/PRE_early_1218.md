@@ -58,14 +58,17 @@
 | FP 연속 차트 | `RollFpRun`(`views/roll/RollFpRun.tsx:140`) · `FprunBody`(`baro/fprunBody.tsx:56`) — 가운데 곡선엔 Panel 이 맞고 이것은 '그 bar 로 가기' |
 | 구간마다 잃은 마진 폭포 | 모델 맞춤 `FallBar`(`baro/modelfitBody.tsx`) · `waterfallSteps`(`baro/modelfit.ts`) — 걸음 = 구간. 비슷한 것: `M1Factors` · `ImpactFall` |
 
-## 6. 잰 것 (게이트 r9j 뒤)
+## 6. 잰 것 (게이트 r9j 뒤 · 12/18 15:4x · 큰 사본 복제 · field_settle 을 scratchpad 사본으로 — 검토자 폴더에 쓰지 않음)
 
-(아래에 더함 — field_settle 은 자기 폴더에 결과 파일을 쓰므로 검토자 폴더를 건드리지 않게 scratchpad 사본으로 돌림)
+| 모델 | 설비 · bar | 걸린 때(real) | 최대 RSS |
+|---|---|---|---|
+| CM09 | 12 · 1,354 | **1.3 s** | **475 MB** |
+| CM03(가장 큼) | 17 · 1,661 | **2.3 s** | **1.01 GB** |
 
-1. `field_settle.py --pick 2 --model CM03` · `--model CM09` — `/usr/bin/time -l` 의 real · 최대 RSS.
-2. 나눈 시간: load · curves · find_cuts 세 번 · node_vals.
-3. 앱 길(`View.part` 17 대)의 시간 · 메모리 · 캐시 밀림.
-4. 빈 몫: partsbase 357 가운데 `P_ep` 없는 수.
+- 때는 넉넉함(창의 첫 답으로 1 ~ 2 s · 무리 바꿈은 읽은 표를 두면 셈만). **메모리가 어림(§2 의 최대 ≈ 300 MB)보다 큼** — CM03 에서 1 GB. 앱에 넣으면 ① 고른 열만 · uid 거름으로 읽기(field_settle 그대로) ② bar 마다 두 층씩 줄인 뒤 원래 표는 놓기 ③ warm 에는 얹지 않음(모델 40 이면 데이터 세트를 열 때마다 1 GB 급을 되풀이) — 창을 열 때 그 모델 하나만.
+- partsbase 357 가운데 `P_ep` 없는 것 **63(18 %)** — §1 의 하한 54 와 맞음(bar 20 밑 · 상태 거름).
+- 큰 사본의 결과 글(합성이라 뜻은 없음 — 길이 도는지만): F′ · G · H 줄이 모두 나옴 · 마디 마진 98 → 98 → 98 → 96 → 95 꼴.
+- 나눈 시간(load · curves · find_cuts · node_vals)은 1 ~ 2 s 전체라 따로 재지 않음 — 걸음 0 에서 필요하면.
 
 ## 7. S8-25a 의 둘 — 그림의 재료 (읽기로 답할 수 있는 것)
 
