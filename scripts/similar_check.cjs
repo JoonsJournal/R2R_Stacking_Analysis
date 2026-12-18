@@ -16,7 +16,24 @@ const { chromium } = require('playwright');
 const W = require('./lib/win.cjs');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null;
-const EQ = process.env.EQ || '', MODEL = process.env.MODEL || '', MAKE_S = Number(process.env.MAKE_S || 1800);
+let EQ = process.env.EQ || '', MODEL = process.env.MODEL || '';
+const MAKE_S = Number(process.env.MAKE_S || 1800);
+// (night 1218: the explorer's first group may have a split own shape (EQ001 · CM03 on the big copy — agree 52 %) — [찾기] then rightly
+//  has no rows and ⑥ ~ ⑦ test nothing. Not told a group: ask the server for the first equipment × model whose own shape stands and
+//  has neighbours — the models in the picker's order (GET /eqview/modelfit/models), their equipments in order · at most 40 asks.)
+async function readyGroup() {
+  const j = async (u) => { const r = await fetch(`${BASE}/api${u}`); return r.ok ? r.json() : null; };
+  const ds = ((await j('/datasets')) || []).find((d) => d.default) || ((await j('/datasets')) || [])[0];
+  if (!ds) return null;
+  const q = `dataset=${encodeURIComponent(ds.id)}`, ms = (await j(`/eqview/modelfit/models?${q}`))?.rows || [];
+  let n = 0;
+  for (const m of ms) for (const e of m.eqs || []) {
+    if (++n > 40) return null;
+    const a = await j(`/eqview/similar/near?eq=${encodeURIComponent(e)}&model=${encodeURIComponent(m.model)}&cams=1111&axes=xy&cross=0&${q}`);
+    if (a && a.state === 'ready' && a.me && !a.me.why && (a.near || []).length >= 1) return { eq: e, model: m.model };
+  }
+  return null;
+}
 const res = [], errors = [];
 const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 const BLUE = '#1F5FBF';
@@ -51,7 +68,8 @@ const detailText = async (p) => ((await p.locator('.core-detail, [data-area="det
   try {
     await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     await startOff(p); await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
-    const modelName = await pickModel(p);
+    if (!EQ) { const g = await readyGroup().catch(() => null); if (g) { EQ = g.eq; MODEL = g.model; console.log(`(group: ${EQ} · ${MODEL} — the first whose own shape stands and has neighbours)`); } }
+    const modelName = await pickModel(p, EQ, MODEL);
     // ① open · the '시험' mark · the base
     await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(150);
     await p.locator('.core-ribbon [data-cmd="open.similar"]').first().click();
