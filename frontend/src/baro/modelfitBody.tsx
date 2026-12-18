@@ -15,6 +15,7 @@ import { PLATE_BL, PLATE_OR } from '../lib/cardPlate';
 import { GLYPH_KEYS } from '../lib/glyphs';
 import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
+import { repAnswer, repOf } from './rep';
 import { bandLayout, firstGroups, groupsKey, groupsOf, headNums, histBars, isWant0, mmdd, moveEq, moveOff, pct1, pp, sharedAxis, stepsSum, waterfallSteps,
   type Answer, type Factor, type Metric, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
@@ -84,6 +85,12 @@ export function ModelfitBody(p: BodyProps) {
     window.setTimeout(() => { p.open?.('eqsummary'); window.setTimeout(() => pickEq(eq), 0); }, 0);
   };
   const two = d?.groups ? [d.groups.good[0], d.groups.low[0]] : null;
+  // ([대표 bar 3D 나란히]: each first equipment's representative bar — the app's kept answer (baro/rep). A group with none (two
+  //  shapes · few bars · not reckoned) would open a 3D window that only says 'bar 를 고르세요': the button is off, the why said
+  //  per equipment in the ribbon's words. The answer not read yet: on, as the ribbon's gate)
+  const repAns = c.root ? repAnswer(c.root) : null;
+  const off3d = two && repAns ? two.map((eq) => { const x = repOf(repAns, epRef(eq)); if ('ref' in x) return '';
+    const w = ['split', 'few', 'many', 'missing'].includes(x.why) ? x.why : 'none'; return `${eq} — ${t(`baro.rep.why.${w}`)}`; }).filter(Boolean).join(' · ') : '';
   // (§4 아래 단추: the two groups' first equipments × this model as two groups — the pick, then the window (원인 분석's 넘기기 way);
   //  the kinds that take one equipment × model (영향 보기 · 만약 보기) get the low group's first)
   const pass = (kind: string, both: boolean) => {
@@ -109,7 +116,8 @@ export function ModelfitBody(p: BodyProps) {
               : <Chain d={d} hover={d.rows.find((r) => r.eq === hover) ?? null} factor={String(opt.factor ?? '')} setFactor={(k) => setOpt('factor', k)} />}
             {d.groups && <div className="row small" data-testid="modelfit-buttons" style={{ gap: 6, padding: '6px 8px', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--stroke-1)' }}>
               <span className="muted" style={{ flex: '1 1 320px' }} data-testid="modelfit-read">{readLine(d)}</span>
-              <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="bar3d" title={t('baro.mf.go.both')} onClick={() => pass('bar3d', true)}>{t('baro.mf.go.bar3d')}</button>
+              <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="bar3d" aria-disabled={off3d ? true : undefined} data-off={off3d || undefined}
+                title={off3d || t('baro.mf.go.both')} style={off3d ? { opacity: 0.5, cursor: 'not-allowed' } : undefined} onClick={() => { if (!off3d) pass('bar3d', true); }}>{t('baro.mf.go.bar3d')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="fprun" title={t('baro.mf.go.both')} onClick={() => pass('fprun', true)}>{t('baro.kind.fprun')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="partcmp" title={t('baro.mf.go.both')} onClick={() => pass('partcmp', true)}>{t('baro.mf.go.partcmp')}</button>
               <button type="button" className="core-btn t-body" data-testid="modelfit-go" data-kind="impact" title={t('baro.mf.go.low')} onClick={() => pass('impact', false)}>{t('baro.mf.go.impact')}</button>

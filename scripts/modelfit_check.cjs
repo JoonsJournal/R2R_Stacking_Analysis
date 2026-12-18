@@ -1,0 +1,295 @@
+// rc9 '모델 맞춤 보기 (시험)' (U-215 · S8_rc9_step0_modelfit §7) — the window from 설비 분석 › 비교 for one product model:
+//   ① menu placement: the model row's 설비 분석 ▸ has it · the equipment · roll rows' menus and a bar window's menu do not ·
+//      the bar's menu stays ≤ 12 lines
+//   ② levels: nothing picked → the frame's rule (on · the window opens empty: '탐색기에서 선택하면 그립니다' — the table's ✕ at D
+//      is not reachable: the data set's row is not pickable) · one model opens · two models (an equipment of two) → paged
+//      (modelfit-pages) · five (an equipment of five) → off (why models4)
+//   ③ the ranking's equipments (modelfit-eq + the folded 'cannot' ones) = the server's head.n_eq
+//   ④ the first groups (data-side) = the answer's groups · '느슨' said when loose
+//   ⑤ an equipment pressed → its popover → [낮은 무리로] → its side changes · the request carries good= · low= · the waterfall's
+//      total changes · the answer ≤ 500 ms
+//   ⑥ the waterfall's Σ steps = its total = the head's margin difference (0.001)
+//   ⑦ ②'s 'B 이하' line = the answer's margins · each equipment's 'B 이하' = the ranking's bad_b
+//   ⑧ a waterfall step pressed → 선택 항목 shows that factor
+//   ⑨ [대표 bar 3D 나란히]: a — the first equipments without a representative bar (CM09's are 'split') → off, why said, nothing
+//      opens · b — the groups moved so both firsts have one → two 3D windows side by side, each drawing its bar
+//   ⑩ the detail pane's three tabs not empty (결과: Σ = the difference) · [복사] says 복사함
+//   ⑪ a model whose closure is loud (|closure| > 0.5 — CM01 on the big copy) → modelfit-loud
+//   ⑫ no page error
+//   (the switch MODELFIT: a module constant read when the kinds are built — no runtime way to turn it off; not checked here)
+// Pictures (outDir): MF_modelfit_d1920.png (dark · 1920 × 1440 · the whole window) · MF_modelfit_1366.png (light · 1366 × 768) ·
+//   env SHOT3D=1: MF_modelfit_3d_d1920.png (⑨b's two 3D windows).
+// Usage: NODE_PATH=frontend/node_modules node scripts/modelfit_check.cjs [base] [outDir]
+//   env: UI_PORT (default 5195 — base http://127.0.0.1:UI_PORT) · MODEL (CM09) · EQ (an equipment of MODEL, default EQ029) ·
+//        EQ2 (an equipment of two models — EQ018) · EQ5 (an equipment of five or more — EQ062) · LOUD_EQ · LOUD_MODEL (EQ112 · CM01)
+const { chromium } = require('playwright');
+const W = require('./lib/win.cjs');
+const { shot } = require('./shot_guard.cjs');
+const { rollToBars } = require('./lib/pickBars.cjs');
+const UI_PORT = process.env.UI_PORT || '5195';
+const BASE = process.argv[2] || `http://127.0.0.1:${UI_PORT}`, OUT = process.argv[3] || null;
+const MODEL = process.env.MODEL || 'CM09', EQ = process.env.EQ || 'EQ029', EQ2 = process.env.EQ2 || 'EQ018', EQ5 = process.env.EQ5 || 'EQ062';
+const LOUD_EQ = process.env.LOUD_EQ || 'EQ112', LOUD_MODEL = process.env.LOUD_MODEL || 'CM01';
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 500)}`); };
+const near = (a, b, e = 0.001) => a != null && b != null && Number.isFinite(Number(a)) && Number.isFinite(Number(b)) && Math.abs(Number(a) - Number(b)) <= e;
+const pct1 = (v) => (v == null ? '—' : `${Math.round(v * 10) / 10}`);
+
+async function startOff(p) { if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); } }
+async function theme(p, want) { if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== want) { await p.click('[data-cmd="theme"]'); await p.waitForTimeout(500); } }
+async function unpick(p) { await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {}); await p.waitForTimeout(300); }
+/** The explorer filtered to `eq`, its rows unfolded; returns { eqRow, modelRow(model) }. */
+async function showEq(p, eq) {
+  await p.getByPlaceholder('이름으로 거르기').fill(eq); await p.waitForTimeout(700);
+  const e1 = p.locator('[role=treeitem][aria-level="1"]').first();
+  if ((await e1.getAttribute('aria-expanded')) === 'false') { await e1.locator('.core-fold').click(); await p.waitForTimeout(500); }
+  const e2 = p.locator('[role=treeitem][aria-level="2"]', { hasText: eq }).first();
+  if ((await e2.getAttribute('aria-expanded')) !== 'true') { await e2.locator('.core-fold').click(); await p.waitForTimeout(500); }
+  return { eqRow: e2, modelRow: (m) => p.locator('[role=treeitem][aria-level="3"]', { hasText: m }).first() };
+}
+async function pickModel(p, eq, model) { const r = (await showEq(p, eq)).modelRow(model); await r.click(); await p.waitForTimeout(700); return r; }
+/** A right press on `loc` → the quick menu's top lines and the lines under each sub-menu line. */
+async function menuOf(p, loc, at) {
+  if (at) await p.mouse.click(at.x, at.y, { button: 'right' }); else { await loc.scrollIntoViewIfNeeded(); await loc.click({ button: 'right' }); }
+  await p.waitForTimeout(450);
+  const q = '[data-testid=quick-menu]';
+  const shown = await p.locator(q).count();
+  const top = shown ? await p.locator(`${q} [data-cmd]`).evaluateAll((l) => l.filter((e) => !e.closest('.core-submenu')).map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true' }))) : [];
+  const sub = {};
+  for (const h of top.filter((x) => /^open\.in\.|^open\.other$|^pass$|^own$|^pick$|^edit$|^win$|^page$/.test(x.id))) {
+    await p.locator(`${q} [data-cmd="${h.id}"]`).first().dispatchEvent('click'); await p.waitForTimeout(300);
+    sub[h.id] = await p.locator(`${q} .core-submenu [data-cmd]`).evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true' })));
+  }
+  const head = ((await p.locator('.core-menu-head').first().textContent().catch(() => '')) ?? '').trim();
+  for (let i = 0; i < 3 && (await p.locator(q).count()); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(200); }
+  const all = [...top, ...Object.values(sub).flat()];
+  return { shown, head, top, sub, ids: all.map((x) => x.id) };
+}
+/** The ribbon's open line: { off, why }. */
+async function ribbonLine(p) {
+  await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(250);
+  const b = p.locator('.core-ribbon [data-cmd="open.modelfit"]').first();
+  return { has: await b.count(), off: (await b.getAttribute('aria-disabled').catch(() => null)) === 'true', why: (await b.getAttribute('data-tip-off').catch(() => null)) ?? '' };
+}
+async function openModelfit(p) {
+  await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.waitForTimeout(150);
+  await p.locator('.core-ribbon [data-cmd="open.modelfit"]').first().click();
+  const body = p.getByTestId('modelfit-body').last(); await body.waitFor({ timeout: 60000 });
+  await p.waitForFunction(() => { const e = [...document.querySelectorAll('[data-testid=modelfit-body]')].pop(); return e && !['wait', 'none'].includes(e.getAttribute('data-state') ?? ''); }, null, { timeout: 120000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  return body;
+}
+async function detailTab(p, id) {
+  if (!(await p.locator(`[role=tab][id=dtab-${id}]`).count())) { await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(500); }
+  await p.locator(`[role=tab][id=dtab-${id}]`).first().click(); await p.waitForTimeout(600);
+}
+const explorerShown = (p) => p.locator('[role=treeitem][aria-level="1"]').first().isVisible().catch(() => false);
+/** The explorer folded away for a picture (its root row holds the data set's name), shown again after. */
+async function withoutExplorer(p, run) {
+  const was = await explorerShown(p);
+  if (was) { await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(800); }
+  // (the frame's float line — '창을 닫았습니다 [되돌리기]' after the windows closed — waited out, else set aside for the picture)
+  await p.waitForFunction(() => !document.querySelector('.core-say-float'), null, { timeout: 8000 }).catch(() => {});
+  await p.addStyleTag({ content: '.core-say-float { display: none !important; }' }).catch(() => {});
+  try { await run(); } finally { if (was && !(await explorerShown(p))) { await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.explorer"]').first().click(); await p.waitForTimeout(600); } }
+}
+
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: 'dark' });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+  // (every answer of the route: its URL · ms (responseEnd from its start) · its JSON)
+  const got = [];
+  p.on('requestfinished', async (r) => { const u = r.url(); if (!/\/eqview\/modelfit\?/.test(u)) return; const t = r.timing();
+    let j = null; try { j = await (await r.response()).json(); } catch { /* */ } got.push({ u, ms: t.responseEnd >= 0 ? Math.round(t.responseEnd) : null, at: Date.now(), j }); });
+  const lastOf = (model) => [...got].reverse().find((x) => x.j && x.j.head && x.j.head.model === model) ?? null;
+  try {
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    await startOff(p); await theme(p, 'dark'); await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
+
+    // ① menu placement
+    { const { eqRow, modelRow } = await showEq(p, EQ);
+      const mRow = modelRow(MODEL); await mRow.click(); await p.waitForTimeout(500);
+      const mm = await menuOf(p, mRow), inEq = (mm.sub['open.in.tab.eq'] ?? []).map((x) => x.id);
+      await eqRow.click(); await p.waitForTimeout(500);
+      const me = await menuOf(p, eqRow);
+      // (a roll row: the model row unfolded)
+      if ((await mRow.getAttribute('aria-expanded')) !== 'true') { await mRow.locator('.core-fold').click(); await p.waitForTimeout(600); }
+      const rRow = p.locator('[role=treeitem][aria-level="4"]').first(); await rRow.click(); await p.waitForTimeout(500);
+      const mr = await menuOf(p, rRow);
+      // (a bar's menu: the roll's bars picked, a Bar window opened, a right press in its body)
+      await rollToBars(p);
+      await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barindex"]').first().click();
+      const bb0 = p.getByTestId('barindex-body').first(); await bb0.waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
+      const bx = await bb0.boundingBox();
+      const mb = await menuOf(p, null, { x: bx.x + bx.width * 0.5, y: bx.y + bx.height * 0.5 });
+      check(`① menus: model row 설비 분석 ▸ has it ${inEq.includes('open.modelfit')} (${inEq.length} lines) · equipment row ${me.ids.includes('open.modelfit') ? 'HAS' : 'no'} · roll row ${mr.ids.includes('open.modelfit') ? 'HAS' : 'no'} · bar ("${mb.head.slice(0, 24)}") ${mb.ids.includes('open.modelfit') ? 'HAS' : 'no'} — ${mb.top.length} lines (≤ 12) · lines: model ${mm.top.length} · eq ${me.top.length} · roll ${mr.top.length}`,
+        mm.shown && inEq.includes('open.modelfit') && me.shown && !me.ids.includes('open.modelfit') && mr.shown && !mr.ids.includes('open.modelfit') && mb.shown && !mb.ids.includes('open.modelfit') && mb.top.length <= 12,
+        { inEq, me: me.ids, mr: mr.ids, mb: mb.ids, mbTop: mb.top.length }); }
+    await W.closeAll(p);
+
+    // ② levels
+    { await unpick(p); await p.getByPlaceholder('이름으로 거르기').fill(''); await p.waitForTimeout(500);
+      // (nothing picked: the frame's rule for every kind — on, and the window opens empty with the frame's line, asking nothing;
+      //  the level table's ✕ at D ('제품 모델을 하나 고르세요') is not reachable — the data set's row cannot be picked)
+      const l0 = await ribbonLine(p), n0 = got.length;
+      await p.locator('.core-ribbon [data-cmd="open.modelfit"]').first().click(); await p.waitForTimeout(1500);
+      const e0 = { body: await p.getByTestId('modelfit-body').count(), empty: (await p.locator('section.core-win[data-kind="modelfit"]').last().innerText().catch(() => '')).replace(/\s+/g, ' '), asked: got.length - n0 };
+      await W.closeAll(p);
+      await pickModel(p, EQ, MODEL); const l1 = await ribbonLine(p);
+      const body1 = await openModelfit(p); const m1 = await body1.getAttribute('data-model'), pg1 = await p.getByTestId('modelfit-pages').count();
+      await W.closeAll(p);
+      const { eqRow: e2 } = await showEq(p, EQ2); await e2.click(); await p.waitForTimeout(600); const l2 = await ribbonLine(p);
+      let pg2 = 0, pgText = '';
+      if (!l2.off) { await openModelfit(p); pg2 = await p.getByTestId('modelfit-pages').count(); pgText = (await p.getByTestId('modelfit-pages').first().innerText().catch(() => '')).trim(); }
+      await W.closeAll(p);
+      const { eqRow: e5 } = await showEq(p, EQ5); await e5.click(); await p.waitForTimeout(600); const l5 = await ribbonLine(p);
+      check(`② levels: nothing → ribbon ${l0.off ? 'off' : 'on'} (the frame's rule) · window empty "${e0.empty.slice(-24)}" · body ${e0.body} · asked ${e0.asked} · one model → on, opens ${m1} (pages ${pg1}) · ${EQ2} (two models) → ${l2.off ? 'off' : 'on'} · paged "${pgText}" · ${EQ5} (five +) → ${l5.off ? 'off' : 'on'} "${l5.why}"`,
+        l0.has && !l0.off && e0.body === 0 && /탐색기에서 선택하면 그립니다/.test(e0.empty) && e0.asked === 0 && !l1.off && m1 === MODEL && pg1 === 0 && !l2.off && pg2 === 1 && l5.off && /제품 모델 \d+개/.test(l5.why), { l0, e0, l1, m1, pg1, l2, pg2, l5 });
+      await W.closeAll(p); }
+
+    // the window on MODEL
+    await pickModel(p, EQ, MODEL);
+    const t0 = Date.now();
+    const body = await openModelfit(p);
+    const win = p.locator('section.core-win[data-kind="modelfit"]').last();
+    await p.waitForTimeout(1000);
+    const a0 = lastOf(MODEL)?.j, firstMs = lastOf(MODEL)?.ms;
+    console.log(`     first answer: ${firstMs} ms (window drawn after ${Date.now() - t0} ms) · state ${await body.getAttribute('data-state')}`);
+    if (!a0) throw new Error('no /eqview/modelfit answer for ' + MODEL);
+
+    // ③ the ranking's equipments = the server's
+    { const nEq = await body.getByTestId('modelfit-eq').count(), band = body.getByTestId('modelfit-band');
+      const nCannot = Number(await band.getAttribute('data-cannot')), boxCannot = await body.getByTestId('modelfit-cannot').count();
+      check(`③ ranking: ${nEq} equipments + ${nCannot} folded (cannot box ${boxCannot}) = server head.n_eq ${a0.head.n_eq} (judge ${a0.head.judge} · trend ${a0.head.trend} · cannot ${a0.head.cannot})`,
+        nEq + nCannot === a0.head.n_eq && (nCannot === 0 ? boxCannot === 0 : boxCannot === 1), { nEq, nCannot, head: a0.head }); }
+
+    // ④ the first groups
+    const sides = async () => body.getByTestId('modelfit-eq').evaluateAll((l) => Object.fromEntries(l.map((e) => [e.getAttribute('data-eq'), e.getAttribute('data-side')])));
+    { const s = await sides(), good = Object.keys(s).filter((k) => s[k] === 'good'), low = Object.keys(s).filter((k) => s[k] === 'low');
+      const loose = await body.getByTestId('modelfit-loose').count(), g = a0.groups;
+      const same = (x, y) => JSON.stringify([...x].sort()) === JSON.stringify([...y].sort());
+      check(`④ first groups: good ${good.join(',')} · low ${low.join(',')} = answer ${g?.good.join(',')} · ${g?.low.join(',')} · loose ${g?.loose} → '느슨' shown ${loose}`,
+        g && same(good, g.good) && same(low, g.low) && loose === (g.loose ? 1 : 0), { s, g, loose }); }
+
+    // picture (dark · 1920): the window as it opened
+    // (1920 wide · 1440 high: the whole body — ① · ④ ③ ② · the reading line and its buttons — without scrolling, as 판 15 shows it)
+    if (OUT) { await p.setViewportSize({ width: 1920, height: 1440 }); await p.waitForTimeout(1200);
+      await withoutExplorer(p, async () => { await p.waitForTimeout(800); await shot(win, { path: `${OUT}/MF_modelfit_d1920.png` }); });
+      await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(800); }
+
+    // ⑥ Σ steps = total = the head's difference
+    { const fall = body.getByTestId('modelfit-fall'), sum = await fall.getAttribute('data-sum'), total = await fall.getAttribute('data-total'), diff = await body.getByTestId('modelfit-nums').getAttribute('data-diff');
+      check(`⑥ waterfall Σ ${sum} = total ${total} = head diff ${diff} (0.001) · answer total ${a0.waterfall?.total}`, near(sum, total) && near(total, diff) && near(total, a0.waterfall?.total), { sum, total, diff }); }
+
+    // ⑦ ②'s B-or-worse line · each equipment's
+    { const line = (await body.getByTestId('modelfit-badline').textContent()).trim(), want = `B 이하 ${pct1(a0.margins?.good?.bad_b)} % → ${pct1(a0.margins?.low?.bad_b)} %`;
+      const per = await body.getByTestId('modelfit-badb').evaluateAll((l) => l.map((e) => ({ eq: e.closest('[data-testid=modelfit-eq]')?.getAttribute('data-eq'), v: Number(e.getAttribute('data-v')) })));
+      const bad = per.filter((x) => { const r = a0.rows.find((y) => y.eq === x.eq); return !r || Math.abs(r.bad_b - x.v) > 1e-9; });
+      check(`⑦ ② line "${line}" = answer "${want}" · per equipment 'B 이하' ${per.length} = ranking (differing ${bad.length})`, line === want && per.length > 0 && bad.length === 0, { line, want, bad }); }
+
+    // ⑤ an equipment pressed → moved to the low group
+    { const s0 = await sides(), g0 = a0.groups;
+      const cand = Object.keys(s0).find((k) => !s0[k]) ?? g0.good.find(() => g0.good.length > 1);
+      const total0 = await body.getByTestId('modelfit-fall').getAttribute('data-total');
+      await body.locator(`[data-testid=modelfit-eq][data-eq="${cand}"]`).dispatchEvent('click'); await p.waitForTimeout(300);
+      const pop = await body.getByTestId('modelfit-pop').count(), popEq = await body.getByTestId('modelfit-pop').getAttribute('data-eq').catch(() => null);
+      await p.waitForTimeout(500); // (two presses on one equipment within 450 ms would be a double press)
+      const nBefore = got.length, t1 = Date.now();
+      await body.locator('[data-testid=modelfit-move][data-to="low"]').click();
+      await p.waitForFunction((tot) => { const f = [...document.querySelectorAll('[data-testid=modelfit-fall]')].pop(); return f && f.getAttribute('data-total') !== tot; }, total0, { timeout: 30000 }).catch(() => {});
+      const wall = Date.now() - t1;
+      await p.waitForTimeout(600);
+      const asked = got.slice(nBefore), last = asked[asked.length - 1];
+      const s1 = await sides(), total1 = await body.getByTestId('modelfit-fall').getAttribute('data-total');
+      check(`⑤ ${cand} pressed → popover ${pop} (${popEq}) → [낮은 무리로]: side '${s0[cand] ?? ''}' → '${s1[cand]}' · asked ${asked.length}× (good= ${/[?&]good=[^&]+/.test(last?.u ?? '')} · low= has it ${new RegExp(`[?&]low=[^&]*${cand}`).test(decodeURIComponent(last?.u ?? ''))}) · total ${total0} → ${total1} · answer ${last?.ms} ms (drawn after ${wall} ms) ≤ 500`,
+        pop === 1 && popEq === cand && s1[cand] === 'low' && last && /[?&]good=[^&]+/.test(last.u) && new RegExp(`[?&]low=[^&]*${cand}`).test(decodeURIComponent(last.u)) && total1 !== total0 && last.ms != null && last.ms <= 500,
+        { cand, s0: s0[cand], s1: s1[cand], u: last?.u, ms: last?.ms, total0, total1 });
+      // (the sums again after the move — ⑥ holds for the moved groups too)
+      const fall = body.getByTestId('modelfit-fall'), sum = await fall.getAttribute('data-sum'), diff = await body.getByTestId('modelfit-nums').getAttribute('data-diff');
+      check(`⑥b after the move: Σ ${sum} = total ${total1} = head diff ${diff}`, near(sum, total1) && near(total1, diff), { sum, total1, diff }); }
+
+    // ⑧ a step pressed → 선택 항목
+    { const st = body.locator('[data-testid=modelfit-step][data-kind="factor"]').first(), key = await st.getAttribute('data-key');
+      await st.dispatchEvent('click'); await p.waitForTimeout(800);
+      await detailTab(p, 'picked');
+      const f = p.getByTestId('modelfit-d-factor'), fk = await f.getAttribute('data-key').catch(() => null), ftxt = (await f.innerText().catch(() => '')).replace(/\s+/g, ' ');
+      check(`⑧ step ${key} pressed → 선택 항목 factor ${fk} "${ftxt.slice(0, 70)}"`, key && fk === key, { key, fk }); }
+
+    // ⑩ the detail pane's three tabs · [복사]
+    { await detailTab(p, 'target'); const tt = (await p.getByTestId('modelfit-d-target').innerText().catch(() => '')).replace(/\s+/g, ' ');
+      await detailTab(p, 'picked'); const tp = (await p.getByTestId('modelfit-d-picked').innerText().catch(() => '')).replace(/\s+/g, ' '), tpState = await p.getByTestId('modelfit-d-picked').getAttribute('data-state').catch(() => null);
+      await detailTab(p, 'result'); const r = p.getByTestId('modelfit-d-result'), rs = await r.getAttribute('data-sum').catch(() => null), rd = await r.getAttribute('data-diff').catch(() => null), rState = await r.getAttribute('data-state').catch(() => null);
+      await p.getByTestId('modelfit-copy').click(); await p.waitForTimeout(800);
+      const said = (await r.innerText().catch(() => '')).includes('복사함');
+      check(`⑩ detail: 대상 "${tt.slice(0, 50)}" · 선택 항목 ${tpState} (${tp.length} chars) · 결과 ${rState} Σ ${rs} = diff ${rd} · [복사] → 복사함 ${said}`,
+        tt.length > 10 && tpState === 'ready' && tp.length > 10 && rState === 'ready' && near(rs, rd) && said, { tt, tp: tp.slice(0, 80), rs, rd, said }); }
+
+    // ⑨ [대표 bar 3D 나란히] — a: the groups' first equipments as they are (on the big copy CM09's are 'split' — two shapes, no
+    //  representative): the button off, why said per equipment, a press opens nothing · b: the groups moved so both firsts have a
+    //  representative bar → two 3D windows side by side, each drawing its bar
+    { const rep = await p.evaluate(async (m) => { const ds = (await (await fetch('/api/datasets')).json()).find((d) => d.default).id;
+        const g = (await (await fetch(`/api/eqview/base/rep?dataset=${ds}`)).json()).groups; return Object.fromEntries(Object.entries(g).filter(([k]) => k.endsWith(`|${m}`)).map(([k, v]) => [k.split('|')[0], v.why ?? null])); }, MODEL);
+      const has = (eq) => eq in rep && rep[eq] === null;
+      const go = body.locator('[data-testid=modelfit-go][data-kind="bar3d"]');
+      const bar3d = async () => p.evaluate(() => [...document.querySelectorAll('section.core-win[data-kind="bar3d"]')].map((e) => { const b = e.getBoundingClientRect();
+        return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), head: (e.querySelector('.core-win-head')?.textContent ?? '').trim().slice(0, 60), canvas: e.querySelectorAll('canvas').length, pick: /bar 를 고르세요/.test(e.innerText ?? '') }; }));
+      const sideNow = await sides(), g = { good: Object.keys(sideNow).filter((k) => sideNow[k] === 'good'), low: Object.keys(sideNow).filter((k) => sideNow[k] === 'low') };
+      const ans = lastOf(MODEL)?.j, firsts = [ans.groups.good[0], ans.groups.low[0]];
+      { const off = await go.getAttribute('aria-disabled'), why = (await go.getAttribute('data-off')) ?? '';
+        const lacking = firsts.filter((e) => !has(e));
+        await go.dispatchEvent('click'); await p.waitForTimeout(2500); const n = (await W.wins(p)).filter((x) => x.kind === 'bar3d').length;
+        check(`⑨a firsts ${firsts.join(' · ')} (rep: ${firsts.map((e) => rep[e] ?? 'bar').join(' · ')}) → button ${off === 'true' ? 'off' : 'on'} "${why}" · pressed → bar3d windows ${n}`,
+          lacking.length ? off === 'true' && lacking.every((e) => why.includes(e)) && /대표 bar 없음|대표를 아직/.test(why) && n === 0 : off !== 'true', { off, why, n, rep }); void g; }
+      // b: the firsts made ones with a representative — the cannot-fold opened, one each moved in, the others moved out
+      const withRep = Object.keys(rep).filter(has);
+      if (withRep.length >= 2) {
+        if (await body.getByTestId('modelfit-cannot').count()) { await body.getByTestId('modelfit-cannot').dispatchEvent('click'); await p.waitForTimeout(500); }
+        const moveTo = async (eq, to) => { const t0 = await body.getByTestId('modelfit-fall').getAttribute('data-total').catch(() => null);
+          await body.locator(`[data-testid=modelfit-eq][data-eq="${eq}"]`).dispatchEvent('click'); await p.waitForTimeout(300);
+          await body.locator('[data-testid=modelfit-move][data-to="' + to + '"]').click(); await p.waitForTimeout(600);
+          await p.waitForFunction((tot) => { const f = [...document.querySelectorAll('[data-testid=modelfit-fall]')].pop(); return !f || f.getAttribute('data-total') !== tot; }, t0, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(400); };
+        let s = await sides(); const [gEq, lEq] = s[withRep[1]] === 'good' || s[withRep[0]] === 'low' ? [withRep[1], withRep[0]] : [withRep[0], withRep[1]];
+        if (s[gEq] !== 'good') await moveTo(gEq, 'good'); if (s[lEq] !== 'low') await moveTo(lEq, 'low');
+        s = await sides();
+        for (const e of Object.keys(s).filter((k) => s[k] === 'good' && k !== gEq)) await moveTo(e, 'none');
+        s = await sides();
+        for (const e of Object.keys(s).filter((k) => s[k] === 'low' && k !== lEq)) await moveTo(e, 'none');
+        const a2 = lastOf(MODEL)?.j, f2 = [a2?.groups?.good[0], a2?.groups?.low[0]], off2 = await go.getAttribute('aria-disabled');
+        await go.click();
+        await p.waitForFunction(() => document.querySelectorAll('section.core-win[data-kind="bar3d"]').length >= 2, null, { timeout: 30000 }).catch(() => {});
+        await p.waitForFunction(() => [...document.querySelectorAll('section.core-win[data-kind="bar3d"]')].every((e) => e.querySelector('canvas')), null, { timeout: 60000 }).catch(() => {});
+        await p.waitForTimeout(4000);
+        const ws = await bar3d(), side = ws.length === 2 && Math.abs(ws[0].y - ws[1].y) < 40 && Math.abs(ws[0].x - ws[1].x) > 100;
+        console.log(`     ⑨b 3D windows: ${JSON.stringify(ws)}`);
+        if (OUT && process.env.SHOT3D) await withoutExplorer(p, async () => { await shot(p, { path: `${OUT}/MF_modelfit_3d_d1920.png` }); });
+        check(`⑨b groups moved → firsts ${f2.join(' · ')} (both with a representative) · button ${off2 === 'true' ? 'off' : 'on'} → bar3d ${ws.length} side by side ${side} · each: ${ws.map((w) => (w.pick ? "'bar 를 고르세요'" : w.canvas ? `draws (canvas ${w.canvas}) "${w.head}"` : 'nothing')).join(' | ')}`,
+          f2[0] === gEq && f2[1] === lEq && off2 !== 'true' && ws.length === 2 && side && ws.every((w) => !w.pick && w.canvas >= 1), { f2, gEq, lEq, off2, ws });
+      } else console.log(`     ⑨b skipped: ${MODEL} has ${withRep.length} equipment with a representative bar`);
+    }
+    for (const x of (await W.wins(p)).filter((w) => w.kind === 'bar3d')) { const s = await W.show(p, x.id).catch(() => null); if (s) await s.locator('[data-cmd="win.close"]').first().click().catch(() => {}); await p.waitForTimeout(200); }
+
+    // ⑪ a loud closure (CM01 on the big copy)
+    { await W.closeAll(p); await pickModel(p, LOUD_EQ, LOUD_MODEL);
+      const bl = await openModelfit(p); await p.waitForTimeout(800);
+      const a = lastOf(LOUD_MODEL)?.j, wf = a?.waterfall, loud = await bl.getByTestId('modelfit-loud').count(), txt = (await bl.getByTestId('modelfit-loud').innerText().catch(() => '')).trim();
+      check(`⑪ ${LOUD_MODEL}: closure ${wf?.closure} (loud ${wf?.loud}) → modelfit-loud ${loud} "${txt}"`, wf && wf.loud === true && Math.abs(wf.closure) > 0.5 && loud === 1, { closure: wf?.closure, loud }); }
+
+    // picture (light · 1366): MODEL again
+    if (OUT) {
+      await W.closeAll(p); await p.setViewportSize({ width: 1366, height: 768 }); await theme(p, 'light');
+      await pickModel(p, EQ, MODEL); const w2 = await openModelfit(p); await p.waitForTimeout(1500);
+      await withoutExplorer(p, async () => { await p.waitForTimeout(800); await shot(p.locator('section.core-win[data-kind="modelfit"]').last(), { path: `${OUT}/MF_modelfit_1366.png` }); });
+      void w2; await p.setViewportSize({ width: 1920, height: 1080 }); await theme(p, 'dark');
+    }
+    console.log(`     answer times (ms): ${got.map((x) => x.ms).join(' · ')}`);
+    console.log('     switch MODELFIT: a module constant (baro/modelfit.ts) read when the kinds are built — no runtime way to turn it off; skipped');
+  } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  check('⑫ no page error', errors.length === 0, errors);
+  await b.close();
+  const n = res.filter((r) => r.ok).length;
+  console.log(`ok ${n} / ${res.length}`);
+  process.exit(res.length >= 13 && res.every((r) => r.ok) ? 0 : 1);
+})();
