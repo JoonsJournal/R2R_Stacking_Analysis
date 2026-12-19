@@ -317,7 +317,10 @@ function Verdict({ f, level, n, prior }: { f: CauseFamily; level: number; n: num
       <div className="small muted" data-testid="cause-pct-line">퍼센트의 사이: 설비 · 롤 · 카메라 · 그 밖{f.undecided ? ' · 아직 가르지 못한 몫' : ''} 을 더하면 100 % · 한 쪽의 % = 아래 그 쪽 후보들의 % 의 합{one ? ' (롤 1개라 범위만)' : ''}</div>
       {f.note && <div className="small warn-txt" data-testid="cause-fam-note">{f.note}</div>}
       {f.arrows && <CamArrows f={f} />}
-      {sh.common != null && sh.share != null && <div className="small" data-testid="cause-share">크기 {fmt(Math.abs(sh.common) + (sh.spread ?? 0), 1)} µm 가운데 <b>모든 롤에 공통 {fmt(Math.abs(sh.common), 1)} µm</b> · 롤마다 ±{fmt(sh.spread ?? 0, 1)} µm (공통 몫 {Math.round(sh.share * 100)} %)</div>}
+      {sh.common != null && sh.share != null && <div className="small" data-testid="cause-share" data-share={sh.share} data-common={Math.abs(sh.common)} data-spread={sh.spread ?? 0}>{/* (rc10 #11 · U-187: the two parts as one bar — the words kept as the bar's key) */}
+        <svg width={240} height={12} data-testid="cause-share-bar" style={{ verticalAlign: 'middle', marginRight: 8 }}><rect x={0} y={2} width={240} height={8} fill="currentColor" fillOpacity={0.15} />
+          <rect x={0} y={2} width={Math.max(0.5, 240 * Math.max(0, Math.min(1, sh.share)))} height={8} fill="currentColor" fillOpacity={0.7} data-testid="cause-share-common" /></svg>
+        <b>공통 {Math.round(sh.share * 100)} %</b> ({fmt(Math.abs(sh.common), 1)} µm) · 롤마다 ±{fmt(sh.spread ?? 0, 1)} µm</div>}
       {one && <div className="small muted">롤 {n}개 — 설비인지 롤인지는 같은 설비의 롤 3개 이상으로 가를 수 있음 (근거 수준 2)</div>}
       <div className="small muted">추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배, 사전 몫 설비 {Math.round(prior.equip * 100)} · 롤 {Math.round(prior.roll * 100)} · 카메라 {Math.round(prior.camera * 100)} · 그 밖 {Math.round(prior.other * 100)} %) — 과거에 맞은 비율이 아님</div>
     </section>
