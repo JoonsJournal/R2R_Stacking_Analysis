@@ -1,4 +1,4 @@
-// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 32): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
+// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 33): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
 // bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
@@ -27,7 +27,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       const p = await ctx.newPage(), tag = `@${vw}`;
       let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels|flowmany|records|rollmarks|parts)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
+      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels|flowmany|records|rollmarks|parts|impact(?=\?))\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
       p.on('response', async (r) => { if (/\/eqview\/(map\?kind=B|quality\?)/.test(r.url()) && !/piece=split/.test(r.url()) && r.status() === 200) eqAns.grid = await r.json().catch(() => eqAns.grid); }); // (#20: the grid's answer — map B · quality)
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
@@ -570,6 +570,36 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) { await rs.getByTestId('partcmp-groupline').first().evaluate((x) => x.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
           await shot(rs, { path: `${OUT}/R10_27_partcmp_result_bars_gauges_d1920.png` });
           const v3 = rs.getByTestId('partcmp-v3'); await v3.evaluate((x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await shot(v3, { path: `${OUT}/R10_27_partcmp_result_v3_d1920.png` }); }
+        await W.closeAll(p);
+      }
+      // ── #38 영향 보기 '결과': each line led by the plate's Mark — marks = cells · data-state = cells[].state · what is drawn agrees
+      // (● filled = big · half = small / seen · ring = none · dash = cannot) · the words kept · the frame's band still hides lines
+      if (want(38)) {
+        await fresh(); eqAns.impact = null; await p.click('.core-ribbon-tabs [data-tab="tab.eq"]');
+        await p.evaluate(() => { for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0 && el.querySelector('[role=treeitem]')) el.scrollTop = 0; });
+        const e2 = p.locator('[role=treeitem][aria-level="2"]').first(); if ((await e2.getAttribute('aria-expanded')) !== 'true') { await e2.locator('.core-fold').click(); await p.waitForTimeout(500); }
+        await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(500);
+        await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.locator('.core-ribbon [data-cmd="open.impact"]').first().click();
+        await p.getByTestId('impact-cell').first().waitFor({ timeout: 180000 }); await p.waitForTimeout(1500); await detail();
+        const rs = p.getByTestId('impact-result').first(); await rs.waitFor({ timeout: 60000 }); await p.waitForTimeout(500);
+        const a = eqAns.impact;
+        const read38 = () => rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+          return { lines: [...el.querySelectorAll('li')].map((li) => { const m = li.querySelector('[data-testid=impact-r-mark]'), c = m?.querySelector('circle'), half = !!m?.querySelector('path');
+            const drawn = !m ? null : !c ? 'cannot' : c.getAttribute('fill') !== 'none' ? 'big' : half ? 'small' : 'none';
+            return { ph: li.dataset.ph, y: li.dataset.y, st: m?.dataset.state, drawn, hidden: li.hidden || getComputedStyle(li).display === 'none', text: li.textContent }; }), cut: cut(el) }; }, cutIn.toString());
+        const g = await read38();
+        if (!a || a.state !== 'ready') check(`#38 영향 보기 '결과'${tag}: the impact answer was not seen ready (${a?.state})`, false, null);
+        else {
+          const norm = (s) => (s === 'yes' ? 'small' : s);
+          const ok = g.lines.length === a.cells.length && g.lines.every((x, i) => x.ph === a.cells[i].ph && x.y === a.cells[i].y && x.st === a.cells[i].state && x.drawn === norm(a.cells[i].state) && / — /.test(x.text)) && g.cut.length === 0;
+          check(`#38 영향 보기 '결과'${tag}: marks ${g.lines.filter((x) => x.st).length} = cells ${a.cells.length} · data-state = cells[].state (${[...new Set(g.lines.map((x) => x.st))].join(' · ')}) · drawn = the state (● ◐ ○ —) · words kept · cut ${g.cut.length}`, ok, { lines: g.lines.slice(0, 4), cells: a.cells.slice(0, 4).map((c) => [c.ph, c.y, c.state]) });
+          const bands = p.locator('[data-testid=detail-band] button');
+          if (await bands.count()) { const b0 = bands.first(), id = await b0.getAttribute('data-state'), n = Number(await b0.getAttribute('data-n')); await b0.click(); await p.waitForTimeout(400);
+            const g2 = await read38(); const vis = g2.lines.filter((x) => !x.hidden).length; await b0.click(); await p.waitForTimeout(300);
+            check(`#38 영향 보기 '결과'${tag}: the band '${id}' pressed → lines shown ${vis} = its count ${n} (the marks keep the li's hidden working)`, vis === n, { vis, n, id }); }
+        }
+        await floorAll(rs, '#38');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_38_impact_result_marks_d1920.png` });
         await W.closeAll(p);
       }
       await ctx.close();

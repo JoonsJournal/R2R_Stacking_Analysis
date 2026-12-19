@@ -176,7 +176,8 @@ function SizeSpread({ s }: { s: Size }) {
 
 /** rc8 판 6 ①: the plate's marks — big = a full orange disc · small = half · none = a ring · cannot = a dash. */
 /** rc9 §5 the detail pane's '결과': one line per cell (phenomenon × result — mark · effect) marked with its state for the
- *  frame's band (big · small (seen as small) · none · cannot) — the body's question (the store answers once). */
+ *  frame's band (big · small (seen as small) · none · cannot) — the body's question (the store answers once). rc10 #38 (차례 33 ·
+ *  U-187): each line led by the plate's own Mark (● big · ◐ small · ○ none · — cannot — the cell's state) · its words kept. */
 export const bandOfState = (s: Cell['state']): string => `band-${s === 'yes' ? 'small' : s}`;
 export function ImpactResult({ resolved, win }: BodyProps) {
   const rolls = resolved.units.filter((u) => u.ref.kind === 'roll').map((u) => u.ref.id);
@@ -189,15 +190,17 @@ export function ImpactResult({ resolved, win }: BodyProps) {
   return (
     <ul className="core-detail-list t-body" data-testid="impact-result" data-n={d.cells.length}>
       {d.cells.map((c) => { const w = cellWords(c);
-        return <li key={`${c.ph}|${c.y}`} data-band={bandOfState(c.state)} data-ph={c.ph} data-y={c.y}>{`${t(`baro.impact.ph.${c.ph}`)} × ${t(`baro.impact.y.${c.y}`)} — ${w.arrow}${w.glyph} ${w.num}`}</li>; })}
+        return <li key={`${c.ph}|${c.y}`} data-band={bandOfState(c.state)} data-ph={c.ph} data-y={c.y}>{/* (no display on the li — the frame's band hides lines by the hidden attribute) */}
+          <span data-testid="impact-r-mark" data-state={c.state} style={{ display: 'inline-flex', width: 16, justifyContent: 'center', verticalAlign: 'middle', marginRight: 6 }}><Mark state={c.state} size={16} /></span>
+          {`${t(`baro.impact.ph.${c.ph}`)} × ${t(`baro.impact.y.${c.y}`)} — ${w.arrow}${w.glyph} ${w.num}`}</li>; })}
     </ul>);
 }
 
-export function Mark({ state }: { state: Cell['state'] }) {
-  if (state === 'cannot') return <span className="muted" style={{ fontSize: 16 }}>—</span>;
+export function Mark({ state, size = 24 }: { state: Cell['state']; size?: number }) { // (rc10 #38: `size` — the detail pane's line marks 16 px)
+  if (state === 'cannot') return <span className="muted" style={{ fontSize: size === 24 ? 16 : 12 }}>—</span>;
   const r = 10;
   return (
-    <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <circle cx={12} cy={12} r={r} fill={state === 'big' ? PLATE_OR : 'none'} stroke={state === 'none' ? 'currentColor' : PLATE_OR} strokeOpacity={state === 'none' ? 0.6 : 1} strokeWidth={1.6} />
       {(state === 'small' || state === 'yes') && <path d={`M12 ${12 - r} A ${r} ${r} 0 0 0 12 ${12 + r} Z`} fill={PLATE_OR} />}
     </svg>);
