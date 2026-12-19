@@ -9,6 +9,12 @@ describe('m1Factors (걸음 0 판 8 §4 · 검토 S8-20 G8-1)', () => {
     expect(p.total).toBeCloseTo(25);
     expect(p.bad).toBe(false);
   });
+  it('rc10 #1: each piece keeps the factor\'s own µm — the folded words\' number (data-um)', () => {
+    const p = pieces({ factors: [{ key: 'f_twist', um: 4 }, { key: 'f_tilt', um: -2 }], len_um: 40, margin: 95 });
+    expect(p.ps.find((q) => q.key === 'f_twist')?.um).toBe(4);
+    expect(p.off.find((q) => q.key === 'f_tilt')?.um).toBe(-2);
+    expect(p.ps.find((q) => q.rest)?.um).toBeUndefined();
+  });
   it('the giving-back factors are offsets: taking 13.3 − giving 4.5 = 8.8 = 100 − 91.2', () => {
     const p = pieces({ factors: [{ key: 'f_twist', um: 3.8 }, { key: 'f_residual', um: 3.6 }, { key: 'f_scale_drift', um: 5.9 }, { key: 'f_bow', um: -4.5 }], len_um: 100, margin: 91.2 });
     expect(+p.total.toFixed(1)).toBe(8.8);

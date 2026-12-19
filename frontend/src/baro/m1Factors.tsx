@@ -8,7 +8,7 @@ import { Lko } from '../lib/labels';
 
 export type Fac = { key: string; um: number | null };
 export type FacSide = { factors?: Fac[]; main?: string | null; lw?: string | null; len_um?: number | null; margin?: number | null };
-export type Piece = { key: string; v: number; rest?: boolean };
+export type Piece = { key: string; v: number; rest?: boolean; um?: number }; // (um: the factor's own µm — the words' number · rc10 #1 data-um)
 export type Stack = { ps: Piece[]; off: Piece[]; unit: '%p' | 'µm'; total: number; span: number; bad: boolean; n: number };
 
 const OR = '#fb923c', REST = 'rgba(127,127,127,0.35)';
@@ -20,8 +20,8 @@ export function pieces(s: FacSide): Stack {
   const L = s.len_um && s.len_um > 0 ? s.len_um : null;
   const conv = (um: number) => (L ? (100 * um) / L : um);
   const fs = (s.factors ?? []).filter((f) => f.um != null && f.um !== 0);
-  const ps: Piece[] = fs.filter((f) => (f.um as number) > 0).map((f) => ({ key: f.key, v: conv(f.um as number) }));
-  const off: Piece[] = fs.filter((f) => (f.um as number) < 0).map((f) => ({ key: f.key, v: conv(-(f.um as number)) }));
+  const ps: Piece[] = fs.filter((f) => (f.um as number) > 0).map((f) => ({ key: f.key, v: conv(f.um as number), um: f.um as number }));
+  const off: Piece[] = fs.filter((f) => (f.um as number) < 0).map((f) => ({ key: f.key, v: conv(-(f.um as number)), um: f.um as number }));
   const P = ps.reduce((a, p) => a + p.v, 0), N = off.reduce((a, p) => a + p.v, 0);
   if (L && s.margin != null) {
     const want = 100 - s.margin, rest = want - (P - N);
@@ -57,10 +57,10 @@ export function M1Factors({ now, after, width = 440 }: { now: FacSide; after: Fa
       <g key={which} data-testid={`whatif-m1bar-fac-${which}`} data-total={p.total.toFixed(1)} data-off={offN.toFixed(1)}>
         <text x={x0 - 6} y={y + 14} fontSize={11} textAnchor="end" fill="currentColor">{label}</text>
         {p.ps.map((q) => { const x = at, ww = X(q.v); at += ww;
-          return <g key={q.key}><rect x={x} y={y} width={Math.max(0.5, ww)} height={20} fill={col.get(q.key)} stroke="var(--surface-1, #fff)" strokeWidth={0.5}><title>{`${facName(q.key)} ${q.v.toFixed(1)} ${unit}`}</title></rect>
+          return <g key={q.key} data-testid="whatif-m1bar-fac-piece" data-key={q.key} data-um={q.um == null ? '' : q.um.toFixed(1)}><rect x={x} y={y} width={Math.max(0.5, ww)} height={20} fill={col.get(q.key)} stroke="var(--surface-1, #fff)" strokeWidth={0.5}><title>{`${facName(q.key)} ${q.v.toFixed(1)} ${unit}`}</title></rect>
             {ww > 56 && <text x={x + 4} y={y + 14} fontSize={10} fill="#111">{`${facName(q.key)} ${q.v.toFixed(1)}`}</text>}</g>; })}
         {p.off.map((q) => { const ww = X(q.v); back -= ww; // (giving back: hatched from the end leftward)
-          return <rect key={`o${q.key}`} x={back} y={y} width={Math.max(0.5, ww)} height={20} fill="url(#m1fac-hatch)" stroke={col.get(q.key)} strokeWidth={1} data-testid="whatif-m1bar-fac-off"><title>{`${facName(q.key)} −${q.v.toFixed(1)} ${unit}`}</title></rect>; })}
+          return <rect key={`o${q.key}`} x={back} y={y} width={Math.max(0.5, ww)} height={20} fill="url(#m1fac-hatch)" stroke={col.get(q.key)} strokeWidth={1} data-testid="whatif-m1bar-fac-off" data-key={q.key} data-um={q.um == null ? '' : q.um.toFixed(1)}><title>{`${facName(q.key)} −${q.v.toFixed(1)} ${unit}`}</title></rect>; })}
         <text x={x0 + X(p.span) + 6} y={y + 14} fontSize={11} fill="currentColor">{offN > 0.05 ? t('baro.wi.m1bar.facEndOff', { v: p.total.toFixed(1), u: unit, o: offN.toFixed(1) }) : `= ${p.total.toFixed(1)} ${unit}`}</text>
         <text x={x0} y={y + 32} fontSize={10} fill="currentColor" fillOpacity={0.7}>{t('baro.wi.m1bar.facMain', { main: s.main ? facName(s.main) : '—', lw: s.lw ?? '—' })}</text>
       </g>);

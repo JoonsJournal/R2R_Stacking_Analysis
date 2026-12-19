@@ -73,9 +73,10 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
         {keys.map((k) => <tr key={k} data-key={k} data-changed={ch.has(k) ? 1 : 0} style={{ fontWeight: ch.has(k) ? 700 : 400, opacity: ch.has(k) ? 1 : 0.7 }}>
           <td style={{ padding: '2px 8px 2px 0', borderBottom: '1px solid var(--stroke-1)' }}>{ixName(k)}</td><td style={{ textAlign: 'right', padding: '2px 0', borderBottom: '1px solid var(--stroke-1)' }}>{f(s?.shape?.[k])}</td></tr>)}
       </tbody></table>
-      {s?.cause?.status === 'ok' && <div className="small" data-testid={`whatif-m1bar-${which}-cause`} data-main={s.cause.main ?? ''} style={{ marginTop: 4 }}>
+      {s?.cause?.status === 'ok' && <details className="small" data-testid={`whatif-m1bar-${which}-cause`} data-main={s.cause.main ?? ''} style={{ marginTop: 4 }}>{/* (rc10 #1 · U-187: the overlaid factor waterfall below already draws it — the words folded under '자세히') */}
+        <summary style={{ cursor: 'pointer', color: 'var(--text-2)' }}>{t('baro.dbs.detail')}</summary>
         {t('baro.wi.m1bar.cause', { layer: s.cause.layer ?? '—', cam: s.cause.camera ?? '—', ax: (s.cause.axis ?? '').toUpperCase(), main: (s.cause.main ? facName(s.cause.main) : '—') })}
-        <div style={{ color: 'var(--text-2)' }}>{(s.cause.factors ?? []).map((x) => `${facName(x.key)} ${x.um == null ? '—' : `${x.um >= 0 ? '+' : ''}${x.um.toFixed(1)}`}`).join(' · ')} µm</div></div>}
+        <div style={{ color: 'var(--text-2)' }}>{(s.cause.factors ?? []).map((x) => `${facName(x.key)} ${x.um == null ? '—' : `${x.um >= 0 ? '+' : ''}${x.um.toFixed(1)}`}`).join(' · ')} µm</div></details>}
       {s?.modes && <div className="small" style={{ marginTop: 4, color: 'var(--text-2)' }} data-testid={`whatif-m1bar-${which}-modes`}>{t('baro.wi.m1bar.modes')} {MODES.map((m) => `${m} ${f(s.modes!.g[m], 2)}`).join(' · ')}</div>}
     </div>);
   return (

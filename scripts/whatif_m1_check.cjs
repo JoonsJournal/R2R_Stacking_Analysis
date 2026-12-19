@@ -75,6 +75,19 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       check(`⑦ 180° bar: "${say}" · 바뀐 지수 ${nch} · 굵은 줄 ${dark} · 지금 "${g0.slice(0, 40)}" = 뒤 "${g1.slice(0, 40)}"`,
         /그대로/.test(say) && nch > 0 && dark === nch && g0.replace(/^.*?등급/, '') === g1.replace(/^.*?등급/, ''), { say, nch, dark, g0, g1 });
     }
+    { // ⑦b rc10 #1 (U-187): the cause words fold under '자세히' (none shown at first) · the waterfall pieces' µm = the words' µm
+      const bar = body.getByTestId('whatif-m1bar'), c0 = bar.getByTestId('whatif-m1bar-now-cause');
+      const has = await c0.count(), open0 = has ? await c0.evaluate((e) => e.open) : null;
+      const shown0 = has ? (await c0.innerText()).replace(/\s+/g, ' ').trim() : '';
+      if (has) { await c0.locator('summary').click(); await p.waitForTimeout(300); }
+      const words = has ? (await c0.innerText()).replace(/\s+/g, ' ') : '';
+      const um = [...words.matchAll(/([^·]+?) ([+−-]?\d+\.\d) /g)].length;
+      const pieces = await bar.locator('[data-testid=whatif-m1bar-fac-now] [data-um]').evaluateAll((l) => l.map((e) => [e.getAttribute('data-key'), e.getAttribute('data-um')]).filter((x) => x[1] !== ''));
+      const same = pieces.every(([, v]) => words.includes(`${Number(v) >= 0 ? '+' : ''}${v}`));
+      check(`⑦b rc10 #1 words folded: open ${open0} · shown "${shown0.slice(0, 20)}" · opened → µm ${um} · waterfall pieces ${pieces.length} all in the words ${same}`,
+        has === 0 || (open0 === false && pieces.length > 0 && same), { open0, shown0, pieces, words: words.slice(0, 200) });
+      if (OUT && has) { await shot(bar, { path: `${OUT}/R10_1_m1_words_folded_d${process.env.W || 1920}.png` }); }
+    }
     { // ⑧ 3D [지금 | 가정] (S7-188 §4): the bar's 3D in the M1 panel — a canvas, its words · the faint rings of now under the assumed
       const three = body.getByTestId('whatif-m1bar-3d'); await three.waitFor({ timeout: 60000 }).catch(() => {});
       const has = await three.count(), canvas = has ? await three.locator('canvas').count() : 0, words = has ? (await three.innerText()).replace(/\s+/g, ' ').trim() : '';
