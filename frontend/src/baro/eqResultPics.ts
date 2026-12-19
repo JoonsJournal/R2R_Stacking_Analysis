@@ -54,3 +54,19 @@ export function paretoGeo(f: { share: number; cum: number }[], x0: number, w: nu
     cum: f.map((x, i) => ({ x: x0 + i * bw + bw / 2, y: yc(x.cum) })),
   };
 }
+
+/** #16 설비 × 요인 '결과': per factor the equipment told apart from the whole (the interval off 0 — `apart`) below · above
+ *  (diff_pp < 0 · ≥ 0) — the words' own count. */
+export function apartCounts<C extends { diff_pp: number }>(rows: string[], factors: { factor: string }[], cells: Record<string, C | undefined>, apart: (c: C) => boolean): { lo: number; hi: number }[] {
+  return factors.map((f) => {
+    let lo = 0, hi = 0;
+    for (const e of rows) { const c = cells[`${e}|${f.factor}`]; if (c && apart(c)) { if (c.diff_pp < 0) lo += 1; else hi += 1; } }
+    return { lo, hi };
+  });
+}
+/** The split bars' half lengths on one scale — the longest half = the largest count of all the factors (never 0 wide when 0). */
+export function splitHalves(ns: { lo: number; hi: number }[], half: number): { lo: number; hi: number }[] {
+  let m = 0;
+  for (const x of ns) m = Math.max(m, x.lo, x.hi);
+  return ns.map((x) => ({ lo: m > 0 ? (x.lo / m) * half : 0, hi: m > 0 ? (x.hi / m) * half : 0 }));
+}

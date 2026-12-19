@@ -33,7 +33,8 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     check(`② row ${eq} pressed → its grounds ("${txt.slice(0, 90)}") · the body marks it (${marked})`, got === eq && /전체와 다른 요인/.test(txt) && marked >= 1, { got, txt, marked });
     await tab('result');
     const rr = await p.getByTestId('eqfactors-result').getAttribute('data-rows'), bn = await p.getByTestId('eqfactors-body').getAttribute('data-n'), rtxt = (await p.getByTestId('eqfactors-result').innerText()).replace(/\s+/g, ' ');
-    check(`③ '결과': rows ${rr} = the body's ${bn} · "${rtxt.slice(0, 100)}"`, rr === bn && /다름/.test(rtxt), { rr, bn, rtxt });
+    const nSplit = await p.locator('[data-testid=eqfactors-result] [data-testid=eqfactors-r-split]').count(), nF = Number(await p.getByTestId('eqfactors-result').getAttribute('data-f')); // (rc10 #16: '다름' words became a split bar per factor)
+    check(`③ '결과': rows ${rr} = the body's ${bn} · split bars ${nSplit} = factors ${nF} · "${rtxt.slice(0, 100)}"`, rr === bn && nSplit === nF && nF > 0, { rr, bn, nSplit, nF, rtxt });
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');
     await p.getByTestId('eqfactors-row').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(800);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ctlScale, mapHi, paretoGeo, phRows } from './eqResultPics';
+import { apartCounts, ctlScale, mapHi, paretoGeo, phRows, splitHalves } from './eqResultPics';
 
 describe('eqResultPics (rc10 차례 23 ~)', () => {
   it('#19 per phenomenon: the equipment it came out in · the highest (first on a tie) · the column counted by state', () => {
@@ -29,5 +29,14 @@ describe('eqResultPics (rc10 차례 23 ~)', () => {
     expect(g.cum.map((c) => c.y)).toEqual([60, 30, 10]);
     expect(g.y80).toBe(30);
     expect(paretoGeo([], 0, 90, 0, 10).bars).toEqual([]);
+  });
+  it('#16 per factor the equipment told apart below · above (the interval off 0) · halves on one scale', () => {
+    const apart = (c: { ci_lo: number; ci_hi: number }) => !(c.ci_lo < 0 && c.ci_hi > 0);
+    const cells = { 'A|f1': { diff_pp: -2, ci_lo: -3, ci_hi: -1 }, 'B|f1': { diff_pp: 1, ci_lo: -0.5, ci_hi: 2 }, 'C|f1': { diff_pp: 0, ci_lo: 0, ci_hi: 0.4 },
+      'A|f2': { diff_pp: 3, ci_lo: 1, ci_hi: 5 } };
+    const n = apartCounts(['A', 'B', 'C'], [{ factor: 'f1' }, { factor: 'f2' }], cells, apart);
+    expect(n).toEqual([{ lo: 1, hi: 1 }, { lo: 0, hi: 1 }]);
+    expect(splitHalves([{ lo: 4, hi: 1 }, { lo: 0, hi: 2 }], 60)).toEqual([{ lo: 60, hi: 15 }, { lo: 0, hi: 30 }]);
+    expect(splitHalves([{ lo: 0, hi: 0 }], 60)).toEqual([{ lo: 0, hi: 0 }]);
   });
 });

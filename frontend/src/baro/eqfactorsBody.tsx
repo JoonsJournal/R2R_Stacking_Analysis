@@ -10,6 +10,7 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import type { Analysis } from './server';
+import { apartCounts, splitHalves } from './eqResultPics';
 import { Glyph } from './glyphs/Glyph';
 import { GLYPH_KEYS } from '../lib/glyphs';
 
@@ -101,15 +102,30 @@ export function EqfactorsPicked(p: BodyProps) {
   ];
   return <div data-testid="eqfactors-picked" data-eq={eq} data-apart={apart.length}><DetailRows rows={rows} /></div>;
 }
-/** '결과': per factor — how many equipment are told apart (worse · better); the rows and factors. */
+/** '결과' (rc10 #16 · 차례 27): per factor one split bar from a middle line — left = the equipment told apart below the whole,
+ *  right = above (the interval off 0 — the words' count · one scale: the longest half = the largest count) · the counts at the
+ *  two ends · the body's colours (chart-neg · chart-pos) · the name 12 px with its balloon · '읽는 법' one line · the data one line. */
+const SPL_W = 80, SPL_H = SPL_W / 2;
 export function EqfactorsResult(p: BodyProps) {
   const d = useProfiles(p);
   if (!d) return null;
-  const rows: [string, string][] = d.factors.map((f) => {
-    let lo = 0, hi = 0;
-    for (const e of d.rows) { const c = d.cells[`${e}|${f.factor}`]; if (c && !crosses(c)) { if (c.diff_pp < 0) lo += 1; else hi += 1; } }
-    return [f.name, t('baro.eqfactors.r.f', { lo, hi })] as [string, string];
-  });
-  rows.push([t('baro.relation.r.data'), t('baro.eqfactors.r.data', { e: d.rows.length, f: d.factors.length })]);
-  return <div data-testid="eqfactors-result" data-rows={d.rows.length} data-f={d.factors.length}><DetailRows rows={rows} /></div>;
+  const ns = apartCounts(d.rows, d.factors, d.cells, (c) => !crosses(c)), hs = splitHalves(ns, SPL_H - 2);
+  const rows: [string, string][] = [[t('baro.relation.r.data'), t('baro.eqfactors.r.data', { e: d.rows.length, f: d.factors.length })]];
+  return (
+    <div data-testid="eqfactors-result" data-rows={d.rows.length} data-f={d.factors.length}>
+      <div style={{ margin: '4px 12px', display: 'grid', gridTemplateColumns: `minmax(0, max-content) 3ch ${SPL_W}px 3ch`, columnGap: 4, rowGap: 3, alignItems: 'center' }}>
+        {d.factors.map((f, i) => [
+          <span key={`n${f.factor}`} className="t-label" title={f.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>,
+          <span key={`l${f.factor}`} className="t-label" style={{ textAlign: 'right', color: ns[i].lo ? undefined : 'var(--text-3)' }}>{ns[i].lo}</span>,
+          <svg key={`s${f.factor}`} width={SPL_W} height={12} data-testid="eqfactors-r-split" data-factor={f.factor} data-lo={ns[i].lo} data-hi={ns[i].hi} style={{ display: 'block' }}>
+            <title>{`${f.name} · ${t('baro.eqfactors.r.f', { lo: ns[i].lo, hi: ns[i].hi })}`}</title>
+            {hs[i].lo > 0 && <rect data-testid="eqfactors-r-lo" x={SPL_H - hs[i].lo} y={1} width={hs[i].lo} height={10} fill="var(--chart-neg)" />}
+            {hs[i].hi > 0 && <rect data-testid="eqfactors-r-hi" x={SPL_H} y={1} width={hs[i].hi} height={10} fill="var(--chart-pos)" />}
+            <line x1={SPL_H} x2={SPL_H} y1={0} y2={12} stroke="var(--text-2)" strokeWidth={1} />
+          </svg>,
+          <span key={`h${f.factor}`} className="t-label" style={{ color: ns[i].hi ? undefined : 'var(--text-3)' }}>{ns[i].hi}</span>])}
+      </div>
+      <div className="t-label muted" data-testid="eqfactors-r-read" style={{ margin: '0 12px' }}>{t('baro.eqfactors.r.read')}</div>
+      <DetailRows rows={rows} />
+    </div>);
 }

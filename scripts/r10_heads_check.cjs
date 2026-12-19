@@ -394,6 +394,27 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_15_eqpareto_result_pareto_d1920.png` });
         await W.closeAll(p);
       }
+      // ── #16 설비 × 요인 '결과': per factor one split bar — left = the equipment apart below (interval off 0 · diff < 0) · right = above ·
+      // one scale (the longest half = the largest count) · no '다름' words
+      if (want(16)) {
+        eqAns.profiles = null; await eqWin('open.eqfactors', '[data-testid=eqfactors-row]'); await detail();
+        const rs = p.getByTestId('eqfactors-result').first(); await rs.getByTestId('eqfactors-r-split').first().waitFor({ timeout: 60000 });
+        const a = eqAns.profiles;
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+          return { svgs: el.querySelectorAll('svg').length, sp: [...el.querySelectorAll('[data-testid=eqfactors-r-split]')].map((s) => ({ k: s.dataset.factor, lo: Number(s.dataset.lo), hi: Number(s.dataset.hi), W: Number(s.getAttribute('width')),
+            lw: Number(s.querySelector('[data-testid=eqfactors-r-lo]')?.getAttribute('width') ?? 0), hw: Number(s.querySelector('[data-testid=eqfactors-r-hi]')?.getAttribute('width') ?? 0) })), text: el.innerText, cut: cut(el) }; }, cutIn.toString());
+        if (!a) check(`#16 설비 × 요인 '결과'${tag}: the profiles answer was not seen`, false, null);
+        else {
+          const want16 = a.factors.map((f) => { let lo = 0, hi = 0; for (const e of a.rows) { const c = a.cells[`${e}|${f.factor}`]; if (c && !(c.ci_lo < 0 && c.ci_hi > 0)) { if (c.diff_pp < 0) lo += 1; else hi += 1; } } return { k: f.factor, lo, hi }; });
+          const m = want16.reduce((x, w) => Math.max(x, w.lo, w.hi), 0), half = g.sp.length ? g.sp[0].W / 2 - 2 : 0;
+          const ok = g.svgs === g.sp.length && g.sp.length === a.factors.length && g.sp.every((x, i) => x.k === want16[i].k && x.lo === want16[i].lo && x.hi === want16[i].hi && close(x.lw, m ? (x.lo / m) * half : 0) && close(x.hw, m ? (x.hi / m) * half : 0))
+            && !/다름/.test(g.text) && g.cut.length === 0;
+          check(`#16 설비 × 요인 '결과'${tag}: split bars ${g.sp.length} = factors · ends ${g.sp.slice(0, 4).map((x) => `${x.lo}|${x.hi}`).join(' · ')} … = the equipment apart below · above · one scale (largest ${m}) · '다름' words 0 · cut ${g.cut.length}`, ok, { sp: g.sp.slice(0, 4), want: want16.slice(0, 4), text: g.text.slice(0, 160) });
+        }
+        await floorAll(rs, '#16');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_16_eqfactors_result_split_d1920.png` });
+        await W.closeAll(p);
+      }
       await ctx.close();
     }
   } catch (e) { if (OUT) await b.contexts().at(-1)?.pages()[0]?.screenshot({ path: `${OUT}/r10_heads_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
