@@ -37,6 +37,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       const s = body.getByTestId('cause-share').first(), has = await s.count();
       const share = has ? Number(await s.getAttribute('data-share')) : null, w = has ? Number(await s.getByTestId('cause-share-common').getAttribute('width')) : null;
       check(`#11 share bar: ${has ? `share ${share} · bar ${w?.toFixed(1)} / 240` : 'no share line (no finding with a split) — skipped'}`, !has || close(w / 240, Math.max(0, Math.min(1, share)), 0.01), { share, w });
+      if (has) { await floor(s, '#11'); if (OUT) await shot(s, { path: `${OUT}/R10_11_cause_share_d1920.png` }); } // (rc10_todo 차례 5: its picture)
     }
     { // (검토 S8-27b ②) the verdict's camera arrows ('MD →' raised to 12 px): on screen when no camera flipped (folded to words otherwise)
       const ca = body.locator('[data-testid=cause-cam-arrows]:not([data-folded]) svg');

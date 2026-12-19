@@ -1,10 +1,12 @@
 // rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 33): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
 // bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
+// 판 3 견줌 줄 (part G3): on a scene copy whose group has others — ONLY=G3 CMP_EQ=SCX33A [CMP_ROLLS=5] node scripts/r10_heads_check.cjs <scene base>
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
 const W = require('./lib/win.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || '';
+const CMP_EQ = process.env.CMP_EQ || '', CMP_ROLLS = Number(process.env.CMP_ROLLS || 5); // (판 3 견줌 줄 — a scene's equipment · its rolls)
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean), want = (n) => !ONLY.length || ONLY.includes(String(n));
 const res = [], errors = [];
 const small = [], floored = []; // (검토 S8-27b ②: the rc10 pictures' svg text never under 12 px — the field reads from afar)
@@ -732,6 +734,46 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await floorAll(rs, '#38');
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_38_impact_result_marks_d1920.png` });
+        await W.closeAll(p);
+      }
+      // ── 판 3 견줌 줄 (rc10_todo §4 '39 줄 밖' · 검토 S8-27e ②): cause analysis › 롤 위치 › the radius card's compare row (switch cardcmp).
+      // Each cell's '가로 · 세로 µm · 롤 k / n' · arrow (↖ usual · ↘ reverse · — none) · orange frame = the answer the row itself fetched
+      // (GET /eqview/cardcmp?ph=radius, caught on the wire) · words ≥ 12 px · nothing cut. Needs a scene whose group has others: CMP_EQ (e.g. SCX33A).
+      if (want('G3') && CMP_EQ) {
+        let ans = null; p.on('response', async (r) => { if (/\/eqview\/cardcmp\?/.test(r.url()) && /ph=radius/.test(r.url()) && r.status() === 200) ans = await r.json().catch(() => ans); });
+        await fresh(); await p.getByPlaceholder('이름으로 거르기').fill(CMP_EQ); await p.waitForTimeout(500);
+        const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n), MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+        await unfold(row(2, 0)); await unfold(row(3, 0));
+        const nr = Math.min(CMP_ROLLS, await p.locator('[role=treeitem][aria-level="4"]').count());
+        await row(4, 0).click(); for (let i = 1; i < nr; i++) await row(4, i).click({ modifiers: [MOD] }); await p.waitForTimeout(400);
+        await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200);
+        await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click();
+        const body = p.getByTestId('cause-body').first();
+        await body.locator('[data-testid=c1-old], [data-testid=cause-found]').first().waitFor({ timeout: 400000 });
+        if (await body.getByTestId('c1-old').count()) { await body.getByTestId('c1-old').click(); await p.waitForTimeout(600); }
+        await body.locator('[data-testid=cause-found]').waitFor({ timeout: 60000 });
+        await body.getByTestId('cause-tab-position').click(); await p.waitForTimeout(1200);
+        const pan = body.getByTestId('radius-plate-cmp').first(); await pan.waitFor({ timeout: 30000 }); await pan.scrollIntoViewIfNeeded(); await p.waitForTimeout(800);
+        const g = await pan.evaluate((el) => { const pane = (el.closest('[role=tabpanel]') ?? el.closest('.core-win') ?? document.body).getBoundingClientRect();
+          return { none: el.querySelector('[data-testid=cmp-radius]')?.getAttribute('data-none') ?? null, off: el.querySelector('[data-testid=radius-plate-cmp-none]') ? 1 : 0,
+            cells: [...el.querySelectorAll('[data-testid=cmp-radius-g]')].map((c) => { const sp = c.querySelectorAll(':scope > span'), r = c.getBoundingClientRect();
+              return { me: c.getAttribute('data-me'), other: c.getAttribute('data-other'), eq: sp[0]?.querySelector('b')?.textContent ?? '', head: (sp[0]?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+                num: (sp[1]?.textContent ?? '').replace(/\s+/g, ' ').trim(), arrow: c.querySelector('svg text')?.textContent ?? null, cut: r.right > pane.right + 1 || r.left < pane.left - 1 }; }) }; });
+        if (g.off || g.none === '1' || !ans || ans.none || !ans.me) check(`판 3 견줌 줄${tag} ${CMP_EQ}: no row to compare (plate ${g.off ? 'off' : 'on'} · none ${g.none} · answer ${ans ? (ans.none ? 'none' : 'ok') : 'not caught'})`, false, g);
+        else {
+          const f1 = (v) => (v == null ? '—' : (Math.round(v * 10) / 10).toFixed(1)), sg = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${f1(Math.abs(v))}`); // (cmpRow's own rounding)
+          const arrow = (x) => (x === 'usual' ? '↖' : x === 'reverse' ? '↘' : '—'), all = [ans.me, ...(ans.others ?? [])], bad = [];
+          if (g.cells.length !== all.length) bad.push(`cells ${g.cells.length} ≠ groups ${all.length}`);
+          g.cells.forEach((c, i) => { const a = all[i]; if (!a) return; const want = `가로 ${sg(a.dx)} · 세로 ${sg(a.dy)} µm · 롤 ${a.n_hit} / ${a.n_seen}`;
+            if (c.eq !== a.eq || c.head !== `${a.eq} · ${a.product}`) bad.push(`#${i} '${c.head}' ≠ ${a.eq} · ${a.product}`);
+            if (c.num !== want) bad.push(`#${i} '${c.num}' ≠ '${want}'`);
+            if (c.arrow !== arrow(a.way)) bad.push(`#${i} arrow ${c.arrow} ≠ ${arrow(a.way)}`);
+            if (c.me !== (i === 0 ? '1' : '0') || c.other !== (a.other ? '1' : '0')) bad.push(`#${i} me ${c.me} · other ${c.other}`); });
+          if (g.cells.some((c) => c.cut)) bad.push(`cut ${g.cells.filter((c) => c.cut).map((c) => c.eq).join(' ')}`);
+          check(`판 3 견줌 줄${tag} ${CMP_EQ}: ${g.cells.length} cells = me + others ${all.length} · ${g.cells.map((c) => `${c.eq} ${c.arrow} '${c.num}'`).join(' | ')} = the answer's (가로 · 세로 µm · 롤 k / n · arrow · orange frame) · cut 0`, bad.length === 0, bad);
+          await floorAll(pan, '판 3 견줌 줄');
+          if (OUT) await shot(pan, { path: `${OUT}/R10_G3_cmp_radius_d${vw}.png` });
+        }
         await W.closeAll(p);
       }
       await ctx.close();
