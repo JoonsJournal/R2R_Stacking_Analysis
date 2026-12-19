@@ -389,7 +389,7 @@ function Candidates({ f, onPick, picked, cases, level }: { f: CauseFamily; onPic
   return (
     <section className="panel" data-testid="cause-cands">
       <div className="row" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn sm" data-testid="cause-tree-toggle" onClick={() => setTree(!tree)}>{tree ? '나란히 보기' : '요인 나무 보기'}</button></div>
-      {tree ? <FactorTree f={f} /> : <div style={{ display: 'flex', gap: 12 }}>
+      {tree ? <FactorTree f={f} level={level} /> : <div style={{ display: 'flex', gap: 12 }}>
         {col(['equip', 'camera'], '설비 쪽 후보 (카메라 포함)')}
         {col(['roll'], '롤 쪽 후보')}
       </div>}
@@ -397,7 +397,7 @@ function Candidates({ f, onPick, picked, cases, level }: { f: CauseFamily; onPic
 }
 
 /** 7 요인 나무: 현상 → 쪽(추정 확률) → 후보(확률) → 근거(✔ ✘ ?). */
-function FactorTree({ f }: { f: CauseFamily }) {
+function FactorTree({ f, level }: { f: CauseFamily; level: number }) {
   const sides = (['equip', 'camera', 'roll'] as const).filter((s) => f.candidates.some((c) => c.side === s));
   return (
     <ul className="small cause-tree" data-testid="cause-tree">
@@ -405,7 +405,7 @@ function FactorTree({ f }: { f: CauseFamily }) {
         <ul>{sides.map((s) => (
           <li key={s}><b style={{ color: SIDE_COLOR[s] }}>{SIDE[s]}</b> {f.sides[s]?.pct ?? ''}
             <ul>{f.candidates.filter((c) => c.side === s).map((c) => (
-              <li key={c.id} data-testid="cause-tree-cand">{c.id} {Lko(`hyp_${c.id}`)} — {c.pct}
+              <li key={c.id} data-testid="cause-tree-cand" data-id={c.id}>{c.id} {Lko(`hyp_${c.id}`)} — {level <= 1 ? c.strength : <><span style={{ display: 'inline-flex', verticalAlign: 'middle' }}><CandBar p={c.p} range={c.range_p} color={SIDE_COLOR[c.side]} words={`${c.pct} (${c.range[0]} ~ ${c.range[1]})`} /></span> {c.pct}</>}{/* (rc10 N10 · U-187: the side-by-side view's bar — ● p · whisker = range) */}
                 <ul>{c.support.map((x) => <li key={x} className="ok">✔ {x}</li>)}{c.oppose.map((x) => <li key={x} className="bad">✘ {x}</li>)}{c.unknown.map((x) => <li key={x} className="muted">? {x}</li>)}</ul>
               </li>))}</ul>
           </li>))}

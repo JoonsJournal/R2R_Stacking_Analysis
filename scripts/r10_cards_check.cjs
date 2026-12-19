@@ -128,6 +128,30 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
         if (OUT) await shot(el, { path: `${OUT}/R10_N6_cause_flip_grid_d1920.png` });
       }
     }
+    { // N10 요인 나무 (behind its button): a CandBar per candidate (● = p · whisker = range_p — the side-by-side view's bar) = the same family's candidates
+      const tg = body.getByTestId('cause-tree-toggle').first();
+      if (!(await tg.count())) check('N10 요인 나무: no candidates panel — skipped', true, null);
+      else {
+        const ids0 = await body.locator('[data-testid=cause-cand]').evaluateAll((l) => l.map((x) => x.getAttribute('data-id')));
+        await tg.click(); await p.waitForTimeout(500);
+        const tr = body.getByTestId('cause-tree').first();
+        const g = await tr.evaluate((e) => [...e.querySelectorAll('[data-testid=cause-tree-cand]')].map((li) => { const b = li.querySelector(':scope > span [data-testid=cand-bar]');
+          return { id: li.dataset.id, p: b?.dataset.p ?? null, lo: b?.dataset.lo ?? null, hi: b?.dataset.hi ?? null, dot: b ? Number(b.querySelector('[data-testid=cand-bar-dot]').getAttribute('cx')) : null, W0: b ? Number(b.dataset.w) : null }; }));
+        const fam = (api.families ?? []).find((x) => (x.candidates ?? []).length && x.candidates.every((c) => ids0.includes(c.id)) && x.candidates.length === ids0.length), bad = [];
+        const level = await body.getAttribute('data-level').catch(() => null);
+        if (!fam) bad.push(`no family with candidates ${ids0.join(',')}`);
+        else { const order = (['equip', 'camera', 'roll']).flatMap((s) => fam.candidates.filter((c) => c.side === s));
+          if (g.length !== order.length) bad.push(`tree cands ${g.length} ≠ ${order.length}`);
+          g.forEach((x, i) => { const c = order[i]; if (!c) return; if (x.id !== c.id) bad.push(`#${i} ${x.id} ≠ ${c.id}`);
+            if (x.p == null) { if (!/strength/.test(String(level)) && fam.candidates.some((k) => k.pct)) bad.push(`#${i} no bar`); return; }
+            if (!close(x.p, c.p, 1e-12) || (c.range_p ? !(close(x.lo, c.range_p[0], 1e-12) && close(x.hi, c.range_p[1], 1e-12)) : x.lo !== '')) bad.push(`#${i} ${x.p} ${x.lo} ${x.hi}`);
+            if (!close(x.dot, 3 + Math.max(0, Math.min(1, c.p)) * x.W0, 0.6)) bad.push(`#${i} dot ${x.dot}`); }); }
+        check(`N10 요인 나무 ${eq}: ${g.length} candidates · bars ${g.filter((x) => x.p != null).length} · ${g.map((x) => `${x.id} ${x.p == null ? '—' : (Number(x.p) * 100).toFixed(0)}`).join(' · ')} = family ${fam?.key ?? '?'} candidates (p · range_p) · behind its button`, bad.length === 0, bad);
+        await floor(tr, 'N10');
+        if (OUT) await shot(tr, { path: `${OUT}/R10_N10_cause_tree_bars_d1920.png` });
+        await tg.click(); await p.waitForTimeout(300);
+      }
+    }
     { // #37 사행 · 시각 · 다시 시작 · 롤 위치: a ridge per roll · the rolls on their dates (records as ticks) · T4 · T14 · T17 as circles
       const fam = (k) => (api.families ?? []).find((g) => g.key === k), out = [];
       const tab = async (k) => { await body.getByTestId(`cause-tab-${k}`).click(); await p.waitForTimeout(700); return body.getByTestId(`cause-${k}`).first(); };
