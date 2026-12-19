@@ -99,6 +99,39 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(dg.getByTestId('cmp-var'), { path: `${OUT}/R10_35_eqsummary_varbar_d1920.png` });
         await W.closeAll(p);
       }
+      // ── N1 설비 요약 진단 '먼저 움직이는 카메라': per camera two bars on one 0 ~ 100 % scale — dark = lead_share · light = event_share
+      // (= GET /equipments/{eq}/cam-lead) · the top camera bold · the table behind '자세히' (closed)
+      if (want('N1')) {
+        await fresh();
+        await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(300);
+        await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('.core-ribbon [data-cmd="open.eqsummary"]').first().click();
+        const bd = p.getByTestId('eqsummary-body').first(); await bd.waitFor({ timeout: 60000 });
+        const dg = bd.getByTestId('cmp-diag').first(); await dg.getByTestId('cmp-camlead').waitFor({ timeout: 120000 });
+        const eq = await dg.getAttribute('data-equip'), ds = await bd.getAttribute('data-ds');
+        const api = await p.evaluate(async ([e, d]) => (await (await fetch(`/api/equipments/${encodeURIComponent(e)}/cam-lead?dataset=${d}`)).json()), [eq, ds]);
+        if (!api.n_moved) check(`N1 먼저 움직이는 카메라${tag} ${eq}: no moved bar — no picture`, (await dg.getByTestId('cmp-camlead-svg').count()) === 0, api);
+        else {
+          const g = await dg.getByTestId('cmp-camlead').evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), sv = el.querySelector('[data-testid=cmp-camlead-svg]'), W0 = Number(sv.dataset.w);
+            const rows = [...sv.querySelectorAll('[data-testid=cmp-camlead-row]')].map((r) => ({ cam: r.dataset.cam, lead: r.dataset.lead, ev: r.dataset.event, top: r.dataset.top,
+              lw: Number(r.querySelector('[data-testid=cmp-camlead-lead]').getAttribute('width')), ew: Number(r.querySelector('[data-testid=cmp-camlead-event]').getAttribute('width')),
+              bold: getComputedStyle(r.querySelector('text')).fontWeight }));
+            const more = el.querySelector('[data-testid=cmp-camlead-more]');
+            return { W0, rows, tableHidden: !!more && !more.open && !!more.querySelector('[data-testid=cmp-camlead-table]'), read: !!el.querySelector('[data-testid=cmp-camlead-read]'), few: el.dataset.few, cut: cut(el) }; }, cutIn.toString());
+          const bad = [];
+          if (g.rows.length !== api.cams.length) bad.push(`rows ${g.rows.length} ≠ cams ${api.cams.length}`);
+          g.rows.forEach((r, i) => { const c = api.cams[i]; if (!c) return;
+            if (r.cam !== c.cam) bad.push(`#${i} ${r.cam} ≠ ${c.cam}`);
+            if (!close(r.lead, c.lead_share ?? '', 1e-12) || !close(r.ev, c.event_share ?? '', 1e-12)) bad.push(`#${i} data ${r.lead} · ${r.ev} ≠ ${c.lead_share} · ${c.event_share}`);
+            if (!close(r.lw, (c.lead_share ?? 0) * g.W0, 0.01) || !close(r.ew, (c.event_share ?? 0) * g.W0, 0.01)) bad.push(`#${i} lengths ${r.lw} · ${r.ew}`);
+            if ((r.top === '1') !== (c.cam === api.top) || (r.top === '1') !== (Number(r.bold) >= 600)) bad.push(`#${i} top ${r.top} bold ${r.bold}`); });
+          if (g.few !== (api.few ? '1' : '0')) bad.push(`few ${g.few}`);
+          if (!g.tableHidden) bad.push('table not behind 자세히'); if (!g.read) bad.push('no 읽는 법'); if (g.cut.length) bad.push(`cut ${g.cut.length}`);
+          check(`N1 먼저 움직이는 카메라${tag} ${eq}: ${g.rows.map((r) => `${r.cam}${r.top === '1' ? '*' : ''} ${(Number(r.lead) * 100).toFixed(1)} / ${(Number(r.ev) * 100).toFixed(1)} %`).join(' · ')} = cam-lead lead_share / event_share · top ${api.top} bold · few ${api.few} · table behind 자세히 · cut 0`, bad.length === 0, bad);
+          await floorAll(dg.getByTestId('cmp-camlead'), 'N1');
+          if (OUT && vw === 1920) await shot(dg.getByTestId('cmp-camlead'), { path: `${OUT}/R10_N1_eqsummary_camlead_d1920.png` });
+        }
+        await W.closeAll(p);
+      }
       // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
       // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
       if (want(4) || want(21)) {

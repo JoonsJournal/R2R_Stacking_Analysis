@@ -19,6 +19,7 @@ import { useSessionState } from '../../lib/viewState';
 import { CompareGrid } from './CompareGrid';
 import { useWinHost, useWinWords } from '../../lib/winStore';
 import { varBar } from './varBar';
+import { leadRows } from './camLead';
 
 export type Ok = Extract<CompareResult, { available: true }>;
 export const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
@@ -264,21 +265,44 @@ function Rose({ r }: { r: NonNullable<Extract<CompareEquip, { available: true }>
 }
 
 /** rc4 카메라별 구간의 설비 활용: over the equipment's latest bars, how often each camera's own segment starts first
- *  (ahead of the others by ≥ n layers) and its share of the events; 표본 적음 below the judging level. */
+ *  (ahead of the others by ≥ n layers) and its share of the events; 표본 적음 below the judging level.
+ *  rc10 N1 (U-187): the table's two shares as two bars per camera on one 0 ~ 100 % scale (lead_share dark · event_share light ·
+ *  the top camera bold · 표본 적음 hatched) — the numbers in the balloon · the table behind '자세히'. */
+const LEAD_W = 200, LEAD_X = 44, LEAD_ROW = 20;
 function CamLeadLine({ eq }: { eq: string }) {
   const [r, err, , retry] = useAsync(() => api.camLead(eq), [eq]);
+  const wd = useWinWords();
   if (!r) return <LoadState err={err} onRetry={retry} compact />;
   if (!r.n_moved) return <div className="small muted" data-part="cam-lead" data-testid="cmp-camlead">먼저 움직이는 카메라: 움직인 bar 없음 (최근 bar {r.n_bars})</div>;
+  const rows = leadRows(r.cams, r.top, LEAD_W), hatch = `cmp-lead-hatch-${eq.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+  const wLead = wd('baro.cmp.leadLead', {}, '먼저 움직임'), wEv = wd('baro.cmp.leadEvent', {}, '사건 몫');
+  const tip = (c: (typeof rows)[number]) => `${c.cam} — ${wLead} ${c.lead} (${fmt((c.lead_share ?? 0) * 100, 0)} %) · ${wEv} ${c.events} (${fmt((c.event_share ?? 0) * 100, 0)} %)`;
   return (
     <div className="small" data-part="cam-lead" data-testid="cmp-camlead" data-few={r.few ? 1 : 0} data-top={r.top ?? ''}
       title={`카메라마다 자기 변위의 추세 구간·사건 중 첫 움직임이 다른 카메라보다 ${r.lead_layers}층 이상 먼저인 bar 의 몫 · 사건 몫 = 그 카메라의 사건 ÷ 모든 사건`}>
       <b>먼저 움직이는 카메라</b>{r.top ? ` ${r.top}` : ' 없음'}{r.few && <span className="chip warn" data-testid="cmp-camlead-few" style={{ marginLeft: 4 }}>표본 적음 (움직인 bar {r.n_moved} &lt; {r.min_bars})</span>}
-      <table className="tbl small" data-testid="cmp-camlead-table">
-        <thead><tr><th>카메라</th><th>먼저 움직임</th><th>사건 몫</th></tr></thead>
-        <tbody>{r.cams.map((c) => (
-          <tr key={c.cam} data-cam={c.cam}><td>{c.cam}</td><td>{c.lead} ({fmt((c.lead_share ?? 0) * 100, 0)} %)</td><td>{c.events} ({fmt((c.event_share ?? 0) * 100, 0)} %)</td></tr>))}</tbody>
-      </table>
+      <svg width={LEAD_X + LEAD_W + 4} height={rows.length * LEAD_ROW + 16} data-testid="cmp-camlead-svg" data-w={LEAD_W} data-x0={LEAD_X} style={{ display: 'block', margin: '2px 0' }} role="img"
+        aria-label={rows.map(tip).join(' · ')}>
+        <defs><pattern id={hatch} width={4} height={4} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={4} height={4} fill="var(--accent, #3b82f6)" fillOpacity={0.35} /><line x1={0} y1={0} x2={0} y2={4} stroke="var(--surface-1, #fff)" strokeWidth={2} /></pattern></defs>
+        {rows.map((c, i) => { const y = i * LEAD_ROW;
+          return <g key={c.cam} data-testid="cmp-camlead-row" data-cam={c.cam} data-lead={c.lead_share ?? ''} data-event={c.event_share ?? ''} data-top={c.top ? 1 : 0}><title>{tip(c)}</title>
+            <text x={0} y={y + 13} fontSize={12} fontWeight={c.top ? 700 : 400} fill="var(--text-1)">{c.cam}</text>
+            <rect x={LEAD_X} y={y + 2} width={LEAD_W} height={15} fill="currentColor" fillOpacity={0.06} />
+            <rect data-testid="cmp-camlead-lead" x={LEAD_X} y={y + 2} width={c.lw} height={7} fill={r.few ? `url(#${hatch})` : 'var(--accent, #3b82f6)'} stroke={c.top ? 'var(--text-1)' : 'none'} strokeWidth={c.top ? 1 : 0} />
+            <rect data-testid="cmp-camlead-event" x={LEAD_X} y={y + 10} width={c.ew} height={7} fill="var(--accent, #3b82f6)" fillOpacity={0.35} /></g>; })}
+        <g transform={`translate(0,${rows.length * LEAD_ROW})`}>{[0, 0.5, 1].map((f) => <text key={f} x={LEAD_X + f * LEAD_W} y={12} fontSize={12} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} fill="var(--text-2, #8a93a0)">{fmt(f * 100, 0)} %</text>)}</g>
+      </svg>
+      <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 10 }} data-testid="cmp-camlead-key">
+        <span><i aria-hidden style={{ display: 'inline-block', width: 9, height: 9, background: 'var(--accent, #3b82f6)', marginRight: 4 }} />{wLead}</span>
+        <span><i aria-hidden style={{ display: 'inline-block', width: 9, height: 9, background: 'var(--accent, #3b82f6)', opacity: 0.35, marginRight: 4 }} />{wEv}</span></div>
       <span className="muted">움직인 bar {r.n_moved} / 최근 bar {r.n_bars} · 한 카메라가 먼저 {r.n_led} · 사건 {r.n_events}</span>
+      <div className="muted" data-testid="cmp-camlead-read">{wd('baro.cmp.leadRead', {}, '읽는 법: 진한 막대 = 먼저 움직인 bar 의 몫 · 옅은 막대 = 사건 몫(한 눈금 100 %) · 굵은 이름 = 맨 위 카메라 · 빗금 = 표본 적음 — 수는 풍선 · 표는 자세히')}</div>
+      <details data-testid="cmp-camlead-more"><summary>{wd('baro.cmp.more', {}, '자세히')}</summary>
+        <table className="tbl small" data-testid="cmp-camlead-table">
+          <thead><tr><th>카메라</th><th>먼저 움직임</th><th>사건 몫</th></tr></thead>
+          <tbody>{r.cams.map((c) => (
+            <tr key={c.cam} data-cam={c.cam}><td>{c.cam}</td><td>{c.lead} ({fmt((c.lead_share ?? 0) * 100, 0)} %)</td><td>{c.events} ({fmt((c.event_share ?? 0) * 100, 0)} %)</td></tr>))}</tbody>
+        </table></details>
     </div>
   );
 }
