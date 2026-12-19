@@ -1214,6 +1214,7 @@
  "baro.mg.wiByCmd": "计算 — 窗口工具行中的\"计算假设分析\"",
  "baro.mg.wiRoll": "卷",
  "baro.mg.wiNow": "当前",
+ "baro.mg.wiBell": "现在 → 去掉后（0–100 %）",
  "baro.mg.wiWithout": "去除 {g}",
  "baro.mg.wiTop": "前 5 个因子 (去除后 %p)",
  "baro.mg.wiNoMargin": "没有带余量值的 bar (仅限 DB 数据集)",

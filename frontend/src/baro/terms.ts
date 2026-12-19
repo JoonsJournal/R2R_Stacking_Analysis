@@ -1050,7 +1050,7 @@ registerTerms({
   'baro.mg.wiReady': '고른 롤 {n}개의 bar 마다 만약 분석 (몇 초 걸릴 수 있음)',
   'baro.mg.wiByCmd': '계산 — 창의 도구 줄의 "만약 분석 계산"',
   'baro.mg.wiRoll': '롤',
-  'baro.mg.wiNow': '지금',
+  'baro.mg.wiNow': '지금', 'baro.mg.wiBell': '지금 → 없애면 (0 ~ 100 %)',
   'baro.mg.wiWithout': '{g} 없애면',
   'baro.mg.wiTop': '요인 상위 5 (없애면 %p)',
   'baro.mg.wiNoMargin': '마진 값이 있는 bar 없음 (DB 데이터셋만)',

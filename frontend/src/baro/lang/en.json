@@ -1214,6 +1214,7 @@
  "baro.mg.wiByCmd": "Calculate — \"Calculate What-if\" in the window's tool row",
  "baro.mg.wiRoll": "Roll",
  "baro.mg.wiNow": "Now",
+ "baro.mg.wiBell": "Now → removed (0–100 %)",
  "baro.mg.wiWithout": "Without {g}",
  "baro.mg.wiTop": "Top 5 factors (%p if removed)",
  "baro.mg.wiNoMargin": "No bars with margin values (DB datasets only)",

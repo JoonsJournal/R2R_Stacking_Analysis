@@ -78,13 +78,19 @@ function RollWhatIf({ eq, product, rolls, picked, given }: { eq: string; product
           {given ? <span className="muted" data-testid="mg-whatif-by-cmd">{w('baro.mg.wiByCmd', {}, '')}</span> : <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button>}</div>
         : !r ? <LoadState err={err} onRetry={retry} compact /> : (
           <table className="tbl small">
-            <thead><tr><th>{w('baro.mg.wiRoll', {}, '롤')}</th><th>bar</th><th>{w('baro.mg.wiNow', {}, '지금')}</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{wn('baro.mg.wiWithout', { g: w(`baro.lbl.${g.key}`, {}, g.name) }, <>{g.name} 없애면</>)}</th>)}<th>{w('baro.mg.wiTop', {}, '요인 상위 5 (없애면 %p)')}</th></tr></thead>
+            <thead><tr><th>{w('baro.mg.wiRoll', {}, '롤')}</th><th>bar</th><th>{w('baro.mg.wiNow', {}, '지금')}</th><th>{w('baro.mg.wiBell', {}, '지금 → 없애면 (0 ~ 100 %)')}</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{wn('baro.mg.wiWithout', { g: w(`baro.lbl.${g.key}`, {}, g.name) }, <>{g.name} 없애면</>)}</th>)}<th>{w('baro.mg.wiTop', {}, '요인 상위 5 (없애면 %p)')}</th></tr></thead>
             <tbody>
               {r.rolls.map((x) => (
                 <tr key={x.roll_id} data-testid="mg-whatif-row">
                   <td>{x.roll_id}</td><td>{x.n}</td>
-                  {!x.n ? <td colSpan={4} className="muted">{w('baro.mg.wiNoMargin', {}, '마진 값이 있는 bar 없음 (DB 데이터셋만)')}</td> : <>
+                  {!x.n ? <td colSpan={5} className="muted">{w('baro.mg.wiNoMargin', {}, '마진 값이 있는 bar 없음 (DB 데이터셋만)')}</td> : <>
                     <td>{fmt((x.now ?? 0) * 100, 0)} %</td>
+                    <td data-testid="mg-whatif-bell">{/* (rc10 #33 · U-187: now → each group removed, as dots on 0 ~ 100 %) */}
+                      <svg width={WB + 8} height={14}><line x1={4} x2={4 + WB} y1={7} y2={7} stroke="currentColor" strokeOpacity={0.15} />
+                        {(x.groups ?? []).map((g) => <g key={g.key} data-testid="mg-whatif-bell-g" data-key={g.key} data-v={g.share}>
+                          <line x1={4 + WB * (x.now ?? 0)} x2={4 + WB * g.share} y1={7} y2={7} stroke={CAUSE_COLORS[g.key] ?? 'currentColor'} strokeWidth={2} strokeOpacity={0.6} />
+                          <circle cx={4 + WB * g.share} cy={7} r={3} fill={CAUSE_COLORS[g.key] ?? 'currentColor'} /></g>)}
+                        <circle cx={4 + WB * (x.now ?? 0)} cy={7} r={3.5} fill="currentColor" data-testid="mg-whatif-bell-now" data-v={x.now ?? 0} /></svg></td>
                     {(x.groups ?? []).map((g) => <td key={g.key} className={g.gain_pp >= 10 ? 'warn-txt' : undefined}>{fmt(g.share * 100, 0)} % <span className="muted">({g.gain_pp >= 0 ? '−' : '+'}{fmt(Math.abs(g.gain_pp), 0)} %p)</span></td>)}
                     <td data-testid="mg-whatif-factors"><TopFactors f={x.factors} /></td>
                   </>}
@@ -95,6 +101,8 @@ function RollWhatIf({ eq, product, rolls, picked, given }: { eq: string; product
     </div>
   );
 }
+
+const WB = 120; // (rc10 #33: the dumbbell's width)
 
 function Ranking({ r }: { r: MG }) {
   const w = useWinWords(), wn = useWinWordsNode();
