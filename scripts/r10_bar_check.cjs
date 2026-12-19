@@ -28,6 +28,23 @@ const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
       await body.getByTestId('cause-conclusion').waitFor({ timeout: 90000 }).catch(() => {});
       const uid = await body.getAttribute('data-uid'), ds = await body.getAttribute('data-ds');
       const tag = `@${vw}`;
+      // ── #39 the rebased Datum: three grade pills (the answer's final grades) · the table behind 자세히
+      { const mc = await p.evaluate(async ([u, d]) => (await (await fetch(`/api/bars/u/${encodeURIComponent(u)}/margin-cause?dataset=${d}`)).json()), [uid, ds]);
+        const rb = mc.rebase ?? null, dx = body.getByTestId('cause-datum').first();
+        if (!rb) check(`#39 rebase pills${tag}: the answer has no rebase — skipped`, (await body.getByTestId('rebase-pills').count()) === 0, null);
+        else {
+          await dx.scrollIntoViewIfNeeded();
+          const std = rb[Object.keys(rb).find((k) => k !== 'mid' && k !== 'trend')];
+          const want = { std, mid: rb.mid, trend: rb.trend };
+          const g = await dx.evaluate((e) => { const box = e.closest('[data-testid=barcause-body]').getBoundingClientRect();
+            return { pills: [...e.querySelectorAll('[data-testid=rebase-pill]')].map((x) => { const r = x.getBoundingClientRect(); return { base: x.getAttribute('data-base'), grade: x.getAttribute('data-grade'), margin: x.getAttribute('data-margin'), text: x.querySelector('b')?.textContent, cut: r.right > box.right + 1 || r.left < box.left - 1 }; }),
+              table: !!e.querySelector('details[data-testid=rebase-more]:not([open]) table[data-testid=rebase]') }; });
+          const ok = g.pills.length === 3 && g.pills.every((x) => { const w = want[x.base]; const wg = w?.status === 'no_layers' ? '' : (w?.final_grade ?? '');
+            return x.grade === wg && x.text === (wg || '–') && (wg === '' || Math.abs(Number(x.margin) - Number(w.final_margin)) < 1e-6); });
+          check(`#39 rebase pills${tag}: ${g.pills.map((x) => `${x.base} ${x.grade || '–'}`).join(' · ')} = the answer's final grades · table behind 자세히 ${g.table} · cut ${g.pills.filter((x) => x.cut).length}`, ok && g.table && !g.pills.some((x) => x.cut), { g, want });
+          if (OUT && vw === 1920) await shot(dx, { path: `${OUT}/R10_39_bar_rebase_pills_d1920.png` });
+        }
+      }
       // ── #28 the detail pane's '결과': factor levels as bands
       await p.locator('section.core-win.active .core-win-head').first().click({ position: { x: 50, y: 10 } }).catch(() => {});
       await p.keyboard.press('Control+.'); await p.waitForTimeout(400); if (!(await p.getByTestId('detail').count())) { await p.keyboard.press('Control+.'); await p.waitForTimeout(400); }

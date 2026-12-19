@@ -3122,6 +3122,7 @@
  "baro.g14.dSame": "{g} on all three bases — the grade holds with another Datum",
  "baro.g14.dDiff": "The grade differs by basis ({g}) — suspect the Datum",
  "baro.g14.dNone": "No Datum rebase answer",
+ "baro.rb.more": "Details — the numbers",
  "baro.g14.back": "◂ One page",
  "baro.setp.cardPlate.barcause": "Factor waterfall one page (plate 14)",
  "baro.disp.fix": "Recompute ▸",

@@ -293,7 +293,8 @@ function WhyCam({ r }: { r: MarginCause }) {
  *  (표준 Datum | 21~40층 | 추세 절편) and the point cloud. Diagnostic; the judgement is always the standard Datum. */
 function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
   const q = r.datum_quality;
-  const rb = r.rebase!;
+  const rb = r.rebase!, wd = useWinWords();
+  const pills = [['std', wd('baro.g14.dStd', {}, '표준 Datum'), rebaseStd(rb)], ['mid', wd('baro.g14.dMid', {}, '21 ~ 40 층'), rb.mid], ['trend', wd('baro.g14.dTrend', {}, '추세 절편'), rb.trend]] as const;
   const cell = (x: { status?: string; note?: string; final_grade?: string | null; final_margin?: number | null }) =>
     x.status === 'no_layers' ? <span className="muted">{x.note}</span>
       : <><b style={{ color: gradeColor((x.final_grade ?? null) as 'A' | null) }}>{x.final_grade ?? '–'}</b> · {fmt(x.final_margin ?? null, 1)} %</>;
@@ -303,10 +304,20 @@ function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
         <span className="muted">초기 20층 진단 — 결정 카메라 {r.decisive.point}·{r.decisive.lw}</span>
         <span className="chip" data-testid="diag-note">{DIAG_NOTE}</span>
       </div>
-      <table className="mini" data-testid="rebase">
-        <thead><tr><th>기준</th><th>표준 Datum</th><th>21~40층</th><th>추세 절편</th></tr></thead>
-        <tbody><tr><td>최종 등급 · MARGIN</td><td>{cell(rebaseStd(rb) ?? {})}</td><td>{cell(rb.mid)}</td><td>{cell(rb.trend)}</td></tr></tbody>
-      </table>
+      <div className="row" data-testid="rebase-pills" style={{ gap: 6, flexWrap: 'wrap', margin: '4px 0' }}>{/* (rc10 #39 · U-187: the three bases' final grades side by side — the table behind '자세히') */}
+        {pills.map(([k, label, x]) => { const g = x?.status === 'no_layers' ? null : x?.final_grade ?? null;
+          return <span key={k} data-testid="rebase-pill" data-base={k} data-grade={g ?? ''} data-margin={g == null ? '' : x?.final_margin ?? ''} title={x?.status === 'no_layers' ? x.note : undefined}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--stroke-2, rgba(127,127,127,0.4))', borderRadius: 14, padding: '2px 4px 2px 10px', whiteSpace: 'nowrap' }}>
+            <span className="muted">{label}</span>
+            <b style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 22, height: 20, borderRadius: 10, padding: '0 6px', color: '#fff', background: g ? gradeColor(g as 'A') : 'var(--stroke-2, #8A93A0)' }}>{g ?? '–'}</b>
+            {g != null && <span>{fmt(x?.final_margin ?? null, 1)} %</span>}</span>; })}
+      </div>
+      <details data-testid="rebase-more"><summary className="muted" style={{ cursor: 'pointer' }}>{wd('baro.rb.more', {}, '자세히 — 수의 표')}</summary>
+        <table className="mini" data-testid="rebase">
+          <thead><tr><th>기준</th><th>표준 Datum</th><th>21~40층</th><th>추세 절편</th></tr></thead>
+          <tbody><tr><td>최종 등급 · MARGIN</td><td>{cell(rebaseStd(rb) ?? {})}</td><td>{cell(rb.mid)}</td><td>{cell(rb.trend)}</td></tr></tbody>
+        </table>
+      </details>
       {q && q.status === 'ok' && (
         <div data-testid="datum-quality">
           σ 홀 {fmt(q.sd_odd_um ?? null, 2)} · 짝 {fmt(q.sd_even_um ?? null, 2)} µm · 초기 기울기 {fmt(q.slope_um_per_100 ?? null, 1)} µm/100층

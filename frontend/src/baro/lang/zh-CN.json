@@ -3122,6 +3122,7 @@
  "baro.g14.dSame": "三种基准均为 {g} — 重取 Datum 等级不变",
  "baro.g14.dDiff": "等级随基准不同({g}) — 怀疑 Datum",
  "baro.g14.dNone": "无 Datum 重取结果",
+ "baro.rb.more": "详细 — 数值表",
  "baro.g14.back": "◂ 一页",
  "baro.setp.cardPlate.barcause": "因素瀑布一页(板 14)",
  "baro.disp.fix": "重新计算 ▸",
