@@ -2,7 +2,7 @@
 // (equipment × model) on one sheet. Each group is asked its own roll matrix (the same question the roll matrix · the cards
 // ask — nothing new reckoned) · a colour each (groupColor) and its rolls lighter → darker · up to six groups and five rolls a
 // group (the rest said, never cut silently). Drawn here (2판) — rc8's one-model card stays in the old frame.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { DetailRows } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
@@ -188,8 +188,9 @@ export function RollcmpPicked(p: BodyProps) {
  *  roll n · middle · spread — in the group's balloon) · one '읽는 법' line. The reckoning is the words' own (rollcmpPic). */
 export function RollcmpResult(p: BodyProps) {
   const sh = useShared(p.win);
-  const box = useRef<HTMLDivElement | null>(null), [cw, setCw] = useState(300);
-  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setCw(el.clientWidth)); ro.observe(el); setCw(el.clientWidth); return () => ro.disconnect(); }, [sh != null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [cw, setCw] = useState(300), ro = useRef<ResizeObserver | null>(null);
+  const box = useCallback((el: HTMLDivElement | null) => { ro.current?.disconnect(); ro.current = null; if (!el) return; // (a callback ref — the measured box may come later than the answer)
+    ro.current = new ResizeObserver(() => setCw(el.clientWidth)); ro.current.observe(el); setCw(el.clientWidth); }, []);
   if (!sh) return null;
   const gs = cmpGroups(sh.series);
   if (!gs.length) return <div data-testid="rollcmp-result" data-groups={0}><DetailRows rows={[[t('baro.rollcmp.line', { g: 0, r: 0 }), '—']]} /></div>;

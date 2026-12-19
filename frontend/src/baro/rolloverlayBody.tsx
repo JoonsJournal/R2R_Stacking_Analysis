@@ -4,7 +4,7 @@
 // layer) thick and its middle half a band · the current bar (the group's `sel`) bold · a click picks the nearest bar there.
 // The data: each group's /fp-layers (a question of the store — nothing new reckoned). Up to ten rolls a group and 600 bars
 // (검토 S7-81 Q1 · measured 12/3: one group of 10 rolls — 2.8 s · 9.8 MB); what is not drawn is said.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { DetailRows } from '../core/frame';
 import type { FpLayers } from '../api';
 import { alignCams } from '../lib/fpLayersAlign';
@@ -280,8 +280,9 @@ export function RolloverlayPicked(p: BodyProps) {
 /** '결과': the five bars farthest from their group's middle line · each group's three largest layers of the middle line. */
 export function RolloverlayResult(p: BodyProps) { // (rc10 #26 · U-187: the farthest five as bars · each group's repeat layers as ticks on its layer strip — the words in balloons)
   const rows = useShared(p.win);
-  const box = useRef<HTMLDivElement | null>(null), [cw, setCw] = useState(300);
-  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setCw(el.clientWidth)); ro.observe(el); setCw(el.clientWidth); return () => ro.disconnect(); }, [rows != null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [cw, setCw] = useState(300), ro = useRef<ResizeObserver | null>(null);
+  const box = useCallback((el: HTMLDivElement | null) => { ro.current?.disconnect(); ro.current = null; if (!el) return; // (a callback ref — the measured box may come later than the answer)
+    ro.current = new ResizeObserver(() => setCw(el.clientWidth)); ro.current.observe(el); setCw(el.clientWidth); }, []);
   if (!rows) return null;
   const th = theme();
   const groups = rows[0]?.groups ?? [];

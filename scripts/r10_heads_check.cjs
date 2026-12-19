@@ -229,7 +229,10 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
         const eqs = p.locator('[role=treeitem][aria-level="2"]');
         const firstRoll = async (i) => { const e = eqs.nth(i); await unfold(e); const m = e.locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]'); await unfold(m);
-          return m.locator('xpath=following::*[@role="treeitem"][@aria-level="4"]'); };
+          const rs = m.locator('xpath=following::*[@role="treeitem"][@aria-level="4"]');
+          for (let k = 0; k < 4; k++) { const open4 = p.locator('[role=treeitem][aria-level="4"][aria-expanded="true"]').first(); // (a part before (#30) leaves a roll unfolded to its bars — the next roll then sits off the virtual list)
+            if (!(await open4.count())) break; await open4.locator('.core-fold').click(); await p.waitForTimeout(400); }
+          return rs; };
         const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
         const a1 = await firstRoll(0); await a1.nth(0).click(); await a1.nth(1).click({ modifiers: [MOD] }); await a1.nth(2).click({ modifiers: [MOD] }); await p.waitForTimeout(200);
         const b1 = await firstRoll(1); await b1.nth(0).click({ modifiers: [MOD] }); await b1.nth(1).click({ modifiers: [MOD] }); await p.waitForTimeout(400);
@@ -286,7 +289,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       }
       await ctx.close();
     }
-  } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  } catch (e) { if (OUT) await b.contexts().at(-1)?.pages()[0]?.screenshot({ path: `${OUT}/r10_heads_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   check(`font floor 12 px: svg text in ${floored.length} pictures (${[...new Set(floored)].join(' · ')}) · under 12 px ${small.length}`, small.length === 0 && floored.length > 0, small.slice(0, 8));
   check('no page error', errors.length === 0, errors);
   await b.close();
