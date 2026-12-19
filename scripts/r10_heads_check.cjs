@@ -336,6 +336,10 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
             return { svgs: el.querySelectorAll('svg').length, split: el.dataset.split === '1', pts: [...el.querySelectorAll('[data-testid=eqcontrol-r-pt]')].map((c) => ({ r: c.dataset.roll, v: Number(c.dataset.v), out: c.dataset.out === '1' })),
               chg: [...el.querySelectorAll('[data-testid=eqcontrol-r-change]')].map((c) => c.dataset.roll), lims: el.querySelectorAll('[data-testid=eqcontrol-r-lim]').length,
+              drawn: (() => { const band = el.querySelector('[data-testid=eqcontrol-r-lim]:not([data-model]) rect'), ms = Object.fromEntries([...el.querySelectorAll('[data-testid=eqcontrol-r-lim][data-model]')].map((g) => [g.dataset.model, [...g.querySelectorAll('line')].slice(0, 2).map((l) => Number(l.getAttribute('y1')))]));
+                return [...el.querySelectorAll('[data-testid=eqcontrol-r-pt]')].map((c) => { const cy = Number(c.getAttribute('cy')); let lo = null, hi = null;
+                  if (band) { lo = Number(band.getAttribute('y')); hi = lo + Number(band.getAttribute('height')); } else if (ms[c.dataset.model]) { const [a1, a2] = ms[c.dataset.model]; lo = Math.min(a1, a2); hi = Math.max(a1, a2); }
+                  return { r: c.dataset.roll, outside: lo != null && (cy < lo - 0.01 || cy > hi + 0.01), mark: c.dataset.out === '1', gap: lo == null ? null : Math.min(cy - lo, hi - cy) }; }); })(),
               head: el.querySelector('.t-label')?.textContent ?? '', text: el.innerText, folded: !el.querySelector('details[data-testid=eqcontrol-r-more][open]'), cut: cut(el) }; }, cutIn.toString());
           if (!a) { check(`#23 관리도 '결과'${tag}: the control answer was not seen`, false, null); break; }
           const models = [...new Set(a.points.map((x) => x.product))], split = a.limits === 'model' && !!a.by_model && !(models.length > 0 && models.every((m) => a.by_model[m]?.few));
@@ -345,6 +349,8 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           const ok = g.svgs === 1 && g.split === split && g.pts.length === a.points.length && g.pts.every((x, i) => x.r === a.points[i].roll && close(x.v, a.points[i].v, 1e-9) && x.out === outRolls.has(x.r))
             && gotOut === wantOut && headN === wantOut && g.chg.join('|') === wantChg.join('|') && g.lims >= (split ? 1 : a.ucl != null ? 1 : 0)
             && (models.length < 2 || models.every((m) => !g.text.includes(m))) && g.folded && g.cut.length === 0;
+          const mism = g.drawn.filter((x) => x.outside !== x.mark), nearest = g.drawn.reduce((m, x) => (x.gap != null && x.gap < m ? x.gap : m), Infinity);
+          check(`#23 관리도 '결과'${tag} (${a.eq}): every point drawn outside the band / model lines has the out mark and every marked point is drawn outside — mismatches ${mism.length} (nearest point to a limit ${nearest.toFixed(2)} px inside)`, mism.length === 0, { mism });
           check(`#23 관리도 '결과'${tag} (${a.eq} · ${split ? '모델마다' : '설비 한계'}): points ${g.pts.length} = the answer's · red ${gotOut} = '한계 밖 롤 ${headN}' = the limits' outside ${wantOut} · change marks ${g.chg.length} = ${wantChg.length} · limit marks ${g.lims} · model words visible 0 (${models.length} models in balloons) · table behind 자세히 · cut ${g.cut.length}`, ok, { g: { ...g, pts: g.pts.slice(0, 3), text: g.text.slice(0, 200) }, wantOut, wantChg });
           await floorAll(rs, '#23');
           if (OUT && vw === 1920 && !shotDone && (gotOut > 0 || g.chg.length > 0 || ci === cands.length - 1)) { await shot(rs, { path: `${OUT}/R10_23_eqcontrol_result_strip_d1920.png` }); shotDone = true; }

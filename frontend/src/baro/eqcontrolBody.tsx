@@ -249,7 +249,7 @@ export function EqcontrolResult(p: BodyProps) {
             {l.centre != null && <line x1={CTL_PAD.l} x2={CTL_W - CTL_PAD.r} y1={s.y(l.centre)} y2={s.y(l.centre)} stroke={mcol(l.m)} strokeOpacity={0.7} />}</g>))}
         {chg >= 0 && <line data-testid="eqcontrol-r-change" data-roll={c.change!.roll} x1={s.x(chg)} x2={s.x(chg)} y1={CTL_PAD.t} y2={CTL_H - CTL_PAD.b} stroke={col('accent')} strokeDasharray="4 3" strokeWidth={1.5}><title>{chgWords}</title></line>}
         <polyline points={c.points.map((x, i) => `${s.x(i)},${s.y(x.v)}`).join(' ')} fill="none" stroke={col('text-3')} strokeWidth={0.75} />
-        {c.points.map((x, i) => { const bad = outI.has(i); return <circle key={`${x.roll}${i}`} data-testid="eqcontrol-r-pt" data-roll={x.roll} data-v={x.v} data-out={bad ? 1 : 0} cx={s.x(i)} cy={s.y(x.v)} r={bad ? 3 : 1.75}
+        {c.points.map((x, i) => { const bad = outI.has(i); return <circle key={`${x.roll}${i}`} data-testid="eqcontrol-r-pt" data-roll={x.roll} data-model={x.product} data-v={x.v} data-out={bad ? 1 : 0} cx={s.x(i)} cy={s.y(x.v)} r={bad ? 3 : 1.75}
           fill={bad ? col('rank-5') : col('text-2')}><title>{`${x.roll.split('@')[0]} · ${x.product} · ${when(x.t0)} · ${num(x.v)} ${c.unit}${bad ? ` — ${t('baro.eqcontrol.outside')}` : ''}`}</title></circle>; })}
       </svg>
       <div className="t-label muted" data-testid="eqcontrol-r-read">{t('baro.eqcontrol.res.read')}</div>
