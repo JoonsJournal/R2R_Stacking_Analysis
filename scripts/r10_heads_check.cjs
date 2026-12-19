@@ -1,5 +1,5 @@
 // rc10 (U-187 · rc10_todo 차례 13 ~ 17): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
-// bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
+// bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
@@ -90,6 +90,41 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           if (OUT && vw === 1920) { const bx = await p.getByTestId('relation-body').first().boundingBox(); await shot(p, { path: `${OUT}/R10_21_relation_head_bar_d1920.png`, clip: { x: bx.x, y: bx.y, width: Math.min(bx.width, 900), height: Math.min(bx.height, 240) } }); } // (the head · the bar · the table's first rows)
         }
         if (OUT && vw === 1920) await shot(rs.locator('xpath=ancestor::*[@role="tabpanel"][1]'), { path: `${OUT}/R10_4_relation_result_band_d1920.png` }); // (with the frame's band above it)
+        await W.closeAll(p);
+      }
+      // ── #30 Bar 지수 '결과' 결론: one layer strip — marks = the story's segments (not flat) · events (not spikes) · decisive layers ·
+      // each at its layer · the sentence one line · the buttons behind 자세히. Every card at 1920 (the first with marks is the photo) · tilt at 1366.
+      if (want(30)) {
+        const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+        await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
+        await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(600); await row(5, 0).click(); await p.waitForTimeout(400);
+        await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barindex"]').first().click();
+        const body = p.getByTestId('barindex-body').last(); await body.getByTestId('card-tilt').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(1200);
+        const uid = await body.getAttribute('data-uid'), ds = await body.getAttribute('data-ds');
+        let shotDone = false, segShot = false;
+        for (const k of vw === 1920 ? ['tilt', 'bow', 'zigzag', 'scale', 'twist', 'overlap'] : ['tilt']) {
+          const card = body.getByTestId(`card-${k}`).first(); if (!(await card.count())) continue;
+          if ((await card.getAttribute('aria-pressed')) !== 'true') { await card.click(); await p.waitForTimeout(1500); }
+          const st = p.getByTestId('index-story').first(); await st.getByTestId('index-story-svg').waitFor({ timeout: 60000 });
+          const api = await p.evaluate(async ([u, i, d]) => (await (await fetch(`/api/bars/u/${encodeURIComponent(u)}/story?index=${i}&dataset=${d}`)).json()), [uid, k, ds]);
+          const g = await st.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), sv = el.querySelector('[data-testid=index-story-svg]'), d = sv.dataset;
+            const lo = Number(d.lo), hi = Number(d.hi), x0 = Number(d.x0), w = Number(d.w), X = (l) => (hi > lo ? x0 + Math.max(0, Math.min(1, (l - lo) / (hi - lo))) * w : x0 + w / 2);
+            const off = (sel, attr, key) => [...sv.querySelectorAll(sel)].filter((m) => Math.abs(Number(m.getAttribute(attr)) - X(Number(m.dataset[key]))) > 0.6).length;
+            return { n: { seg: Number(d.nSeg), event: Number(d.nEvent), dec: Number(d.nDec) },
+              m: { seg: sv.querySelectorAll('[data-testid=story-strip-seg]').length, event: sv.querySelectorAll('[data-testid=story-strip-event]').length, dec: sv.querySelectorAll('[data-testid=story-strip-dec]').length },
+              layers: { seg: [...sv.querySelectorAll('[data-testid=story-strip-seg]')].map((m) => `${m.dataset.from}~${m.dataset.to}`), event: [...sv.querySelectorAll('[data-testid=story-strip-event]')].map((m) => m.dataset.layer), dec: [...sv.querySelectorAll('[data-testid=story-strip-dec]')].map((m) => m.dataset.layer) },
+              off: off('[data-testid=story-strip-seg]', 'data-x1', 'from') + off('[data-testid=story-strip-event]', 'data-x', 'layer') + off('[data-testid=story-strip-dec]', 'data-x', 'layer'),
+              sentence: el.querySelectorAll('[data-testid=index-story-sentence]').length, svgs: el.querySelectorAll('svg').length,
+              folded: !!el.querySelector('details[data-testid=index-story-more]:not([open])'), cut: cut(el) }; }, cutIn.toString());
+          const want30 = { seg: api.segments.filter((s) => s.class !== 'flat'), event: api.events.filter((e) => e.kind !== 'spike'), dec: api.decisive };
+          const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+          const ok = g.n.seg === want30.seg.length && g.n.event === want30.event.length && g.n.dec === want30.dec.length && g.m.seg === g.n.seg && g.m.event === g.n.event && g.m.dec === g.n.dec
+            && same(g.layers.seg, want30.seg.map((s) => `${s.k_start}~${s.k_end}`)) && same(g.layers.event, want30.event.map((e) => String(e.layer))) && same(g.layers.dec, want30.dec.map((x) => String(x.layer)))
+            && g.off === 0 && g.sentence === 1 && g.svgs === 1 && g.folded && g.cut.length === 0;
+          check(`#30 지수 결론 ${k}${tag}: one strip · 구간 ${g.m.seg} · 사건 ${g.m.event} · 결정 층 ${g.m.dec} = the story's (${want30.seg.length} · ${want30.event.length} · ${want30.dec.length}) · each at its layer · sentence 1 · buttons behind 자세히 · cut ${g.cut.length}`, ok, { g, n: { seg: want30.seg.length, ev: want30.event.length, dec: want30.dec.length } });
+          if (OUT && vw === 1920 && !shotDone && g.m.seg + g.m.event + g.m.dec > 0) { await shot(st, { path: `${OUT}/R10_30_barindex_story_strip_d1920.png` }); shotDone = true; }
+          if (OUT && vw === 1920 && !segShot && g.m.seg > 0) { await shot(st, { path: `${OUT}/R10_30_barindex_story_segs_d1920.png` }); segShot = true; }
+        }
         await W.closeAll(p);
       }
       await ctx.close();

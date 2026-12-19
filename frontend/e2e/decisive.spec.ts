@@ -27,8 +27,8 @@ test('decisive layers ◆ with the analysis display, a card conclusion with its 
   await page.getByTestId('card-overlap').click();
   const story = page.getByTestId('index-story');
   await expect(story.getByTestId('index-story-sentence')).toContainText('교집합의 변을 만든 층');
-  const chip = story.getByTestId('story-decisive').first();
-  const to = (await chip.innerText()).match(/(\d+)층/)![1];
+  const chip = story.getByTestId('story-strip-dec').first(); // (rc10 #30: the layers on the strip first — the chips behind '자세히')
+  const to = (await chip.getAttribute('data-layer'))!;
   await chip.click();
   await expect(page).toHaveURL(new RegExp(`layer=${to}(&|$)`));
   await page.getByTestId('card-overlap').click(); // again: closed
