@@ -291,6 +291,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       // ── #19 현상 지도 '결과': per phenomenon a bar = the highest equipment's share (one scale = the map legend's end) · a state strip
       // under it (parts = that column's cells by state) · one word per phenomenon (that equipment + value)
       const eqWin = async (cmd, ready) => { await fresh(); await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        await p.evaluate(() => { for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0 && el.querySelector('[role=treeitem]')) el.scrollTop = 0; }); await p.waitForTimeout(300); // (a part before leaves the tree scrolled — the data set's row off the virtual list at 768)
         await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
         await p.locator(`.core-ribbon [data-cmd="${cmd}"]`).first().click(); await p.locator(ready).first().waitFor({ timeout: 180000 }); await p.waitForTimeout(1200); };
       if (want(19)) {
