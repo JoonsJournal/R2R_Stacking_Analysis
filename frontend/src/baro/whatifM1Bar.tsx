@@ -16,6 +16,7 @@ import { MATRIX_METRIC } from './optCarry';
 import { M1MarginLine, type MarginLine } from './m1MarginLine';
 import { M1Factors, facName } from './m1Factors';
 import { M1Modes } from './m1Modes';
+import { TWIST, orangeCount, rollNames, sayFacts, sayGlue, sayParts } from './m1Say';
 
 type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[]; len_um?: number | null };
 type Side = { shape: Record<string, number | null> | null; pct?: Record<string, number> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null; cause?: Cause | null;
@@ -28,7 +29,8 @@ const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
 const f = (v: number | null | undefined, k = 2) => (v == null ? '—' : (Math.abs(v) < 0.5 * 10 ** -k ? 0 : v).toFixed(k));
 const ixName = (k: string) => { const m = MATRIX_METRIC[k] ?? k; const w = t(`baro.opt.margin.metric.${m}`); return w.startsWith('baro.') ? m : w; };
 
-export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: number; turn: number; bars: { uid: string; roll: string }[] }) {
+export function WhatifM1Bar({ root, cam, turn, bars, twistPct, allRolls }: { root: string; cam: number; turn: number; bars: { uid: string; roll: string }[];
+  /** rc10 판 8 §2 (the matrix's own answer — /assume/bars): per bar the twist place now · assumed · and [twist0, twist1, tilt0, tilt1] */ twistPct?: Record<string, [number | null, number | null]> | null; twistRaw?: Record<string, (number | null)[]> | null; /** the matrix's row order */ allRolls?: string[] }) {
   // (the span's bars in their order · the first roll's middle one first)
   const first = useMemo(() => { const r0 = bars[0]?.roll; const of = bars.filter((b) => b.roll === r0); return of[Math.floor(of.length / 2)]?.uid ?? bars[0]?.uid ?? null; }, [bars]);
   const [uid, setUid] = useState<string | null>(first);
@@ -144,5 +146,14 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
             <span style={{ display: 'inline-block', width: 10, height: 10, background: ASSUMED, margin: '0 4px 0 10px', verticalAlign: 'middle' }} />{t('baro.wi.m1bar.keyAfter', { cam: a.cam, deg: turn })}
             <div>{t('baro.wi.m1bar.three', { cam: a.cam, deg: turn, x: three.exag })}</div></div>
         </div>}</div>}
+      {a && !a.left && (() => { // (rc10 판 8 §2-2: '현장이 읽는 한 줄' — the answers on the screen only · '판정이 아니라 가정' last)
+        const span = [...new Set(bars.map((b) => String(b.roll)))];
+        const band = orangeCount(bars.map((b) => b.uid), twistPct), rolls = rollNames(span, allRolls ?? span);
+        const x = sayFacts(a.now, a.after, band, rolls), parts = sayParts(x, a.cam, turn, t, (k) => (k === TWIST ? t('baro.wi7.m4.twist') : ixName(k)));
+        return <div data-testid="whatif-m1bar-say-line" data-grade-moved={x.gradeMoved ? 1 : 0} data-g0={x.g0} data-g1={x.g1} data-m0={x.m0 ?? ''} data-m1={x.m1 ?? ''}
+          data-v0={x.ix?.v0 ?? ''} data-v1={x.ix?.v1 ?? ''} data-band-n={x.band?.n ?? ''} data-band-m={x.band?.m ?? ''} data-rolls={x.band?.rolls ?? ''}
+          style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--stroke-1)', fontSize: 15, lineHeight: 1.5, color: 'var(--text-1)' }}>
+          {parts.map((q, i) => <span key={q.k} data-k={q.k}>{sayGlue(q.k, i)}{q.strong ? <b>{q.text}</b> : q.text}</span>)}</div>;
+      })()}
     </div>);
 }

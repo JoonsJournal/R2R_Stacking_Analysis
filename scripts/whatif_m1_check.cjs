@@ -31,6 +31,30 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await body.getByTestId('whatif-head').waitFor({ timeout: 300000 }); await p.waitForTimeout(1000);
     return body;
   };
+  const sayCheck = async (body, tag, pickMoved) => { // (rc10 판 8 §2-2: '현장이 읽는 한 줄' — the answers' numbers · grade first when it moves · '판정이 아니라 가정' last)
+    const bar = body.getByTestId('whatif-m1bar'); await bar.getByTestId('whatif-m1bar-say').waitFor({ timeout: 120000 }).catch(() => {});
+    const key = await body.getAttribute('data-key');
+    const ans = await p.evaluate(async (k) => { const ds = await (await fetch('/api/datasets')).json(), id = (ds.find((d) => d.default) ?? ds[0]).id;
+      return await (await fetch(`/api/assume/bars?dataset=${encodeURIComponent(id)}&key=${encodeURIComponent(k)}`)).json(); }, key);
+    const uids = await bar.getByTestId('whatif-m1bar-pick').locator('option').evaluateAll((l) => l.map((o) => o.value));
+    if (pickMoved) { const u = uids.find((x) => ans.bars[x] && ans.bars[x][0] && ans.bars[x][1] && ans.bars[x][0] !== ans.bars[x][1]);
+      if (u) { await bar.getByTestId('whatif-m1bar-pick').selectOption(u); await p.waitForTimeout(500); await bar.getByTestId('whatif-m1bar-say').waitFor({ timeout: 120000 }).catch(() => {}); await p.waitForTimeout(800); } }
+    const ln = bar.getByTestId('whatif-m1bar-say-line'); await ln.waitFor({ timeout: 30000 }).catch(() => {});
+    if (!(await ln.count())) { check(`${tag} 판 8 §2-2 한 줄: 없음`, false, {}); return; }
+    const txt = (await ln.innerText()).replace(/\s+/g, ' ').trim(), at = async (k) => await ln.getAttribute(k);
+    const ks = await ln.locator('span[data-k]').evaluateAll((l) => l.map((e) => [e.getAttribute('data-k'), !!e.querySelector('b')]));
+    const g0 = (await bar.getByTestId('whatif-m1bar-now-grade').innerText()).trim(), g1 = (await bar.getByTestId('whatif-m1bar-after-grade').innerText()).trim();
+    const gm = (s) => (s.match(/등급 (\S+) · 마진 (\S+) %/) || []).slice(1);
+    const [G0, M0] = gm(g0), [G1, M1] = gm(g1), moved = G0 !== G1;
+    const uid = await bar.getAttribute('data-uid'), tw = ans.twist?.[uid] ?? [];
+    const f2 = (v) => (v == null ? '' : String(v));
+    let n = 0, m = 0; for (const u of uids) { const q = ans.twist_pct?.[u]; if (!q) continue; if (q[0] != null && Math.ceil(q[0] / 20) >= 4) n++; if (q[1] != null && Math.ceil(q[1] / 20) >= 4) m++; }
+    const ok = txt.endsWith('판정이 아니라 가정') && (await at('data-g0')) === G0 && (await at('data-g1')) === G1 && Number(await at('data-m0')).toFixed(1) === M0 && Number(await at('data-m1')).toFixed(1) === M1
+      && ks[1]?.[0] === 'grade' && ks[1]?.[1] === moved && (await at('data-grade-moved')) === (moved ? '1' : '0') && (moved ? txt.includes(`등급 ${G0} → ${G1}`) : txt.includes(`등급 ${G0} 그대로`))
+      && Math.abs(Number(await at('data-v0')) - Number(f2(tw[0]))) < 1e-3 && Math.abs(Number(await at('data-v1')) - Number(f2(tw[1]))) < 1e-3 && Number(await at('data-band-n')) === n && Number(await at('data-band-m')) === m && txt.includes(`마진 ${M0} → ${M1} %`);
+    check(`${tag} 판 8 §2-2 한 줄: "${txt}" · 등급 ${G0} → ${G1}(바뀜 ${moved}) · 마진 ${M0} → ${M1} · 비틀림 ${tw[0]} → ${tw[1]} · 주황 칸 ${n} → ${m}`, ok, { ks, n, m, attrs: [await at('data-v0'), await at('data-band-n'), await at('data-band-m')] });
+    if (OUT) { await ln.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await shot(bar, { path: `${OUT}/R10_p8_say_${tag}_d${process.env.W || 1920}.png` }); }
+  };
   try {
     // ① 90°
     await model(process.env.EQ || '');
@@ -60,6 +84,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       if (OUT && has) { await m4.scrollIntoViewIfNeeded(); await shot(m4, { path: `${OUT}/M1_matrix_twist_d1920.png` }); }
       check(`⑨ 판 8 §3 [비틀림]: 단추 ${has} · ${await m4.getAttribute('data-metric')} · 높이 ${h0} → ${h1}`, has === 1 && (await m4.getAttribute('data-metric')) === 'twist' && h1 > 2 * h0, { h0, h1 });
     }
+    await sayCheck(body, '90', true);
     await p.context().close();
     // ② 180° — no grade moves · said · ② ③ folded
     await model(process.env.EQ || '');
@@ -112,6 +137,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       check(`⑧ 3D [지금 | 가정] 180°: 칸 ${has} · 그림 ${canvas} · "${words.slice(0, 70)}"`, has === 1 && canvas === 1 && /테 = 지금|옅은 테/.test(words) && /180°/.test(words), { has, canvas, words });
       if (OUT && has) { await three.scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(body.getByTestId('whatif-m1bar'), { path: `${OUT}/M1_3d_180_d${process.env.W || 1920}.png` }); }
     }
+    await sayCheck(body, '180', false);
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_180_d1920.png` });
     await p.context().close();
     // ③ from the animation's '돌려 보기' head

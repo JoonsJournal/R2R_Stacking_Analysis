@@ -68,13 +68,14 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
   const [showSteps, setShowSteps] = useState(() => steps.length === 0); // (S8-2 W-c: the list under the chips — folded when an assumption is chosen · open when none)
   // (걸음 0 판 8 §3: an M1 result — the bars' twist place now · assumed for the matrix's [비틀림]; asked once per result key)
   const [twistPct, setTwistPct] = useState<Record<string, [number | null, number | null]> | null>(null);
+  const [twistRaw, setTwistRaw] = useState<Record<string, (number | null)[]> | null>(null); // (rc10 판 8 §2-1: [twist0, twist1, tilt0, tilt1] — the same answer)
   const dKey = (d as { key?: string } | null)?.key ?? null;
   useEffect(() => {
-    setTwistPct(null);
+    setTwistPct(null); setTwistRaw(null);
     if (!dKey || !root || !steps.some((s) => s.kind === 'M1')) return;
     let live = true;
     fetch(`/api/assume/bars?dataset=${encodeURIComponent(root)}&key=${encodeURIComponent(dKey)}`).then((x) => (x.ok ? x.json() : null))
-      .then((j: { twist_pct?: Record<string, [number | null, number | null]> } | null) => { if (live) setTwistPct(j?.twist_pct ?? null); }).catch(() => {});
+      .then((j: { twist_pct?: Record<string, [number | null, number | null]>; twist?: Record<string, (number | null)[]> } | null) => { if (live) { setTwistPct(j?.twist_pct ?? null); setTwistRaw(j?.twist ?? null); } }).catch(() => {});
     return () => { live = false; };
   }, [dKey, root]); // eslint-disable-line react-hooks/exhaustive-deps
   const fifth = plateOn('first') ? <WhatifFirst scope={scope} chips={steps as unknown as { kind: string; [k: string]: unknown }[]} root={root} name={(x) => stepWord(x as unknown as Step)} onAdd={(x) => put(x as unknown as Step)}
@@ -133,7 +134,8 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
         if (!s1) return null;
         const span = new Set((s1.rolls ?? []).map(String));
         const bs = (d.bars ?? []).filter((b) => !span.size || span.has(String(b.roll)));
-        return bs.length ? <WhatifM1Bar root={root} cam={s1.cam} turn={s1.turn} bars={bs} /> : null;
+        const allRolls: string[] = []; for (const b of d.bars ?? []) if (!allRolls.includes(String(b.roll))) allRolls.push(String(b.roll)); // (the matrix's row order — R01 …)
+        return bs.length ? <WhatifM1Bar root={root} cam={s1.cam} turn={s1.turn} bars={bs} twistPct={twistPct} twistRaw={twistRaw} allRolls={allRolls} /> : null;
       })()}
     </div>);
 }
