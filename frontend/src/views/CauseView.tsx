@@ -6,6 +6,7 @@
 import { JudgeStrips } from './cause/judgeStrip';
 import { checkRows, px } from './cause/checkFirst';
 import { StairPicture } from './cause/stair';
+import { CamDots } from './cause/camDots';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId, useJob } from '../api';
@@ -538,14 +539,17 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
       {cam && fl && <CamGrid pairs={(fl as unknown as { pairs?: (number | null)[][][] }).pairs} channels={cam.channels} flipped={(fl.tests.relation as string[] | undefined) ?? []} />}{/* (W-1: the correlation grid under the card) */}{/* (U-183 D: the field card first — the tables below as they were) */}
       {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} loud={(nz.tests.rolls as string[] | undefined) ?? []} of={Number(nz.tests.of_rolls ?? 0)} />}{/* (검토 S7-96 §2-2: the rolls the judgement saw loud) */}
       {cam && bands.length > 1 && <CamBand bands={bands} channels={cam.channels} onRolls={onRolls} />}
+      {cam && <CamDots cam={cam} flipped={(fl?.tests.relation as string[] | undefined) ?? []} loud={nz ? Number(nz.tests.T15) : null} nRolls={d.rolls.length} />}{/* (rc10 #36 · U-187: the tables' numbers as one picture first — the tables behind '자세히') */}
+      {mixed.length > 0 && <div className="small warn" data-testid="cause-cam-mixed" data-n={mixed.length}>{cam && mixed.length >= cam.channels.length * 2 ? '모든 카메라 · 축' : mixed.join(' · ')}: 롤마다 다름 — 합친 값은 뜻이 없음 · 위의 롤의 띠로 갈라 보세요</div>}{/* (검토 S7-96 §2-1: all eight — not a list of names) */}
+      {cam && <details data-testid="cause-cam-more"><summary className="small muted" style={{ cursor: 'pointer' }}>자세히 — 관계 · 흔들림 · 시작값의 표</summary>
       {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>
         <tbody>{cam.channels.map((ch, c) => { const rx = cam.relation?.[c]?.[0], ry = cam.relation?.[c]?.[1], nzv = cam.noise?.[c]; return (
           <tr key={ch}><td>{ch}</td>{([['X', rx], ['Y', ry]] as const).map(([a, v]) => relCell(ch, a, v))}<td style={tint(nzv != null && nzv >= 1.5)}>{nzv ?? '—'}</td></tr>); })}</tbody></table>}
       <div className="small muted">관계 = 다른 세 카메라의 움직임에 대한 이 카메라의 움직임(1 = 함께, −1 = 반대 — 축이 뒤집혔을 수 있음)</div>
-      {mixed.length > 0 && <div className="small warn" data-testid="cause-cam-mixed" data-n={mixed.length}>{cam && mixed.length >= cam.channels.length * 2 ? '모든 카메라 · 축' : mixed.join(' · ')}: 롤마다 다름 — 합친 값은 뜻이 없음 · 위의 롤의 띠로 갈라 보세요</div>}{/* (검토 S7-96 §2-1: all eight — not a list of names) */}
       {cam && cam.start_offset.length > 1 && <table className="diag-table small" data-testid="cause-cam-starts"><thead><tr><th>롤</th>{cam.channels.flatMap((ch) => [`${ch} X`, `${ch} Y`]).map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{cam.start_offset.map((row, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td>{[0, 4, 1, 5, 2, 6, 3, 7].map((j) => <td key={j}>{row[j] != null ? fmt(row[j]!, 1) : '—'}</td>)}</tr>)}</tbody></table>}
       {cam && cam.start_offset.length > 1 && <div className="small muted">칸 = 롤의 시작값이 같은 축의 다른 카메라 평균에서 떨어진 양(µm) — 한 열만 롤 사이에서 뛰면 그 카메라를 만진 것일 수 있음</div>}
+      </details>}
       <div className="small">돌아가 설치됨: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}{fl?.note ? ` — ${fl.note}` : ''}</div>
       {cam?.per_roll_flip && cam.per_roll_flip.length > 1 && <div className="small muted" data-testid="cause-cam-per-roll">롤마다(RC7 — 모든 롤에서 같아야 카메라의 성질): {cam.per_roll_flip.map((r) => `${r.roll} ${r.flipped.join(' · ') || '없음'}`).join(' / ')}</div>}
       {cam?.unreadable && cam.unreadable.length > 0 && <ul className="small" data-testid="cause-cam-unreadable">{cam.unreadable.map((u, i) => <li key={i}>{u.roll} · {u.camera} {u.axis}: {u.why}</li>)}</ul>}

@@ -33,7 +33,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       await camTab(eq);
       const card = p.getByTestId('cause-card-turn').first(), kids = await order();
       const title = await txt('cause-card-turn-title'), chip = await p.locator('[data-testid=cause-card-turn] [data-testid=cause-card-check]').count();
-      const first = kids.indexOf('cause-card-turn'), table = kids.indexOf('cause-cam-table');
+      const first = kids.indexOf('cause-card-turn'), table = Math.max(kids.indexOf('cause-cam-table'), kids.indexOf('cause-cam-more')); // (rc10 #36: the table behind '자세히')
       check(`${tag} the turn card on ${eq}: "${title}" · '확인 필요' (${chip}) · above the table (${first} < ${table})`, (await card.count()) === 1 && title === `${eq} · ${CAM} · ${turn}° 돌아가 설치` && chip === 1 && first >= 0 && first < table && (await card.getAttribute('data-cam')) === CAM, { title, chip, first, table });
       const m = await txt('cause-card-turn-map'), cells = await p.getByTestId('cause-card-turn-cell').evaluateAll((es) => es.map((e) => e.getAttribute('data-state')));
       check(`${tag}b its map "${m}" · band ${cells.join(' ')}`, m.includes(map) && cells.length === 3 && cells.every((c) => c && c !== 'ok'), { m, cells });

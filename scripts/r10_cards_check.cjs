@@ -70,6 +70,29 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
         if (OUT) await shot(body.getByTestId('cause-stair').first(), { path: `${OUT}/R10_12_cause_stair_d1920.png` });
       }
     }
+    { // #36 camera tab: a column per camera — relation dots X · Y · the shake bar · the start offsets' small lines = the answer's camera
+      const cam = api.camera;
+      if (!cam) check('#36 카메라: no camera answer — skipped', true, null);
+      else {
+        await body.getByTestId('cause-tab-camera').click(); await p.waitForTimeout(800);
+        const nzF = (api.families ?? []).find((g) => g.key === 'cam_noise'), loud = nzF ? Number(nzF.tests.T15) : null;
+        const g = await body.getByTestId('cause-cam-dots').first().evaluate((e) => ({ cols: [...e.querySelectorAll('[data-testid=cause-cam-col]')].map((c) => ({ ch: c.getAttribute('data-ch'),
+          rel: [...c.querySelectorAll('[data-testid=cause-cam-rel]')].map((r) => ({ v: r.getAttribute('data-v'), dot: !!r.querySelector('circle'), flip: r.getAttribute('data-flip') === '1' })),
+          nz: c.querySelector('[data-testid=cause-cam-noise]').getAttribute('data-v'), loud: c.querySelector('[data-testid=cause-cam-noise]').getAttribute('data-loud') === '1',
+          st: [...c.querySelectorAll('[data-testid=cause-cam-start]')].map((s) => ({ v: s.getAttribute('data-v'), n: s.querySelectorAll('circle').length })) })),
+          table: !!e.parentElement.querySelector('details[data-testid=cause-cam-more]:not([open]) table[data-testid=cause-cam-table]'),
+          t15: [...e.parentElement.children].filter((x) => x.offsetParent !== null && /T15/.test(x.textContent ?? '') && !x.matches('[data-testid=cause-cam-dots]')).length }));
+        const flipped = new Set((api.families ?? []).find((x) => x.key === 'cam_flip')?.tests.relation ?? []);
+        const n = Math.min(4, cam.channels.length), many = (cam.start_offset ?? []).length > 1;
+        const ok = g.cols.length === n && g.cols.every((c, i) => c.ch === cam.channels[i] && c.rel.length === 2 && c.rel.every((r, ax) => { const v = cam.relation?.[i]?.[ax] ?? null;
+            return (v == null ? r.v === '' && !r.dot : close(r.v, v, 1e-9) && r.dot) && r.flip === flipped.has(`${c.ch} ${'XY'[ax]}`); })
+          && (cam.noise?.[i] == null ? c.nz === '' : close(c.nz, cam.noise[i], 1e-9)) && c.loud === (loud === i)
+          && (many ? c.st.length === 2 && c.st.every((s, ax) => { const want = cam.start_offset.map((row) => row[i + 4 * ax]).filter((v) => v != null); return s.n === want.length && s.v === want.join(','); }) : c.st.length === 0));
+        check(`#36 카메라 ${eq}: ${g.cols.length} columns · relation dots ${g.cols.reduce((a, c) => a + c.rel.filter((r) => r.dot).length, 0)} / 8 · shake bars ${g.cols.length} (T15 ${loud == null ? 'none' : cam.channels[loud]}) · start lines ${g.cols.reduce((a, c) => a + c.st.length, 0)} = the answer's · tables behind 자세히 ${g.table} · T15 lines ${g.t15}`,
+          ok && g.table && g.t15 <= 1, g.cols.slice(0, 2));
+        if (OUT) await shot(body.getByTestId('cause-cam-dots').first(), { path: `${OUT}/R10_36_cause_cam_dots_d1920.png` });
+      }
+    }
     // ── margin grade (two rolls picked → its what-if)
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmargin"]');
     const mg = p.getByTestId('margin-body'), win = p.locator('.core-win', { has: mg });
@@ -84,7 +107,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       const wiCmd = win.locator('.core-win-tools [data-cmd="margin.whatif"]');
       if ((await wiCmd.getAttribute('aria-disabled')) !== 'true') { await wiCmd.click(); await p.waitForTimeout(8000); }
       const rs = await mg.getByTestId('mg-whatif-row').evaluateAll((l) => l.map((e) => ({ now: e.querySelector('[data-testid=mg-whatif-bell-now]')?.getAttribute('data-v'), gs: [...e.querySelectorAll('[data-testid=mg-whatif-bell-g]')].length, cells: e.querySelectorAll('td').length })));
-      check(`#33 롤 만약: ${rs.length} rows · a dumbbell each (now + ${rs.map((r) => r.gs).join(',')} groups)`, rs.length === 0 || rs.every((r) => r.now != null && r.gs >= 1), rs.slice(0, 3));
+      check(`#33 롤 만약: ${rs.length} rows · a dumbbell each (now + ${rs.map((r) => r.gs).join(',')} groups)`, rs.length === 0 || rs.every((r) => r.cells === 3 /* (a roll with no margin values — one cell says so) */ || (r.now != null && r.gs >= 1)), rs.slice(0, 3));
       if (OUT && rs.length) await shot(mg.getByTestId('mg-whatif-row').first().locator('xpath=ancestor::table'), { path: `${OUT}/R10_33_mg_whatif_d1920.png` });
     }
   } catch (e) { if (OUT) await b.contexts()[0]?.pages()[0]?.screenshot({ path: `${OUT}/r10_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
