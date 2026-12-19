@@ -838,6 +838,8 @@
  "baro.eqsummary.r.read": "读法：● 设备效应 · 线 95 % 范围 · 竖线 0 = 与整体相同 · 右 = 余量更多",
  "baro.cmp.varHead": "设备内变动的占比",
  "baro.cmp.varRead": "读法：格 = 设备内变动的占比（合计 100 %）· ▼ = p < 0.05（卷内位置在 bar 格内）— 占比 · p 见下表",
+ "baro.cause.flipHead": "各卷反转的轴（RC7 — 所有卷一致才是相机的特性）",
+ "baro.cause.flipRead": "读法：行 = 卷 · 格 = 相机的 X · Y — 实心圆 = 该卷中读为反转 · 空心 = 正常",
  "baro.cmp.more": "详细",
  "baro.cmp.leadLead": "率先移动",
  "baro.cmp.leadEvent": "事件占比",

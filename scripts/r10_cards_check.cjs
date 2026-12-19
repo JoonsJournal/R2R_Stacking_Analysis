@@ -107,6 +107,27 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
         if (OUT) await shot(body.getByTestId('cause-cam-dots').first(), { path: `${OUT}/R10_36_cause_cam_dots_d1920.png` });
       }
     }
+    { // N6 camera tab '롤마다': the per-roll turned axes as a roll × camera grid — a cell per roll · camera with X · Y marks (filled = turned) = the answer's camera.per_roll_flip
+      const pr = api.camera?.per_roll_flip ?? [];
+      if (!api.camera || pr.length < 2) check(`N6 롤마다 돌아간 축: ${pr.length} roll(s) — no grid`, (await body.getByTestId('cause-cam-per-roll').count()) === 0, null);
+      else {
+        await body.getByTestId('cause-tab-camera').click(); await p.waitForTimeout(800);
+        const el = body.getByTestId('cause-cam-per-roll').first();
+        const g = await el.evaluate((e) => ({ rolls: Number(e.dataset.rolls), cells: [...e.querySelectorAll('[data-testid=cause-cam-flip]')].map((c) => ({ roll: c.dataset.roll, ch: c.dataset.ch, x: c.dataset.x, y: c.dataset.y,
+          fill: [...c.querySelectorAll('circle')].map((k) => k.getAttribute('fill') !== 'none') })), read: !!e.querySelector('[data-testid=cause-cam-per-roll-read]'),
+          below: !!(e.ownerDocument.querySelector('[data-testid=cause-cam-dots]')?.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING),
+          oldLine: /롤마다\(RC7[^)]*\):/.test(e.closest('[data-testid=cause-body]')?.textContent ?? '') }));
+        const chs = api.camera.channels, bad = [];
+        if (g.rolls !== pr.length || g.cells.length !== pr.length * chs.length) bad.push(`rolls ${g.rolls} · cells ${g.cells.length}`);
+        pr.forEach((r, i) => chs.forEach((ch, c) => { const x = g.cells[i * chs.length + c]; if (!x) return; const wx = r.flipped.includes(`${ch} X`), wy = r.flipped.includes(`${ch} Y`);
+          if (x.roll !== r.roll || x.ch !== ch || x.x !== (wx ? '1' : '0') || x.y !== (wy ? '1' : '0') || x.fill[0] !== wx || x.fill[1] !== wy) bad.push(`${r.roll} ${ch} ${x.x}${x.y}`); }));
+        const n = pr.reduce((a, r) => a + r.flipped.filter((f) => chs.some((ch) => f === `${ch} X` || f === `${ch} Y`)).length, 0), drawn = g.cells.reduce((a, c) => a + c.fill.filter(Boolean).length, 0);
+        if (n !== drawn) bad.push(`filled ${drawn} ≠ ${n}`); if (!g.read) bad.push('no 읽는 법'); if (!g.below) bad.push('not under the camera columns'); if (g.oldLine) bad.push('old words line');
+        check(`N6 롤마다 돌아간 축 ${eq}: ${pr.length} rolls × ${chs.length} cameras · filled ${drawn} = per_roll_flip (${pr.map((r) => `${r.roll.slice(0, 9)} ${r.flipped.join('·') || '—'}`).join(' / ')}) · under #36 · old line gone`, bad.length === 0, bad);
+        await floor(el, 'N6');
+        if (OUT) await shot(el, { path: `${OUT}/R10_N6_cause_flip_grid_d1920.png` });
+      }
+    }
     { // #37 사행 · 시각 · 다시 시작 · 롤 위치: a ridge per roll · the rolls on their dates (records as ticks) · T4 · T14 · T17 as circles
       const fam = (k) => (api.families ?? []).find((g) => g.key === k), out = [];
       const tab = async (k) => { await body.getByTestId(`cause-tab-${k}`).click(); await p.waitForTimeout(700); return body.getByTestId(`cause-${k}`).first(); };

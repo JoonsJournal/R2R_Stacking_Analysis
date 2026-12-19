@@ -838,6 +838,8 @@
  "baro.eqsummary.r.read": "How to read: ● equipment effect · line 95 % range · tick 0 = same as all · right = more margin left",
  "baro.cmp.varHead": "Variance within the equipment",
  "baro.cmp.varRead": "How to read: cell = share of the variance within the equipment (sums to 100 %) · ▼ = p < 0.05 (roll position inside the bar cell) — shares · p in the table below",
+ "baro.cause.flipHead": "Turned axes per roll (RC7 — a camera's nature only when every roll agrees)",
+ "baro.cause.flipRead": "How to read: row = roll · cell = the camera's X · Y — filled circle = read turned in that roll · empty = correct",
  "baro.cmp.more": "Details",
  "baro.cmp.leadLead": "Moved first",
  "baro.cmp.leadEvent": "Share of events",

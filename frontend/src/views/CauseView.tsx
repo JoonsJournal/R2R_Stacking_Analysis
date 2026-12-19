@@ -8,6 +8,7 @@ import { checkRows, px } from './cause/checkFirst';
 import { CandBar } from './cause/candBar';
 import { StairPicture } from './cause/stair';
 import { CamDots } from './cause/camDots';
+import { FlipGrid } from './cause/flipGrid';
 import { RollDates, TestMark } from './cause/tabPics';
 import { Ridge, type RidgeRow } from '../lib/ridge';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -547,6 +548,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
       {nz && <ShakeCardFor eq={d.equip_id} cam={Number(nz.tests.T15)} loud={(nz.tests.rolls as string[] | undefined) ?? []} of={Number(nz.tests.of_rolls ?? 0)} />}{/* (검토 S7-96 §2-2: the rolls the judgement saw loud) */}
       {cam && bands.length > 1 && <CamBand bands={bands} channels={cam.channels} onRolls={onRolls} />}
       {cam && <CamDots cam={cam} flipped={(fl?.tests.relation as string[] | undefined) ?? []} loud={nz ? Number(nz.tests.T15) : null} nRolls={d.rolls.length} />}{/* (rc10 #36 · U-187: the tables' numbers as one picture first — the tables behind '자세히') */}
+      {cam?.per_roll_flip && cam.per_roll_flip.length > 1 && <FlipGrid rows={cam.per_roll_flip} channels={cam.channels} />}{/* (rc10 N6 · U-187: the per-roll words as a roll × camera grid under the camera columns) */}
       {mixed.length > 0 && <div className="small warn" data-testid="cause-cam-mixed" data-n={mixed.length}>{cam && mixed.length >= cam.channels.length * 2 ? '모든 카메라 · 축' : mixed.join(' · ')}: 롤마다 다름 — 합친 값은 뜻이 없음 · 위의 롤의 띠로 갈라 보세요</div>}{/* (검토 S7-96 §2-1: all eight — not a list of names) */}
       {cam && <details data-testid="cause-cam-more"><summary className="small muted" style={{ cursor: 'pointer' }}>자세히 — 관계 · 흔들림 · 시작값의 표</summary>
       {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>
@@ -558,7 +560,6 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
       {cam && cam.start_offset.length > 1 && <div className="small muted">칸 = 롤의 시작값이 같은 축의 다른 카메라 평균에서 떨어진 양(µm) — 한 열만 롤 사이에서 뛰면 그 카메라를 만진 것일 수 있음</div>}
       </details>}
       <div className="small">돌아가 설치됨: {fl ? turnedText(fl.tests.relation) : '없음'}{fl?.note ? ` — ${fl.note}` : ''}</div>
-      {cam?.per_roll_flip && cam.per_roll_flip.length > 1 && <div className="small muted" data-testid="cause-cam-per-roll">롤마다(RC7 — 모든 롤에서 같아야 카메라의 성질): {cam.per_roll_flip.map((r) => `${r.roll} ${r.flipped.join(' · ') || '없음'}`).join(' / ')}</div>}
       {cam?.unreadable && cam.unreadable.length > 0 && <ul className="small" data-testid="cause-cam-unreadable">{cam.unreadable.map((u, i) => <li key={i}>{u.roll} · {u.camera} {u.axis}: {u.why}</li>)}</ul>}
       <div className="small">한 대만 흔들림(T15): {nz ? `카메라 ${Number(nz.tests.T15) + 1}번 · 큰 제품 모델 ${((nz.tests.models as string[] | undefined) ?? []).join(', ') || '—'}` : '없음'}</div>
       <div className="small">롤 경계에서 한 대의 시작값이 뜀: {st ? `신호 ${String((st.tests.step as { signal: number })?.signal)} · 롤 ${String((st.tests.step as { at_roll: number })?.at_roll)} 부터` : '없음'}</div></div>);
