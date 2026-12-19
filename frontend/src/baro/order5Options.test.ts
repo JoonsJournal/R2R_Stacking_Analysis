@@ -25,7 +25,7 @@ describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
   it("their options: rc8's choices · the window's — the analysis condition the group's, the FP run chart's very two", () => {
     expect(CHAIN_OPTIONS.map((o) => [o.key, o.scope, o.initial, o.values?.length])).toEqual([['metric', 'window', 'auto', 9], ['tool', 'kind', 'select', 3]]); // (걸음 7: rc8's tool row — the kind's, as the FP run chart's)
     expect(TREND_OPTIONS.map((o) => [o.key, o.scope, o.initial])).toEqual([['view', 'window', 'modes'], ['value', 'window', 'g'], ['line', 'window', true], ['cp', 'window', true], ['err', 'window', true], ['tool', 'kind', 'select'], ['rtOut', 'group', 'incl'], ['rtPick', 'group', null]]);
-    expect(DIAG_OPTIONS.map((o) => o.key)).toEqual(['rtOut', 'rtPick']);
+    expect(DIAG_OPTIONS.map((o) => o.key)).toEqual(['rtOut', 'rtPick', 'd1roll']);
     const fp = KINDS.list.find((x) => x.id === 'fprun')!;
     for (const o of RT_COND) { expect(fp.options?.find((x) => x.key === o.key)).toBe(o); expect(TREND_OPTIONS).toContain(o); expect(DIAG_OPTIONS).toContain(o); }
     for (const o of [...CHAIN_OPTIONS, ...TREND_OPTIONS]) { expect(t(o.term)).not.toBe(o.term); for (const x of o.values ?? []) expect(t(x.term)).not.toBe(x.term); }

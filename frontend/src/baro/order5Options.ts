@@ -26,4 +26,7 @@ export const TREND_OPTIONS: OptionDef[] = [
   ...RT_COND,
 ];
 
-export const DIAG_OPTIONS: OptionDef[] = [...RT_COND];
+export const DIAG_OPTIONS: OptionDef[] = [...RT_COND,
+  // (검토 S8-27c ④: the one page's pressed roll tile — kept with the window by the roll's name, so a window taken down and drawn
+  //  again (another tab) shows the same roll; a name not among the rolls → the first, as before)
+  { key: 'd1roll', term: 'baro.opt.rolldiag.d1roll', scope: 'window', initial: '', calc: false, onTarget: 'keep', place: {} }];

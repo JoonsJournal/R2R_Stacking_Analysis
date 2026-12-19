@@ -117,7 +117,7 @@ export function DiagBody({ resolved, opt, setOpt, win, view, fence, setFence, pi
       {model && rolls.length > 0 && diag && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinStoreContext.Provider value={store}>
-            {plateOn('diag') && !d1Old ? <DiagOnePage diag={diag} trend={rt.d} barRes={barRes} onTab={onTab} onBar={onBar} onOld={() => setD1Old(true)} onCause={open ? () => { window.setTimeout(() => open('causean'), 0); } : undefined} /> : <DiagPanel diag={diag} err={rt.diagErr} onRetry={rt.diagRetry} onTab={onTab} onBar={onBar} />}{/* (S7-196a D · 판 10: the one page — behind its switch) */}
+            {plateOn('diag') && !d1Old ? <DiagOnePage diag={diag} trend={rt.d} barRes={barRes} rollKept={String(opt.d1roll ?? '')} keepRoll={(x) => setOpt('d1roll', x)} onTab={onTab} onBar={onBar} onOld={() => setD1Old(true)} onCause={open ? () => { window.setTimeout(() => open('causean'), 0); } : undefined} /> : <DiagPanel diag={diag} err={rt.diagErr} onRetry={rt.diagRetry} onTab={onTab} onBar={onBar} />}{/* (S7-196a D · 판 10: the one page — behind its switch) */}
           </WinStoreContext.Provider></WinLinkContext.Provider></WinViewContext.Provider></WinHostContext.Provider></PaintProvider>
         </MemoryRouter>
       )}

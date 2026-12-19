@@ -1717,6 +1717,8 @@
  "baro.bc.level.bar": "This bar only",
  "baro.bc.levelTip": "This bar {bar} %p · this roll {roll} %p · equipment × model {eqm} %p (bars {n}) — a mark only, not a verdict",
  "baro.opt.whatif.steps": "Assumptions",
+ "baro.opt.whatif.stepsOpen": "Assumption list open",
+ "baro.opt.rolldiag.d1roll": "Chosen roll",
  "baro.kind.whatif": "What-if",
  "baro.kind.whatif.one": "How grades change when re-judged with assumptions applied — only an assumption, not an actual verdict (trial)",
  "baro.whatif.trial": "Trial — assumption calculation · being tuned with field numbers",

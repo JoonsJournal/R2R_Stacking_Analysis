@@ -162,7 +162,8 @@ export const KINDS = defineKinds(withDoubleLooks(withRollTarget(withEmptyMenus([
     ribbon: [{ tab: 'tab.cause', group: 'baro.g.verdict' }], unit: 'baro-unit-roll',
     follows: 'product', takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll'], same: ['product'], mixed: 'refuse', order: 'tree' },
     options: [{ key: 'steps', term: 'baro.opt.whatif.steps', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} },
-      { key: 'assume', term: 'baro.opt.assume', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} }], // (⑤: the result's key — carried to the roll matrix opened from here) // (the assumptions kept with the window — a reload keeps them)
+      { key: 'assume', term: 'baro.opt.assume', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} },
+      { key: 'stepsOpen', term: 'baro.opt.whatif.stepsOpen', scope: 'window' as const, initial: '', calc: false, onTarget: 'keep' as const, place: {} }], // (검토 S8-27c ④: the list under the chips open · folded — kept with the window) // (⑤: the result's key — carried to the roll matrix opened from here) // (the assumptions kept with the window — a reload keeps them)
     Body: WhatifBody, min: { w: 560, h: 360 },
   },
   { // 영향 보기 걸음 2 (S7_rc6_걸음0_영향보기 §6 ① ③ · U-190): the rolls' bars that went through a phenomenon much against little —

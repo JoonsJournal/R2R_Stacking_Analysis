@@ -45,9 +45,10 @@ function rollNumbers(r: RollTrendRoll | undefined) {
   return { main, rowKey, pcts, total, rho: flat ? null : rho, E: flat ? null : E, row, flat, n: s?.uids.length ?? 0 };
 }
 
-export function DiagOnePage({ diag, trend, barRes, onTab, onBar, onOld, onCause }: { diag: Diagnosis; /** the roll trend this window already gets (rt.d) */ trend: RollTrend | null;
+export function DiagOnePage({ diag, trend, barRes, onTab, onBar, onOld, onCause, rollKept, keepRoll }: { diag: Diagnosis; /** the roll trend this window already gets (rt.d) */ trend: RollTrend | null;
   /** rc8: the same rolls' bar results (uid → … margin % …) — the MARGIN × growth dots */ barRes?: { cols: string[]; bars: Record<string, unknown[]> } | null;
-  onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void; onOld: () => void; /** 시안 13:55: the cause analysis window over this equipment */ onCause?: () => void }) {
+  onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void; onOld: () => void; /** 시안 13:55: the cause analysis window over this equipment */ onCause?: () => void;
+  /** 검토 S8-27c ④: the pressed roll kept with the window (its name) — '' none */ rollKept?: string; keepRoll?: (roll: string) => void }) {
   const w = useWinWords();
   const Lk = useWinLink(); // (the window's clipboard — as the old panel's [요청서 복사])
   const copy = (text: string): Promise<boolean> => (Lk.hosted ? Lk.copy(text) : Promise.resolve(false)); // (the frame's clipboard — C-3: no secure-only feature outside core/platform)
@@ -57,7 +58,10 @@ export function DiagOnePage({ diag, trend, barRes, onTab, onBar, onOld, onCause 
   const [evCols, setEvCols] = useState(6);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setEvCols(el.clientWidth < 1400 ? 4 : 6)); ro.observe(el); return () => ro.disconnect(); }, []);
   const rolls = trend?.rolls ?? [];
-  const [pick, setPick] = useState(0);
+  const [pick0, setPick0] = useState(0);
+  const kept = rollKept ? rolls.findIndex((x) => x.roll === rollKept) : -1;
+  const pick = kept >= 0 ? kept : pick0;
+  const setPick = (i: number) => { setPick0(i); if (rolls[i]) keepRoll?.(rolls[i].roll); };
   const r = rolls[Math.min(pick, Math.max(0, rolls.length - 1))];
   const N = rollNumbers(r);
   const one = diag.level <= 1;

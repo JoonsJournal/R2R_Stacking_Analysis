@@ -65,7 +65,11 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
   const p1 = steps.find((s) => s.kind === 'P1') as Extract<Step, { kind: 'P1' }> | undefined;
   const p2 = steps.find((s) => s.kind === 'P2') as Extract<Step, { kind: 'P2' }> | undefined;
   const box = useRef<HTMLDivElement>(null);
-  const [showSteps, setShowSteps] = useState(() => steps.length === 0); // (S8-2 W-c: the list under the chips — folded when an assumption is chosen · open when none)
+  // (S8-2 W-c: the list under the chips — folded when an assumption is chosen · open when none · 검토 S8-27c ④: once pressed, kept
+  //  with the window (option stepsOpen '1' · '0' — the first state too) — a window taken down and drawn again (another tab) opens it as it was)
+  const [showSteps, setShowSteps0] = useState(() => (opt.stepsOpen === '1' ? true : opt.stepsOpen === '0' ? false : steps.length === 0));
+  const flipSteps = () => { const v = !showSteps; setShowSteps0(v); setOpt('stepsOpen', v ? '1' : '0'); };
+  useEffect(() => { if (opt.stepsOpen !== '1' && opt.stepsOpen !== '0') setOpt('stepsOpen', showSteps ? '1' : '0'); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- (the first state kept too: a box ticked after it leaves the list open)
   // (걸음 0 판 8 §3: an M1 result — the bars' twist place now · assumed for the matrix's [비틀림]; asked once per result key)
   const [twistPct, setTwistPct] = useState<Record<string, [number | null, number | null]> | null>(null);
   const [twistRaw, setTwistRaw] = useState<Record<string, (number | null)[]> | null>(null); // (rc10 판 8 §2-1: [twist0, twist1, tilt0, tilt1] — the same answer)
@@ -89,7 +93,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
       <div className="row" data-testid="wi7-chips" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
         {steps.map((x) => <span key={x.kind} data-testid="wi7-chip" data-kind={x.kind} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: `1.5px solid ${PLATE_BL}`, borderRadius: 14, padding: '3px 10px', fontSize: 14 }}>
           {stepWord(x)}<button type="button" className="core-btn t-body" data-testid="wi7-chip-x" aria-label={t('baro.wi7.drop')} title={t('baro.wi7.drop')} onClick={() => drop(x.kind)} style={{ padding: '0 4px', minHeight: 0, border: 0, background: 'transparent' }}>×</button></span>)}
-        <button type="button" className="core-btn t-body" data-testid="wi7-add" aria-expanded={showSteps} onClick={() => setShowSteps((v) => !v)}>{showSteps ? t('baro.wi7.addClose') : t('baro.wi7.add')}</button>
+        <button type="button" className="core-btn t-body" data-testid="wi7-add" aria-expanded={showSteps} onClick={flipSteps}>{showSteps ? t('baro.wi7.addClose') : t('baro.wi7.add')}</button>
       </div>
       <div data-testid="whatif-steps" hidden={!showSteps} style={{ display: showSteps ? 'grid' : 'none', gridTemplateColumns: 'max-content 1fr', gap: '4px 10px', alignItems: 'center', marginBottom: 8 }}>
         <label><input type="checkbox" data-testid="wi-m1" checked={has('M1')} onChange={(e) => (e.target.checked ? put({ kind: 'M1', cam: 2, turn: 90 }) : drop('M1'))} /> {t('baro.wi.m1h')}</label>

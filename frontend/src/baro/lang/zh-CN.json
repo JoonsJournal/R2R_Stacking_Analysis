@@ -1717,6 +1717,8 @@
  "baro.bc.level.bar": "仅此 bar",
  "baro.bc.levelTip": "此 bar {bar} %p · 此卷 {roll} %p · 设备 × 型号 {eqm} %p(bar {n})— 仅为标记,不是判定",
  "baro.opt.whatif.steps": "假设",
+ "baro.opt.whatif.stepsOpen": "假设列表展开",
+ "baro.opt.rolldiag.d1roll": "所选卷",
  "baro.kind.whatif": "假设分析",
  "baro.kind.whatif.one": "套用假设重新判定后等级如何变化 — 仅为假设,非实际判定(试验)",
  "baro.whatif.trial": "试验 — 假设计算 · 正在用现场数据调整",
