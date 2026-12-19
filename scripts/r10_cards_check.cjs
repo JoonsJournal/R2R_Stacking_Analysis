@@ -1,0 +1,76 @@
+// rc10 (U-187 · rc10_todo 차례 3 ~ 7): the field cards' words became pictures — cause analysis '먼저 확인할 것' (#5) · the verdict's
+// share line (#11) · '설비 대 롤' 판정표 strips (#10) · 마진 등급 롤 만약 dumbbells (#33) · 하락 요인 순위 bars (#34). Each picture
+// is compared with the same answer's numbers (data-*). Usage: node scripts/r10_cards_check.cjs <base> [outDir]   env: EQ · ROLLS
+const { chromium } = require('playwright');
+const { shot } = require('./shot_guard.cjs');
+const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || '';
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+const res = [], errors = [];
+const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
+const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
+
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
+    const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+    if (EQ) { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(500); }
+    await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+    const nr = Math.min(Number(process.env.ROLLS || 3), await p.locator('[role=treeitem][aria-level="4"]').count());
+    await row(4, 0).click(); for (let i = 1; i < nr; i++) await row(4, i).click({ modifiers: [MOD] }); await p.waitForTimeout(400);
+    // ── cause analysis
+    await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200);
+    await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click();
+    const body = p.getByTestId('cause-body').first();
+    await body.locator('[data-testid=c1-old], [data-testid=cause-found]').first().waitFor({ timeout: 400000 }); // (the one-page card C1 is the default — its [자세히 ▸] opens the tabs)
+    if (await body.getByTestId('c1-old').count()) { await body.getByTestId('c1-old').click(); await p.waitForTimeout(600); }
+    await body.locator('[data-testid=cause-found]').waitFor({ timeout: 60000 });
+    const eq = await body.getAttribute('data-eq'), rolls = (await body.getAttribute('data-rolls')).split(',').filter(Boolean), ds = await body.getAttribute('data-ds');
+    const api = await p.evaluate(async ([e, r, d]) => (await (await fetch(`/api/equipments/${encodeURIComponent(e)}/cause?rolls=${encodeURIComponent(r.join(','))}&dataset=${d}`)).json()), [eq, rolls, ds]);
+    { // #11 the verdict's share bar
+      const s = body.getByTestId('cause-share').first(), has = await s.count();
+      const share = has ? Number(await s.getAttribute('data-share')) : null, w = has ? Number(await s.getByTestId('cause-share-common').getAttribute('width')) : null;
+      check(`#11 share bar: ${has ? `share ${share} · bar ${w?.toFixed(1)} / 240` : 'no share line (no finding with a split) — skipped'}`, !has || close(w / 240, Math.max(0, Math.min(1, share)), 0.01), { share, w });
+    }
+    { // #5 먼저 확인할 것
+      await body.getByTestId('cause-tab-impact').click(); await p.waitForTimeout(800);
+      const rs = await body.getByTestId('cause-check').evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-id'), p: Number(e.getAttribute('data-p')), sup: Number(e.getAttribute('data-sup')), opp: Number(e.getAttribute('data-opp')), bars: e.querySelectorAll('[data-testid=cause-check-bar]').length, dots: (e.querySelector('[data-testid=cause-check-dots]')?.textContent ?? '') })));
+      const cands = (api.families ?? []).flatMap((g) => g.candidates).filter((c) => c.p >= 0.05);
+      const ok = rs.length > 0 && rs.every((r) => { const c = cands.find((x) => x.id === r.id); return c && r.bars === 1 && close(r.p, c.p, 1e-9) && r.sup === c.support.length && r.opp === c.oppose.length && r.dots.length === r.sup + r.opp; });
+      const lv = await body.getByTestId('cause-check-level').getAttribute('data-level').catch(() => null);
+      check(`#5 먼저 확인할 것: ${rs.length} candidates · one bar each · p · ✔ ✘ = the answer's · level ${lv} = ${api.level}`, ok && Number(lv) === api.level, { rs: rs.slice(0, 3) });
+      if (OUT) await shot(body.getByTestId('cause-impact'), { path: `${OUT}/R10_5_cause_check_d1920.png` });
+    }
+    { // #10 판정표 strips
+      await body.getByTestId('cause-tab-eq_roll').click(); await p.waitForTimeout(800);
+      const fams = (api.families ?? []).filter((g) => (g.per_roll ?? []).length);
+      const ss = await body.getByTestId('cause-judge-strip').evaluateAll((l) => l.map((e) => ({ key: e.getAttribute('data-key'), n: Number(e.getAttribute('data-n')), c: e.getAttribute('data-common') })));
+      const ok = ss.length === fams.length && ss.every((s) => { const g = fams.find((x) => x.key === s.key); return g && s.n === g.per_roll.filter((v) => v != null).length && (g.share.common == null ? s.c === '' : close(s.c, g.share.common, 1e-9)); });
+      check(`#10 판정표 strips: ${ss.length} = phenomena with rolls ${fams.length} · dots = rolls with a size · common = the answer's`, fams.length === 0 || ok, { ss, fams: fams.map((g) => g.key) });
+      if (OUT && ss.length) await shot(body.getByTestId('cause-judge-strips'), { path: `${OUT}/R10_10_cause_judge_d1920.png` });
+    }
+    // ── margin grade (two rolls picked → its what-if)
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmargin"]');
+    const mg = p.getByTestId('margin-body'), win = p.locator('.core-win', { has: mg });
+    await mg.locator('.mg-grid').waitFor({ timeout: 90000 }); await p.waitForTimeout(1500);
+    { // #34 ranking bars
+      const gs = await mg.locator('[data-testid=mg-rank-group]').evaluateAll((l) => l.map((e) => { const t = e.querySelectorAll('td'); return { v: Number((t[2]?.textContent ?? '').replace(/[^\d.-]/g, '')), bar: e.querySelector('[data-testid=mg-rank-bar]')?.getAttribute('data-v') }; }));
+      const ok = gs.every((g) => g.bar !== undefined && close(g.v, Number(g.bar), 0.051));
+      check(`#34 하락 요인 순위: ${gs.length} groups · a bar each = its mean %p`, gs.length === 0 || ok, gs.slice(0, 4));
+      if (OUT && gs.length) await shot(mg.getByTestId('mg-ranking'), { path: `${OUT}/R10_34_mg_rank_d1920.png` });
+    }
+    { // #33 what-if dumbbells
+      const wiCmd = win.locator('.core-win-tools [data-cmd="margin.whatif"]');
+      if ((await wiCmd.getAttribute('aria-disabled')) !== 'true') { await wiCmd.click(); await p.waitForTimeout(8000); }
+      const rs = await mg.getByTestId('mg-whatif-row').evaluateAll((l) => l.map((e) => ({ now: e.querySelector('[data-testid=mg-whatif-bell-now]')?.getAttribute('data-v'), gs: [...e.querySelectorAll('[data-testid=mg-whatif-bell-g]')].length, cells: e.querySelectorAll('td').length })));
+      check(`#33 롤 만약: ${rs.length} rows · a dumbbell each (now + ${rs.map((r) => r.gs).join(',')} groups)`, rs.length === 0 || rs.every((r) => r.now != null && r.gs >= 1), rs.slice(0, 3));
+      if (OUT && rs.length) await shot(mg.getByTestId('mg-whatif-row').first().locator('xpath=ancestor::table'), { path: `${OUT}/R10_33_mg_whatif_d1920.png` });
+    }
+  } catch (e) { if (OUT) await b.contexts()[0]?.pages()[0]?.screenshot({ path: `${OUT}/r10_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  check('no page error', errors.length === 0, errors);
+  await b.close();
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

@@ -3,6 +3,7 @@
 // (evidence level 1: hatched grey, "가를 수 없음"), the size's shares (5.7), the candidates side by side (✔ support · ✘ oppose
 // · ? not seen), a candidate's scoring staircase (prior → each bundle × 2^points → now), and the tabs that split the pairs.
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
+import { checkRows, px } from './cause/checkFirst';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId, useJob } from '../api';
@@ -573,7 +574,17 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
   if (tab === 'impact') {
     const rows = d.families.flatMap((g) => g.candidates.filter((c) => c.p >= 0.05).map((c) => ({ g, c }))).sort((a, b) => b.c.p - a.c.p).slice(0, 8);
     return (<div data-testid="cause-impact">{head('먼저 확인할 것 — 추정 확률 순 (영향 · 확인하기 쉬움은 현장 확인 뒤 더함)')}
-      <ol className="small">{rows.map(({ g, c }) => <li key={g.key + c.id} data-testid="cause-check"><b>{Lko(`hyp_${c.id}`)}</b> ({c.pct}, {g.title}) — {c.check ?? '—'}</li>)}</ol>
+      <div className="small" data-testid="cause-check-level" data-level={d.level} style={{ color: 'var(--text-2)', margin: '2px 0 6px' }}>근거 수준 {'●'.repeat(d.level ?? 0)}{'○'.repeat(Math.max(0, 5 - (d.level ?? 0)))} · 막대 = 추정 확률(수염 = 범위) · ● 받침 · ○ 반대</div>{/* (rc10 #5 · U-187: the evidence as pictures — the table's own numbers) */}
+      <ol className="small">{rows.map(({ g, c }) => { const [r] = checkRows([c]), W = 140;
+        return <li key={g.key + c.id} data-testid="cause-check" data-id={c.id} data-p={c.p} data-sup={r.sup} data-opp={r.opp} style={{ marginBottom: 4 }}>
+          <div className="row" style={{ gap: 8, alignItems: 'center' }}><b style={{ minWidth: 120 }}>{Lko(`hyp_${c.id}`)}</b>
+            <svg width={W + 4} height={14} data-testid="cause-check-bar" data-p={c.p}><rect x={2} y={4} width={W} height={6} fill="currentColor" fillOpacity={0.12} />
+              <rect x={2} y={4} width={px(c.p, W)} height={6} fill="currentColor" fillOpacity={0.7} />
+              {r.lo != null && r.hi != null && <line x1={2 + px(r.lo, W)} x2={2 + px(r.hi, W)} y1={12} y2={12} stroke="currentColor" strokeWidth={1.2} />}</svg>
+            <span style={{ minWidth: 40 }}>{c.pct}</span>
+            <span data-testid="cause-check-dots" aria-label={`받침 ${r.sup} · 반대 ${r.opp}`}>{'●'.repeat(r.sup)}{'○'.repeat(r.opp)}</span>
+            <span className="muted">{g.title}</span></div>
+          <div style={{ color: 'var(--text-2)' }}>{c.check ?? '—'}</div></li>; })}</ol>
       <CopyReport d={d} /></div>);
   }
   return (<div data-testid="cause-data">{head('더 필요한 자료 — 넣으면 다시 계산')}
