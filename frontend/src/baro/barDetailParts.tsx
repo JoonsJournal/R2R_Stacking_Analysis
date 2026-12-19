@@ -34,7 +34,7 @@ export function BarTargetPart({ resolved, win, pick }: BodyProps) {
     // (S7-59 §2 ①: the roll by its name — its id carries the start time '@YYYYMMDDTHHMM', said on its own line)
     [t('baro.bd.where'), `${d.equip_id} › ${d.product} › ${rollName(d.roll_id)} › ${d.label}`],
     ...(rollStart(d.roll_id) ? [[t('baro.bd.rollStart'), rollStart(d.roll_id)!] as [string, string]] : []),
-    [t('baro.bd.status'), d.status === 'valid' ? t('baro.bd.valid') : d.status],
+    [t('baro.bd.status'), d.status === 'valid' ? t('baro.bd.valid') : d.status === 'ng' ? t('baro.bd.ng') : '—'],
     [t('baro.bd.layers'), d.dummy ? t('baro.bd.layersDummy', { n, k: d.dummy }) : String(n)],
     [t('baro.bd.reference'), d.reference.label],
     [t('baro.bd.shape'), `${shapeName(d.shape_label, d.shape_kinds)}${d.bsi != null ? ` · BSI ${fmt(d.bsi, 2)}` : ''}`], // (the cards' word — '정상', not 'normal')

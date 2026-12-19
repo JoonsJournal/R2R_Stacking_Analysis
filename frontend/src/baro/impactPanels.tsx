@@ -14,6 +14,10 @@ const f1 = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFi
 
 /** ④ — the rows (groups · ▸ their factors, the largest group open first), bars stacked from 0 (more used = orange · less = green),
  *  the last row the margin's difference (the total — a white-edged bar), the whiskers the groups' intervals. */
+/** A plane point's state in words (rc9 S8-27d ③: the tooltip said the server's key — 'big' · 'small' · 'none' · 'cannot'); an unknown key is '—'. */
+const STATES = new Set(['big', 'small', 'yes', 'none', 'cannot']);
+export const stateWord = (s: string | null | undefined): string => (s && STATES.has(s) ? t(`baro.g6.state.${s}`) : '—');
+
 export function ImpactFall({ fall, y, first, firstState, onRoll }: { fall: Fall | null | undefined; y: string; /** ① 's median effect of that cell (an integer margin) */ first: number | null;
   /** ① 's state of that cell — none · cannot: the waterfall is shown as a reference (검토 S8-15b §2) */ firstState?: string | null;
   /** §2-2: a row pressed — the roll where it differs most becomes this group (③ 's gesture) */ onRoll?: (roll: string) => void }) {
@@ -110,7 +114,7 @@ export function ImpactPlane({ root, eq, product, ph, y, onPick, fixture }: { roo
   const xm = d.marks.x_mid, ym = d.marks.y_mark;
   const col = (s?: string) => (s === 'big' ? PLATE_OR : s === 'small' ? 'rgba(234,88,12,0.55)' : 'rgba(154,160,166,0.9)');
   const me = (p: PPoint) => p.eq === eq && p.product === product;
-  const tip = (p: PPoint) => t('baro.g6.planeTip', { eq: p.eq, product: p.product, n: p.n_rolls, h: p.n_hit, x: p.x ?? '—', y: p.y ?? '—', lo: p.lo ?? '—', hi: p.hi ?? '—', s: p.state ?? '—' });
+  const tip = (p: PPoint) => t('baro.g6.planeTip', { eq: p.eq, product: p.product, n: p.n_rolls, h: p.n_hit, x: p.x ?? '—', y: p.y ?? '—', lo: p.lo ?? '—', hi: p.hi ?? '—', s: stateWord(p.state) });
   const make = () => { if (!root) return; void fetch(`/api/eqview/impact/plane/make?${q}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scope, product }) })
     .then((r) => r.json()).then((j: { job_id?: string | null }) => { if (j.job_id) setJob(j.job_id); else setK((x) => x + 1); }).catch(() => {}); };
   const yb = H - B - 2 * band + 6;
