@@ -1,5 +1,5 @@
 // rc10 (U-187 · rc10_todo 차례 13 ~ 17): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
-// bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
+// bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
@@ -56,7 +56,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       }
       // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
       // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
-      if (want(4)) {
+      if (want(4) || want(21)) {
         await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
         await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
         await p.locator('.core-ribbon [data-cmd="open.relation"]').first().click();
@@ -81,6 +81,14 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         const okColour = g.segs.every((s) => g.band.find((b) => b.id === ID[s.st])?.c === s.c) && g.lines.every((l) => g.band.find((b) => b.id === l.band)?.c === l.c);
         check(`#4 관계 보기 '결과'${tag} (${y}): one bar · parts ${g.segs.map((s) => `${s.st} ${s.v}`).join(' · ')} = the answer's counts (total ${total}) · lines ${g.lines.length} = relations · the frame band counts ${g.band.map((b) => b.n).join(' / ')} · colours = the band's · cut ${g.cut.length}`,
           api && okBar && okLines && okBand && okColour && g.cut.length === 0, { okBar, okLines, okBand, okColour, g: { ...g, lines: g.lines.slice(0, 3) }, by });
+        { // #21 관계 보기 몸의 머리: the same bar (the same part) — the parts = the answer's counts · the same lengths as the pane's (#4)
+          const hb = await p.getByTestId('relation-head-bar').first().evaluate((el) => ({ total: Number(el.dataset.total), segs: [...el.querySelectorAll('[data-testid=relation-head-bar-seg]')].map((r) => ({ st: r.dataset.state, v: Number(r.dataset.v), x: Number(r.getAttribute('x')), w: Number(r.getAttribute('width')), c: r.getAttribute('fill') })),
+            above: (() => { const t = el.closest('[data-testid=relation-body]').querySelector('[data-testid=relation-table]'); return !t || el.getBoundingClientRect().bottom <= t.getBoundingClientRect().top + 1; })() }));
+          const same = hb.segs.length === g.segs.length && hb.segs.every((s, i) => s.st === g.segs[i].st && s.v === g.segs[i].v && close(s.w, g.segs[i].w, 1e-6));
+          check(`#21 관계 보기 머리${tag}: the bar ${hb.segs.map((s) => `${s.st} ${s.v}`).join(' · ')} = the answer's counts (total ${hb.total}) · the same lengths as the pane's (#4) · above the table ${hb.above}`,
+            same && hb.total === total && hb.segs.every((s) => s.v === (by[s.st] ?? 0)) && hb.above, { hb, pane: g.segs });
+          if (OUT && vw === 1920) { const bx = await p.getByTestId('relation-body').first().boundingBox(); await shot(p, { path: `${OUT}/R10_21_relation_head_bar_d1920.png`, clip: { x: bx.x, y: bx.y, width: Math.min(bx.width, 900), height: Math.min(bx.height, 240) } }); } // (the head · the bar · the table's first rows)
+        }
         if (OUT && vw === 1920) await shot(rs.locator('xpath=ancestor::*[@role="tabpanel"][1]'), { path: `${OUT}/R10_4_relation_result_band_d1920.png` }); // (with the frame's band above it)
         await W.closeAll(p);
       }

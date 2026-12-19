@@ -129,6 +129,7 @@ export function RelationBody({ resolved, win, opt, report, say, view }: BodyProp
     <div className="small" data-testid="relation-body" data-n={rows.length} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 10 }}>
       <div data-testid="relation-head" style={{ color: col('text-2') }}>{t('baro.relation.head', { y: t(yTerm(y)), n: d.n_points, g: d.n_cells, a: d.cells_big })}</div>
       <div style={{ color: col('text-2') }}><b>{t('baro.relation.notCause')}</b> · <span data-testid="relation-layers-word" style={{ fontWeight: mixedY ? 700 : 400 }}>{t('baro.relation.layersMixed')}{d.y_layers_rho != null ? ` (${t(yTerm(y))} ~ 층 수 ρ ${fmt(d.y_layers_rho, 2)})` : ''}</span></div>
+      <StateBar parts={relParts(relCounts(d.rows))} testid="relation-head-bar" />{/* (rc10 #21 · U-187: the states' counts as the detail pane's bar — the same part, the same lengths) */}
       {px && <RelationPoints win={win} root={root} target={resolved.key} eqs={eqKey ? eqKey.split(',') : []} y={y} x={px} xName={name(px)} yName={t(yTerm(y))} onClose={() => setPx(null)} />}
       {fig && <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden><defs><pattern id="relfig-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke={col('text-2')} strokeWidth="1.4" /></pattern></defs></svg>}
       <table style={{ borderCollapse: 'collapse', marginTop: 6 }} data-testid="relation-table"><thead><tr style={{ color: col('text-2') }}>
