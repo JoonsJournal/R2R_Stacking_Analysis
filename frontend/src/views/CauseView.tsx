@@ -7,6 +7,8 @@ import { JudgeStrips } from './cause/judgeStrip';
 import { checkRows, px } from './cause/checkFirst';
 import { StairPicture } from './cause/stair';
 import { CamDots } from './cause/camDots';
+import { RollDates, TestMark } from './cause/tabPics';
+import { Ridge, type RidgeRow } from '../lib/ridge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId, useJob } from '../api';
@@ -507,14 +509,18 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
     if (!g?.curves?.length) return <div className="small muted">{head('가르는 것: 롤 바깥쪽(처음)과 심 쪽(끝) — 롤 위치(풀린 비율)로 겹침')}롤 위치에 따라 변하는 것을 찾지 못함</div>;
     return (<div data-testid="cause-position">{card}{head(`가르는 것: 롤 위치에 따른 모양이 롤마다 같은가 · 반지름(1/r)을 따르는가 — ${Lko(`rtmode_${g.mode ?? 'Sx'}`)} 의 시작값, 가로 = 풀린 비율 0 % (바깥) ~ 100 % (심)`)}
       <Overlay curves={g.curves} />
-      <div className="small">모양: {say(g.tests.shape ?? g.tests.T13, '—')} · 반지름을 따르는가(T17): {say(g.tests.T17, '판정 불가 — 롤 치수(심 · 바깥 지름)가 필요 (D14)')}</div></div>);
+      <div className="small row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }} data-testid="cause-position-line">모양: {say(g.tests.shape ?? g.tests.T13, '—')} ·{/* (rc10 #37 · U-187: the test as a circle — the words kept as its key) */}
+        <TestMark k="T17" v={g.tests.T17} label={`반지름을 따르는가(T17): ${say(g.tests.T17, '판정 불가 — 롤 치수(심 · 바깥 지름)가 필요 (D14)')}`} /></div></div>);
   }
   if (tab === 'sway') {
     const g = fam('sway');
     return (<div data-testid="cause-sway">{g && <SwayCard eq={d.equip_id} f={g} rolls={d.rolls} onRoll={toLead} />}{head('가르는 것: 가이드 · 롤러(주기가 늘 같음)인가 감김(주기가 풀릴수록 짧아짐)인가 — 2층보다 짧은 주기는 볼 수 없음')}
-      {g ? <><div className="small">주기 약 {(g as { period?: number }).period ?? g.period_layers ?? '—'}층 · 주기의 변화(T12) {say(g.tests.T12)} · 롤마다의 진폭(T5) {say(g.tests.T5)}{(g as { end_ratio?: number | null }).end_ratio != null ? ` · 끝 ÷ 처음 ${(g as { end_ratio?: number }).end_ratio}` : ''}</div>
-        {(g as { read?: string }).read === 'unwind_roll' && <div className="small" data-testid="cause-sway-read">풀림 롤 한 바퀴와 비슷한 주기 — 감김(롤) 쪽을 먼저(보는 법 · 판정 아님)</div>}
-        <table className="diag-table small"><tbody>{(g.ridges ?? []).map((rd, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td><td>{rd.map((p) => (p ? p : '·')).join(' ')}</td></tr>)}</tbody></table></>
+      {g ? <><div className="small" data-testid="cause-sway-line">주기 약 {(g as { period?: number }).period ?? g.period_layers ?? '—'}층 · 주기의 변화(T12) {say(g.tests.T12)} · 롤마다의 진폭(T5) {say(g.tests.T5)}{(g as { end_ratio?: number | null }).end_ratio != null ? ` · 끝 ÷ 처음 ${(g as { end_ratio?: number }).end_ratio}` : ''}
+          {(g as { read?: string }).read === 'unwind_roll' && <span data-testid="cause-sway-read"> · 풀림 롤 한 바퀴와 비슷한 주기 — 감김(롤) 쪽을 먼저(보는 법 · 판정 아님)</span>}</div>
+        {(g.ridges ?? []).length > 0 && <div data-testid="cause-sway-ridges"><Ridge rows={swayRidges(g.ridges ?? [], d.rolls)} width={560} height={Math.min(260, 40 + 26 * (g.ridges ?? []).length)} x0={0} x1={1} unit=" 층" testid="cause-sway-ridge" fmt={(v) => v.toFixed(0)} />{/* (rc10 #37 · U-187: a ridge per roll — the period along the roll; the table behind '자세히') */}
+          <div className="small muted">읽는 법: 한 줄 = 롤 하나(아래가 먼저) · 가로 = 롤 안의 자리(처음 → 끝) · 높이 = 그 자리의 주기(층 · 구석의 자 · 평평 = 롤 안에서 주기가 같음 · 줄에 올리면 수)</div>
+          <details data-testid="cause-sway-more"><summary className="small muted" style={{ cursor: 'pointer' }}>자세히 — 자리마다 주기의 표</summary>
+            <table className="diag-table small"><tbody>{(g.ridges ?? []).map((rd, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td><td>{rd.map((p) => (p ? p : '·')).join(' ')}</td></tr>)}</tbody></table></details></div>}</>
         : d.sway_note?.note === 'small' ? <div className="small muted" data-testid="cause-sway-small">있음 — 작음 ±{d.sway_note.amp ?? '—'} µm · 주기 {d.sway_note.period ?? '—'} 층 (롤 {d.sway_note.small_rolls ?? 0} · 진폭 1 µm 아래 — 찾은 것 · 판정에 올리지 않음)</div>
         : d.sway_note?.note === 'parity' ? <div className="small muted" data-testid="cause-sway-parity">홀 · 짝의 차가 bar 안에서 크게 바뀜 ±{d.sway_note.amp ?? '—'} µm — 사행이 아님 · 홀짝 갈라짐 · Datum 진단을 보세요</div>
         : <div className="small muted">사행(이동 CD 의 주기)을 찾지 못함</div>}</div>);{/* (사행 §8 굳힘 2 · 4) */}
@@ -558,8 +564,10 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
   }
   if (tab === 'timeline') {
     return (<div data-testid="cause-timeline">{head('가르는 것: 언제부터인가 · 무엇을 한 뒤인가 — 롤 하나가 점 하나 (날짜 순)')}
+      <RollDates rolls={d.rolls} records={d.records ?? []} kinds={KIND} />{/* (rc10 #37 · U-187: the rolls on their dates · the records as ticks — the table behind '자세히') */}
+      <details data-testid="cause-timeline-more"><summary className="small muted" style={{ cursor: 'pointer' }}>자세히 — 롤마다 시작 · 이동 · 흔들림의 표</summary>
       <table className="diag-table small"><thead><tr><th>롤</th><th>시작</th><th>시작값 이동 MD</th><th>자라는 양 이동 MD</th><th>흔들림</th></tr></thead>
-        <tbody>{d.rolls.map((r) => <tr key={r.roll}><td>{r.roll}</td><td>{(r.t0 ?? '').slice(0, 16)}</td><td>{r.D0?.Tx != null ? fmt(r.D0.Tx, 2) : '—'}</td><td>{r.E?.Tx != null ? fmt(r.E.Tx, 2) : '—'}</td><td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>)}</tbody></table>
+        <tbody>{d.rolls.map((r) => <tr key={r.roll}><td>{r.roll}</td><td>{(r.t0 ?? '').slice(0, 16)}</td><td>{r.D0?.Tx != null ? fmt(r.D0.Tx, 2) : '—'}</td><td>{r.E?.Tx != null ? fmt(r.E.Tx, 2) : '—'}</td><td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>)}</tbody></table></details>
       <div className="panel-title small" style={{ marginTop: 8 }}>설비 기록 (D8 — [자료] 에서 넣음)</div>
       {(d.records ?? []).length ? <ul className="small" data-testid="cause-timeline-records">{(d.records ?? []).map((r) => {
         const next = d.rolls.find((x) => (x.t0 ?? '') >= r.at);
@@ -569,7 +577,9 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
   if (tab === 'restart') {
     const g = fam('settle');
     return (<div data-testid="cause-restart">{g && <SettleCard eq={d.equip_id} f={g} rolls={d.rolls} onRoll={toLead} />}{head('가르는 것: 열 · 안정(정지 뒤 다시 나옴)인가 시트(안 나옴)인가')}
-      {g ? <div className="small">정지 {String((g as { stops?: number }).stops ?? 0)}번 · 정지 뒤(T4) {say(g.tests.T4, '판정 불가 — 롤 안의 긴 정지가 필요 (D2)')} · 정지 길이와 크기(T14) {say(g.tests.T14, '판정 불가 — 긴 정지 3번 이상')}</div>
+      {g ? <div className="small row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }} data-testid="cause-restart-line">정지 {String((g as { stops?: number }).stops ?? 0)}번 ·{/* (rc10 #37 · U-187: the tests as circles — the words kept as their keys) */}
+        <TestMark k="T4" v={g.tests.T4} label={`정지 뒤(T4) ${say(g.tests.T4, '판정 불가 — 롤 안의 긴 정지가 필요 (D2)')}`} /> ·
+        <TestMark k="T14" v={g.tests.T14} label={`정지 길이와 크기(T14) ${say(g.tests.T14, '판정 불가 — 긴 정지 3번 이상')}`} /></div>
         : <div className="small muted">롤 초반의 자리 잡기를 찾지 못함</div>}</div>);
   }
   if (tab === 'jig') {
@@ -704,4 +714,9 @@ function CopyReport({ d }: { d: Cause }) {
   const [ok, setOk] = useState(false);
   const text = () => copyText(d, Lko);
   return <button type="button" className="btn sm" data-testid="cause-copy" onClick={() => { void navigator.clipboard?.writeText(text()).then(() => setOk(true)); }}>{ok ? '복사함' : '보고서 복사'}</button>;
+}
+
+/** rc10 #37: the sway's period along each roll as ridge rows (x = the window's place 0 ~ 1 · y = its period · a gap = NaN). */
+function swayRidges(ridges: (number | null)[][], rolls: { roll: string }[]): RidgeRow[] {
+  return ridges.map((rd, i) => ({ key: rolls[i]?.roll ?? String(i), label: (rolls[i]?.roll ?? String(i)).split('@')[0].slice(-6), x: rd.map((_, j) => (rd.length > 1 ? j / (rd.length - 1) : 0.5)), y: rd.map((v) => (v ? v : NaN)) }));
 }

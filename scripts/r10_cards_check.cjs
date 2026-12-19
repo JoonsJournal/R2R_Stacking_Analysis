@@ -81,17 +81,39 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
           nz: c.querySelector('[data-testid=cause-cam-noise]').getAttribute('data-v'), loud: c.querySelector('[data-testid=cause-cam-noise]').getAttribute('data-loud') === '1',
           st: [...c.querySelectorAll('[data-testid=cause-cam-start]')].map((s) => ({ v: s.getAttribute('data-v'), n: s.querySelectorAll('circle').length })) })),
           table: !!e.parentElement.querySelector('details[data-testid=cause-cam-more]:not([open]) table[data-testid=cause-cam-table]'),
-          t15: [...e.parentElement.children].filter((x) => x.offsetParent !== null && /T15/.test(x.textContent ?? '') && !x.matches('[data-testid=cause-cam-dots]')).length }));
+          t15: [...e.parentElement.children].filter((x) => x.offsetParent !== null && /\(T15\)/.test(x.textContent ?? '') /* (not a roll id's time 'T15…') */ && !x.matches('[data-testid=cause-cam-dots]')).map((x) => `${x.tagName}.${x.className}[${x.getAttribute('data-testid')}] ${(x.textContent ?? '').slice(0, 60)}`) }));
         const flipped = new Set((api.families ?? []).find((x) => x.key === 'cam_flip')?.tests.relation ?? []);
         const n = Math.min(4, cam.channels.length), many = (cam.start_offset ?? []).length > 1;
         const ok = g.cols.length === n && g.cols.every((c, i) => c.ch === cam.channels[i] && c.rel.length === 2 && c.rel.every((r, ax) => { const v = cam.relation?.[i]?.[ax] ?? null;
             return (v == null ? r.v === '' && !r.dot : close(r.v, v, 1e-9) && r.dot) && r.flip === flipped.has(`${c.ch} ${'XY'[ax]}`); })
           && (cam.noise?.[i] == null ? c.nz === '' : close(c.nz, cam.noise[i], 1e-9)) && c.loud === (loud === i)
           && (many ? c.st.length === 2 && c.st.every((s, ax) => { const want = cam.start_offset.map((row) => row[i + 4 * ax]).filter((v) => v != null); return s.n === want.length && s.v === want.join(','); }) : c.st.length === 0));
-        check(`#36 카메라 ${eq}: ${g.cols.length} columns · relation dots ${g.cols.reduce((a, c) => a + c.rel.filter((r) => r.dot).length, 0)} / 8 · shake bars ${g.cols.length} (T15 ${loud == null ? 'none' : cam.channels[loud]}) · start lines ${g.cols.reduce((a, c) => a + c.st.length, 0)} = the answer's · tables behind 자세히 ${g.table} · T15 lines ${g.t15}`,
-          ok && g.table && g.t15 <= 1, g.cols.slice(0, 2));
+        check(`#36 카메라 ${eq}: ${g.cols.length} columns · relation dots ${g.cols.reduce((a, c) => a + c.rel.filter((r) => r.dot).length, 0)} / 8 · shake bars ${g.cols.length} (T15 ${loud == null ? 'none' : cam.channels[loud]}) · start lines ${g.cols.reduce((a, c) => a + c.st.length, 0)} = the answer's · tables behind 자세히 ${g.table} · T15 lines ${g.t15.length}`,
+          ok && g.table && g.t15.length <= 1, { t15: g.t15, cols: g.cols.slice(0, 2) });
         if (OUT) await shot(body.getByTestId('cause-cam-dots').first(), { path: `${OUT}/R10_36_cause_cam_dots_d1920.png` });
       }
+    }
+    { // #37 사행 · 시각 · 다시 시작 · 롤 위치: a ridge per roll · the rolls on their dates (records as ticks) · T4 · T14 · T17 as circles
+      const fam = (k) => (api.families ?? []).find((g) => g.key === k), out = [];
+      const tab = async (k) => { await body.getByTestId(`cause-tab-${k}`).click(); await p.waitForTimeout(700); return body.getByTestId(`cause-${k}`).first(); };
+      const lines = (el) => el.evaluate((e) => [...e.querySelectorAll('div')].filter((x) => x.offsetParent !== null && /\(T(4|5|12|14|17)\)/.test([...x.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') + (x.querySelector(':scope > span[data-testid=cause-test-mark]') ? '(T4)' : ''))).length);
+      const marks = (el) => el.locator('[data-testid=cause-test-mark]').evaluateAll((l) => l.map((x) => ({ k: x.getAttribute('data-key'), v: x.getAttribute('data-v'), st: x.getAttribute('data-state') })));
+      const okMarks = (ms, g, keys) => ms.length === keys.length && ms.every((m) => keys.includes(m.k) && m.v === (g.tests?.[m.k] == null ? '' : String(g.tests[m.k])))
+        && ms.filter((m) => m.st !== 'cannot').length === keys.filter((k) => g.tests?.[k] != null).length; // (a mark per test · a circle = a test with an answer · '—' = 판정 불가)
+      { const g = fam('settle') ?? fam('radius'), el = await tab('position'), has = (await el.count()) > 0, ms = has ? await marks(el) : [], ln = has ? await lines(el) : 0;
+        const ok = !g?.curves?.length ? !has : okMarks(ms, g, ['T17']) && ln <= 1;
+        out.push(`롤 위치 T17 ${ms.map((m) => `${m.st}`).join(' ') || '–'} (lines ${ln})`); check(`#37 롤 위치: circles = the answer's T17 (${ms.length}) · test lines ≤ 1 (${ln})`, ok, { ms, t: g?.tests }); }
+      { const g = fam('sway'), el = await tab('sway'), rows = g ? await el.locator('[data-testid=cause-sway-ridge] [data-testid=ridge-row]').count() : 0;
+        const want = g ? Math.min(40, (g.ridges ?? []).filter((rd) => rd.filter((v) => v).length >= 2).length) : 0, ln = await lines(el), tbl = g ? await el.locator('details[data-testid=cause-sway-more]:not([open]) table').count() : 0;
+        check(`#37 사행: ridge rows ${rows} = rolls with a period line ${want} · table behind 자세히 ${tbl} · test lines ${ln}`, rows === want && ln <= 1 && (!g || !(g.ridges ?? []).length || tbl === 1), { rows, want, ln });
+        if (OUT && rows) await shot(el.getByTestId('cause-sway-ridges'), { path: `${OUT}/R10_37_cause_sway_ridge_d1920.png` }); }
+      { const el = await tab('timeline'), dots = await el.locator('[data-testid=cause-timeline-dot]').count(), ticks = await el.locator('[data-testid=cause-timeline-tick]').count();
+        const wantD = (api.rolls ?? []).filter((r) => r.t0 && Number.isFinite(Date.parse(r.t0))).length, wantT = (api.records ?? []).length, tbl = await el.locator('details[data-testid=cause-timeline-more]:not([open]) table').count();
+        check(`#37 시각: roll dots ${dots} = rolls with a start ${wantD} · record ticks ${ticks} = records ${wantT} · table behind 자세히 ${tbl}`, dots === wantD && ticks === wantT && tbl === 1, { dots, ticks, wantD, wantT });
+        if (OUT && dots) await shot(el, { path: `${OUT}/R10_37_cause_timeline_d1920.png` }); }
+      { const g = fam('settle'), el = await tab('restart'), ms = await marks(el), ln = await lines(el);
+        check(`#37 다시 시작: circles = the answer's T4 · T14 (${ms.map((m) => `${m.k} ${m.st}`).join(' · ') || 'no settle — none'}) · test lines ≤ 1 (${ln})`, g ? okMarks(ms, g, ['T4', 'T14']) && ln <= 1 : ms.length === 0, { ms, t: g?.tests });
+        if (OUT && ms.length) await shot(el.getByTestId('cause-restart-line'), { path: `${OUT}/R10_37_cause_restart_marks_d1920.png` }); }
     }
     // ── margin grade (two rolls picked → its what-if)
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmargin"]');
