@@ -11,6 +11,7 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { Analysis } from './server';
+import { levelSegs } from './eqResultPics';
 
 export type Levels = { rows: { index: string; eq: number; model: number; roll: number; bar: number; n: number }[]; n_bars: number; n_eq: number; one_model: number; rolls_per_cell: number; bars_per_roll: number };
 export const EQVIEW_LEVELS: Analysis = { url: (q) => { const e = Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : ''; return `/eqview/levels${e ? `?${new URLSearchParams({ eqs: e })}` : ''}`; } };
@@ -47,9 +48,9 @@ export function EqlevelsBody({ resolved, win, view }: BodyProps) {
           <tr key={row.index} data-testid="eqlevels-row" data-index={row.index} data-eq={row.eq.toFixed(1)} data-picked={picked === row.index ? 1 : 0}
             onClick={() => { view.set('eqlevels.picked', picked === row.index ? null : row.index); const m = MATRIX_METRIC[row.index]; if (m && picked !== row.index) setOptCarry({ kinds: ['rollmatrix'], opts: { metric: m }, from: t('baro.kind.eqlevels'), what: t(`baro.eqlevels.idx.${row.index}`) }); }} /* (E12: the index → the roll matrix opened next) */ style={{ cursor: 'pointer', background: picked === row.index ? col('surface-2') : undefined }}>
             <td style={{ paddingRight: 8, whiteSpace: 'nowrap', color: col('text-2') }}>{t(`baro.eqlevels.idx.${row.index}`)}</td>
-            <td><svg width={W} height={14} aria-label={t(`baro.eqlevels.idx.${row.index}`)}>
-              {PARTS.map((p) => { const w = (row[p] / 100) * W, x0 = x; x += w; return (<g key={p}><rect x={x0} y={1} width={Math.max(0, w)} height={12} fill={col(PART_COLOR[p])}><title>{`${t(`baro.eqlevels.part.${p}`)} ${row[p].toFixed(0)} %`}</title></rect>
-                {w >= 30 && <text x={x0 + w / 2} y={11} fontSize={10} textAnchor="middle" fill={col('surface-0')} data-testid="eqlevels-num">{row[p].toFixed(0)}</text>}</g>); })}
+            <td><svg width={W} height={16} aria-label={t(`baro.eqlevels.idx.${row.index}`)}>
+              {PARTS.map((p) => { const w = (row[p] / 100) * W, x0 = x; x += w; return (<g key={p}><rect x={x0} y={1} width={Math.max(0, w)} height={14} fill={col(PART_COLOR[p])}><title>{`${t(`baro.eqlevels.part.${p}`)} ${row[p].toFixed(0)} %`}</title></rect>
+                {w >= 30 && <text x={x0 + w / 2} y={12.5} fontSize={12} textAnchor="middle" fill={col('surface-0')} data-testid="eqlevels-num">{row[p].toFixed(0)}</text>}</g>); })}
             </svg></td>
             <td style={{ paddingLeft: 8, whiteSpace: 'nowrap', color: col('text-3') }}>bar {row.n.toLocaleString()}</td>
           </tr>); })}
@@ -71,7 +72,31 @@ function useLevels(p: BodyProps): Levels | null {
   return (useResult(p.win, q, 'sum').cell?.data ?? null) as Levels | null;
 }
 const biggest = (row: Levels['rows'][number]) => PARTS.reduce((a, b) => (row[b] > row[a] ? b : a), PARTS[0]);
-/** '선택 항목': the pressed index — the four levels' shares · the largest · its bars. */
+/** rc10 #18 (차례 28 · U-187): an index's four shares as one 100 % bar — the body's colours · the largest part deep (the others
+ *  lighter) · the share in the part when it fits (12 px) · every share in its balloon. */
+function LevelBar({ row, w }: { row: Levels['rows'][number]; w: number }) {
+  const th = theme();
+  const segs = levelSegs(PARTS.map((x) => row[x]), w);
+  return (
+    <svg width={w} height={16} data-testid="eqlevels-r-bar" data-index={row.index} data-w={w} data-big={biggest(row)} style={{ display: 'block' }}>
+      <title>{`${t(`baro.eqlevels.idx.${row.index}`)} · ${PARTS.map((x) => `${t(`baro.eqlevels.part.${x}`)} ${row[x].toFixed(0)} %`).join(' · ')}`}</title>
+      {PARTS.map((x, i) => { const g = segs[i]; return (
+        <g key={x}>
+          <rect data-testid="eqlevels-r-seg" data-part={x} data-v={row[x]} data-big={g.big ? 1 : 0} x={g.x} y={1} width={g.w} height={14} fill={color(PART_COLOR[x], th)} fillOpacity={g.big ? 1 : 0.4}
+            stroke={g.big ? color('text-1', th) : 'none'} strokeWidth={g.big ? 1 : 0}><title>{`${t(`baro.eqlevels.part.${x}`)} ${row[x].toFixed(0)} %`}</title></rect>
+          {g.w >= 26 && <text x={g.x + g.w / 2} y={12.5} fontSize={12} fontWeight={g.big ? 700 : 400} textAnchor="middle" fill={color(g.big ? 'surface-0' : 'text-1', th)} pointerEvents="none">{row[x].toFixed(0)}</text>}
+        </g>); })}
+    </svg>);
+}
+/** The four levels' key (the body's legend words) — the detail pane's two parts. */
+function LevelKey() {
+  const th = theme();
+  return (
+    <div className="row t-label" data-testid="eqlevels-r-key" style={{ gap: '2px 10px', flexWrap: 'wrap', margin: '4px 12px', fontSize: 12 }}>
+      {PARTS.map((x) => <span key={x} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><i aria-hidden style={{ display: 'inline-block', width: 10, height: 10, background: color(PART_COLOR[x], th) }} />{t(`baro.eqlevels.part.${x}`)}</span>)}
+    </div>);
+}
+/** '선택 항목': the pressed index — its four shares as the bar (the largest deep) · its bars. */
 export function EqlevelsPicked(p: BodyProps) {
   const d = useLevels(p);
   const k = (p.view.get('eqlevels.picked') as string | null | undefined) ?? null;
@@ -80,21 +105,31 @@ export function EqlevelsPicked(p: BodyProps) {
   if (!row) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqlevels-picked" data-index="">{t('baro.eqlevels.pickHint')}</div>;
   const rows: [string, string][] = [
     [t('baro.relation.p.y'), t(`baro.eqlevels.idx.${row.index}`)],
-    ...PARTS.map((x) => [t(`baro.eqlevels.part.${x}`), `${row[x].toFixed(0)} %`] as [string, string]),
-    [t('baro.eqlevels.p.big'), t(`baro.eqlevels.part.${biggest(row)}`)],
     [t('baro.relation.r.data'), `bar ${row.n.toLocaleString()}`],
   ];
-  return <div data-testid="eqlevels-picked" data-index={row.index} data-big={biggest(row)}><DetailRows rows={rows} /></div>;
+  return (
+    <div data-testid="eqlevels-picked" data-index={row.index} data-big={biggest(row)}>
+      <DetailRows rows={rows} />
+      <div style={{ margin: '4px 12px' }}><LevelBar row={row} w={200} /></div>
+      <LevelKey />
+    </div>);
 }
-/** '결과': per level, the indices where it is the largest · the data · the two notes. */
+/** '결과' (rc10 #18 · 차례 28): per index one 100 % bar (the body's bar — the largest part deep) · the key · '읽는 법' one line ·
+ *  the data one line. The '가장 큼: p' lines are gone — the deep part says it. */
+const LV_W = 140;
 export function EqlevelsResult(p: BodyProps) {
   const d = useLevels(p);
   if (!d) return null;
-  const by: Record<string, string[]> = {};
-  for (const r of d.rows) (by[biggest(r)] ??= []).push(t(`baro.eqlevels.idx.${r.index}`));
-  const rows: [string, string][] = [
-    ...PARTS.map((x) => [t('baro.eqlevels.r.big', { p: t(`baro.eqlevels.part.${x}`) }), by[x]?.length ? `${by[x].length} — ${by[x].slice(0, 4).join(' · ')}${by[x].length > 4 ? ' …' : ''}` : '0'] as [string, string]),
-    [t('baro.relation.r.data'), t('baro.eqlevels.r.data', { n: d.n_bars.toLocaleString(), e: d.n_eq, k: d.rows.length })],
-  ];
-  return <div data-testid="eqlevels-result" data-n={d.rows.length}><DetailRows rows={rows} /></div>;
+  const rows: [string, string][] = [[t('baro.relation.r.data'), t('baro.eqlevels.r.data', { n: d.n_bars.toLocaleString(), e: d.n_eq, k: d.rows.length })]];
+  return (
+    <div data-testid="eqlevels-result" data-n={d.rows.length}>
+      <div style={{ margin: '4px 12px', display: 'grid', gridTemplateColumns: `minmax(0, max-content) ${LV_W}px`, columnGap: 6, rowGap: 3, alignItems: 'center' }}>
+        {d.rows.map((r) => [
+          <span key={`n${r.index}`} className="t-label" title={t(`baro.eqlevels.idx.${r.index}`)} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(`baro.eqlevels.idx.${r.index}`)}</span>,
+          <LevelBar key={`b${r.index}`} row={r} w={LV_W} />])}
+      </div>
+      <LevelKey />
+      <div className="t-label muted" data-testid="eqlevels-r-read" style={{ margin: '0 12px' }}>{t('baro.eqlevels.r.read')}</div>
+      <DetailRows rows={rows} />
+    </div>);
 }

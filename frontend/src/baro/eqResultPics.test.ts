@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apartCounts, ctlScale, mapHi, paretoGeo, phRows, splitHalves } from './eqResultPics';
+import { apartCounts, ctlScale, levelSegs, mapHi, paretoGeo, phRows, splitHalves } from './eqResultPics';
 
 describe('eqResultPics (rc10 차례 23 ~)', () => {
   it('#19 per phenomenon: the equipment it came out in · the highest (first on a tie) · the column counted by state', () => {
@@ -38,5 +38,11 @@ describe('eqResultPics (rc10 차례 23 ~)', () => {
     expect(n).toEqual([{ lo: 1, hi: 1 }, { lo: 0, hi: 1 }]);
     expect(splitHalves([{ lo: 4, hi: 1 }, { lo: 0, hi: 2 }], 60)).toEqual([{ lo: 60, hi: 15 }, { lo: 0, hi: 30 }]);
     expect(splitHalves([{ lo: 0, hi: 0 }], 60)).toEqual([{ lo: 0, hi: 0 }]);
+  });
+  it('#18 an index\'s four shares as one 100 % bar · the largest marked (the first on a tie)', () => {
+    const s = levelSegs([20, 50, 20, 10], 200);
+    expect(s.map((x) => [x.x, x.w, x.big])).toEqual([[0, 40, false], [40, 100, true], [140, 40, false], [180, 20, false]]);
+    expect(levelSegs([30, 30, 40, 0], 100).map((x) => x.big)).toEqual([false, false, true, false]);
+    expect(levelSegs([40, 40, 10, 10], 100).map((x) => x.big)).toEqual([true, false, false, false]);
   });
 });

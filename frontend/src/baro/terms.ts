@@ -799,7 +799,7 @@ registerTerms({
   'baro.eqfactors.pickHint': '설비 줄을 누르면 그 설비의 요인', 'baro.eqfactors.p.at': '차례(순위)', 'baro.eqfactors.p.apart': '전체와 다른 요인',
   'baro.eqfactors.r.f': '다름 — 낮음 {lo} · 높음 {hi}', 'baro.eqfactors.r.read': '읽는 법: 가운데 금에서 왼쪽 = 전체보다 낮게 다른 설비 수 · 오른쪽 = 높게 다른 설비 수(95 % 구간이 0 밖) · 한 눈금 = 가장 큰 수', 'baro.eqfactors.r.data': '설비 {e} · 요인 {f}',
   'baro.eqlevels.pickHint': '지수 줄을 누르면 그 지수의 레벨 몫', 'baro.eqlevels.p.big': '가장 큰 레벨', 'baro.eqlevels.r.big': '가장 큼: {p}',
-  'baro.eqlevels.r.data': 'bar {n} · 설비 {e} · 지수 {k}',
+  'baro.eqlevels.r.data': 'bar {n} · 설비 {e} · 지수 {k}', 'baro.eqlevels.r.read': '읽는 법: 지수마다 100 % · 진한 칸 = 가장 큰 레벨(나머지 옅게) · 칸 안의 수 = % · 모든 수는 풍선',
   'baro.eqgrid.pickHint': '설비 줄 · 모델 열 · 칸을 누르면 그 값', 'baro.eqgrid.p.none': '값 있는 칸 없음', 'baro.eqgrid.r.colour': '색', 'baro.eqgrid.r.val': '값 있음',
   'baro.eqgrid.r.size': '설비 {r} × 모델 {c}', 'baro.eqgrid.r.hi': '가장 높은 칸', 'baro.eqgrid.r.lo': '가장 낮은 칸',
   'baro.eqsummary.pickNone': '이 창에는 누를 것이 없음 — 결론은 \'결과\' 탭', 'baro.eqsummary.r.say': '결론', 'baro.eqsummary.r.read': '읽는 법: ● 설비 효과 · 선 95 % 범위 · 금 0 = 전체와 같음 · 오른쪽 = 마진이 더 남음',

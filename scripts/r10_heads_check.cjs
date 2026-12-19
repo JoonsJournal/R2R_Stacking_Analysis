@@ -1,4 +1,4 @@
-// rc10 (U-187 · rc10_todo 차례 13 ~ 17): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
+// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 28): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
 // bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
@@ -27,7 +27,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       const p = await ctx.newPage(), tag = `@${vw}`;
       let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
+      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
       await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
@@ -420,6 +420,37 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await floorAll(rs, '#16');
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_16_eqfactors_result_split_d1920.png` });
+        await W.closeAll(p);
+      }
+      // ── #18 레벨 기여 '결과' · '선택 항목': per index one 100 % bar — four parts = row[PARTS] (sum 100 ± 1) · the largest part deep
+      // (= the words' 'biggest' — the first on a tie) · width = share ÷ 100 × the bar · '가장 큼' words 0 · one data line
+      if (want(18)) {
+        eqAns.levels = null; await eqWin('open.eqlevels', '[data-testid=eqlevels-row]'); await detail();
+        const rs = p.getByTestId('eqlevels-result').first(); await rs.getByTestId('eqlevels-r-bar').first().waitFor({ timeout: 60000 });
+        const a = eqAns.levels;
+        const read = (el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+          return { svgs: el.querySelectorAll('svg').length, dd: el.querySelectorAll('dd').length, text: el.innerText, bars: [...el.querySelectorAll('[data-testid=eqlevels-r-bar]')].map((s) => ({ k: s.dataset.index, W: Number(s.dataset.w), big: s.dataset.big,
+            segs: [...s.querySelectorAll('[data-testid=eqlevels-r-seg]')].map((r) => ({ part: r.dataset.part, v: Number(r.dataset.v), big: r.dataset.big === '1', w: Number(r.getAttribute('width')), op: Number(r.getAttribute('fill-opacity')) })) })), cut: cut(el) }; };
+        const P4 = ['eq', 'model', 'roll', 'bar'], bigOf = (r) => P4.reduce((x, y) => (r[y] > r[x] ? y : x), P4[0]);
+        const same = (b, r) => b.k === r.index && b.segs.length === 4 && b.segs.every((x, i) => x.part === P4[i] && close(x.v, r[P4[i]], 1e-9) && close(x.w, (r[P4[i]] / 100) * b.W) && x.big === (x.part === bigOf(r)) && (x.big ? x.op === 1 : x.op < 1))
+          && b.big === bigOf(r) && close(b.segs.reduce((m, x) => m + x.v, 0), 100, 1);
+        const g = await rs.evaluate(read, cutIn.toString());
+        if (!a) check(`#18 레벨 기여 '결과'${tag}: the levels answer was not seen`, false, null);
+        else {
+          const ok = g.bars.length === a.rows.length && g.svgs === g.bars.length && g.bars.every((b, i) => same(b, a.rows[i])) && !/가장 큼/.test(g.text) && g.dd <= 1 && g.cut.length === 0;
+          check(`#18 레벨 기여 '결과'${tag}: bars ${g.bars.length} = indices · parts = row[eq · model · roll · bar] (sum 100 ± 1) · deep = the largest (${g.bars.slice(0, 4).map((b) => `${b.k.split('_')[0]} ${b.big}`).join(' · ')} …) · '가장 큼' words 0 · lines ${g.dd} · cut ${g.cut.length}`, ok, { bars: g.bars.slice(0, 2), rows: a.rows.slice(0, 2), text: g.text.slice(0, 160) });
+        }
+        await floorAll(rs, '#18');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_18_eqlevels_result_bars_d1920.png` });
+        // '선택 항목': a row pressed → its bar (the same parts) · no % lines
+        const row = p.getByTestId('eqlevels-row').nth(1), k = await row.getAttribute('data-index'); await row.click(); await p.waitForTimeout(600);
+        await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(700);
+        const pk = p.getByTestId('eqlevels-picked').first(); await pk.getByTestId('eqlevels-r-bar').waitFor({ timeout: 30000 });
+        const g2 = await pk.evaluate(read, cutIn.toString()), r2 = a?.rows.find((r) => r.index === k);
+        check(`#18 레벨 기여 '선택 항목'${tag} (${k}): one bar = the row's four parts · deep ${g2.bars[0]?.big} = the largest · % words 0 · cut ${g2.cut.length}`,
+          !!r2 && g2.bars.length === 1 && same(g2.bars[0], r2) && !/\d+ %/.test(g2.text) && g2.cut.length === 0, { g2, r2 });
+        await floorAll(pk, '#18p');
+        if (OUT && vw === 1920) await shot(pk, { path: `${OUT}/R10_18_eqlevels_picked_bar_d1920.png` });
         await W.closeAll(p);
       }
       await ctx.close();

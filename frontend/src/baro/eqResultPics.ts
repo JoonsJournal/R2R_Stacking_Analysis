@@ -70,3 +70,12 @@ export function splitHalves(ns: { lo: number; hi: number }[], half: number): { l
   for (const x of ns) m = Math.max(m, x.lo, x.hi);
   return ns.map((x) => ({ lo: m > 0 ? (x.lo / m) * half : 0, hi: m > 0 ? (x.hi / m) * half : 0 }));
 }
+
+/** #18 레벨 기여 '결과' · '선택 항목': an index's four shares (%, the answer's order) as one 100 % bar on [0, w] — each part's x and
+ *  width · the largest part (the first on a tie — the words' own pick, `biggest`). */
+export function levelSegs(vals: number[], w: number): { x: number; w: number; v: number; big: boolean }[] {
+  let bi = 0;
+  vals.forEach((v, i) => { if (v > vals[bi]) bi = i; });
+  let x = 0;
+  return vals.map((v, i) => { const sw = Math.max(0, (v / 100) * w), s = { x, w: sw, v, big: i === bi }; x += sw; return s; });
+}

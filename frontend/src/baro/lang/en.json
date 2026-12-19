@@ -3514,5 +3514,6 @@
  "baro.eqmap.r.read": "How to read: bar = the highest equipment's share (end = {hi}) · strip below = the cells by state — numbers on hover",
  "baro.eqcontrol.res.read": "How to read: across = roll order · band · dashed lines = limits (centre ± 3σ) · red dot = outside · vertical dashed line = change point — numbers on hover",
  "baro.eqpareto.r.read": "How to read: column = a factor's share (coloured = up to 80 %) · line = running share (ends at 100 %) · dashed = 80 % — names and numbers on hover",
- "baro.eqfactors.r.read": "How to read: from the middle line, left = equipment lower than the whole · right = higher (95 % interval off 0) · full scale = the largest count"
+ "baro.eqfactors.r.read": "How to read: from the middle line, left = equipment lower than the whole · right = higher (95 % interval off 0) · full scale = the largest count",
+ "baro.eqlevels.r.read": "How to read: each index 100 % · deep part = the largest level (the others lighter) · % in the part · all on hover"
 }
