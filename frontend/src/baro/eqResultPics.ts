@@ -40,3 +40,17 @@ export function ctlScale(n: number, vals: (number | null | undefined)[], x0: num
   const m = (hi - lo) * 0.05; lo -= m; hi += m;
   return { x: (i) => (n > 1 ? x0 + (i / (n - 1)) * w : x0 + w / 2), y: (v) => y0 + h - ((v - lo) / (hi - lo)) * h, lo, hi };
 }
+
+/** #15 손실 Pareto '결과': a small Pareto — a column per factor (the answer's order) on [x0, x0 + w], its height = share ÷ the largest
+ *  share · the running share (cum) as a line on 0 ~ 100 % over the same height (its point at each column's middle) · the 80 % line. */
+export function paretoGeo(f: { share: number; cum: number }[], x0: number, w: number, y0: number, h: number) {
+  const n = f.length, bw = n ? w / n : w;
+  let m = 0;
+  for (const x of f) if (Number.isFinite(x.share) && x.share > m) m = x.share;
+  const yc = (c: number) => y0 + h - (Math.max(0, Math.min(100, c)) / 100) * h;
+  return {
+    bw, y80: yc(80),
+    bars: f.map((x, i) => { const bh = m > 0 ? (Math.max(0, x.share) / m) * h : 0; return { x: x0 + i * bw + bw * 0.15, w: Math.max(1, bw * 0.7), y: y0 + h - bh, h: bh }; }),
+    cum: f.map((x, i) => ({ x: x0 + i * bw + bw / 2, y: yc(x.cum) })),
+  };
+}

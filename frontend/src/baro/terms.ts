@@ -795,7 +795,7 @@ registerTerms({
   'baro.eqmap.r.st.short': '표본 적음', 'baro.eqmap.r.st.pending': '셈 중', 'baro.eqmap.r.st.none': '자료 없음', 'baro.eqmap.r.read': '읽는 법: 막대 = 가장 높은 설비의 몫(끝 = {hi}) · 아래 띠 = 칸의 상태 수 — 수는 풍선',
   'baro.eqpareto.pickHint': '막대를 누르면 그 요인', 'baro.eqpareto.p.at': '차례(큰 쪽부터)', 'baro.eqpareto.p.factor': '요인', 'baro.eqpareto.p.mean': '평균 손실', 'baro.eqpareto.p.share': '몫',
   'baro.eqpareto.p.cum': '누적', 'baro.eqpareto.p.few': '80 % 안', 'baro.eqpareto.p.in': '듦(먼저 볼 것)', 'baro.eqpareto.p.out': '안 듦',
-  'baro.eqpareto.r.few': '80 % 까지 {k} 개', 'baro.eqpareto.r.data': 'bar {n} · 설비 {e} · 요인 {f}',
+  'baro.eqpareto.r.few': '80 % 까지 {k} 개', 'baro.eqpareto.r.read': '읽는 법: 기둥 = 요인의 몫(앞의 색 = 80 % 까지) · 선 = 쌓인 몫(끝 100 %) · 점선 = 80 % — 이름 · 수는 풍선', 'baro.eqpareto.r.data': 'bar {n} · 설비 {e} · 요인 {f}',
   'baro.eqfactors.pickHint': '설비 줄을 누르면 그 설비의 요인', 'baro.eqfactors.p.at': '차례(순위)', 'baro.eqfactors.p.apart': '전체와 다른 요인',
   'baro.eqfactors.r.f': '다름 — 낮음 {lo} · 높음 {hi}', 'baro.eqfactors.r.data': '설비 {e} · 요인 {f}',
   'baro.eqlevels.pickHint': '지수 줄을 누르면 그 지수의 레벨 몫', 'baro.eqlevels.p.big': '가장 큰 레벨', 'baro.eqlevels.r.big': '가장 큼: {p}',

@@ -9,6 +9,7 @@ import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import { niceTicks } from '../views/timeline/rows';
 import type { Analysis } from './server';
+import { paretoGeo } from './eqResultPics';
 
 export type Pareto = { factors: { factor: string; name: string; mean_pp: number; share: number; cum: number }[]; n_bars: number; n_eq: number };
 export const EQVIEW_PARETO: Analysis = { url: (q) => { const e = Array.isArray(q.cond?.eqs) ? (q.cond!.eqs as string[]).join(',') : ''; return `/eqview/pareto${e ? `?${new URLSearchParams({ eqs: e })}` : ''}`; } };
@@ -93,14 +94,32 @@ export function EqparetoPicked(p: BodyProps) {
   ];
   return <div data-testid="eqpareto-picked" data-factor={x.factor}><DetailRows rows={rows} /></div>;
 }
-/** '결과': the vital few (to 80 %) · the data. */
+/** '결과' (rc10 #15 · 차례 26): a small Pareto — a column per factor (height = its share ÷ the largest · the first k to 80 % in
+ *  the body's accent, the rest grey) · the running share line to 100 % · the 80 % line · the names and numbers in the balloons
+ *  (no name words) · '80 % 까지 k 개' its head · the data one line · '읽는 법' one line. The answer's share · cum as they are. */
+const PAR_W = 232, PAR_H = 84, PAR_PAD = { l: 2, r: 44, t: 8, b: 4 };
 export function EqparetoResult(p: BodyProps) {
   const d = usePareto(p);
   if (!d) return null;
-  const few = vitalFew(d);
-  const rows: [string, string][] = [
-    [t('baro.eqpareto.r.few', { k: few }), d.factors.slice(0, few).map((x) => `${x.name} ${x.share.toFixed(0)} %`).join(' · ') || '—'],
-    [t('baro.relation.r.data'), t('baro.eqpareto.r.data', { n: d.n_bars.toLocaleString(), e: d.n_eq, f: d.factors.length })],
-  ];
-  return <div data-testid="eqpareto-result" data-few={few} data-n={d.factors.length}><DetailRows rows={rows} /></div>;
+  const few = vitalFew(d), col = (n: string) => color(n, theme()), f = d.factors;
+  const pw = PAR_W - PAR_PAD.l - PAR_PAD.r, ph = PAR_H - PAR_PAD.t - PAR_PAD.b, g = paretoGeo(f, PAR_PAD.l, pw, PAR_PAD.t, ph);
+  const rows: [string, string][] = [[t('baro.relation.r.data'), t('baro.eqpareto.r.data', { n: d.n_bars.toLocaleString(), e: d.n_eq, f: f.length })]];
+  return (
+    <div data-testid="eqpareto-result" data-few={few} data-n={f.length}>
+      <div style={{ margin: '4px 12px' }}>
+        <div className="t-label" data-testid="eqpareto-r-head">{t('baro.eqpareto.r.few', { k: few })}</div>
+        {f.length > 0 && <svg width={PAR_W} height={PAR_H} data-testid="eqpareto-r-svg" data-w={pw} data-h={ph} data-y0={PAR_PAD.t} style={{ display: 'block', margin: '2px 0' }} role="img" aria-label={t('baro.eqpareto.r.few', { k: few })}>
+          <line x1={PAR_PAD.l} x2={PAR_PAD.l + pw} y1={PAR_PAD.t + ph} y2={PAR_PAD.t + ph} stroke={col('stroke-2')} />
+          <line data-testid="eqpareto-r-80" x1={PAR_PAD.l} x2={PAR_PAD.l + pw} y1={g.y80} y2={g.y80} stroke={col('text-3')} strokeDasharray="3 3" />
+          <text x={PAR_PAD.l + pw + 4} y={g.y80 + 4} fontSize={12} fill={col('text-2')}>80 %</text>
+          <text x={PAR_PAD.l + pw + 4} y={PAR_PAD.t + 4} fontSize={12} fill={col('text-2')}>100 %</text>
+          {f.map((x, i) => <rect key={x.factor} data-testid="eqpareto-r-bar" data-factor={x.factor} data-v={x.share} data-cum={x.cum} data-few={i < few ? 1 : 0} x={g.bars[i].x} y={g.bars[i].y} width={g.bars[i].w} height={g.bars[i].h}
+            fill={i < few ? col('accent') : col('stroke-3')}><title>{`${i + 1}. ${x.name} · ${x.share.toFixed(0)} % · ${t('baro.eqpareto.p.cum')} ${x.cum.toFixed(0)} % · ${x.mean_pp.toFixed(2)} %p`}</title></rect>)}
+          <polyline data-testid="eqpareto-r-cum" data-end={f[f.length - 1].cum} points={g.cum.map((c) => `${c.x},${c.y}`).join(' ')} fill="none" stroke={col('text-1')} strokeWidth={1.5} />
+          {g.cum.map((c, i) => <circle key={f[i].factor} cx={c.x} cy={c.y} r={2} fill={col('text-1')} />)}
+        </svg>}
+        <div className="t-label muted" data-testid="eqpareto-r-read">{t('baro.eqpareto.r.read')}</div>
+      </div>
+      <DetailRows rows={rows} />
+    </div>);
 }

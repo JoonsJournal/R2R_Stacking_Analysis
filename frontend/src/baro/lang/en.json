@@ -3512,5 +3512,6 @@
  "baro.eqrank.toModelfit": "This model only ▸ Model fit view",
  "baro.eqrank.toModelfitTip": "Compare the equipment on {model}'s rolls only (Model fit view — trial)",
  "baro.eqmap.r.read": "How to read: bar = the highest equipment's share (end = {hi}) · strip below = the cells by state — numbers on hover",
- "baro.eqcontrol.res.read": "How to read: across = roll order · band · dashed lines = limits (centre ± 3σ) · red dot = outside · vertical dashed line = change point — numbers on hover"
+ "baro.eqcontrol.res.read": "How to read: across = roll order · band · dashed lines = limits (centre ± 3σ) · red dot = outside · vertical dashed line = change point — numbers on hover",
+ "baro.eqpareto.r.read": "How to read: column = a factor's share (coloured = up to 80 %) · line = running share (ends at 100 %) · dashed = 80 % — names and numbers on hover"
 }

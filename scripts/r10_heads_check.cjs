@@ -372,6 +372,28 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_13_eqcand_result_cls_d1920.png` });
         await W.closeAll(p);
       }
+      // ── #15 손실 Pareto '결과': one small Pareto — columns = factors (data-v = share · height = share ÷ the largest) · the running line ends
+      // at 100 (cum) · the first k coloured = '80 % 까지 k' (vitalFew) · no name words
+      if (want(15)) {
+        eqAns.pareto = null; await eqWin('open.eqpareto', '[data-testid=eqpareto-body][data-n]:not([data-n="0"])'); await detail();
+        const rs = p.getByTestId('eqpareto-result').first(); await rs.getByTestId('eqpareto-r-svg').waitFor({ timeout: 60000 });
+        const a = eqAns.pareto;
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), sv = el.querySelector('[data-testid=eqpareto-r-svg]');
+          return { svgs: el.querySelectorAll('svg').length, few: Number(el.dataset.few), h: Number(sv.dataset.h), head: el.querySelector('[data-testid=eqpareto-r-head]').textContent,
+            bars: [...sv.querySelectorAll('[data-testid=eqpareto-r-bar]')].map((r) => ({ k: r.dataset.factor, v: Number(r.dataset.v), cum: Number(r.dataset.cum), few: r.dataset.few === '1', hh: Number(r.getAttribute('height')), fill: r.getAttribute('fill') })),
+            end: Number(sv.querySelector('[data-testid=eqpareto-r-cum]').dataset.end), pts: sv.querySelector('[data-testid=eqpareto-r-cum]').getAttribute('points').split(' ').length, text: el.innerText, cut: cut(el) }; }, cutIn.toString());
+        if (!a) check(`#15 손실 Pareto '결과'${tag}: the pareto answer was not seen`, false, null);
+        else {
+          const i80 = a.factors.findIndex((x) => x.cum >= 80), k = i80 < 0 ? a.factors.length : i80 + 1, mx = a.factors.reduce((m, x) => Math.max(m, x.share), 0);
+          const ok = g.svgs === 1 && g.bars.length === a.factors.length && g.bars.every((b, i) => b.k === a.factors[i].factor && close(b.v, a.factors[i].share, 1e-9) && close(b.cum, a.factors[i].cum, 1e-9) && b.few === i < k && close(b.hh, (a.factors[i].share / mx) * g.h))
+            && new Set(g.bars.filter((b) => b.few).map((b) => b.fill)).size <= 1 && g.bars.filter((b) => b.few).every((b) => !g.bars.some((o) => !o.few && o.fill === b.fill))
+            && g.few === k && g.head.includes(`${k} 개`) && close(g.end, 100, 0.6) && g.pts === a.factors.length && a.factors.every((x) => !g.text.includes(x.name)) && g.cut.length === 0;
+          check(`#15 손실 Pareto '결과'${tag}: columns ${g.bars.length} = factors · heights = share ÷ the largest · running line ends ${g.end.toFixed(1)} · coloured ${g.bars.filter((b) => b.few).length} = '80 % 까지 ${k}' · name words 0 · cut ${g.cut.length}`, ok, { g: { ...g, bars: g.bars.slice(0, 3), text: g.text.slice(0, 160) }, k });
+        }
+        await floorAll(rs, '#15');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_15_eqpareto_result_pareto_d1920.png` });
+        await W.closeAll(p);
+      }
       await ctx.close();
     }
   } catch (e) { if (OUT) await b.contexts().at(-1)?.pages()[0]?.screenshot({ path: `${OUT}/r10_heads_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
