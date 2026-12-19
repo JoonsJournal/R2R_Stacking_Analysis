@@ -20,7 +20,7 @@ import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
 import { repAnswer, repOf } from './rep';
 import { LOUD, afterStep, afterTip, bandCol, bandLayout, camIn, closureTip, firstGroups, groupsKey, groupsOf, headMiss, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, phNoneStrong, phStrong, pickState, pp, repPair, sharedAxis, sizeUnit, sortModels, spreadFracs, stepsSum,
-  enLines, trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
+  enLines, hoverMarks, trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
 const BLUE = PLATE_BL, ORANGE = PLATE_OR, YELLOW = '#eab308', GREY = '#9AA0A6';
 const METRICS: Metric[] = ['mid', 'b', 'c'];
@@ -471,8 +471,15 @@ function FallAndGrade({ d, hover, factor, setFactor, fill }: { d: Answer; hover:
               {segs.map((g) => <g key={g.k}><rect x={x} y={g.y} width={SB} height={g.hh} fill={col} fillOpacity={g.op} />
                 {g.hh > 16 && <text data-testid="modelfit-share-n" x={x + SB / 2} y={g.y + g.hh / 2 + 4} fontSize={11} fontWeight={600} textAnchor="middle" fill={g.op < 0.5 ? 'currentColor' : '#fff'}>{`${g.k} ${Math.round(g.v)}`}</text>}</g>)}
               <text x={x + SB / 2} y={H - B + 14} fontSize={11} textAnchor="middle" fill={col}>{t(sd === 'good' ? 'baro.mf.goodS' : 'baro.mf.lowS')}</text></g>; })}
-          {hover && <g data-testid="modelfit-hover" data-eq={hover.eq}><line x1={L} x2={shareX - 6} y1={clampY(hover.mid)} y2={clampY(hover.mid)} stroke="currentColor" strokeOpacity={0.45} strokeDasharray="1 3" />
-            <text x={shareX - 8} y={clampY(hover.mid) - 3} fontSize={10} textAnchor="end" fill="currentColor" opacity={0.8}>{`${hover.eq} ${pct1(hover.mid)}`}</text></g>}
+          {/* (검토 S8-27c ④ · 사양 §4: the equipment under the pointer in ② ③ — its whole spread faintly: the band lo ~ hi · each roll's
+               middle (a short mark at ③'s start and across ②) · the middle line as before — the answer's numbers, nothing new) */}
+          {hover && (() => { const hm = hoverMarks(hover);
+            return <g data-testid="modelfit-hover" data-eq={hover.eq} data-band={hm.band ? hm.band.join(',') : ''} data-rolls={hm.rolls.length} pointerEvents="none">
+              {hm.band && <rect data-testid="modelfit-hover-band" x={L} width={shareX - 6 - L} y={clampY(hm.band[1])} height={Math.max(1, clampY(hm.band[0]) - clampY(hm.band[1]))} fill="currentColor" fillOpacity={0.07} />}
+              {hm.rolls.map((v, i) => <g key={i} data-testid="modelfit-hover-roll" data-v={v} stroke="currentColor" strokeOpacity={0.4}>
+                <line x1={L} x2={L + 16} y1={clampY(v)} y2={clampY(v)} /><line x1={cx - gw / 4} x2={cx + gw / 4} y1={clampY(v)} y2={clampY(v)} /></g>)}
+              <line x1={L} x2={shareX - 6} y1={clampY(hover.mid)} y2={clampY(hover.mid)} stroke="currentColor" strokeOpacity={0.45} strokeDasharray="1 3" />
+              <text x={shareX - 8} y={clampY(hover.mid) - 3} fontSize={12} textAnchor="end" fill="currentColor" opacity={0.8}>{`${hover.eq} ${pct1(hover.mid)}`}</text></g>; })()}
           <text x={gx0 + gw / 2} y={H - 26} fontSize={16} fontWeight={700} textAnchor="middle" fill="currentColor" data-testid="modelfit-badline">
             {bl.map((x, i) => (x === '\u0001' ? <tspan key={i} fill={BLUE}>{pct1(m.good?.bad_b)}</tspan> : x === '\u0002' ? <tspan key={i} fill={ORANGE}>{pct1(m.low?.bad_b)}</tspan> : x))}</text>
         </svg>

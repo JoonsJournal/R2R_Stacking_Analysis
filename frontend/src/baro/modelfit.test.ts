@@ -2,7 +2,7 @@
 // the options · the popover's rules (1 ~ 4 a group) · ③ the waterfall's steps end at the low mean (sum = the head's margin
 // difference, the closure a step) · ② the shared axis and the histogram bars.
 import { describe, expect, it } from 'vitest';
-import { AFTER_MIN, enLines, LOUD, MAX_STEPS, MODELFIT, afterStep, afterTip, bandCol, bandLayout, bigShareLine, camIn, closureTip, headMiss, phNoneStrong, phStrong, pickState, spreadFracs, firstGroups, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
+import { AFTER_MIN, enLines, hoverMarks, LOUD, MAX_STEPS, MODELFIT, afterStep, afterTip, bandCol, bandLayout, bigShareLine, camIn, closureTip, headMiss, phNoneStrong, phStrong, pickState, spreadFracs, firstGroups, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
   trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type ModelRow, type Parts, type RankRow, type Ready } from './modelfit';
 import { oneModelOf } from './eqrankBody';
 import { t } from '../core/terms';
@@ -366,5 +366,12 @@ describe('modelfit ③ step English names (검토 S8-27c ③)', () => {
     expect(enLines('Rotation jitter', 60, 12)).toEqual(['(Rotation', 'jitter)']);
     expect(enLines('Scale-profile', 60, 12)).toEqual(['(Scale-', 'profile)']);
     expect(enLines('Residual', 40, 12)).toEqual(['(Residual)']); // (no place to break — kept)
+  });
+});
+
+describe('modelfit ① hover in ② ③ (검토 S8-27c ④ · M4)', () => {
+  it('the band lo ~ hi and the rolls\' middles — the answer\'s numbers', () => {
+    expect(hoverMarks({ mid: 92, lo: 90.5, hi: 93, roll_mids: [{ roll: 'R1', mid: 91, n: 3 }, { roll: 'R2', mid: 93.5, n: 2 }] })).toEqual({ mid: 92, band: [90.5, 93], rolls: [91, 93.5] });
+    expect(hoverMarks({ mid: 92, lo: null, hi: 93, roll_mids: [] })).toEqual({ mid: 92, band: null, rolls: [] });
   });
 });

@@ -375,3 +375,11 @@ export function enLines(en: string, room: number, px: number): string[] {
   if (at < 0) return [s];
   return s[at] === '-' ? [s.slice(0, at + 1), s.slice(at + 1)] : [s.slice(0, at), s.slice(at + 1)];
 }
+
+/** 검토 S8-27c ④ · rc10_todo 3b M4 (사양 §4 '① 설비 올림'): what ② ③ draw faintly for the equipment under the pointer — its whole
+ *  spread, not the middle line only: the band lo ~ hi (its interval, as ①'s whisker) and each roll's middle (①'s small dots) — the
+ *  answer's own numbers (no new calculation). A band missing an end → null; rolls without a number left out. */
+export function hoverMarks(r: Pick<RankRow, 'mid' | 'lo' | 'hi' | 'roll_mids'>): { mid: number; band: [number, number] | null; rolls: number[] } {
+  const band: [number, number] | null = r.lo != null && r.hi != null && Number.isFinite(r.lo) && Number.isFinite(r.hi) ? [Math.min(r.lo, r.hi), Math.max(r.lo, r.hi)] : null;
+  return { mid: r.mid, band, rolls: (r.roll_mids ?? []).map((x) => x.mid).filter((v) => v != null && Number.isFinite(v)) };
+}
