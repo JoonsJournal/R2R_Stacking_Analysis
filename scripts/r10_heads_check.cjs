@@ -168,6 +168,33 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(dg.getByTestId('cmp-whatif'), { path: `${OUT}/R10_N2_eqsummary_whatif_d1920.png` });
         await W.closeAll(p);
       }
+      // ── N8 설비 요약 진단 '결정 카메라': a bar per camera (the answer's order · one scale = the largest n · n beside) = GET /compare/equip cameras
+      if (want('N8')) {
+        await fresh();
+        await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(300);
+        await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('.core-ribbon [data-cmd="open.eqsummary"]').first().click();
+        const bd = p.getByTestId('eqsummary-body').first(); await bd.waitFor({ timeout: 60000 });
+        const dg = bd.getByTestId('cmp-diag').first(); await dg.getByTestId('cmp-var').waitFor({ timeout: 120000 });
+        const eq = await dg.getAttribute('data-equip'), ds = await bd.getAttribute('data-ds');
+        const api = await p.evaluate(async ([e, d]) => (await (await fetch(`/api/compare/equip/${encodeURIComponent(e)}?cut=C&dataset=${d}`)).json()), [eq, ds]);
+        const cams = api.cameras ?? [];
+        if (!cams.length) check(`N8 결정 카메라${tag} ${eq}: no camera — no bars`, (await dg.getByTestId('cmp-deccam').count()) === 0, null);
+        else {
+          const g = await dg.getByTestId('cmp-deccam').evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+            return { W0: Number(el.dataset.w), rows: [...el.querySelectorAll('[data-testid=cmp-deccam-row]')].map((r) => ({ cam: r.dataset.cam, n: Number(r.dataset.n),
+              len: Number(r.querySelector('[data-testid=cmp-deccam-bar]').getAttribute('width')), txt: r.lastElementChild.textContent })),
+              oldLine: /결정 카메라:/.test(el.closest('[data-testid=cmp-diag]').textContent || ''), cut: cut(el) }; }, cutIn.toString());
+          const top = Math.max(...cams.map((c) => c.n)), bad = [];
+          if (g.rows.length !== cams.length) bad.push(`rows ${g.rows.length} ≠ ${cams.length}`);
+          g.rows.forEach((r, i) => { const c = cams[i]; if (!c) return; if (r.cam !== c.cam || r.n !== c.n || r.txt !== String(c.n)) bad.push(`#${i} ${r.cam} ${r.n} '${r.txt}'`);
+            if (!close(r.len, (c.n / top) * g.W0, 0.01)) bad.push(`#${i} len ${r.len}`); });
+          if (g.oldLine) bad.push('old line'); if (g.cut.length) bad.push(`cut ${g.cut.length}`);
+          check(`N8 결정 카메라${tag} ${eq}: ${g.rows.map((r) => `${r.cam} ${r.n}`).join(' · ')} = compare cameras · bar = n ÷ ${top} × ${g.W0} · old line gone · cut 0`, bad.length === 0, bad);
+          await floorAll(dg.getByTestId('cmp-deccam'), 'N8');
+          if (OUT && vw === 1920) await shot(dg.getByTestId('cmp-deccam'), { path: `${OUT}/R10_N8_eqsummary_deccam_d1920.png` });
+        }
+        await W.closeAll(p);
+      }
       // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
       // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
       if (want(4) || want(21)) {

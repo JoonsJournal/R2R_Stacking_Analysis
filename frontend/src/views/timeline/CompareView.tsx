@@ -156,7 +156,7 @@ export function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; on
             );
           })}
           {d.variance && Object.keys(d.variance).length > 0 && <VarBar v={d.variance} tests={d.tests} />}{/* (rc10 #35 · U-187: the words as one 100 % bar — the table stays below) */}
-          {d.cameras.length > 0 && <div className="small" data-part="cameras">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
+          {d.cameras.length > 0 && <DecCams cams={d.cameras} />}{/* (rc10 N8 · U-187: the words as a bar per camera) */}
           <CamLeadLine eq={eq} />
           {d.trend && d.trend.days.length > 1 && <div data-part="trend"><TrendSpark t={d.trend} /></div>}
           {d.tests && d.tests.length > 0 && (
@@ -174,6 +174,21 @@ export function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; on
       )}
     </section>
   );
+}
+
+const DEC_W = 120;
+/** rc10 N8 (U-187): '결정 카메라: FP3 12 · FP4 5' — a bar per camera (the answer's order · one scale = the largest n · the n beside). */
+function DecCams({ cams }: { cams: { cam: string; n: number }[] }) {
+  const wd = useWinWords(), top = Math.max(0, ...cams.map((c) => c.n));
+  return (
+    <div className="small" data-part="cameras" data-testid="cmp-deccam" data-w={DEC_W} data-top={top} style={{ margin: '4px 0' }}>
+      <div className="panel-title">{wd('baro.cmp.decHead', {}, '결정 카메라 — 그 카메라에서 마진이 정해진 bar 수')}</div>
+      {cams.map((c) => <div key={c.cam} data-testid="cmp-deccam-row" data-cam={c.cam} data-n={c.n} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ width: 40, flex: 'none' }}>{c.cam}</span>
+        <svg width={DEC_W} height={12} style={{ flex: 'none' }} role="img" aria-label={`${c.cam} ${c.n}`}><rect x={0} y={1} width={DEC_W} height={10} fill="currentColor" fillOpacity={0.06} />
+          <rect data-testid="cmp-deccam-bar" x={0} y={1} width={top > 0 ? (Math.max(0, c.n) / top) * DEC_W : 0} height={10} fill="var(--accent, #3b82f6)" /></svg>
+        <span>{c.n}</span></div>)}
+    </div>);
 }
 
 const VAR_W = 240;

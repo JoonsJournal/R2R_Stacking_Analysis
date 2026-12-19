@@ -805,7 +805,7 @@ registerTerms({
   'baro.eqsummary.pickNone': '이 창에는 누를 것이 없음 — 결론은 \'결과\' 탭', 'baro.eqsummary.r.say': '결론', 'baro.eqsummary.r.read': '읽는 법: ● 설비 효과 · 선 95 % 범위 · 금 0 = 전체와 같음 · 오른쪽 = 마진이 더 남음',
   'baro.cmp.varHead': '설비 안 변동의 몫', 'baro.cmp.varRead': '읽는 법: 칸 = 설비 안 변동의 몫(합 100 %) · ▼ = p < 0.05(롤 위치는 bar 칸 안) — 몫 · p 는 아래 표',
   'baro.cmp.more': '자세히', 'baro.cmp.leadLead': '먼저 움직임', 'baro.cmp.leadEvent': '사건 몫', 'baro.cmp.leadRead': '읽는 법: 진한 막대 = 먼저 움직인 bar 의 몫 · 옅은 막대 = 사건 몫(한 눈금 100 %) · 굵은 이름 = 맨 위 카메라 · 빗금 = 표본 적음 — 수는 풍선 · 표는 자세히',
-  'baro.cmp.wiGainHead': '요인 상위 5 — 없애면 줄어드는 %p', 'baro.cmp.wiRead': '읽는 법: ● 지금 → 색 점 = 그 갈래를 없앤 뒤의 비율(한 축) · 막대 = 요인을 없애면 줄어드는 %p(한 눈금 = 가장 큰 것) — 글은 자세히',
+  'baro.cmp.decHead': '결정 카메라 — 그 카메라에서 마진이 정해진 bar 수', 'baro.cmp.wiGainHead': '요인 상위 5 — 없애면 줄어드는 %p', 'baro.cmp.wiRead': '읽는 법: ● 지금 → 색 점 = 그 갈래를 없앤 뒤의 비율(한 축) · 막대 = 요인을 없애면 줄어드는 %p(한 눈금 = 가장 큰 것) — 글은 자세히',
   'baro.eqtimeline.pickHint': '롤을 누르면(Ctrl 로 더) 그 롤들', 'baro.eqtimeline.st.hit': '나옴', 'baro.eqtimeline.st.none': '안 나옴', 'baro.eqtimeline.st.unseen': '볼 수 없음',
   'baro.eqtimeline.st.pending': '셈 중', 'baro.eqtimeline.p.change': '관리도 수준 바뀜 {a} → {b}', 'baro.eqtimeline.r.off': '끔', 'baro.eqtimeline.r.changes': '수준이 바뀐 롤 {n}',
   'baro.eqtimeline.r.marks': '{ph} — 나온 롤 {a} / 볼 수 있던 롤 {b}', 'baro.eqtimeline.r.read': '읽는 법: 막대 = 기록 갈래마다 수(한 눈금 = 가장 많은 갈래) · 게이지 = 현상이 나온 롤 ÷ 볼 수 있던 롤',

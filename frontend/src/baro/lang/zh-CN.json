@@ -840,6 +840,7 @@
  "baro.cmp.leadLead": "率先移动",
  "baro.cmp.leadEvent": "事件占比",
  "baro.cmp.leadRead": "读法：深色条 = 率先移动的 bar 占比 · 浅色条 = 事件占比（满刻度 100 %）· 粗体名称 = 首位相机 · 斜线 = 样本少 — 数值见气泡 · 表格在“详细”中",
+ "baro.cmp.decHead": "决定相机 — 余量由该相机决定的 bar 数",
  "baro.cmp.wiGainHead": "前 5 个因素 — 去除后减少的 %p",
  "baro.cmp.wiRead": "读法：● 当前 → 彩色点 = 去除该类别后的比例（同一轴）· 条 = 去除该因素后减少的 %p（满刻度 = 最大值）— 文字见“详细”",
  "baro.eqtimeline.pickHint": "单击卷(按 Ctrl 可多选)查看这些卷",
