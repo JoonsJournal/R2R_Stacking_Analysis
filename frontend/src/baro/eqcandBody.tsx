@@ -20,6 +20,9 @@ import { colMark, rowMark, rowTip, splitLine, splitWeak, type ColWord, type RowW
 import { PH7 } from './eqmapOptions';
 import type { Analysis } from './server';
 import { useWindowHandlers } from '../core/app/handlers';
+
+/** The ratio as times — the body table's 'x배' (rc9 S8-27c ①, merged: the gauge's value and the rc9 detail rows say the same). */
+export const badRatioText = (v: number | null | undefined): string => (v == null ? '–' : `${fmt(v, 2)}${t('baro.eqcand.p.badX')}`);
 import { runXlsx } from './exportJob';
 
 export type CandNext = { k: 'sample'; bars: number; rolls: number; min_bars?: number; min_rolls?: number } | { k: 'phen_pending' } | { k: 'phen_short'; read: number }
@@ -220,7 +223,7 @@ export function EqcandPicked(p: BodyProps) {
     ...(x.next.length ? [[t('baro.eqcand.p.next'), nextWords(x.next, false).join(' · ')] as [string, string]] : []),
   ];
   return <div data-testid="eqcand-picked" data-eq={x.equip}><DetailRows rows={[[t('baro.ed.eq'), x.equip]]} />
-    {k && <EffectBar e={k} id="eqcand-pick-eff" />}{k && k.bad_ratio != null && <Gauge a={k.bad_ratio} b={Math.max(2, k.bad_ratio)} mark={1} label={t('baro.eqcand.p.bad')} value={`${f(k.bad_ratio, 2)}${t('baro.eqcand.p.badX')}`} tip={t('baro.eqcand.p.badTip')} testid="eqcand-pick-bad" />}
+    {k && <EffectBar e={k} id="eqcand-pick-eff" />}{k && k.bad_ratio != null && <Gauge a={k.bad_ratio} b={Math.max(2, k.bad_ratio)} mark={1} label={t('baro.eqcand.p.bad')} value={badRatioText(k.bad_ratio)} tip={t('baro.eqcand.p.badTip')} testid="eqcand-pick-bad" />}
     <DetailRows rows={rows} /></div>;
 }
 /** '결과' (rc10 #13 · 차례 25): the rows by class as one stacked bar — 설비 순위's (#9 · GradeDistBar's form · a part = that class's
