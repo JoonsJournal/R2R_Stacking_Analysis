@@ -117,8 +117,16 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       const say = (await bar.getByTestId('whatif-m1bar-say').innerText().catch(() => '')).trim(), nch = Number(await bar.getAttribute('data-changed').catch(() => -1));
       const g0 = (await bar.getByTestId('whatif-m1bar-now-grade').innerText().catch(() => '')).trim(), g1 = (await bar.getByTestId('whatif-m1bar-after-grade').innerText().catch(() => '')).trim();
       const dark = await bar.locator('[data-testid=whatif-m1bar-after] tr[data-changed="1"]').count();
-      check(`⑦ 180° bar: "${say}" · 바뀐 지수 ${nch} · 굵은 줄 ${dark} · 지금 "${g0.slice(0, 40)}" = 뒤 "${g1.slice(0, 40)}"`,
-        /그대로/.test(say) && nch > 0 && dark === nch && g0.replace(/^.*?등급/, '') === g1.replace(/^.*?등급/, ''), { say, nch, dark, g0, g1 });
+      // (S8-27d ①: a mirrored scene ties two cameras at the same margin — the deciding camera's name may change; a tie (their rates
+      //  at the deciding layer within 0.05 %p) passes and is said)
+      const gEl0 = bar.getByTestId('whatif-m1bar-now-grade'), gEl1 = bar.getByTestId('whatif-m1bar-after-grade');
+      const c0 = await gEl0.getAttribute('data-deciding').catch(() => ''), c1 = await gEl1.getAttribute('data-deciding').catch(() => '');
+      const rates = JSON.parse((await gEl1.getAttribute('data-rates').catch(() => '')) || '{}');
+      const strip = (g, c) => g.replace(/^.*?등급/, '').replace(c || '\u0000', 'CAM');
+      const tie = c0 !== c1 && c0 && c1 && rates[c0] != null && rates[c1] != null && Math.abs(rates[c0] - rates[c1]) <= 0.05;
+      if (tie) console.log(`(동점 — ${c0} · ${c1}: ${rates[c0]} · ${rates[c1]} %)`);
+      check(`⑦ 180° bar: "${say}" · 바뀐 지수 ${nch} · 굵은 줄 ${dark} · 지금 "${g0.slice(0, 40)}" = 뒤 "${g1.slice(0, 40)}"${tie ? ` · 동점 — ${c0} · ${c1}` : ''}`,
+        /그대로/.test(say) && nch > 0 && dark === nch && (g0.replace(/^.*?등급/, '') === g1.replace(/^.*?등급/, '') || (tie && strip(g0, c0) === strip(g1, c1))), { say, nch, dark, g0, g1, c0, c1, rates });
     }
     { // ⑦b rc10 #1 (U-187): the cause words fold under '자세히' (none shown at first) · the waterfall pieces' µm = the words' µm
       const bar = body.getByTestId('whatif-m1bar'), c0 = bar.getByTestId('whatif-m1bar-now-cause');

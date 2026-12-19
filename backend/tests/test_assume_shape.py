@@ -78,7 +78,7 @@ def test_180_keeps_the_grade_and_margin_and_moves_the_shape(wired):
 
 def test_the_answer_and_its_errors(client, wired):
     ok = client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).json()
-    assert ok["turn"] == 90 and set(ok["now"]) == {"shape", "modes", "cause", "grade", "margin", "drop", "deciding", "pct"}
+    assert ok["turn"] == 90 and set(ok["now"]) == {"shape", "modes", "cause", "grade", "margin", "drop", "deciding", "deciding_rates", "pct"}
     assert client.get("/assume/bar-m1", params={"uid": "no-such-bar", "cam": 2, "turn": 90, "dataset": store.data.info["id"]}).status_code == 404
     assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 2, "turn": 45, "dataset": store.data.info["id"]}).status_code == 422
     assert client.get("/assume/bar-m1", params={"uid": wired, "cam": 9, "turn": 90, "dataset": store.data.info["id"]}).status_code == 422
@@ -197,3 +197,12 @@ def test_the_cause_carries_the_deciding_line_length(wired):
             assert c["len_um"] is not None and c["len_um"] > 0, c
             got = sum(f["um"] or 0.0 for f in c["factors"]) * 100 / c["len_um"]  # (S8-20 G8-1: every factor — the giving-back ones too)
             assert got <= 100 - (r[side]["margin"] or 0) + 0.5  # (the net of the factors is part of the margin taken — '나머지' ≥ 0)
+
+
+def test_the_deciding_rates_are_what_the_deciding_camera_was_chosen_from():
+    """rc10 S8-27d ①: the cameras' rates at the last layer with a margin — the deciding camera is the smallest; a tie shows as two equal."""
+    j = {"lp": [[90.0, 95.0, 88.0], [89.0, 87.5, 87.5]], "wp": [[92.0, 96.0, 90.0], [91.0, 88.0, 88.0]]}
+    r = shape._deciding_rates(j, ["FP1", "FP2", "FP3"])
+    assert r == {"FP1": 89.0, "FP2": 87.5, "FP3": 87.5}
+    assert shape._deciding(j, ["FP1", "FP2", "FP3"]) in ("FP2", "FP3")
+

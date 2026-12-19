@@ -22,7 +22,7 @@ import { TWIST, orangeCount, rollNames, sayFacts, sayGlue, sayParts } from './m1
 
 type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[]; len_um?: number | null };
 type Side = { shape: Record<string, number | null> | null; pct?: Record<string, number> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null; cause?: Cause | null;
-  grade: string | null; margin: number | null; drop: number | null; deciding: string | null };
+  grade: string | null; margin: number | null; drop: number | null; deciding: string | null; deciding_rates?: Record<string, number> | null };
 type Ans = { uid: string; cam: string; turn: number; now?: Side; after?: Side; changed?: string[]; grade_changed?: boolean; left?: string; margin_line?: MarginLine };
 const NOW = '#fb923c', ASSUMED = '#60a5fa';
 const rgbOf = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
@@ -73,7 +73,7 @@ export function WhatifM1Bar({ root, cam, turn, bars, twistPct, twistRaw, allRoll
   const col = (s: Side | undefined, which: 'now' | 'after') => (
     <div data-testid={`whatif-m1bar-${which}`} style={{ minWidth: 260 }}>
       <b>{which === 'now' ? t('baro.wi.m1bar.now') : t('baro.wi.m1bar.after', { cam: a?.cam ?? '', deg: turn })}</b>
-      <div data-testid={`whatif-m1bar-${which}-grade`}>{t('baro.wi.m1bar.grade', { g: s?.grade ?? '—', m: f(s?.margin, 1), drop: s?.drop ?? '—', cam: s?.deciding ?? '—' })}</div>
+      <div data-testid={`whatif-m1bar-${which}-grade`} data-deciding={s?.deciding ?? ''} data-rates={s?.deciding_rates ? JSON.stringify(s.deciding_rates) : ''}>{t('baro.wi.m1bar.grade', { g: s?.grade ?? '—', m: f(s?.margin, 1), drop: s?.drop ?? '—', cam: s?.deciding ?? '—' })}</div>
       <table className="small" style={{ marginTop: 4, borderCollapse: 'collapse', width: '100%' }}><tbody>
         {keys.map((k) => <tr key={k} data-key={k} data-changed={ch.has(k) ? 1 : 0} style={{ fontWeight: ch.has(k) ? 700 : 400, opacity: ch.has(k) ? 1 : 0.7 }}>
           <td style={{ padding: '2px 8px 2px 0', borderBottom: '1px solid var(--stroke-1)' }}>{ixName(k)}</td><td style={{ textAlign: 'right', padding: '2px 0', borderBottom: '1px solid var(--stroke-1)' }}>{f(s?.shape?.[k])}</td></tr>)}

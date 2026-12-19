@@ -64,6 +64,19 @@ def _deciding(j: dict, points: list[str]) -> str | None:
     return points[int(np.nanargmin(last))] if np.isfinite(last).any() else None
 
 
+def _deciding_rates(j: dict, points: list[str]) -> dict[str, float] | None:
+    """The cameras' rates (min of L · W, %) at that same last layer — the numbers `_deciding` chose from (a tie is two equal ones:
+    the mirror scene X34 · rc10 S8-27d ①)."""
+    lp, wp = np.asarray(j["lp"], float), np.asarray(j["wp"], float)
+    with np.errstate(all="ignore"):
+        r = np.fmin(lp, wp)
+    rows = np.where(np.isfinite(r).any(axis=1))[0]
+    if not len(rows):
+        return None
+    last = r[rows[-1]]
+    return {points[i]: round(float(v), 4) for i, v in enumerate(last) if i < len(points) and np.isfinite(v)}
+
+
 def _cause(x: dict, r: dict, params: dict) -> dict | None:
     """The factor waterfall at the deciding layer (barshape.cause.analyze — the cause windows' own) on these displacements and rates:
     the deciding layer · camera · axis and the factors by their part (µm toward the limit), largest first."""
@@ -119,7 +132,7 @@ def bar_m1(uid: str, cam: int, turn: int, key: str) -> dict | None:
         r = jd["_now"] if side == "now" else jd["_after"]
         sides[side] = {"shape": shape, "modes": _modes(cams, name, turned) if cams else None, "cause": _cause(x, r, params),
                        "grade": jd["grade0" if side == "now" else "grade1"], "margin": _num(jd["margin0" if side == "now" else "margin1"]),
-                       "drop": jd["drop0" if side == "now" else "drop1"], "deciding": _deciding(r, x["points"])}
+                       "drop": jd["drop0" if side == "now" else "drop1"], "deciding": _deciding(r, x["points"]), "deciding_rates": _deciding_rates(r, x["points"])}
     # (S7-190b ① 판 8 'bar 의 형상 — 지금 → 가정': each value's place among the data set's clean bars — app/barnorm's own population
     #  and percentile, nothing counted anew; the screen draws the biggest one's glyph on each side)
     try:
