@@ -89,3 +89,13 @@ export function gridStrip(vs: { k: string; v: number }[], x0: number, w: number)
   const span = hi && lo ? hi.v - lo.v : 0;
   return { hi, lo, x: (v) => (hi && lo && span > 0 ? x0 + ((v - lo.v) / span) * w : x0 + w / 2) };
 }
+
+/** #22 · #24 · #27 gauges: a / b on [0, 1] (0 when b is 0 — never NaN · never past full). */
+export const gaugeFrac = (a: number, b: number): number => (b > 0 && Number.isFinite(a) ? Math.max(0, Math.min(1, a / b)) : 0);
+/** #22 원인 흐름 '결과' (and the like): the n largest by `val` (the words' sort — large → small, stable on a tie) with their bar
+ *  lengths on one scale (the largest = w). */
+export function topBars<T>(xs: T[], val: (x: T) => number, n: number, w: number): { x: T; v: number; len: number }[] {
+  const s = [...xs].sort((a, b) => val(b) - val(a)).slice(0, n);
+  const m = s.length ? Math.max(0, val(s[0])) : 0;
+  return s.map((x) => ({ x, v: val(x), len: m > 0 ? (Math.max(0, val(x)) / m) * w : 0 }));
+}

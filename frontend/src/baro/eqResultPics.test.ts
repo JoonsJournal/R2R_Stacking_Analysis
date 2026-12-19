@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apartCounts, ctlScale, gridStrip, levelSegs, mapHi, paretoGeo, phRows, splitHalves } from './eqResultPics';
+import { apartCounts, ctlScale, gaugeFrac, gridStrip, levelSegs, mapHi, paretoGeo, phRows, splitHalves, topBars } from './eqResultPics';
 
 describe('eqResultPics (rc10 차례 23 ~)', () => {
   it('#19 per phenomenon: the equipment it came out in · the highest (first on a tie) · the column counted by state', () => {
@@ -53,5 +53,11 @@ describe('eqResultPics (rc10 차례 23 ~)', () => {
     const one = gridStrip([{ k: 'A|m', v: 3 }], 0, 80);
     expect(one.hi?.k).toBe('A|m'); expect(one.x(3)).toBe(40);
     expect(gridStrip([], 0, 80).hi).toBeNull();
+  });
+  it('#22 gauge a / b · the largest n on one scale (stable on a tie)', () => {
+    expect(gaugeFrac(3, 12)).toBe(0.25); expect(gaugeFrac(5, 0)).toBe(0); expect(gaugeFrac(13, 12)).toBe(1);
+    const t = topBars([{ k: 'a', v: 2 }, { k: 'b', v: 8 }, { k: 'c', v: 4 }, { k: 'd', v: 4 }, { k: 'e', v: 1 }], (x) => x.v, 4, 80);
+    expect(t.map((x) => [x.x.k, x.len])).toEqual([['b', 80], ['c', 40], ['d', 40], ['a', 20]]);
+    expect(topBars([], (x: number) => x, 4, 80)).toEqual([]);
   });
 });

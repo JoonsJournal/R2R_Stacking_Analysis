@@ -1,4 +1,4 @@
-// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 29): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
+// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 30): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
 // bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
@@ -27,7 +27,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       const p = await ctx.newPage(), tag = `@${vw}`;
       let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
+      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels|flowmany)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
       p.on('response', async (r) => { if (/\/eqview\/(map\?kind=B|quality\?)/.test(r.url()) && !/piece=split/.test(r.url()) && r.status() === 200) eqAns.grid = await r.json().catch(() => eqAns.grid); }); // (#20: the grid's answer — map B · quality)
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
@@ -480,6 +480,31 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_20_${k}_result_strip_d1920.png` });
           await W.closeAll(p);
         }
+      }
+      // ── #22 원인 흐름 '결과': the rolls read as one gauge (n_read ÷ n_rolls) · the four largest flows as bars (links[].value · one
+      // scale) · one words line (the third column)
+      if (want(22)) {
+        await fresh(); eqAns.flowmany = null; await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        await p.evaluate(() => { for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0 && el.querySelector('[role=treeitem]')) el.scrollTop = 0; });
+        await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(300);
+        await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.locator('.core-ribbon [data-cmd="open.causeflow"]').first().click();
+        await p.waitForSelector('[data-testid=causeflow-body][data-total]', { timeout: 180000 }); await p.waitForTimeout(1500); await detail();
+        const rs = p.getByTestId('causeflow-result').first(); await rs.getByTestId('causeflow-r-gauge').waitFor({ timeout: 60000 }); await p.waitForTimeout(500);
+        const a = eqAns.flowmany;
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), gg = el.querySelector('[data-testid=causeflow-r-gauge]');
+          return { ga: Number(gg.dataset.a), gb: Number(gg.dataset.b), gw: Number(gg.querySelector('svg').dataset.w), fw: Number(gg.querySelector('[data-testid=causeflow-r-gauge-fill]').getAttribute('width')),
+            bars: [...el.querySelectorAll('[data-testid=causeflow-r-bar]')].map((s) => ({ f: s.dataset.from, t: s.dataset.to, v: Number(s.dataset.v), W: Number(s.getAttribute('width')), len: Number(s.querySelector('rect').getAttribute('width')) })),
+            dd: el.querySelectorAll('dd').length, short: !!el.querySelector('[data-testid=causeflow-r-short]'), cut: cut(el) }; }, cutIn.toString());
+        if (!a) check(`#22 원인 흐름 '결과'${tag}: the flowmany answer was not seen`, false, null);
+        else {
+          const top = [...a.links].sort((x, y) => y.value - x.value).slice(0, 4), m = top.length ? top[0].value : 0;
+          const okBars = !a.enough ? g.bars.length === 0 && g.short : g.bars.length === top.length && g.bars.every((b, i) => b.f === top[i].from && b.t === top[i].to && b.v === top[i].value && close(b.len, m > 0 ? (b.v / m) * b.W : 0));
+          const ok = g.ga === a.n_read && g.gb === a.n_rolls && close(g.fw, a.n_rolls > 0 ? Math.min(1, a.n_read / a.n_rolls) * g.gw : 0) && okBars && g.dd <= 1 && g.cut.length === 0;
+          check(`#22 원인 흐름 '결과'${tag}: gauge ${g.ga} / ${g.gb} = n_read / n_rolls (fill ${g.fw.toFixed(1)} of ${g.gw}) · bars ${g.bars.length} = links' largest ${top.length} (${g.bars.map((b) => b.v).join(' · ')}) on one scale · words lines ${g.dd} · cut ${g.cut.length}`, ok, { g, top, n: [a.n_read, a.n_rolls, a.enough] });
+        }
+        await floorAll(rs, '#22');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_22_causeflow_result_gauge_bars_d1920.png` });
+        await W.closeAll(p);
       }
       await ctx.close();
     }

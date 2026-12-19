@@ -11,6 +11,8 @@ import type { BodyProps } from '../core/windows/kind';
 import { FlowSvg } from '../views/cause/SankeyTab';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import type { Analysis } from './server';
+import { topBars } from './eqResultPics';
+import { Gauge } from './resultGauge';
 
 export type FlowMany = { nodes: { id: string; col: number; n?: number; folded?: number }[]; links: { from: string; to: string; value: number }[]; words: Record<string, string>;
   n_rolls: number; n_read: number; enough: boolean; eps_total: number; eps_done: number; eps_short: number; job: { status: string } | null;
@@ -82,16 +84,30 @@ export function CauseflowBody({ resolved, win, report }: BodyProps) {
 export function CauseflowPicked() {
   return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="causeflow-picked">{t('baro.causeflow.pickNone')}</div>;
 }
-/** '결과': the rolls read · the third column's state (EPs judged) · the largest flows (the body's answer — shared). */
+/** '결과' (rc10 #22 · 차례 30 · U-187): the rolls read as one gauge (n_read ÷ n_rolls — the words' 'a / b' beside it) · the third
+ *  column's state one line · the four largest flows as bars (links[].value · one scale: the largest = full · 'from → to' 12 px
+ *  with its balloon · the count beside it). Not enough rolls read → the body's own '판단 불가' words, no bars. */
+const FL_W = 90;
 export function CauseflowResult(p: BodyProps) {
   const d = useShared(p.win);
   if (!d) return null;
   const name = (id: string) => flowWord(d, id);
-  const big = [...d.links].sort((a, b) => b.value - a.value).slice(0, 4);
-  const rows: [string, string][] = [
-    [t('baro.relation.r.data'), t('baro.causeflow.r.read', { a: d.n_read, b: d.n_rolls })],
-    [t('baro.causeflow.r.third'), thirdWords(d, !!d.job && (d.job.status === 'running' || d.job.status === 'queued'))],
-    ...(d.enough ? big.map((l, i) => [i === 0 ? t('baro.causeflow.r.big') : '', `${name(l.from)} → ${name(l.to)} · ${l.value}`] as [string, string]) : [[t('baro.causeflow.r.big'), t('baro.causeflow.short', { n: d.n_read })] as [string, string]]),
-  ];
-  return <div data-testid="causeflow-result" data-read={d.n_read} data-links={d.links.length}><DetailRows rows={rows} /></div>;
+  const big = topBars(d.links, (l) => l.value, 4, FL_W);
+  const rows: [string, string][] = [[t('baro.causeflow.r.third'), thirdWords(d, !!d.job && (d.job.status === 'running' || d.job.status === 'queued'))]];
+  return (
+    <div data-testid="causeflow-result" data-read={d.n_read} data-rolls={d.n_rolls} data-links={d.links.length}>
+      <Gauge testid="causeflow-r-gauge" a={d.n_read} b={d.n_rolls} label={t('baro.relation.r.data')} value={t('baro.causeflow.r.read', { a: d.n_read, b: d.n_rolls })} />
+      <DetailRows rows={rows} />
+      <div className="t-label" style={{ margin: '4px 12px 0' }}>{t('baro.causeflow.r.big')}</div>
+      {!d.enough ? <div className="t-label" data-testid="causeflow-r-short" style={{ margin: '0 12px 4px', color: 'var(--text-1)' }}>{t('baro.causeflow.short', { n: d.n_read })}</div> : big.length > 0 && (
+        <div style={{ margin: '0 12px 4px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `minmax(0, 1fr) ${FL_W}px max-content`, columnGap: 6, rowGap: 3, alignItems: 'center' }}>
+            {big.map(({ x: l, v, len }) => { const w = `${name(l.from)} → ${name(l.to)}`; return [
+              <span key={`n${l.from}|${l.to}`} className="t-label" title={`${w} · ${v}`} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>{w}</span>,
+              <svg key={`b${l.from}|${l.to}`} width={FL_W} height={12} data-testid="causeflow-r-bar" data-from={l.from} data-to={l.to} data-v={v} style={{ display: 'block' }}>
+                <title>{`${w} · ${v}`}</title><rect x={0} y={1} width={len} height={10} rx={2} fill="var(--accent)" /></svg>,
+              <span key={`v${l.from}|${l.to}`} className="t-label" style={{ color: 'var(--text-1)' }}>{v}</span>]; })}
+          </div>
+        </div>)}
+    </div>);
 }
