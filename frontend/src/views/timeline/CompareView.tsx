@@ -20,6 +20,8 @@ import { CompareGrid } from './CompareGrid';
 import { useWinHost, useWinWords } from '../../lib/winStore';
 import { varBar } from './varBar';
 import { leadRows } from './camLead';
+import { gainBars, wiTop, wiX } from './whatIfPics';
+import { CAUSE_COLORS } from '../../lib/palette';
 
 export type Ok = Extract<CompareResult, { available: true }>;
 export const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
@@ -307,19 +309,52 @@ function CamLeadLine({ eq }: { eq: string }) {
   );
 }
 
-/** K7 설비 만약 분석: the equipment's latest bars without each factor group and each top factor (on [계산]). */
+/** K7 설비 만약 분석: the equipment's latest bars without each factor group and each top factor (on [계산]).
+ *  rc10 N2 (U-187): the words as pictures — per group a dumbbell (now ● → that group removed, the group's colour · one axis
+ *  0 ~ 10 · 20 · 50 · 100 %) and the top factors' gain_pp as bars on one scale (the largest) · the words behind '자세히'. */
+const WI_W = 200, WI_LBL = 150, WI_FW = 120;
 function EquipWhatIf({ eq, cut }: { eq: string; cut: 'B' | 'C' }) {
   const [asked, setAsked] = useState<string | null>(null);
   const key = `${eq}|${cut}`, on = asked === key;
   const [r, err, , retry] = useAsync(() => (on ? api.equipWhatIf(eq, cut) : Promise.resolve(null)), [eq, cut, on]);
+  const wd = useWinWords();
+  const lbl = (k: string, name: string) => wd(`baro.lbl.${k}`, {}, name);
+  const pc = (v: number) => `${fmt(v * 100, 0)} %`;
+  const groups = r?.groups ?? [], top = wiTop([r?.now, ...groups.map((g) => g.share)]), bars = gainBars(r?.factors, WI_FW);
+  const row = { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } as const;
+  const name = { width: WI_LBL, flex: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
   return (
     <div className="small" data-part="whatif" data-testid="cmp-whatif">
       <b>설비 만약 분석</b> — 없애면 {cut} 이하 비율{' '}
       {!on ? <button type="button" className="btn sm" data-testid="cmp-whatif-run" onClick={() => setAsked(key)}>계산</button>
         : !r ? <LoadState err={err} onRetry={retry} compact /> : !r.n ? <span className="muted">마진 값이 있는 bar 없음 (DB 데이터셋만)</span> : (
-          <div data-testid="cmp-whatif-result">
-            지금 {fmt((r.now ?? 0) * 100, 0)} % (최근 bar {r.n}{r.n >= r.cap ? `, 최대 ${r.cap}` : ''}) · {(r.groups ?? []).map((g) => `${g.name.split(' (')[0]} ${fmt(g.share * 100, 0)} %`).join(' · ')}
-            <div>요인 상위 5: <TopFactors f={r.factors} /></div>
+          <div data-testid="cmp-whatif-result" data-now={r.now ?? ''} data-top={top}>
+            <div>지금 {pc(r.now ?? 0)} (최근 bar {r.n}{r.n >= r.cap ? `, 최대 ${r.cap}` : ''})</div>
+            {groups.length > 0 && <div data-testid="cmp-whatif-bells" data-w={WI_W}>
+              {groups.map((g) => { const x0 = wiX(r.now ?? 0, top, 4, WI_W), x1 = wiX(g.share, top, 4, WI_W), col = CAUSE_COLORS[g.key] ?? 'currentColor';
+                return <div key={g.key} style={row} data-testid="cmp-whatif-bell" data-key={g.key} data-v={g.share} data-gain={g.gain_pp}>
+                  <span style={name} title={lbl(g.key, g.name)}>{lbl(g.key, g.name)}</span>
+                  <svg width={WI_W + 8} height={14} style={{ flex: 'none' }} role="img" aria-label={`${lbl(g.key, g.name)} ${pc(r.now ?? 0)} → ${pc(g.share)}`}>
+                    <title>{`${pc(r.now ?? 0)} → ${pc(g.share)} (${g.gain_pp >= 0 ? '−' : '+'}${fmt(Math.abs(g.gain_pp), 0)} %p)`}</title>
+                    <line x1={4} x2={4 + WI_W} y1={7} y2={7} stroke="currentColor" strokeOpacity={0.15} />
+                    <line x1={x0} x2={x1} y1={7} y2={7} stroke={col} strokeWidth={2} strokeOpacity={0.6} />
+                    <circle data-testid="cmp-whatif-bell-now" cx={x0} cy={7} r={4.5} fill="currentColor" />
+                    <circle data-testid="cmp-whatif-bell-g" cx={x1} cy={7} r={3} fill={col} /></svg>
+                  <span style={{ whiteSpace: 'nowrap' }}>{pc(g.share)}</span></div>; })}
+              <div style={row}><span style={name} /><span style={{ width: WI_W + 8, display: 'flex', justifyContent: 'space-between', padding: '0 4px', boxSizing: 'border-box' }} className="muted" data-testid="cmp-whatif-axis">
+                <span>0 %</span><span>{pc(top / 2)}</span><span>{pc(top)}</span></span></div>
+            </div>}
+            {bars.length > 0 && <div data-testid="cmp-whatif-gains" data-w={WI_FW}>
+              <div className="muted">{wd('baro.cmp.wiGainHead', {}, '요인 상위 5 — 없애면 줄어드는 %p')}</div>
+              {bars.map((f) => <div key={f.key} style={row} data-testid="cmp-whatif-gain" data-key={f.key} data-v={f.gain_pp}>
+                <span style={name} title={lbl(f.key, f.name)}>{lbl(f.key, f.name)}</span>
+                <svg width={WI_FW + 8} height={12} style={{ flex: 'none' }}><rect data-testid="cmp-whatif-gain-bar" x={4} y={2} width={f.len} height={8} fill={f.gain_pp >= 10 ? '#C2410C' : 'currentColor'} fillOpacity={f.gain_pp >= 10 ? 0.9 : 0.55} /></svg>
+                <span className={f.gain_pp >= 10 ? 'warn-txt' : undefined} style={{ whiteSpace: 'nowrap' }}>−{fmt(Math.max(0, f.gain_pp), 0)} %p</span></div>)}
+            </div>}
+            <div className="muted" data-testid="cmp-whatif-read">{wd('baro.cmp.wiRead', {}, '읽는 법: ● 지금 → 색 점 = 그 갈래를 없앤 뒤의 비율(한 축) · 막대 = 요인을 없애면 줄어드는 %p(한 눈금 = 가장 큰 것) — 글은 자세히')}</div>
+            <details data-testid="cmp-whatif-more"><summary>{wd('baro.cmp.more', {}, '자세히')}</summary>
+              지금 {pc(r.now ?? 0)} (최근 bar {r.n}{r.n >= r.cap ? `, 최대 ${r.cap}` : ''}) · {groups.map((g) => `${g.name.split(' (')[0]} ${pc(g.share)}`).join(' · ')}
+              <div>요인 상위 5: <TopFactors f={r.factors} /></div></details>
           </div>)}
     </div>
   );

@@ -840,6 +840,8 @@
  "baro.cmp.leadLead": "Moved first",
  "baro.cmp.leadEvent": "Share of events",
  "baro.cmp.leadRead": "How to read: dark bar = share of bars that moved first · light bar = share of events (full scale 100 %) · bold name = top camera · hatched = few samples — numbers in the balloon · table under Details",
+ "baro.cmp.wiGainHead": "Top 5 factors — %p less if removed",
+ "baro.cmp.wiRead": "How to read: ● now → coloured dot = the share after removing that group (one axis) · bar = %p less if the factor is removed (full scale = the largest) — words under Details",
  "baro.eqtimeline.pickHint": "Click a roll (Ctrl for more) for those rolls",
  "baro.eqtimeline.st.hit": "Seen",
  "baro.eqtimeline.st.none": "Not seen",

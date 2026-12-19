@@ -132,6 +132,42 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await W.closeAll(p);
       }
+      // ── N2 설비 요약 진단 '설비 만약 분석' [계산]: per group a dumbbell (● now → that group removed) on one axis · the top factors' gain_pp
+      // bars (one scale = the largest) — both = the same GET /equipments/{eq}/whatif-equip the press asked · the words behind '자세히'
+      if (want('N2')) {
+        await fresh();
+        await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(300);
+        await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('.core-ribbon [data-cmd="open.eqsummary"]').first().click();
+        const bd = p.getByTestId('eqsummary-body').first(); await bd.waitFor({ timeout: 60000 });
+        const dg = bd.getByTestId('cmp-diag').first(); await dg.getByTestId('cmp-whatif-run').waitFor({ timeout: 120000 });
+        const eq = await dg.getAttribute('data-equip');
+        const got = p.waitForResponse((r) => /\/whatif-equip\?/.test(r.url()) && r.status() === 200, { timeout: 180000 });
+        await dg.getByTestId('cmp-whatif-run').click(); const api = await (await got).json();
+        await dg.getByTestId('cmp-whatif-result').waitFor({ timeout: 60000 });
+        const g = await dg.getByTestId('cmp-whatif').evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), rs = el.querySelector('[data-testid=cmp-whatif-result]');
+          const bl = el.querySelector('[data-testid=cmp-whatif-bells]'), W0 = Number(bl?.dataset.w ?? 0), gs = el.querySelector('[data-testid=cmp-whatif-gains]'), FW = Number(gs?.dataset.w ?? 0);
+          const bells = [...el.querySelectorAll('[data-testid=cmp-whatif-bell]')].map((b) => ({ k: b.dataset.key, v: Number(b.dataset.v), gain: Number(b.dataset.gain),
+            now: Number(b.querySelector('[data-testid=cmp-whatif-bell-now]').getAttribute('cx')), at: Number(b.querySelector('[data-testid=cmp-whatif-bell-g]').getAttribute('cx')) }));
+          const gains = [...el.querySelectorAll('[data-testid=cmp-whatif-gain]')].map((b) => ({ k: b.dataset.key, v: Number(b.dataset.v), len: Number(b.querySelector('rect').getAttribute('width')) }));
+          const more = el.querySelector('[data-testid=cmp-whatif-more]');
+          return { now: Number(rs.dataset.now), top: Number(rs.dataset.top), W0, FW, bells, gains, wordsHidden: !!more && !more.open && /요인 상위 5/.test(more.textContent || ''),
+            read: !!el.querySelector('[data-testid=cmp-whatif-read]'), cut: cut(el) }; }, cutIn.toString());
+        const bad = [], X = (v) => 4 + Math.max(0, Math.min(1, v / g.top)) * g.W0, gs = api.groups ?? [], fs = api.factors ?? [];
+        const topG = Math.max(0, ...fs.map((f) => f.gain_pp));
+        if (!close(g.now, api.now, 1e-12)) bad.push(`now ${g.now} ≠ ${api.now}`);
+        if (![0.1, 0.2, 0.5, 1].includes(g.top) || Math.max(api.now ?? 0, ...gs.map((x) => x.share)) > g.top + 1e-12) bad.push(`axis ${g.top}`);
+        if (g.bells.length !== gs.length) bad.push(`bells ${g.bells.length} ≠ groups ${gs.length}`);
+        g.bells.forEach((b, i) => { const a = gs[i]; if (!a) return; if (b.k !== a.key || !close(b.v, a.share, 1e-12) || !close(b.gain, a.gain_pp, 1e-9)) bad.push(`bell #${i} ${b.k} ${b.v}`);
+          if (!close(b.now, X(api.now ?? 0), 0.01) || !close(b.at, X(a.share), 0.01)) bad.push(`bell #${i} x ${b.now} · ${b.at}`); });
+        if (g.gains.length !== fs.length) bad.push(`gains ${g.gains.length} ≠ factors ${fs.length}`);
+        g.gains.forEach((b, i) => { const a = fs[i]; if (!a) return; if (b.k !== a.key || !close(b.v, a.gain_pp, 1e-9)) bad.push(`gain #${i} ${b.k}`);
+          if (!close(b.len, topG > 0 ? (Math.max(0, a.gain_pp) / topG) * g.FW : 0, 0.01)) bad.push(`gain #${i} len ${b.len}`); });
+        if (!g.wordsHidden) bad.push('words not behind 자세히'); if (!g.read) bad.push('no 읽는 법'); if (g.cut.length) bad.push(`cut ${g.cut.length}`);
+        check(`N2 설비 만약 분석${tag} ${eq}: now ${(g.now * 100).toFixed(1)} % · ${g.bells.map((b) => `${b.k} → ${(b.v * 100).toFixed(1)} %`).join(' · ')} (axis 0 ~ ${g.top * 100} %) · gains ${g.gains.map((b) => b.v.toFixed(1)).join(' · ')} %p = whatif-equip · words behind 자세히 · cut 0`, bad.length === 0, bad);
+        await floorAll(dg.getByTestId('cmp-whatif'), 'N2');
+        if (OUT && vw === 1920) await shot(dg.getByTestId('cmp-whatif'), { path: `${OUT}/R10_N2_eqsummary_whatif_d1920.png` });
+        await W.closeAll(p);
+      }
       // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
       // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
       if (want(4) || want(21)) {
