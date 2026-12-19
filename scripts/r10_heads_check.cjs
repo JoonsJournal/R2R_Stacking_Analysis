@@ -205,6 +205,39 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await W.closeAll(p);
       }
+      // ── #32 · 차례 35 롤 진단 ④ 후보: each candidate's '% (lo ~ hi)' as 원인 분석's candidate bar (● · fill = p · whisker ends = range_p
+      // — the numbers its range words are built from) · the range words only in the balloon · ⑤ 맞는 / 어긋난 words on one line per factor
+      if (want(32)) {
+        await fresh(); diagAns = null;
+        await unfold(p.locator('[role=treeitem][aria-level="2"]').first()); await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(500);
+        await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rolldiag"]');
+        const pn = p.getByTestId('diag-panel').first(); await p.locator('[data-testid=diag-panel][data-level]').first().waitFor({ timeout: 300000 }); await p.waitForTimeout(800);
+        const d = diagAns;
+        await pn.evaluate((el) => el.querySelectorAll('[data-testid=diag-cands] details').forEach((x) => { x.open = true; }));
+        const g = await pn.evaluate((el) => {
+          const cands = [...el.querySelectorAll('[data-testid=diag-cand]')].map((c) => { const sv = c.querySelector(':scope > summary [data-testid=cand-bar]'), W = Number(sv?.dataset.w ?? 0);
+            const rg = sv?.querySelector('[data-testid=cand-bar-range]'), dot = sv?.querySelector('[data-testid=cand-bar-dot]'), sm = c.querySelector(':scope > summary').cloneNode(true);
+            sm.querySelectorAll('svg').forEach((x) => x.remove());
+            return { id: c.dataset.id, bars: c.querySelectorAll(':scope > summary [data-testid=cand-bar]').length, p: sv ? Number(sv.dataset.p) : null, W,
+              cx: dot ? Number(dot.getAttribute('cx')) - 3 : null, x1: rg ? Number(rg.getAttribute('x1')) - 3 : null, x2: rg ? Number(rg.getAttribute('x2')) - 3 : null,
+              tip: sv?.querySelector('title')?.textContent ?? '', text: sm.textContent }; });
+          const facs = [...el.querySelectorAll('[data-testid=diag-factor-match]')].map((f) => ({ h: f.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(f).lineHeight) || parseFloat(getComputedStyle(f).fontSize) * 1.4 }));
+          const box = el.getBoundingClientRect(), out = [...el.querySelectorAll('[data-testid=diag-cands] svg, [data-testid=diag-cands] span')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
+          return { cands, facs, out }; });
+        if (!d) check(`#32 롤 진단 후보${tag}: the diagnosis answer was not seen`, false, null);
+        else {
+          const by = Object.fromEntries(d.candidates.map((c) => [c.id, c])), X = (v, w) => Math.max(0, Math.min(w, v * w));
+          const bad = g.cands.filter((x) => { const c = by[x.id]; if (!c) return true; const r = c.range_p;
+            return x.bars !== 1 || !close(x.p, c.p, 1e-9) || !close(x.cx, X(c.p, x.W), 0.01) || (r ? !(close(x.x1, X(Math.min(...r), x.W), 0.01) && close(x.x2, X(Math.max(...r), x.W), 0.01)) : x.x1 != null)
+              || x.tip !== `${c.pct} (${c.range[0]} ~ ${c.range[1]})` || x.text.includes(`(${c.range[0]} ~ ${c.range[1]})`); });
+          const multi = g.facs.filter((f) => f.h > f.lh * 1.5).length, withR = d.candidates.filter((c) => c.range_p).length;
+          check(`#32 롤 진단 후보${tag}: ${g.cands.length} candidates = the answer's ${d.candidates.length} · one bar each · ● = p · whisker ends = range_p (${withR} with numbers) · range words only in the balloon · bad ${bad.length} · 맞는 / 어긋난 lines > 1: ${multi} of ${g.facs.length} · out ${g.out}`,
+            g.cands.length === d.candidates.length && withR === d.candidates.length && bad.length === 0 && multi === 0 && g.out === 0, { bad: bad.slice(0, 3), facs: g.facs.slice(0, 3) }); // (no candidate in the answer → no bar: the big copy's first rolls · the scene X33 (EQ=SCX33A) has five)
+          await floorAll(pn.getByTestId('diag-cands'), '#32');
+          if (OUT && vw === 1920) await shot(pn.getByTestId('diag-cands'), { path: `${OUT}/R10_32_rolldiag_cand_bars_d1920.png` });
+        }
+        await W.closeAll(p);
+      }
       // ── #7 설비 순위 머리: rc8's summary sentence drawn from its numbers — the variance shares as one stacked bar (parts = /compare
       // variance · sum 1 ± 0.01) · the margin-use top three as bars on one scale (= factors[0..2].mean_pp) · one visible line · the sentence behind 자세히
       if (want(7) || want(9)) {

@@ -560,7 +560,7 @@ export type FpLayersBar = { channels?: string[]; uid: string; label: string; rol
 export type FpLayers = { equip_id: string; product: string; rolls: string[]; cams: { name: string; corner: string | null; xy: [number, number] }[]; bars: FpLayersBar[] };
 /** RC6 4-5 진단 (design 8.1 — GET /equipments/{eq}/roll-diagnosis). */
 export type DiagEvidence = { id: string; text: string; kind: 'info' | 'support' | 'oppose' | 'unknown'; link?: { tab?: string; bar?: string; row?: string } | null; need?: string };
-export type DiagCand = { id: string; side: 'roll' | 'equip' | 'camera'; cases: string[]; score: number; p: number; pct: string; range: [string, string]; strength: string;
+export type DiagCand = { id: string; side: 'roll' | 'equip' | 'camera'; cases: string[]; score: number; p: number; pct: string; range: [string, string]; range_p?: [number, number]; strength: string;
   support: { fact: string; text: string; bundle: string }[]; oppose: { fact: string; text: string; bundle: string }[]; check: string; lean?: string | null };
 export type Diagnosis = {
   equip_id: string; product: string; rolls: string[]; level: number; head: { inside: string; rho: string | null; rho_v?: number | null; along: string }; impact: string;

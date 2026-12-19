@@ -5,6 +5,7 @@
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
 import { JudgeStrips } from './cause/judgeStrip';
 import { checkRows, px } from './cause/checkFirst';
+import { CandBar } from './cause/candBar';
 import { StairPicture } from './cause/stair';
 import { CamDots } from './cause/camDots';
 import { RollDates, TestMark } from './cause/tabPics';
@@ -379,7 +380,7 @@ function Candidates({ f, onPick, picked, cases, level }: { f: CauseFamily; onPic
           <div className="row" style={{ gap: 6 }}><b>{c.id}</b> {Lko(`hyp_${c.id}`)}{c.side === 'camera' && <span className="chip">카메라</span>}
             {last(c.id) && <span className="chip" data-testid="cause-cand-case" title={last(c.id)!.memo}>확인함: {last(c.id)!.answer}</span>}
             {level <= 1 ? <span style={{ marginLeft: 'auto' }} className="muted" data-testid="cause-cand-strength">{c.strength} · 근거 {c.support.length}{c.oppose.length ? ` · 반대 ${c.oppose.length}` : ''}</span>  /* (검토 R6-4: one roll — a candidate's % only shows the prior's shape) */
-              : <><span style={{ marginLeft: 'auto', ['--w' as string]: `${Math.round(c.p * 100)}%`, background: `linear-gradient(90deg, ${SIDE_COLOR[c.side]} ${Math.round(c.p * 100)}%, transparent ${Math.round(c.p * 100)}%)` }} className="diag-bar" /><span>{c.pct}</span></>}</div>
+              : <><span style={{ marginLeft: 'auto', display: 'inline-flex' }}><CandBar p={c.p} range={c.range_p} color={SIDE_COLOR[c.side]} words={`${c.pct} (${c.range[0]} ~ ${c.range[1]})`} /></span><span>{c.pct}</span></>}</div>{/* (rc10 #32: the bar the roll diagnosis shares — ● p · whisker = range) */}
           <div className="small">{c.support.map((x) => <span key={x} className="ok">✔ {x} </span>)}{c.oppose.map((x) => <span key={x} className="bad">✘ {x} </span>)}
             {c.unknown.map((x) => <span key={x} className="muted">? {x} </span>)}</div>
         </button>))}

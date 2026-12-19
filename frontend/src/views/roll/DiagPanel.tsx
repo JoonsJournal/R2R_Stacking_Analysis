@@ -15,6 +15,7 @@ import { useWinLink } from '../../lib/winLink';
 import { useWinStore, useWinWords, useWinWordsNode } from '../../lib/winStore';
 import { levelColor, LEVEL_KO } from '../../lib/effect';
 import { headBack, marginSegs } from './diagHead';
+import { CandBar, CAND_SIDE_COLOR } from '../cause/candBar';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
@@ -56,9 +57,9 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
               <span className={`diag-bar${one ? ' hatched' : ''}`} style={{ ['--w' as string]: `${Math.round(diag.sides[s].p * 100)}%` }} />
               {one ? <span className="muted">{diag.trust.rolls < 1 ? wn('baro.dg.short', { a: diag.sides[s].range[0], b: diag.sides[s].range[1] }, <>견줄 롤이 모자람 · {diag.sides[s].range[0]} ~ {diag.sides[s].range[1]}</>) : wn('baro.dg.cannot', { n: diag.trust.rolls, a: diag.sides[s].range[0], b: diag.sides[s].range[1] }, <>가를 수 없음 (롤 {diag.trust.rolls}개) · {diag.sides[s].range[0]} ~ {diag.sides[s].range[1]}</>)}</span>
                 : <span>{diag.sides[s].pct} ({diag.sides[s].range[0]} ~ {diag.sides[s].range[1]})</span>}</div>
-            {diag.candidates.filter((c) => c.side === s && shown(c)).slice(0, 3).map((c) => <Cand key={c.id} c={c} />)}
+            {diag.candidates.filter((c) => c.side === s && shown(c)).slice(0, 3).map((c) => <Cand key={c.id} c={c} one={one} />)}
             {diag.candidates.some((c) => c.side === s && !shown(c)) && <details className="small"><summary className="muted">{wn('baro.dg.weak', { n: diag.candidates.filter((c) => c.side === s && !shown(c)).length }, <>약함 · 배제 {diag.candidates.filter((c) => c.side === s && !shown(c)).length}개</>)}</summary>
-              {diag.candidates.filter((c) => c.side === s && !shown(c)).map((c) => <Cand key={c.id} c={c} />)}</details>}
+              {diag.candidates.filter((c) => c.side === s && !shown(c)).map((c) => <Cand key={c.id} c={c} one={one} />)}</details>}
           </div>))}
         {diag.other != null && <p className="small muted">{wn('baro.dg.other', { other: diag.other, und: diag.undecided ? wd('baro.dg.undecided', { u: diag.undecided }, '') : '' }, <>그 밖의 원인 {diag.other}{diag.undecided ? ` · 아직 가르지 못한 몫 ${diag.undecided}` : ''} · 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님</>)}</p>}
         <p className="small muted" data-testid="diag-from-cause">{wn('baro.dg.fromCause', { more: (diag.families?.length ?? 0) > 1 ? wd('baro.dg.families', { n: diag.families!.length, first: diag.families![0].title }, '') : '' }, <>⑤ 원인 분석과 같은 계산{(diag.families?.length ?? 0) > 1 ? ` — 찾은 것 ${diag.families!.length}개 가운데 첫째(${diag.families![0].title}). 나머지는 ⑤ 에서` : ''}</>)}</p></section>
@@ -68,7 +69,8 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
             <div key={f.id} className="diag-factor" data-testid="diag-factor">
               <div><b title={wd(`baro.lbl.hyp_${f.id}`, {}, L(`hyp_${f.id}`))}>{f.id} {wd(`baro.lbl.hyp_${f.id}`, {}, Lko(`hyp_${f.id}`))}</b> · {f.strength}</div>
               {f.quantity && <div>{wn('baro.dg.qty', { q: f.quantity }, <>물리량: {f.quantity}</>)}</div>}
-              <div>{wn('baro.dg.match', { m: f.match.join(' · ') || '—', a: f.against.join(' · ') || '—' }, <>맞는 것: {f.match.join(' · ') || '—'} · 어긋난 것: {f.against.join(' · ') || '—'}</>)}</div>
+              <div data-testid="diag-factor-match" title={`${f.match.join(' · ') || '—'} / ${f.against.join(' · ') || '—'}`} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{/* (rc10 #32: the words on one line — all of them in the balloon) */}
+                {wn('baro.dg.match', { m: f.match.join(' · ') || '—', a: f.against.join(' · ') || '—' }, <>맞는 것: {f.match.join(' · ') || '—'} · 어긋난 것: {f.against.join(' · ') || '—'}</>)}</div>
               {f.unknown.length > 0 && <div className="muted">{wn('baro.dg.unknown', { u: f.unknown.join(' · ') }, <>판정 불가: {f.unknown.join(' · ')}</>)}</div>}
             </div>))}</div>)}
         {diag.factors.some((f) => f.excluded) && <details className="small"><summary className="muted">{wn('baro.dg.excluded', { n: diag.factors.filter((f) => f.excluded).length }, <>이미 배제한 요인 {diag.factors.filter((f) => f.excluded).length}개</>)}</summary>
@@ -85,7 +87,7 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
   );
 }
 
-function Cand({ c }: { c: DiagCand }) {
+function Cand({ c, one = false }: { c: DiagCand; one?: boolean }) {
   const S = useWinStore(); // (5단계 차례 5: a 2판 window — the stress is the group's (Q3); the old frame: the app store)
   const wd = useWinWords(), wn = useWinWordsNode();
   const focus = S((s) => s.rtFocus);
@@ -93,7 +95,8 @@ function Cand({ c }: { c: DiagCand }) {
   return (
     <details className="diag-cand small" data-testid="diag-cand" data-id={c.id} data-strength={c.strength}>
       <summary onClick={() => S.getState().set({ rtFocus: focus?.label === key ? null : { label: key, bars: [] } })}>
-        <b>{c.id}</b> {wd(`baro.lbl.hyp_${c.id}`, {}, Lko(`hyp_${c.id}`))} — {c.pct} ({c.range[0]} ~ {c.range[1]}) · {c.strength} · {wn('baro.dg.counts', { s: c.support.length, o: c.oppose.length }, <>근거 {c.support.length} · 반대 {c.oppose.length}</>)}
+        <b>{c.id}</b> {wd(`baro.lbl.hyp_${c.id}`, {}, Lko(`hyp_${c.id}`))} <CandBar p={c.p} range={c.range_p} color={CAND_SIDE_COLOR[c.side]} faint={one} words={`${c.pct} (${c.range[0]} ~ ${c.range[1]})`} />{/* (rc10 #32 · U-187: '% (lo ~ hi)' as 원인 분석's candidate bar — the range words in its balloon) */}
+        {' '}{c.pct} · {c.strength} · {wn('baro.dg.counts', { s: c.support.length, o: c.oppose.length }, <>근거 {c.support.length} · 반대 {c.oppose.length}</>)}
         {c.side === 'camera' && <span className="chip">{wd('baro.dg.camera', {}, '카메라')}</span>}{c.lean && <span className="muted">{wn('baro.dg.lean', { l: c.lean }, <> · 근거 하나에 크게 기댐({c.lean})</>)}</span>}</summary>
       <div>{wn('baro.dg.cases', { c: c.cases.map((k) => `${k} ${wd(`baro.lbl.case_${k}`, {}, Lko(`case_${k}`))}`).join(' · ') }, <>관련 유형: {c.cases.map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}</>)}</div>
       {c.support.length > 0 && <div>{wn('baro.dg.support', { t: c.support.map((x) => x.text).join(' · ') }, <>지지: {c.support.map((x) => x.text).join(' · ')}</>)}</div>}
