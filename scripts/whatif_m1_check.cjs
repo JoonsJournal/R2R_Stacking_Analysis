@@ -53,7 +53,26 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       && ks[1]?.[0] === 'grade' && ks[1]?.[1] === moved && (await at('data-grade-moved')) === (moved ? '1' : '0') && (moved ? txt.includes(`등급 ${G0} → ${G1}`) : txt.includes(`등급 ${G0} 그대로`))
       && Math.abs(Number(await at('data-v0')) - Number(f2(tw[0]))) < 1e-3 && Math.abs(Number(await at('data-v1')) - Number(f2(tw[1]))) < 1e-3 && Number(await at('data-band-n')) === n && Number(await at('data-band-m')) === m && txt.includes(`마진 ${M0} → ${M1} %`);
     check(`${tag} 판 8 §2-2 한 줄: "${txt}" · 등급 ${G0} → ${G1}(바뀜 ${moved}) · 마진 ${M0} → ${M1} · 비틀림 ${tw[0]} → ${tw[1]} · 주황 칸 ${n} → ${m}`, ok, { ks, n, m, attrs: [await at('data-v0'), await at('data-band-n'), await at('data-band-m')] });
-    if (OUT) { await ln.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await shot(bar, { path: `${OUT}/R10_p8_say_${tag}_d${process.env.W || 1920}.png` }); }
+    if (OUT) { await ln.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await shot(bar, { path: `${OUT}/R10_p8_say_${tag}${process.env.SUF || ''}_d${process.env.W || 1920}.png` }); }
+  };
+  const flowCheck = async (body, tag) => { // (rc10 판 8 §2-1: '함께 달라지는 것' — two strips · the points = /assume/bars twist of the span's bars · the bigger change on top · the way said)
+    const bar = body.getByTestId('whatif-m1bar'), fl = bar.getByTestId('whatif-m1bar-flow'); await fl.waitFor({ timeout: 30000 }).catch(() => {});
+    if (!(await fl.count())) { check(`${tag} 판 8 §2-1 흐름: 없음`, false, {}); return; }
+    const key = await body.getAttribute('data-key');
+    const ans = await p.evaluate(async (k) => { const ds = await (await fetch('/api/datasets')).json(), id = (ds.find((d) => d.default) ?? ds[0]).id;
+      return await (await fetch(`/api/assume/bars?dataset=${encodeURIComponent(id)}&key=${encodeURIComponent(k)}`)).json(); }, key);
+    const uids = await bar.getByTestId('whatif-m1bar-pick').locator('option').evaluateAll((l) => l.map((o) => o.value));
+    const mid = (xs) => { const s = xs.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; };
+    const want = [['twist', 0, 1], ['tilt', 2, 3]].map(([k, i0, i1]) => { const d = [], n0 = [], n1 = [];
+      for (const u of uids) { const r = ans.twist?.[u] ?? []; if (r[i0] != null) n0.push(r[i0]); if (r[i1] != null) n1.push(r[i1]); if (r[i0] != null && r[i1] != null) d.push(Math.abs(r[i1]) - Math.abs(r[i0])); }
+      const md = mid(d); return { k, n0: n0.length, n1: n1.length, size: mid(d.map(Math.abs)), dir: md == null || md === 0 ? 0 : Math.sign(md) }; }).sort((a, b) => (b.size ?? -1) - (a.size ?? -1));
+    const got = await fl.getByTestId('whatif-m1bar-flow-strip').evaluateAll((l) => l.map((g) => ({ k: g.getAttribute('data-key'), size: Number(g.getAttribute('data-size')), dir: Number(g.getAttribute('data-dir')),
+      n0: Number(g.querySelector('[data-testid=whatif-m1bar-flow-now]').getAttribute('data-n')), n1: Number(g.querySelector('[data-testid=whatif-m1bar-flow-after]').getAttribute('data-n')) })));
+    const way = await fl.getAttribute('data-way'), wd = want.map((x) => x.dir), wway = !wd[0] && !wd[1] ? 'none' : !wd[0] || !wd[1] ? 'one' : wd[0] === wd[1] ? (wd[0] < 0 ? 'down' : 'up') : 'apart';
+    const said = (await fl.getByTestId('whatif-m1bar-flow-way').innerText()).trim(), rolls = await fl.getByTestId('whatif-m1bar-flow-roll').count();
+    const ok = uids.length <= 300 && Number(await fl.getAttribute('data-n')) === uids.length && got.length === 2 && got.every((g, i) => g.k === want[i].k && g.n0 === want[i].n0 && g.n1 === want[i].n1 && Math.abs(g.size - want[i].size) < 1e-9 && g.dir === want[i].dir) && way === wway && rolls >= 1;
+    check(`${tag} 판 8 §2-1 흐름: bar ${uids.length} · 롤 ${rolls} · 위 = ${got.map((g) => `${g.k}(가운데 ${g.size.toFixed(2)} · ${g.dir})`).join(' · ')} · "${said}"(${way})`, ok, { got, want, way, wway });
+    if (OUT) { await fl.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await shot(fl, { path: `${OUT}/R10_p8_flow_${tag}${process.env.SUF || ''}_d${process.env.W || 1920}.png` }); }
   };
   try {
     // ① 90°
@@ -84,6 +103,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       if (OUT && has) { await m4.scrollIntoViewIfNeeded(); await shot(m4, { path: `${OUT}/M1_matrix_twist_d1920.png` }); }
       check(`⑨ 판 8 §3 [비틀림]: 단추 ${has} · ${await m4.getAttribute('data-metric')} · 높이 ${h0} → ${h1}`, has === 1 && (await m4.getAttribute('data-metric')) === 'twist' && h1 > 2 * h0, { h0, h1 });
     }
+    await flowCheck(body, '90');
     await sayCheck(body, '90', true);
     await p.context().close();
     // ② 180° — no grade moves · said · ② ③ folded
@@ -137,6 +157,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
       check(`⑧ 3D [지금 | 가정] 180°: 칸 ${has} · 그림 ${canvas} · "${words.slice(0, 70)}"`, has === 1 && canvas === 1 && /테 = 지금|옅은 테/.test(words) && /180°/.test(words), { has, canvas, words });
       if (OUT && has) { await three.scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(body.getByTestId('whatif-m1bar'), { path: `${OUT}/M1_3d_180_d${process.env.W || 1920}.png` }); }
     }
+    await flowCheck(body, '180');
     await sayCheck(body, '180', false);
     if (OUT) await shot(body, { path: `${OUT}/M1_whatif_180_d1920.png` });
     await p.context().close();

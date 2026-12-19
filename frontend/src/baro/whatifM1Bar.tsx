@@ -16,6 +16,8 @@ import { MATRIX_METRIC } from './optCarry';
 import { M1MarginLine, type MarginLine } from './m1MarginLine';
 import { M1Factors, facName } from './m1Factors';
 import { M1Modes } from './m1Modes';
+import { flowOf } from './m1Flow';
+import { M1Flow } from './m1FlowView';
 import { TWIST, orangeCount, rollNames, sayFacts, sayGlue, sayParts } from './m1Say';
 
 type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[]; len_um?: number | null };
@@ -29,7 +31,7 @@ const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
 const f = (v: number | null | undefined, k = 2) => (v == null ? '—' : (Math.abs(v) < 0.5 * 10 ** -k ? 0 : v).toFixed(k));
 const ixName = (k: string) => { const m = MATRIX_METRIC[k] ?? k; const w = t(`baro.opt.margin.metric.${m}`); return w.startsWith('baro.') ? m : w; };
 
-export function WhatifM1Bar({ root, cam, turn, bars, twistPct, allRolls }: { root: string; cam: number; turn: number; bars: { uid: string; roll: string }[];
+export function WhatifM1Bar({ root, cam, turn, bars, twistPct, twistRaw, allRolls }: { root: string; cam: number; turn: number; bars: { uid: string; roll: string }[];
   /** rc10 판 8 §2 (the matrix's own answer — /assume/bars): per bar the twist place now · assumed · and [twist0, twist1, tilt0, tilt1] */ twistPct?: Record<string, [number | null, number | null]> | null; twistRaw?: Record<string, (number | null)[]> | null; /** the matrix's row order */ allRolls?: string[] }) {
   // (the span's bars in their order · the first roll's middle one first)
   const first = useMemo(() => { const r0 = bars[0]?.roll; const of = bars.filter((b) => b.roll === r0); return of[Math.floor(of.length / 2)]?.uid ?? bars[0]?.uid ?? null; }, [bars]);
@@ -146,6 +148,10 @@ export function WhatifM1Bar({ root, cam, turn, bars, twistPct, allRolls }: { roo
             <span style={{ display: 'inline-block', width: 10, height: 10, background: ASSUMED, margin: '0 4px 0 10px', verticalAlign: 'middle' }} />{t('baro.wi.m1bar.keyAfter', { cam: a.cam, deg: turn })}
             <div>{t('baro.wi.m1bar.three', { cam: a.cam, deg: turn, x: three.exag })}</div></div>
         </div>}</div>}
+      {a && !a.left && (() => { // (rc10 판 8 §2-1: '함께 달라지는 것' — the span's bars along the rolls, the matrix's own twist · tilt now / assumed)
+        const fl = flowOf(bars, twistRaw, allRolls ?? []);
+        return fl ? <M1Flow flow={fl} allRolls={allRolls ?? []} /> : null;
+      })()}
       {a && !a.left && (() => { // (rc10 판 8 §2-2: '현장이 읽는 한 줄' — the answers on the screen only · '판정이 아니라 가정' last)
         const span = [...new Set(bars.map((b) => String(b.roll)))];
         const band = orangeCount(bars.map((b) => b.uid), twistPct), rolls = rollNames(span, allRolls ?? span);
