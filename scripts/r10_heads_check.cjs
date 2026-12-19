@@ -203,6 +203,21 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           await floorAll(hd, '#7');
           if (OUT && vw === 1920) await shot(hd, { path: `${OUT}/R10_7_eqrank_head_d1920.png` });
         }
+        if (want(9)) { // ── #9 설비 순위 '결과': the classes as one stacked bar (part = cls count ÷ the equipment · counts in balloons) · one word line
+          await detail(); const rs = p.getByTestId('eqrank-result').first(); await rs.getByTestId('eqrank-cls-svg').waitFor({ timeout: 60000 });
+          const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), sv = el.querySelector('[data-testid=eqrank-cls-svg]');
+            return { n: Number(el.dataset.n), W: Number(sv.dataset.w), svgs: el.querySelectorAll('svg').length,
+              segs: [...sv.querySelectorAll('[data-testid=eqrank-cls-seg]')].map((r) => ({ c: r.dataset.cls, v: Number(r.dataset.v), w: Number(r.getAttribute('width')), tip: r.querySelector('title')?.textContent ?? '' })),
+              keys: [...el.querySelectorAll('[data-testid=eqrank-cls-key]')].map((k) => k.textContent.trim()), dd: el.querySelectorAll('dd').length,
+              folded: !!el.querySelector('details[data-testid=eqrank-result-more]:not([open])'), say: el.querySelector('[data-testid=eqrank-result-say]')?.textContent ?? '', cut: cut(el) }; }, cutIn.toString());
+          const by = {}; for (const e of api.effects) by[e.cls] = (by[e.cls] ?? 0) + 1;
+          const order = ['문제', '보통', '우수', '표본 적음', '자료 부족'].filter((k) => by[k]);
+          const ok = g.svgs === 1 && g.n === api.effects.length && g.segs.length === order.length && g.segs.every((x, i) => x.c === order[i] && x.v === by[x.c] && close(x.w / g.W, by[x.c] / g.n, 0.005) && x.tip === `${x.c} ${x.v} / ${g.n}`)
+            && g.keys.join('|') === order.join('|') && g.dd <= 1 && g.folded && g.say === api.summary && g.cut.length === 0;
+          check(`#9 설비 순위 '결과'${tag}: one stacked bar · ${g.segs.map((x) => `${x.c} ${x.v}`).join(' · ')} = the answer's classes ÷ ${g.n} · counts in balloons · key words only · word lines ${g.dd} · summary behind 자세히 ${g.folded} · cut ${g.cut.length}`, ok, { g, by });
+          await floorAll(rs, '#9');
+          if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_9_eqrank_result_cls_d1920.png` });
+        }
         await W.closeAll(p);
       }
       await ctx.close();

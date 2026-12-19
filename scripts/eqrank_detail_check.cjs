@@ -33,7 +33,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     check(`② row ${eq} pressed → its grounds ("${txt.slice(0, 90)}") · the body marks it (${marked})`, got === eq && /판정/.test(txt) && /설비 효과/.test(txt) && marked >= 1, { got, txt, marked });
     await tab('result');
     const n = Number(await p.getByTestId('eqrank-result').getAttribute('data-n')), rtxt = (await p.getByTestId('eqrank-result').innerText()).replace(/\s+/g, ' ');
-    const sum = [...rtxt.matchAll(/(문제|보통|우수|표본 적음|자료 부족) (\d+)/g)].reduce((a, m) => a + Number(m[2]), 0);
+    const sum = (await p.locator('[data-testid=eqrank-result] [data-testid=eqrank-cls-seg]').evaluateAll((l) => l.map((e) => Number(e.getAttribute('data-v'))))).reduce((a, v) => a + v, 0); // (rc10 #9: the counts are the bar's parts)
     check(`③ '결과': classes add up to the rows (${sum} = ${n}) · "${rtxt.slice(0, 100)}"`, sum === n && /요약/.test(rtxt), { sum, n, rtxt });
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     if (await p.locator('[data-testid=start]').count()) await p.click('[data-testid=start] [data-cmd="dialog.close"]');

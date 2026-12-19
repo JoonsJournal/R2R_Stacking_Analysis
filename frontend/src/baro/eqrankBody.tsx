@@ -21,7 +21,7 @@ import { fmt } from '../lib/format';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { MODELFIT } from './modelfit';
-import { EqrankHead } from './eqrankHead';
+import { ClsBar, EqrankHead } from './eqrankHead';
 import './oldParts.css';
 
 export const EQRANK_OPTIONS: OptionDef[] = [
@@ -188,16 +188,12 @@ export function EqrankPicked(p: BodyProps) {
   ];
   return <div data-testid="eqrank-picked" data-eq={x.equip}><DetailRows rows={rows} /></div>;
 }
-/** '결과': the classes' counts (rc8's) · rc8's one-line summary · the data. */
+/** '결과': the classes as one stacked bar (rc10 #9 · the counts in its balloons) · the data in one line · rc8's one-line summary behind 자세히. */
 export function EqrankResult(p: BodyProps) {
   const r = useRank(p);
   if (!r) return null;
-  const by: Record<string, number> = {};
-  for (const e of r.effects) by[e.cls] = (by[e.cls] ?? 0) + 1;
-  const rows: [string, string][] = [
-    ...['문제', '보통', '우수', '표본 적음', '자료 부족'].filter((k) => by[k]).map((k) => [k, String(by[k])] as [string, string]),
-    [t('baro.eqrank.r.say'), r.summary],
-    [t('baro.relation.r.data'), t('baro.eqrank.r.datav', { b: r.n_bars, e: r.n_equipments, ng: r.n_ng })],
-  ];
-  return <div data-testid="eqrank-result" data-n={r.effects.length}><DetailRows rows={rows} /></div>;
+  const rows: [string, string][] = [[t('baro.relation.r.data'), t('baro.eqrank.r.datav', { b: r.n_bars, e: r.n_equipments, ng: r.n_ng })]];
+  return <div data-testid="eqrank-result" data-n={r.effects.length}><ClsBar effects={r.effects} colors={CLS_COLOR} /><DetailRows rows={rows} />
+    {r.summary && <details data-testid="eqrank-result-more" style={{ margin: '2px 12px' }}><summary className="t-label" style={{ cursor: 'pointer' }}>{t('baro.eqrank.more')}</summary>
+      <div className="t-body" data-testid="eqrank-result-say">{r.summary}</div></details>}</div>;
 }
