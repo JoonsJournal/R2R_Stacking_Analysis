@@ -12,7 +12,10 @@ import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import type { TargetRef } from '../core/targets/types';
 import { EqGrid, type GridHit, type GridMenu } from './eqgrid/EqGrid';
-import { floor, seq } from './eqgrid/ramp';
+import { floor, seq, ZERO } from './eqgrid/ramp';
+import { color } from '../core/style/theme';
+import { bandSegs } from './headPics';
+import { mapHi, phRows, ST_ORDER } from './eqResultPics';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion } from './eqview/question';
 import { CellCard } from './eqview/CellCard';
@@ -163,17 +166,41 @@ export function EqmapPicked(p: BodyProps) {
   }
   return <div data-testid="eqmap-picked" data-n={rows.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}><DetailRows rows={out} /></div>;
 }
-/** '결과': per phenomenon — the equipment with a share · the highest one; the cells by state. */
+/** '결과' (rc10 #19 · 차례 23): per phenomenon one row — a small bar = the highest equipment's share (one scale: the map's colour
+ *  scale end, its colour the map's) with that equipment and value beside it (the row's one word line) · under the bar the
+ *  phenomenon's cells by state as a strip (its counts in the balloons) · a key of the states with their totals · '읽는 법' one
+ *  line. The same counts and picks the words were made of (eqResultPics.phRows — nothing new). */
+const PH_W = 72, ST_FILL: Record<string, string> = { pending: 'none', none: 'none' };
 export function EqmapResult(p: BodyProps) {
   const d = useMap(p);
   if (!d) return null;
-  const st: Record<string, number> = {};
-  for (const k of Object.keys(d.cells)) st[d.cells[k].state] = (st[d.cells[k].state] ?? 0) + 1;
-  const rows: [string, string][] = d.cols.map((c) => {
-    const xs = d.rows.map((r) => ({ r: r.id, x: d.cells[`${r.id}|${c.id}`] })).filter((h) => h.x?.state === 'some');
-    const top = xs.sort((a, b) => (b.x!.v ?? 0) - (a.x!.v ?? 0))[0];
-    return [phName(c.id), xs.length ? t('baro.eqmap.r.ph', { n: xs.length, eq: top.r, v: pct(top.x!.v) }) : t('baro.eqmap.p.nothing')] as [string, string];
-  });
-  rows.push([t('baro.eqmap.r.cells'), ['some', 'zero', 'short', 'pending', 'none'].filter((k) => st[k]).map((k) => `${t(`baro.eqmap.r.st.${k}`)} ${st[k]}`).join(' · ')]);
-  return <div data-testid="eqmap-result" data-rows={d.rows.length} data-cells={Object.keys(d.cells).length}><DetailRows rows={rows} /></div>;
+  const ph = phRows(d.rows, d.cols, d.cells), hi = mapHi(d.cells), fl = floor();
+  const tot = ST_ORDER.map((_, i) => ph.reduce((a, r) => a + r.st[i], 0));
+  const stFill = (k: string) => ST_FILL[k] ?? (k === 'some' ? seq(fl + (1 - fl) * 0.6, 0, 1) : k === 'zero' ? ZERO() : 'url(#eqmap-r-hatch)');
+  const stStroke = (k: string) => (k === 'pending' || k === 'none' ? color('text-3') : 'var(--surface-1)');
+  return (
+    <div data-testid="eqmap-result" data-rows={d.rows.length} data-cells={Object.keys(d.cells).length} data-hi={hi} style={{ margin: '4px 12px' }}>
+      <svg width={0} height={0} style={{ position: 'absolute' }} aria-hidden><defs><pattern id="eqmap-r-hatch" width={4} height={4} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1={0} y1={0} x2={0} y2={4} stroke={color('text-2')} strokeWidth={1.5} /></pattern></defs></svg>
+      <div style={{ display: 'grid', gridTemplateColumns: `minmax(0, max-content) ${PH_W}px minmax(0, max-content)`, columnGap: 6, rowGap: 4, alignItems: 'center' }}>
+        {ph.map((r) => { const segs = bandSegs(r.st, PH_W), bw = r.top ? Math.max(1, (r.top.v / hi) * PH_W) : 0; return [
+          <span key={`n${r.ph}`} className="t-label" title={phName(r.ph)} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(`baro.eqmap.head.${r.ph}`)}</span>,
+          <svg key={`s${r.ph}`} width={PH_W} height={20} data-testid="eqmap-r-ph" data-ph={r.ph} data-n={r.n} data-eq={r.top?.eq ?? ''} data-v={r.top?.v ?? ''} data-w={PH_W} style={{ display: 'block' }}>
+            <title>{r.n ? t('baro.eqmap.r.ph', { n: r.n, eq: r.top!.eq, v: pct(r.top!.v) }) : t('baro.eqmap.p.nothing')}</title>
+            <rect x={0} y={1} width={PH_W} height={9} fill="none" stroke={color('stroke-2')} strokeWidth={0.5} />
+            {r.top && <rect data-testid="eqmap-r-top" x={0} y={1} width={bw} height={9} fill={seq(fl + (1 - fl) * Math.min(1, r.top.v / hi), 0, 1)} />}
+            {ST_ORDER.map((k, i) => (segs[i].w > 0 ? <rect key={k} data-testid="eqmap-r-st" data-state={k} data-v={r.st[i]} x={segs[i].x + 0.5} y={13} width={Math.max(0.5, segs[i].w - 1)} height={6}
+              fill={stFill(k)} stroke={stStroke(k)} strokeWidth={k === 'pending' || k === 'none' ? 0.75 : 0} strokeDasharray={k === 'pending' ? '2 1.5' : undefined}>
+              <title>{`${phName(r.ph)} · ${t(`baro.eqmap.r.st.${k}`)} ${r.st[i]}`}</title></rect> : null))}
+          </svg>,
+          <span key={`v${r.ph}`} className="t-label" data-testid="eqmap-r-say" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            title={r.n ? t('baro.eqmap.r.ph', { n: r.n, eq: r.top!.eq, v: pct(r.top!.v) }) : undefined}>{r.top ? `${r.top.eq} ${pct(r.top.v)}` : '—'}</span>]; })}
+      </div>
+      <div className="t-label" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 10, marginTop: 4 }}>
+        {ST_ORDER.map((k, i) => (tot[i] > 0 ? <span key={k} data-testid="eqmap-r-key" data-state={k} data-v={tot[i]} style={{ whiteSpace: 'nowrap' }}>
+          <svg width={10} height={9} aria-hidden style={{ marginRight: 4, verticalAlign: 'baseline' }}><rect x={0.5} y={0.5} width={9} height={8} fill={stFill(k)} stroke={stStroke(k)} strokeWidth={k === 'pending' || k === 'none' ? 0.75 : 0} strokeDasharray={k === 'pending' ? '2 1.5' : undefined} /></svg>
+          {t(`baro.eqmap.r.st.${k}`)} {tot[i]}</span> : null))}
+      </div>
+      <div className="t-label muted" data-testid="eqmap-r-read" style={{ marginTop: 2 }}>{t('baro.eqmap.r.read', { hi: pct(hi) })}</div>
+    </div>);
 }

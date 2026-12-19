@@ -27,6 +27,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       const p = await ctx.newPage(), tag = `@${vw}`;
       let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
       await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
@@ -285,6 +286,37 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           okBars && okReps && okPick && g.listWords === 0 && g.cut.length === 0, { g: { ...g, reps: g.reps.slice(0, 2) }, pu, ptxt });
         await floorAll(rs, '#26');
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_26_rolloverlay_result_bars_d1920.png` });
+        await W.closeAll(p);
+      }
+      // ── #19 현상 지도 '결과': per phenomenon a bar = the highest equipment's share (one scale = the map legend's end) · a state strip
+      // under it (parts = that column's cells by state) · one word per phenomenon (that equipment + value)
+      const eqWin = async (cmd, ready) => { await fresh(); await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
+        await p.locator(`.core-ribbon [data-cmd="${cmd}"]`).first().click(); await p.locator(ready).first().waitFor({ timeout: 180000 }); await p.waitForTimeout(1200); };
+      if (want(19)) {
+        await eqWin('open.eqmap', '[data-testid=eqgrid][data-ready="1"]'); await detail();
+        const rs = p.getByTestId('eqmap-result').first(); await rs.getByTestId('eqmap-r-ph').first().waitFor({ timeout: 60000 });
+        const a = eqAns.map?.map;
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+          return { hi: Number(el.dataset.hi), ph: [...el.querySelectorAll('[data-testid=eqmap-r-ph]')].map((s) => ({ ph: s.dataset.ph, n: Number(s.dataset.n), eq: s.dataset.eq, v: s.dataset.v === '' ? null : Number(s.dataset.v), W: Number(s.dataset.w),
+            bw: s.querySelector('[data-testid=eqmap-r-top]') ? Number(s.querySelector('[data-testid=eqmap-r-top]').getAttribute('width')) : 0,
+            st: [...s.querySelectorAll('[data-testid=eqmap-r-st]')].map((r) => ({ k: r.dataset.state, v: Number(r.dataset.v) })) })),
+            says: el.querySelectorAll('[data-testid=eqmap-r-say]').length, dd: el.querySelectorAll('dd').length, keys: [...el.querySelectorAll('[data-testid=eqmap-r-key]')].map((k) => ({ k: k.dataset.state, v: Number(k.dataset.v) })), cut: cut(el) }; }, cutIn.toString());
+        if (!a) check(`#19 현상 지도 '결과'${tag}: the map answer was not seen`, false, null);
+        else {
+          let hi = 0; for (const c of Object.values(a.cells)) if (c.v != null && c.v > hi) hi = c.v; hi = Math.max(0.1, hi);
+          const wantPh = a.cols.map((c) => { const st = {}; let top = null, n = 0;
+            for (const r of a.rows) { const x = a.cells[`${r.id}|${c.id}`]; if (!x) continue; st[x.state] = (st[x.state] ?? 0) + 1; if (x.state === 'some') { n += 1; if (!top || (x.v ?? 0) > top.v) top = { eq: r.id, v: x.v ?? 0 }; } }
+            return { ph: c.id, n, top, st }; });
+          const okPh = g.ph.length === wantPh.length && g.ph.every((x, i) => { const w = wantPh[i]; return x.ph === w.ph && x.n === w.n && (w.top ? x.eq === w.top.eq && close(x.v, w.top.v, 1e-9) && close(x.bw, Math.max(1, (w.top.v / hi) * x.W)) : x.v == null && x.bw === 0)
+            && x.st.length === Object.keys(w.st).length && x.st.every((s) => s.v === w.st[s.k]); });
+          const all = {}; for (const c of Object.values(a.cells)) all[c.state] = (all[c.state] ?? 0) + 1;
+          const okKeys = g.keys.length === Object.keys(all).length && g.keys.every((k) => k.v === all[k.k]);
+          check(`#19 현상 지도 '결과'${tag}: rows ${g.ph.length} = phenomena · bars = the highest share (${g.ph.filter((x) => x.v != null).map((x) => `${x.ph} ${x.eq} ${(x.v * 100).toFixed(1)}`).join(' · ')} %) on the legend's scale ${(hi * 100).toFixed(1)} % · strips = the column's states · key totals = the cells (${Object.entries(all).map(([k, v]) => `${k} ${v}`).join(' · ')}) · words ${g.says} (one per phenomenon) · list words ${g.dd} · cut ${g.cut.length}`,
+            okPh && okKeys && close(g.hi, hi, 1e-9) && g.says === g.ph.length && g.dd === 0 && g.cut.length === 0, { g: { ...g, ph: g.ph.slice(0, 3) }, wantPh: wantPh.slice(0, 3) });
+        }
+        await floorAll(rs, '#19');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_19_eqmap_result_bars_d1920.png` });
         await W.closeAll(p);
       }
       await ctx.close();

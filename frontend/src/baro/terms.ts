@@ -792,7 +792,7 @@ registerTerms({
   'baro.relation.r.data': '자료',
   'baro.eqmap.pickHint': '설비 줄이나 칸을 누르면 그 설비의 현상', 'baro.eqmap.p.cell': '누른 칸', 'baro.eqmap.p.nothing': '나온 현상 없음',
   'baro.eqmap.r.ph': '설비 {n} · 가장 높음 {eq} {v}', 'baro.eqmap.r.cells': '칸', 'baro.eqmap.r.st.some': '나옴', 'baro.eqmap.r.st.zero': '0 %',
-  'baro.eqmap.r.st.short': '표본 적음', 'baro.eqmap.r.st.pending': '셈 중', 'baro.eqmap.r.st.none': '자료 없음',
+  'baro.eqmap.r.st.short': '표본 적음', 'baro.eqmap.r.st.pending': '셈 중', 'baro.eqmap.r.st.none': '자료 없음', 'baro.eqmap.r.read': '읽는 법: 막대 = 가장 높은 설비의 몫(끝 = {hi}) · 아래 띠 = 칸의 상태 수 — 수는 풍선',
   'baro.eqpareto.pickHint': '막대를 누르면 그 요인', 'baro.eqpareto.p.at': '차례(큰 쪽부터)', 'baro.eqpareto.p.factor': '요인', 'baro.eqpareto.p.mean': '평균 손실', 'baro.eqpareto.p.share': '몫',
   'baro.eqpareto.p.cum': '누적', 'baro.eqpareto.p.few': '80 % 안', 'baro.eqpareto.p.in': '듦(먼저 볼 것)', 'baro.eqpareto.p.out': '안 듦',
   'baro.eqpareto.r.few': '80 % 까지 {k} 개', 'baro.eqpareto.r.data': 'bar {n} · 설비 {e} · 요인 {f}',
