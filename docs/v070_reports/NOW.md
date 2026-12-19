@@ -1,3 +1,9 @@
+**12/19 18:35 — S8-27d ③ 훑기 끝 · 늘 보이는 둘 + 드문 하나를 rc9 `8a03933e` 에(rc10 merge `f3081125` · 유닛 rc9 994 · rc10 1051) · rc9 머리 = `8a03933e`**
+
+- 훑은 곳 **95**(JSX · 글 틀 · 풍선 · DetailRows · t() 칸 · ?? 기본값) — 서버의 열쇠를 그대로 보이는 곳 **늘 보임 2 · 드묾 · 옛 틀 4 · 열쇠 길 · 쓰레기 3**.
+- rc9 에 고침(새 낱말 일곱 세 말 · 시험 +1): ① 영향 보기 ② 평면 점 풍선 '· big' → '영향 큼 · 작음 · 없음 · 판단 불가'(모르는 열쇠 '—') ② bar 상세 '상태' 'ng' → 'NG' ③ 비슷한 것 찾기 why=missing 에 낱말이 없어 '⟨baro.sim.left.missing⟩' 이 보이던 것.
+- **rc10 으로 미룬 것(드묾)**: 셈 칸 실패의 까닭(cell.why 'wrongRoot' · 'failed' · 'restarted')이 '계산하지 못함 — wrongRoot' · '불러오기 실패 restarted' 로 보이는 곳 열 남짓(core/results/store · CellSay · LoadState 를 쓰는 몸들) · 표 받기 실패의 '{why}' 에 job status · 옛 틀(shell/StatusLine · DetailPane)의 job 이름 · 'ng' · CauseView 의 relation 이 없을 때 'undefined' · 진단의 family title 이 없을 때 key. 의도한 것(설정 열쇠를 베껴 넣으라고 보이는 RolltrendSummary)은 그대로.
+
 **12/19 18:27 — S8-27d ① ② 끝 · ③ 훑는 중: ② rc9 `e4ecabc6`('가를 수' 줄 → 낱말 표의 말 '가를 수 없음 — 까닭: 롤 3 이상을 읽은 모델이 하나뿐' · 모르는 열쇠는 '—' · splitWords.rowSay · 시험 +1 · 새 낱말 0 · 유닛 993) · 사진 R9_split_word_eqcand_d1920 · rc10 merge `af813eae`(유닛 1050). **rc9 머리 = `e4ecabc6`**. ① rc10 `bc7905a9`: whatif_m1 ⑦ 동점 — 답에 결정 카메라를 고른 수 deciding_rates(_deciding 이 고른 바로 그 수 · backend/app/assume · barshape 0 · 시험 +1) · 점검은 두 카메라 차 ≤ 0.05 %p 면 지남 · **거울 장면 X34 16 / 16(동점 FP3 · FP2 89.9167 = 89.9167)** · 큰 사본 16 / 16. ③ 화면이 서버 열쇠를 그대로 그리는 곳 — 읽기만으로 훑는 중(찾은 수는 다음 단락). 내 서버 0.**
 
 **12/19 17:59 — S8-27c ② ③ ④ 올림(rc10 머리 `d302860a` · 유닛 1049 · core · barshape · backend app 0) · 내 서버 0**
