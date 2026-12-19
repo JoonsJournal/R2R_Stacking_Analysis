@@ -79,3 +79,13 @@ export function levelSegs(vals: number[], w: number): { x: number; w: number; v:
   let x = 0;
   return vals.map((v, i) => { const sw = Math.max(0, (v / 100) * w), s = { x, w: sw, v, big: i === bi }; x += sw; return s; });
 }
+
+/** #20 현상 지도 B · 설비 × 모델 비교 '결과': the cells with a value on one dot strip [x0, x0 + w] — its ends = the lowest ~ the
+ *  highest value (the words' own picks: the values sorted high → low (stable — the cells' order on a tie), the first = 높은 칸 ·
+ *  the last = 낮은 칸) · one value only → the middle. */
+export function gridStrip(vs: { k: string; v: number }[], x0: number, w: number): { hi: { k: string; v: number } | null; lo: { k: string; v: number } | null; x: (v: number) => number } {
+  const s = [...vs].sort((a, b) => b.v - a.v);
+  const hi = s[0] ?? null, lo = s[s.length - 1] ?? null;
+  const span = hi && lo ? hi.v - lo.v : 0;
+  return { hi, lo, x: (v) => (hi && lo && span > 0 ? x0 + ((v - lo.v) / span) * w : x0 + w / 2) };
+}

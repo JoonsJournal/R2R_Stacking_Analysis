@@ -801,7 +801,7 @@ registerTerms({
   'baro.eqlevels.pickHint': '지수 줄을 누르면 그 지수의 레벨 몫', 'baro.eqlevels.p.big': '가장 큰 레벨', 'baro.eqlevels.r.big': '가장 큼: {p}',
   'baro.eqlevels.r.data': 'bar {n} · 설비 {e} · 지수 {k}', 'baro.eqlevels.r.read': '읽는 법: 지수마다 100 % · 진한 칸 = 가장 큰 레벨(나머지 옅게) · 칸 안의 수 = % · 모든 수는 풍선',
   'baro.eqgrid.pickHint': '설비 줄 · 모델 열 · 칸을 누르면 그 값', 'baro.eqgrid.p.none': '값 있는 칸 없음', 'baro.eqgrid.r.colour': '색', 'baro.eqgrid.r.val': '값 있음',
-  'baro.eqgrid.r.size': '설비 {r} × 모델 {c}', 'baro.eqgrid.r.hi': '가장 높은 칸', 'baro.eqgrid.r.lo': '가장 낮은 칸',
+  'baro.eqgrid.r.size': '설비 {r} × 모델 {c}', 'baro.eqgrid.r.hi': '가장 높은 칸', 'baro.eqgrid.r.lo': '가장 낮은 칸', 'baro.eqgrid.r.read': '읽는 법: 점 = 값 있는 칸 · 두 끝 = 가장 낮은(▼) ~ 가장 높은(▲) 칸 — 이름 · 수는 풍선',
   'baro.eqsummary.pickNone': '이 창에는 누를 것이 없음 — 결론은 \'결과\' 탭', 'baro.eqsummary.r.say': '결론', 'baro.eqsummary.r.read': '읽는 법: ● 설비 효과 · 선 95 % 범위 · 금 0 = 전체와 같음 · 오른쪽 = 마진이 더 남음',
   'baro.eqtimeline.pickHint': '롤을 누르면(Ctrl 로 더) 그 롤들', 'baro.eqtimeline.st.hit': '나옴', 'baro.eqtimeline.st.none': '안 나옴', 'baro.eqtimeline.st.unseen': '볼 수 없음',
   'baro.eqtimeline.st.pending': '셈 중', 'baro.eqtimeline.p.change': '관리도 수준 바뀜 {a} → {b}', 'baro.eqtimeline.r.off': '끔', 'baro.eqtimeline.r.changes': '수준이 바뀐 롤 {n}',

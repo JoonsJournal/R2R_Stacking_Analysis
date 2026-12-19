@@ -28,6 +28,8 @@ import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { denomLine } from './eqmapBody'; // (U-180 §2-2: one function for the denominator)
 import { carryCell, clearCarry } from './carry';
+import { gridStrip } from './eqResultPics';
+import { color, theme } from '../core/style/theme';
 
 type Answer = { map: GridData; l1?: { done: number; total: number }; cause?: Record<string, CauseMark> }; // (U-175: the cause ledger's verdicts — map B)
 const pct = (v: number | undefined | null) => (v == null ? '–' : `${Math.round(v * 1000) / 10} %`);
@@ -213,21 +215,43 @@ export function makeGridParts(initial: string) {
     for (const c of selC.slice(0, 6)) out.push([c, line(d.rows.map((r) => ({ id: r.id, x: d.cells[`${r.id}|${c}`] })))]);
     return <div data-testid="eqgrid-picked" data-n={selR.length + selC.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}><DetailRows rows={out} /></div>;
   }
-  /** '결과': the colour · rows × columns · the cells by state · the highest and lowest cell told. */
+  /** '결과' (rc10 #20 · 차례 29 · U-187): the colour · rows × columns · the cells by state (one line) · the cells with a value on one
+   *  dot strip — its ends = the lowest ~ the highest cell (▼ · ▲ marks · the values at the ends · the cells' names under them ·
+   *  everything in balloons) · '읽는 법' one line. The '가장 높은 · 낮은 칸' lines are gone — the marks say them. */
   function Result(p: BodyProps) {
     const { d, colour } = useGrid(p, initial);
     if (!d) return null;
+    const th = theme();
     const st: Record<string, number> = {};
     const vs: { k: string; v: number }[] = [];
     for (const k of Object.keys(d.cells)) { const x = d.cells[k]; st[x.state] = (st[x.state] ?? 0) + 1; if (told(x)) vs.push({ k, v: x.v! }); }
-    vs.sort((a, b) => b.v - a.v);
     const rows: [string, string][] = [
       [t('baro.eqgrid.r.colour'), colourName(colour)],
       [t('baro.relation.r.data'), t('baro.eqgrid.r.size', { r: d.rows.length, c: d.cols.length })],
       [t('baro.eqmap.r.cells'), ['some', 'zero', 'short', 'pending', 'none'].filter((k) => st[k]).map((k) => `${colour.k === 'q' && k === 'some' ? t('baro.eqgrid.r.val') : t(`baro.eqmap.r.st.${k}`)} ${st[k]}`).join(' · ')],
-      ...(vs.length ? [[t('baro.eqgrid.r.hi'), `${vs[0].k.replace('|', ' · ')} ${valOf(colour, vs[0].v)}`] as [string, string], [t('baro.eqgrid.r.lo'), `${vs[vs.length - 1].k.replace('|', ' · ')} ${valOf(colour, vs[vs.length - 1].v)}`] as [string, string]] : []),
     ];
-    return <div data-testid="eqgrid-result" data-rows={d.rows.length} data-cols={d.cols.length}><DetailRows rows={rows} /></div>;
+    const SW = 232, X0 = 8, g = gridStrip(vs, X0, SW - 2 * X0), cy = 12, key = (k: string) => k.replace('|', ' · ');
+    const ink1 = color('text-1', th), ink3 = color('text-3', th), acc = color('accent', th);
+    return (
+      <div data-testid="eqgrid-result" data-rows={d.rows.length} data-cols={d.cols.length} data-told={vs.length}>
+        <DetailRows rows={rows} />
+        {g.hi && g.lo && (
+          <div style={{ margin: '4px 12px' }}>
+            <svg width={SW} height={40} data-testid="eqgrid-r-strip" data-n={vs.length} data-lo={g.lo.v} data-hi={g.hi.v} data-x0={X0} data-w={SW - 2 * X0} style={{ display: 'block' }}>
+              <line x1={X0} x2={SW - X0} y1={cy} y2={cy} stroke={color('chart-rule', th)} strokeWidth={1} />
+              {vs.map((c) => <circle key={c.k} data-testid="eqgrid-r-dot" data-k={c.k} data-v={c.v} cx={g.x(c.v)} cy={cy} r={3} fill={ink3} fillOpacity={0.55}><title>{`${key(c.k)} ${valOf(colour, c.v)}`}</title></circle>)}
+              <path data-testid="eqgrid-r-lo" data-k={g.lo.k} data-v={g.lo.v} d={`M${g.x(g.lo.v) - 5} ${cy - 10} h10 l-5 7 z`} fill={acc}><title>{`${t('baro.eqgrid.r.lo')} ${key(g.lo.k)} ${valOf(colour, g.lo.v)}`}</title></path>
+              <path data-testid="eqgrid-r-hi" data-k={g.hi.k} data-v={g.hi.v} d={`M${g.x(g.hi.v) - 5} ${cy - 3} h10 l-5 -7 z`} fill={acc}><title>{`${t('baro.eqgrid.r.hi')} ${key(g.hi.k)} ${valOf(colour, g.hi.v)}`}</title></path>
+              <text x={X0} y={cy + 22} fontSize={12} fill={ink1} textAnchor="start">{valOf(colour, g.lo.v)}</text>
+              {g.hi !== g.lo && <text x={SW - X0} y={cy + 22} fontSize={12} fill={ink1} textAnchor="end">{valOf(colour, g.hi.v)}</text>}
+            </svg>
+            <div className="t-label" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: SW, fontSize: 12 }}>
+              <span title={`${t('baro.eqgrid.r.lo')} ${key(g.lo.k)}`} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>▼ {key(g.lo.k)}</span>
+              {g.hi !== g.lo && <span title={`${t('baro.eqgrid.r.hi')} ${key(g.hi.k)}`} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, textAlign: 'right' }}>▲ {key(g.hi.k)}</span>}
+            </div>
+            <div className="t-label muted" data-testid="eqgrid-r-read" style={{ width: SW, fontSize: 12 }}>{t('baro.eqgrid.r.read')}</div>
+          </div>)}
+      </div>);
   }
   return { picked: Picked, result: Result };
 }

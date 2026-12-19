@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apartCounts, ctlScale, levelSegs, mapHi, paretoGeo, phRows, splitHalves } from './eqResultPics';
+import { apartCounts, ctlScale, gridStrip, levelSegs, mapHi, paretoGeo, phRows, splitHalves } from './eqResultPics';
 
 describe('eqResultPics (rc10 차례 23 ~)', () => {
   it('#19 per phenomenon: the equipment it came out in · the highest (first on a tie) · the column counted by state', () => {
@@ -44,5 +44,14 @@ describe('eqResultPics (rc10 차례 23 ~)', () => {
     expect(s.map((x) => [x.x, x.w, x.big])).toEqual([[0, 40, false], [40, 100, true], [140, 40, false], [180, 20, false]]);
     expect(levelSegs([30, 30, 40, 0], 100).map((x) => x.big)).toEqual([false, false, true, false]);
     expect(levelSegs([40, 40, 10, 10], 100).map((x) => x.big)).toEqual([true, false, false, false]);
+  });
+  it('#20 the told cells on one dot strip — ends = the lowest ~ the highest (the words\' sort: stable on a tie)', () => {
+    const g = gridStrip([{ k: 'A|m', v: 0.2 }, { k: 'B|m', v: 0.6 }, { k: 'C|m', v: 0.6 }, { k: 'D|m', v: 0.1 }, { k: 'E|m', v: 0.1 }], 10, 100);
+    expect(g.hi).toEqual({ k: 'B|m', v: 0.6 });
+    expect(g.lo).toEqual({ k: 'E|m', v: 0.1 });
+    expect(g.x(0.1)).toBe(10); expect(g.x(0.6)).toBe(110); expect(g.x(0.35)).toBeCloseTo(60);
+    const one = gridStrip([{ k: 'A|m', v: 3 }], 0, 80);
+    expect(one.hi?.k).toBe('A|m'); expect(one.x(3)).toBe(40);
+    expect(gridStrip([], 0, 80).hi).toBeNull();
   });
 });

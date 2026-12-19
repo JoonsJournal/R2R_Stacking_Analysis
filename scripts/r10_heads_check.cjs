@@ -1,4 +1,4 @@
-// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 28): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
+// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 29): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
 // bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
@@ -28,6 +28,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
       const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
+      p.on('response', async (r) => { if (/\/eqview\/(map\?kind=B|quality\?)/.test(r.url()) && !/piece=split/.test(r.url()) && r.status() === 200) eqAns.grid = await r.json().catch(() => eqAns.grid); }); // (#20: the grid's answer — map B · quality)
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
       await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
@@ -452,6 +453,33 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         await floorAll(pk, '#18p');
         if (OUT && vw === 1920) await shot(pk, { path: `${OUT}/R10_18_eqlevels_picked_bar_d1920.png` });
         await W.closeAll(p);
+      }
+      // ── #20 현상 지도 B · 설비 × 모델 비교 '결과': the cells with a value on one dot strip — dots = the told cells (data-v) · ▼ · ▲ = the
+      // lowest · highest (the words' picks) at the strip's ends · every dot drawn between the two marks · the hi / lo lines gone
+      if (want(20)) {
+        for (const k of ['eqmapb', 'eqcompare']) {
+          eqAns.grid = null; await eqWin(`open.${k}`, 'main [data-testid=eqgrid][data-ready="1"]'); await detail();
+          const rs = p.getByTestId('eqgrid-result').first(); await rs.waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
+          const a = eqAns.grid?.map;
+          const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), sv = el.querySelector('[data-testid=eqgrid-r-strip]');
+            const mx = (q) => { const m = sv?.querySelector(q); if (!m) return null; const xs = m.getAttribute('d').match(/^M([\d.-]+)/); return { k: m.dataset.k, v: Number(m.dataset.v), x: Number(xs[1]) + 5 }; };
+            return { svgs: el.querySelectorAll('svg').length, told: Number(el.dataset.told), x0: sv ? Number(sv.dataset.x0) : null, w: sv ? Number(sv.dataset.w) : null,
+              dots: sv ? [...sv.querySelectorAll('[data-testid=eqgrid-r-dot]')].map((c) => ({ k: c.dataset.k, v: Number(c.dataset.v), x: Number(c.getAttribute('cx')) })) : [],
+              lo: mx('[data-testid=eqgrid-r-lo]'), hi: mx('[data-testid=eqgrid-r-hi]'), dts: [...el.querySelectorAll('dt')].map((x) => x.textContent), cut: cut(el) }; }, cutIn.toString());
+          if (!a) { check(`#20 ${k} '결과'${tag}: the grid answer was not seen`, false, null); await W.closeAll(p); continue; }
+          const told = Object.entries(a.cells).filter(([, x]) => x && !['none', 'pending', 'short'].includes(x.state) && x.v != null).map(([kk, x]) => ({ k: kk, v: x.v }));
+          const srt = [...told].sort((x, y) => y.v - x.v), wHi = srt[0], wLo = srt[srt.length - 1];
+          const okDots = g.dots.length === told.length && g.dots.every((d, i) => d.k === told[i].k && close(d.v, told[i].v, 1e-9));
+          const okEnds = !told.length ? g.svgs === 0 : g.lo && g.hi && g.lo.k === wLo.k && close(g.lo.v, wLo.v, 1e-9) && g.hi.k === wHi.k && close(g.hi.v, wHi.v, 1e-9)
+            && (wHi.v > wLo.v ? close(g.lo.x, g.x0) && close(g.hi.x, g.x0 + g.w) : close(g.lo.x, g.hi.x));
+          const between = g.lo && g.hi ? g.dots.filter((d) => d.x < g.lo.x - 0.01 || d.x > g.hi.x + 0.01).length : 0;
+          const okWords = !g.dts.includes('가장 높은 칸') && !g.dts.includes('가장 낮은 칸') && g.dts.filter((x) => x === '칸').length <= 1;
+          check(`#20 ${k} '결과'${tag}: dots ${g.dots.length} = the told cells · ▼ ${g.lo?.k} ${g.lo?.v.toFixed(3)} · ▲ ${g.hi?.k} ${g.hi?.v.toFixed(3)} = the lowest · highest at the strip's ends · dots outside the marks ${between} · hi / lo lines 0 · cells line ≤ 1 · cut ${g.cut.length}`,
+            okDots && okEnds && between === 0 && okWords && g.cut.length === 0, { g: { ...g, dots: g.dots.slice(0, 3) }, wHi, wLo, told: told.length });
+          await floorAll(rs, `#20${k}`);
+          if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_20_${k}_result_strip_d1920.png` });
+          await W.closeAll(p);
+        }
       }
       await ctx.close();
     }
