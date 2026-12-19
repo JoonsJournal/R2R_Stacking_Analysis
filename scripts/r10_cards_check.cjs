@@ -185,7 +185,9 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmargin"]');
     const mg = p.getByTestId('margin-body'), win = p.locator('.core-win', { has: mg });
     await mg.locator('.mg-grid').waitFor({ timeout: 90000 }); await p.waitForTimeout(1500);
-    { // N7 마진 등급 산점도 '관리 한계': a dashed vertical line per cut with a value at that index (grade colour · weak faint) = the same margin-grade answer
+    // (a data set whose bars have no margin — file bars, e.g. the X33 scene — draws no scatter: nothing to compare · said, not failed)
+    if (!(await mg.getByTestId('mg-scatter').count())) console.log('skip N7 · #33 · #34: no margin scatter in this data set (file bars) — run ONLY=mg on a DB-like copy (big copy EQ=EQ006)');
+    else { // N7 마진 등급 산점도 '관리 한계': a dashed vertical line per cut with a value at that index (grade colour · weak faint) = the same margin-grade answer
       const sc = mg.getByTestId('mg-scatter').first(), ans = mgAns;
       const g = await sc.evaluate((el) => ({ lines: [...el.querySelectorAll('[data-testid=mg-cut-line]')].map((l) => ({ g: l.dataset.grade, v: Number(l.dataset.v), weak: l.dataset.weak, op: l.getAttribute('opacity'),
         x: Number(l.querySelector('line').getAttribute('x1')), c: l.querySelector('line').getAttribute('stroke') })), words: el.querySelectorAll('[data-testid=mg-cut]').length, read: !!el.querySelector('[data-testid=mg-cut-read]'),
