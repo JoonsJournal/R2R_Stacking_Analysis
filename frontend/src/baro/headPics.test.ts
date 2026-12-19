@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandSegs, ciHalf, ciX } from './headPics';
+import { bandSegs, ciHalf, ciX, topBars, varParts } from './headPics';
 
 describe('headPics (rc10 차례 13 ~ 17)', () => {
   it('#8 an axis centred on 0 holding the effect and the CI ends · never empty', () => {
@@ -17,5 +17,15 @@ describe('headPics (rc10 차례 13 ~ 17)', () => {
     expect(bandSegs([0, 0], 200)).toEqual([{ x: 0, w: 0 }, { x: 0, w: 0 }]);
     const s = bandSegs([1, 1, 1], 200);
     expect(s[2].x + s[2].w).toBeCloseTo(200);
+  });
+  it('#7 the variance shares in one order (설비 · 제품 모델 · 롤 · bar) · missing or empty left out · not renormalised', () => {
+    expect(varParts({ bar: 0.2, roll: 0.4, model: 0.15, equipment: 0.25 }).map((x) => x.key)).toEqual(['equipment', 'model', 'roll', 'bar']);
+    expect(varParts({ bar: 0.5, model: null, roll: 0.3 })).toEqual([{ key: 'roll', v: 0.3 }, { key: 'bar', v: 0.5 }]);
+    expect(varParts(null)).toEqual([]);
+  });
+  it('#7 the first k of the margin-use ranking on one scale (the largest = w)', () => {
+    const b = topBars([{ mean_pp: 3.5 }, { mean_pp: 1.75 }, { mean_pp: 0.7 }, { mean_pp: 0.5 }], 3, 120);
+    expect(b.map((x) => Math.round(x.w * 1e6) / 1e6)).toEqual([120, 60, 24]);
+    expect(topBars([], 3, 120)).toEqual([]);
   });
 });

@@ -12,6 +12,8 @@ const floor = async (loc, name) => { const got = await loc.first().evaluate((el)
   .map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`)).catch(() => null); if (got) { floored.push(name); for (const g of got) small.push(`${name}: ${g}`); } };
 const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
+const floorAll = async (loc, name) => { const got = await loc.first().evaluate((el) => [...el.querySelectorAll('svg text, span, div, b, summary, i')].filter((x) => x.getClientRects().length && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(x).fontSize) < 12)
+  .map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`)).catch(() => null); if (got) { floored.push(name); for (const g of got) small.push(`${name}: ${g}`); } }; // (rc10 차례 18 ~: the html words of the picture too)
 const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.body).getBoundingClientRect(), out = [];
   for (const s of el.querySelectorAll('svg, span, b')) { const r = s.getBoundingClientRect(); if (r.width && (r.right > pane.right + 1 || r.left < pane.left - 1)) out.push(s.tagName); }
   return out; };
@@ -170,6 +172,36 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
             g.lines <= 1 && okRho && okM && (!g.hasLine || g.folded) && g.out === 0, { g, head: d.head, mp, lineNums });
           await floor(pn.getByTestId('diag-head'), '#31');
           if (OUT && vw === 1920) await shot(pn.getByTestId('diag-head'), { path: `${OUT}/R10_31_rolldiag_head_bars_d1920.png` });
+        }
+        await W.closeAll(p);
+      }
+      // ── #7 설비 순위 머리: rc8's summary sentence drawn from its numbers — the variance shares as one stacked bar (parts = /compare
+      // variance · sum 1 ± 0.01) · the margin-use top three as bars on one scale (= factors[0..2].mean_pp) · one visible line · the sentence behind 자세히
+      if (want(7) || want(9)) {
+        await fresh();
+        await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
+        await p.locator('.core-ribbon [data-cmd="open.eqrank"]').first().click();
+        const bd = p.getByTestId('eqrank-body').first(); await bd.getByTestId('cmp-summary').waitFor({ timeout: 120000 });
+        const ds = await p.evaluate(() => (document.querySelector('[role=treeitem][aria-level="1"]')?.id ?? '').replace(/^tree-/, '').split(/[|/]/)[0]);
+        const api = await p.evaluate(async (d) => (await (await fetch(`/api/compare?cut=C&dataset=${encodeURIComponent(d)}`)).json()), ds);
+        if (want(7)) {
+          const hd = bd.getByTestId('cmp-summary');
+          const g = await hd.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+            const vs = [...el.querySelectorAll('[data-testid=eqrank-var-seg]')].map((r) => ({ k: r.dataset.key, v: Number(r.dataset.v), w: Number(r.getAttribute('width')) }));
+            const us = [...el.querySelectorAll('[data-testid=eqrank-use-bar]')].map((r) => ({ k: r.dataset.key, v: Number(r.dataset.v), w: Number(r.querySelector('rect').getAttribute('width')) }));
+            const more = el.querySelector('details[data-testid=eqrank-head-more]');
+            const lines = [...el.children].filter((c) => c.tagName === 'DIV' && c.offsetParent !== null && !c.querySelector('svg')).length;
+            return { svgs: el.querySelectorAll('[data-testid=eqrank-var-svg]').length, W: Number(el.querySelector('[data-testid=eqrank-var-svg]')?.dataset.w), vs, us, lines,
+              folded: !!more && !more.open, say: more?.querySelector('div')?.textContent ?? '', cut: cut(el) }; }, cutIn.toString());
+          const want7 = ['equipment', 'model', 'roll', 'bar'].filter((k) => api.variance?.[k] != null), sum = g.vs.reduce((a, x) => a + x.v, 0);
+          const okV = g.svgs === 1 && g.vs.length === want7.length && g.vs.every((x, i) => x.k === want7[i] && close(x.v, api.variance[x.k], 1e-9) && close(x.w / g.W, x.v / sum, 0.005)) && Math.abs(sum - 1) <= 0.01;
+          const top = (api.factors ?? []).slice(0, 3), mx = Math.max(...top.map((f) => Math.abs(f.mean_pp)));
+          const okU = g.us.length === top.length && g.us.every((x, i) => x.k === top[i].factor && close(x.v, top[i].mean_pp, 1e-9) && close(x.w, Math.abs(x.v) / mx * 140, 0.6));
+          check(`#7 설비 순위 머리${tag}: one stacked bar · ${g.vs.map((x) => `${x.k} ${(x.v * 100).toFixed(0)} %`).join(' · ')} = /compare variance (sum ${(sum * 100).toFixed(1)} %) · use bars ${g.us.map((x) => x.v.toFixed(1)).join(' · ')} = factors top 3 · visible word lines ${g.lines} · sentence behind 자세히 ${g.folded} · cut ${g.cut.length}`,
+            okV && okU && g.lines <= 1 && g.folded && g.say === api.summary && g.cut.length === 0, { g, v: api.variance, top });
+          await floorAll(hd, '#7');
+          if (OUT && vw === 1920) await shot(hd, { path: `${OUT}/R10_7_eqrank_head_d1920.png` });
         }
         await W.closeAll(p);
       }

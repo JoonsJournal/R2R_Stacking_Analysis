@@ -21,6 +21,7 @@ import { fmt } from '../lib/format';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { MODELFIT } from './modelfit';
+import { EqrankHead } from './eqrankHead';
 import './oldParts.css';
 
 export const EQRANK_OPTIONS: OptionDef[] = [
@@ -92,7 +93,7 @@ function Rank({ cut, view, shape = 'value', keep, picked, onPick, onMenu, onCoun
   return (
     <div data-testid="eqrank-panel" data-n={s.effects.length} data-view={view}
       onContextMenu={(e) => { const g = (e.target as Element).closest('[data-equip]'); if (!g) return; e.preventDefault(); onMenu(g.getAttribute('data-equip')!, e.clientX, e.clientY); }}>
-      <div className="small" data-testid="cmp-summary">{ok!.summary}<span className="muted"> · bar {ok!.n_bars}개 · 설비 {ok!.n_equipments}대 · NG {ok!.n_ng}개 별도</span></div>
+      <EqrankHead r={ok!} />{/* (rc10 #7 · U-187: the summary sentence as its numbers' pictures — the sentence behind 자세히) */}
       {s.effects.length > 0 && !s.effects.some((e) => JUDGED.has(e.cls)) && (
         <div className="small warn-txt" data-testid="cmp-few">판정한 설비 없음 — 판정은 설비마다 bar {ok!.levels?.judge_min_bars ?? 50}개·롤 {ok!.levels?.judge_min_rolls ?? 5}개 이상(대개 1~2주치 데이터)에서 합니다.
           {s.effects.some((e) => e.cls === '표본 적음') ? ' 흐린 점은 표본 적음 — 값과 CI 만 보이고 판정하지 않습니다.' : ''}</div>)}

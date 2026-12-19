@@ -24,3 +24,20 @@ export function bandSegs(ns: number[], w: number): { x: number; w: number }[] {
     return seg;
   });
 }
+
+/** #7 설비 순위 머리: the variance shares (rc8 /compare `variance`) in one fixed order — outer to inner (설비 · 제품 모델 · 롤 · bar);
+ *  keys the answer lacks or without a number are left out · the shares as given (never renormalised). */
+export const VAR_ORDER = ['equipment', 'model', 'roll', 'bar'] as const;
+export function varParts(v: Record<string, number | null> | null | undefined): { key: string; v: number }[] {
+  if (!v) return [];
+  const known = (VAR_ORDER as readonly string[]).filter((k) => v[k] != null && Number.isFinite(v[k] as number)).map((k) => ({ key: k, v: v[k] as number }));
+  const rest = Object.keys(v).filter((k) => !(VAR_ORDER as readonly string[]).includes(k) && v[k] != null && Number.isFinite(v[k] as number)).map((k) => ({ key: k, v: v[k] as number }));
+  return [...known, ...rest];
+}
+
+/** #7 the margin-use ranking's first k (the answer's order) as bars on [0, w] — one scale: the longest is the largest of the k. */
+export function topBars<T extends { mean_pp: number }>(rank: T[] | null | undefined, k: number, w: number): (T & { w: number })[] {
+  const top = (rank ?? []).filter((x) => Number.isFinite(x.mean_pp)).slice(0, k);
+  const m = top.reduce((a, x) => Math.max(a, Math.abs(x.mean_pp)), 0);
+  return top.map((x) => ({ ...x, w: m > 0 ? (Math.abs(x.mean_pp) / m) * w : 0 }));
+}
