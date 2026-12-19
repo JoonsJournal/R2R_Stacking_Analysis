@@ -3517,5 +3517,15 @@
  "baro.eqfactors.r.read": "How to read: from the middle line, left = equipment lower than the whole · right = higher (95 % interval off 0) · full scale = the largest count",
  "baro.eqlevels.r.read": "How to read: each index 100 % · deep part = the largest level (the others lighter) · % in the part · all on hover",
  "baro.eqgrid.r.read": "How to read: dot = a cell with a value · ends = the lowest (▼) ~ the highest (▲) cell — names and numbers on hover",
- "baro.eqtimeline.r.read": "How to read: bar = records per kind (full scale = the largest kind) · gauge = rolls where the phenomenon came out ÷ rolls that could be seen"
+ "baro.eqtimeline.r.read": "How to read: bar = records per kind (full scale = the largest kind) · gauge = rolls where the phenomenon came out ÷ rolls that could be seen",
+ "baro.partcmp.r.size": "Repeat size",
+ "baro.partcmp.r.agree": "Agreement (V2)",
+ "baro.partcmp.r.v1": "Repeat share (V1)",
+ "baro.partcmp.r.v4": "Common flow (V4)",
+ "baro.partcmp.r.tick": "Line = the reading guide's mark {v} %",
+ "baro.partcmp.r.v3": "Distance between repeat curves (V3 — one roll to one roll)",
+ "baro.partcmp.r.v3r": "Rolls of one group",
+ "baro.partcmp.r.v3e": "Equipment of one model",
+ "baro.partcmp.r.v3m": "Models of one equipment",
+ "baro.partcmp.r.pairs": "{n} pairs"
 }

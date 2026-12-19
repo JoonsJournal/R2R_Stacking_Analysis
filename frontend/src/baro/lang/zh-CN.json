@@ -3517,5 +3517,15 @@
  "baro.eqfactors.r.read": "读法：中线左侧 = 低于整体的设备数 · 右侧 = 高于整体的设备数（95 % 区间不含 0）· 满刻度 = 最大数",
  "baro.eqlevels.r.read": "读法：每个指标 100 % · 深色段 = 最大层级（其余变浅）· 段内为 % · 全部数值见提示",
  "baro.eqgrid.r.read": "读法：点 = 有值的格 · 两端 = 最低（▼）~ 最高（▲）的格 — 名称与数值见提示",
- "baro.eqtimeline.r.read": "读法：条 = 各类记录数（满刻度 = 最多的类）· 仪表 = 出现现象的卷 ÷ 可观察的卷"
+ "baro.eqtimeline.r.read": "读法：条 = 各类记录数（满刻度 = 最多的类）· 仪表 = 出现现象的卷 ÷ 可观察的卷",
+ "baro.partcmp.r.size": "重复大小",
+ "baro.partcmp.r.agree": "一致度（V2）",
+ "baro.partcmp.r.v1": "重复占比（V1）",
+ "baro.partcmp.r.v4": "流动的共同（V4）",
+ "baro.partcmp.r.tick": "线 = 读法中的基准 {v} %",
+ "baro.partcmp.r.v3": "重复曲线之间的距离（V3 — 卷与卷）",
+ "baro.partcmp.r.v3r": "同组的卷之间",
+ "baro.partcmp.r.v3e": "同型号的设备之间",
+ "baro.partcmp.r.v3m": "同设备的型号之间",
+ "baro.partcmp.r.pairs": "{n} 对"
 }

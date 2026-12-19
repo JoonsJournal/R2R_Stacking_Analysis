@@ -4,7 +4,7 @@
 // A line pressed = that roll chosen (the group's view 'partSel') → the detail pane's 선택 항목. Rolls not made yet: made by the
 // job (asked once) · drawn as they come. A trial (시험): a new count — its thresholds (10 % · 60 %) are temporary.
 // Words never say a cause (U-131): '공통 모양' · '롤 사이의 차'.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useWindowHandlers } from '../core/app/handlers';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
@@ -20,6 +20,7 @@ import { partsQuery } from './partcmpOptions';
 import { splitParts } from './splitParts';
 import { baroTree } from './treeRef';
 import { askRep, REP, repAnswer } from './rep';
+import { median, repSize, scaleLens } from './partcmpPic';
 
 type Num = number | null;
 type Band = { x: Num[]; lo: Num[]; hi: Num[] } | null;
@@ -305,23 +306,54 @@ function PickedPart(p: BodyProps) {
   );
 }
 
-const median = (a: Num[]): number => { const v = a.filter((x): x is number => x != null).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
 
+/** '결과' (rc10 #27 · 차례 32 · U-187): a block a group — the numbers its line was made of as small pictures: 반복의 크기 as a bar
+ *  (one scale over the groups — the largest = full · µm beside it) · 일치도(V2) · 반복의 몫(V1) as gauges on 0 ~ 100 % with the
+ *  read line's own marks (60 % · 10 %) as ticks · 흐름의 공통(V4) its one words line · the table below as it was · V3 as three
+ *  bars (µm · one scale · the pairs in balloons) · the read line. */
+const PC_W = 110;
+function PcRow({ label, value, children, testid, data }: { label: string; value: string; children: ReactNode; testid: string; data: Record<string, string | number> }) {
+  return (<>
+    <span className="t-label" title={label} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+    <svg width={PC_W} height={12} data-testid={testid} data-w={PC_W} {...Object.fromEntries(Object.entries(data).map(([k, v]) => [`data-${k}`, v]))} style={{ display: 'block' }}>{children}</svg>
+    <span className="t-label" style={{ color: 'var(--text-1)', whiteSpace: 'nowrap' }}>{value}</span>
+  </>);
+}
+function PcGauge({ v, tick, fill }: { v: number; tick: number; fill: string }) {
+  const f = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) / 100 : 0;
+  return (<>
+    <rect x={0} y={1} width={PC_W} height={10} rx={2} fill="currentColor" fillOpacity={0.15} />
+    <rect data-testid="partcmp-r-fill" x={0} y={1} width={f * PC_W} height={10} rx={2} fill={fill} />
+    <line data-testid="partcmp-r-tick" data-v={tick} x1={(tick / 100) * PC_W} x2={(tick / 100) * PC_W} y1={0} y2={12} stroke="var(--text-1)" strokeWidth={1.5}><title>{t('baro.partcmp.r.tick', { v: tick })}</title></line>
+  </>);
+}
 function ResultPart(p: BodyProps) {
   const { d } = usePartsData(p, `${p.win}:dt`);
   if (!d || d.too_many || !d.groups.length) return null;
   const v3 = d.v3;
   const n0 = (x: Num) => (x == null ? '–' : fmt(x, 0));
-  const cell = (x: Num, u = '%') => (x == null ? '–' : `${fmt(x, u === 'µm' ? 2 : 0)}${u === '%' ? ' %' : ` ${u}`}`);
+  const pc = (x: number) => (Number.isNaN(x) ? '–' : `${fmt(x, 0)} %`);
+  const nums = d.groups.map((g) => ({ rep: repSize(g.repeat.R), agree: median(g.v2), v1: median(g.v1.map((x) => x.R)) }));
+  const repLen = scaleLens(nums.map((x) => x.rep), PC_W);
+  const v3v = [v3.rolls, v3.eqs_same_model, v3.models_same_eq].map((x) => (x == null ? NaN : x)), v3Len = scaleLens(v3v, PC_W);
+  const v3p = [v3.pairs?.rolls ?? 0, v3.pairs?.eqs_same_model ?? 0, v3.pairs?.models_same_eq ?? 0];
+  const grid = { display: 'grid', gridTemplateColumns: `minmax(0, max-content) ${PC_W}px max-content`, columnGap: 6, rowGap: 3, alignItems: 'center' } as const;
   return (
     <div className="t-body" data-testid="partcmp-result">
       <div style={{ color: color('chart-note'), marginBottom: 6 }}>{t('baro.partcmp.resultHead')}</div>
-      {d.groups.map((g) => {
-        const fin = g.repeat.R.flat().map(num).filter(Number.isFinite); const rep = maxOf(fin) - minOf(fin);
+      {d.groups.map((g, gi) => {
+        const c = color(SERIES[gi % SERIES.length]), x = nums[gi];
+        const v4 = g.v4.judged ? t('baro.partcmp.v4', { c: fmt(median(g.v4.common), 0), h: g.v4.chance ? fmt(median(g.v4.chance), 0) : '–' }) + (g.v4.clear && g.v4.clear.every((y) => y === false) ? ` — ${t('baro.partcmp.v4none')}` : '') : g.v4.why ?? '–';
         return (
-          <div key={g.id} data-testid="partcmp-groupline" style={{ marginBottom: 6 }}>
-            <b>{g.eq} · {g.product}</b> — {t('baro.partcmp.groupLine', { r: Number.isFinite(rep) ? fmt(rep, 1) : '–', a: Number.isNaN(median(g.v2)) ? '–' : fmt(median(g.v2), 0),
-              v1: Number.isNaN(median(g.v1.map((x) => x.R))) ? '–' : fmt(median(g.v1.map((x) => x.R)), 0), v4: g.v4.judged ? t('baro.partcmp.v4', { c: fmt(median(g.v4.common), 0), h: g.v4.chance ? fmt(median(g.v4.chance), 0) : '–' }) + (g.v4.clear && g.v4.clear.every((x) => x === false) ? ` — ${t('baro.partcmp.v4none')}` : '') : g.v4.why ?? '–' })}
+          <div key={g.id} data-testid="partcmp-groupline" data-g={g.id} data-rep={x.rep} data-agree={x.agree} data-v1={x.v1} style={{ marginBottom: 8 }}>
+            <div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ display: 'inline-block', width: 12, height: 12, background: c, marginRight: 6, verticalAlign: 'middle' }} />{g.eq} · {g.product}</div>
+            <div style={grid}>
+              <PcRow label={t('baro.partcmp.r.size')} value={Number.isFinite(x.rep) ? `${fmt(x.rep, 1)} µm` : '–'} testid="partcmp-r-size" data={{ v: Number.isFinite(x.rep) ? x.rep : '' }}>
+                <title>{`${t('baro.partcmp.r.size')} ${Number.isFinite(x.rep) ? fmt(x.rep, 1) : '–'} µm`}</title><rect data-testid="partcmp-r-sizebar" x={0} y={1} width={repLen[gi]} height={10} rx={2} fill={c} /></PcRow>
+              <PcRow label={t('baro.partcmp.r.agree')} value={pc(x.agree)} testid="partcmp-r-agree" data={{ v: Number.isNaN(x.agree) ? '' : x.agree }}><PcGauge v={x.agree} tick={60} fill={c} /></PcRow>
+              <PcRow label={t('baro.partcmp.r.v1')} value={pc(x.v1)} testid="partcmp-r-v1" data={{ v: Number.isNaN(x.v1) ? '' : x.v1 }}><PcGauge v={x.v1} tick={10} fill={c} /></PcRow>
+            </div>
+            <div className="t-label" data-testid="partcmp-r-v4">{`${t('baro.partcmp.r.v4')} ${v4}`}</div>
           </div>);
       })}
       {d.groups.map((g) => (/* (S7-61 §3-3: a small table a group — signal × the four shares) */
@@ -332,8 +364,15 @@ function ResultPart(p: BodyProps) {
             <tr key={s}><td style={{ whiteSpace: 'nowrap', padding: '0 6px' }}>{s}</td>
               {[g.v1[i].R, g.v1[i].D, g.v1[i].e, g.v2[i]].map((x, k) => <td key={k} style={{ textAlign: 'right', padding: '0 6px' }}>{n0(x)}</td>)}</tr>))}</tbody>
         </table>))}
-      <div data-testid="partcmp-v3" style={{ marginTop: 8 }}>{t('baro.partcmp.v3', { r: cell(v3.rolls, 'µm'), e: cell(v3.eqs_same_model, 'µm'), m: cell(v3.models_same_eq, 'µm'),
-        nr: v3.pairs?.rolls ?? 0, ne: v3.pairs?.eqs_same_model ?? 0, nm: v3.pairs?.models_same_eq ?? 0 })}</div>
+      <div data-testid="partcmp-v3" style={{ marginTop: 8 }}>
+        <div className="t-label">{t('baro.partcmp.r.v3')}</div>
+        <div style={grid}>
+          {(['v3r', 'v3e', 'v3m'] as const).map((k, i) => (
+            <PcRow key={k} label={t(`baro.partcmp.r.${k}`)} value={Number.isFinite(v3v[i]) ? `${fmt(v3v[i], 2)} µm` : '–'} testid="partcmp-r-v3" data={{ k, v: Number.isFinite(v3v[i]) ? v3v[i] : '', pairs: v3p[i] }}>
+              <title>{`${t(`baro.partcmp.r.${k}`)} ${Number.isFinite(v3v[i]) ? fmt(v3v[i], 2) : '–'} µm · ${t('baro.partcmp.r.pairs', { n: v3p[i] })}`}</title>
+              <rect x={0} y={1} width={v3Len[i]} height={10} rx={2} fill="var(--text-2)" /></PcRow>))}
+        </div>
+      </div>
       <div style={{ color: color('chart-note'), marginTop: 6 }}>{t('baro.partcmp.read')}</div>
     </div>
   );

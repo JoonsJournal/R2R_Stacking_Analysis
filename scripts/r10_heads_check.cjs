@@ -1,4 +1,4 @@
-// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 31): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
+// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 32): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
 // bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
@@ -27,7 +27,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       const p = await ctx.newPage(), tag = `@${vw}`;
       let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels|flowmany|records|rollmarks)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
+      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels|flowmany|records|rollmarks|parts)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
       p.on('response', async (r) => { if (/\/eqview\/(map\?kind=B|quality\?)/.test(r.url()) && !/piece=split/.test(r.url()) && r.status() === 200) eqAns.grid = await r.json().catch(() => eqAns.grid); }); // (#20: the grid's answer — map B · quality)
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
@@ -531,6 +531,45 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await floorAll(rs, '#24');
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_24_eqtimeline_result_kinds_gauge_d1920.png` });
+        await W.closeAll(p);
+      }
+      // ── #27 성분 비교 '결과': a block a group — 반복의 크기 bar (repeat.R span · one scale over the groups) · 일치도 · 반복의 몫 gauges
+      // (median v2 · median v1.R on 0 ~ 100 · ticks 60 · 10) · V4 one line · V3 three bars (µm · one scale · pairs) · the table below
+      if (want(27)) {
+        await fresh(); eqAns.parts = null; await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        await p.evaluate(() => { for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0 && el.querySelector('[role=treeitem]')) el.scrollTop = 0; });
+        const MOD = process.platform === 'darwin' ? 'Meta' : 'Control', rows3 = p.locator('[role=treeitem][aria-level="2"]');
+        await rows3.nth(0).click(); await rows3.nth(1).click({ modifiers: [MOD] }); await rows3.nth(2).click({ modifiers: [MOD] }); await p.waitForTimeout(300);
+        await p.locator('.core-ribbon [data-cmd="open.partcmp"]').first().click(); await p.waitForSelector('[data-testid=partcmp-panel]', { timeout: 120000 });
+        await p.waitForSelector('[data-testid=partcmp-body][data-running="0"]', { timeout: 300000 }); await p.waitForTimeout(1500); await detail();
+        const rs = p.getByTestId('partcmp-result').first(); await rs.getByTestId('partcmp-groupline').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
+        const a = eqAns.parts;
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), N = (x) => (x === '' || x == null ? NaN : Number(x));
+          const w = (s, q) => Number(s?.querySelector(q)?.getAttribute('width') ?? NaN);
+          return { groups: [...el.querySelectorAll('[data-testid=partcmp-groupline]')].map((b) => { const sz = b.querySelector('[data-testid=partcmp-r-size]'), ag = b.querySelector('[data-testid=partcmp-r-agree]'), v1 = b.querySelector('[data-testid=partcmp-r-v1]');
+              return { id: b.dataset.g, rep: N(sz.dataset.v), repLen: w(sz, '[data-testid=partcmp-r-sizebar]'), W: Number(sz.dataset.w), agree: N(ag.dataset.v), agLen: w(ag, '[data-testid=partcmp-r-fill]'), agTick: Number(ag.querySelector('[data-testid=partcmp-r-tick]').dataset.v),
+                v1: N(v1.dataset.v), v1Len: w(v1, '[data-testid=partcmp-r-fill]'), v1Tick: Number(v1.querySelector('[data-testid=partcmp-r-tick]').dataset.v), v4: b.querySelectorAll('[data-testid=partcmp-r-v4]').length }; }),
+            v3: [...el.querySelectorAll('[data-testid=partcmp-r-v3]')].map((s) => ({ k: s.dataset.k, v: N(s.dataset.v), pairs: Number(s.dataset.pairs), len: w(s, 'rect'), W: Number(s.dataset.w) })),
+            tables: el.querySelectorAll('[data-testid=partcmp-v1v2]').length, text: el.innerText, cut: cut(el) }; }, cutIn.toString());
+        if (!a) check(`#27 성분 비교 '결과'${tag}: the parts answer was not seen`, false, null);
+        else {
+          const med = (xs) => { const v = xs.filter((x) => x != null).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
+          const span = (R) => { let lo = Infinity, hi = -Infinity; for (const r of R) for (const x of r) if (x != null && Number.isFinite(x)) { lo = Math.min(lo, x); hi = Math.max(hi, x); } return hi >= lo ? hi - lo : NaN; };
+          const want27 = a.groups.map((x) => ({ id: x.id, rep: span(x.repeat.R), agree: med(x.v2), v1: med(x.v1.map((y) => y.R)) }));
+          const mRep = want27.reduce((m, x) => (Number.isFinite(x.rep) && x.rep > m ? x.rep : m), 0);
+          const eqn = (x, y) => (Number.isNaN(x) && Number.isNaN(y)) || close(x, y, 1e-9), gl = (v, W) => (Number.isFinite(v) ? (Math.max(0, Math.min(100, v)) / 100) * W : 0);
+          const okG = g.groups.length === want27.length && g.groups.every((x, i) => { const w = want27[i]; return x.id === w.id && eqn(x.rep, w.rep) && close(x.repLen, mRep > 0 && Number.isFinite(w.rep) ? (w.rep / mRep) * x.W : 0)
+            && eqn(x.agree, w.agree) && close(x.agLen, gl(w.agree, x.W)) && x.agTick === 60 && eqn(x.v1, w.v1) && close(x.v1Len, gl(w.v1, x.W)) && x.v1Tick === 10 && x.v4 === 1; });
+          const v3w = [['v3r', a.v3.rolls, a.v3.pairs?.rolls ?? 0], ['v3e', a.v3.eqs_same_model, a.v3.pairs?.eqs_same_model ?? 0], ['v3m', a.v3.models_same_eq, a.v3.pairs?.models_same_eq ?? 0]];
+          const m3 = v3w.reduce((m, x) => (x[1] != null && x[1] > m ? x[1] : m), 0);
+          const okV3 = g.v3.length === 3 && g.v3.every((x, i) => x.k === v3w[i][0] && eqn(x.v, v3w[i][1] == null ? NaN : v3w[i][1]) && x.pairs === v3w[i][2] && close(x.len, m3 > 0 && v3w[i][1] != null && v3w[i][1] > 0 ? (v3w[i][1] / m3) * x.W : 0));
+          const ok = okG && okV3 && g.tables === a.groups.length && !/반복의 크기 [\d–]/.test(g.text) && !/같은 묶음의 롤 사이 [\d–].*\(쌍/.test(g.text) && g.cut.length === 0;
+          check(`#27 성분 비교 '결과'${tag}: groups ${g.groups.length} (${g.groups.map((x) => `${x.id} ${x.rep.toFixed(1)} µm · ${x.agree} % · ${x.v1} %`).join(' / ')}) = repeat.R span · median v2 · median v1.R · size bars on one scale (${mRep.toFixed(1)}) · gauges 0 ~ 100 with ticks 60 · 10 · V4 one line each · V3 ${g.v3.map((x) => `${x.k} ${Number.isFinite(x.v) ? x.v.toFixed(2) : '–'}(${x.pairs})`).join(' · ')} = v3 · tables ${g.tables} · groupLine words 0 · cut ${g.cut.length}`, ok, { g: { ...g, text: g.text.slice(0, 200) }, want27, v3: a.v3 });
+        }
+        await floorAll(rs, '#27');
+        if (OUT && vw === 1920) { await rs.getByTestId('partcmp-groupline').first().evaluate((x) => x.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
+          await shot(rs, { path: `${OUT}/R10_27_partcmp_result_bars_gauges_d1920.png` });
+          const v3 = rs.getByTestId('partcmp-v3'); await v3.evaluate((x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await shot(v3, { path: `${OUT}/R10_27_partcmp_result_v3_d1920.png` }); }
         await W.closeAll(p);
       }
       await ctx.close();

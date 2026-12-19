@@ -1351,6 +1351,8 @@ registerTerms({
   'baro.partcmp.cellV': '{r} · {dd} · {e} │ {a}', 'baro.partcmp.cellHead': '반복 · 시작값 · bar 안 % │ 일치 %',
   'baro.partcmp.v3': '반복 곡선 사이의 거리(V3 — 모두 롤 하나끼리): 같은 묶음의 롤 사이 {r}(쌍 {nr}) · 같은 모델의 설비 사이 {e}(쌍 {ne}) · 같은 설비의 모델 사이 {m}(쌍 {nm})',
   'baro.partcmp.v4': '{c} %(우연이면 {h} %)', 'baro.partcmp.v4none': '공통 흐름 뚜렷하지 않음',
+  'baro.partcmp.r.size': '반복의 크기', 'baro.partcmp.r.agree': '일치도(V2)', 'baro.partcmp.r.v1': '반복의 몫(V1)', 'baro.partcmp.r.v4': '흐름의 공통(V4)', 'baro.partcmp.r.tick': '금 = 읽는 법의 기준 {v} %',
+  'baro.partcmp.r.v3': '반복 곡선 사이의 거리(V3 — 롤 하나끼리)', 'baro.partcmp.r.v3r': '같은 묶음의 롤 사이', 'baro.partcmp.r.v3e': '같은 모델의 설비 사이', 'baro.partcmp.r.v3m': '같은 설비의 모델 사이', 'baro.partcmp.r.pairs': '쌍 {n}',
   'baro.partcmp.col.rep': '반복 %', 'baro.partcmp.col.start': '시작값 %', 'baro.partcmp.col.inside': 'bar 안 %', 'baro.partcmp.col.agree': '일치 %',
   'baro.partcmp.read': '읽는 법: 반복의 몫 10 % 아래 = 공통 모양이 적음 · 일치도 60 % 아래 = 대표로 쓰지 말 것(두 갈래일 수 있음) · 롤 사이 ≪ 설비 사이 = 설비마다의 공통 모양 · 세 몫은 서로 독립이 아닐 수 있음',
   'baro.level.why.sheet': '설비 × 모델 {n}개 — 이 창은 {m}개까지 한 장에',
