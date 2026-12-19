@@ -689,22 +689,22 @@ function EquipRecordTable({ eq, onSaved }: { eq: string; onSaved: () => void }) 
 }
 
 function Overlay({ curves }: { curves: number[][] }) { // (U-185: the charts' one set of controls — % across · values · Home)
-  const W = 520, H = 160, P = 24;
-  const z = useCardZoom({ full: [0, 100], plotX: P, plotW: W - 2 * P, valueW: P + 16, name: 'causepos', minSpan: 5 });
+  const W = 520, H = 160, P = 24, L = 44; // (L: the left room for the 12 px values — 검토 S8-27b ②)
+  const z = useCardZoom({ full: [0, 100], plotX: L, plotW: W - L - P, valueW: L + 16, name: 'causepos', minSpan: 5 });
   const all = curves.flat().filter(Number.isFinite);
   if (!all.length) return null;
   const [lo, hi] = z.zoomV(Math.min(...all), Math.max(...all));
-  const x = (pc: number) => P + ((pc - z.a) / Math.max(1e-9, z.b - z.a)) * (W - 2 * P);
+  const x = (pc: number) => L + ((pc - z.a) / Math.max(1e-9, z.b - z.a)) * (W - L - P);
   const y = (v: number) => H - P - ((v - lo) / (hi - lo || 1)) * (H - 2 * P);
   const note = outNote(z.zoomed, curves.reduce((n, c) => n + c.filter((v, j) => { const pc = ((j + 0.5) / c.length) * 100; return Number.isFinite(v) && (pc < z.a || pc > z.b || v < lo || v > hi); }).length, 0));
   return (
     <div ref={z.ref} style={{ width: W }} data-testid="cause-overlay-box" data-range={z.rangeAttr}>
     <svg width={W} height={H} role="img" aria-label="롤 위치로 겹친 선" data-testid="cause-overlay">
-      <defs><clipPath id="cause-ov-clip"><rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} /></clipPath></defs>
-      <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--border)" />
+      <defs><clipPath id="cause-ov-clip"><rect x={L} y={P} width={W - L - P} height={H - 2 * P} /></clipPath></defs>
+      <rect x={L} y={P} width={W - L - P} height={H - 2 * P} fill="none" stroke="var(--border)" />
       <g clipPath="url(#cause-ov-clip)">{curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${x(((j + 0.5) / c.length) * 100)},${y(v)}`).join(' ')} />)}</g>
-      <text x={P} y={H - 6} fontSize={12} fill="#8A93A0">{Math.round(z.a)} %{z.a < 0.5 ? ' (바깥)' : ''}</text><text x={W - P} y={H - 6} fontSize={12} fill="#8A93A0" textAnchor="end">{Math.round(z.b)} %{z.b > 99.5 ? ' (심)' : ''}</text>
-      <text x={4} y={P + 4} fontSize={12} fill="#8A93A0">{fmt(hi, 1)}</text><text x={4} y={H - P} fontSize={12} fill="#8A93A0">{fmt(lo, 1)}</text>
+      <text x={L} y={H - 6} fontSize={12} fill="#8A93A0">{Math.round(z.a)} %{z.a < 0.5 ? ' (바깥)' : ''}</text><text x={W - P} y={H - 6} fontSize={12} fill="#8A93A0" textAnchor="end">{Math.round(z.b)} %{z.b > 99.5 ? ' (심)' : ''}</text>
+      <text x={L - 4} y={P + 4} fontSize={12} fill="#8A93A0" textAnchor="end">{fmt(hi, 1)}</text><text x={L - 4} y={H - P} fontSize={12} fill="#8A93A0" textAnchor="end">{fmt(lo, 1)}</text>
       {note && <ZoomNote x={W - P - 4} y={P + 12} text={note} fill="#8A93A0" />}
     </svg></div>);
 }

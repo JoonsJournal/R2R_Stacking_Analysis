@@ -358,9 +358,9 @@ export function Cloud({ c, split = false }: { c: NonNullable<MarginCause['cloud'
       ))}
       {c.stable && <text x={X(c.stable[0])} y={Y(c.stable[1]) + 4} fontSize={12} textAnchor="middle" fill="#1F5FBF" data-testid="cloud-stable">◇<title>안정 위치(21층 이후 추세의 역연장)</title></text>}
       {!c.points.length && <text x={0} y={4} fontSize={12} textAnchor="middle" fill="var(--muted)" data-testid="cloud-none">층 점 없음</text>}
-      <text x={S + 6} y={-S + 10} fontSize={12} fill="var(--muted)">● 홀 ○ 짝</text>
-      <text x={S + 6} y={-S + 22} fontSize={12} fill="#D9480F">✕ Datum</text>
-      <text x={S + 6} y={-S + 34} fontSize={12} fill="#1F5FBF">◇ 안정 위치</text>
+      <text x={S + 6} y={-S + 12} fontSize={12} fill="var(--muted)">● 홀 ○ 짝</text>
+      <text x={S + 6} y={-S + 28} fontSize={12} fill="#D9480F">✕ Datum</text>
+      <text x={S + 6} y={-S + 44} fontSize={12} fill="#1F5FBF">◇ 안정 위치</text>
     </svg>
   );
 }

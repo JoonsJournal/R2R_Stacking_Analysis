@@ -49,6 +49,15 @@ const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
           if (OUT && vw === 1920) await shot(dx, { path: `${OUT}/R10_39_bar_rebase_pills_d1920.png` });
         }
       }
+      { // (검토 S8-27b ②) the Datum cloud's legend · scale words (raised to 12 px): on screen · nothing over another
+        const cl = body.getByTestId('datum-cloud');
+        if (await cl.count()) { await cl.first().scrollIntoViewIfNeeded();
+          const ov = await cl.first().evaluate((sv) => { const ts = [...sv.querySelectorAll('text')].filter((x) => x.getClientRects().length && !/^[✕◇]$/.test((x.textContent || '').trim())).map((x) => ({ t: (x.textContent || '').slice(0, 12), r: x.getBoundingClientRect() })), box = sv.getBoundingClientRect(), bad = [];
+            for (let i = 0; i < ts.length; i++) { const a = ts[i].r; if (a.right > box.right + 1 || a.left < box.left - 1) bad.push(`${ts[i].t} out`); for (let j = i + 1; j < ts.length; j++) { const q = ts[j].r; if (a.left < q.right - 1 && q.left < a.right - 1 && a.top < q.bottom - 1 && q.top < a.bottom - 1) bad.push(`${ts[i].t} × ${ts[j].t}`); } }
+            return { n: ts.length, bad }; });
+          check(`cloud words${tag}: ${ov.n} words · overlap / out ${ov.bad.length}`, ov.bad.length === 0, ov.bad);
+          await floor(cl, 'cloud'); if (OUT && vw === 1920) await shot(cl.first(), { path: `${OUT}/R10_bar_cloud_legend_d1920.png` }); }
+      }
       // ── #28 the detail pane's '결과': factor levels as bands
       await p.locator('section.core-win.active .core-win-head').first().click({ position: { x: 50, y: 10 } }).catch(() => {});
       await p.keyboard.press('Control+.'); await p.waitForTimeout(400); if (!(await p.getByTestId('detail').count())) { await p.keyboard.press('Control+.'); await p.waitForTimeout(400); }

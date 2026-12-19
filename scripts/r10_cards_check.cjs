@@ -38,6 +38,10 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       const share = has ? Number(await s.getAttribute('data-share')) : null, w = has ? Number(await s.getByTestId('cause-share-common').getAttribute('width')) : null;
       check(`#11 share bar: ${has ? `share ${share} · bar ${w?.toFixed(1)} / 240` : 'no share line (no finding with a split) — skipped'}`, !has || close(w / 240, Math.max(0, Math.min(1, share)), 0.01), { share, w });
     }
+    { // (검토 S8-27b ②) the verdict's camera arrows ('MD →' raised to 12 px): on screen when no camera flipped (folded to words otherwise)
+      const ca = body.locator('[data-testid=cause-cam-arrows]:not([data-folded]) svg');
+      if (await ca.count()) { await floor(ca, 'cam arrows'); if (OUT) await shot(ca.first().locator('xpath=..'), { path: `${OUT}/R10_cause_cam_arrows_d1920.png` }); }
+    }
     { // #5 먼저 확인할 것
       await body.getByTestId('cause-tab-impact').click(); await p.waitForTimeout(800);
       const rs = await body.getByTestId('cause-check').evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-id'), p: Number(e.getAttribute('data-p')), sup: Number(e.getAttribute('data-sup')), opp: Number(e.getAttribute('data-opp')), bars: e.querySelectorAll('[data-testid=cause-check-bar]').length, dots: (e.querySelector('[data-testid=cause-check-dots]')?.textContent ?? '') })));
@@ -109,6 +113,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
         && ms.filter((m) => m.st !== 'cannot').length === keys.filter((k) => g.tests?.[k] != null).length; // (a mark per test · a circle = a test with an answer · '—' = 판정 불가)
       { const g = fam('settle') ?? fam('radius'), el = await tab('position'), has = (await el.count()) > 0, ms = has ? await marks(el) : [], ln = has ? await lines(el) : 0;
         const ok = !g?.curves?.length ? !has : okMarks(ms, g, ['T17']) && ln <= 1;
+        if (has && await el.getByTestId('cause-overlay').count()) { await floor(el.getByTestId('cause-overlay-box'), '롤 위치 overlay'); if (OUT) await shot(el.getByTestId('cause-overlay-box'), { path: `${OUT}/R10_cause_overlay_axis_d1920.png` }); } // (검토 S8-27b ②: raised to 12 px — now on screen)
         out.push(`롤 위치 T17 ${ms.map((m) => `${m.st}`).join(' ') || '–'} (lines ${ln})`); check(`#37 롤 위치: circles = the answer's T17 (${ms.length}) · test lines ≤ 1 (${ln})`, ok, { ms, t: g?.tests }); }
       { const g = fam('sway'), el = await tab('sway'), rows = g ? await el.locator('[data-testid=cause-sway-ridge] [data-testid=ridge-row]').count() : 0;
         const want = g ? Math.min(40, (g.ridges ?? []).filter((rd) => rd.filter((v) => v).length >= 2).length) : 0, ln = await lines(el), tbl = g ? await el.locator('details[data-testid=cause-sway-more]:not([open]) table').count() : 0;
