@@ -19,6 +19,7 @@ import { modesOf } from '../lib/animDraw';
 import { fmt } from '../lib/format';
 import type { Selection } from '../lib/link';
 import { groupsOf } from './groupColor';
+import { farBars, groupLayerN, layerX } from './rolloverlayPic';
 import { FPRUN_OPTIONS } from './fprunOptions';
 import { lastPointer, useChartNav } from '../lib/useChartNav';
 import type { Tool } from '../lib/interaction';
@@ -277,16 +278,40 @@ export function RolloverlayPicked(p: BodyProps) {
   return <div data-testid="overlay-picked" data-uid={uid}><DetailRows rows={rowsOut} /></div>;
 }
 /** '결과': the five bars farthest from their group's middle line · each group's three largest layers of the middle line. */
-export function RolloverlayResult(p: BodyProps) {
+export function RolloverlayResult(p: BodyProps) { // (rc10 #26 · U-187: the farthest five as bars · each group's repeat layers as ticks on its layer strip — the words in balloons)
   const rows = useShared(p.win);
+  const box = useRef<HTMLDivElement | null>(null), [cw, setCw] = useState(300);
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setCw(el.clientWidth)); ro.observe(el); setCw(el.clientWidth); return () => ro.disconnect(); }, [rows != null]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rows) return null;
-  const dev = [...deviations(rows).entries()].sort((a, b) => b[1].dev - a[1].dev).slice(0, 5);
-  const groups = rows[0]?.groups.map((g) => g.key) ?? [];
-  const out: [string, string][] = [
-    ...dev.map(([, d], i) => [i === 0 ? t('baro.rolloverlay.r.far') : '', `${d.group.replace('|', ' · ')} · ${d.roll.split('@')[0]} · ${d.label} — ${fmt(d.dev, 2)} µm`] as [string, string]),
-    ...groups.map((g) => [t('baro.rolloverlay.r.repeat', { g: g.replace('|', ' · ') }), repeatLayers(rows, g).map((x) => t('baro.rolloverlay.r.layer', { n: x.layer, v: fmt(x.v, 1), row: x.row })).join(' · ') || '—'] as [string, string]),
-  ];
-  return <div data-testid="overlay-result" data-far={dev.length}><DetailRows rows={out} /></div>;
+  const th = theme();
+  const groups = rows[0]?.groups ?? [];
+  const NAME = Math.round(Math.min(150, Math.max(64, cw * 0.36))), VAL = 78, BW = Math.max(40, cw - NAME - VAL - 16), SX = 6, SW = Math.max(80, cw - 2 * SX);
+  const far = farBars([...deviations(rows).entries()].map(([uid, d]) => ({ uid, ...d })), 5, BW);
+  const pickBar = (d: { uid: string; roll: string }) => { const was = (p.view.get('sel') as Selection | undefined) ?? NO_SEL; // (pressed → that bar is the group's current one — as a click on its line in the body)
+    p.view.set('sel', { ...was, roll: d.roll, uid: d.uid, layer: null, span: null, from: p.win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection); };
+  const who = (d: { group: string; roll: string; label: string }) => `${d.group.replace('|', ' · ')} · ${d.roll.split('@')[0]} · ${d.label}`;
+  return (
+    <div ref={box} data-testid="overlay-result" data-far={far.length} style={{ margin: '4px 12px' }}>
+      <div className="t-label" style={{ color: 'var(--text-2)' }}>{t('baro.rolloverlay.r.far')}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: `${NAME}px ${BW}px ${VAL}px`, columnGap: 8, alignItems: 'center', marginBottom: 6 }} data-testid="overlay-r-far" data-w={BW}>
+        {far.map((d) => [
+          <span key={`n${d.uid}`} className="t-label" title={who(d)} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{`${d.label} · ${d.roll.split('@')[0]}`}</span>,
+          <svg key={`b${d.uid}`} width={BW} height={12} data-testid="overlay-r-far-bar" data-uid={d.uid} data-v={d.dev} style={{ display: 'block', cursor: 'pointer' }} onClick={() => pickBar(d)}><title>{`${who(d)} — ${fmt(d.dev, 2)} µm`}</title>
+            <rect x={0} y={1} width={Math.max(1, d.w)} height={10} rx={2} fill={color(groups.find((g) => g.key === d.group)?.color ?? 'text-2', th)} fillOpacity={0.85} /></svg>,
+          <span key={`v${d.uid}`} className="t-label" style={{ whiteSpace: 'nowrap' }}>{`${fmt(d.dev, 2)} µm`}</span>])}
+      </div>
+      {groups.map((g) => { const ls = repeatLayers(rows, g.key), n = Math.max(1, groupLayerN(rows, g.key)), X = (k: number) => layerX(k, 1, n, SX, SW);
+        return <div key={g.key} data-testid="overlay-r-repeat" data-group={g.key} data-n={ls.length} data-layers={n} data-x0={SX} data-w={SW} style={{ marginBottom: 4 }}>
+          <div className="t-label" style={{ color: 'var(--text-2)' }}>{t('baro.rolloverlay.r.repeat', { g: g.key.replace('|', ' · ') })}</div>
+          <svg width={SW + 2 * SX} height={16} style={{ display: 'block' }}>
+            <line x1={SX} x2={SX + SW} y1={12} y2={12} stroke="currentColor" strokeOpacity={0.3} />
+            {ls.map((x) => <line key={x.layer} data-testid="overlay-r-tick" data-layer={x.layer} data-v={x.v} x1={X(x.layer)} x2={X(x.layer)} y1={1} y2={15} stroke={color(g.color, th)} strokeWidth={3}>
+              <title>{t('baro.rolloverlay.r.layer', { n: x.layer, v: fmt(x.v, 1), row: x.row })}</title></line>)}
+          </svg>
+          <div className="t-label" style={{ display: 'flex', justifyContent: 'space-between', padding: `0 ${SX}px`, color: 'var(--text-2)' }}><span>{t('baro.tstrip.layer', { n: 1 })}</span><span>{t('baro.tstrip.layer', { n })}</span></div>
+        </div>; })}
+      <div className="t-label" data-testid="overlay-r-read" style={{ color: 'var(--text-2)' }}>{t('baro.rolloverlay.r.read')}</div>
+    </div>);
 }
 
 /** 능선 걸음 4 · 자리 6: one camera (or mode) row as a ridge — a line per roll (its bars' middle at each layer), the rolls in order

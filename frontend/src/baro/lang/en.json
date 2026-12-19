@@ -1570,6 +1570,7 @@
  "baro.rolloverlay.r.far": "Most outlying bar",
  "baro.rolloverlay.r.repeat": "Recurring layers of {g}",
  "baro.rolloverlay.r.layer": "Layer {n} ({row} {v})",
+ "baro.rolloverlay.r.read": "How to read: bar = distance from the middle line · tick = repeat layer — numbers on hover",
  "baro.opt.rolloverlay.spanOnly": "Span only",
  "baro.rolloverlay.span": "Only {n} bars in the span (span only — off for all)",
  "baro.opt.rolloverlay.vfit": "Fit values",

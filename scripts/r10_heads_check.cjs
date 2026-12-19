@@ -253,6 +253,37 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_25_rollcmp_result_dots_d1920.png` });
         p.off('response', onResp); await W.closeAll(p);
       }
+      // ── #26 롤 겹침 '결과': the five farthest bars as bars (length = deviation ÷ the largest · data-v) — the first pressed → '선택 항목'
+      // shows the same bar and the same µm, rank 1 · each group's repeat layers as ticks (count = repeatLayers ≤ 3 · at their layer) · no list words
+      if (want(26)) {
+        await fresh();
+        await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        const e0 = p.locator('[role=treeitem][aria-level="2"]').first(); await unfold(e0);
+        await e0.locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]').click(); await p.waitForTimeout(300);
+        await p.locator('.core-ribbon [data-cmd="open.rolloverlay"]').first().click();
+        await p.getByTestId('overlay-canvas').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(1200);
+        await detail(); const rs = p.getByTestId('overlay-result').first(); await rs.getByTestId('overlay-r-far-bar').first().waitFor({ timeout: 30000 });
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), W = Number(el.querySelector('[data-testid=overlay-r-far]').dataset.w);
+          const bars = [...el.querySelectorAll('[data-testid=overlay-r-far-bar]')].map((b) => ({ uid: b.dataset.uid, v: Number(b.dataset.v), w: Number(b.querySelector('rect').getAttribute('width')) }));
+          const reps = [...el.querySelectorAll('[data-testid=overlay-r-repeat]')].map((r) => { const n = Number(r.dataset.layers), x0 = Number(r.dataset.x0), w = Number(r.dataset.w);
+            return { g: r.dataset.group, n: Number(r.dataset.n), ticks: [...r.querySelectorAll('[data-testid=overlay-r-tick]')].map((tk) => ({ k: Number(tk.dataset.layer), x: Number(tk.getAttribute('x1')), want: n > 1 ? x0 + Math.max(0, Math.min(1, (Number(tk.dataset.layer) - 1) / (n - 1))) * w : x0 + w / 2, tip: tk.querySelector('title')?.textContent ?? '' })) }; });
+          const listWords = [...el.querySelectorAll('dd, li')].length;
+          return { W, bars, reps, listWords, cut: cut(el) }; }, cutIn.toString());
+        const mx = g.bars.length ? g.bars[0].v : 0;
+        const okBars = g.bars.length === 5 && g.bars.every((b, i) => (i === 0 || b.v <= g.bars[i - 1].v) && close(b.w, Math.max(1, (b.v / mx) * g.W)));
+        const okReps = g.reps.length > 0 && g.reps.every((r) => r.ticks.length === r.n && r.n <= 3 && r.ticks.every((tk) => close(tk.x, tk.want) && new RegExp(`층 ${tk.k}\\(`).test(tk.tip)));
+        await rs.getByTestId('overlay-r-far-bar').first().click(); await p.waitForTimeout(500);
+        await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(600);
+        const pk = p.getByTestId('overlay-picked').first(), pu = await pk.getAttribute('data-uid'), ptxt = (await pk.innerText()).replace(/\s+/g, ' ');
+        const pum = (ptxt.match(/([\d.]+) µm/) ?? [])[1], prank = (ptxt.match(/(\d+) \/ (\d+)/) ?? [])[1];
+        const okPick = pu === g.bars[0]?.uid && pum != null && Math.abs(Number(pum) - g.bars[0].v) < 0.006;
+        await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(500);
+        check(`#26 롤 겹침 '결과'${tag}: far bars ${g.bars.length} (${g.bars.map((b) => b.v.toFixed(2)).join(' · ')} µm · longest = largest · one scale) · first pressed → '선택 항목' the same bar ${pu === g.bars[0]?.uid} · ${pum} µm (rank ${prank}) · repeat ticks ${g.reps.map((r) => `${r.g} ${r.ticks.length}`).join(' · ')} at their layers · list words ${g.listWords} · cut ${g.cut.length}`,
+          okBars && okReps && okPick && g.listWords === 0 && g.cut.length === 0, { g: { ...g, reps: g.reps.slice(0, 2) }, pu, ptxt });
+        await floorAll(rs, '#26');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_26_rolloverlay_result_bars_d1920.png` });
+        await W.closeAll(p);
+      }
       await ctx.close();
     }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }

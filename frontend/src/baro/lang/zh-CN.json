@@ -1570,6 +1570,7 @@
  "baro.rolloverlay.r.far": "最突出的 bar",
  "baro.rolloverlay.r.repeat": "{g} 的重复层",
  "baro.rolloverlay.r.layer": "第 {n} 层({row} {v})",
+ "baro.rolloverlay.r.read": "读法：条 = 与中线的距离 · 刻度 = 重复层 — 数值见提示",
  "baro.opt.rolloverlay.spanOnly": "仅区间",
  "baro.rolloverlay.span": "仅区间内的 {n} 个 bar(仅区间 — 关闭则全部)",
  "baro.opt.rolloverlay.vfit": "适应数值",
