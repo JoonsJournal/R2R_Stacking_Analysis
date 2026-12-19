@@ -3,6 +3,7 @@
 // (evidence level 1: hatched grey, "가를 수 없음"), the size's shares (5.7), the candidates side by side (✔ support · ✘ oppose
 // · ? not seen), a candidate's scoring staircase (prior → each bundle × 2^points → now), and the tabs that split the pairs.
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
+import { JudgeStrips } from './cause/judgeStrip';
 import { checkRows, px } from './cause/checkFirst';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -481,6 +482,7 @@ function TabBody({ tab, d, cases, others, onData, onCase, onRolls, onFp, onAnim,
           {modes.map((m) => { const v = r.E?.[m], pp = r.E_pct?.[m]; return <td key={m} style={{ background: v == null ? undefined : `rgba(${v > 0 ? '209,0,176' : '31,95,191'},${Math.min(0.6, Math.abs(v) / 5)})` }}>{v == null ? '—' : fmt(v, 2)}{pp != null && pp >= 1 && <span className="muted" data-testid="cause-eqroll-pct"> · {fmt(pp, 1)} %p</span>}</td>; })}
           <td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>))}</tbody></table>
       {d.families.some((g) => g.per_roll.length) && <><div className="panel-title small" style={{ marginTop: 8 }}>판정표 — 현상마다 롤의 크기 (µm)</div>
+        <JudgeStrips fams={d.families} />{/* (rc10 #10 · U-187: the table's numbers as a picture first — the table stays below) */}
         <table className="diag-table small" data-testid="cause-judge"><thead><tr><th>현상</th>{d.rolls.map((r) => <th key={r.roll} title={r.roll}>{r.roll.split('@')[0].slice(-4)}</th>)}<th>공통</th><th>롤마다</th><th>크기(T5)</th><th>모양(T13)</th><th>판정</th></tr></thead>
           <tbody>{d.families.filter((g) => g.per_roll.length).map((g) => (<tr key={g.key}><td>{g.title}</td>
             {d.rolls.map((r, i) => <td key={r.roll}>{g.per_roll[i] != null ? fmt(g.per_roll[i]!, 1) : '—'}</td>)}
