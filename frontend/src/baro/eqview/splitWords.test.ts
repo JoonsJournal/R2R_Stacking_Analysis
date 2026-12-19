@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import '../terms';
 import { t } from '../../core/terms';
-import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split } from './splitWords';
+import { canCount, canKeep, colMark, colTip, rowMark, rowSay, rowTip, type Split } from './splitWords';
 
 const S: Split = {
   groups: 1, n_boot: 400,
@@ -68,5 +68,14 @@ describe('splitWeak', () => {
     expect(splitWeak({ groups: 1 }, { eq: [3, 147] })).toBe(true);
     expect(splitWeak({ groups: 3 }, { eq: [42, 147] })).toBe(false);
     expect(splitWeak(null, null)).toBe(false);
+  });
+});
+
+describe('rowSay (rc9 S8-27d ②)', () => {
+  it('the terms\' words, never the server\'s keys · an unknown key is —', () => {
+    expect(rowSay({ word: 'cannot', why: 'one_model_read' })).toBe(`${t('baro.split.row.cannot')} — ${t('baro.split.why.one_model_read')}`);
+    expect(rowSay({ word: 'cannot', why: 'one_model_read' })).not.toMatch(/cannot|one_model/);
+    expect(rowSay({ word: 'new_key' })).toBe('—');
+    expect(rowSay(null)).toBe('—');
   });
 });

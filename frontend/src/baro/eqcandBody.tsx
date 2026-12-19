@@ -13,7 +13,7 @@ import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { CLS_COLOR } from '../views/timeline/CompareView';
 import { fmt } from '../lib/format';
-import { colMark, rowMark, rowTip, splitLine, splitWeak, type ColWord, type RowWord } from './eqview/splitWords';
+import { colMark, rowMark, rowSay, rowTip, splitLine, splitWeak, type ColWord, type RowWord } from './eqview/splitWords';
 import { PH7 } from './eqmapOptions';
 import type { Analysis } from './server';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -219,7 +219,7 @@ export function EqcandPicked(p: BodyProps) {
     ...(k ? [[t('baro.eqcand.p.cls'), k.cls] as [string, string], [t('baro.eqcand.p.effect'), `${f(k.effect)} %p (${f(k.ci_lo)} ~ ${f(k.ci_hi)})`] as [string, string],
       [t('baro.eqcand.p.bad'), badRatioText(k.bad_ratio)] as [string, string], [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: k.n_bars, r: k.n_rolls })] as [string, string]] : []),
     ...(x.phen.length ? [[t('baro.eqcand.p.phen'), x.phen.map((h) => `${t(`baro.eqmap.ph.${h.ph}`)} ${f(h.v * 100, 0)} % (${h.hit}/${h.seen})${h.trend ? ' ↗' : ''}`).join(' · ')] as [string, string]] : []),
-    ...(x.split ? [[t('baro.eqcand.p.split'), `${x.split.word}${x.split.why ? ` — ${x.split.why}` : ''}`] as [string, string]] : []),
+    ...(x.split ? [[t('baro.eqcand.p.split'), rowSay(x.split)] as [string, string]] : []),
     ...(x.next.length ? [[t('baro.eqcand.p.next'), nextWords(x.next, false).join(' · ')] as [string, string]] : []),
   ];
   return <div data-testid="eqcand-picked" data-eq={x.equip}><DetailRows rows={rows} /></div>;
