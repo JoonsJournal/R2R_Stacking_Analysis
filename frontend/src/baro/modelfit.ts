@@ -383,3 +383,11 @@ export function hoverMarks(r: Pick<RankRow, 'mid' | 'lo' | 'hi' | 'roll_mids'>):
   const band: [number, number] | null = r.lo != null && r.hi != null && Number.isFinite(r.lo) && Number.isFinite(r.hi) ? [Math.min(r.lo, r.hi), Math.max(r.lo, r.hi)] : null;
   return { mid: r.mid, band, rolls: (r.roll_mids ?? []).map((x) => x.mid).filter((v) => v != null && Number.isFinite(v)) };
 }
+
+/** 검토 S8-27c ④ · rc10_todo 3b M4 (사양 §3-1 '무리의 칸은 양 끝에 붙어 늘 보임'): ① scrolled sideways — each group box wholly
+ *  outside the shown part [view, view + width] pinned to the side it went out of (left · right); a box partly shown is not pinned. */
+export function pinBoxes(boxes: { side: 'good' | 'low'; x0: number; x1: number }[], view: number, width: number): { i: number; side: 'good' | 'low'; at: 'left' | 'right' }[] {
+  const out: { i: number; side: 'good' | 'low'; at: 'left' | 'right' }[] = [];
+  boxes.forEach((b, i) => { if (b.x1 <= view) out.push({ i, side: b.side, at: 'left' }); else if (b.x0 >= view + width) out.push({ i, side: b.side, at: 'right' }); });
+  return out;
+}

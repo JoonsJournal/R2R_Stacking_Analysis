@@ -20,7 +20,7 @@ import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
 import { repAnswer, repOf } from './rep';
 import { LOUD, afterStep, afterTip, bandCol, bandLayout, camIn, closureTip, firstGroups, groupsKey, groupsOf, headMiss, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, phNoneStrong, phStrong, pickState, pp, repPair, sharedAxis, sizeUnit, sortModels, spreadFracs, stepsSum,
-  enLines, hoverMarks, trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
+  enLines, hoverMarks, pinBoxes, trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
 const BLUE = PLATE_BL, ORANGE = PLATE_OR, YELLOW = '#eab308', GREY = '#9AA0A6';
 const METRICS: Metric[] = ['mid', 'b', 'c'];
@@ -267,6 +267,11 @@ function Band({ d, c, groups, hover, setHover, sel, open, setOpen, onEq, onEq2, 
   const sbW = Math.min(COL - 24, 110);
   // (REVIEW S8-24 §3 사: '경향 포함' — a chip by the name of the group that holds a trend one; on its first box only)
   const chipAt = new Set<number>();
+  // (검토 S8-27c ④ · 사양 §3-1: ① scrolled sideways — a group box gone out of the shown part stays pinned at that end; pressed → back to it)
+  const sc = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ l: 0, w: 0 });
+  useEffect(() => { const el = sc.current; if (!el) return undefined; const up = () => setView({ l: el.scrollLeft, w: el.clientWidth }); up(); el.addEventListener('scroll', up, { passive: true }); const ro = new ResizeObserver(up); ro.observe(el); return () => { el.removeEventListener('scroll', up); ro.disconnect(); }; }, []);
+  const pins = L.scroll && view.w ? pinBoxes(L.boxes, view.l, view.w) : [];
   (['good', 'low'] as const).forEach((sd) => { const i = L.boxes.findIndex((x) => x.side === sd); if (i >= 0 && trendIn(d.rows, groups[sd])) chipAt.add(i); });
   return (
     <div ref={box} data-testid="modelfit-band" data-n={L.cols.length} data-cannot={L.cannot.length} data-scroll={L.scroll ? 1 : 0} data-col={COL} style={{ flex: 'none', padding: '6px 8px 2px' }}>
@@ -275,7 +280,7 @@ function Band({ d, c, groups, hover, setHover, sel, open, setOpen, onEq, onEq2, 
         <span style={{ flex: 1 }} />
         <button type="button" className="core-btn t-body" data-testid="modelfit-reset" disabled={!asked} onClick={(e) => { e.stopPropagation(); reset(); }}>{t('baro.mf.reset')}</button>
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div ref={sc} style={{ overflowX: 'auto' }} data-testid="modelfit-band-scroll">
         <svg width={L.w} height={H1 + 62} role="img" aria-label={t('baro.mf.b1')} data-testid="modelfit-band-svg" style={{ display: 'block' }}>
           <text x={4} y={12} fontSize={10} fill="currentColor" opacity={0.7}>{t('baro.mf.axis')}</text>
           {ticks.map((v) => <g key={v}><line x1={LEFT - 4} x2={L.w} y1={Y(v)} y2={Y(v)} stroke="currentColor" strokeOpacity={0.1} /><text x={LEFT - 6} y={Y(v) + 3} fontSize={10} textAnchor="end" fill="currentColor">{v}</text></g>)}
@@ -311,6 +316,13 @@ function Band({ d, c, groups, hover, setHover, sel, open, setOpen, onEq, onEq2, 
             {L.cannot.map((r, i) => <circle key={r.eq} cx={x - 20 + (i % 5) * 10} cy={Y(Math.min(L.y1, Math.max(L.y0, r.mid)))} r={3.5} fill="none" stroke="currentColor" strokeOpacity={0.6}><title>{`${r.eq} · ${pct1(r.mid)} %`}</title></circle>)}
             <text x={x} y={H1 + 4} fontSize={11} textAnchor="middle" fill="currentColor">{t('baro.mf.cannotN', { n: L.cannot.length })}</text>
             <text x={x} y={H1 + 30} fontSize={10} textAnchor="middle" fill="currentColor" opacity={0.75}>{t('baro.mf.unfold')}</text></g>; })()}
+          {pins.map(({ i, side, at }, k) => { const col = side === 'good' ? BLUE : ORANGE, b = L.boxes[i], left = at === 'left';
+            const nth = pins.filter((q, j) => j < k && q.at === at).length, px = left ? view.l + 2 + nth * 22 : view.l + view.w - 20 - nth * 22;
+            return <g key={`pin${i}`} data-testid="modelfit-box-pin" data-side={side} data-at={at} style={{ cursor: 'pointer' }}
+              onClick={(e) => { e.stopPropagation(); if (sc.current) sc.current.scrollLeft = Math.max(0, b.x0 - LEFT); }}>
+              <title>{t(side === 'good' ? 'baro.mf.good' : 'baro.mf.low')}</title>
+              <rect x={px} y={T1 - 4} width={18} height={H1 + 56 - T1} rx={6} fill={col} fillOpacity={0.25} stroke={col} strokeOpacity={0.8} />
+              <text x={px + 9} y={T1 + 14} fontSize={12} fontWeight={700} textAnchor="middle" fill={col}>{left ? '◀' : '▶'}</text></g>; })}
         </svg>
       </div>
       {c.eqs.length > 0 && <div className="small muted">{t('baro.mf.eqsOnly', { n: c.eqs.length })}</div>}
