@@ -84,7 +84,7 @@
 
 - 쓰지 않게 된 낱말 정리: `baro.sim.later` · `baro.sim.nearLater` · `baro.sim.shape3dLater` · `baro.turn.cams` · `baro.turn.head` · `baro.turn.noCam` · `baro.turn.whatifOne`(세 언어 파일과 table_1211 를 함께).
 - 판 3(변하는 모양) 견줌 줄의 사진: 장면 X33 의 장력이 원인 분석에서 '변하는 모양' 으로 서지 않음 — 장면을 X7 처럼 서게 고치거나, 서는 장면을 셋 더(X33 의 갈래).
-- 개발 서버에서만의 eqrank 첫 그림 취소(CHECK_rc9 K5) — StrictMode 두 번 시작 · `world.ts` 의 쪽 표식 하나 뒤로 보임 · 빌드에는 없음.
+- 개발 서버에서만의 eqrank 첫 그림 취소(CHECK_rc9 K5) — StrictMode 두 번 시작 · `world.ts` 의 쪽 표식 하나 뒤로 보임 · 빌드에는 없음. **→ 0.7.1**(검토 S8-27c ④ — 빌드 · 현장에 없어 rc10 에서 고치지 않음 · 글로만 둠).
 - remount 의 LOSES 둘(rolldiag d1-roll 눌림 · whatif wi7-add 펼침) — r9b 부터 있던 것. 창이 다시 붙을 때 그 둘을 창 값으로 지킬지.
 
 ### 3b. 12/18 U-215 (모델 맞춤 보기 — 시험)에서 넘긴 것 (글만)
