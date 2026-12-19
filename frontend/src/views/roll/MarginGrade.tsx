@@ -103,9 +103,14 @@ function RollWhatIf({ eq, product, rolls, picked, given }: { eq: string; product
 }
 
 const WB = 120; // (rc10 #33: the dumbbell's width)
+/** rc10 #34 (U-187): the mean margin used as a bar on one scale (the largest of the ranking) — the number stays beside it. */
+function RankBar({ v, top, col, faint = false }: { v: number | null; top: number; col?: string; faint?: boolean }) {
+  return <svg width={104} height={10} data-testid="mg-rank-bar" data-v={v ?? ''}><rect x={0} y={1} width={v == null ? 0 : Math.max(0.5, (100 * Math.max(0, v)) / top)} height={8} fill={col ?? 'currentColor'} fillOpacity={faint ? 0.45 : 0.9} /></svg>;
+}
 
 function Ranking({ r }: { r: MG }) {
   const w = useWinWords(), wn = useWinWordsNode();
+  const top = r.ranking.reduce((m, g) => g.factors.reduce((a, f) => Math.max(a, f.mean_pp ?? 0), Math.max(m, g.mean_pp ?? 0)), 0) || 1;
   return (
     <div className="panel" data-testid="mg-ranking">
       <span className="panel-title">{w('baro.mg.rankTitle', {}, '등급 하락 요인 순위')}</span>
@@ -116,10 +121,10 @@ function Ranking({ r }: { r: MG }) {
           {r.ranking.map((g) => (
             <Fragment key={g.key}>
               <tr key={g.key} data-testid="mg-rank-group" data-key={g.key}>
-                <td><i className="sw" style={{ background: CAUSE_COLORS[g.key] }} /> <b>{w(`baro.lbl.${g.key}`, {}, g.name)}</b></td><td>{g.n} bar</td><td>{fmt(g.mean_pp, 1)} %p</td>
+                <td><i className="sw" style={{ background: CAUSE_COLORS[g.key] }} /> <b>{w(`baro.lbl.${g.key}`, {}, g.name)}</b></td><td>{g.n} bar</td><td>{fmt(g.mean_pp, 1)} %p</td><td><RankBar v={g.mean_pp} top={top} col={CAUSE_COLORS[g.key]} /></td>
               </tr>
               {g.factors.map((f) => (
-                <tr key={f.key} data-testid="mg-rank-factor"><td style={{ paddingLeft: 18 }}>{w(`baro.lbl.${f.key}`, {}, f.name)}</td><td>{f.n} bar</td><td>{fmt(f.mean_pp, 1)} %p</td></tr>
+                <tr key={f.key} data-testid="mg-rank-factor"><td style={{ paddingLeft: 18 }}>{w(`baro.lbl.${f.key}`, {}, f.name)}</td><td>{f.n} bar</td><td>{fmt(f.mean_pp, 1)} %p</td><td><RankBar v={f.mean_pp} top={top} col={CAUSE_COLORS[g.key]} faint /></td></tr>
               ))}
             </Fragment>
           ))}
