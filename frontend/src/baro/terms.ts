@@ -810,7 +810,7 @@ registerTerms({
   'baro.causeflow.pickNone': '이 그림에는 아직 누를 것이 없음 — 흐름은 \'결과\' 탭', 'baro.causeflow.r.read': '읽은 롤 {a} / {b}', 'baro.causeflow.r.third': '셋째 열', 'baro.causeflow.r.big': '큰 흐름',
   'baro.eqcontrol.eachFew': '모델마다: 모델마다 롤이 {n} 개 아래라 설비 전체 한계로 그림',
   'baro.eqrank.pickHint': '설비를 누르면 그 줄의 값', 'baro.eqrank.p.at': '순위(나쁜 쪽부터)', 'baro.eqrank.p.atv': '{a} / {b}', 'baro.eqrank.p.trend': '날짜 추세',
-  'baro.eqrank.r.say': '요약', 'baro.eqrank.varHead': 'MARGIN 변동의 몫', 'baro.eqrank.useHead': '마진 소모 상위', 'baro.eqrank.bad': '문제 설비 {n}대', 'baro.eqrank.more': '자세히 — 요약 글', 'baro.eqrank.r.datav': 'bar {b} · 설비 {e} · NG {ng} 별도', 'baro.relation.r.mind': '읽는 법',
+  'baro.eqrank.r.say': '요약', 'baro.tstrip.layer': '{n}층', 'baro.tstrip.read': '읽는 법: 막대 = 추세 구간(빨강 오름 · 파랑 내림) · 높이 = 마진 소모 — 누르면 그 구간', 'baro.eqrank.varHead': 'MARGIN 변동의 몫', 'baro.eqrank.useHead': '마진 소모 상위', 'baro.eqrank.bad': '문제 설비 {n}대', 'baro.eqrank.more': '자세히 — 요약 글', 'baro.eqrank.r.datav': 'bar {b} · 설비 {e} · NG {ng} 별도', 'baro.relation.r.mind': '읽는 법',
   'baro.eqcand.r.cond': '조건', 'baro.eqcand.r.condv': '{cut} 이하 · {ph} · 줄 {a} / {b} · 판정된 설비 {j}',
   'baro.ed.eq': '설비', 'baro.ed.models': '제품 모델', 'baro.ed.rollsN': '롤 {n}', 'baro.ed.rolls': '롤', 'baro.ed.bars': 'bar', 'baro.ed.barsNg': '{n} (NG {ng} 따로)',
   'baro.ed.period': '기간', 'baro.ed.grades': '롤의 최종 등급', 'baro.ed.records': '최근 기록', 'baro.ed.noRecords': '기록 없음', 'baro.ed.reading': '읽는 중',

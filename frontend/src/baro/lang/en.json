@@ -862,6 +862,8 @@
  "baro.eqrank.useHead": "Top margin use",
  "baro.eqrank.bad": "Problem equipment {n}",
  "baro.eqrank.more": "Details — the summary sentence",
+ "baro.tstrip.layer": "layer {n}",
+ "baro.tstrip.read": "How to read: bar = trend segment (red up · blue down) · height = margin used — press for it",
  "baro.eqrank.r.datav": "bar {b} · equipment {e} · NG {ng} separate",
  "baro.relation.r.mind": "How to read",
  "baro.eqcand.r.cond": "Condition",

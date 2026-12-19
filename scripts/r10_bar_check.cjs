@@ -9,6 +9,8 @@ const res = [], errors = [];
 const small = [], floored = []; // (검토 S8-27b ②: the rc10 pictures' svg text never under 12 px — the field reads from afar)
 const floor = async (loc, name) => { const got = await loc.first().evaluate((el) => [...el.querySelectorAll('svg text')].filter((x) => x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12)
   .map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`)).catch(() => null); if (got) { floored.push(name); for (const g of got) small.push(`${name}: ${g}`); } };
+const floorAll = async (loc, name) => { const got = await loc.first().evaluate((el) => [...el.querySelectorAll('svg text, span, div, b, summary, i')].filter((x) => x.getClientRects().length && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(x).fontSize) < 12)
+  .map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`)).catch(() => null); if (got) { floored.push(name); for (const g of got) small.push(`${name}: ${g}`); } }; // (rc10 차례 18 ~: the html words too)
 const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
 
@@ -83,6 +85,43 @@ const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
         if (g.namesCut.length) console.log(`     (names shortened with … — full on hover: ${g.namesCut.join(', ')})`);
         await floor(fl, '#28');
         if (OUT && vw === 1920) await shot(fl, { path: `${OUT}/R10_28_bar_factor_bands_d1920.png` });
+      }
+      // ── #29 층 성분 '결과': the trend table's rows as bars on one layer strip (bars = rows · ends = k_start · k_end · colour = the
+      // rail's by class · height = |margin_pp| on one scale) · the table under it · clicking a bar chooses that row
+      { await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barprof"]').first().click();
+        const pb = p.getByTestId('barprof-body').first(); await pb.locator('[data-testid=event-rail][data-on="1"]').waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(600);
+        await pb.click({ position: { x: 30, y: 30 } }).catch(() => {});
+        if (!(await p.getByTestId('detail').count())) { await p.keyboard.press('Control+.'); await p.waitForTimeout(400); }
+        await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(800);
+        const part = p.getByTestId('detail-part-result').first(); await part.locator('[data-testid=barprof-result]').waitFor({ timeout: 60000 });
+        const puid = await pb.getAttribute('data-uid').catch(() => null) ?? uid, pds = await pb.getAttribute('data-ds').catch(() => null) ?? ds;
+        const ans = await p.evaluate(async ([u, d]) => (await (await fetch(`/api/bars/u/${encodeURIComponent(u)}/results?dataset=${d}`)).json()), [puid, pds]);
+        const want = (ans.segments ?? []).filter((x) => x.class !== 'flat').sort((a, b) => a.k_start - b.k_start || a.metric.localeCompare(b.metric));
+        const g = await part.evaluate((el) => { const st = el.querySelector('[data-testid=trend-strip]'); if (!st) return null;
+          const lo = Number(st.dataset.lo), hi = Number(st.dataset.hi), x0 = Number(st.dataset.x0), w = Number(st.dataset.w), mm = Number(st.dataset.mmax);
+          const X = (k) => (hi > lo ? x0 + Math.max(0, Math.min(1, (k - lo) / (hi - lo))) * w : x0 + w / 2);
+          const pane = (el.closest('[role=tabpanel]') ?? document.body).getBoundingClientRect(), cut = [];
+          for (const s of st.querySelectorAll('svg, span')) { const r = s.getBoundingClientRect(); if (r.width && (r.right > pane.right + 1 || r.left < pane.left - 1)) cut.push(s.tagName); }
+          const segs = [...st.querySelectorAll('[data-testid=trend-strip-seg]')].map((r) => ({ m: r.dataset.metric, a: Number(r.dataset.from), b: Number(r.dataset.to), cls: r.dataset.class, col: r.dataset.color, mp: r.dataset.margin, h: Number(r.dataset.h),
+            x: Number(r.getAttribute('x')), xe: Number(r.getAttribute('x')) + Number(r.getAttribute('width')), xa: X(Number(r.dataset.from)), xb: Math.max(X(Number(r.dataset.from)) + 2, X(Number(r.dataset.to))) }));
+          const below = !!(st.compareDocumentPosition(el.querySelector('[data-testid=trend-table]') ?? st) & Node.DOCUMENT_POSITION_FOLLOWING);
+          return { segs, mm, cut, below, rows: el.querySelectorAll('[data-testid=trend-row]').length }; });
+        if (!want.length) check(`#29 trend strip${tag}: no trend rows — no strip`, g === null, g);
+        else {
+          const COL = { up: '#C2410C', weak_up: '#C2410C', down: '#1F5FBF', weak_down: '#1F5FBF', jitter_up: '#9AA3AF' };
+          const mm = want.reduce((a, x) => Math.max(a, x.margin_pp == null ? 0 : Math.abs(x.margin_pp)), 0);
+          const ok = g && g.segs.length === want.length && g.rows === want.length && g.below && g.cut.length === 0 && close(g.mm, mm, 1e-9) && g.segs.every((x) => {
+            const w = want.find((y) => y.metric === x.m && y.k_start === x.a); if (!w) return false;
+            const h = w.margin_pp == null || !(mm > 0) ? 3 : 3 + Math.min(1, Math.abs(w.margin_pp) / mm) * 9;
+            return x.b === w.k_end && x.cls === w.class && x.col === COL[w.class] && close(x.h, h, 0.01) && close(x.x, x.xa) && close(x.xe, x.xb); });
+          // (a bar pressed → that row chosen in the table)
+          let chose = null; if (ok) { await part.locator('[data-testid=trend-strip-seg]').first().click(); await p.waitForTimeout(500);
+            chose = await part.locator('[data-testid=trend-row][data-chosen="1"]').getAttribute('data-metric').catch(() => null); await part.locator('[data-testid=trend-strip-seg]').first().click(); await p.waitForTimeout(300); }
+          check(`#29 trend strip${tag}: bars ${g?.segs.length} = table rows ${want.length} · ends = k_start · k_end · colour = the rail's class · height = |margin_pp| ÷ ${mm.toFixed(2)} · table under it ${g?.below} · pressed → row ${chose} · cut ${g?.cut.length}`,
+            ok && chose === g.segs[0].m, { g: g && { ...g, segs: g.segs.slice(0, 3) }, want: want.slice(0, 3) });
+          await floorAll(part.getByTestId('trend-strip'), '#29');
+          if (OUT && vw === 1920) await shot(part.getByTestId('trend-strip'), { path: `${OUT}/R10_29_barprof_trend_strip_d1920.png` });
+        }
       }
       await ctx.close();
     }

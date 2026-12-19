@@ -19,6 +19,7 @@ import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import LayerProfiles from '../views/bar/LayerProfiles';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
+import { TrendStrip } from './trendStripPart';
 import { useBarDetail, useBarHost, useGroupHover, type WinOpts, useBarMenu } from './barShared';
 import './oldParts.css';
 
@@ -86,5 +87,5 @@ function BarProfResultInner({ resolved, win, view }: BodyProps) {
   const r = useResult(`${win}:res`, q, 'sum');
   const res = (r.cell?.state === 'ready' ? r.cell.data : null) as BarResults | null;
   if (!detail || !res) return null;
-  return <div className="baro-old baro-detail-part" data-testid="barprof-result"><BarHostContext.Provider value={host}><TrendTable detail={detail} segs={res} open /></BarHostContext.Provider></div>;
+  return <div className="baro-old baro-detail-part" data-testid="barprof-result"><BarHostContext.Provider value={host}><TrendStrip detail={detail} segs={res} />{/* (rc10 #29 · U-187: the rows on one layer strip first — the table under it) */}<TrendTable detail={detail} segs={res} open /></BarHostContext.Provider></div>;
 }
