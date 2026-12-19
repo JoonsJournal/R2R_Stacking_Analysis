@@ -516,6 +516,41 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_19_eqmap_result_bars_d1920.png` });
         await W.closeAll(p);
       }
+      // ── N4 현상 지도 고른 칸 카드: the cell's value as a gauge (fill = v · whisker = lo ~ hi — the map's own cell) · its rolls as marks
+      // (filled = hit · ring = none · grey = not read · — = not seen — the same /eqview/cell answer) · the roll list stays
+      if (want('N4')) {
+        await eqWin('open.eqmap', '[data-testid=eqgrid][data-ready="1"]');
+        let cellAns = null; const onCell = async (r) => { if (/\/eqview\/cell\?/.test(r.url()) && r.status() === 200) cellAns = await r.json().catch(() => cellAns); }; p.on('response', onCell);
+        const gd = p.getByTestId('eqgrid').first(), bb = await gd.boundingBox(), [kx, ky] = (await gd.getAttribute('data-k')).split('x').map(Number);
+        let got = false;
+        for (let i = 0; i < 24 && !got; i++) { cellAns = null; await p.mouse.click(bb.x + kx * (0.5 + (i % 8)), bb.y + ky * (0.5 + Math.floor(i / 8))); await p.waitForTimeout(700);
+          if (await p.getByTestId('cell-card-gauge').count()) { await p.waitForSelector('[data-testid=cell-card][data-n]:not([data-n=""])', { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(400); got = true; } }
+        p.off('response', onCell);
+        if (!got) check(`N4 현상 지도 칸 카드${tag}: no cell with a value found in the first rows`, false, null);
+        else {
+          const card = p.getByTestId('cell-card').first();
+          const g = await card.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), gg = el.querySelector('[data-testid=cell-card-gauge]'), ci = gg.querySelector('[data-testid=cell-card-gauge-ci]');
+            return { eq: el.dataset.eq, ph: el.dataset.ph, v: gg.dataset.v, lo: gg.dataset.lo, hi: gg.dataset.hi, W0: Number(gg.dataset.w), fill: Number(gg.querySelector('[data-testid=cell-card-gauge-fill]').getAttribute('width')),
+              x1: ci ? Number(ci.dataset.x1) : null, x2: ci ? Number(ci.dataset.x2) : null, num: gg.querySelector('span').textContent,
+              marks: [...el.querySelectorAll('[data-testid=cell-card-mark]')].map((m) => ({ roll: m.dataset.roll, m: m.dataset.mark })), list: el.querySelectorAll('ol li button[data-roll]').length,
+              read: !!el.querySelector('[data-testid=cell-card-read]'), cut: cut(el) }; }, cutIn.toString());
+          const mc = eqAns.map?.map?.cells?.[`${g.eq}|${g.ph}`], bad = [], f = (v) => Math.max(0, Math.min(1, v));
+          if (!mc) bad.push(`no map cell ${g.eq}|${g.ph}`);
+          else { if (Number(g.v) !== mc.v || (g.lo === '' ? null : Number(g.lo)) != mc.lo || (g.hi === '' ? null : Number(g.hi)) != mc.hi) bad.push(`data ${g.v} ${g.lo} ${g.hi} ≠ ${mc.v} ${mc.lo} ${mc.hi}`);
+            if (!close(g.fill, f(mc.v) * g.W0, 0.01)) bad.push(`fill ${g.fill}`);
+            if (mc.lo != null && mc.hi != null ? !(close(g.x1, f(mc.lo) * g.W0, 0.01) && close(g.x2, f(mc.hi) * g.W0, 0.01)) : g.x1 != null) bad.push(`whisker ${g.x1} ~ ${g.x2}`);
+            const pct = (v) => `${Math.round(v * 1000) / 10} %`; if (g.num !== `${mc.hit ?? 0} / ${mc.seen ?? 0} = ${pct(mc.v)}`) bad.push(`num '${g.num}'`); }
+          const mk = (r) => (!r.read ? 'pending' : !r.seen ? 'unseen' : r.hit ? 'hit' : 'none'), rs = cellAns?.rolls ?? [];
+          if (!cellAns) bad.push('cell answer not caught');
+          if (g.marks.length !== rs.length || g.marks.some((m, i) => m.roll !== rs[i].roll || m.m !== mk(rs[i]))) bad.push(`marks ${g.marks.map((m) => m.m).join(',')} ≠ ${rs.map(mk).join(',')}`);
+          if (g.list !== rs.length) bad.push(`list ${g.list}`); if (!g.read) bad.push('no 읽는 법'); if (g.cut.length) bad.push(`cut ${g.cut.length}`);
+          const cnt = (k) => g.marks.filter((m) => m.m === k).length;
+          check(`N4 현상 지도 칸 카드${tag} ${g.eq} · ${g.ph}: gauge ${(Number(g.v) * 100).toFixed(1)} % (${g.lo === '' ? '—' : (Number(g.lo) * 100).toFixed(1)} ~ ${g.hi === '' ? '—' : (Number(g.hi) * 100).toFixed(1)}) = map cell · '${g.num}' · marks ${g.marks.length} (hit ${cnt('hit')} · none ${cnt('none')} · pending ${cnt('pending')} · unseen ${cnt('unseen')}) = /eqview/cell rolls · list kept`, bad.length === 0, bad);
+          await floorAll(card, 'N4');
+          if (OUT && vw === 1920) await shot(card, { path: `${OUT}/R10_N4_eqmap_cellcard_d1920.png` });
+        }
+        await W.closeAll(p);
+      }
       // ── #23 관리도(설비) '결과': one control strip — points = the answer's · red = outside (= '한계 밖 롤 n' — the body's limits) ·
       // change marks = the answer's change (not when split) · model words only in balloons · the outside rolls' table behind 자세히
       if (want(23)) {

@@ -1003,6 +1003,7 @@
  "baro.cell.roll.pending": "Not read yet",
  "baro.cell.size": "Size {v}",
  "baro.cell.look": "View this roll in the Details pane",
+ "baro.cell.read": "How to read: bar = rolls where it appeared ÷ rolls that could show it · whisker = 95 % interval · circles = rolls (newest first) — filled = appeared · empty = not · grey = not read yet · — = could not be seen",
  "baro.cell.bars": "bar {n} (incl. NG)",
  "baro.split.row.eq_only": "Unrelated to model",
  "baro.split.row.eq_only.short": "Equipment",

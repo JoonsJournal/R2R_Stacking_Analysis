@@ -9,6 +9,8 @@ import type { Fence, TargetRef } from '../../core/targets/types';
 import { periodOf } from '../period';
 import type { Analysis } from '../server';
 import type { Cell } from '../eqgrid/types';
+import { cellGauge, rollMark, type RollMark } from './cellPics';
+import { PLATE_OR } from '../../lib/cardPlate';
 
 type Roll = { roll: string; product: string; t0: string; n_bars: number; read: boolean; seen: boolean; hit: boolean; v: number | null };
 type Answer = { rolls: Roll[]; n: number; seen: number; hit: number };
@@ -41,9 +43,20 @@ export function CellCard({ root, target, fence, win, eq, ph, model, cell, look }
   const value = cell && (cell.state === 'some' || cell.state === 'zero')
     ? t('baro.cell.value', { hit: cell.hit ?? 0, seen: cell.seen ?? 0, v: pct(cell.v), lo: pct(cell.lo), hi: pct(cell.hi) })
     : cell?.state === 'short' ? t('baro.eqmap.tip.short', { seen: cell.seen ?? 0, n: cell.n }) : '';
+  const gauge = cell && (cell.state === 'some' || cell.state === 'zero') ? cellGauge(cell, CG_W) : null;
   return (
-    <div className="small baro-cell-card" data-testid="cell-card" data-n={a?.n ?? ''} data-hit={a?.hit ?? ''} style={{ maxHeight: 160, overflow: 'auto', borderTop: '1px solid var(--line, rgba(127,127,127,.3))', paddingTop: 4 }}>
-      <div><b>{head}</b>{value ? ` — ${value}` : ''}</div>
+    <div className="small baro-cell-card" data-testid="cell-card" data-eq={eq} data-ph={ph} data-model={model ?? ''} data-n={a?.n ?? ''} data-hit={a?.hit ?? ''} style={{ fontSize: 12, maxHeight: 200, overflow: 'auto', borderTop: '1px solid var(--line, rgba(127,127,127,.3))', paddingTop: 4 }}>
+      <div><b>{head}</b>{value && !gauge ? ` — ${value}` : ''}</div>
+      {gauge && cell && <div data-testid="cell-card-gauge" data-v={cell.v ?? ''} data-lo={cell.lo ?? ''} data-hi={cell.hi ?? ''} data-w={CG_W} style={{ display: 'flex', alignItems: 'center', gap: 6 }} title={value}>
+        <svg width={CG_W} height={14} style={{ flex: 'none' }} role="img" aria-label={value}>{/* (rc10 N4 · U-187: the cell's value as a gauge — the words in the balloon) */}
+          <rect x={0} y={2} width={CG_W} height={10} rx={2} fill="currentColor" fillOpacity={0.15} />
+          <rect data-testid="cell-card-gauge-fill" x={0} y={2} width={gauge.fill} height={10} rx={2} fill="var(--accent)" />
+          {gauge.x1 != null && gauge.x2 != null && <g data-testid="cell-card-gauge-ci" data-x1={gauge.x1} data-x2={gauge.x2} stroke="var(--text-1)" strokeWidth={1.5}>
+            <line x1={gauge.x1} x2={gauge.x2} y1={7} y2={7} /><line x1={gauge.x1} x2={gauge.x1} y1={3} y2={11} /><line x1={gauge.x2} x2={gauge.x2} y1={3} y2={11} /></g>}</svg>
+        <span style={{ whiteSpace: 'nowrap' }}>{cell.hit ?? 0} / {cell.seen ?? 0} = {pct(cell.v)}</span></div>}
+      {a && a.rolls.length > 0 && <div data-testid="cell-card-marks" style={{ display: 'flex', flexWrap: 'wrap', gap: 2, margin: '2px 0' }}>
+        {a.rolls.map((x) => { const m = rollMark(x); return <span key={x.roll} data-testid="cell-card-mark" data-roll={x.roll} data-mark={m} title={`${x.roll} · ${rollState(x)}`} style={{ display: 'inline-flex' }}><RollDot m={m} /></span>; })}</div>}
+      {gauge && <div className="muted" data-testid="cell-card-read">{t('baro.cell.read')}</div>}
       {a && <ol style={{ margin: '2px 0 0', paddingLeft: 18 }}>
         {a.rolls.map((x) => (
           <li key={x.roll}><button type="button" className="core-link small" data-roll={x.roll} title={t('baro.cell.look')}
@@ -52,4 +65,12 @@ export function CellCard({ root, target, fence, win, eq, ph, model, cell, look }
       </ol>}
     </div>
   );
+}
+
+const CG_W = 160;
+/** rc10 N4: a roll's mark — filled = came out · ring = not · grey = not read yet · dash = not seen. */
+function RollDot({ m }: { m: RollMark }) {
+  if (m === 'unseen') return <span className="muted" style={{ width: 14, textAlign: 'center', fontSize: 12 }}>—</span>;
+  return <svg width={14} height={14} aria-hidden="true"><circle cx={7} cy={7} r={5.5} fill={m === 'hit' ? PLATE_OR : m === 'pending' ? '#9AA3AF' : 'none'} fillOpacity={m === 'pending' ? 0.5 : 1}
+    stroke={m === 'none' ? 'currentColor' : m === 'hit' ? PLATE_OR : '#9AA3AF'} strokeOpacity={m === 'none' ? 0.7 : 1} strokeWidth={1.4} /></svg>;
 }

@@ -1003,6 +1003,7 @@
  "baro.cell.roll.pending": "尚未读取",
  "baro.cell.size": "大小 {v}",
  "baro.cell.look": "在详情面板中查看此卷",
+ "baro.cell.read": "读法：条 = 出现的卷 ÷ 可观察的卷 · 须线 = 95 % 区间 · 圆 = 卷（最新在前）— 实心 = 出现 · 空心 = 未出现 · 灰色 = 尚未读取 · — = 无法观察",
  "baro.cell.bars": "bar {n}(含 NG)",
  "baro.split.row.eq_only": "与型号无关",
  "baro.split.row.eq_only.short": "设备",
