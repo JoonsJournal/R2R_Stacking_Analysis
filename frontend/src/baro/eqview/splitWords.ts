@@ -20,6 +20,16 @@ export function colMark(w: ColWord | undefined): { text: string; tone: Tone } | 
   return w ? { text: t(`baro.split.col.${w.word}.short`), tone: w.word === 'any_eq' ? 'strong' : 'muted' } : null;
 }
 
+const ROW_WORDS = new Set(['both', 'cannot', 'eq_only', 'model_only', 'trend', 'unclear']);
+const WHY_WORDS = new Set(['not_joined', 'one_model_read', 'one_model']);
+/** A row's word for a detail line (rc9 S8-27d ②: the picked item said the server's keys — 'cannot — one_model_read'): the words of the
+ *  terms · an unknown key is '—' (a key is never shown). */
+export function rowSay(w: RowWord | null | undefined): string {
+  if (!w) return '—';
+  const word = ROW_WORDS.has(w.word) ? t(`baro.split.row.${w.word}`) : '—';
+  return w.why && WHY_WORDS.has(w.why) ? `${word} — ${t(`baro.split.why.${w.why}`)}` : word;
+}
+
 /** A row's tooltip: the word · when it is said · what to do next · the equipment's effect (a 'cannot' says why and how many more). */
 export function rowTip(eq: string, w: RowWord | undefined): string[] {
   if (!w) return [eq];

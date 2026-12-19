@@ -16,7 +16,7 @@ import { ClsBar } from './eqrankHead';
 import { EffectBar } from './effectBar';
 import { Gauge } from './resultGauge';
 import { fmt } from '../lib/format';
-import { colMark, rowMark, rowTip, splitLine, splitWeak, type ColWord, type RowWord } from './eqview/splitWords';
+import { colMark, rowMark, rowSay, rowTip, splitLine, splitWeak, type ColWord, type RowWord } from './eqview/splitWords';
 import { PH7 } from './eqmapOptions';
 import type { Analysis } from './server';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -219,7 +219,7 @@ export function EqcandPicked(p: BodyProps) {
   const rows: [string, string][] = [
     ...(k ? [[t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: k.n_bars, r: k.n_rolls })] as [string, string]] : []), // (rc10 #14: class · effect · the share under the cut are the pictures above)
     ...(x.phen.length ? [[t('baro.eqcand.p.phen'), x.phen.map((h) => `${t(`baro.eqmap.ph.${h.ph}`)} ${f(h.v * 100, 0)} % (${h.hit}/${h.seen})${h.trend ? ' ↗' : ''}`).join(' · ')] as [string, string]] : []),
-    ...(x.split ? [[t('baro.eqcand.p.split'), `${x.split.word}${x.split.why ? ` — ${x.split.why}` : ''}`] as [string, string]] : []),
+    ...(x.split ? [[t('baro.eqcand.p.split'), rowSay(x.split)] as [string, string]] : []),
     ...(x.next.length ? [[t('baro.eqcand.p.next'), nextWords(x.next, false).join(' · ')] as [string, string]] : []),
   ];
   return <div data-testid="eqcand-picked" data-eq={x.equip}><DetailRows rows={[[t('baro.ed.eq'), x.equip]]} />
