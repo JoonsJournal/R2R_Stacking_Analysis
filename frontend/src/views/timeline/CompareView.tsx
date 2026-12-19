@@ -17,7 +17,8 @@ import { fmt } from '../../lib/format';
 import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
 import { CompareGrid } from './CompareGrid';
-import { useWinHost } from '../../lib/winStore';
+import { useWinHost, useWinWords } from '../../lib/winStore';
+import { varBar } from './varBar';
 
 export type Ok = Extract<CompareResult, { available: true }>;
 export const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
@@ -151,8 +152,7 @@ export function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; on
               </div>
             );
           })}
-          {d.variance && Object.keys(d.variance).length > 0 && (
-            <div className="small">설비 안 변동: {Object.entries(d.variance).map(([k, v]) => `${{ model: '제품 모델', roll: '롤', bar: 'bar' }[k] ?? k} ${fmt((v ?? 0) * 100, 0)} %`).join(' · ')}</div>)}
+          {d.variance && Object.keys(d.variance).length > 0 && <VarBar v={d.variance} tests={d.tests} />}{/* (rc10 #35 · U-187: the words as one 100 % bar — the table stays below) */}
           {d.cameras.length > 0 && <div className="small" data-part="cameras">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
           <CamLeadLine eq={eq} />
           {d.trend && d.trend.days.length > 1 && <div data-part="trend"><TrendSpark t={d.trend} /></div>}
@@ -171,6 +171,38 @@ export function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; on
       )}
     </section>
   );
+}
+
+const VAR_W = 240;
+const VAR_COL: Record<string, string> = { model: '#7cb4fb', roll: '#3b82f6', bar: '#1d4ed8' }; // (설비 순위 머리 #7's colours — one hue, outer → inner)
+const VAR_WORD: Record<string, [string, string]> = { model: ['baro.k.product', '제품 모델'], roll: ['baro.k.roll', '롤'], bar: ['baro.k.bar', 'bar'] };
+const pTxt = (p: number) => (p < 0.001 ? '< 0.001' : fmt(p, 3));
+
+/** rc10 #35 · 차례 34 (U-187): 'within the equipment's variance' — one 100 % bar (cells = the answer's variance shares) with a
+ *  ▼ over a cell for each test with p < 0.05 (the tests' own p · 롤 위치 inside the bar cell); the key carries the words' %. */
+function VarBar({ v, tests }: { v: Record<string, number | null>; tests?: { part: string; share: number; p: number | null }[] }) {
+  const wd = useWinWords();
+  const { cells, marks, sum } = varBar(v, tests, VAR_W);
+  if (!cells.length) return null;
+  const word = (k: string) => (VAR_WORD[k] ? wd(VAR_WORD[k][0], {}, VAR_WORD[k][1]) : k);
+  return (
+    <div className="small" data-testid="cmp-var" data-sum={sum} data-sig={marks.length} style={{ margin: '4px 0' }}>
+      <div className="panel-title">{wd('baro.cmp.varHead', {}, '설비 안 변동의 몫')}</div>
+      <svg width={VAR_W} height={26} data-testid="cmp-var-svg" data-w={VAR_W} style={{ display: 'block' }} role="img"
+        aria-label={cells.map((c) => `${word(c.key)} ${fmt(c.v * 100, 0)} %`).join(' · ')}>
+        {cells.map((c) => (c.w > 0 ? <rect key={c.key} data-testid="cmp-var-seg" data-key={c.key} data-v={c.v} x={c.x} y={12} width={c.w} height={12}
+          fill={VAR_COL[c.key] ?? '#9AA3AF'} stroke="var(--surface-1, #fff)" strokeWidth={1}><title>{`${word(c.key)} ${fmt(c.v * 100, 0)} %`}</title></rect> : null))}
+        {marks.map((m) => <path key={m.part} data-testid="cmp-var-mark" data-part={m.part} data-key={m.key} data-p={m.p} d={`M${m.x - 5},1 L${m.x + 5},1 L${m.x},10 Z`} fill="#C2410C">
+          <title>{`${m.part} p ${pTxt(m.p)}`}</title></path>)}
+      </svg>
+      <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 10 }}>
+        {cells.map((c) => { const ms = marks.filter((m) => m.key === c.key);
+          return <span key={c.key} data-testid="cmp-var-key" data-key={c.key} style={{ whiteSpace: 'nowrap' }}>
+            <i aria-hidden style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: VAR_COL[c.key] ?? '#9AA3AF', marginRight: 4 }} />
+            {word(c.key)} {fmt(c.v * 100, 0)} %{ms.length > 0 && <span className="warn-txt"> ▼{ms.map((m) => (m.part === '롤 위치' ? ` ${m.part}` : '')).join('')}</span>}</span>; })}
+      </div>
+      <div className="muted" data-testid="cmp-var-read">{wd('baro.cmp.varRead', {}, '읽는 법: 칸 = 설비 안 변동의 몫(합 100 %) · ▼ = p < 0.05(롤 위치는 bar 칸 안) — 몫 · p 는 아래 표')}</div>
+    </div>);
 }
 
 function TrendSpark({ t }: { t: EquipTrend }) {  // G3: daily mean MARGIN (dots), its EWMA (line), the call

@@ -803,6 +803,7 @@ registerTerms({
   'baro.eqgrid.pickHint': '설비 줄 · 모델 열 · 칸을 누르면 그 값', 'baro.eqgrid.p.none': '값 있는 칸 없음', 'baro.eqgrid.r.colour': '색', 'baro.eqgrid.r.val': '값 있음',
   'baro.eqgrid.r.size': '설비 {r} × 모델 {c}', 'baro.eqgrid.r.hi': '가장 높은 칸', 'baro.eqgrid.r.lo': '가장 낮은 칸', 'baro.eqgrid.r.read': '읽는 법: 점 = 값 있는 칸 · 두 끝 = 가장 낮은(▼) ~ 가장 높은(▲) 칸 — 이름 · 수는 풍선',
   'baro.eqsummary.pickNone': '이 창에는 누를 것이 없음 — 결론은 \'결과\' 탭', 'baro.eqsummary.r.say': '결론', 'baro.eqsummary.r.read': '읽는 법: ● 설비 효과 · 선 95 % 범위 · 금 0 = 전체와 같음 · 오른쪽 = 마진이 더 남음',
+  'baro.cmp.varHead': '설비 안 변동의 몫', 'baro.cmp.varRead': '읽는 법: 칸 = 설비 안 변동의 몫(합 100 %) · ▼ = p < 0.05(롤 위치는 bar 칸 안) — 몫 · p 는 아래 표',
   'baro.eqtimeline.pickHint': '롤을 누르면(Ctrl 로 더) 그 롤들', 'baro.eqtimeline.st.hit': '나옴', 'baro.eqtimeline.st.none': '안 나옴', 'baro.eqtimeline.st.unseen': '볼 수 없음',
   'baro.eqtimeline.st.pending': '셈 중', 'baro.eqtimeline.p.change': '관리도 수준 바뀜 {a} → {b}', 'baro.eqtimeline.r.off': '끔', 'baro.eqtimeline.r.changes': '수준이 바뀐 롤 {n}',
   'baro.eqtimeline.r.marks': '{ph} — 나온 롤 {a} / 볼 수 있던 롤 {b}', 'baro.eqtimeline.r.read': '읽는 법: 막대 = 기록 갈래마다 수(한 눈금 = 가장 많은 갈래) · 게이지 = 현상이 나온 롤 ÷ 볼 수 있던 롤',

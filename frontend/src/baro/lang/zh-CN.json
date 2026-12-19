@@ -835,6 +835,8 @@
  "baro.eqsummary.pickNone": "此窗口中没有可点击的内容 — 结论在\"结果\"标签页",
  "baro.eqsummary.r.say": "结论",
  "baro.eqsummary.r.read": "读法：● 设备效应 · 线 95 % 范围 · 竖线 0 = 与整体相同 · 右 = 余量更多",
+ "baro.cmp.varHead": "设备内变动的占比",
+ "baro.cmp.varRead": "读法：格 = 设备内变动的占比（合计 100 %）· ▼ = p < 0.05（卷内位置在 bar 格内）— 占比 · p 见下表",
  "baro.eqtimeline.pickHint": "单击卷(按 Ctrl 可多选)查看这些卷",
  "baro.eqtimeline.st.hit": "出现",
  "baro.eqtimeline.st.none": "未出现",

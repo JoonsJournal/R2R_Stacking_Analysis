@@ -835,6 +835,8 @@
  "baro.eqsummary.pickNone": "Nothing to click in this window — the conclusion is in the 'Results' tab",
  "baro.eqsummary.r.say": "Conclusion",
  "baro.eqsummary.r.read": "How to read: ● equipment effect · line 95 % range · tick 0 = same as all · right = more margin left",
+ "baro.cmp.varHead": "Variance within the equipment",
+ "baro.cmp.varRead": "How to read: cell = share of the variance within the equipment (sums to 100 %) · ▼ = p < 0.05 (roll position inside the bar cell) — shares · p in the table below",
  "baro.eqtimeline.pickHint": "Click a roll (Ctrl for more) for those rolls",
  "baro.eqtimeline.st.hit": "Seen",
  "baro.eqtimeline.st.none": "Not seen",

@@ -69,6 +69,34 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await W.closeAll(p);
       }
+      // ── #35 · 차례 34 설비 요약 진단 (the window's body): 'within the equipment's variance' as one 100 % bar — cells = the answer's
+      // variance (sum 100 ± 1) · a ▾ for each test with p < 0.05 (count = the tests' same count) · the table below as it was
+      if (want(35)) {
+        await fresh();
+        await p.locator('[role=treeitem][aria-level="2"]').first().click(); await p.waitForTimeout(300);
+        await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('.core-ribbon [data-cmd="open.eqsummary"]').first().click();
+        const bd = p.getByTestId('eqsummary-body').first(); await bd.waitFor({ timeout: 60000 });
+        const dg = bd.getByTestId('cmp-diag').first(); await dg.getByTestId('cmp-var').waitFor({ timeout: 120000 });
+        const eq = await dg.getAttribute('data-equip'), ds = await bd.getAttribute('data-ds');
+        const api = await p.evaluate(async ([e, d]) => (await (await fetch(`/api/compare/equip/${encodeURIComponent(e)}?cut=C&dataset=${d}`)).json()), [eq, ds]);
+        const g = await dg.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), v = el.querySelector('[data-testid=cmp-var]'), sv = v.querySelector('[data-testid=cmp-var-svg]');
+          const segs = [...sv.querySelectorAll('[data-testid=cmp-var-seg]')].map((r) => ({ k: r.dataset.key, v: Number(r.dataset.v), x: Number(r.getAttribute('x')), w: Number(r.getAttribute('width')) }));
+          const marks = [...sv.querySelectorAll('[data-testid=cmp-var-mark]')].map((m) => { const xs = (m.getAttribute('d').match(/-?[\d.]+/g) || []).map(Number); return { part: m.dataset.part, k: m.dataset.key, p: Number(m.dataset.p), x: xs[4] }; });
+          const tbl = el.querySelector('[data-testid=cmp-tests]');
+          return { W: Number(sv.dataset.w), segs, marks, oldLine: [...el.querySelectorAll('div.small')].some((d) => /^설비 안 변동:/.test(d.textContent || '')),
+            below: !tbl || !!(v.compareDocumentPosition(tbl) & Node.DOCUMENT_POSITION_FOLLOWING), cut: cut(el) }; }, cutIn.toString());
+        const wantK = ['model', 'roll', 'bar'].filter((k) => api.variance?.[k] != null && api.variance[k] > 0), sum = g.segs.reduce((a, x) => a + x.v, 0);
+        const cellOf = { 모델: 'model', 롤: 'roll', '롤 위치': 'bar', bar: 'bar' };
+        const sig = (api.tests ?? []).filter((t) => t.p != null && t.p < 0.05 && wantK.includes(cellOf[t.part]));
+        const okV = g.segs.length === wantK.length && g.segs.every((x, i) => x.k === wantK[i] && close(x.v, api.variance[x.k], 1e-9) && close(x.w / g.W, x.v / sum, 0.005)) && Math.abs(sum - 1) <= 0.01;
+        const okM = g.marks.length === sig.length && g.marks.every((m, i) => m.part === sig[i].part && close(m.p, sig[i].p, 1e-12) && m.k === cellOf[m.part]
+          && (() => { const c = g.segs.find((x) => x.k === m.k); return c && m.x >= c.x - 0.5 && m.x <= c.x + c.w + 0.5; })());
+        check(`#35 설비 요약 진단${tag} ${eq}: one 100 % bar · ${g.segs.map((x) => `${x.k} ${(x.v * 100).toFixed(0)} %`).join(' · ')} = variance (sum ${(sum * 100).toFixed(1)} %) · ▾ ${g.marks.map((m) => m.part).join(' · ') || '없음'} = tests p < 0.05 (${sig.length}) · each ▾ over its cell · old line gone ${!g.oldLine} · table below ${g.below} · cut ${g.cut.length}`,
+          okV && okM && !g.oldLine && g.below && g.cut.length === 0, { g, v: api.variance, t: api.tests });
+        await floorAll(dg.getByTestId('cmp-var'), '#35');
+        if (OUT && vw === 1920) await shot(dg.getByTestId('cmp-var'), { path: `${OUT}/R10_35_eqsummary_varbar_d1920.png` });
+        await W.closeAll(p);
+      }
       // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
       // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
       if (want(4) || want(21)) {
