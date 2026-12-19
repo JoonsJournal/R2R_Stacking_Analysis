@@ -45,7 +45,7 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(700);
     const prl = await p.getByTestId('rollcmp-picked').getAttribute('data-roll'), mk = await p.locator('[data-testid=rollcmp-line][data-picked="1"]').getAttribute('data-roll');
     await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(700);
-    const rg = await p.getByTestId('rollcmp-result').getAttribute('data-groups'), rtx = (await p.getByTestId('rollcmp-result').innerText()).replace(/\s+/g, ' ');
+    const rg = await p.getByTestId('rollcmp-result').getAttribute('data-groups'), rtx = await p.locator('[data-testid=rollcmp-r-row] > title').evaluateAll((l) => l.map((e) => e.textContent).join(' | ')); // (rc10 #25: the words in each group's balloon)
     check(`⑦ '선택 항목' — the roll pressed (${prl} = ${mk}) · '결과' groups ${rg} · "${rtx.slice(0, 90)}"`, !!prl && prl === mk && rg === '2' && /평균의 폭/.test(rtx), { prl, mk, rg, rtx });
     { // 능선 걸음 4 · 자리 6: [겹친 선 | 능선] — a row per curve · one scale ('↕') · a row pressed is the roll picked · back to 겹친 선
       const n0 = await p.getByTestId('rollcmp-line').count();

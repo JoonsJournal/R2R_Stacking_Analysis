@@ -15,6 +15,7 @@ import type { RollMatrix } from '../api';
 import { FLAG, axisLabel } from '../views/roll/matrixUtil';
 import { fmt, rollLabel } from '../lib/format';
 import { periodOf } from './period';
+import { cmpAxis, cmpGroups, type CmpGroup } from './rollcmpPic';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { GROUP_MAX, groupsOf } from './groupColor';
 import { FPRUN_OPTIONS } from './fprunOptions';
@@ -183,13 +184,33 @@ export function RollcmpPicked(p: BodyProps) {
     [t('baro.rollcmp.p.mean'), `${fmt(mean(s.ys), 2)} ${sh.unit}`], [t('baro.rollcmp.p.range'), `${fmt(lo, 2)} ~ ${fmt(hi, 2)} ${sh.unit}`]];
   return <div data-testid="rollcmp-picked" data-roll={s.roll}><DetailRows rows={rows} /></div>;
 }
-/** '결과': per group — its rolls · the middle of their means · their spread (the highest mean − the lowest). */
+/** '결과' (rc10 #25 · U-187): per group its rolls' means as dots on one axis · a tick at the middle of them (the words' numbers —
+ *  roll n · middle · spread — in the group's balloon) · one '읽는 법' line. The reckoning is the words' own (rollcmpPic). */
 export function RollcmpResult(p: BodyProps) {
   const sh = useShared(p.win);
+  const box = useRef<HTMLDivElement | null>(null), [cw, setCw] = useState(300);
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setCw(el.clientWidth)); ro.observe(el); setCw(el.clientWidth); return () => ro.disconnect(); }, [sh != null]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!sh) return null;
-  const by = new Map<string, number[]>();
-  for (const s of sh.series) by.set(s.group, [...(by.get(s.group) ?? []), mean(s.ys)]);
-  const rows: [string, string][] = [...by.entries()].map(([g, ms]) => { const sorted = [...ms].sort((a, b) => a - b);
-    return [g.replace('|', ' · '), t('baro.rollcmp.r.group', { n: ms.length, m: fmt(sorted[Math.floor(sorted.length / 2)], 2), s: fmt(sorted[sorted.length - 1] - sorted[0], 2), u: sh.unit })] as [string, string]; });
-  return <div data-testid="rollcmp-result" data-groups={by.size}><DetailRows rows={rows.length ? rows : [[t('baro.rollcmp.line', { g: 0, r: 0 }), '—']]} /></div>;
+  const gs = cmpGroups(sh.series);
+  if (!gs.length) return <div data-testid="rollcmp-result" data-groups={0}><DetailRows rows={[[t('baro.rollcmp.line', { g: 0, r: 0 }), '—']]} /></div>;
+  const [lo, hi] = cmpAxis(gs), NAME = 96, SX = 6, W = Math.max(80, cw - NAME - 8 - 2 * SX), RH = 18;
+  const X = (v: number) => SX + ((v - lo) / (hi - lo)) * W;
+  const say = (g: CmpGroup) => t('baro.rollcmp.r.group', { n: g.means.length, m: fmt(g.mid, 2), s: fmt(g.spread, 2), u: sh.unit });
+  return (
+    <div ref={box} data-testid="rollcmp-result" data-groups={gs.length} data-lo={lo} data-hi={hi} data-x0={SX} data-w={W} style={{ margin: '4px 12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `${NAME}px auto`, columnGap: 8, alignItems: 'center' }}>
+        {gs.map((g) => [
+          <span key={`n${g.group}`} className="t-label" title={`${g.group.replace('|', ' · ')} — ${say(g)}`} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.group.replace('|', ' · ')}</span>,
+          <svg key={`r${g.group}`} width={W + 2 * SX} height={RH} data-testid="rollcmp-r-row" data-group={g.group} data-n={g.means.length} data-mid={g.mid} data-spread={g.spread} style={{ display: 'block' }}>
+            <title>{say(g)}</title>
+            <line x1={SX} x2={SX + W} y1={RH / 2} y2={RH / 2} stroke="currentColor" strokeOpacity={0.15} />
+            <line data-testid="rollcmp-r-mid" x1={X(g.mid)} x2={X(g.mid)} y1={1} y2={RH - 1} stroke="currentColor" strokeWidth={2} />
+            {g.means.filter((x) => Number.isFinite(x.m)).map((x) => <circle key={x.roll} data-testid="rollcmp-r-dot" data-roll={x.roll} data-v={x.m} cx={X(x.m)} cy={RH / 2} r={4} fill="var(--accent, #60a5fa)" fillOpacity={0.75}>
+              <title>{`${x.roll.split('@')[0]} · ${fmt(x.m, 2)} ${sh.unit}`}</title></circle>)}
+          </svg>])}
+        <span />
+        <div className="t-label" style={{ display: 'flex', justifyContent: 'space-between', padding: `0 ${SX}px`, color: 'var(--text-2)' }}><span>{`${fmt(lo, 2)} ${sh.unit}`}</span><span>{`${fmt(hi, 2)} ${sh.unit}`}</span></div>
+      </div>
+      <div className="t-label" data-testid="rollcmp-r-read" style={{ color: 'var(--text-2)' }}>{t('baro.rollcmp.r.read')}</div>
+    </div>);
 }

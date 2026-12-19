@@ -1590,6 +1590,7 @@
  "baro.rollcmp.p.mean": "平均",
  "baro.rollcmp.p.range": "范围",
  "baro.rollcmp.r.group": "卷 {n} · 平均值的中位数 {m} {u} · 平均值的宽度 {s} {u}",
+ "baro.rollcmp.r.read": "读法：● = 卷的平均 · 粗竖线 = 平均的中间值 · 所有组同一轴 — 数值见提示",
  "baro.rolltarget.first": "组 {n} — 第一组 {g} 的摘要",
  "baro.opt.eqgrid.order.bymodel": "按型号分组",
  "baro.opt.eqgrid.order.byeffect": "按设备效应",

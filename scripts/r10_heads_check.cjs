@@ -220,6 +220,39 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await W.closeAll(p);
       }
+      // ── #25 롤 비교 '결과': per group its rolls' means as dots on one axis (dots = the group's lines in the body · each = the mean of
+      // that roll's matrix values · NG out — the body's own points) · a tick at the middle (sorted means [n / 2]) · words in balloons
+      if (want(25)) {
+        await fresh();
+        const mats = {}; const onResp = async (r) => { const m = r.url().match(/\/equipments\/([^/]+)\/matrix\?(.*)$/); if (m && r.status() === 200) { const q = new URLSearchParams(m[2]); mats[`${decodeURIComponent(m[1])}|${q.get('product')}`] = await r.json().catch(() => null); } };
+        p.on('response', onResp);
+        await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        const eqs = p.locator('[role=treeitem][aria-level="2"]');
+        const firstRoll = async (i) => { const e = eqs.nth(i); await unfold(e); const m = e.locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]'); await unfold(m);
+          return m.locator('xpath=following::*[@role="treeitem"][@aria-level="4"]'); };
+        const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+        const a1 = await firstRoll(0); await a1.nth(0).click(); await a1.nth(1).click({ modifiers: [MOD] }); await a1.nth(2).click({ modifiers: [MOD] }); await p.waitForTimeout(200);
+        const b1 = await firstRoll(1); await b1.nth(0).click({ modifiers: [MOD] }); await b1.nth(1).click({ modifiers: [MOD] }); await p.waitForTimeout(400);
+        await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.locator('.core-ribbon [data-cmd="open.rollcmp"]').first().click();
+        await p.getByTestId('rollcmp-body').waitFor({ timeout: 30000 }); await p.waitForSelector('[data-testid=rollcmp-line]', { timeout: 120000 }).catch(() => {}); await p.waitForTimeout(1000);
+        const lines = await p.getByTestId('rollcmp-line').evaluateAll((l) => l.map((e) => ({ g: e.getAttribute('data-group'), r: e.getAttribute('data-roll') })));
+        await detail(); const rs = p.getByTestId('rollcmp-result').first(); await rs.getByTestId('rollcmp-r-row').first().waitFor({ timeout: 30000 });
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), lo = Number(el.dataset.lo), hi = Number(el.dataset.hi), x0 = Number(el.dataset.x0), w = Number(el.dataset.w);
+          const X = (v) => x0 + ((v - lo) / (hi - lo)) * w;
+          return { rows: [...el.querySelectorAll('[data-testid=rollcmp-r-row]')].map((r) => ({ g: r.dataset.group, n: Number(r.dataset.n), mid: Number(r.dataset.mid), mx: Number(r.querySelector('[data-testid=rollcmp-r-mid]').getAttribute('x1')), xm: X(Number(r.dataset.mid)),
+            say: r.querySelector(':scope > title')?.textContent ?? '', dots: [...r.querySelectorAll('[data-testid=rollcmp-r-dot]')].map((d) => ({ r: d.dataset.roll, v: Number(d.dataset.v), cx: Number(d.getAttribute('cx')), x: X(Number(d.dataset.v)) })) })),
+            words: [...el.querySelectorAll('.t-label, .t-body')].filter((x) => x.offsetParent !== null && !x.closest('[data-testid=rollcmp-r-row]') && x.dataset.testid === 'rollcmp-r-read').length, cut: cut(el) }; }, cutIn.toString());
+        const meanOf = (gk, roll) => { const m = mats[gk]; if (!m) return null; const r = m.rows.findIndex((x) => x.roll_id === roll), c = m.cells, ys = [];
+          c.row.forEach((rr, i) => { if (rr === r && !(c.flags[i] & 1) && c.value[i] != null) ys.push(c.value[i]); }); return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : null; };
+        const okRows = g.rows.length === new Set(lines.map((x) => x.g)).size && g.rows.every((r) => { const mine = lines.filter((x) => x.g === r.g), ms = mine.map((x) => meanOf(r.g, x.r));
+          const sorted = ms.filter((v) => v != null).sort((a, b) => a - b), mid = sorted[Math.floor(sorted.length / 2)];
+          return r.n === mine.length && r.dots.length === mine.length && r.dots.every((d) => { const want = meanOf(r.g, d.r); return want != null && close(d.v, want, 1e-9) && close(d.cx, d.x); }) && close(r.mid, mid, 1e-9) && close(r.mx, r.xm) && /평균의 가운데/.test(r.say); });
+        check(`#25 롤 비교 '결과'${tag}: rows ${g.rows.length} = groups · dots ${g.rows.map((r) => r.dots.length).join(' · ')} = the body's lines · each = its roll's matrix mean · middle tick = sorted[n / 2] · words in balloons · read line ${g.words} · cut ${g.cut.length}`,
+          okRows && g.words === 1 && g.cut.length === 0, { rows: g.rows.map((r) => ({ ...r, dots: r.dots.slice(0, 3) })), lines, have: Object.keys(mats) });
+        await floorAll(rs, '#25');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_25_rollcmp_result_dots_d1920.png` });
+        p.off('response', onResp); await W.closeAll(p);
+      }
       await ctx.close();
     }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }

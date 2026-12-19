@@ -1590,6 +1590,7 @@
  "baro.rollcmp.p.mean": "Mean",
  "baro.rollcmp.p.range": "Range",
  "baro.rollcmp.r.group": "Rolls {n} · median of means {m} {u} · width of means {s} {u}",
+ "baro.rollcmp.r.read": "How to read: ● = a roll's mean · thick tick = the middle of the means · all groups on one axis — numbers on hover",
  "baro.rolltarget.first": "Groups {n} — summary of the first group {g}",
  "baro.opt.eqgrid.order.bymodel": "Group by model",
  "baro.opt.eqgrid.order.byeffect": "By equipment effect",

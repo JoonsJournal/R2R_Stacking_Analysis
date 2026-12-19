@@ -1370,7 +1370,7 @@ registerTerms({
   'baro.rolloverlay.legend': '가로 = bar 안의 층(1 ~ {n}) · 세로 = Datum 상대값(µm) · 가는 선 = bar(먼저 쌓은 것 옅게) · 굵은 선 = 묶음의 가운데 선 · 띠 = 가운데 절반 · 누름 = 그 bar',
   'baro.rolloverlay.noModes': '모서리 카메라 넷이 없어 모드로 나눌 수 없음 — [카메라별] 로 보세요', 'baro.rolloverlay.noRows': '겹칠 값이 없음',
   'baro.rollcmp.pickHint': '선을 누르면 그 롤', 'baro.rollcmp.p.roll': '롤', 'baro.rollcmp.p.n': '점', 'baro.rollcmp.p.mean': '평균', 'baro.rollcmp.p.range': '범위',
-  'baro.rollcmp.r.group': '롤 {n} · 평균의 가운데 {m} {u} · 평균의 폭 {s} {u}',
+  'baro.rollcmp.r.group': '롤 {n} · 평균의 가운데 {m} {u} · 평균의 폭 {s} {u}', 'baro.rollcmp.r.read': '읽는 법: ● = 롤의 평균 · 굵은 금 = 평균의 가운데 · 묶음 모두 한 축 — 수는 풍선',
   'baro.rolltarget.first': '묶음 {n} — 첫 묶음 {g} 의 요약',
   'baro.opt.eqgrid.order.bymodel': '제품 모델끼리 묶기', 'baro.opt.eqgrid.order.byeffect': '설비 효과 순',
   'baro.opt.causean.rolls': '창에서 고른 롤',
