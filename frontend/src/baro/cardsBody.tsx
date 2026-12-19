@@ -8,7 +8,7 @@ import { periodOf, withPeriod } from './period';
 import { t } from '../core/terms';
 import { MemoryRouter } from 'react-router-dom';
 import type { BarSummary, RollMatrix } from '../api';
-import { CellSay } from '../core/frame';
+import { CellSay, cellWhy } from '../core/frame';
 import { color, theme } from '../core/style/theme';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { useResult, type Question } from '../core/results';
@@ -76,7 +76,7 @@ export function makeCardsBody(card: Card) {
         {m && (
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts' links · LoadState — the old app's router flags) */}
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinDataContext.Provider value={data}>
-            {card === 'sum' && <RollSummary m={m} rolls={rolls} bars={bars} from={period?.from ?? null} to={period?.to ?? null} err={rB.cell?.state === 'failed' ? rB.cell.why ?? '' : null} onRetry={rB.start}
+            {card === 'sum' && <RollSummary m={m} rolls={rolls} bars={bars} from={period?.from ?? null} to={period?.to ?? null} err={rB.cell?.state === 'failed' ? cellWhy(rB.cell.why) : null} onRetry={rB.start}
               onLink={open ? (l) => { const to = rollLinkOf(l, view.get('sel'), win); if (to) open(to.kind, to.at); } : undefined} />}{/* (S7-57b #6 · L2: a fragment → its window, on its place) */}
             {card === 'cmp' && <RollCompare m={m} rolls={rolls} />}
             {card === 'stats' && <RollStats m={m} fill />}

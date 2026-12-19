@@ -2354,6 +2354,8 @@
  "core.cell.stale": "Stale — data or settings changed",
  "core.cell.failed": "Could not calculate — {why}",
  "core.cell.restarted": "The server restarted and the calculation stopped",
+ "core.cell.why.wrongRoot": "the answer was for other data",
+ "core.cell.why.failed": "the server's calculation failed",
  "core.cell.cancelled": "Calculation stopped",
  "core.cell.offer": "Long calculation — click to start",
  "core.cell.start": "Calculate",

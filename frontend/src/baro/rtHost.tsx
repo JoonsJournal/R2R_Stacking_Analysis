@@ -4,7 +4,7 @@
 // (when it leaves bars out) and the diagnosis under it are questions of the frame's store, keyed by the rolls' target.
 import { useMemo } from 'react';
 import type { Diagnosis, RollTrend } from '../api';
-import { CellLine } from '../core/frame';
+import { CellLine, cellWhy } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import { excludeOf } from '../lib/rollTrend';
@@ -39,7 +39,7 @@ export function useRtHost({ win, q, o, setOpt, ask = true }: { win: string; q: P
     cond,
     outliers: new Set((baseData?.rolls ?? []).flatMap((x) => (x.outlier_bars ?? []).map((b) => b.uid))),
     diag: ready(dg.cell) as Diagnosis | null,
-    diagErr: dg.cell?.state === 'failed' ? dg.cell.why ?? '' : null,
+    diagErr: dg.cell?.state === 'failed' ? cellWhy(dg.cell.why) : null,
     diagRetry: dg.start,
     set: (c) => {
       const next = { ...cond, ...c };
@@ -48,7 +48,7 @@ export function useRtHost({ win, q, o, setOpt, ask = true }: { win: string; q: P
     },
     drop: (uids) => { const d = [...new Set([...cond.drop, ...uids])]; setOpt('rtPick', { only: cond.only, drop: d }); },
     diagSay: dg.cell && dg.cell.state !== 'ready' ? <CellLine cell={dg.cell} label={t('baro.fprun.diag')} start={dg.start} leave={dg.leave} /> : null,
-    err: trendCell.cell?.state === 'failed' ? trendCell.cell.why ?? '' : null,
+    err: trendCell.cell?.state === 'failed' ? cellWhy(trendCell.cell.why) : null,
     retry: trendCell.start,
   }), [cond, baseData, exKey, cut.cell, dg.cell, base.cell]); // eslint-disable-line react-hooks/exhaustive-deps
 }

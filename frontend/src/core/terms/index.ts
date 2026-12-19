@@ -205,6 +205,7 @@ registerTerms({
   'core.cell.stale': '낡음 — 자료나 설정이 바뀌었습니다',
   'core.cell.failed': '계산하지 못함 — {why}',
   'core.cell.restarted': '서버가 다시 켜져 계산이 멈췄습니다',
+  'core.cell.why.wrongRoot': '답이 다른 자료의 것', 'core.cell.why.failed': '서버의 계산이 실패함',
   'core.cell.cancelled': '계산을 멈췄습니다',
   'core.cell.offer': '오래 걸리는 계산 — 누르면 시작합니다',
   'core.cell.start': '계산',

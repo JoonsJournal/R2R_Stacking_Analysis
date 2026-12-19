@@ -2354,6 +2354,8 @@
  "core.cell.stale": "已过时 — 资料或设置已变更",
  "core.cell.failed": "无法计算 — {why}",
  "core.cell.restarted": "服务器已重启,计算已停止",
+ "core.cell.why.wrongRoot": "答复属于其他资料",
+ "core.cell.why.failed": "服务器计算失败",
  "core.cell.cancelled": "已停止计算",
  "core.cell.offer": "耗时较长的计算 — 单击开始",
  "core.cell.start": "计算",

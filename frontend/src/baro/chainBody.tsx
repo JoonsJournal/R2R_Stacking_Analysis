@@ -9,7 +9,7 @@ import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import type { QualityChain } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
-import { CellSay } from '../core/frame';
+import { CellSay, cellWhy } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import type { Cell } from '../core/results/types';
 import { color, theme } from '../core/style/theme';
@@ -100,7 +100,7 @@ export function ChainBody({ resolved, opt, setOpt, win, view, fence, setFence, p
     pick(ref, {});
   };
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
-  const failed = main?.state === 'failed' ? main.why ?? '' : null;
+  const failed = main?.state === 'failed' ? cellWhy(main.why) : null;
   return (
     <div className="baro-chain-body baro-old" data-testid="chain-body" data-model={model?.id} data-ds={model?.root} data-rolls={rolls.join(',')} data-cur={curRoll ?? ''} data-metric={metric || 'auto'}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>

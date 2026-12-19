@@ -1,4 +1,5 @@
 import type { Job } from '../core/results/types';
+import { cellWhy } from '../core/frame';
 import { t } from '../core/terms';
 
 // The window's xlsx (stage 4 12-나 — review S4-23 (가)): the long file is a server job — started here, shown in the frame's
@@ -47,6 +48,10 @@ export function xlsxActions(j: Job): { id: string; term: string; run: () => void
 export const xlsxReady = (): Job[] => [...waits].filter(([, w]) => w.fileUrl).map(([id]) => ({ id, status: 'done', kind: 'xlsx', stage: t('baro.export.done') }));
 
 /** Make the xlsx at `url` and give it to the browser; `say` tells the frame's line what happened. */
+/** A failed table job's reason (rc10 S8-27d ④: with no message it said the job's status — '표를 받지 못했습니다: failed'):
+ *  the server's message, else the status in words ('—' for an unknown one) — the cell's words. */
+export const exportWhy = (st: { error?: string | null; status: string }): string => cellWhy(st.error || st.status);
+
 export async function runXlsx(url: string, file: string, say: (s: string) => void): Promise<void> {
   if (running.has(url)) { say(t('baro.export.busy')); return; }
   running.add(url);
@@ -69,7 +74,7 @@ export async function runXlsx(url: string, file: string, say: (s: string) => voi
     if (id) waits.delete(id);
     if (st.status === 'done' && st.job_id) say(t('baro.export.got', { name: await save(q(`/jobs/${st.job_id}/file`), file) }));
     else if (st.status === 'cancelled') say(t('baro.export.stopped'));
-    else say(t('baro.export.failed', { why: st.error ?? st.status }));
+    else say(t('baro.export.failed', { why: exportWhy(st) }));
   } catch (e) {
     say(t('baro.export.failed', { why: e instanceof Error ? e.message : String(e) }));
   } finally { running.delete(url); }

@@ -8,7 +8,7 @@ import type { BarDetail } from '../api';
 import { WinDataContext, type WinData } from '../lib/winData';
 import type { BodyProps } from '../core/windows/kind';
 import { useWindowHandlers } from '../core/app/handlers';
-import { CellSay } from '../core/frame';
+import { CellSay, cellWhy } from '../core/frame';
 import { t } from '../core/terms';
 import { color, theme } from '../core/style/theme';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
@@ -49,7 +49,7 @@ export function FpchartBody({ resolved, opt, setOpt, view, win, tip, look, menu 
   const got = (rBar.cell?.data ?? null) as BarDetail | null;
   if (got) lastBar.current = { uid, d: got }; else if (lastBar.current.uid !== uid) lastBar.current = { uid, d: null };
   const detail = got ?? lastBar.current.d;
-  const failed = (r: typeof rBar) => (r.cell?.state === 'failed' ? r.cell.why ?? '' : null);
+  const failed = (r: typeof rBar) => (r.cell?.state === 'failed' ? cellWhy(r.cell.why) : null);
   const data = useMemo<WinData>(() => ({
     series: { data: rSer.cell?.data ?? null, err: failed(rSer), retry: rSer.start },
     segs: { data: rSeg.cell?.state === 'failed' ? null : rSeg.cell?.data ?? null, err: null, retry: rSeg.start }, // (as rc8: a failed overlay draws nothing)

@@ -11,7 +11,7 @@ import { withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import type { DatumMap, DatumTrend } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
-import { CellSay } from '../core/frame';
+import { CellSay, cellWhy } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { keyOf, type TargetRef } from '../core/targets/types';
@@ -56,7 +56,7 @@ export function DatumBody({ resolved, opt, setOpt, win, view, fence, setFence, p
   const rMap = useResult(`${win}:dm`, qM, 'sum');
   const [play, setPlay] = useState<number | null>(null); // (Q3: the command plays it — pressed again: it stops)
   const given = useMemo<DatumGiven>(() => ({
-    d, err: rD.cell?.state === 'failed' ? rD.cell.why ?? '' : null, retry: rD.start, map: ready<DatumMap>(rMap.cell),
+    d, err: rD.cell?.state === 'failed' ? cellWhy(rD.cell.why) : null, retry: rD.start, map: ready<DatumMap>(rMap.cell),
     sx: String(opt.sx ?? 'translation_md'), sy: String(opt.sy ?? 'final_margin'), pair, setPair, play, setPlay,
   }), [d, rD.cell, rMap.cell, opt.sx, opt.sy, pair, play]); // eslint-disable-line react-hooks/exhaustive-deps
   // (the part's handlers — its `handle` replaces them — and this body's own, merged when a command runs)

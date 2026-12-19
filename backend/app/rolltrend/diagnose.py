@@ -228,13 +228,22 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
             "trust": {"rolls": ev["n_rolls"], "bars": n_bars, "used": n_used, "limits": limits}}
 
 
+def family_title(f: dict) -> str:
+    """A cause family's title in words (rc10 S8-27d ④: a family without one showed its key — 'radius'): its own title, else
+    the cause analysis' word for that key, else '—' (never the key)."""
+    if f.get("title"):
+        return str(f["title"])
+    from ..causeanalysis.analyze import FAM  # (lazy: that module reads rolltrend's — no cycle at import)
+    return FAM[f["key"]][0] if f.get("key") in FAM else "—"
+
+
 def with_cause(d: dict, c: dict, ok: list[dict]) -> dict:
     """RC7 N1 ~ N4: the panel's conclusion is ⑤'s — its first finding's verdict, sides and candidates (the panel's own
     evidence, impact and limits stay). The factor table and the requested data follow those candidates; with five rolls
     or more the panel no longer asks for "다른 롤 3개 이상" (N4). ⑤ found nothing → nothing is judged (as on ⑤)."""
     fams = c.get("families") or []
     n = d["trust"]["rolls"]
-    out = {**d, "level": c.get("level", d["level"]), "families": [{"key": f["key"], "title": f.get("title", f["key"]), "verdict": f.get("verdict", "")} for f in fams]}
+    out = {**d, "level": c.get("level", d["level"]), "families": [{"key": f["key"], "title": family_title(f), "verdict": f.get("verdict", "")} for f in fams]}
     if not fams:
         out.update(candidates=[], sides={}, other=None, undecided=None, factors=[], requests=[r for r in d["requests"] if r["id"] != "D1" or n < 5],
                    verdict="찾은 것이 없어 판정하지 않음" + (" — 롤마다 경향이 없음" if c.get("none") else " — 찾은 모양이 가설의 기대와 맞지 않음"))

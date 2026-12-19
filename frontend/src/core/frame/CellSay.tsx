@@ -32,6 +32,11 @@ function Meter({ part }: { part: number | null }) {
       <span style={part == null ? undefined : { width: `${Math.round(part * 100)}%` }} /></span>
   );
 }
+/** A failed cell's reason in words (rc10 S8-27d ④: the screen said the store's key — '계산하지 못함 — wrongRoot'): a known key →
+ *  its words · an unknown key (one word, no space) → '—' · the server's own message (a sentence — '500 /x') stays. */
+const WHY: Record<string, string> = { wrongRoot: 'core.cell.why.wrongRoot', failed: 'core.cell.why.failed', restarted: 'core.cell.restarted', stopped: 'core.cell.cancelled' };
+export const cellWhy = (why: string | null | undefined): string => (!why ? '—' : WHY[why] ? t(WHY[why]) : /^[A-Za-z][\w.-]*$/.test(why) ? '—' : why);
+const failedWords = (why: string | null | undefined) => (why === 'restarted' ? t('core.cell.restarted') : t('core.cell.failed', { why: cellWhy(why) }));
 const secs = (n: number) => t('core.cell.seconds', { n });
 /** The time left (s): the server's, else from how far it is and how long it has run (past a tenth — before, too unsteady). */
 const leftOf = (j: Job): number | null => (j.etaS != null ? j.etaS
@@ -72,7 +77,7 @@ export function CellSay({ cell, start, leave }: { cell: Cell | null; start: () =
   return (
     <div className={`core-say t-body${failed ? ' warn' : ''}`} data-cell={cell.state}>
       <span className="core-say-line1"><Icon name={failed ? 's-warn' : 's-info'} size={20} />
-        {cell.state === 'failed' ? (cell.why === 'restarted' ? t('core.cell.restarted') : t('core.cell.failed', { why: cell.why ?? '' }))
+        {cell.state === 'failed' ? failedWords(cell.why)
           : cell.state === 'cancelled' ? t('core.cell.cancelled') : t('core.cell.offer')}</span>
       <button type="button" className="core-btn t-body" onClick={start}>{t(failed ? 'core.win.recalc' : 'core.cell.start')}</button>
     </div>
@@ -88,7 +93,7 @@ export function CellLine({ cell, label, start, leave }: { cell: Cell | null; lab
   const far = cell.state === 'waiting' && j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
     : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, leftOf(j) != null ? left(leftOf(j)!) : null].filter(Boolean).join(' · ')) : '';
   const words = cell.state === 'waiting' ? t('core.cell.waiting') : cell.state === 'changing' ? t('core.win.changing')
-    : cell.state === 'stale' ? t('core.cell.stale') : cell.state === 'failed' ? (cell.why === 'restarted' ? t('core.cell.restarted') : t('core.cell.failed', { why: cell.why ?? '' }))
+    : cell.state === 'stale' ? t('core.cell.stale') : cell.state === 'failed' ? failedWords(cell.why)
       : cell.state === 'cancelled' ? t('core.cell.cancelled') : t('core.cell.offer');
   const again = cell.state === 'failed' || cell.state === 'cancelled' || cell.state === 'stale' || cell.state === 'none';
   return (

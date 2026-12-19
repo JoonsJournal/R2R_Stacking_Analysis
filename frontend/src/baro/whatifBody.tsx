@@ -11,6 +11,7 @@ import { saveCardPng } from '../lib/cardPng';
 import type { Analysis } from './server';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
+import { cellWhy } from '../core/frame';
 import type { BodyProps } from '../core/windows/kind';
 import { gradeColor } from '../lib/grade';
 import { Wi7Matrix } from './wi7Matrix';
@@ -123,7 +124,7 @@ export function WhatifBody({ resolved, win, pick, pickMany, opt, setOpt, open, r
         {d && root && <a className="core-btn t-body" data-testid="whatif-xlsx" href={`/api/assume/result.xlsx?dataset=${encodeURIComponent(root)}&key=${d.key}`} download>{t('baro.wi.xlsx')}</a>}
         {d && open && <button type="button" className="core-btn t-body" data-testid="whatif-matrix" onClick={() => open('rollmatrix')}>{t('baro.wi.matrix')}</button>}{/* (⑤: the roll matrix in 지금 · 가정 · 바뀐 것만) */}
       </div>
-      {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? (r.cell.why ?? '') : t('baro.wi.wait')}</div>}
+      {asked && !d && <div className="muted" data-testid="whatif-wait">{r.cell?.state === 'failed' ? cellWhy(r.cell.why) : t('baro.wi.wait')}</div>}
       {!d && fifth}
       <div style={{ minWidth: 0 }}>
       {d && <Result fifth={fifth} d={d} twist={twistPct} onMatrix={open ? () => open('rollmatrix') : undefined}

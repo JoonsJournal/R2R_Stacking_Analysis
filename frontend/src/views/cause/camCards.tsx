@@ -349,3 +349,7 @@ export function CamGrid({ pairs, channels, flipped }: { pairs: (number | null)[]
     </div>
   );
 }
+
+/** The '돌아가 설치됨' line's list (rc10 S8-27d ④: a family without tests.relation printed 'undefined'): the turned camera ·
+ *  axes, '없음' for none, '—' when the answer has no such list. */
+export const turnedText = (rel: unknown): string => (Array.isArray(rel) ? (rel.length ? rel.map(String).join(', ') : '없음') : '—');

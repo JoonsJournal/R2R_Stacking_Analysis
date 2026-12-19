@@ -10,6 +10,7 @@ import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { keyOf } from '../core/targets/types';
 import { t } from '../core/terms';
+import { cellWhy } from '../core/frame';
 import type { BodyProps } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinDataContext, type WinData } from '../lib/winData';
@@ -50,7 +51,7 @@ export function RollTargetPart(p: BodyProps) {
       {groups > 1 && <div className="t-label muted" data-testid="roll-target-first">{t('baro.rolltarget.first', { n: groups, g: model.id.replace('|', ' · ') })}</div>}
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinDataContext.Provider value={data}>
-          <RollSummary m={m} rolls={rolls} bars={bars} from={period?.from ?? null} to={period?.to ?? null} err={rB.cell?.state === 'failed' ? rB.cell.why ?? '' : null} onRetry={rB.start}
+          <RollSummary m={m} rolls={rolls} bars={bars} from={period?.from ?? null} to={period?.to ?? null} err={rB.cell?.state === 'failed' ? cellWhy(rB.cell.why) : null} onRetry={rB.start}
             onLink={p.open ? (l) => { const to = rollLinkOf(l, p.view.get('sel'), p.win); if (to) p.open!(to.kind, to.at); } : undefined} />
         </WinDataContext.Provider></WinHostContext.Provider></PaintProvider>
       </MemoryRouter>

@@ -172,3 +172,11 @@ def test_the_margin_line_and_its_numbers_say_the_same():
     assert (m["none"], m["small"], m["big"], m["grade"]) == (22, 48, 25, 5)
     assert f"없음(< {m['bounds'][0]:g} %p) 22 % · 작음" in line and "등급 한 칸" in line and line.endswith("설계 마진 약 12 µm")
     assert _margin_parts([], s) is None and _margin_line([], s) is None
+
+
+def test_family_title_never_the_key():
+    """rc10 S8-27d ④: a family without a title is said by the cause analysis' word, an unknown key by '—' — never the key."""
+    from app.rolltrend.diagnose import family_title
+    assert family_title({"key": "radius", "title": "t"}) == "t"
+    assert family_title({"key": "radius"}) == "롤을 따라 변하는 간격 (내경 · 외경)"
+    assert family_title({"key": "zz_new"}) == "—" and family_title({"key": "sway", "title": ""}) == "사행"

@@ -7,7 +7,7 @@ import { periodOf, withPeriod } from './period';
 import { MemoryRouter } from 'react-router-dom';
 import type { CompareEquip, MarginGrade, RollMatrix, WhatIfShare } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
-import { CellSay } from '../core/frame';
+import { CellSay, cellWhy } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { color, theme } from '../core/style/theme';
 import { keyOf } from '../core/targets/types';
@@ -74,7 +74,7 @@ export function MarginBody({ resolved, opt, win, fence, setFence, report, tip, m
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true,
     lookAt: (uid) => { if (rootR.current) lookR.current({ root: rootR.current, kind: 'bar', id: uid }); } }), []);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
-  const failed = (c: typeof rG.cell) => (c?.state === 'failed' ? c.why ?? '' : null);
+  const failed = (c: typeof rG.cell) => (c?.state === 'failed' ? cellWhy(c.why) : null);
   return (
     <div className="baro-margin-body baro-old" data-testid="margin-body" data-model={model?.id} data-ds={model?.root} data-rolls={rolls.join(',')} data-metric={metric} data-whatif={on ? '1' : '0'}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}

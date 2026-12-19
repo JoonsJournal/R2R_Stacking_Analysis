@@ -11,7 +11,7 @@ import './fprun.css';
 import { useWindowHandlers } from '../core/app/handlers';
 import { color, theme } from '../core/style/theme';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
-import { CellSay } from '../core/frame';
+import { CellSay, cellWhy } from '../core/frame';
 import { t } from '../core/terms';
 import { WinRtContext } from '../lib/winRt';
 import { useRtHost } from './rtHost';
@@ -193,7 +193,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
     const cur = live.current.zoom;
     if ((z ? z.join('-') : '') !== (cur ? cur.join('-') : '')) viewR.current.set('zoom', z);
   }, [share?.at, answer]); // eslint-disable-line react-hooks/exhaustive-deps
-  const data = useMemo<WinData>(() => ({ full: { data: answer, err: cell?.state === 'failed' ? cell.why ?? '' : null, retry: res.start } }), [answer, cell?.state, cell?.why]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo<WinData>(() => ({ full: { data: answer, err: cell?.state === 'failed' ? cellWhy(cell.why) : null, retry: res.start } }), [answer, cell?.state, cell?.why]); // eslint-disable-line react-hooks/exhaustive-deps
   // step 11: the inner rows are hidden — the frame's tool row draws the window's options · commands (ARCH_05 6.9 ⑦)
   // 5단계 차례 6 (Q4): Datum 추세's "FP 연속 차트에서 보기" — the group's `fpFocus` (a fresh one: given within FOCUS_MS — a
   // window opened for it takes it, one opened later does not); said back (`fpFocusAck` — Datum opens a chart when none says)

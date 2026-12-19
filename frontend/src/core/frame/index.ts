@@ -16,4 +16,4 @@ export { QuickMenu, type MenuLine } from './QuickMenu';
 export { closeTop, onTopCount, useOnTop } from './onTop';
 export { SearchBox, type FindGroup, type FindLine } from './SearchBox';
 export { Dialog, JobList, StartPanel, type StartCard } from './Panels';
-export { CellLine, CellSay } from './CellSay';
+export { CellLine, CellSay, cellWhy } from './CellSay';
