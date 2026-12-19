@@ -13,6 +13,8 @@ import { diagMarkdown, localDay, saveMarkdown } from '../../lib/diagMarkdown';
 import { useOffer } from '../../shell/commandBus';
 import { useWinLink } from '../../lib/winLink';
 import { useWinStore, useWinWords, useWinWordsNode } from '../../lib/winStore';
+import { levelColor, LEVEL_KO } from '../../lib/effect';
+import { headBack, marginSegs } from './diagHead';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
@@ -38,7 +40,8 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
           onClick={() => saveMarkdown(diagMarkdown(diag, (id) => Lko(`hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`)}>{wd('baro.dg.md', {}, 'Markdown 받기')}</button>
         {!Lk.hosted && <button type="button" className="btn sm" data-testid="diag-close" onClick={() => useUI.getState().set({ diagOpen: false })}>닫기</button>}</div>
       <section data-testid="diag-head"><h4>{wd('baro.dg.h1', {}, '① 한 줄 결론')}</h4>
-        <p><b>{wd('baro.dg.inside', {}, 'bar 안')}</b>: {diag.head.inside}{diag.head.rho ? ` (${diag.head.rho})` : ''}</p>{diag.margin_line && <p className="small" data-testid="diag-margin">{diag.margin_line}</p>}<p><b>{wd('baro.dg.along', {}, '롤 방향')}</b>: {diag.head.along}</p></section>
+        <p><b>{wd('baro.dg.inside', {}, 'bar 안')}</b>: {diag.head.inside}{diag.head.rho && diag.head.rho_v == null ? ` (${diag.head.rho})` : ''} · <b>{wd('baro.dg.along', {}, '롤 방향')}</b>: {diag.head.along}</p>{/* (rc10 #31 · U-187: one line of words — the back share and the margin as bars under it) */}
+        <HeadBars diag={diag} /></section>
       <section data-testid="diag-impact"><h4>{wd('baro.dg.h2', {}, '② 영향')}</h4><p>{diag.impact}</p></section>
       <section data-testid="diag-evidence"><h4>{wd('baro.dg.h3', {}, '③ 근거')}</h4>
         <ul>{diag.evidence.map((e, i) => (
@@ -105,4 +108,31 @@ export function DiagDrawer({ eq, product, rolls, onTab, onBar }: { eq: string; p
   const open = useUI((s) => s.diagOpen);
   const { diag, diagErr, diagRetry } = useDiagnosis(eq, product, rolls, open && rolls.length > 0);
   return open && rolls.length ? <DiagPanel diag={diag} err={diagErr} onRetry={diagRetry} onTab={onTab} onBar={onBar} /> : null;
+}
+
+const HB_W = 160; // (rc10 #31: the head's bars — one width · the drawer is 360)
+
+/** rc10 #31 (U-187): ①'s numbers as two small bars — 되돌아감 (head.rho_v · its words beside it) · the design margin the growth uses
+ *  (margin_parts — 없음 · 작음 · 큼 · 등급 한 칸, the factor waterfall's colours) · the margin's sentence behind '자세히'. */
+function HeadBars({ diag }: { diag: Diagnosis }) {
+  const wd = useWinWords();
+  const back = headBack(diag.head.rho_v), mp = diag.margin_parts ?? null, segs = mp && !mp.all_no_margin ? marginSegs(mp, HB_W) : null;
+  if (back == null && !segs && !diag.margin_line) return null;
+  const lab = { width: 92, flex: 'none' as const };
+  return (
+    <div data-testid="diag-head-bars" className="small" style={{ display: 'grid', gap: 3, margin: '2px 0 4px' }}>
+      {back != null && <div className="row" style={{ gap: 6, alignItems: 'center' }}><span className="muted" style={lab}>{wd('baro.rt.row.rho', {}, '되돌아감')}</span>
+        <svg width={HB_W} height={10} data-testid="diag-rho-bar" data-v={back} style={{ flex: 'none' }}><rect x={0} y={1} width={HB_W} height={8} rx={2} fill="currentColor" fillOpacity={0.12} />
+          <rect data-testid="diag-rho-fill" x={0} y={1} width={(HB_W * back) / 100} height={8} rx={2} fill="var(--accent, #1F5FBF)" /></svg>
+        <span style={{ whiteSpace: 'nowrap' }}>{back} %</span></div>}
+      {segs && <div className="row" style={{ gap: 6, alignItems: 'center' }}><span className="muted" style={lab}>{wd('baro.dg.marginBar', {}, '쓴 설계 마진')}</span>
+        <svg width={HB_W} height={10} data-testid="diag-margin-bar" style={{ flex: 'none' }}>
+          {segs.map((g) => (g.w > 0 ? <rect key={g.k} data-testid="diag-margin-seg" data-level={g.k} data-v={g.v} x={g.x} y={1} width={g.w} height={8} fill={levelColor(g.k)} stroke="var(--surface-1)" strokeWidth={0.8}><title>{`${wd(`baro.d1.lvl.${g.k}`, {}, LEVEL_KO[g.k])} ${g.v} %`}</title></rect> : null))}</svg>
+        </div>}
+      {segs && <div className="row muted" data-testid="diag-margin-key" style={{ gap: 10, flexWrap: 'wrap', paddingLeft: 98 }}>{segs.filter((g) => g.v > 0).map((g) => <span key={g.k} style={{ whiteSpace: 'nowrap' }}>
+        <i aria-hidden style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: levelColor(g.k), marginRight: 4 }} />{`${wd(`baro.d1.lvl.${g.k}`, {}, LEVEL_KO[g.k])} ${g.v} %`}</span>)}</div>}
+      {(back != null || segs) && <div className="muted" data-testid="diag-head-read">{wd('baro.dg.headRead', {}, '읽는 법: 되돌아감 = bar 마다 처음으로 돌아가는 몫 · 마진 띠 = 자라는 양이 쓰는 설계 마진의 갈래(bar 몫)')}</div>}
+      {diag.margin_line && <details data-testid="diag-margin-more"><summary className="muted" style={{ cursor: 'pointer' }}>{wd('baro.dg.marginMore', {}, '자세히 — 마진 문장')}</summary>
+        <p className="small" data-testid="diag-margin">{diag.margin_line}</p></details>}
+    </div>);
 }

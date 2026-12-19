@@ -108,9 +108,10 @@ def _requests(cands: list[dict], facts: dict, analyses: list[dict]) -> list[dict
 
 
 
-def _margin_line(ok: list[dict], s: dict) -> str | None:
+def _margin_parts(ok: list[dict], s: dict) -> dict | None:
     """RC8 U-16: the growth inside the bars as the design margin it uses — the bars of the rolls by level (없음 < 2 %p ≤
-    작음 < 5 ≤ 큼 < 10 ≤ 등급 한 칸), the median margin used; without a design margin the µm floor (U-14)."""
+    작음 < 5 ≤ 큼 < 10 ≤ 등급 한 칸), the median margin used; without a design margin the µm floor (U-14). rc10 #31: the
+    numbers the line says (the line is built from them — the same counting)."""
     n = {k: 0.0 for k in ("none", "small", "big", "grade", "no_margin")}
     tot, used = 0, []
     for a in ok:
@@ -125,16 +126,25 @@ def _margin_line(ok: list[dict], s: dict) -> str | None:
             used.append(lv["margin_um_p50"])
     if not tot:
         return None
-    if n["no_margin"] >= tot * 0.999:
+    pc = {k: round(100 * n[k] / tot) for k in n}
+    return {**pc, "all_no_margin": bool(n["no_margin"] >= tot * 0.999), "any_no_margin": bool(n["no_margin"]), "bounds": [float(x) for x in rtmargin.bounds(s)],
+            "margin_um": float(np.median(used)) if used else None}
+
+
+def _margin_line(ok: list[dict], s: dict) -> str | None:
+    """RC8 U-16: the line of _margin_parts (its words — unchanged)."""
+    m = _margin_parts(ok, s)
+    if m is None:
+        return None
+    if m["all_no_margin"]:
         return f"bar 안에서 자라는 양: 설계 마진이 없어 µm 기준({s['min_effect_um']:g} µm)으로 판정"
-    a_, b_, c_ = rtmargin.bounds(s)
-    pc = lambda k: round(100 * n[k] / tot)  # noqa: E731
-    line = (f"bar 안에서 자라는 양이 쓰는 설계 마진: 없음(< {a_:g} %p) {pc('none')} % · 작음({a_:g} ~ {b_:g}) {pc('small')} % · "
-            f"큼({b_:g} ~ {c_:g}) {pc('big')} % · 등급 한 칸(≥ {c_:g}) {pc('grade')} %")
-    if used:
-        line += f" — 설계 마진 약 {float(np.median(used)):.0f} µm"
-    if n["no_margin"]:
-        line += f" · 설계 마진이 없는 bar {pc('no_margin')} % 는 µm 기준"
+    a_, b_, c_ = m["bounds"]
+    line = (f"bar 안에서 자라는 양이 쓰는 설계 마진: 없음(< {a_:g} %p) {m['none']} % · 작음({a_:g} ~ {b_:g}) {m['small']} % · "
+            f"큼({b_:g} ~ {c_:g}) {m['big']} % · 등급 한 칸(≥ {c_:g}) {m['grade']} %")
+    if m["margin_um"] is not None:
+        line += f" — 설계 마진 약 {m['margin_um']:.0f} µm"
+    if m["any_no_margin"]:
+        line += f" · 설계 마진이 없는 bar {m['no_margin']} % 는 µm 기준"
     return line
 
 def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: dict) -> dict:
@@ -156,6 +166,7 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
     rho = next((i["value"] for i in ev["items"] if i["id"] == "E1" and "value" in i), None)
     head = {"inside": " / ".join(inside) if inside else "판정할 롤 없음",
             "rho": None if rho is None else f"되돌아감 {min(100, max(0, round(100 * rho)))} %",  # (ρ beyond 0 … 1 is its noise)
+            "rho_v": None if rho is None else float(rho),  # (rc10 #31: the number the words say — the bar beside them)
             "along": " · ".join(B_WORD.get(i, i) for i in along) or "변화 없음"}
     impact = next((i["text"] for i in ev["items"] if i["id"] == "E17"), "MARGIN 영향: 계산하지 않음 (마진 값 없음)")
     # ⑤ the factors: each shown candidate with the physical quantity (when its mechanism is a strain) and its tests
@@ -201,13 +212,14 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
     if det:
         limits.append(f"이 롤에서 볼 수 있는 가장 작은 변화: 약 {max(det):.1f} µm (층별 흔들림과 층수에서)")
     margin_line = _margin_line(ok, s)
+    margin_parts = _margin_parts(ok, s)  # (rc10 #31: the line's numbers — the bar beside it)
     mid = _middle_cams(analyses)
     if mid:
         limits.append(f"가운데 카메라 {mid}대는 이 분석에 쓰지 않았습니다 (모서리 넷만 — P49)")
     hidden = sorted({x["id"] for a in ok for x in a.get("findings", []) if not x.get("show", True)})
     if hidden:
         limits.append(f"찾았지만 이름을 붙이지 않은 유형: {', '.join(hidden)} (합성 검증 95 % 미만)")
-    return {"level": level, "head": head, "impact": impact, "margin_line": margin_line, "evidence": ev["items"], "facts": facts, "found": sorted(found),
+    return {"level": level, "head": head, "impact": impact, "margin_line": margin_line, "margin_parts": margin_parts, "evidence": ev["items"], "facts": facts, "found": sorted(found),
             "candidates": [{k: v for k, v in c.items() if k not in ("raw",)} for c in cands],
             "sides": {k: {"p": v, "pct": pct(v), "range": [pct(x) for x in res["side_range"].get(k, [v, v])]} for k, v in res["side"].items()},
             "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None,

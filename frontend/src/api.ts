@@ -563,8 +563,9 @@ export type DiagEvidence = { id: string; text: string; kind: 'info' | 'support' 
 export type DiagCand = { id: string; side: 'roll' | 'equip' | 'camera'; cases: string[]; score: number; p: number; pct: string; range: [string, string]; strength: string;
   support: { fact: string; text: string; bundle: string }[]; oppose: { fact: string; text: string; bundle: string }[]; check: string; lean?: string | null };
 export type Diagnosis = {
-  equip_id: string; product: string; rolls: string[]; level: number; head: { inside: string; rho: string | null; along: string }; impact: string;
+  equip_id: string; product: string; rolls: string[]; level: number; head: { inside: string; rho: string | null; rho_v?: number | null; along: string }; impact: string;
   margin_line?: string | null; // (RC8 U-16: the growth as the design margin it uses)
+  margin_parts?: { none: number; small: number; big: number; grade: number; no_margin: number; all_no_margin: boolean; bounds: number[]; margin_um: number | null } | null; // (rc10 #31: the line's numbers)
   evidence: DiagEvidence[]; found: string[]; candidates: DiagCand[]; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string | null; undecided: string | null; verdict: string; families?: { key: string; title: string; verdict: string }[]; // (RC7 N1 ~ N4: ⑤'s findings — the conclusion is the first one's)
   

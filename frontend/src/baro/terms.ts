@@ -676,7 +676,7 @@ registerTerms({
   'baro.rt.rhoTip': '{pct} % — 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나', 'baro.rt.beyond': ' (축 밖 — 가장자리에 표시)', 'baro.rt.leftOut': ' — 분석에서 뺀 bar',
   'baro.rt.startRange': '시작값 {lo} ~ {hi} µm', 'baro.rt.bandAria': '유형 띠 · 이상 bar', 'baro.rt.band': '유형 띠', 'baro.rt.out': '이상 bar',
   'baro.dg.title': '진단', 'baro.dg.level': '근거 수준 {dots}', 'baro.dg.mdTip': '이 진단을 문서로(결론 → 근거 → 확인할 것 → 한계) — Markdown 파일', 'baro.dg.md': 'Markdown 받기',
-  'baro.dg.h1': '① 한 줄 결론', 'baro.dg.inside': 'bar 안', 'baro.dg.along': '롤 방향', 'baro.dg.h2': '② 영향', 'baro.dg.h3': '③ 근거', 'baro.dg.h4': '④ 후보',
+  'baro.dg.h1': '① 한 줄 결론', 'baro.dg.inside': 'bar 안', 'baro.dg.along': '롤 방향', 'baro.dg.marginBar': '쓴 설계 마진', 'baro.dg.headRead': '읽는 법: 되돌아감 = bar 마다 처음으로 돌아가는 몫 · 마진 띠 = 자라는 양이 쓰는 설계 마진의 갈래(bar 몫)', 'baro.dg.marginMore': '자세히 — 마진 문장', 'baro.dg.h2': '② 영향', 'baro.dg.h3': '③ 근거', 'baro.dg.h4': '④ 후보',
   'baro.dg.noCand': '후보 없음 — 찾은 유형: {found}', 'baro.dg.cannot': '가를 수 없음 (롤 {n}개) · {a} ~ {b}', 'baro.dg.short': '견줄 롤이 모자람 · {a} ~ {b}', // (S5-20 §2 ①: no roll to stand on — not "롤 0개")
   'baro.dg.weak': '약함 · 배제 {n}개',
   'baro.dg.other': '그 밖의 원인 {other}{und} · 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님', 'baro.dg.undecided': ' · 아직 가르지 못한 몫 {u}',

@@ -1,5 +1,5 @@
 // rc10 (U-187 · rc10_todo 차례 13 ~ 17): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
-// bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
+// bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
@@ -18,7 +18,9 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
   try {
     for (const vw of [1920, 1366]) {
       const ctx = await b.newContext({ viewport: { width: vw, height: vw === 1920 ? 1065 : 768 }, colorScheme: 'dark' });
+      await ctx.addInitScript(() => { try { localStorage.setItem('anda.baro.cardPlate.diag', '0'); } catch { /* */ } }); // (#31: rc8's panel — the one page D1 stays off)
       const p = await ctx.newPage(), tag = `@${vw}`;
+      let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
@@ -124,6 +126,35 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           check(`#30 지수 결론 ${k}${tag}: one strip · 구간 ${g.m.seg} · 사건 ${g.m.event} · 결정 층 ${g.m.dec} = the story's (${want30.seg.length} · ${want30.event.length} · ${want30.dec.length}) · each at its layer · sentence 1 · buttons behind 자세히 · cut ${g.cut.length}`, ok, { g, n: { seg: want30.seg.length, ev: want30.event.length, dec: want30.dec.length } });
           if (OUT && vw === 1920 && !shotDone && g.m.seg + g.m.event + g.m.dec > 0) { await shot(st, { path: `${OUT}/R10_30_barindex_story_strip_d1920.png` }); shotDone = true; }
           if (OUT && vw === 1920 && !segShot && g.m.seg > 0) { await shot(st, { path: `${OUT}/R10_30_barindex_story_segs_d1920.png` }); segShot = true; }
+        }
+        await W.closeAll(p);
+      }
+      // ── #31 롤 진단 머리: one line of words · 되돌아감 bar = head.rho_v (= the number head.rho says) · the margin bar's parts =
+      // margin_parts (= the numbers margin_line says) · the sentence behind 자세히
+      if (want(31)) {
+        await p.locator('[role=treeitem][aria-level="2"]').first().locator('.core-fold').click(); await p.waitForTimeout(300); await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(500);
+        await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rolldiag"]');
+        const pn = p.getByTestId('diag-panel').first(); await p.locator('[data-testid=diag-panel][data-level]').first().waitFor({ timeout: 300000 }); await p.waitForTimeout(800);
+        const d = diagAns;
+        const g = await pn.getByTestId('diag-head').evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+          const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+          const rb = el.querySelector('[data-testid=diag-rho-bar]'), fill = el.querySelector('[data-testid=diag-rho-fill]');
+          const segs = [...el.querySelectorAll('[data-testid=diag-margin-seg]')].map((r) => ({ k: r.dataset.level, v: Number(r.dataset.v), w: Number(r.getAttribute('width')) }));
+          const box = (el.closest('[data-testid=diag-panel]') ?? el).getBoundingClientRect(), out = [...el.querySelectorAll('svg, span, p')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
+          return { lines: [...el.querySelectorAll(':scope > p')].filter(vis).length, rho: rb ? Number(rb.dataset.v) : null, fillW: fill ? Number(fill.getAttribute('width')) : null, W: rb ? Number(rb.getAttribute('width')) : null,
+            segs, mW: Number(el.querySelector('[data-testid=diag-margin-bar]')?.getAttribute('width') ?? 0), folded: !!el.querySelector('details[data-testid=diag-margin-more]:not([open]) [data-testid=diag-margin]'), hasLine: !!el.querySelector('[data-testid=diag-margin]'), out }; }, cutIn.toString());
+        if (!d) check(`#31 롤 진단 머리${tag}: the diagnosis answer was not seen`, false, null);
+        else {
+          const rhoWords = d.head.rho ? Number((d.head.rho.match(/(\d+)\s*%/) ?? [])[1]) : null;
+          const lineNums = d.margin_line ? [...d.margin_line.matchAll(/\)\s*(\d+)\s*%/g)].map((m) => Number(m[1])) : [];
+          const mp = d.margin_parts, wantSegs = mp && !mp.all_no_margin ? ['none', 'small', 'big', 'grade'].map((k) => mp[k]) : null;
+          const okRho = d.head.rho_v == null ? g.rho == null : g.rho === Math.min(100, Math.max(0, Math.round(100 * d.head.rho_v))) && g.rho === rhoWords && close(g.fillW, (g.W * g.rho) / 100, 0.01);
+          const tot = wantSegs ? wantSegs.reduce((a, v) => a + v, 0) : 0;
+          const okM = !wantSegs ? g.segs.length === 0 : g.segs.filter((x) => x.v > 0).length === wantSegs.filter((v) => v > 0).length && g.segs.every((x) => x.v === mp[x.k] && close(x.w, (x.v / tot) * g.mW, 0.01))
+            && lineNums.slice(0, 4).join(',') === wantSegs.join(',');
+          check(`#31 롤 진단 머리${tag}: words ${g.lines} line · 되돌아감 ${g.rho} % = head.rho_v = '${d.head.rho}' · margin ${g.segs.map((x) => `${x.k} ${x.v}`).join(' · ') || '—'} = margin_parts = the line's ${lineNums.slice(0, 4).join(' · ') || '—'} · sentence behind 자세히 ${g.folded} · out ${g.out}`,
+            g.lines <= 1 && okRho && okM && (!g.hasLine || g.folded) && g.out === 0, { g, head: d.head, mp, lineNums });
+          if (OUT && vw === 1920) await shot(pn.getByTestId('diag-head'), { path: `${OUT}/R10_31_rolldiag_head_bars_d1920.png` });
         }
         await W.closeAll(p);
       }

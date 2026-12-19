@@ -160,3 +160,15 @@ def test_no_roll_to_stand_on_says_what_is_short():
     assert verdict(r, 1, 0) == "견줄 롤이 모자람 — 판정할 수 있는 롤이 없음"
     assert verdict(r, 1, 2, why) == "가를 수 없음 (롤 2개)"  # (rolls to stand on: as before)
     assert "롤 0개" not in verdict(r, 1, 0, why)
+
+
+def test_the_margin_line_and_its_numbers_say_the_same():
+    """rc10 #31: the answer's margin_parts are the very numbers its margin_line says (the line is built from them)."""
+    from app.rolltrend.diagnose import _margin_line, _margin_parts
+    s = settings()
+    ok = [{"levels": {"n": 30, "none": 0.3, "small": 0.5, "big": 0.2, "grade": 0.0, "no_margin": 0.0, "margin_um_p50": 12.0}},
+          {"levels": {"n": 10, "none": 0.0, "small": 0.4, "big": 0.4, "grade": 0.2, "no_margin": 0.0}}]
+    m, line = _margin_parts(ok, s), _margin_line(ok, s)
+    assert (m["none"], m["small"], m["big"], m["grade"]) == (22, 48, 25, 5)
+    assert f"없음(< {m['bounds'][0]:g} %p) 22 % · 작음" in line and "등급 한 칸" in line and line.endswith("설계 마진 약 12 µm")
+    assert _margin_parts([], s) is None and _margin_line([], s) is None
