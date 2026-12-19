@@ -821,6 +821,7 @@
  "baro.eqfactors.pickHint": "Click an equipment row for that equipment's factors",
  "baro.eqfactors.p.at": "Order (rank)",
  "baro.eqfactors.p.apart": "Factors differing from the whole",
+ "baro.eqfactors.p.read": "How to read: ● equipment mean − all (%p) · line 95 % interval · tick 0 = same as all · bar count in the balloon",
  "baro.eqfactors.r.f": "Different — low {lo} · high {hi}",
  "baro.eqfactors.r.data": "Equipment {e} · factors {f}",
  "baro.eqlevels.pickHint": "Click an index row for its level shares",

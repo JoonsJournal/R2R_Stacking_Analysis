@@ -41,3 +41,10 @@ export function topBars<T extends { mean_pp: number }>(rank: T[] | null | undefi
   const m = top.reduce((a, x) => Math.max(a, Math.abs(x.mean_pp)), 0);
   return top.map((x) => ({ ...x, w: m > 0 ? (Math.abs(x.mean_pp) / m) * w : 0 }));
 }
+
+/** rc10 #17 · 차례 37 (설비 × 요인 '선택 항목'): the factors told apart as cmp-factor rows on one axis centred on 0 — the half width
+ *  holds every row's value and interval (ciHalf) · each row's ● (diff) and its ends (lo · hi) on [x0, x0 + w]. */
+export function ciRows<T extends { diff: number; lo: number; hi: number }>(rows: T[], x0: number, w: number): { m: number; zero: number; rows: (T & { cx: number; x1: number; x2: number })[] } {
+  const m = ciHalf(rows.flatMap((r) => [r.diff, r.lo, r.hi]));
+  return { m, zero: ciX(0, m, x0, w), rows: rows.map((r) => ({ ...r, cx: ciX(r.diff, m, x0, w), x1: ciX(Math.min(r.lo, r.hi), m, x0, w), x2: ciX(Math.max(r.lo, r.hi), m, x0, w) })) };
+}

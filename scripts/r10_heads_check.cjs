@@ -504,6 +504,38 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       }
       // ── #16 설비 × 요인 '결과': per factor one split bar — left = the equipment apart below (interval off 0 · diff < 0) · right = above ·
       // one scale (the longest half = the largest count) · no '다름' words
+      // ── #17 · 차례 37 설비 × 요인 '선택 항목': the factors told apart (up to six, largest first) as cmp-factor rows — ● = diff_pp · ends =
+      // ci (one axis on 0) · bar n in the balloon · no factor word rows (the '± x %p (lo ~ hi) · bar n' lines gone) · also at 270 px
+      if (want(17)) {
+        eqAns.profiles = null; await eqWin('open.eqfactors', '[data-testid=eqfactors-row]');
+        const a = eqAns.profiles, eq = await p.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid=eqfactors-row]')];
+          const r = rows.find((x) => [...x.querySelectorAll('[data-testid=eqfactors-cell]')].filter((c) => c.dataset.faded === '0').length >= 2) ?? rows[0];
+          r.dispatchEvent(new MouseEvent('click', { bubbles: true })); return r.dataset.equip; });
+        await p.waitForTimeout(600); await detail(); await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(800);
+        const pk = p.getByTestId('eqfactors-picked').first(); await pk.getByTestId('cmp-factor').first().waitFor({ timeout: 30000 }).catch(() => {});
+        const read = (el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), box = el.querySelector('[data-testid=eqfactors-p-rows]');
+          const m = Number(box?.dataset.m), x0 = Number(box?.dataset.x0), w = Number(box?.dataset.w);
+          return { m, x0, w, rows: [...el.querySelectorAll('[data-testid=cmp-factor]')].map((s) => ({ k: s.dataset.factor, v: Number(s.dataset.v), lo: Number(s.dataset.lo), hi: Number(s.dataset.hi), n: Number(s.dataset.n),
+            cx: Number(s.querySelector('[data-testid=cmp-factor-dot]').getAttribute('cx')), x1: Number(s.querySelector('[data-testid=cmp-factor-ci]').getAttribute('x1')), x2: Number(s.querySelector('[data-testid=cmp-factor-ci]').getAttribute('x2')),
+            zx: Number(s.querySelector('[data-testid=cmp-factor-zero]').getAttribute('x1')), tip: s.querySelector('title')?.textContent ?? '' })),
+            wordRows: [...el.querySelectorAll('dd')].filter((d) => /%p \(/.test(d.textContent || '')).length, cut: cut(el) }; };
+        const g = await pk.evaluate(read, cutIn.toString());
+        let gn = g; if (vw === 1920) { const was = await p.evaluate(() => { const d = document.querySelector('[data-testid=detail]'); const w = d.style.width; d.style.width = '270px'; return w; }); await p.waitForTimeout(700);
+          gn = await pk.evaluate(read, cutIn.toString()); if (OUT) await shot(pk, { path: `${OUT}/R10_17_eqfactors_picked_narrow270.png` });
+          await p.evaluate((w) => { document.querySelector('[data-testid=detail]').style.width = w; }, was); await p.waitForTimeout(400); }
+        if (!a) check(`#17 설비 × 요인 '선택 항목'${tag}: the profiles answer was not seen`, false, null);
+        else {
+          const want17 = a.factors.map((f) => ({ f, c: a.cells[`${eq}|${f.factor}`] })).filter((x) => x.c && !(x.c.ci_lo < 0 && x.c.ci_hi > 0)).sort((x, y) => Math.abs(y.c.diff_pp) - Math.abs(x.c.diff_pp)).slice(0, 6);
+          const X = (v) => g.x0 + Math.max(0, Math.min(1, (v + g.m) / (2 * g.m))) * g.w;
+          const ok = g.rows.length === want17.length && g.rows.every((r, i) => { const c = want17[i].c; return r.k === want17[i].f.factor && close(r.v, c.diff_pp, 1e-9) && close(r.lo, c.ci_lo, 1e-9) && close(r.hi, c.ci_hi, 1e-9) && r.n === c.n
+            && close(r.cx, X(c.diff_pp)) && close(r.x1, X(Math.min(c.ci_lo, c.ci_hi))) && close(r.x2, X(Math.max(c.ci_lo, c.ci_hi))) && close(r.zx, X(0)) && r.tip.includes(`bar ${c.n}`); });
+          check(`#17 설비 × 요인 '선택 항목'${tag} ${eq}: cmp-factor rows ${g.rows.length} = the factors told apart (≤ 6, largest first) · ● = diff_pp · ends = ci · bar n in the balloon · word rows ${g.wordRows} · cut ${g.cut.length}${vw === 1920 ? ` · at 270 px cut ${gn.cut.length}` : ''}`,
+            ok && g.rows.length > 0 && g.wordRows === 0 && g.cut.length === 0 && gn.cut.length === 0, { g: { ...g, rows: g.rows.slice(0, 2) }, want: want17.slice(0, 2).map((x) => x.c) });
+        }
+        await floorAll(pk, '#17');
+        if (OUT && vw === 1920) await shot(pk, { path: `${OUT}/R10_17_eqfactors_picked_rows_d1920.png` });
+        await W.closeAll(p);
+      }
       if (want(16)) {
         eqAns.profiles = null; await eqWin('open.eqfactors', '[data-testid=eqfactors-row]'); await detail();
         const rs = p.getByTestId('eqfactors-result').first(); await rs.getByTestId('eqfactors-r-split').first().waitFor({ timeout: 60000 });

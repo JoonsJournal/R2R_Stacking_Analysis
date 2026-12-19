@@ -821,6 +821,7 @@
  "baro.eqfactors.pickHint": "单击设备行查看该设备的因子",
  "baro.eqfactors.p.at": "顺序(排名)",
  "baro.eqfactors.p.apart": "与整体不同的因子",
+ "baro.eqfactors.p.read": "读法：● 设备平均 − 整体（%p）· 线 95 % 区间 · 竖线 0 = 与整体相同 · bar 数见气泡",
  "baro.eqfactors.r.f": "不同 — 低 {lo} · 高 {hi}",
  "baro.eqfactors.r.data": "设备 {e} · 因子 {f}",
  "baro.eqlevels.pickHint": "单击指数行查看该指数的水平份额",

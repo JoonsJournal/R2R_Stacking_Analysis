@@ -796,7 +796,7 @@ registerTerms({
   'baro.eqpareto.pickHint': '막대를 누르면 그 요인', 'baro.eqpareto.p.at': '차례(큰 쪽부터)', 'baro.eqpareto.p.factor': '요인', 'baro.eqpareto.p.mean': '평균 손실', 'baro.eqpareto.p.share': '몫',
   'baro.eqpareto.p.cum': '누적', 'baro.eqpareto.p.few': '80 % 안', 'baro.eqpareto.p.in': '듦(먼저 볼 것)', 'baro.eqpareto.p.out': '안 듦',
   'baro.eqpareto.r.few': '80 % 까지 {k} 개', 'baro.eqpareto.r.read': '읽는 법: 기둥 = 요인의 몫(앞의 색 = 80 % 까지) · 선 = 쌓인 몫(끝 100 %) · 점선 = 80 % — 이름 · 수는 풍선', 'baro.eqpareto.r.data': 'bar {n} · 설비 {e} · 요인 {f}',
-  'baro.eqfactors.pickHint': '설비 줄을 누르면 그 설비의 요인', 'baro.eqfactors.p.at': '차례(순위)', 'baro.eqfactors.p.apart': '전체와 다른 요인',
+  'baro.eqfactors.pickHint': '설비 줄을 누르면 그 설비의 요인', 'baro.eqfactors.p.at': '차례(순위)', 'baro.eqfactors.p.apart': '전체와 다른 요인', 'baro.eqfactors.p.read': '읽는 법: ● 설비 평균 − 전체(%p) · 선 95 % 구간 · 금 0 = 전체와 같음 · bar 수는 풍선',
   'baro.eqfactors.r.f': '다름 — 낮음 {lo} · 높음 {hi}', 'baro.eqfactors.r.read': '읽는 법: 가운데 금에서 왼쪽 = 전체보다 낮게 다른 설비 수 · 오른쪽 = 높게 다른 설비 수(95 % 구간이 0 밖) · 한 눈금 = 가장 큰 수', 'baro.eqfactors.r.data': '설비 {e} · 요인 {f}',
   'baro.eqlevels.pickHint': '지수 줄을 누르면 그 지수의 레벨 몫', 'baro.eqlevels.p.big': '가장 큰 레벨', 'baro.eqlevels.r.big': '가장 큼: {p}',
   'baro.eqlevels.r.data': 'bar {n} · 설비 {e} · 지수 {k}', 'baro.eqlevels.r.read': '읽는 법: 지수마다 100 % · 진한 칸 = 가장 큰 레벨(나머지 옅게) · 칸 안의 수 = % · 모든 수는 풍선',

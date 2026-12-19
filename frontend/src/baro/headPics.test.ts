@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandSegs, ciHalf, ciX, topBars, varParts } from './headPics';
+import { bandSegs, ciHalf, ciRows, ciX, topBars, varParts } from './headPics';
 
 describe('headPics (rc10 차례 13 ~ 17)', () => {
   it('#8 an axis centred on 0 holding the effect and the CI ends · never empty', () => {
@@ -27,5 +27,16 @@ describe('headPics (rc10 차례 13 ~ 17)', () => {
     const b = topBars([{ mean_pp: 3.5 }, { mean_pp: 1.75 }, { mean_pp: 0.7 }, { mean_pp: 0.5 }], 3, 120);
     expect(b.map((x) => Math.round(x.w * 1e6) / 1e6)).toEqual([120, 60, 24]);
     expect(topBars([], 3, 120)).toEqual([]);
+  });
+});
+
+describe('ciRows (rc10 #17)', () => {
+  it('one axis centred on 0 for all rows · ● at diff · ends at lo ~ hi', () => {
+    const r = ciRows([{ diff: 1, lo: 0.5, hi: 1.5 }, { diff: -0.5, lo: -0.9, hi: -0.1 }], 0, 200);
+    expect(r.m).toBeCloseTo(1.5 * 1.08, 9);
+    expect(r.zero).toBeCloseTo(100, 9);
+    expect(r.rows[0].cx).toBeCloseTo(100 + (1 / r.m) * 100, 9);
+    expect(r.rows[1].x1).toBeCloseTo(100 - (0.9 / r.m) * 100, 9);
+    expect(r.rows[1].x2).toBeLessThan(100);
   });
 });

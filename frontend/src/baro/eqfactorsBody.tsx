@@ -11,6 +11,7 @@ import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import type { Analysis } from './server';
 import { apartCounts, splitHalves } from './eqResultPics';
+import { ciRows } from './headPics';
 import { Glyph } from './glyphs/Glyph';
 import { GLYPH_KEYS } from '../lib/glyphs';
 
@@ -98,10 +99,25 @@ export function EqfactorsPicked(p: BodyProps) {
     [t('baro.ed.eq'), eq],
     ...(at >= 0 ? [[t('baro.eqfactors.p.at'), `${at + 1} / ${d.rank.length}`] as [string, string]] : []),
     [t('baro.eqfactors.p.apart'), `${apart.length} / ${cs.length}`],
-    ...apart.slice(0, 6).map((x) => [x.f.name, `${pp(x.c.diff_pp)} %p (${pp(x.c.ci_lo)} ~ ${pp(x.c.ci_hi)}) · bar ${x.c.n}`] as [string, string]),
   ];
-  return <div data-testid="eqfactors-picked" data-eq={eq} data-apart={apart.length}><DetailRows rows={rows} /></div>;
+  const top = apart.slice(0, 6), g = ciRows(top.map((x) => ({ x, diff: x.c.diff_pp, lo: x.c.ci_lo, hi: x.c.ci_hi })), PF_X, PF_W);
+  return <div data-testid="eqfactors-picked" data-eq={eq} data-apart={apart.length}><DetailRows rows={rows} />
+    {top.length > 0 && <div data-testid="eqfactors-p-rows" data-m={g.m} data-x0={PF_X} data-w={PF_W} style={{ margin: '2px 12px 4px', display: 'grid', gridTemplateColumns: `minmax(0, max-content) ${PF_W + 2 * PF_X}px auto`, columnGap: 6, rowGap: 2, alignItems: 'center' }}>
+      {g.rows.map(({ x, cx, x1, x2 }) => { const c = x.c, fill = c.diff_pp >= 0 ? 'var(--chart-pos)' : 'var(--chart-neg)', say = `${x.f.name} · ${t('baro.eqfactors.tip', { v: pp(c.diff_pp), lo: c.ci_lo.toFixed(2), hi: c.ci_hi.toFixed(2), n: c.n })}`;
+        return [
+          <span key={`n${x.f.factor}`} className="t-label" title={x.f.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.f.name}</span>,
+          <svg key={`s${x.f.factor}`} width={PF_W + 2 * PF_X} height={14} data-testid="cmp-factor" data-factor={x.f.factor} data-v={c.diff_pp} data-lo={c.ci_lo} data-hi={c.ci_hi} data-n={c.n} style={{ display: 'block' }}>
+            <title>{say}</title>
+            <line x1={PF_X} x2={PF_X + PF_W} y1={7} y2={7} stroke="currentColor" strokeOpacity={0.15} />
+            <line data-testid="cmp-factor-zero" x1={g.zero} x2={g.zero} y1={1} y2={13} stroke="currentColor" strokeOpacity={0.5} />
+            <line data-testid="cmp-factor-ci" x1={x1} x2={x2} y1={7} y2={7} stroke={fill} strokeWidth={3} strokeLinecap="round" />
+            <circle data-testid="cmp-factor-dot" cx={cx} cy={7} r={4} fill={fill} stroke="var(--surface-1)" strokeWidth={1} />
+          </svg>,
+          <span key={`v${x.f.factor}`} className="t-label" style={{ whiteSpace: 'nowrap' }}>{`${pp(c.diff_pp)} %p`}</span>]; })}
+    </div>}
+    {top.length > 0 && <div className="t-label muted" data-testid="eqfactors-p-read" style={{ margin: '0 12px 4px' }}>{t('baro.eqfactors.p.read')}</div>}</div>;
 }
+const PF_X = 6, PF_W = 100; // (rc10 #17: the factor rows' axis — one width · fits the narrow pane)
 /** '결과' (rc10 #16 · 차례 27): per factor one split bar from a middle line — left = the equipment told apart below the whole,
  *  right = above (the interval off 0 — the words' count · one scale: the longest half = the largest count) · the counts at the
  *  two ends · the body's colours (chart-neg · chart-pos) · the name 12 px with its balloon · '읽는 법' one line · the data one line. */
