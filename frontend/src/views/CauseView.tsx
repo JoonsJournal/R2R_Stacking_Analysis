@@ -5,6 +5,7 @@
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
 import { JudgeStrips } from './cause/judgeStrip';
 import { checkRows, px } from './cause/checkFirst';
+import { StairPicture } from './cause/stair';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId, useJob } from '../api';
@@ -434,11 +435,14 @@ function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: Caus
   return (
     <section className="panel cause-stair" data-testid="cause-stair">
       <div className="row"><b>{c.id} {Lko(`hyp_${c.id}`)} — 근거 풀이</b><button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={onClose}>닫기</button></div>
-      <ol className="small">
-        <li>출발: {SIDE[c.side]} 사전 몫 {Math.round(st.prior * 100)} % ÷ 후보 {n} = 무게 {fmt(w0, 3)}</li>
-        {st.steps.map(([b, p, w]) => <li key={b} data-testid="cause-stair-step">{b}: {p > 0 ? `+${p} → × ${2 ** p}` : `${p} → ÷ ${2 ** -p}`} = 무게 {fmt(w, 3)}</li>)}
-        <li>점수 {c.score}{level <= 1 ? ' (근거 수준 1: −4 ~ +2 로 막음)' : ' (−4 ~ +4 로 막음)'} → 모든 무게의 합으로 나누어 {level <= 1 ? <b>{c.strength}</b> : <><b>{c.pct}</b> (범위 {c.range[0]} ~ {c.range[1]})</>}{c.lean ? ` · 근거 하나에 크게 기댐(${c.lean})` : ''}</li>
-      </ol>
+      <StairPicture st={st} p={c.p} pct={level <= 1 ? c.strength : c.pct} range={c.range_p ?? null} />{/* (rc10 #12 · U-187: the steps as a staircase first — the step words behind '자세히') */}
+      <div className="small" data-testid="cause-stair-line">점수 {c.score}{level <= 1 ? ' (근거 수준 1: −4 ~ +2 로 막음)' : ' (−4 ~ +4 로 막음)'} → 모든 무게의 합으로 나누어 {level <= 1 ? <b>{c.strength}</b> : <><b>{c.pct}</b> (범위 {c.range[0]} ~ {c.range[1]})</>}{c.lean ? ` · 근거 하나에 크게 기댐(${c.lean})` : ''}</div>
+      <details className="small" data-testid="cause-stair-more"><summary className="muted" style={{ cursor: 'pointer' }}>자세히 — 걸음마다</summary>
+        <ol>
+          <li>출발: {SIDE[c.side]} 사전 몫 {Math.round(st.prior * 100)} % ÷ 후보 {n} = 무게 {fmt(w0, 3)}</li>
+          {st.steps.map(([b, p, w]) => <li key={b} data-testid="cause-stair-step">{b}: {p > 0 ? `+${p} → × ${2 ** p}` : `${p} → ÷ ${2 ** -p}`} = 무게 {fmt(w, 3)}</li>)}
+        </ol>
+      </details>
       {c.check && <div className="small">더 확인할 것: {c.check}</div>}
       <div className="row small" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }} data-testid="cause-case">
         <b>확인해 보니</b>

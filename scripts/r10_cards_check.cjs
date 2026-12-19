@@ -52,6 +52,24 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       check(`#10 판정표 strips: ${ss.length} = phenomena with rolls ${fams.length} · dots = rolls with a size · common = the answer's`, fams.length === 0 || ok, { ss, fams: fams.map((g) => g.key) });
       if (OUT && ss.length) await shot(body.getByTestId('cause-judge-strips'), { path: `${OUT}/R10_10_cause_judge_d1920.png` });
     }
+    { // #12 근거 풀이 staircase: steps = bundles + 2 (앞 · 지금) · each weight = the answer's step · the end = p · the band = range_p
+      const c0 = (api.families ?? []).flatMap((g) => g.candidates ?? []).filter((c) => c.stair).reduce((a, c) => (!a || c.stair.steps.length > a.stair.steps.length ? c : a), null); // (the one with the most steps)
+      if (!c0) check('#12 근거 풀이: no candidate with steps — skipped', true, null);
+      else {
+        await body.getByTestId('cause-tab-fishbone').click(); await p.waitForTimeout(300);
+        await body.locator(`[data-testid=fish-cand][data-id="${c0.id}"]`).first().click(); await p.waitForTimeout(500);
+        const sv = body.getByTestId('cause-stair-svg').first();
+        const g = await sv.evaluate((e) => ({ n: Number(e.getAttribute('data-n')), p: Number(e.getAttribute('data-p')), lo: e.getAttribute('data-lo'), hi: e.getAttribute('data-hi'), py: Number(e.getAttribute('data-p-y')),
+          ny: Number(e.querySelector('[data-testid=cause-stair-now]')?.getAttribute('y1')), ws: [...e.querySelectorAll('[data-testid=cause-stair-pt]')].map((x) => Number(x.getAttribute('data-w'))),
+          band: e.querySelector('[data-testid=cause-stair-range]') ? 1 : 0, svgs: e.closest('[data-testid=cause-stair]').querySelectorAll('svg').length,
+          lines: [...e.closest('[data-testid=cause-stair]').children].filter((c) => c.matches('div.small, ol') && c.offsetParent !== null && !c.matches('[data-testid=cause-case]')).length }));
+        const st = c0.stair, want = [st.w0, ...st.steps.map((s) => s[2])];
+        const ok = g.n === st.steps.length + 2 && close(g.p, c0.p, 1e-9) && close(g.py, g.ny, 0.01) && g.ws.length === want.length && g.ws.every((w, i) => close(w, want[i], 1e-9))
+          && (c0.range_p ? close(g.lo, c0.range_p[0], 1e-9) && close(g.hi, c0.range_p[1], 1e-9) && g.band === 1 : g.lo === '') && g.svgs === 1 && g.lines <= 2;
+        check(`#12 근거 풀이 ${c0.id}: one staircase · steps ${g.n} = bundles ${st.steps.length} + 2 · weights = the answer's · end ${g.p.toFixed(3)} = p · band = range_p · step words ≤ 1 (visible lines ${g.lines})`, ok, { g, st, p: c0.p, r: c0.range_p });
+        if (OUT) await shot(body.getByTestId('cause-stair').first(), { path: `${OUT}/R10_12_cause_stair_d1920.png` });
+      }
+    }
     // ── margin grade (two rolls picked → its what-if)
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmargin"]');
     const mg = p.getByTestId('margin-body'), win = p.locator('.core-win', { has: mg });
