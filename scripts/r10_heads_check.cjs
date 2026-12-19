@@ -26,6 +26,11 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
       await W.closeAll(p); await W.arrange(p, 'none').catch(() => {});
       if (EQ) { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(500); }
+      const unfold = async (loc) => { if ((await loc.getAttribute('aria-expanded')) !== 'true') { await loc.locator('.core-fold').click(); await p.waitForTimeout(400); } }; // (the tree keeps its folds over a reload)
+      const fresh = async () => { await W.closeAll(p).catch(() => {}); await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200); // (each part from a fresh page — the tree's folds as at first)
+        if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
+        if (EQ) { await p.getByPlaceholder('이름으로 거르기').fill(EQ); await p.waitForTimeout(500); }
+        if (!(await p.locator('[role=treeitem][aria-level="2"]').count())) { await p.locator('[role=treeitem][aria-level="1"]').first().locator('.core-fold').click(); await p.waitForTimeout(500); } }; // (a part before may leave the root folded)
       const detail = async () => { if (!(await p.locator('[role=tab][id=dtab-result]').count())) { await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.locator('.core-ribbon [data-cmd="cmd.detail"]').first().click(); await p.waitForTimeout(600); }
         await p.locator('[role=tab][id=dtab-result]').first().click(); await p.waitForTimeout(900); };
       // ── #8 설비 요약 '결과': the effect as one interval bar (● = effect · line = ci_lo ~ ci_hi · a tick at 0)
@@ -59,6 +64,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
       // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
       if (want(4) || want(21)) {
+        await fresh();
         await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
         await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
         await p.locator('.core-ribbon [data-cmd="open.relation"]').first().click();
@@ -97,9 +103,9 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       // ── #30 Bar 지수 '결과' 결론: one layer strip — marks = the story's segments (not flat) · events (not spikes) · decisive layers ·
       // each at its layer · the sentence one line · the buttons behind 자세히. Every card at 1920 (the first with marks is the photo) · tilt at 1366.
       if (want(30)) {
+        await fresh();
         const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
-        await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
-        await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(600); await row(5, 0).click(); await p.waitForTimeout(400);
+        await unfold(row(2, 0)); await unfold(row(3, 0)); await unfold(row(4, 0)); await row(5, 0).click(); await p.waitForTimeout(400);
         await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.locator('.core-ribbon [data-cmd="open.barindex"]').first().click();
         const body = p.getByTestId('barindex-body').last(); await body.getByTestId('card-tilt').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(1200);
         const uid = await body.getAttribute('data-uid'), ds = await body.getAttribute('data-ds');
@@ -132,7 +138,8 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       // ── #31 롤 진단 머리: one line of words · 되돌아감 bar = head.rho_v (= the number head.rho says) · the margin bar's parts =
       // margin_parts (= the numbers margin_line says) · the sentence behind 자세히
       if (want(31)) {
-        await p.locator('[role=treeitem][aria-level="2"]').first().locator('.core-fold').click(); await p.waitForTimeout(300); await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(500);
+        await fresh();
+        await unfold(p.locator('[role=treeitem][aria-level="2"]').first()); await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(500);
         await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rolldiag"]');
         const pn = p.getByTestId('diag-panel').first(); await p.locator('[data-testid=diag-panel][data-level]').first().waitFor({ timeout: 300000 }); await p.waitForTimeout(800);
         const d = diagAns;
