@@ -51,9 +51,9 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
     { // #10 판정표 strips
       await body.getByTestId('cause-tab-eq_roll').click(); await p.waitForTimeout(800);
       const fams = (api.families ?? []).filter((g) => (g.per_roll ?? []).length);
-      const ss = await body.getByTestId('cause-judge-strip').evaluateAll((l) => l.map((e) => ({ key: e.getAttribute('data-key'), n: Number(e.getAttribute('data-n')), c: e.getAttribute('data-common') })));
-      const ok = ss.length === fams.length && ss.every((s) => { const g = fams.find((x) => x.key === s.key); return g && s.n === g.per_roll.filter((v) => v != null).length && (g.share.common == null ? s.c === '' : close(s.c, g.share.common, 1e-9)); });
-      check(`#10 판정표 strips: ${ss.length} = phenomena with rolls ${fams.length} · dots = rolls with a size · common = the answer's`, fams.length === 0 || ok, { ss, fams: fams.map((g) => g.key) });
+      const ss = await body.getByTestId('cause-judge-strip').evaluateAll((l) => l.map((e) => ({ key: e.getAttribute('data-key'), n: Number(e.getAttribute('data-n')), c: e.getAttribute('data-common'), num: e.querySelector('[data-testid=cause-judge-common-num]')?.textContent ?? null })));
+      const ok = ss.length === fams.length && ss.every((s) => { const g = fams.find((x) => x.key === s.key); return g && s.n === g.per_roll.filter((v) => v != null).length && (g.share.common == null ? s.c === '' && s.num == null : close(s.c, g.share.common, 1e-9) && s.num === `${Math.abs(g.share.common).toFixed(1)} µm`); }); // (검토 S8-27b ③: the common's µm above its line)
+      check(`#10 판정표 strips: ${ss.length} = phenomena with rolls ${fams.length} · dots = rolls with a size · common = the answer's · its µm above it ${ss.map((x) => x.num ?? '—').join(' · ')}`, fams.length === 0 || ok, { ss, fams: fams.map((g) => g.key) });
       if (ss.length) await floor(body.getByTestId('cause-judge-strips'), '#10');
       if (OUT && ss.length) await shot(body.getByTestId('cause-judge-strips'), { path: `${OUT}/R10_10_cause_judge_d1920.png` });
     }
