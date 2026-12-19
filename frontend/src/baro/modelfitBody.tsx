@@ -20,7 +20,7 @@ import { Glyph } from './glyphs/Glyph';
 import { periodOf } from './period';
 import { repAnswer, repOf } from './rep';
 import { LOUD, afterStep, afterTip, bandCol, bandLayout, camIn, closureTip, firstGroups, groupsKey, groupsOf, headMiss, headNums, histBars, impactMarks, isWant0, mmdd, moveEq, moveOff, pct1, phNoneStrong, phStrong, pickState, pp, repPair, sharedAxis, sizeUnit, sortModels, spreadFracs, stepsSum,
-  trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
+  enLines, trendIn, waterfallSteps, type Answer, type Factor, type Metric, type ModelRow, type ModelsAnswer, type Move, type RankRow, type Ready, type Step, type Want } from './modelfit';
 
 const BLUE = PLATE_BL, ORANGE = PLATE_OR, YELLOW = '#eab308', GREY = '#9AA0A6';
 const METRICS: Metric[] = ['mid', 'b', 'c'];
@@ -493,6 +493,7 @@ export const stepName = (s: Step) => (s.kind === 'others' ? t('baro.mf.othersN',
 /** A long name over two lines (its words halved — the slot holds about six Korean letters a line). */
 const halves = (s: string): [string, string | null] => { const w = s.split(' '); if (w.length < 2) return [s, null]; const k = Math.ceil(w.length / 2); return [w.slice(0, k).join(' '), w.slice(k).join(' ')]; };
 
+const EN_PX = 12;
 function FallBar({ s, x, w, slot, Y, yLabel, on, onPick, next, tip }: { s: Step; x: number; w: number; slot: number; Y: (v: number) => number; yLabel: number; on: boolean; onPick: () => void; next: number | null; tip?: string }) {
   const top = Y(Math.max(s.from, s.to)), bot = Y(Math.min(s.from, s.to));
   const less = s.kind === 'less' || s.kind === 'lessOthers';
@@ -514,7 +515,8 @@ function FallBar({ s, x, w, slot, Y, yLabel, on, onPick, next, tip }: { s: Step;
       {GLYPH_KEYS.solid.includes(gk) ? <g data-testid="modelfit-step-glyph" transform={`translate(${x - 10} ${yLabel - 4})`}><Glyph set="solid" k={gk} size={20} title={false} /></g>
         : <g data-testid="modelfit-step-glyph" fill="currentColor" opacity={0.8}>{[-6, 0, 6].map((dx) => <circle key={dx} cx={x + dx} cy={yLabel + 6} r={2.2} />)}</g>}
       <text x={x} y={yLabel + 32} fontSize={fs} textAnchor="middle" fill="currentColor">{name}</text>
-      {s.en && <text x={x} y={yLabel + 46} fontSize={fs - 1} textAnchor="middle" fill="currentColor" opacity={0.7}>{`(${s.en})`}</text>}
+      {/* (검토 S8-27c ③: the English name at the 12 px floor, over two lines when wider than its slot — the neighbours ran together) */}
+      {s.en && enLines(s.en, slot - 6, EN_PX).map((ln, i) => <text key={i} data-testid="modelfit-step-en" x={x} y={yLabel + 46 + i * 14} fontSize={EN_PX} textAnchor="middle" fill="currentColor" opacity={0.7}>{ln}</text>)}
       {line2 && <text x={x} y={yLabel + 46} fontSize={fs} textAnchor="middle" fill="currentColor">{line2}</text>}
     </g>);
 }

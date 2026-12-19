@@ -2,7 +2,7 @@
 // the options · the popover's rules (1 ~ 4 a group) · ③ the waterfall's steps end at the low mean (sum = the head's margin
 // difference, the closure a step) · ② the shared axis and the histogram bars.
 import { describe, expect, it } from 'vitest';
-import { AFTER_MIN, LOUD, MAX_STEPS, MODELFIT, afterStep, afterTip, bandCol, bandLayout, bigShareLine, camIn, closureTip, headMiss, phNoneStrong, phStrong, pickState, spreadFracs, firstGroups, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
+import { AFTER_MIN, enLines, LOUD, MAX_STEPS, MODELFIT, afterStep, afterTip, bandCol, bandLayout, bigShareLine, camIn, closureTip, headMiss, phNoneStrong, phStrong, pickState, spreadFracs, firstGroups, sortModels, groupsKey, groupsOf, headNums, histBars, impactMarks, moveEq, moveOff, repPair, sharedAxis, splitName, stepsSum,
   trendIn, waterfallSteps, sizeUnit, type Answer, type Factor, type Margins, type ModelRow, type Parts, type RankRow, type Ready } from './modelfit';
 import { oneModelOf } from './eqrankBody';
 import { t } from '../core/terms';
@@ -357,5 +357,14 @@ describe('modelfit REVIEW S8-25 §3 나 · §2 ⑤ — the picker\'s bar · no d
     expect(phNoneStrong([r(100, 58.3), r(null, 30)])).toBe(false);
     expect(phNoneStrong([])).toBe(false);
     expect(t('baro.mf.ph.noneMore')).toBe('이 두 무리 사이에 더 많이 나온 현상 없음');
+  });
+});
+
+describe('modelfit ③ step English names (검토 S8-27c ③)', () => {
+  it('one line when it fits · else two at the space or hyphen nearest the middle', () => {
+    expect(enLines('Twist', 80, 12)).toEqual(['(Twist)']);
+    expect(enLines('Rotation jitter', 60, 12)).toEqual(['(Rotation', 'jitter)']);
+    expect(enLines('Scale-profile', 60, 12)).toEqual(['(Scale-', 'profile)']);
+    expect(enLines('Residual', 40, 12)).toEqual(['(Residual)']); // (no place to break — kept)
   });
 });

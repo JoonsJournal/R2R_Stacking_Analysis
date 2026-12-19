@@ -363,3 +363,15 @@ export const pct1 = (v: number | null | undefined) => (v == null ? '—' : `${Ma
 export const pp = (v: number | null | undefined, sign = false) => (v == null ? '—' : `${sign && v > 0 ? '+' : ''}${(Math.round(v * 100) / 100).toFixed(2)}`);
 /** 'YYYY-MM-DD…' → 'MM/DD'. */
 export const mmdd = (s: string | null | undefined) => (s && s.length >= 10 ? `${s.slice(5, 7)}/${s.slice(8, 10)}` : '');
+
+/** 검토 S8-27c ③: a step's English name '(…)' in its slot — one line when it fits (≈ 0.6 em a letter), else two lines broken at the
+ *  space or hyphen nearest its middle (the hyphen kept on the first line): '(Rotation jitter)' → '(Rotation' · 'jitter)' — two long
+ *  names next to each other ran together. A name with no place to break stays one line. */
+export function enLines(en: string, room: number, px: number): string[] {
+  const s = `(${en})`;
+  if (s.length * px * 0.6 <= room) return [s];
+  let at = -1;
+  for (let i = 1; i < s.length - 1; i++) if ((s[i] === ' ' || s[i] === '-') && (at < 0 || Math.abs(i - s.length / 2) < Math.abs(at - s.length / 2))) at = i;
+  if (at < 0) return [s];
+  return s[at] === '-' ? [s.slice(0, at + 1), s.slice(at + 1)] : [s.slice(0, at), s.slice(at + 1)];
+}

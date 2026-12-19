@@ -13,6 +13,21 @@ const loadSvg = (svg: SVGSVGElement, color: string, font: string): Promise<HTMLI
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(c))}`;
 });
 
+/** The part of `e` its scrolling boxes inside `root` let be seen (검토 S8-27c ③: a window scrolled down drew what the scroll hid —
+ *  band ①'s '88' over the head's '−1.73 %p'): the boxes with overflow other than visible, from `e`'s parent up to `root`, intersected;
+ *  null when nothing of it is seen. `memo` keeps each box's answer for one picture. */
+export function seenRect(e: Element, root: Element, memo: Map<Element, DOMRect | null>): { l: number; t: number; r: number; b: number } | null {
+  const own = e.getBoundingClientRect();
+  let l = own.left, tp = own.top, r = own.right, b = own.bottom;
+  for (let a = e.parentElement; a && a !== root.parentElement; a = a.parentElement) {
+    let c = memo.get(a);
+    if (c === undefined) { const cs = getComputedStyle(a); c = cs.overflowX !== 'visible' || cs.overflowY !== 'visible' ? a.getBoundingClientRect() : null; memo.set(a, c); }
+    if (!c) continue;
+    l = Math.max(l, c.left); tp = Math.max(tp, c.top); r = Math.min(r, c.right); b = Math.min(b, c.bottom);
+  }
+  return r - l > 0.5 && b - tp > 0.5 ? { l, t: tp, r, b } : null;
+}
+
 /** The card's picture as a canvas (the tests' way in) — null when the element has no size. */
 export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Promise<HTMLCanvasElement | null> {
   const box = el.getBoundingClientRect();
@@ -35,11 +50,14 @@ export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Pr
   let bg = 'transparent', p: HTMLElement | null = el;
   while (p && (bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)')) { bg = getComputedStyle(p).backgroundColor; p = p.parentElement; }
   g.fillStyle = bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff'; g.fillRect(0, 0, width, height);
+  // (검토 S8-27c ③: each piece drawn only where its scrolling boxes show it — clipped there; hidden by a scroll: not drawn)
+  const memo = new Map<Element, DOMRect | null>();
+  const clipTo = (e: Element): boolean => { const v = seenRect(e, el, memo); if (!v) return false; g.save(); g.beginPath(); g.rect(v.l - box.left, v.t - box.top, v.r - v.l, v.b - v.t); g.clip(); return true; };
   // (boxes with a background or border inside the card — chips · bars)
   for (const e of Array.from(el.querySelectorAll<HTMLElement>('*'))) {
     if (e.closest('svg') || e.closest('[data-png-skip]')) continue;
     const cs = getComputedStyle(e), r = e.getBoundingClientRect();
-    if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width && r.height) { g.fillStyle = cs.backgroundColor; const rad = parseFloat(cs.borderTopLeftRadius) || 0; g.beginPath(); g.roundRect(r.left - box.left, r.top - box.top, r.width, r.height, Math.min(rad, r.height / 2)); g.fill(); } // (검토 S7-108 §3-3: rounded as on screen)
+    if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width && r.height && clipTo(e)) { g.fillStyle = cs.backgroundColor; const rad = parseFloat(cs.borderTopLeftRadius) || 0; g.beginPath(); g.roundRect(r.left - box.left, r.top - box.top, r.width, r.height, Math.min(rad, r.height / 2)); g.fill(); g.restore(); } // (검토 S7-108 §3-3: rounded as on screen)
   }
   if (ratio) for (const e of Array.from(el.querySelectorAll<HTMLElement>('[data-plate-box]'))) { // (판 2: the panels' frames)
     const cs = getComputedStyle(e), r = e.getBoundingClientRect(), bw = parseFloat(cs.borderTopWidth) || 0;
@@ -49,7 +67,9 @@ export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Pr
   for (const svg of Array.from(el.querySelectorAll<SVGSVGElement>('svg'))) {
     if (svg.parentElement?.closest('svg')) continue;
     const r = svg.getBoundingClientRect();
+    if (!clipTo(svg)) continue;
     try { g.drawImage(await loadSvg(svg, getComputedStyle(svg).color, getComputedStyle(svg).fontFamily.replace(/"/g, "'")), r.left - box.left, r.top - box.top, r.width, r.height); } catch { /* (one picture failing leaves the rest) */ }
+    g.restore();
   }
   // (text outside the pictures: each text node at its place, in its element's font and colour)
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -58,9 +78,9 @@ export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Pr
     if (!t.trim() || !host || host.closest('svg') || host.closest('[data-png-skip]')) continue;
     const range = document.createRange(); range.selectNodeContents(n);
     const r = range.getBoundingClientRect(), cs = getComputedStyle(host);
-    if (!r.width) continue;
+    if (!r.width || !clipTo(host)) continue;
     g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; g.fillStyle = cs.color; g.textBaseline = 'middle';
-    if (range.getClientRects().length < 2) { g.fillText(t, r.left - box.left, r.top - box.top + r.height / 2); continue; }
+    if (range.getClientRects().length < 2) { g.fillText(t, r.left - box.left, r.top - box.top + r.height / 2); g.restore(); continue; }
     // (rc10 M1 · U-215: a text the box wraps — each line drawn at its own place, the lines read from the characters' own boxes;
     //  one line before drew the whole text at the box's middle, the two lines over each other)
     const raw = n.textContent ?? '', one = document.createRange(), tops: number[] = [], at: { x: number; y: number }[] = [];
@@ -70,6 +90,7 @@ export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Pr
       if (j >= e) continue;
       g.fillText(raw.slice(j, e).replace(/\s+/g, ' ').trimEnd(), at[j].x - box.left, at[j].y - box.top);
     }
+    g.restore();
   }
   return cv;
 }
