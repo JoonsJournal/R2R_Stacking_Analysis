@@ -60,9 +60,33 @@ export async function cardCanvas(el: HTMLElement, scale = 2, ratio?: number): Pr
     const r = range.getBoundingClientRect(), cs = getComputedStyle(host);
     if (!r.width) continue;
     g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; g.fillStyle = cs.color; g.textBaseline = 'middle';
-    g.fillText(t, r.left - box.left, r.top - box.top + r.height / 2);
+    if (range.getClientRects().length < 2) { g.fillText(t, r.left - box.left, r.top - box.top + r.height / 2); continue; }
+    // (rc10 M1 · U-215: a text the box wraps — each line drawn at its own place, the lines read from the characters' own boxes;
+    //  one line before drew the whole text at the box's middle, the two lines over each other)
+    const raw = n.textContent ?? '', one = document.createRange(), tops: number[] = [], at: { x: number; y: number }[] = [];
+    for (let i = 0; i < raw.length; i++) { one.setStart(n, i); one.setEnd(n, i + 1); const c = one.getBoundingClientRect(); tops.push(c.height && raw[i].trim() ? c.top : NaN); at.push({ x: c.left, y: c.top + c.height / 2 }); }
+    for (const [s, e] of lineRuns(tops, (parseFloat(cs.fontSize) || 12) / 2)) {
+      let j = s; while (j < e && !Number.isFinite(tops[j])) j++;
+      if (j >= e) continue;
+      g.fillText(raw.slice(j, e).replace(/\s+/g, ' ').trimEnd(), at[j].x - box.left, at[j].y - box.top);
+    }
   }
   return cv;
+}
+
+/** The lines of a wrapped text from its characters' tops (NaN = a space or a box-less character — kept with the line it is in):
+ *  a new line where a top is below the line's first top by more than `tol` → [start, end) runs covering every character. */
+export function lineRuns(tops: number[], tol: number): [number, number][] {
+  const out: [number, number][] = [];
+  let s = 0, top = NaN;
+  for (let i = 0; i < tops.length; i++) {
+    const v = tops[i];
+    if (!Number.isFinite(v)) continue;
+    if (!Number.isFinite(top)) { top = v; continue; }
+    if (v - top > tol) { out.push([s, i]); s = i; top = v; }
+  }
+  if (tops.length) out.push([s, tops.length]);
+  return out;
 }
 
 /** Save the card as `<name>.png`. */
