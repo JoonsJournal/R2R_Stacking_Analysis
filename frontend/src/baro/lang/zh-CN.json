@@ -782,6 +782,7 @@
  "baro.eqcand.p.cls": "判定",
  "baro.eqcand.p.effect": "设备效应(95 %)",
  "baro.eqcand.p.bad": "低于标准的 bar",
+ "baro.eqcand.p.badX": "倍",
  "baro.eqcand.p.n": "资料",
  "baro.eqcand.p.nv": "bar {b} · 卷 {r}",
  "baro.eqcand.p.phen": "现象",

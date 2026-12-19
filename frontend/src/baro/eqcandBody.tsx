@@ -17,6 +17,10 @@ import { colMark, rowMark, rowTip, splitLine, splitWeak, type ColWord, type RowW
 import { PH7 } from './eqmapOptions';
 import type { Analysis } from './server';
 import { useWindowHandlers } from '../core/app/handlers';
+
+/** The picked item's '기준 아래 bar': how many times the model mix's expectation (the body table's 'x배') — rc9 S8-27c ①: it was
+ *  shown × 100 as a percent ('435 %' for 4.35배). */
+export const badRatioText = (v: number | null | undefined): string => (v == null ? '–' : `${fmt(v, 2)}${t('baro.eqcand.p.badX')}`);
 import { runXlsx } from './exportJob';
 
 export type CandNext = { k: 'sample'; bars: number; rolls: number; min_bars?: number; min_rolls?: number } | { k: 'phen_pending' } | { k: 'phen_short'; read: number }
@@ -213,7 +217,7 @@ export function EqcandPicked(p: BodyProps) {
   const rows: [string, string][] = [
     [t('baro.ed.eq'), x.equip],
     ...(k ? [[t('baro.eqcand.p.cls'), k.cls] as [string, string], [t('baro.eqcand.p.effect'), `${f(k.effect)} %p (${f(k.ci_lo)} ~ ${f(k.ci_hi)})`] as [string, string],
-      [t('baro.eqcand.p.bad'), `${f(k.bad_ratio == null ? null : k.bad_ratio * 100, 1)} %`] as [string, string], [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: k.n_bars, r: k.n_rolls })] as [string, string]] : []),
+      [t('baro.eqcand.p.bad'), badRatioText(k.bad_ratio)] as [string, string], [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: k.n_bars, r: k.n_rolls })] as [string, string]] : []),
     ...(x.phen.length ? [[t('baro.eqcand.p.phen'), x.phen.map((h) => `${t(`baro.eqmap.ph.${h.ph}`)} ${f(h.v * 100, 0)} % (${h.hit}/${h.seen})${h.trend ? ' ↗' : ''}`).join(' · ')] as [string, string]] : []),
     ...(x.split ? [[t('baro.eqcand.p.split'), `${x.split.word}${x.split.why ? ` — ${x.split.why}` : ''}`] as [string, string]] : []),
     ...(x.next.length ? [[t('baro.eqcand.p.next'), nextWords(x.next, false).join(' · ')] as [string, string]] : []),

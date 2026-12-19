@@ -3,6 +3,7 @@
 // calls, the funnel), its words and colours. The data set whole at first; the explorer's pick · the fence narrow the rows drawn
 // (the computation is the data set's — the head says '설비 n / N'). A row · point picked is the window's; a right click is the
 // equipment's quick menu (넘기기 ▸ 설비 요약 · 관리도 · 타임라인).
+import { badRatioText } from './eqcandBody';
 import { BoxRows } from '../lib/box';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -181,7 +182,7 @@ export function EqrankPicked(p: BodyProps) {
     [t('baro.eqcand.p.cls'), x.cls],
     [t('baro.eqcand.p.effect'), x.effect == null ? '–' : `${x.effect >= 0 ? '+' : ''}${f(x.effect)} %p (${f(x.ci_lo)} ~ ${f(x.ci_hi)})${x.q != null ? ` · q ${f(x.q, 3)}` : ''}`],
     ...(at >= 0 ? [[t('baro.eqrank.p.at'), t('baro.eqrank.p.atv', { a: at + 1, b: r.effects.filter((e) => e.effect != null).length })] as [string, string]] : []),
-    [t('baro.eqcand.p.bad'), x.bad_ratio == null ? '–' : `${f(x.bad_ratio * 100, 1)} %`],
+    [t('baro.eqcand.p.bad'), badRatioText(x.bad_ratio)],
     [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: x.n_bars, r: x.n_rolls })],
     ...(x.trend ? [[t('baro.eqrank.p.trend'), x.trend] as [string, string]] : []),
   ];
