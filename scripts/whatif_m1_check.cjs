@@ -99,6 +99,13 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
         svgs === 1 && rows.length === 8 && strongOk && oldLines === 0 && key === 1 && numOk, { rows, key, numOk });
       if (OUT && svgs) { await shot(m, { path: `${OUT}/R10_2_m1_modes_d${process.env.W || 1920}.png` }); }
     }
+    { // ⑦d font floor (검토 S8-27b ②): every visible svg <text> in the M1 panel ≥ 12 px — the field reads from afar
+      const bar = body.getByTestId('whatif-m1bar');
+      const got = await bar.evaluate((el) => { const all = [...el.querySelectorAll('svg text')].filter((x) => x.getClientRects().length);
+        return { n: all.length, small: all.filter((x) => parseFloat(getComputedStyle(x).fontSize) < 12).map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`) }; }).catch(() => ({ n: 0, small: ['(no panel)'] }));
+      check(`⑦d font floor 12 px: svg text in the M1 panel ${got.n} · under 12 px ${got.small.length}`, got.n > 0 && got.small.length === 0, got.small.slice(0, 8));
+      if (OUT && await bar.getByTestId('whatif-m1bar-margin').count()) { await bar.getByTestId('whatif-m1bar-margin').scrollIntoViewIfNeeded(); await shot(bar.getByTestId('whatif-m1bar-margin'), { path: `${OUT}/R10_m1_margin_line_d${process.env.W || 1920}.png` }); }
+    }
     { // ⑧ 3D [지금 | 가정] (S7-188 §4): the bar's 3D in the M1 panel — a canvas, its words · the faint rings of now under the assumed
       const three = body.getByTestId('whatif-m1bar-3d'); await three.waitFor({ timeout: 60000 }).catch(() => {});
       const has = await three.count(), canvas = has ? await three.locator('canvas').count() : 0, words = has ? (await three.innerText()).replace(/\s+/g, ' ').trim() : '';
