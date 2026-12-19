@@ -7,6 +7,9 @@ const W = require('./lib/win.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || '';
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean), want = (n) => !ONLY.length || ONLY.includes(String(n));
 const res = [], errors = [];
+const small = [], floored = []; // (검토 S8-27b ②: the rc10 pictures' svg text never under 12 px — the field reads from afar)
+const floor = async (loc, name) => { const got = await loc.first().evaluate((el) => [...el.querySelectorAll('svg text')].filter((x) => x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12)
+  .map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`)).catch(() => null); if (got) { floored.push(name); for (const g of got) small.push(`${name}: ${g}`); } };
 const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
 const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.body).getBoundingClientRect(), out = [];
@@ -57,6 +60,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           const ok = g.svgs === 1 && close(g.effect, e.effect, 1e-9) && close(g.lo, e.ci_lo, 1e-9) && close(g.hi, e.ci_hi, 1e-9) && g.cls === e.cls
             && close(g.cx, X(e.effect)) && close(g.x1, X(e.ci_lo)) && close(g.x2, X(e.ci_hi)) && close(g.zx, X(0)) && g.zx > g.x0 && g.zx < g.x0 + g.w && g.lines <= 1 && g.cut.length === 0;
           check(`#8 설비 요약 effect${tag} ${eq}: one bar · ● ${Number(g.effect).toFixed(2)} = effect · ends ${Number(g.lo).toFixed(2)} ~ ${Number(g.hi).toFixed(2)} = ci · 0 tick inside · ${g.cls} = cls · number lines ${g.lines} · cut ${g.cut.length}`, ok, { g, e });
+          await floor(rs, '#8');
           if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_8_eqsummary_effect_d1920.png` });
         }
         await W.closeAll(p);
@@ -95,8 +99,10 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           const same = hb.segs.length === g.segs.length && hb.segs.every((s, i) => s.st === g.segs[i].st && s.v === g.segs[i].v && close(s.w, g.segs[i].w, 1e-6));
           check(`#21 관계 보기 머리${tag}: the bar ${hb.segs.map((s) => `${s.st} ${s.v}`).join(' · ')} = the answer's counts (total ${hb.total}) · the same lengths as the pane's (#4) · above the table ${hb.above}`,
             same && hb.total === total && hb.segs.every((s) => s.v === (by[s.st] ?? 0)) && hb.above, { hb, pane: g.segs });
+          await floor(p.getByTestId('relation-head-bar'), '#21');
           if (OUT && vw === 1920) { const bx = await p.getByTestId('relation-body').first().boundingBox(); await shot(p, { path: `${OUT}/R10_21_relation_head_bar_d1920.png`, clip: { x: bx.x, y: bx.y, width: Math.min(bx.width, 900), height: Math.min(bx.height, 240) } }); } // (the head · the bar · the table's first rows)
         }
+        await floor(rs, '#4');
         if (OUT && vw === 1920) await shot(rs.locator('xpath=ancestor::*[@role="tabpanel"][1]'), { path: `${OUT}/R10_4_relation_result_band_d1920.png` }); // (with the frame's band above it)
         await W.closeAll(p);
       }
@@ -130,6 +136,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
             && same(g.layers.seg, want30.seg.map((s) => `${s.k_start}~${s.k_end}`)) && same(g.layers.event, want30.event.map((e) => String(e.layer))) && same(g.layers.dec, want30.dec.map((x) => String(x.layer)))
             && g.off === 0 && g.sentence === 1 && g.svgs === 1 && g.folded && g.cut.length === 0;
           check(`#30 지수 결론 ${k}${tag}: one strip · 구간 ${g.m.seg} · 사건 ${g.m.event} · 결정 층 ${g.m.dec} = the story's (${want30.seg.length} · ${want30.event.length} · ${want30.dec.length}) · each at its layer · sentence 1 · buttons behind 자세히 · cut ${g.cut.length}`, ok, { g, n: { seg: want30.seg.length, ev: want30.event.length, dec: want30.dec.length } });
+          await floor(st, '#30');
           if (OUT && vw === 1920 && !shotDone && g.m.seg + g.m.event + g.m.dec > 0) { await shot(st, { path: `${OUT}/R10_30_barindex_story_strip_d1920.png` }); shotDone = true; }
           if (OUT && vw === 1920 && !segShot && g.m.seg > 0) { await shot(st, { path: `${OUT}/R10_30_barindex_story_segs_d1920.png` }); segShot = true; }
         }
@@ -161,6 +168,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
             && lineNums.slice(0, 4).join(',') === wantSegs.join(',');
           check(`#31 롤 진단 머리${tag}: words ${g.lines} line · 되돌아감 ${g.rho} % = head.rho_v = '${d.head.rho}' · margin ${g.segs.map((x) => `${x.k} ${x.v}`).join(' · ') || '—'} = margin_parts = the line's ${lineNums.slice(0, 4).join(' · ') || '—'} · sentence behind 자세히 ${g.folded} · out ${g.out}`,
             g.lines <= 1 && okRho && okM && (!g.hasLine || g.folded) && g.out === 0, { g, head: d.head, mp, lineNums });
+          await floor(pn.getByTestId('diag-head'), '#31');
           if (OUT && vw === 1920) await shot(pn.getByTestId('diag-head'), { path: `${OUT}/R10_31_rolldiag_head_bars_d1920.png` });
         }
         await W.closeAll(p);
@@ -168,6 +176,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       await ctx.close();
     }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  check(`font floor 12 px: svg text in ${floored.length} pictures (${[...new Set(floored)].join(' · ')}) · under 12 px ${small.length}`, small.length === 0 && floored.length > 0, small.slice(0, 8));
   check('no page error', errors.length === 0, errors);
   await b.close();
   process.exit(res.every((r) => r.ok) ? 0 : 1);

@@ -20,16 +20,16 @@ export function JudgeStrips({ fams, width = 680 }: { fams: Parameters<typeof str
       {ss.map((s, k) => { const y = k * h + 4, c = s.common, sp = s.spread;
         return (
           <g key={s.key} data-testid="cause-judge-strip" data-key={s.key} data-n={s.dots.length} data-common={c ?? ''} data-spread={sp ?? ''}>
-            <text x={x0 - 6} y={y + 12} fontSize={11} textAnchor="end" fill="currentColor">{s.title}</text>
+            <text x={x0 - 6} y={y + 12} fontSize={12} textAnchor="end" fill="currentColor">{s.title}</text>
             <line x1={x0} x2={x0 + w} y1={y + 8} y2={y + 8} stroke="currentColor" strokeOpacity={0.15} />
             {c != null && sp != null && <rect x={X(Math.max(0, Math.abs(c) - Math.abs(sp)))} y={y + 2} width={Math.max(0.5, X(Math.abs(c) + Math.abs(sp)) - X(Math.max(0, Math.abs(c) - Math.abs(sp))))} height={12} fill="currentColor" fillOpacity={0.12} />}
             {c != null && <line x1={X(c)} x2={X(c)} y1={y} y2={y + 16} stroke="currentColor" strokeWidth={2} data-testid="cause-judge-common" />}
             {s.dots.map((d) => <circle key={d.i} cx={X(d.v)} cy={y + 8} r={3} fill="currentColor" fillOpacity={0.75} data-testid="cause-judge-dot" data-v={d.v} />)}
-            <text x={x0 + w + 8} y={y + 12} fontSize={11} fill="currentColor">{s.verdict}</text>
+            <text x={x0 + w + 8} y={y + 12} fontSize={12} fill="currentColor">{s.verdict}</text>
           </g>);
       })}
-      <text x={x0} y={ss.length * h + 14} fontSize={10} fill="currentColor" fillOpacity={0.6}>0</text>
-      <text x={x0 + w} y={ss.length * h + 14} fontSize={10} fill="currentColor" fillOpacity={0.6} textAnchor="end">{top.toFixed(1)} µm</text>
-      <text x={x0} y={ss.length * h + 29} fontSize={10} fill="currentColor" fillOpacity={0.6}>점 = 롤 · 굵은 금 = 모든 롤에 공통 · 띠 = 롤마다 ±</text>
+      <text x={x0} y={ss.length * h + 14} fontSize={12} fill="currentColor" fillOpacity={0.6}>0</text>
+      <text x={x0 + w} y={ss.length * h + 14} fontSize={12} fill="currentColor" fillOpacity={0.6} textAnchor="end">{top.toFixed(1)} µm</text>
+      <text x={x0} y={ss.length * h + 29} fontSize={12} fill="currentColor" fillOpacity={0.6}>점 = 롤 · 굵은 금 = 모든 롤에 공통 · 띠 = 롤마다 ±</text>
     </svg>);
 }

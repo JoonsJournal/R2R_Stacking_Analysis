@@ -34,17 +34,17 @@ export function StairPicture({ st, p, pct, range }: { st: { w0: number; steps: [
       {pts.map((q, i) => (
         <g key={q.label + i} data-testid="cause-stair-pt" data-w={q.w} data-y={Y(q.w)}>
           <circle cx={(i + 0.5) * sw} cy={Y(q.w)} r={3.5} fill={q.pts == null ? 'currentColor' : q.pts > 0 ? '#2E7D32' : '#D100B0'} />
-          {q.pts != null && <text x={(i + 0.5) * sw} y={Y(q.w) - 5} fontSize={10} textAnchor="middle" fill="currentColor">{q.pts > 0 ? `× ${2 ** q.pts}` : `÷ ${2 ** -q.pts}`}</text>}
-          <text x={(i + 0.5) * sw} y={T + H + 14} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>{q.label.length > 8 ? `${q.label.slice(0, 7)}…` : q.label}<title>{q.label}</title></text>
+          {q.pts != null && <text x={(i + 0.5) * sw} y={Y(q.w) - 5} fontSize={12} textAnchor="middle" fill="currentColor">{q.pts > 0 ? `× ${2 ** q.pts}` : `÷ ${2 ** -q.pts}`}</text>}
+          <text x={(i + 0.5) * sw} y={T + H + 14} fontSize={12} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>{q.label.length > 8 ? `${q.label.slice(0, 7)}…` : q.label}<title>{q.label}</title></text>
         </g>))}
       <line x1={LW} x2={CX - 8} y1={Y(pts[pts.length - 1].w)} y2={P(p)} stroke="currentColor" strokeOpacity={0.35} strokeDasharray="3 3" />
       <rect x={CX} y={T} width={CW} height={H} fill="currentColor" fillOpacity={0.08} />
       {range && <rect data-testid="cause-stair-range" x={CX} y={P(range[1])} width={CW} height={Math.max(1, P(range[0]) - P(range[1]))} fill="currentColor" fillOpacity={0.3} />}
       <line x1={CX - 3} x2={CX + CW + 3} y1={P(p)} y2={P(p)} stroke="currentColor" strokeWidth={2.5} data-testid="cause-stair-now" />
-      <text x={CX + CW + 6} y={P(p) + 4} fontSize={11} fill="currentColor" fontWeight={700}>{pct}</text>{/* (the answer's own words — rounded as the text line) */}
-      <text x={CX + CW / 2} y={T + H + 14} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>지금</text>
-      <text x={CX + CW + 6} y={T + 8} fontSize={9} fill="currentColor" fillOpacity={0.5}>100 %</text>
-      <text x={CX + CW + 6} y={T + H} fontSize={9} fill="currentColor" fillOpacity={0.5}>0</text>
-      <text x={0} y={T + H + 33} fontSize={10} fill="currentColor" fillOpacity={0.6}>읽는 법: 계단 = 무게(가는 금 한 칸 = 2 배) · 오른 칸 = 지금 추정 확률(띠 = 범위)</text>
+      <text x={CX + CW + 6} y={P(p) + 4} fontSize={12} fill="currentColor" fontWeight={700}>{pct}</text>{/* (the answer's own words — rounded as the text line) */}
+      <text x={CX + CW / 2} y={T + H + 14} fontSize={12} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>지금</text>
+      <text x={CX + CW + 6} y={T + 8} fontSize={12} fill="currentColor" fillOpacity={0.5}>100 %</text>
+      <text x={CX + CW + 6} y={T + H} fontSize={12} fill="currentColor" fillOpacity={0.5}>0</text>
+      <text x={0} y={T + H + 33} fontSize={12} fill="currentColor" fillOpacity={0.6}>읽는 법: 계단 = 무게(가는 금 한 칸 = 2 배) · 오른 칸 = 지금 추정 확률(띠 = 범위)</text>
     </svg>);
 }

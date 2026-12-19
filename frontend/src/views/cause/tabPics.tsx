@@ -44,8 +44,8 @@ export function RollDates({ rolls, records, kinds }: { rolls: { roll: string; t0
       <line x1={X0} x2={X0 + XW} y1={24} y2={24} stroke="currentColor" strokeOpacity={0.3} />
       {records.map((r) => <g key={r.id} data-testid="cause-timeline-tick" data-at={r.at}><line x1={X(r.at)} x2={X(r.at)} y1={8} y2={30} stroke={PLATE_OR} strokeWidth={2} /><title>{`${r.at.replace('T', ' ')} · ${kinds[r.kind] ?? r.kind}${r.memo ? ` — ${r.memo}` : ''}`}</title></g>)}
       {rs.map((r, i) => <g key={r.roll} data-testid="cause-timeline-dot" data-roll={r.roll} data-t={r.t0}><circle cx={X(r.t0!)} cy={24} r={4} fill="currentColor" /><title>{`${r.roll} · ${r.t0!.replace('T', ' ').slice(0, 16)}`}</title>
-        <text x={X(r.t0!)} y={i % 2 ? 50 : 40} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>{r.roll.split('@')[0].slice(-4)}</text></g>)}
-      <text x={X0} y={12} fontSize={10} fill="currentColor" fillOpacity={0.6}>{day(sp[0])}</text>
-      <text x={X0 + XW} y={12} fontSize={10} textAnchor="end" fill="currentColor" fillOpacity={0.6}>{day(sp[1])}</text>
+        <text x={X(r.t0!)} y={i % 2 ? 50 : 40} fontSize={12} textAnchor="middle" fill="currentColor" fillOpacity={0.75}>{r.roll.split('@')[0].slice(-4)}</text></g>)}
+      <text x={X0} y={12} fontSize={12} fill="currentColor" fillOpacity={0.6}>{day(sp[0])}</text>
+      <text x={X0 + XW} y={12} fontSize={12} textAnchor="end" fill="currentColor" fillOpacity={0.6}>{day(sp[1])}</text>
     </svg>);
 }

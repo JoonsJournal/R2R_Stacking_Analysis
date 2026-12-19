@@ -47,22 +47,22 @@ export function M1Factors({ now, after, width = 440 }: { now: FacSide; after: Fa
     if (p.bad) {
       return (
         <g key={which} data-testid={`whatif-m1bar-fac-${which}`} data-bad="1">
-          <text x={x0 - 6} y={y + 14} fontSize={11} textAnchor="end" fill="currentColor">{label}</text>
-          <text x={x0} y={y + 14} fontSize={11} fill="currentColor" fillOpacity={0.8}>{t('baro.wi.m1bar.facBad', { n: p.n })}</text>
+          <text x={x0 - 6} y={y + 14} fontSize={12} textAnchor="end" fill="currentColor">{label}</text>
+          <text x={x0} y={y + 14} fontSize={12} fill="currentColor" fillOpacity={0.8}>{t('baro.wi.m1bar.facBad', { n: p.n })}</text>
         </g>);
     }
     let at = x0, back = x0 + X(p.span);
     const offN = p.off.reduce((m, q) => m + q.v, 0);
     return (
       <g key={which} data-testid={`whatif-m1bar-fac-${which}`} data-total={p.total.toFixed(1)} data-off={offN.toFixed(1)}>
-        <text x={x0 - 6} y={y + 14} fontSize={11} textAnchor="end" fill="currentColor">{label}</text>
+        <text x={x0 - 6} y={y + 14} fontSize={12} textAnchor="end" fill="currentColor">{label}</text>
         {p.ps.map((q) => { const x = at, ww = X(q.v); at += ww;
           return <g key={q.key} data-testid="whatif-m1bar-fac-piece" data-key={q.key} data-um={q.um == null ? '' : q.um.toFixed(1)}><rect x={x} y={y} width={Math.max(0.5, ww)} height={20} fill={col.get(q.key)} stroke="var(--surface-1, #fff)" strokeWidth={0.5}><title>{`${facName(q.key)} ${q.v.toFixed(1)} ${unit}`}</title></rect>
-            {ww > 56 && <text x={x + 4} y={y + 14} fontSize={10} fill="#111">{`${facName(q.key)} ${q.v.toFixed(1)}`}</text>}</g>; })}
+            {ww > textW(`${facName(q.key)} ${q.v.toFixed(1)}`) + 8 && <text x={x + 4} y={y + 14} fontSize={12} fill="#111">{`${facName(q.key)} ${q.v.toFixed(1)}`}</text>}{/* (검토 S8-27b ②: 12 px — a name only where it fits) */}</g>; })}
         {p.off.map((q) => { const ww = X(q.v); back -= ww; // (giving back: hatched from the end leftward)
           return <rect key={`o${q.key}`} x={back} y={y} width={Math.max(0.5, ww)} height={20} fill="url(#m1fac-hatch)" stroke={col.get(q.key)} strokeWidth={1} data-testid="whatif-m1bar-fac-off" data-key={q.key} data-um={q.um == null ? '' : q.um.toFixed(1)}><title>{`${facName(q.key)} −${q.v.toFixed(1)} ${unit}`}</title></rect>; })}
-        <text x={x0 + X(p.span) + 6} y={y + 14} fontSize={11} fill="currentColor">{offN > 0.05 ? t('baro.wi.m1bar.facEndOff', { v: p.total.toFixed(1), u: unit, o: offN.toFixed(1) }) : `= ${p.total.toFixed(1)} ${unit}`}</text>
-        <text x={x0} y={y + 32} fontSize={10} fill="currentColor" fillOpacity={0.7}>{t('baro.wi.m1bar.facMain', { main: s.main ? facName(s.main) : '—', lw: s.lw ?? '—' })}</text>
+        <text x={x0 + X(p.span) + 6} y={y + 14} fontSize={12} fill="currentColor">{offN > 0.05 ? t('baro.wi.m1bar.facEndOff', { v: p.total.toFixed(1), u: unit, o: offN.toFixed(1) }) : `= ${p.total.toFixed(1)} ${unit}`}</text>
+        <text x={x0} y={y + 32} fontSize={12} fill="currentColor" fillOpacity={0.7}>{t('baro.wi.m1bar.facMain', { main: s.main ? facName(s.main) : '—', lw: s.lw ?? '—' })}</text>
       </g>);
   };
   return (
@@ -75,3 +75,6 @@ export function M1Factors({ now, after, width = 440 }: { now: FacSide; after: Fa
     </div>
   );
 }
+
+/** About how wide a 12 px label is (Hangul ≈ 12 px · others ≈ 7 px) — a piece shows its name only when it fits. */
+export const textW = (s: string) => [...s].reduce((w, ch) => w + (/[\u3131-\uD79D]/.test(ch) ? 12 : 7), 0);

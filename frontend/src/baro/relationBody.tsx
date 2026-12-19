@@ -137,7 +137,7 @@ export function RelationBody({ resolved, win, opt, report, say, view }: BodyProp
         <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.within')}</th><th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.view.layers')}</th>
         <th style={{ textAlign: 'left', padding: '2px 8px' }}>{t('baro.relation.col.layers')}</th></tr>
         {fig && <tr data-testid="relation-fig-axis" style={{ color: col('text-3') }}><th />{['all', 'within', 'layers'].map((k) => <th key={k} style={{ padding: '0 8px', fontWeight: 400 }}>
-          <div style={{ position: 'relative', width: REL_FIG_W, height: 14 }}>{[-1, 0, 1].map((r) => <span key={r} style={{ position: 'absolute', left: 6 + ((r + 1) / 2) * (REL_FIG_W - 12), transform: 'translateX(-50%)', fontSize: 11 }}>{r > 0 ? '+1' : r < 0 ? '−1' : '0'}</span>)}</div></th>)}<th /></tr>}
+          <div style={{ position: 'relative', width: REL_FIG_W, height: 14 }}>{[-1, 0, 1].map((r) => <span key={r} style={{ position: 'absolute', left: 6 + ((r + 1) / 2) * (REL_FIG_W - 12), transform: 'translateX(-50%)', fontSize: 12 }}>{r > 0 ? '+1' : r < 0 ? '−1' : '0'}</span>)}</div></th>)}<th /></tr>}
         </thead><tbody>
         {rows.map((row, i) => (<Fragment key={row.x}>
           {row.part && !rows[i - 1]?.part && <tr key={`${row.x}-head`} data-testid="relation-parts-head"><td colSpan={5} style={{ padding: '8px 8px 2px', color: col('text-2'), fontWeight: 700 }}>{t('baro.relation.partsHead', { y: t(yTerm(y)) })}</td></tr>}

@@ -6,6 +6,9 @@ const { shot } = require('./shot_guard.cjs');
 const { rollToBars } = require('./lib/pickBars.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || '';
 const res = [], errors = [];
+const small = [], floored = []; // (검토 S8-27b ②: the rc10 pictures' svg text never under 12 px — the field reads from afar)
+const floor = async (loc, name) => { const got = await loc.first().evaluate((el) => [...el.querySelectorAll('svg text')].filter((x) => x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12)
+  .map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`)).catch(() => null); if (got) { floored.push(name); for (const g of got) small.push(`${name}: ${g}`); } };
 const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
 
@@ -42,6 +45,7 @@ const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
           const ok = g.pills.length === 3 && g.pills.every((x) => { const w = want[x.base]; const wg = w?.status === 'no_layers' ? '' : (w?.final_grade ?? '');
             return x.grade === wg && x.text === (wg || '–') && (wg === '' || Math.abs(Number(x.margin) - Number(w.final_margin)) < 1e-6); });
           check(`#39 rebase pills${tag}: ${g.pills.map((x) => `${x.base} ${x.grade || '–'}`).join(' · ')} = the answer's final grades · table behind 자세히 ${g.table} · cut ${g.pills.filter((x) => x.cut).length}`, ok && g.table && !g.pills.some((x) => x.cut), { g, want });
+          await floor(dx, '#39');
           if (OUT && vw === 1920) await shot(dx, { path: `${OUT}/R10_39_bar_rebase_pills_d1920.png` });
         }
       }
@@ -68,11 +72,13 @@ const close = (a, b, e = 0.6) => Math.abs(Number(a) - Number(b)) <= e;
             && close(r.bx, r.xb) && (api.roll_told && f.roll != null ? close(r.roll, f.roll, 1e-6) && close(r.rx, r.xr) : r.roll === '' && r.rx == null); });
         check(`#28 factor levels${tag}: ${g.rows.length} bands = factors ${api.factors.length} · band ends = q25 · q75 · ● = bar · ◇ = roll (the answer's) · table behind 자세히 ${g.table} · cut ${g.cut.length}`, ok && g.table && g.cut.length === 0, { rows: g.rows.slice(0, 2), cut: g.cut });
         if (g.namesCut.length) console.log(`     (names shortened with … — full on hover: ${g.namesCut.join(', ')})`);
+        await floor(fl, '#28');
         if (OUT && vw === 1920) await shot(fl, { path: `${OUT}/R10_28_bar_factor_bands_d1920.png` });
       }
       await ctx.close();
     }
   } catch (e) { errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  check(`font floor 12 px: svg text in ${floored.length} pictures (${[...new Set(floored)].join(' · ')}) · under 12 px ${small.length}`, small.length === 0 && floored.length > 0, small.slice(0, 8));
   check('no page error', errors.length === 0, errors);
   await b.close();
   process.exit(res.every((r) => r.ok) ? 0 : 1);

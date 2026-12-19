@@ -159,7 +159,7 @@ function Scatter({ r }: { r: MG }) {
         <line x1={P} x2={W} y1={H - P + 4} y2={H - P + 4} stroke="var(--line)" />
         <line x1={P} x2={P} y1={0} y2={H - P + 4} stroke="var(--line)" />
         {lims.map((v, i) => <g key={i}><line x1={P} x2={W} y1={Y(v)} y2={Y(v)} stroke={gradeColor(i === 0 ? 'B' : 'C')} strokeDasharray="4 3" />
-          <text x={W - 2} y={Y(v) - 2} fontSize={9} textAnchor="end" fill="var(--muted)">→{i === 0 ? 'B' : 'C'}</text></g>)}
+          <text x={W - 2} y={Y(v) - 2} fontSize={12} textAnchor="end" fill="var(--muted)">→{i === 0 ? 'B' : 'C'}</text></g>)}
         <g clipPath="url(#mg-clip)">
         {pts.map((p) => (
           <circle key={p.uid} cx={X(p.value!)} cy={Y(100 - p.final_margin!)} r={3} fill={gradeColor((p.final_grade ?? null) as 'A' | null)} stroke="#1C1F24" strokeWidth={0.4}
@@ -171,9 +171,9 @@ function Scatter({ r }: { r: MG }) {
         {r.line && <line x1={X(x0)} x2={X(x1)} y1={Y(r.line.intercept + r.line.slope * x0)} y2={Y(r.line.intercept + r.line.slope * x1)} stroke="#1C1F24" strokeWidth={1.4}
           data-testid="mg-line" />}
         </g>
-        <text x={P} y={H - 4} fontSize={9} fill="var(--muted)">{fmt(x0, 2)}</text>
-        <text x={W - 4} y={H - 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {unitWord(r.unit, w)}</text>
-        <text x={P - 4} y={10} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(y1, 0)}</text>
+        <text x={P} y={H - 4} fontSize={12} fill="var(--muted)">{fmt(x0, 2)}</text>
+        <text x={W - 4} y={H - 4} fontSize={12} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {unitWord(r.unit, w)}</text>
+        <text x={P - 4} y={10} fontSize={12} textAnchor="end" fill="var(--muted)">{fmt(y1, 0)}</text>
         {note && <ZoomNote x={W - 10} y={lims.map((v) => Y(v) - 2).filter((ly) => ly > -4 && ly < H).sort((p, q) => p - q).reduce((yy, ly) => (Math.abs(yy - ly) < 13 ? ly + 14 : yy), 12)} text={note} fill="var(--muted)" />} {/* (검토 S7-120 §2: under the →B · →C words when they are in its way) */}
       </svg></div>
       {r.line ? (
@@ -215,12 +215,12 @@ function Boxes({ r }: { r: MG }) {
               <line x1={cx} x2={cx} y1={Y(b.min!)} y2={Y(b.max!)} stroke="#5B6470" />
               <rect x={cx - bw / 4} y={Y(b.q3!)} width={bw / 2} height={Math.max(1, Y(b.q1!) - Y(b.q3!))} fill={gradeColor(g)} fillOpacity={0.6} stroke="#1C1F24" />
               <line x1={cx - bw / 4} x2={cx + bw / 4} y1={Y(b.median!)} y2={Y(b.median!)} stroke="#1C1F24" strokeWidth={2} />
-              <text x={cx} y={H - 4} fontSize={10} textAnchor="middle">{g} ({b.n})</text>
+              <text x={cx} y={H - 4} fontSize={12} textAnchor="middle">{g} ({b.n})</text>
             </g>
           );
         })}
-        <text x={P - 4} y={Y(hi) + 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(hi, 1)}</text>
-        <text x={P - 4} y={Y(lo) + 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(lo, 1)}</text>
+        <text x={P - 4} y={Y(hi) + 4} fontSize={12} textAnchor="end" fill="var(--muted)">{fmt(hi, 1)}</text>
+        <text x={P - 4} y={Y(lo) + 4} fontSize={12} textAnchor="end" fill="var(--muted)">{fmt(lo, 1)}</text>
       </svg>
       <div className="small" data-testid="mg-test">
         {r.test ? wn('baro.mg.bxTest', { H: fmt(r.test.H, 2), p: r.test.p < 0.001 ? '< 0.001' : fmt(r.test.p, 3), e: fmt(r.test.eps2, 2), k: r.test.k, n: r.test.n, say: w(r.test.p < 0.05 ? 'baro.mg.bxSplits' : 'baro.mg.bxNoSplit', {}, '') }, <>Kruskal–Wallis H {fmt(r.test.H, 2)} · p {r.test.p < 0.001 ? '< 0.001' : fmt(r.test.p, 3)} · 효과 크기 ε² {fmt(r.test.eps2, 2)} (등급 {r.test.k}개, bar {r.test.n})

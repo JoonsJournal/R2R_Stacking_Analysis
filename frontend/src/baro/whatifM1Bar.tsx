@@ -129,8 +129,8 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
             <div><b>{t('baro.wi.m1bar.topHead')}</b></div>
             <svg viewBox="0 0 390 150" width={390} height={150} role="img" aria-label={t('baro.wi.m1bar.topHead')} style={{ display: 'block', marginTop: 6 }}>
               {box(m0, 0, 'currentColor')}<text x={195} y={74} fontSize={18} textAnchor="middle" fill="currentColor" fillOpacity={0.6}>→</text>{box(m1, 210, ASSUMED)}
-              <text x={85} y={144} fontSize={11} textAnchor="middle" fill="currentColor">{t('baro.wi.m1bar.keyNow')}</text>
-              <text x={295} y={144} fontSize={11} textAnchor="middle" fill={ASSUMED}>{t('baro.wi.m1bar.keyAfter', { cam: a.cam, deg: turn })}</text>
+              <text x={85} y={144} fontSize={12} textAnchor="middle" fill="currentColor">{t('baro.wi.m1bar.keyNow')}</text>
+              <text x={295} y={144} fontSize={12} textAnchor="middle" fill={ASSUMED}>{t('baro.wi.m1bar.keyAfter', { cam: a.cam, deg: turn })}</text>
             </svg>
             <div className="small" style={{ color: 'var(--text-2)' }}>{t('baro.wi.m1bar.topFoot')}</div>
           </div>); })()}

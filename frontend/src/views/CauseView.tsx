@@ -351,7 +351,7 @@ function CamArrows({ f }: { f: CauseFamily }) {
       <svg width={200} height={140} role="img" aria-label="카메라마다 실제 움직임(실선)과 다른 셋으로 본 움직임(점선)">
         <defs>{(['s', 'd'] as const).map((m) => <marker key={m} id={`ca-${m}`} viewBox="0 0 6 6" refX={5} refY={3} markerWidth={4} markerHeight={4} orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="context-stroke" /></marker>)}</defs>
         <rect x={40} y={30} width={120} height={80} fill="none" stroke="var(--border, #D5DAE1)" />
-        <text x={100} y={136} fontSize={10} textAnchor="middle" fill="var(--muted, #8A93A0)">MD →</text>
+        <text x={100} y={136} fontSize={12} textAnchor="middle" fill="var(--muted, #8A93A0)">MD →</text>
         {A.map((a, c) => {
           const [x, y] = at[a.corner] ?? [0, 0];
           const bad = [...flip].some((s) => s.startsWith(`${a.camera ?? `FP${c + 1}`} `));
@@ -703,8 +703,8 @@ function Overlay({ curves }: { curves: number[][] }) { // (U-185: the charts' on
       <defs><clipPath id="cause-ov-clip"><rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} /></clipPath></defs>
       <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--border)" />
       <g clipPath="url(#cause-ov-clip)">{curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${x(((j + 0.5) / c.length) * 100)},${y(v)}`).join(' ')} />)}</g>
-      <text x={P} y={H - 6} fontSize={9} fill="#8A93A0">{Math.round(z.a)} %{z.a < 0.5 ? ' (바깥)' : ''}</text><text x={W - P} y={H - 6} fontSize={9} fill="#8A93A0" textAnchor="end">{Math.round(z.b)} %{z.b > 99.5 ? ' (심)' : ''}</text>
-      <text x={4} y={P + 4} fontSize={9} fill="#8A93A0">{fmt(hi, 1)}</text><text x={4} y={H - P} fontSize={9} fill="#8A93A0">{fmt(lo, 1)}</text>
+      <text x={P} y={H - 6} fontSize={12} fill="#8A93A0">{Math.round(z.a)} %{z.a < 0.5 ? ' (바깥)' : ''}</text><text x={W - P} y={H - 6} fontSize={12} fill="#8A93A0" textAnchor="end">{Math.round(z.b)} %{z.b > 99.5 ? ' (심)' : ''}</text>
+      <text x={4} y={P + 4} fontSize={12} fill="#8A93A0">{fmt(hi, 1)}</text><text x={4} y={H - P} fontSize={12} fill="#8A93A0">{fmt(lo, 1)}</text>
       {note && <ZoomNote x={W - P - 4} y={P + 12} text={note} fill="#8A93A0" />}
     </svg></div>);
 }

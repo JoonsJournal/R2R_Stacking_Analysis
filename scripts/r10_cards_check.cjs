@@ -6,6 +6,9 @@ const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || '';
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const res = [], errors = [];
+const small = [], floored = []; // (검토 S8-27b ②: the rc10 pictures' svg text never under 12 px — the field reads from afar)
+const floor = async (loc, name) => { const got = await loc.first().evaluate((el) => [...el.querySelectorAll('svg text')].filter((x) => x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12)
+  .map((x) => `${getComputedStyle(x).fontSize} '${(x.textContent || '').slice(0, 16)}'`)).catch(() => null); if (got) { floored.push(name); for (const g of got) small.push(`${name}: ${g}`); } };
 const check = (name, ok, detail) => { res.push({ name, ok: !!ok }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' — ' + JSON.stringify(detail).slice(0, 400)}`); };
 const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
 
@@ -42,6 +45,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       const ok = rs.length > 0 && rs.every((r) => { const c = cands.find((x) => x.id === r.id); return c && r.bars === 1 && close(r.p, c.p, 1e-9) && r.sup === c.support.length && r.opp === c.oppose.length && r.dots.length === r.sup + r.opp; });
       const lv = await body.getByTestId('cause-check-level').getAttribute('data-level').catch(() => null);
       check(`#5 먼저 확인할 것: ${rs.length} candidates · one bar each · p · ✔ ✘ = the answer's · level ${lv} = ${api.level}`, ok && Number(lv) === api.level, { rs: rs.slice(0, 3) });
+      await floor(body.getByTestId('cause-impact'), '#5');
       if (OUT) await shot(body.getByTestId('cause-impact'), { path: `${OUT}/R10_5_cause_check_d1920.png` });
     }
     { // #10 판정표 strips
@@ -50,6 +54,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       const ss = await body.getByTestId('cause-judge-strip').evaluateAll((l) => l.map((e) => ({ key: e.getAttribute('data-key'), n: Number(e.getAttribute('data-n')), c: e.getAttribute('data-common') })));
       const ok = ss.length === fams.length && ss.every((s) => { const g = fams.find((x) => x.key === s.key); return g && s.n === g.per_roll.filter((v) => v != null).length && (g.share.common == null ? s.c === '' : close(s.c, g.share.common, 1e-9)); });
       check(`#10 판정표 strips: ${ss.length} = phenomena with rolls ${fams.length} · dots = rolls with a size · common = the answer's`, fams.length === 0 || ok, { ss, fams: fams.map((g) => g.key) });
+      if (ss.length) await floor(body.getByTestId('cause-judge-strips'), '#10');
       if (OUT && ss.length) await shot(body.getByTestId('cause-judge-strips'), { path: `${OUT}/R10_10_cause_judge_d1920.png` });
     }
     { // #12 근거 풀이 staircase: steps = bundles + 2 (앞 · 지금) · each weight = the answer's step · the end = p · the band = range_p
@@ -67,6 +72,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
         const ok = g.n === st.steps.length + 2 && close(g.p, c0.p, 1e-9) && close(g.py, g.ny, 0.01) && g.ws.length === want.length && g.ws.every((w, i) => close(w, want[i], 1e-9))
           && (c0.range_p ? close(g.lo, c0.range_p[0], 1e-9) && close(g.hi, c0.range_p[1], 1e-9) && g.band === 1 : g.lo === '') && g.svgs === 1 && g.lines <= 2;
         check(`#12 근거 풀이 ${c0.id}: one staircase · steps ${g.n} = bundles ${st.steps.length} + 2 · weights = the answer's · end ${g.p.toFixed(3)} = p · band = range_p · step words ≤ 1 (visible lines ${g.lines})`, ok, { g, st, p: c0.p, r: c0.range_p });
+        await floor(body.getByTestId('cause-stair'), '#12');
         if (OUT) await shot(body.getByTestId('cause-stair').first(), { path: `${OUT}/R10_12_cause_stair_d1920.png` });
       }
     }
@@ -90,6 +96,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
           && (many ? c.st.length === 2 && c.st.every((s, ax) => { const want = cam.start_offset.map((row) => row[i + 4 * ax]).filter((v) => v != null); return s.n === want.length && s.v === want.join(','); }) : c.st.length === 0));
         check(`#36 카메라 ${eq}: ${g.cols.length} columns · relation dots ${g.cols.reduce((a, c) => a + c.rel.filter((r) => r.dot).length, 0)} / 8 · shake bars ${g.cols.length} (T15 ${loud == null ? 'none' : cam.channels[loud]}) · start lines ${g.cols.reduce((a, c) => a + c.st.length, 0)} = the answer's · tables behind 자세히 ${g.table} · T15 lines ${g.t15.length}`,
           ok && g.table && g.t15.length <= 1, { t15: g.t15, cols: g.cols.slice(0, 2) });
+        await floor(body.getByTestId('cause-cam-dots'), '#36');
         if (OUT) await shot(body.getByTestId('cause-cam-dots').first(), { path: `${OUT}/R10_36_cause_cam_dots_d1920.png` });
       }
     }
@@ -106,13 +113,16 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       { const g = fam('sway'), el = await tab('sway'), rows = g ? await el.locator('[data-testid=cause-sway-ridge] [data-testid=ridge-row]').count() : 0;
         const want = g ? Math.min(40, (g.ridges ?? []).filter((rd) => rd.filter((v) => v).length >= 2).length) : 0, ln = await lines(el), tbl = g ? await el.locator('details[data-testid=cause-sway-more]:not([open]) table').count() : 0;
         check(`#37 사행: ridge rows ${rows} = rolls with a period line ${want} · table behind 자세히 ${tbl} · test lines ${ln}`, rows === want && ln <= 1 && (!g || !(g.ridges ?? []).length || tbl === 1), { rows, want, ln });
+        if (rows) await floor(el.getByTestId('cause-sway-ridges'), '#37 ridge');
         if (OUT && rows) await shot(el.getByTestId('cause-sway-ridges'), { path: `${OUT}/R10_37_cause_sway_ridge_d1920.png` }); }
       { const el = await tab('timeline'), dots = await el.locator('[data-testid=cause-timeline-dot]').count(), ticks = await el.locator('[data-testid=cause-timeline-tick]').count();
         const wantD = (api.rolls ?? []).filter((r) => r.t0 && Number.isFinite(Date.parse(r.t0))).length, wantT = (api.records ?? []).length, tbl = await el.locator('details[data-testid=cause-timeline-more]:not([open]) table').count();
         check(`#37 시각: roll dots ${dots} = rolls with a start ${wantD} · record ticks ${ticks} = records ${wantT} · table behind 자세히 ${tbl}`, dots === wantD && ticks === wantT && tbl === 1, { dots, ticks, wantD, wantT });
+        if (dots) await floor(el, '#37 timeline');
         if (OUT && dots) await shot(el, { path: `${OUT}/R10_37_cause_timeline_d1920.png` }); }
       { const g = fam('settle'), el = await tab('restart'), ms = await marks(el), ln = await lines(el);
         check(`#37 다시 시작: circles = the answer's T4 · T14 (${ms.map((m) => `${m.k} ${m.st}`).join(' · ') || 'no settle — none'}) · test lines ≤ 1 (${ln})`, g ? okMarks(ms, g, ['T4', 'T14']) && ln <= 1 : ms.length === 0, { ms, t: g?.tests });
+        if (ms.length) await floor(el.getByTestId('cause-restart-line'), '#37 marks');
         if (OUT && ms.length) await shot(el.getByTestId('cause-restart-line'), { path: `${OUT}/R10_37_cause_restart_marks_d1920.png` }); }
     }
     // ── margin grade (two rolls picked → its what-if)
@@ -123,6 +133,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       const gs = await mg.locator('[data-testid=mg-rank-group]').evaluateAll((l) => l.map((e) => { const t = e.querySelectorAll('td'); return { v: Number((t[2]?.textContent ?? '').replace(/[^\d.-]/g, '')), bar: e.querySelector('[data-testid=mg-rank-bar]')?.getAttribute('data-v') }; }));
       const ok = gs.every((g) => g.bar !== undefined && close(g.v, Number(g.bar), 0.051));
       check(`#34 하락 요인 순위: ${gs.length} groups · a bar each = its mean %p`, gs.length === 0 || ok, gs.slice(0, 4));
+      if (gs.length) await floor(mg.getByTestId('mg-ranking'), '#34');
       if (OUT && gs.length) await shot(mg.getByTestId('mg-ranking'), { path: `${OUT}/R10_34_mg_rank_d1920.png` });
     }
     { // #33 what-if dumbbells
@@ -130,9 +141,11 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       if ((await wiCmd.getAttribute('aria-disabled')) !== 'true') { await wiCmd.click(); await p.waitForTimeout(8000); }
       const rs = await mg.getByTestId('mg-whatif-row').evaluateAll((l) => l.map((e) => ({ now: e.querySelector('[data-testid=mg-whatif-bell-now]')?.getAttribute('data-v'), gs: [...e.querySelectorAll('[data-testid=mg-whatif-bell-g]')].length, cells: e.querySelectorAll('td').length })));
       check(`#33 롤 만약: ${rs.length} rows · a dumbbell each (now + ${rs.map((r) => r.gs).join(',')} groups)`, rs.length === 0 || rs.every((r) => r.cells === 3 /* (a roll with no margin values — one cell says so) */ || (r.now != null && r.gs >= 1)), rs.slice(0, 3));
+      if (rs.length) await floor(mg.getByTestId('mg-whatif-row').first().locator('xpath=ancestor::table'), '#33');
       if (OUT && rs.length) await shot(mg.getByTestId('mg-whatif-row').first().locator('xpath=ancestor::table'), { path: `${OUT}/R10_33_mg_whatif_d1920.png` });
     }
   } catch (e) { if (OUT) await b.contexts()[0]?.pages()[0]?.screenshot({ path: `${OUT}/r10_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
+  check(`font floor 12 px: svg text in ${floored.length} pictures (${[...new Set(floored)].join(' · ')}) · under 12 px ${small.length}`, small.length === 0 && floored.length > 0, small.slice(0, 8));
   check('no page error', errors.length === 0, errors);
   await b.close();
   process.exit(res.every((r) => r.ok) ? 0 : 1);

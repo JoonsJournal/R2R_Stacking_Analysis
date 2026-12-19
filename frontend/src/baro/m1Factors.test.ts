@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colours, pieces } from './m1Factors';
+import { colours, pieces, textW } from './m1Factors';
 
 describe('m1Factors (걸음 0 판 8 §4 · 검토 S8-20 G8-1)', () => {
   it('%p = 100 × µm ÷ L · the rest up to 100 − margin · the end = 100 − margin', () => {
@@ -31,5 +31,8 @@ describe('m1Factors (걸음 0 판 8 §4 · 검토 S8-20 G8-1)', () => {
     const c = colours(['f_a', 'f_b', 'rest', 'f_a'], ['f_b']);
     expect(c.get('f_b')).toBe('#fb923c');
     expect(c.size).toBe(3);
+  });
+  it('a 12 px label width (검토 S8-27b ②): Hangul 12 · others 7', () => {
+    expect(textW('간격 추세 2.0')).toBe(4 * 12 + 5 * 7);
   });
 });

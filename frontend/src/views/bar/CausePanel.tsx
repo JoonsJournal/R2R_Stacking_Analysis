@@ -357,10 +357,10 @@ export function Cloud({ c, split = false }: { c: NonNullable<MarginCause['cloud'
         <text key={k} x={X(v[0])} y={Y(v[1]) + 4} fontSize={12} textAnchor="middle" fill="#D9480F" data-testid="cloud-datum">✕<title>{`${k === 'odd' ? '홀' : '짝'} Datum`}</title></text>
       ))}
       {c.stable && <text x={X(c.stable[0])} y={Y(c.stable[1]) + 4} fontSize={12} textAnchor="middle" fill="#1F5FBF" data-testid="cloud-stable">◇<title>안정 위치(21층 이후 추세의 역연장)</title></text>}
-      {!c.points.length && <text x={0} y={4} fontSize={11} textAnchor="middle" fill="var(--muted)" data-testid="cloud-none">층 점 없음</text>}
-      <text x={S + 6} y={-S + 10} fontSize={9} fill="var(--muted)">● 홀 ○ 짝</text>
-      <text x={S + 6} y={-S + 22} fontSize={9} fill="#D9480F">✕ Datum</text>
-      <text x={S + 6} y={-S + 34} fontSize={9} fill="#1F5FBF">◇ 안정 위치</text>
+      {!c.points.length && <text x={0} y={4} fontSize={12} textAnchor="middle" fill="var(--muted)" data-testid="cloud-none">층 점 없음</text>}
+      <text x={S + 6} y={-S + 10} fontSize={12} fill="var(--muted)">● 홀 ○ 짝</text>
+      <text x={S + 6} y={-S + 22} fontSize={12} fill="#D9480F">✕ Datum</text>
+      <text x={S + 6} y={-S + 34} fontSize={12} fill="#1F5FBF">◇ 안정 위치</text>
     </svg>
   );
 }
@@ -383,11 +383,11 @@ function CloudSplit({ c }: { c: NonNullable<MarginCause['cloud']> }) {
           {q.ps.map((p) => <circle key={p.layer} cx={X(p.x)} cy={Y(p.y)} r={2.8} fill={p.odd ? 'var(--text-1, #1C1F24)' : 'none'} stroke="var(--text-1, #1C1F24)" strokeWidth={1.2} data-testid="cloud-pt" data-odd={p.odd ? 1 : 0}>
             <title>{`층 ${p.layer} (${q.word}) (${fmt(p.x, 2)}, ${fmt(p.y, 2)}) µm`}</title></circle>)}
           {q.has && <text x={ox} y={oy + 4} fontSize={12} fontWeight={700} textAnchor="middle" fill="#D9480F" data-testid="cloud-datum">✕<title>{`${q.word} Datum`}</title></text>}
-          <text x={ox} y={oy + S + 14} fontSize={11} textAnchor="middle" fill="var(--muted, var(--text-2))">{q.word} {q.ps.length}</text>
+          <text x={ox} y={oy + S + 14} fontSize={12} textAnchor="middle" fill="var(--muted, var(--text-2))">{q.word} {q.ps.length}</text>
         </g>; })}
-      <text x={W / 2} y={H - 16} fontSize={11} textAnchor="middle" fill="var(--muted, var(--text-2))" data-testid="cloud-scale">{`칸 반 = ${fmt(span, 2)} µm`}</text>
-      {gap != null && <text x={W / 2} y={H - 2} fontSize={11} textAnchor="middle" fill="var(--muted, var(--text-2))" data-testid="cloud-gap">{`홀 ↔ 짝 Datum ${gap.toLocaleString(undefined, { maximumFractionDigits: 1 })} µm`}</text>}
-      {!c.points.length && <text x={W / 2} y={S + 8} fontSize={11} textAnchor="middle" fill="var(--muted)" data-testid="cloud-none">층 점 없음</text>}
+      <text x={W / 2} y={H - 16} fontSize={12} textAnchor="middle" fill="var(--muted, var(--text-2))" data-testid="cloud-scale">{`칸 반 = ${fmt(span, 2)} µm`}</text>
+      {gap != null && <text x={W / 2} y={H - 2} fontSize={12} textAnchor="middle" fill="var(--muted, var(--text-2))" data-testid="cloud-gap">{`홀 ↔ 짝 Datum ${gap.toLocaleString(undefined, { maximumFractionDigits: 1 })} µm`}</text>}
+      {!c.points.length && <text x={W / 2} y={S + 8} fontSize={12} textAnchor="middle" fill="var(--muted)" data-testid="cloud-none">층 점 없음</text>}
     </svg>);
 }
 

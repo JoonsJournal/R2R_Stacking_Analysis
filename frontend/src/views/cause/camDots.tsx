@@ -35,32 +35,32 @@ export function CamDots({ cam, flipped, loud, nRolls }: { cam: CauseCamera; flip
   return (
     <div data-testid="cause-cam-dots" data-n={n} style={{ margin: '4px 0 8px' }}>
       <svg width={L + n * CW} height={H + 4} role="img" aria-label="카메라마다 다른 셋과의 관계 · 고유 흔들림 · 롤마다 시작값">
-        <text x={0} y={30} fontSize={10} fill="currentColor" fillOpacity={0.7}>X</text>
-        <text x={0} y={44} fontSize={10} fill="currentColor" fillOpacity={0.7}>Y</text>
+        <text x={0} y={30} fontSize={12} fill="currentColor" fillOpacity={0.7}>X</text>
+        <text x={0} y={44} fontSize={12} fill="currentColor" fillOpacity={0.7}>Y</text>
         {cam.channels.slice(0, n).map((ch, c) => { const x0 = L + c * CW, nz = cam.noise?.[c] ?? null, isLoud = loud === c;
           return (
             <g key={ch} data-testid="cause-cam-col" data-ch={ch}>
-              <text x={x0} y={12} fontSize={11} fontWeight={700} fill="currentColor">{ch}</text>
+              <text x={x0} y={12} fontSize={12} fontWeight={700} fill="currentColor">{ch}</text>
               {([0, 1] as const).map((ax) => { const v = cam.relation?.[c]?.[ax] ?? null, y = 26 + ax * 14, ring = kept.has(`${ch} ${'XY'[ax]}`);
                 return (<g key={ax} data-testid="cause-cam-rel" data-ax={'XY'[ax]} data-v={v ?? ''} data-flip={ring ? 1 : undefined}>
                   <line x1={x0} x2={x0 + RW} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.15} />
                   <line x1={x0 + RW / 2} x2={x0 + RW / 2} y1={y - 4} y2={y + 4} stroke="currentColor" strokeOpacity={0.3} />
                   {v != null ? <circle cx={x0 + RX(v)} cy={y} r={4} fill={relFill(v)} stroke={ring ? '#D100B0' : 'none'} strokeWidth={ring ? 2.5 : 0} data-cx={x0 + RX(v)} />
-                    : <text x={x0 + RW / 2} y={y + 4} fontSize={10} textAnchor="middle" fill="currentColor" fillOpacity={0.5}>–</text>}
-                  {v != null && <text x={x0 + RW + 6} y={y + 4} fontSize={10} fill="currentColor" fillOpacity={0.8}>{v.toFixed(2)}</text>}</g>);
+                    : <text x={x0 + RW / 2} y={y + 4} fontSize={12} textAnchor="middle" fill="currentColor" fillOpacity={0.5}>–</text>}
+                  {v != null && <text x={x0 + RW + 6} y={y + 4} fontSize={12} fill="currentColor" fillOpacity={0.8}>{v.toFixed(2)}</text>}</g>);
               })}
               <g data-testid="cause-cam-noise" data-v={nz ?? ''} data-loud={isLoud ? 1 : undefined}>
                 <rect x={x0} y={50} width={NW} height={6} fill="currentColor" fillOpacity={0.1} />
                 {nz != null && <rect x={x0} y={50} width={Math.max(1, (nz / top) * NW)} height={6} fill={isLoud ? '#D97706' : 'currentColor'} fillOpacity={isLoud ? 1 : 0.55} data-w={(nz / top) * NW} />}
                 <line x1={x0 + NW / top} x2={x0 + NW / top} y1={47} y2={59} stroke="currentColor" strokeOpacity={0.6} />
-                <text x={x0 + NW + 6} y={57} fontSize={10} fill={isLoud ? '#D97706' : 'currentColor'} fillOpacity={0.8}>{nz ?? '–'}{isLoud ? ' T15' : ''}</text></g>
+                <text x={x0 + NW + 6} y={57} fontSize={12} fill={isLoud ? '#D97706' : 'currentColor'} fillOpacity={0.8}>{nz ?? '–'}{isLoud ? ' T15' : ''}</text></g>
               {lines && ([0, 1] as const).map((ax) => { const vs = offsetsOf(so, c, ax), y0 = 66 + ax * (SH + 6), mid = vs.length ? vs.reduce((a, x) => a + x.v, 0) / vs.length : 0;
                 const X = (i: number) => x0 + (nRolls > 1 ? (i / (nRolls - 1)) * SW : SW / 2), Y = (v: number) => y0 + SH / 2 - ((v - mid) / span) * (SH / 2);
                 return (<g key={ax} data-testid="cause-cam-start" data-ax={'XY'[ax]} data-v={vs.map((x) => x.v).join(',')}>
                   <line x1={x0} x2={x0 + SW} y1={y0 + SH / 2} y2={y0 + SH / 2} stroke="currentColor" strokeOpacity={0.12} />
                   {vs.length > 1 && <polyline points={vs.map((x) => `${X(x.i)},${Y(x.v)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={1.3} strokeOpacity={0.8} />}
                   {vs.map((x) => <circle key={x.i} cx={X(x.i)} cy={Y(x.v)} r={1.6} fill="currentColor" />)}
-                  <text x={x0 + SW + 6} y={y0 + SH / 2 + 4} fontSize={10} fill="currentColor" fillOpacity={0.6}>{'XY'[ax]}</text></g>);
+                  <text x={x0 + SW + 6} y={y0 + SH / 2 + 4} fontSize={12} fill="currentColor" fillOpacity={0.6}>{'XY'[ax]}</text></g>);
               })}
             </g>);
         })}
