@@ -825,12 +825,15 @@ def _x33(k_r, k_s):
 scene("X33A", "견줌 줄 — 장력 3 배 + 사행 38.4 층 (같은 모델 셋 가운데 하나 · 검토 S8-21 §4 ②)", _x33(3.0, 0.6), n_rolls=5, nb=16, layers=240)
 scene("X33B", "견줌 줄 — 장력 2.4 배 + 사행 38.4 층 ± 0.45 (같은 모델의 둘째 설비)", _x33(2.4, 0.45), n_rolls=5, nb=16, layers=240)
 scene("X33C", "견줌 줄 — 없음 (같은 모델의 셋째 설비)", lambda sc, r, b, u: {"tx": 0.25 * u}, n_rolls=5, nb=16, layers=240)
-# 검토 S8-27c ② · X34 (rc10 판 8 §2-1 '함께 달라지는 것' with margins): three rolls, every one with FP3 turned 180° (both axes
-#  reversed) and FP4 turned 90° (seen as (y, −x)) — the board moves along X and Y inside each bar (sizes a little different bar to
-#  bar, so the grades differ). Only gen_scene_files --db writes it (DB rows: margins · grades · limits — the M1 one-bar view needs them).
-def _mirror_turn(dx, dy):
-    dx[2], dy[2] = -dx[2], -dy[2]
-    dx[3], dy[3] = dy[3], -dx[3]
+# 검토 S8-27c ② · X34 (rc10 판 8 §2-1 '함께 달라지는 것' with margins): three rolls — R1 · R2 with FP3 turned 180° (both axes
+#  reversed: the mirrored rolls) and R3 with FP4 turned 90° (seen as (y, −x)) — the board moves along X and Y inside each bar (sizes a
+#  little different bar to bar, so the grades differ). One turned camera a roll: putting one back leaves that roll as the board moved.
+#  Only gen_scene_files --db writes it (DB rows: margins · grades · limits — the M1 one-bar view needs them).
+def _mirror_turn(dx, dy, r):
+    if r < 2:
+        dx[2], dy[2] = -dx[2], -dy[2]
+    else:
+        dx[3], dy[3] = dy[3], -dx[3]
     return dx, dy
 
 
@@ -839,8 +842,8 @@ def _x34(sc, r, b, u):
     return {"tx": 1.2 * k * u, "ty": 0.6 * k * u}
 
 
-scene("X34", "거울 롤 — 롤 셋 모두 FP3 180° · FP4 90° (마진 · 등급 · 한계 있는 DB 꼴 · 검토 S8-27c ②)", _x34, n_rolls=3, nb=16, layers=240,
-      post=_mirror_turn, expect=dict(side="camera"))
+scene("X34", "거울 롤 — R1 · R2 FP3 180° · R3 FP4 90° (마진 · 등급 · 한계 있는 DB 꼴 · 검토 S8-27c ②)", _x34, n_rolls=3, nb=16, layers=240,
+      post_r=_mirror_turn, expect=dict(side="camera"))
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
       expect=dict(side="none"))
 scene("X15", "사전에 없는 것", _x15,
