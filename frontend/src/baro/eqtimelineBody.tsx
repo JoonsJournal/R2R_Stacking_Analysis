@@ -27,6 +27,8 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
 import { setCarry, TAB_OF } from './carry';
+import { topBars } from './eqResultPics';
+import { Gauge } from './resultGauge';
 
 /** The timeline's first address: the data set in use, by name (rc8's first sort is 'C 이하 비율' — the user asked for names). */
 /** The screen's address (its settings) kept in the window's view as it changes (rc5 #1 · R2). */
@@ -167,17 +169,39 @@ export function EqtimelinePicked(p: BodyProps) {
   if (mine.length > 12) rows.push(['', t('baro.ed.more', { n: mine.length - 12 })]);
   return <div data-testid="eqtimeline-picked" data-n={mine.length}><DetailRows rows={rows} /></div>;
 }
-/** '결과': the equipment records by kind · the rolls where the control chart's level changed · the phenomenon's marks. */
+/** '결과' (rc10 #24 · 차례 31 · U-187): the equipment records as one bar a kind (the count · one scale: the largest kind = full ·
+ *  the kind's name and count beside it) · the rolls where the control chart's level changed — one words line · the phenomenon's
+ *  marks as one gauge (나온 ÷ 볼 수 있던 롤 — the words' 'a / b' beside it · the full words in its balloon). An option off: its line says 끔. */
+const RK_W = 90;
 export function EqtimelineResult(p: BodyProps) {
   const { ph, marks, recs, changes } = useTimeline(p);
   const kinds: Record<string, number> = {};
   for (const list of Object.values(recs?.records ?? {})) for (const r of list) kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
   const nRec = Object.values(kinds).reduce((a, b) => a + b, 0), nCh = changes ? Object.keys(changes).length : null;
   const hit = marks ? marks.rolls.filter((r) => r.state === 'hit').length : null, seen = marks ? marks.rolls.filter((r) => r.state === 'hit' || r.state === 'none').length : null;
+  const bars = topBars(Object.entries(kinds), (x) => x[1], Infinity, RK_W);
   const rows: [string, string][] = [
-    [t('baro.opt.eqtimeline.records'), recs ? (nRec ? `${nRec} — ${Object.entries(kinds).map(([k, n]) => `${t(`baro.eqtimeline.rk.${k}`)} ${n}`).join(' · ')}` : '0') : t('baro.eqtimeline.r.off')],
+    ...(!recs ? [[t('baro.opt.eqtimeline.records'), t('baro.eqtimeline.r.off')] as [string, string]] : []),
     [t('baro.opt.eqtimeline.changes'), nCh == null ? t('baro.eqtimeline.r.off') : t('baro.eqtimeline.r.changes', { n: nCh })],
-    [t('baro.opt.eqtimeline.mark'), ph && marks ? t('baro.eqtimeline.r.marks', { ph: t(`baro.eqmap.ph.${ph}`), a: hit ?? 0, b: seen ?? 0 }) : t('baro.eqtimeline.r.off')],
+    ...(!(ph && marks) ? [[t('baro.opt.eqtimeline.mark'), t('baro.eqtimeline.r.off')] as [string, string]] : []),
   ];
-  return <div data-testid="eqtimeline-result" data-rec={nRec} data-changes={nCh ?? ''}><DetailRows rows={rows} /></div>;
+  return (
+    <div data-testid="eqtimeline-result" data-rec={nRec} data-kinds={Object.keys(kinds).length} data-changes={nCh ?? ''}>
+      {recs && (
+        <div style={{ margin: '4px 12px' }} data-testid="eqtimeline-r-recs">
+          <div className="t-label">{`${t('baro.opt.eqtimeline.records')} ${nRec}`}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: `minmax(0, max-content) ${RK_W}px max-content`, columnGap: 6, rowGap: 3, alignItems: 'center' }}>
+            {bars.map(({ x: [k, n], len }) => [
+              <span key={`n${k}`} className="t-label" title={t(`baro.eqtimeline.rk.${k}`)} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(`baro.eqtimeline.rk.${k}`)}</span>,
+              <svg key={`b${k}`} width={RK_W} height={12} data-testid="eqtimeline-r-kind" data-kind={k} data-v={n} style={{ display: 'block' }}><title>{`${t(`baro.eqtimeline.rk.${k}`)} ${n}`}</title>
+                <rect x={0} y={1} width={len} height={10} rx={2} fill="var(--accent)" /></svg>,
+              <span key={`v${k}`} className="t-label" style={{ color: 'var(--text-1)' }}>{n}</span>])}
+          </div>
+        </div>)}
+      <DetailRows rows={rows} />
+      {ph && marks && <div className="t-label" style={{ margin: '4px 12px 0' }}>{`${t('baro.opt.eqtimeline.mark')} · ${t(`baro.eqmap.ph.${ph}`)}`}</div>}
+      {ph && marks && <Gauge testid="eqtimeline-r-marks" a={hit ?? 0} b={seen ?? 0} label="" value={`${hit ?? 0} / ${seen ?? 0}`}
+        tip={t('baro.eqtimeline.r.marks', { ph: t(`baro.eqmap.ph.${ph}`), a: hit ?? 0, b: seen ?? 0 })} />}
+      {((ph && marks) || recs) && <div className="t-label muted" data-testid="eqtimeline-r-read" style={{ margin: '0 12px' }}>{t('baro.eqtimeline.r.read')}</div>}
+    </div>);
 }

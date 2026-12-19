@@ -1,4 +1,4 @@
-// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 30): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
+// rc10 (U-187 · rc10_todo 차례 13 ~ 17 · 23 ~ 31): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
 // bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4) · the same bar on the body's head (#21) · Bar 지수 결론 layer strip (#30) · 롤 진단 머리 bars (#31). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
@@ -27,7 +27,7 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
       const p = await ctx.newPage(), tag = `@${vw}`;
       let diagAns = null; p.on('response', async (r) => { if (/\/roll-diagnosis\?/.test(r.url()) && r.status() === 200) diagAns = await r.json().catch(() => diagAns); });
       p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels|flowmany)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
+      const eqAns = {}; p.on('response', async (r) => { const m = r.url().match(/\/eqview\/(map|control|candidates|pareto|profiles|levels|flowmany|records|rollmarks)\b/); if (m && r.status() === 200 && !/piece=split/.test(r.url())) eqAns[m[1]] = await r.json().catch(() => eqAns[m[1]]); }); // (차례 23 ~: the equipment windows' answers)
       p.on('response', async (r) => { if (/\/eqview\/(map\?kind=B|quality\?)/.test(r.url()) && !/piece=split/.test(r.url()) && r.status() === 200) eqAns.grid = await r.json().catch(() => eqAns.grid); }); // (#20: the grid's answer — map B · quality)
       await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
       if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(200); }
@@ -504,6 +504,33 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await floorAll(rs, '#22');
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_22_causeflow_result_gauge_bars_d1920.png` });
+        await W.closeAll(p);
+      }
+      // ── #24 설비 기록 '결과': the records as one bar a kind (data-v = the count of that kind · one scale) · the marks as one gauge
+      // (hit ÷ seen — '나온 롤 a / 볼 수 있던 롤 b') · one words line (the changes) — two equipment · the mark set to 초반 자리 잡기
+      if (want(24)) {
+        await fresh(); eqAns.records = null; eqAns.rollmarks = null; await p.click('.core-ribbon-tabs [data-tab="tab.eq"]');
+        await p.evaluate(() => { for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0 && el.querySelector('[role=treeitem]')) el.scrollTop = 0; });
+        const rows2 = p.locator('[role=treeitem][aria-level="2"]'); await rows2.nth(0).click(); await rows2.nth(1).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }); await p.waitForTimeout(300);
+        await p.locator('.core-ribbon [data-cmd="open.eqtimeline"]').first().click(); await p.getByTestId('tl-roll').first().waitFor({ timeout: 90000 }); await p.waitForTimeout(1000);
+        await p.locator('[data-testid=eqtimeline-body] [data-testid=tl-mark-pick]').first().selectOption('settle'); await p.waitForTimeout(2500);
+        await detail(); const rs = p.getByTestId('eqtimeline-result').first(); await rs.getByTestId('eqtimeline-r-marks').waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
+        const ar = eqAns.records, am = eqAns.rollmarks;
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), gg = el.querySelector('[data-testid=eqtimeline-r-marks]');
+          return { kinds: [...el.querySelectorAll('[data-testid=eqtimeline-r-kind]')].map((s) => ({ k: s.dataset.kind, v: Number(s.dataset.v), W: Number(s.getAttribute('width')), len: Number(s.querySelector('rect').getAttribute('width')) })),
+            ga: Number(gg.dataset.a), gb: Number(gg.dataset.b), gw: Number(gg.querySelector('svg').dataset.w), fw: Number(gg.querySelector('[data-testid=eqtimeline-r-marks-fill]').getAttribute('width')),
+            dd: el.querySelectorAll('dd').length, text: el.innerText, cut: cut(el) }; }, cutIn.toString());
+        if (!ar || !am) check(`#24 설비 기록 '결과'${tag}: the records / marks answer was not seen`, false, { ar: !!ar, am: !!am });
+        else {
+          const kinds = {}; for (const list of Object.values(ar.records ?? {})) for (const r of list) kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
+          const want24 = Object.entries(kinds).sort((x, y) => y[1] - x[1]), m = want24.length ? want24[0][1] : 0;
+          const hit = am.rolls.filter((r) => r.state === 'hit').length, seen = am.rolls.filter((r) => r.state === 'hit' || r.state === 'none').length;
+          const ok = g.kinds.length === want24.length && g.kinds.every((x, i) => x.k === want24[i][0] && x.v === want24[i][1] && close(x.len, m ? (x.v / m) * x.W : 0))
+            && g.ga === hit && g.gb === seen && close(g.fw, seen ? (hit / seen) * g.gw : 0) && g.dd <= 1 && !/나온 롤 \d/.test(g.text) && g.cut.length === 0;
+          check(`#24 설비 기록 '결과'${tag}: kind bars ${g.kinds.length} = the records' kinds (${g.kinds.map((x) => `${x.k} ${x.v}`).join(' · ')}) on one scale · gauge ${g.ga} / ${g.gb} = hit / seen (fill ${g.fw.toFixed(1)} of ${g.gw}) · words lines ${g.dd} · cut ${g.cut.length}`, ok, { g: { ...g, text: g.text.slice(0, 200) }, want24, hit, seen });
+        }
+        await floorAll(rs, '#24');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_24_eqtimeline_result_kinds_gauge_d1920.png` });
         await W.closeAll(p);
       }
       await ctx.close();
