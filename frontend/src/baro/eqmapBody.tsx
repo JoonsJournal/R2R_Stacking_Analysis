@@ -19,6 +19,7 @@ import { mapHi, phRows, ST_ORDER } from './eqResultPics';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion } from './eqview/question';
 import { CellCard } from './eqview/CellCard';
+import { PickedBars } from './pickedBars';
 import { PH7, viewOf } from './eqmapOptions';
 import { type CauseMark, useCauseMarks } from './eqview/causeMarks';
 import { periodOf } from './period';
@@ -160,11 +161,12 @@ export function EqmapPicked(p: BodyProps) {
   const out: [string, string][] = [];
   const cell = at && rows.includes(at.row) ? d.cells[`${at.row}|${at.col}`] : undefined;
   if (at && cell) { const [head, ...more] = tipOf(d.rows.find((x) => x.id === at.row)!, { id: at.col }, cell); out.push([t('baro.eqmap.p.cell'), head], ...more.map((m) => ['', m] as [string, string])); }
-  for (const r of rows.slice(0, 12)) {
+  const lines = rows.slice(0, 12).map((r) => { // (rc10 N5 · U-187: each row's words led by a bar on the map's scale)
     const hits = d.cols.map((c) => ({ c: c.id, x: d.cells[`${r}|${c.id}`] })).filter((h) => h.x && (h.x.state === 'some')).sort((a, b) => (b.x!.v ?? 0) - (a.x!.v ?? 0));
-    out.push([r, hits.length ? hits.slice(0, 4).map((h) => `${phName(h.c)} ${pct(h.x!.v)}${h.x!.trend ? ' ↗' : ''}`).join(' · ') : t('baro.eqmap.p.nothing')]);
-  }
-  return <div data-testid="eqmap-picked" data-n={rows.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}><DetailRows rows={out} /></div>;
+    return { id: r, items: hits.slice(0, 4).map((h) => ({ k: h.c, word: phName(h.c), v: h.x!.v ?? 0, trend: !!h.x!.trend })) };
+  });
+  return <div data-testid="eqmap-picked" data-n={rows.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}>{out.length > 0 && <DetailRows rows={out} />}
+    <PickedBars lines={lines} hi={mapHi(d.cells)} testid="eqmap-pbars" none={t('baro.eqmap.p.nothing')} /></div>;
 }
 /** '결과' (rc10 #19 · 차례 23): per phenomenon one row — a small bar = the highest equipment's share (one scale: the map's colour
  *  scale end, its colour the map's) with that equipment and value beside it (the row's one word line) · under the bar the

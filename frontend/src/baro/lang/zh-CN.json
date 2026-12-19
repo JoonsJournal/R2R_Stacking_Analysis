@@ -800,6 +800,7 @@
  "baro.eqmap.pickHint": "单击设备行或单元格查看该设备的现象",
  "baro.eqmap.p.cell": "所点单元格",
  "baro.eqmap.p.nothing": "未出现现象",
+ "baro.eqmap.p.read": "读法：条 = 该格的占比（地图颜色 · 满刻度 = 图例上限）· ↗ = 上升中",
  "baro.eqmap.r.ph": "设备 {n} · 最高 {eq} {v}",
  "baro.eqmap.r.cells": "单元格",
  "baro.eqmap.r.st.some": "出现",

@@ -790,7 +790,7 @@ registerTerms({
   'baro.eqcand.p.n': '자료', 'baro.eqcand.p.nv': 'bar {b} · 롤 {r}', 'baro.eqcand.p.phen': '현상', 'baro.eqcand.p.split': '가를 수', 'baro.eqcand.p.next': '다음에 볼 것', 'baro.eqcand.p.none': '판정 없음',
   'baro.relation.pickHint': '줄을 누르면 그 변수의 세 보기', 'baro.relation.p.y': '지수', 'baro.relation.p.note': '주의', 'baro.relation.p.flag': '있음 · 없음', 'baro.relation.p.read': '읽는 법: ● = ρ · 선 = 범위 · 세로 금 = 0(관계 없음) · 색 = 상태 — n 은 풍선',
   'baro.relation.r.data': '자료',
-  'baro.eqmap.pickHint': '설비 줄이나 칸을 누르면 그 설비의 현상', 'baro.eqmap.p.cell': '누른 칸', 'baro.eqmap.p.nothing': '나온 현상 없음',
+  'baro.eqmap.pickHint': '설비 줄이나 칸을 누르면 그 설비의 현상', 'baro.eqmap.p.cell': '누른 칸', 'baro.eqmap.p.nothing': '나온 현상 없음', 'baro.eqmap.p.read': '읽는 법: 막대 = 그 칸의 몫(지도의 색 · 한 눈금 = 범례 끝) · ↗ = 오르는 중',
   'baro.eqmap.r.ph': '설비 {n} · 가장 높음 {eq} {v}', 'baro.eqmap.r.cells': '칸', 'baro.eqmap.r.st.some': '나옴', 'baro.eqmap.r.st.zero': '0 %',
   'baro.eqmap.r.st.short': '표본 적음', 'baro.eqmap.r.st.pending': '셈 중', 'baro.eqmap.r.st.none': '자료 없음', 'baro.eqmap.r.read': '읽는 법: 막대 = 가장 높은 설비의 몫(끝 = {hi}) · 아래 띠 = 칸의 상태 수 — 수는 풍선',
   'baro.eqpareto.pickHint': '막대를 누르면 그 요인', 'baro.eqpareto.p.at': '차례(큰 쪽부터)', 'baro.eqpareto.p.factor': '요인', 'baro.eqpareto.p.mean': '평균 손실', 'baro.eqpareto.p.share': '몫',

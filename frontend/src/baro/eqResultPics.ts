@@ -99,3 +99,9 @@ export function topBars<T>(xs: T[], val: (x: T) => number, n: number, w: number)
   const m = s.length ? Math.max(0, val(s[0])) : 0;
   return s.map((x) => ({ x, v: val(x), len: m > 0 ? (Math.max(0, val(x)) / m) * w : 0 }));
 }
+/** N5 현상 지도 · 현상 지도 B '선택 항목': a picked row's (or column's) shares as small bars on the map's colour scale — length =
+ *  v ÷ the scale end (the legend's — mapHi) · at least 1 px for a share above 0 · the scale's fraction for the colour. */
+export function pickBar(v: number, hi: number, w: number): { len: number; f: number } {
+  const f = hi > 0 && Number.isFinite(v) ? Math.max(0, Math.min(1, v / hi)) : 0;
+  return { len: f > 0 ? Math.max(1, f * w) : 0, f };
+}

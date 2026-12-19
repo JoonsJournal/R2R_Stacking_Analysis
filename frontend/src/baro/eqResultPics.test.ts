@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apartCounts, ctlScale, gaugeFrac, gridStrip, levelSegs, mapHi, paretoGeo, phRows, splitHalves, topBars } from './eqResultPics';
+import { apartCounts, ctlScale, gaugeFrac, gridStrip, levelSegs, mapHi, paretoGeo, phRows, pickBar, splitHalves, topBars } from './eqResultPics';
 
 describe('eqResultPics (rc10 차례 23 ~)', () => {
   it('#19 per phenomenon: the equipment it came out in · the highest (first on a tie) · the column counted by state', () => {
@@ -59,5 +59,11 @@ describe('eqResultPics (rc10 차례 23 ~)', () => {
     const t = topBars([{ k: 'a', v: 2 }, { k: 'b', v: 8 }, { k: 'c', v: 4 }, { k: 'd', v: 4 }, { k: 'e', v: 1 }], (x) => x.v, 4, 80);
     expect(t.map((x) => [x.x.k, x.len])).toEqual([['b', 80], ['c', 40], ['d', 40], ['a', 20]]);
     expect(topBars([], (x: number) => x, 4, 80)).toEqual([]);
+  });
+  it('N5 pickBar: v on the map scale end · ≥ 1 px above 0 · clamped', () => {
+    expect(pickBar(0.05, 0.2, 40)).toEqual({ len: 10, f: 0.25 });
+    expect(pickBar(0.001, 0.5, 40)).toEqual({ len: 1, f: 0.002 });
+    expect(pickBar(0, 0.5, 40)).toEqual({ len: 0, f: 0 });
+    expect(pickBar(0.9, 0.5, 40)).toEqual({ len: 40, f: 1 });
   });
 });

@@ -551,6 +551,42 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await W.closeAll(p);
       }
+      // ── N5 현상 지도 · 현상 지도 B '선택 항목': each pressed row's (· column's) highest cells — the words kept, each led by a bar on the
+      // map's colour scale (length = v ÷ the legend's end (mapHi) × 40 · at least 1 px) — items = the same answer's cells (state some / told · top 4 · the words' order)
+      if (want('N5')) {
+        for (const k of ['eqmap', 'eqmapb']) {
+          eqAns.map = null; eqAns.grid = null;
+          await eqWin(`open.${k}`, 'main [data-testid=eqgrid][data-ready="1"]'); await detail();
+          await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(500);
+          const gd = p.locator('main [data-testid=eqgrid]').first(), [kx, ky] = (await gd.getAttribute('data-k')).split('x').map(Number), left = await p.locator('main [data-testid=eqgrid-rows]').first().boundingBox();
+          await p.mouse.click(left.x + 20, left.y + ky * 0.5); await p.waitForTimeout(300);
+          await p.keyboard.down(process.platform === 'darwin' ? 'Meta' : 'Control'); await p.mouse.click(left.x + 20, left.y + ky * 1.5); await p.keyboard.up(process.platform === 'darwin' ? 'Meta' : 'Control'); await p.waitForTimeout(900);
+          const tid = k === 'eqmap' ? 'eqmap-pbars' : 'eqgrid-pbars', pk = p.getByTestId(k === 'eqmap' ? 'eqmap-picked' : 'eqgrid-picked').first();
+          await pk.getByTestId(tid).waitFor({ timeout: 30000 });
+          const g = await pk.evaluate((el, [cutSrc, tid]) => { const cut = new Function(`return ${cutSrc}`)(), b = el.querySelector(`[data-testid=${tid}]`);
+            return { hi: Number(b.dataset.hi), W0: Number(b.dataset.w), lines: [...b.querySelectorAll(`[data-testid=${tid}-line]`)].map((l) => ({ id: l.dataset.id,
+              items: [...l.querySelectorAll(`[data-testid=${tid}-item]`)].map((x) => ({ k: x.dataset.k, v: Number(x.dataset.v), len: Number(x.querySelector(`[data-testid=${tid}-bar]`).getAttribute('width')), txt: x.textContent })) })),
+              read: !!b.querySelector(`[data-testid=${tid}-read]`), cut: cut(el) }; }, [cutIn.toString(), tid]);
+          const a = k === 'eqmap' ? eqAns.map?.map : eqAns.grid?.map, bad = [];
+          if (!a) bad.push('answer not caught');
+          else {
+            let hi = 0; for (const c of Object.values(a.cells)) if (c.v != null && c.v > hi) hi = c.v; hi = Math.max(0.1, hi);
+            if (!close(g.hi, hi, 1e-12)) bad.push(`scale ${g.hi} ≠ ${hi}`);
+            const ok = (x) => (k === 'eqmap' ? x && x.state === 'some' : x && !['none', 'pending', 'short'].includes(x.state) && x.v != null);
+            if (g.lines.length !== 2) bad.push(`lines ${g.lines.length}`);
+            for (const l of g.lines) { const want = a.cols.map((c) => ({ c: c.id, x: a.cells[`${l.id}|${c.id}`] })).filter((h) => ok(h.x)).sort((p1, p2) => (p2.x.v ?? 0) - (p1.x.v ?? 0)).slice(0, 4);
+              if (l.items.length !== want.length) bad.push(`${l.id} items ${l.items.length} ≠ ${want.length}`);
+              l.items.forEach((it, i) => { const w = want[i]; if (!w) return; const f = Math.max(0, Math.min(1, (w.x.v ?? 0) / hi));
+                if (it.k !== w.c || !close(it.v, w.x.v ?? 0, 1e-12)) bad.push(`${l.id} #${i} ${it.k} ${it.v}`);
+                if (!close(it.len, f > 0 ? Math.max(1, f * g.W0) : 0, 0.01)) bad.push(`${l.id} #${i} len ${it.len}`); }); }
+          }
+          if (!g.read) bad.push('no 읽는 법'); if (g.cut.length) bad.push(`cut ${g.cut.length}`);
+          check(`N5 ${k} '선택 항목'${tag}: ${g.lines.map((l) => `${l.id}: ${l.items.map((x) => `${x.k} ${(x.v * 100).toFixed(1)}`).join(' · ') || '없음'}`).join(' | ')} = the answer's cells (top 4) · bar = v ÷ ${(g.hi * 100).toFixed(1)} % × ${g.W0} · cut 0`, bad.length === 0, bad);
+          await floorAll(pk, `N5 ${k}`);
+          if (OUT && vw === 1920) await shot(pk, { path: `${OUT}/R10_N5_${k}_picked_bars_d1920.png` });
+          await W.closeAll(p);
+        }
+      }
       // ── #23 관리도(설비) '결과': one control strip — points = the answer's · red = outside (= '한계 밖 롤 n' — the body's limits) ·
       // change marks = the answer's change (not when split) · model words only in balloons · the outside rolls' table behind 자세히
       if (want(23)) {

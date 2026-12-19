@@ -22,13 +22,14 @@ import { ink } from '../lib/theme';
 import type { Cell, GridData, Line } from './eqgrid/types';
 import { mapQuestion, qualityQuestion } from './eqview/question';
 import { CellCard } from './eqview/CellCard';
+import { PickedBars } from './pickedBars';
 import { canCount, canKeep, colMark, colTip, rowMark, rowTip, type Split, splitLine, splitWeak } from './eqview/splitWords';
 import { colourOf, gridView, type Colour } from './eqgridOptions';
 import { periodOf } from './period';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { denomLine } from './eqmapBody'; // (U-180 §2-2: one function for the denominator)
 import { carryCell, clearCarry } from './carry';
-import { gridStrip } from './eqResultPics';
+import { gridStrip, mapHi } from './eqResultPics';
 import { color, theme } from '../core/style/theme';
 
 type Answer = { map: GridData; l1?: { done: number; total: number }; cause?: Record<string, CauseMark> }; // (U-175: the cause ledger's verdicts — map B)
@@ -211,6 +212,13 @@ export function makeGridParts(initial: string) {
     if (at && cell) { const [head, ...more] = gridTip(colour, d.rows.find((x) => x.id === at.row)!, d.cols.find((x) => x.id === at.col) ?? { id: at.col }, cell); out.push([t('baro.eqmap.p.cell'), head], ...more.map((m) => ['', m] as [string, string])); }
     const line = (ids: { id: string; x: Cell | undefined }[]) => { const h = ids.filter((y) => told(y.x)).sort((a, b) => (b.x!.v ?? 0) - (a.x!.v ?? 0)).slice(0, 4);
       return h.length ? h.map((y) => `${y.id} ${valOf(colour, y.x!.v)}`).join(' · ') : t('baro.eqgrid.p.none'); };
+    if (colour.k === 'ph') { // (rc10 N5 · U-187: shares — each line's words led by a bar on the map's scale (the legend's end) · a quality colour keeps its words — its scale is not from 0)
+      const items = (ids: { id: string; x: Cell | undefined }[]) => ids.filter((y) => told(y.x)).sort((a, b) => (b.x!.v ?? 0) - (a.x!.v ?? 0)).slice(0, 4).map((y) => ({ k: y.id, word: y.id, v: y.x!.v ?? 0 }));
+      const lines = [...selR.slice(0, 10).map((r) => ({ id: r, items: items(d.cols.map((c) => ({ id: c.id, x: d.cells[`${r}|${c.id}`] }))) })),
+        ...selC.slice(0, 6).map((c) => ({ id: c, items: items(d.rows.map((r) => ({ id: r.id, x: d.cells[`${r.id}|${c}`] }))) }))];
+      return <div data-testid="eqgrid-picked" data-n={selR.length + selC.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}>{out.length > 0 && <DetailRows rows={out} />}
+        <PickedBars lines={lines} hi={mapHi(d.cells)} testid="eqgrid-pbars" none={t('baro.eqgrid.p.none')} /></div>;
+    }
     for (const r of selR.slice(0, 10)) out.push([r, line(d.cols.map((c) => ({ id: c.id, x: d.cells[`${r}|${c.id}`] })))]);
     for (const c of selC.slice(0, 6)) out.push([c, line(d.rows.map((r) => ({ id: r.id, x: d.cells[`${r.id}|${c}`] })))]);
     return <div data-testid="eqgrid-picked" data-n={selR.length + selC.length} data-cell={at && cell ? `${at.row}|${at.col}` : ''}><DetailRows rows={out} /></div>;

@@ -800,6 +800,7 @@
  "baro.eqmap.pickHint": "Click an equipment row or cell for that equipment's phenomena",
  "baro.eqmap.p.cell": "Clicked cell",
  "baro.eqmap.p.nothing": "No phenomena seen",
+ "baro.eqmap.p.read": "How to read: bar = that cell’s share (the map’s colour · full scale = the legend’s end) · ↗ = rising",
  "baro.eqmap.r.ph": "Equipment {n} · highest {eq} {v}",
  "baro.eqmap.r.cells": "Cells",
  "baro.eqmap.r.st.some": "Seen",
