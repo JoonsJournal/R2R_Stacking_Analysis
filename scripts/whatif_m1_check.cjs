@@ -90,11 +90,13 @@ const check = (name, ok, detail) => { res.push({ name, ok }); console.log(`${ok 
     }
     { // ⑦c rc10 #2 (U-187): the growth modes — one svg · eight bars · the changed ones strong · no '자람 모드' word lines left per column
       const bar = body.getByTestId('whatif-m1bar'), m = bar.getByTestId('whatif-m1bar-modes');
-      const svgs = await m.locator('svg').count(), rows = await m.getByTestId('whatif-m1bar-mode').evaluateAll((l) => l.map((e) => ({ k: e.getAttribute('data-k'), v: e.getAttribute('data-v'), now: e.getAttribute('data-now'), ch: e.getAttribute('data-changed'), op: e.getAttribute('opacity') })));
+      const svgs = await m.locator('svg').count(), rows = await m.getByTestId('whatif-m1bar-mode').evaluateAll((l) => l.map((e) => ({ k: e.getAttribute('data-k'), v: e.getAttribute('data-v'), now: e.getAttribute('data-now'), ch: e.getAttribute('data-changed'), op: e.getAttribute('opacity'), num: e.querySelector('[data-testid=whatif-m1bar-mode-num]')?.textContent ?? '', bold: e.querySelector('[data-testid=whatif-m1bar-mode-num]')?.getAttribute('font-weight') ?? '' })));
+      const key = await m.getByTestId('whatif-m1bar-modes-key').count(); // (검토 S8-27b ①: the legend · the number 'now → assumed' · bold = changed)
+      const f2 = (x) => (x === '' || x == null ? '—' : Number(x).toFixed(2)), numOk = rows.every((r) => r.num === `${f2(r.now)} → ${f2(r.v)}` && (r.bold === '700') === (r.ch === '1'));
       const oldLines = await bar.locator('[data-testid$="-modes"]').evaluateAll((l) => l.filter((e) => /^whatif-m1bar-(now|after)-modes$/.test(e.getAttribute('data-testid'))).length);
       const strongOk = rows.every((r) => (r.ch === '1') === (r.op === '1'));
-      check(`⑦c rc10 #2 modes as bars: svg ${svgs} · bars ${rows.length} · changed ${rows.filter((r) => r.ch === '1').length} · strong = changed ${strongOk} · old word lines ${oldLines}`,
-        svgs === 1 && rows.length === 8 && strongOk && oldLines === 0, { rows });
+      check(`⑦c rc10 #2 modes as bars: svg ${svgs} · bars ${rows.length} · changed ${rows.filter((r) => r.ch === '1').length} · strong = changed ${strongOk} · old word lines ${oldLines} · legend ${key} · now → assumed ${numOk}`,
+        svgs === 1 && rows.length === 8 && strongOk && oldLines === 0 && key === 1 && numOk, { rows, key, numOk });
       if (OUT && svgs) { await shot(m, { path: `${OUT}/R10_2_m1_modes_d${process.env.W || 1920}.png` }); }
     }
     { // ⑧ 3D [지금 | 가정] (S7-188 §4): the bar's 3D in the M1 panel — a canvas, its words · the faint rings of now under the assumed
