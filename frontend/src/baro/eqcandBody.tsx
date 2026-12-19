@@ -13,6 +13,8 @@ import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { CLS_COLOR } from '../views/timeline/CompareView';
 import { ClsBar } from './eqrankHead';
+import { EffectBar } from './effectBar';
+import { Gauge } from './resultGauge';
 import { fmt } from '../lib/format';
 import { colMark, rowMark, rowTip, splitLine, splitWeak, type ColWord, type RowWord } from './eqview/splitWords';
 import { PH7 } from './eqmapOptions';
@@ -212,14 +214,14 @@ export function EqcandPicked(p: BodyProps) {
   if (!x) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqcand-picked" data-eq="">{t('baro.eqcand.pickHint')}</div>;
   const k = x.rank, f = (v: number | null | undefined, n = 2) => (v == null ? '–' : v.toFixed(n));
   const rows: [string, string][] = [
-    [t('baro.ed.eq'), x.equip],
-    ...(k ? [[t('baro.eqcand.p.cls'), k.cls] as [string, string], [t('baro.eqcand.p.effect'), `${f(k.effect)} %p (${f(k.ci_lo)} ~ ${f(k.ci_hi)})`] as [string, string],
-      [t('baro.eqcand.p.bad'), `${f(k.bad_ratio == null ? null : k.bad_ratio * 100, 1)} %`] as [string, string], [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: k.n_bars, r: k.n_rolls })] as [string, string]] : []),
+    ...(k ? [[t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: k.n_bars, r: k.n_rolls })] as [string, string]] : []), // (rc10 #14: class · effect · the share under the cut are the pictures above)
     ...(x.phen.length ? [[t('baro.eqcand.p.phen'), x.phen.map((h) => `${t(`baro.eqmap.ph.${h.ph}`)} ${f(h.v * 100, 0)} % (${h.hit}/${h.seen})${h.trend ? ' ↗' : ''}`).join(' · ')] as [string, string]] : []),
     ...(x.split ? [[t('baro.eqcand.p.split'), `${x.split.word}${x.split.why ? ` — ${x.split.why}` : ''}`] as [string, string]] : []),
     ...(x.next.length ? [[t('baro.eqcand.p.next'), nextWords(x.next, false).join(' · ')] as [string, string]] : []),
   ];
-  return <div data-testid="eqcand-picked" data-eq={x.equip}><DetailRows rows={rows} /></div>;
+  return <div data-testid="eqcand-picked" data-eq={x.equip}><DetailRows rows={[[t('baro.ed.eq'), x.equip]]} />
+    {k && <EffectBar e={k} id="eqcand-pick-eff" />}{k && k.bad_ratio != null && <Gauge a={k.bad_ratio} b={Math.max(2, k.bad_ratio)} mark={1} label={t('baro.eqcand.p.bad')} value={`${f(k.bad_ratio, 2)}${t('baro.eqcand.p.badX')}`} tip={t('baro.eqcand.p.badTip')} testid="eqcand-pick-bad" />}
+    <DetailRows rows={rows} /></div>;
 }
 /** '결과' (rc10 #13 · 차례 25): the rows by class as one stacked bar — 설비 순위's (#9 · GradeDistBar's form · a part = that class's
  *  rows ÷ the rows · rc8's colours · counts in the balloons · the rows without a class a grey part '판정 없음') · the conditions one line. */

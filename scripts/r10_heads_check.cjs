@@ -441,6 +441,45 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_13_eqcand_result_cls_d1920.png` });
         await W.closeAll(p);
       }
+      // ── #14 · 차례 36 실험 후보 · 설비 순위 '선택 항목': the pressed row's effect as #8's interval bar (● = effect · ends = ci · 0 tick) and
+      // the bars under the cut ÷ expected as one gauge (= bad_ratio · scale 0 ~ max(2, it) · tick = 1) — one number line; also at a narrow detail pane (270 px · nothing cut)
+      if (want(14)) {
+        const readPick = async (pk, id) => pk.evaluate((el, [id, cutSrc]) => { const cut = new Function(`return ${cutSrc}`)();
+          const s = el.querySelector(`[data-testid=${id}-eff-bar]`), ci = s?.querySelector(`[data-testid=${id}-eff-ci]`), dot = s?.querySelector(`[data-testid=${id}-eff-dot]`), z = s?.querySelector(`[data-testid=${id}-eff-zero]`);
+          const gg = el.querySelector(`[data-testid=${id}-bad]`), gf = el.querySelector(`[data-testid=${id}-bad-fill]`), gs = el.querySelector(`[data-testid=${id}-bad-svg]`);
+          return { eq: el.dataset.eq, bars: el.querySelectorAll(`[data-testid=${id}-eff-bar]`).length, gauges: el.querySelectorAll(`[data-testid=${id}-bad]`).length,
+            effect: s?.dataset.effect, lo: s?.dataset.lo, hi: s?.dataset.hi, cls: s?.dataset.cls, m: Number(s?.dataset.m), x0: Number(s?.dataset.x0), w: Number(s?.dataset.w),
+            cx: dot ? Number(dot.getAttribute('cx')) : null, x1: ci ? Number(ci.getAttribute('x1')) : null, x2: ci ? Number(ci.getAttribute('x2')) : null, zx: z ? Number(z.getAttribute('x1')) : null,
+            ga: gg ? Number(gg.dataset.a) : null, gw: gs ? Number(gs.dataset.w) : null, fw: gf ? Number(gf.getAttribute('width')) : null, mx: Number(el.querySelector(`[data-testid=${id}-bad-mark]`)?.getAttribute('x1') ?? NaN),
+            numLines: el.querySelectorAll(`[data-testid=${id}-eff] .t-body`).length, effWords: [...el.querySelectorAll('dd')].some((d) => /%p \(/.test(d.textContent || '')), cut: cut(el) }; }, [id, cutIn.toString()]);
+        const judge = (g, k) => { const X = (v) => g.x0 + Math.max(0, Math.min(1, (v + g.m) / (2 * g.m))) * g.w;
+          return g.bars === 1 && close(g.effect, k.effect, 1e-9) && close(g.lo, k.ci_lo, 1e-9) && close(g.hi, k.ci_hi, 1e-9) && g.cls === k.cls && close(g.cx, X(k.effect)) && close(g.x1, X(k.ci_lo)) && close(g.x2, X(k.ci_hi)) && close(g.zx, X(0))
+            && (k.bad_ratio == null ? g.gauges === 0 : g.gauges === 1 && close(g.ga, k.bad_ratio, 1e-12) && close(g.fw, (k.bad_ratio / Math.max(2, k.bad_ratio)) * g.gw, 0.01) && close(g.mx, g.gw / Math.max(2, k.bad_ratio), 0.01)) && g.numLines === 1 && !g.effWords && g.cut.length === 0; };
+        const narrow = async (pk, id, name) => { const was = await p.evaluate(() => { const d = document.querySelector('[data-testid=detail]'); const w = d.style.width; d.style.width = '270px'; return w; }); await p.waitForTimeout(700);
+          const g = await readPick(pk, id); await p.evaluate((w) => { document.querySelector('[data-testid=detail]').style.width = w; }, was); await p.waitForTimeout(400); return g; };
+        for (const [cmd, ready, rowSel, id] of [['open.eqrank', '[data-testid=eqrank-body] [data-testid=box-row]', '[data-testid=eqrank-body] [data-testid=box-row]', 'eqrank-pick'], // (the boxes first — rows = box-row · data-key · data-mark)
+          ['open.eqcand', '[data-testid=eqcand-row]', '[data-testid=eqcand-row]', 'eqcand-pick']]) {
+          eqAns.candidates = null; await eqWin(cmd, ready);
+          const ds = await p.evaluate(() => (document.querySelector('[role=treeitem][aria-level="1"]')?.id ?? '').replace(/^tree-/, '').split(/[|/]/)[0]);
+          const api = await p.evaluate(async ([u, d]) => (await (await fetch(`${u}&dataset=${encodeURIComponent(d)}`)).json()), [cmd === 'open.eqrank' ? '/api/compare?cut=C' : '/api/eqview/candidates?cut=C&ph=settle', ds]); // (the window's own question — the whole data set · C · settle)
+          const prefer = (cmd === 'open.eqrank' ? (api?.effects ?? []).map((e) => [e.equip, e.bad_ratio]) : (api?.rows ?? []).map((r) => [r.equip, r.rank?.bad_ratio])).filter(([, v]) => v != null).sort((a, b) => (b[1] > 0) - (a[1] > 0)).map(([e]) => e); // (a row with the gauge first)
+          const eq = await p.evaluate(([sel, pref]) => { const all = [...document.querySelectorAll(sel)].filter((x) => ['문제', '보통', '우수'].includes(x.dataset.cls ?? x.dataset.mark)), id = (x) => x.dataset.equip ?? x.dataset.key;
+            const r = pref.map((e) => all.find((x) => id(x) === e)).find(Boolean) ?? all[0]; r?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return r ? id(r) : null; }, [rowSel, prefer]);
+          await p.waitForTimeout(600); await detail(); await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(800);
+          const pk = p.getByTestId(`${id}ed`).first(); await pk.getByTestId(`${id}-eff-bar`).waitFor({ timeout: 30000 }).catch(() => {});
+          const k = cmd === 'open.eqrank' ? api?.effects?.find((e) => e.equip === eq) : api?.rows?.find((r) => r.equip === eq)?.rank;
+          const g = await readPick(pk, id), gn = vw === 1920 ? await narrow(pk, id) : g;
+          const name = cmd === 'open.eqrank' ? '설비 순위' : '실험 후보';
+          if (!k) check(`#14 ${name} '선택 항목'${tag}: the answer for ${eq} was not seen`, false, null);
+          else check(`#14 ${name} '선택 항목'${tag} ${eq}: one ci bar · ● ${Number(g.effect).toFixed(2)} = effect · ends ${Number(g.lo).toFixed(2)} ~ ${Number(g.hi).toFixed(2)} = ci · ${g.cls} · gauge ${g.ga == null ? '—' : g.ga.toFixed(2) + '배'} = bad_ratio (tick = 1) · number lines ${g.numLines} · effect words in rows ${g.effWords} · cut ${g.cut.length}${vw === 1920 ? ` · at 270 px cut ${gn.cut.length}` : ''}`,
+            judge(g, k) && judge(gn, k), { g, k });
+          await floorAll(pk, `#14${id}`);
+          if (OUT && vw === 1920) { await shot(pk, { path: `${OUT}/R10_14_${id}_d1920.png` });
+            const was = await p.evaluate(() => { const d = document.querySelector('[data-testid=detail]'); const w = d.style.width; d.style.width = '270px'; return w; }); await p.waitForTimeout(700);
+            await shot(pk, { path: `${OUT}/R10_14_${id}_narrow270.png` }); await p.evaluate((w) => { document.querySelector('[data-testid=detail]').style.width = w; }, was); }
+          await W.closeAll(p);
+        }
+      }
       // ── #15 손실 Pareto '결과': one small Pareto — columns = factors (data-v = share · height = share ÷ the largest) · the running line ends
       // at 100 (cum) · the first k coloured = '80 % 까지 k' (vitalFew) · no name words
       if (want(15)) {

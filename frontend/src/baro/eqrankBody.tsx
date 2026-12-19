@@ -22,6 +22,8 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { MODELFIT } from './modelfit';
 import { ClsBar, EqrankHead } from './eqrankHead';
+import { EffectBar } from './effectBar';
+import { Gauge } from './resultGauge';
 import './oldParts.css';
 
 export const EQRANK_OPTIONS: OptionDef[] = [
@@ -177,16 +179,15 @@ export function EqrankPicked(p: BodyProps) {
   if (!x) return <div className="t-body muted" style={{ padding: '0 12px' }} data-testid="eqrank-picked" data-eq="">{t('baro.eqrank.pickHint')}</div>;
   const f = (v: number | null | undefined, n = 2) => (v == null ? '–' : fmt(v, n));
   const at = [...r.effects].filter((e) => e.effect != null).sort((a, b) => (a.effect ?? 0) - (b.effect ?? 0)).findIndex((e) => e.equip === x.equip);
-  const rows: [string, string][] = [
-    [t('baro.ed.eq'), x.equip],
-    [t('baro.eqcand.p.cls'), x.cls],
-    [t('baro.eqcand.p.effect'), x.effect == null ? '–' : `${x.effect >= 0 ? '+' : ''}${f(x.effect)} %p (${f(x.ci_lo)} ~ ${f(x.ci_hi)})${x.q != null ? ` · q ${f(x.q, 3)}` : ''}`],
+  const rows: [string, string][] = [ // (rc10 #14: class · effect (q) · the share under the cut are the pictures above)
     ...(at >= 0 ? [[t('baro.eqrank.p.at'), t('baro.eqrank.p.atv', { a: at + 1, b: r.effects.filter((e) => e.effect != null).length })] as [string, string]] : []),
-    [t('baro.eqcand.p.bad'), x.bad_ratio == null ? '–' : `${f(x.bad_ratio * 100, 1)} %`],
     [t('baro.eqcand.p.n'), t('baro.eqcand.p.nv', { b: x.n_bars, r: x.n_rolls })],
     ...(x.trend ? [[t('baro.eqrank.p.trend'), x.trend] as [string, string]] : []),
   ];
-  return <div data-testid="eqrank-picked" data-eq={x.equip}><DetailRows rows={rows} /></div>;
+  return <div data-testid="eqrank-picked" data-eq={x.equip}><DetailRows rows={[[t('baro.ed.eq'), x.equip]]} />
+    <EffectBar e={x} id="eqrank-pick-eff" extra={x.q != null ? `q ${f(x.q, 3)}` : ''} />
+    {x.bad_ratio != null && <Gauge a={x.bad_ratio} b={Math.max(2, x.bad_ratio)} mark={1} label={t('baro.eqcand.p.bad')} value={`${f(x.bad_ratio, 2)}${t('baro.eqcand.p.badX')}`} tip={t('baro.eqcand.p.badTip')} testid="eqrank-pick-bad" />}
+    <DetailRows rows={rows} /></div>;
 }
 /** '결과': the classes as one stacked bar (rc10 #9 · the counts in its balloons) · the data in one line · rc8's one-line summary behind 자세히. */
 export function EqrankResult(p: BodyProps) {

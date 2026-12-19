@@ -785,6 +785,8 @@
  "baro.eqcand.p.cls": "Verdict",
  "baro.eqcand.p.effect": "Equipment effect (95 %)",
  "baro.eqcand.p.bad": "Bars below criterion",
+ "baro.eqcand.p.badX": "×",
+ "baro.eqcand.p.badTip": "Bars below the cut as a multiple of what the product-model mix expects — tick = 1 (as expected)",
  "baro.eqcand.p.n": "Data",
  "baro.eqcand.p.nv": "bar {b} · roll {r}",
  "baro.eqcand.p.phen": "Phenomenon",

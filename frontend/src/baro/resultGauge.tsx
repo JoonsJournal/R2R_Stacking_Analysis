@@ -3,7 +3,7 @@
 import { gaugeFrac } from './eqResultPics';
 
 export const GAUGE_W = 120;
-export function Gauge({ a, b, label, value, testid, w = GAUGE_W, fill = 'var(--accent)', tip }: { a: number; b: number; label: string; value: string; testid: string; w?: number; fill?: string; tip?: string }) {
+export function Gauge({ a, b, label, value, testid, w = GAUGE_W, fill = 'var(--accent)', tip, mark }: { a: number; b: number; label: string; value: string; testid: string; w?: number; fill?: string; tip?: string; mark?: number }) {
   const f = gaugeFrac(a, b);
   return (
     <div data-testid={testid} data-a={a} data-b={b} className="t-label" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '4px 12px', minWidth: 0 }}>
@@ -12,6 +12,7 @@ export function Gauge({ a, b, label, value, testid, w = GAUGE_W, fill = 'var(--a
         {tip && <title>{tip}</title>}
         <rect x={0} y={1} width={w} height={10} rx={2} fill="currentColor" fillOpacity={0.15} />
         <rect data-testid={`${testid}-fill`} data-f={f} x={0} y={1} width={f * w} height={10} rx={2} fill={fill} />
+        {mark != null && <line data-testid={`${testid}-mark`} data-v={mark} x1={gaugeFrac(mark, b) * w} x2={gaugeFrac(mark, b) * w} y1={0} y2={12} stroke="var(--text-1)" strokeWidth={1.5} />}{/* (rc10 #14: a reference on the same scale — e.g. 1 = 기대) */}
       </svg>
       <span style={{ whiteSpace: 'nowrap', color: 'var(--text-1)', flex: 'none' }}>{value}</span>
     </div>);

@@ -20,6 +20,7 @@ const ALLOWED: Record<string, string> = {
   'diagOnePage.tsx': 'the parent waits (diagBody — SettingsSay until the settings are ready)',
   'dbSteps.tsx': 'the parent waits (DbRange — lagMinutes · useDbLoad — only inside dbConnect, which waits)',
   'eqcandBody.tsx': 'no render-time read (CompareView reads none)',
+  'effectBar.tsx': 'no render-time read (CompareView\'s CLS_COLOR — a constant) · rc10 #8 · #14',
   'eqcontrolBody.tsx': 'no render-time read (useChartNav → interaction() guards its own)',
   'eqparetoBody.tsx': 'no render-time read (timeline rows read none)',
   'fileModal.tsx': 'no render-time read (FileLoad reads none · DbProgress reads none)',
