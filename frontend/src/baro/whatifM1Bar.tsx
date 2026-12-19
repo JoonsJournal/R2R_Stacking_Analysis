@@ -15,6 +15,7 @@ import { useOldSettings } from './oldSettings';
 import { MATRIX_METRIC } from './optCarry';
 import { M1MarginLine, type MarginLine } from './m1MarginLine';
 import { M1Factors, facName } from './m1Factors';
+import { M1Modes } from './m1Modes';
 
 type Cause = { status: string; layer?: number | null; camera?: string | null; axis?: string | null; lw?: string | null; main?: string | null; factors?: { key: string; um: number | null }[]; len_um?: number | null };
 type Side = { shape: Record<string, number | null> | null; pct?: Record<string, number> | null; modes: Record<'D' | 'g' | 'E', Record<string, number | null>> | null; cause?: Cause | null;
@@ -77,7 +78,6 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
         <summary style={{ cursor: 'pointer', color: 'var(--text-2)' }}>{t('baro.dbs.detail')}</summary>
         {t('baro.wi.m1bar.cause', { layer: s.cause.layer ?? '—', cam: s.cause.camera ?? '—', ax: (s.cause.axis ?? '').toUpperCase(), main: (s.cause.main ? facName(s.cause.main) : '—') })}
         <div style={{ color: 'var(--text-2)' }}>{(s.cause.factors ?? []).map((x) => `${facName(x.key)} ${x.um == null ? '—' : `${x.um >= 0 ? '+' : ''}${x.um.toFixed(1)}`}`).join(' · ')} µm</div></details>}
-      {s?.modes && <div className="small" style={{ marginTop: 4, color: 'var(--text-2)' }} data-testid={`whatif-m1bar-${which}-modes`}>{t('baro.wi.m1bar.modes')} {MODES.map((m) => `${m} ${f(s.modes!.g[m], 2)}`).join(' · ')}</div>}
     </div>);
   return (
     <div data-testid="whatif-m1bar" data-uid={uid} data-changed={a?.changed?.length ?? ''} /* (the window's own colours — a 'panel' is light in the dark theme) */
@@ -134,6 +134,7 @@ export function WhatifM1Bar({ root, cam, turn, bars }: { root: string; cam: numb
             </svg>
             <div className="small" style={{ color: 'var(--text-2)' }}>{t('baro.wi.m1bar.topFoot')}</div>
           </div>); })()}
+        {(a.now?.modes || a.after?.modes) && <M1Modes keys={MODES} now={a.now?.modes?.g ?? undefined} after={a.after?.modes?.g ?? undefined} colNow={NOW} colAfter={ASSUMED} />}{/* (rc10 #2: the growth modes as bars) */}
         {a.margin_line && a.margin_line.z.length > 1 && <M1MarginLine m={a.margin_line} drop0={a.now?.drop ?? null} drop1={a.after?.drop ?? null} />}{/* (걸음 0 판 8 §2) */}
         {a.now?.cause?.status === 'ok' && a.after?.cause?.status === 'ok' && <M1Factors now={{ ...a.now.cause, margin: a.now.margin }} after={{ ...a.after.cause, margin: a.after.margin }} />}{/* (걸음 0 판 8 §4) */}
         {three && det && <div data-testid="whatif-m1bar-3d" data-exag={three.exag} style={{ width: 280 }}>
