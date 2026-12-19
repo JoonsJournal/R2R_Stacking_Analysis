@@ -1699,6 +1699,8 @@
  "baro.fl.level": "水平",
  "baro.fl.rollNot": "卷 bar 少于 6 个",
  "baro.fl.note": "设备共同 = 常规超过阈值 · 仅此卷 = 卷中位数超过 · 仅此 bar = 仅此 bar 超过 — 是标记而非判定",
+ "baro.fl.read": "读法：带 = 常规 25 ~ 75 % · 竖线 = 常规中位数 · ● 此 bar · ◇ 此卷（所有因素同一轴 · %p）",
+ "baro.fl.more": "详细 — 数值表",
  "baro.bc.levels": "因子层级:",
  "baro.bc.level.eq": "设备共有",
  "baro.bc.level.roll": "仅此卷",

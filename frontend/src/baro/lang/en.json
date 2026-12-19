@@ -1699,6 +1699,8 @@
  "baro.fl.level": "Level",
  "baro.fl.rollNot": "Under 6 roll bars",
  "baro.fl.note": "Common to equipment = usual exceeds the threshold · this roll only = the roll median exceeds · this bar only = only this bar exceeds — a mark, not a verdict",
+ "baro.fl.read": "How to read: band = usual 25–75 % · tick = usual median · ● this bar · ◇ this roll (all factors on one axis · %p)",
+ "baro.fl.more": "Details — the numbers",
  "baro.bc.levels": "Factor levels:",
  "baro.bc.level.eq": "Equipment-wide",
  "baro.bc.level.roll": "This roll only",
