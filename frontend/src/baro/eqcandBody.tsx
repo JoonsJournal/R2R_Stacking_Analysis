@@ -12,6 +12,7 @@ import { color, theme } from '../core/style/theme';
 import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { CLS_COLOR } from '../views/timeline/CompareView';
+import { ClsBar } from './eqrankHead';
 import { fmt } from '../lib/format';
 import { colMark, rowMark, rowTip, splitLine, splitWeak, type ColWord, type RowWord } from './eqview/splitWords';
 import { PH7 } from './eqmapOptions';
@@ -220,16 +221,12 @@ export function EqcandPicked(p: BodyProps) {
   ];
   return <div data-testid="eqcand-picked" data-eq={x.equip}><DetailRows rows={rows} /></div>;
 }
-/** '결과': the rows by class · the conditions (cut · phenomenon · judged · rows of all). */
+/** '결과' (rc10 #13 · 차례 25): the rows by class as one stacked bar — 설비 순위's (#9 · GradeDistBar's form · a part = that class's
+ *  rows ÷ the rows · rc8's colours · counts in the balloons · the rows without a class a grey part '판정 없음') · the conditions one line. */
 export function EqcandResult(p: BodyProps) {
   const d = useCands(p);
   if (!d) return null;
-  const by: Record<string, number> = {};
-  for (const r of d.rows) { const c = r.rank?.cls ?? t('baro.eqcand.p.none'); by[c] = (by[c] ?? 0) + 1; }
-  const rows: [string, string][] = [
-    ...CLS_ORDER.filter((c) => by[c]).map((c) => [c, String(by[c])] as [string, string]),
-    ...Object.keys(by).filter((c) => !CLS_ORDER.includes(c)).map((c) => [c, String(by[c])] as [string, string]),
-    [t('baro.eqcand.r.cond'), t('baro.eqcand.r.condv', { cut: d.cut, ph: t(`baro.eqmap.ph.${d.ph}`), a: d.rows.length, b: d.n_all, j: d.judged })],
-  ];
-  return <div data-testid="eqcand-result" data-n={d.rows.length}><DetailRows rows={rows} /></div>;
+  const none = t('baro.eqcand.p.none');
+  const rows: [string, string][] = [[t('baro.eqcand.r.cond'), t('baro.eqcand.r.condv', { cut: d.cut, ph: t(`baro.eqmap.ph.${d.ph}`), a: d.rows.length, b: d.n_all, j: d.judged })]];
+  return <div data-testid="eqcand-result" data-n={d.rows.length}><ClsBar id="eqcand-cls" effects={d.rows.map((r) => ({ cls: r.rank?.cls ?? none }))} colors={CLS_COLOR} extra={[none]} /><DetailRows rows={rows} /></div>;
 }

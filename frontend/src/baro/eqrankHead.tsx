@@ -56,18 +56,18 @@ export function EqrankHead({ r }: { r: Ok }) {
  *  under it the words only. */
 export const CLS_ORDER = ['문제', '보통', '우수', '표본 적음', '자료 부족'] as const;
 export const CLS_BAR_W = 200;
-export function ClsBar({ effects, colors }: { effects: { cls: string }[]; colors: Record<string, string> }) {
-  const by: Record<string, number> = {};
+export function ClsBar({ effects, colors, id = 'eqrank-cls', extra = [] }: { effects: { cls: string }[]; colors: Record<string, string>; id?: string; extra?: string[] }) {
+  const by: Record<string, number> = {}, order = (CLS_ORDER as readonly string[]).concat(extra); // (rc10 #13: 실험 후보 adds its rows without a class)
   for (const e of effects) by[e.cls] = (by[e.cls] ?? 0) + 1;
-  const ns = CLS_ORDER.map((k) => by[k] ?? 0), segs = bandSegs(ns, CLS_BAR_W), n = effects.length;
+  const ns = order.map((k) => by[k] ?? 0), segs = bandSegs(ns, CLS_BAR_W), n = effects.length;
   return (
-    <div data-testid="eqrank-cls" data-n={n} style={{ margin: '4px 12px' }}>
-      <svg width={CLS_BAR_W} height={12} data-testid="eqrank-cls-svg" data-w={CLS_BAR_W} style={{ display: 'block' }} role="img" aria-label={CLS_ORDER.map((k, i) => `${k} ${ns[i]}`).join(' · ')}>
-        {CLS_ORDER.map((k, i) => (segs[i].w > 0 ? <rect key={k} data-testid="eqrank-cls-seg" data-cls={k} data-v={ns[i]} x={segs[i].x} y={1} width={segs[i].w} height={10}
+    <div data-testid={id} data-n={n} style={{ margin: '4px 12px' }}>
+      <svg width={CLS_BAR_W} height={12} data-testid={`${id}-svg`} data-w={CLS_BAR_W} style={{ display: 'block' }} role="img" aria-label={order.map((k, i) => `${k} ${ns[i]}`).join(' · ')}>
+        {order.map((k, i) => (segs[i].w > 0 ? <rect key={k} data-testid={`${id}-seg`} data-cls={k} data-v={ns[i]} x={segs[i].x} y={1} width={segs[i].w} height={10}
           fill={colors[k] ?? '#9AA3AF'} stroke="var(--surface-1)" strokeWidth={1}><title>{`${k} ${ns[i]} / ${n}`}</title></rect> : null))}
       </svg>
       <div className="t-label" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 10, marginTop: 2 }}>
-        {CLS_ORDER.filter((_, i) => ns[i] > 0).map((k) => <span key={k} data-testid="eqrank-cls-key" data-cls={k} title={`${k} ${by[k]} / ${n}`} style={{ whiteSpace: 'nowrap' }}>
+        {order.filter((_, i) => ns[i] > 0).map((k) => <span key={k} data-testid={`${id}-key`} data-cls={k} title={`${k} ${by[k]} / ${n}`} style={{ whiteSpace: 'nowrap' }}>
           <i aria-hidden style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colors[k] ?? '#9AA3AF', marginRight: 4 }} />{k}</span>)}
       </div>
     </div>);

@@ -351,6 +351,27 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await W.closeAll(p);
       }
+      // ── #13 실험 후보 '결과': the rows by class as one stacked bar (설비 순위's #9 · part = rows[].rank.cls count ÷ the rows) · one condition line
+      if (want(13)) {
+        eqAns.candidates = null; await eqWin('open.eqcand', '[data-testid=eqcand-body]'); await p.waitForTimeout(1500); await detail();
+        const rs = p.getByTestId('eqcand-result').first(); await rs.getByTestId('eqcand-cls-svg').waitFor({ timeout: 60000 });
+        const a = eqAns.candidates;
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), sv = el.querySelector('[data-testid=eqcand-cls-svg]');
+          return { n: Number(el.dataset.n), W: Number(sv.dataset.w), svgs: el.querySelectorAll('svg').length, dd: el.querySelectorAll('dd').length,
+            segs: [...sv.querySelectorAll('[data-testid=eqcand-cls-seg]')].map((r) => ({ c: r.dataset.cls, v: Number(r.dataset.v), w: Number(r.getAttribute('width')), tip: r.querySelector('title')?.textContent ?? '' })),
+            keys: [...el.querySelectorAll('[data-testid=eqcand-cls-key]')].map((k) => k.textContent.trim()), cut: cut(el) }; }, cutIn.toString());
+        if (!a) check(`#13 실험 후보 '결과'${tag}: the candidates answer was not seen`, false, null);
+        else {
+          const by = {}; for (const r of a.rows) { const c = r.rank?.cls ?? '판정 없음'; by[c] = (by[c] ?? 0) + 1; }
+          const order = ['문제', '보통', '우수', '표본 적음', '자료 부족', '판정 없음'].filter((k) => by[k]);
+          const ok = g.svgs === 1 && g.n === a.rows.length && g.segs.length === order.length && g.segs.every((x, i) => x.c === order[i] && x.v === by[x.c] && close(x.w / g.W, by[x.c] / g.n, 0.005) && x.tip === `${x.c} ${x.v} / ${g.n}`)
+            && g.keys.join('|') === order.join('|') && g.dd <= 1 && g.cut.length === 0;
+          check(`#13 실험 후보 '결과'${tag}: one stacked bar · ${g.segs.map((x) => `${x.c} ${x.v}`).join(' · ')} = rows[].rank.cls ÷ ${g.n} rows · counts in balloons · key words only · condition lines ${g.dd} · cut ${g.cut.length}`, ok, { g, by });
+        }
+        await floorAll(rs, '#13');
+        if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_13_eqcand_result_cls_d1920.png` });
+        await W.closeAll(p);
+      }
       await ctx.close();
     }
   } catch (e) { if (OUT) await b.contexts().at(-1)?.pages()[0]?.screenshot({ path: `${OUT}/r10_heads_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
