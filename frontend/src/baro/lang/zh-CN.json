@@ -3511,5 +3511,6 @@
  "baro.eqrank.basis": "基准:相对整个数据集(扣除型号混合的设备效应) · 显示行 {n} / {N}",
  "baro.eqrank.toModelfit": "仅看此型号 ▸ 型号对比视图",
  "baro.eqrank.toModelfitTip": "仅用 {model} 的卷比较设备(型号对比视图 — 试验)",
- "baro.eqmap.r.read": "读法：条 = 最高设备的比例（终点 = {hi}）· 下方带 = 各格状态数 — 数值见提示"
+ "baro.eqmap.r.read": "读法：条 = 最高设备的比例（终点 = {hi}）· 下方带 = 各格状态数 — 数值见提示",
+ "baro.eqcontrol.res.read": "读法：横向 = 卷顺序 · 带 · 虚线 = 界限（中心 ± 3σ）· 红点 = 界限外 · 竖虚线 = 变化点 — 数值见提示"
 }

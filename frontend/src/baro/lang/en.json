@@ -3511,5 +3511,6 @@
  "baro.eqrank.basis": "Basis: against the whole data set (equipment effect with the model mix taken out) · rows shown {n} / {N}",
  "baro.eqrank.toModelfit": "This model only ▸ Model fit view",
  "baro.eqrank.toModelfitTip": "Compare the equipment on {model}'s rolls only (Model fit view — trial)",
- "baro.eqmap.r.read": "How to read: bar = the highest equipment's share (end = {hi}) · strip below = the cells by state — numbers on hover"
+ "baro.eqmap.r.read": "How to read: bar = the highest equipment's share (end = {hi}) · strip below = the cells by state — numbers on hover",
+ "baro.eqcontrol.res.read": "How to read: across = roll order · band · dashed lines = limits (centre ± 3σ) · red dot = outside · vertical dashed line = change point — numbers on hover"
 }

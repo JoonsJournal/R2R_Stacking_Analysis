@@ -10,6 +10,7 @@ import { t } from '../core/terms';
 import type { BodyProps, OptionDef } from '../core/windows/kind';
 import { shownLimits, beforeAfterQuestion, beforeAfterWords, type BeforeAfter, CONTROL_METRICS, type Control, controlQuestion, scales } from './eqview/control';
 import { niceTicks, timeTicks } from '../views/timeline/rows';
+import { ctlScale } from './eqResultPics';
 import { type EquipRecords, recordsQuestion } from './eqview/timelineMarks';
 import { FPRUN_OPTIONS } from './fprunOptions';
 import { useChartNav } from '../lib/useChartNav';
@@ -213,18 +214,46 @@ export function EqcontrolPicked(p: BodyProps) {
       <tbody>{rows.map(({ x, bad }) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right', fontWeight: bad ? 700 : 400 }}>{num(x.v)} {c.unit}{bad ? ` — ${t('baro.eqcontrol.outside')}` : ''}</td></tr>)}</tbody>
     </table>);
 }
-/** '결과': the rolls outside the limits · the change point · per model (when split) — what the head line only counts. */
+/** '결과' (rc10 #23 · 차례 24): a small control strip — the rolls in the chart's order (even steps) · the limits as the body draws
+ *  them (one band lcl ~ ucl with its centre · '모델마다' each model's dashed lines in its colour — its words in the balloon) · the
+ *  rolls outside red (= '한계 밖 롤 n') · the change point a dashed mark (its words in the balloon) · the words of the rolls
+ *  outside behind 자세히 · '읽는 법' one line. The same points, limits and change the words used (nothing new). */
+const CTL_W = 232, CTL_H = 76, CTL_PAD = { l: 4, r: 4, t: 6, b: 6 };
 export function EqcontrolResult(p: BodyProps) {
   const { eq, metric, c } = useControl(p);
   if (!eq || !c || c.few) return null;
-  const out = [...outOf(c)].map((i) => c.points[i]).filter(Boolean), words = t(`baro.opt.eqcontrol.metric.${metric}`);
-  const models = c.models ? Object.entries(c.models) : [];
+  const col = (n: string) => color(n, theme());
+  const outI = outOf(c), out = [...outI].map((i) => c.points[i]).filter(Boolean), words = t(`baro.opt.eqcontrol.metric.${metric}`);
+  const models = c.models ? Object.entries(c.models) : [], mList = modelsOf(c), split = shownLimits(c, mList).split;
+  const mcol = (m: string) => col(`series-${(mList.indexOf(m) % 8) + 1}`);
+  const modelWords = models.map(([m, n]) => { const mc = c.by_model?.[m];
+    return `${m} · ${t('baro.ed.rollsN', { n })}${mc && !mc.few && mc.centre != null ? ` · ${words} ${num(mc.centre)} ± ${num(3 * (mc.sigma ?? 0))}` : c.limits === 'model' ? ` · ${t('baro.eqcontrol.res.modelFew')}` : ''}`; });
+  const lims: { m: string | null; ucl: number; lcl: number; centre: number | null }[] = split
+    ? Object.entries(c.by_model ?? {}).flatMap(([m, mc]) => (!mc.few && mc.ucl != null && mc.lcl != null ? [{ m, ucl: mc.ucl, lcl: mc.lcl, centre: mc.centre ?? null }] : []))
+    : c.ucl != null && c.lcl != null ? [{ m: null, ucl: c.ucl, lcl: c.lcl, centre: c.centre ?? null }] : [];
+  const s = ctlScale(c.points.length, c.points.map((x) => x.v).concat(lims.flatMap((l) => [l.ucl, l.lcl])), CTL_PAD.l, CTL_W - CTL_PAD.l - CTL_PAD.r, CTL_PAD.t, CTL_H - CTL_PAD.t - CTL_PAD.b);
+  const chg = !split && c.change ? c.points.findIndex((x) => x.roll === c.change!.roll) : -1;
+  const chgWords = !split ? (c.change ? t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) }) : t('baro.eqcontrol.nochange')) : '';
   return (
-    <div className="t-body" data-testid="eqcontrol-result" data-out={out.length} style={{ padding: '0 12px' }}>
-      <div className="t-label">{t('baro.eqcontrol.res.out', { n: out.length })}</div>
-      {out.length ? <table style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{out.map((x) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right' }}>{num(x.v)} {c.unit}</td></tr>)}</tbody></table> : <div className="muted">{t('baro.eqcontrol.res.none')}</div>}
-      {!shownLimits(c, modelsOf(c)).split && <div style={{ marginTop: 8 }}>{c.change ? t('baro.eqcontrol.change', { at: when(c.change.t0), a: num(c.change.before), b: num(c.change.after) }) : t('baro.eqcontrol.nochange')}</div>}
-      {models.length > 1 && <div style={{ marginTop: 8 }} data-testid="eqcontrol-models">{models.map(([m, n]) => { const mc = c.by_model?.[m];
-        return <div key={m}>{m} · {t('baro.ed.rollsN', { n })}{mc && !mc.few && mc.centre != null ? ` · ${words} ${num(mc.centre)} ± ${num(3 * (mc.sigma ?? 0))}` : c.limits === 'model' ? ` · ${t('baro.eqcontrol.res.modelFew')}` : ''}</div>; })}</div>}
+    <div className="t-body" data-testid="eqcontrol-result" data-out={out.length} data-split={split ? 1 : 0} style={{ padding: '0 12px' }}>
+      <div className="t-label">{t('baro.eqcontrol.res.out', { n: out.length })}{chgWords ? ` · ${chgWords}` : ''}</div>
+      <svg width={CTL_W} height={CTL_H} data-testid="eqcontrol-r-svg" data-lo={s.lo} data-hi={s.hi} data-n={c.points.length} style={{ display: 'block', margin: '4px 0' }} role="img" aria-label={t('baro.eqcontrol.res.out', { n: out.length })}>
+        {!split && modelWords.length > 1 && <title>{modelWords.join('\n')}</title>}
+        <rect x={0.5} y={0.5} width={CTL_W - 1} height={CTL_H - 1} fill="none" stroke={col('stroke-2')} strokeWidth={0.5} />
+        {lims.map((l) => (l.m == null
+          ? <g key="eq" data-testid="eqcontrol-r-lim" data-ucl={l.ucl} data-lcl={l.lcl}><rect x={CTL_PAD.l} y={s.y(l.ucl)} width={CTL_W - CTL_PAD.l - CTL_PAD.r} height={Math.max(1, s.y(l.lcl) - s.y(l.ucl))} fill={col('accent')} fillOpacity={0.12} />
+            {l.centre != null && <line x1={CTL_PAD.l} x2={CTL_W - CTL_PAD.r} y1={s.y(l.centre)} y2={s.y(l.centre)} stroke={col('text-2')} strokeWidth={1} />}</g>
+          : <g key={l.m} data-testid="eqcontrol-r-lim" data-model={l.m} data-ucl={l.ucl} data-lcl={l.lcl}><title>{modelWords[models.findIndex(([m]) => m === l.m)] ?? l.m}</title>
+            <line x1={CTL_PAD.l} x2={CTL_W - CTL_PAD.r} y1={s.y(l.ucl)} y2={s.y(l.ucl)} stroke={mcol(l.m)} strokeDasharray="5 3" />
+            <line x1={CTL_PAD.l} x2={CTL_W - CTL_PAD.r} y1={s.y(l.lcl)} y2={s.y(l.lcl)} stroke={mcol(l.m)} strokeDasharray="5 3" />
+            {l.centre != null && <line x1={CTL_PAD.l} x2={CTL_W - CTL_PAD.r} y1={s.y(l.centre)} y2={s.y(l.centre)} stroke={mcol(l.m)} strokeOpacity={0.7} />}</g>))}
+        {chg >= 0 && <line data-testid="eqcontrol-r-change" data-roll={c.change!.roll} x1={s.x(chg)} x2={s.x(chg)} y1={CTL_PAD.t} y2={CTL_H - CTL_PAD.b} stroke={col('accent')} strokeDasharray="4 3" strokeWidth={1.5}><title>{chgWords}</title></line>}
+        <polyline points={c.points.map((x, i) => `${s.x(i)},${s.y(x.v)}`).join(' ')} fill="none" stroke={col('text-3')} strokeWidth={0.75} />
+        {c.points.map((x, i) => { const bad = outI.has(i); return <circle key={`${x.roll}${i}`} data-testid="eqcontrol-r-pt" data-roll={x.roll} data-v={x.v} data-out={bad ? 1 : 0} cx={s.x(i)} cy={s.y(x.v)} r={bad ? 3 : 1.75}
+          fill={bad ? col('rank-5') : col('text-2')}><title>{`${x.roll.split('@')[0]} · ${x.product} · ${when(x.t0)} · ${num(x.v)} ${c.unit}${bad ? ` — ${t('baro.eqcontrol.outside')}` : ''}`}</title></circle>; })}
+      </svg>
+      <div className="t-label muted" data-testid="eqcontrol-r-read">{t('baro.eqcontrol.res.read')}</div>
+      {out.length > 0 && <details data-testid="eqcontrol-r-more" style={{ marginTop: 2 }}><summary className="t-label" style={{ cursor: 'pointer' }}>{t('baro.rb.more')}</summary>
+        <table style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{out.map((x) => <tr key={x.roll}><td>{x.roll.split('@')[0]} · {x.product}</td><td>{when(x.t0)}</td><td style={{ textAlign: 'right' }}>{num(x.v)} {c.unit}</td></tr>)}</tbody></table></details>}
     </div>);
 }

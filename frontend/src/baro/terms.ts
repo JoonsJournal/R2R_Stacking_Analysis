@@ -761,7 +761,7 @@ registerTerms({
   'baro.eqcontrol.lineByModel': '{what} {unit} · 모델마다 가운데 ± 3σ(모델마다 앞 롤로) · 한계 밖 {out}', 'baro.eqcontrol.byModel': '모델 {n}개 — 한계는 모델마다 (점과 선의 색 = 모델)',
   'baro.eqcontrol.mixed': '모델 {n}개 섞임 — 모델이 바뀐 자리는 세로 표식', 'baro.eqcontrol.modelChange': '여기서 모델이 {m} 로 바뀜',
   'baro.eqcontrol.pickHint': '점을 누르면 그 롤의 값 — Ctrl 로 여럿', 'baro.eqcontrol.col.roll': '롤 · 모델', 'baro.eqcontrol.col.when': '시작',
-  'baro.eqcontrol.res.out': '한계 밖 롤 {n}', 'baro.eqcontrol.res.none': '없음', 'baro.eqcontrol.res.modelFew': '롤이 적어 한계 판단 못 함',
+  'baro.eqcontrol.res.out': '한계 밖 롤 {n}', 'baro.eqcontrol.res.none': '없음', 'baro.eqcontrol.res.modelFew': '롤이 적어 한계 판단 못 함', 'baro.eqcontrol.res.read': '읽는 법: 가로 = 롤 차례 · 띠 · 점선 = 한계(가운데 ± 3σ) · 빨간 점 = 한계 밖 · 세로 점선 = 바뀐 점 — 수는 풍선',
   'baro.opt.causean.tab.evidence': '증거의 표', 'baro.opt.causean.tab.fishbone': '어골도', 'baro.opt.causean.tab.sankey': 'Sankey', 'baro.opt.causean.tab.eq_roll': '설비 대 롤', 'baro.opt.causean.tab.position': '롤 위치', 'baro.opt.causean.tab.sway': '사행', 'baro.opt.causean.tab.camera': '카메라', 'baro.opt.causean.tab.timeline': '설비 시간표', 'baro.opt.causean.tab.restart': '다시 시작', 'baro.opt.causean.tab.jig': '받침', 'baro.opt.causean.tab.similar': '비슷한 사례', 'baro.opt.causean.tab.impact': '먼저 확인할 것', 'baro.opt.causean.tab.data': '자료',
   'baro.lead.rep': '대표: {name}',
   // (rc6 걸음 2 뒤 절반 · 걸음 0 §4-3: the line under a Bar window's head when its bar is a representative)

@@ -319,6 +319,38 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_19_eqmap_result_bars_d1920.png` });
         await W.closeAll(p);
       }
+      // ── #23 관리도(설비) '결과': one control strip — points = the answer's · red = outside (= '한계 밖 롤 n' — the body's limits) ·
+      // change marks = the answer's change (not when split) · model words only in balloons · the outside rolls' table behind 자세히
+      if (want(23)) {
+        await fresh(); await p.click('.core-ribbon-tabs [data-tab="tab.eq"]');
+        const eqRows = p.locator('[role=treeitem][aria-level="2"]'), cands = [];
+        for (let i = 0; i < Math.min(40, await eqRows.count()) && cands.length < 4; i++) { const n = Number(((await eqRows.nth(i).innerText()) ?? '').match(/롤\s*(\d+)/)?.[1] ?? 0); if (n >= 8) cands.push(i); }
+        let shotDone = false;
+        for (const [ci, at] of cands.entries()) {
+          if (ci > 0 && vw !== 1920) break;
+          await W.closeAll(p); eqAns.control = null; await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await eqRows.nth(at).click(); await p.waitForTimeout(300);
+          await p.locator('.core-ribbon [data-cmd="open.eqcontrol"]').first().click(); await p.getByTestId('eqcontrol-pt').first().waitFor({ timeout: 90000 }); await p.waitForTimeout(1000);
+          await detail(); const rs = p.getByTestId('eqcontrol-result').first(); await rs.getByTestId('eqcontrol-r-svg').waitFor({ timeout: 60000 });
+          const a = eqAns.control;
+          const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)();
+            return { svgs: el.querySelectorAll('svg').length, split: el.dataset.split === '1', pts: [...el.querySelectorAll('[data-testid=eqcontrol-r-pt]')].map((c) => ({ r: c.dataset.roll, v: Number(c.dataset.v), out: c.dataset.out === '1' })),
+              chg: [...el.querySelectorAll('[data-testid=eqcontrol-r-change]')].map((c) => c.dataset.roll), lims: el.querySelectorAll('[data-testid=eqcontrol-r-lim]').length,
+              head: el.querySelector('.t-label')?.textContent ?? '', text: el.innerText, folded: !el.querySelector('details[data-testid=eqcontrol-r-more][open]'), cut: cut(el) }; }, cutIn.toString());
+          if (!a) { check(`#23 관리도 '결과'${tag}: the control answer was not seen`, false, null); break; }
+          const models = [...new Set(a.points.map((x) => x.product))], split = a.limits === 'model' && !!a.by_model && !(models.length > 0 && models.every((m) => a.by_model[m]?.few));
+          const outRolls = split ? new Set(Object.values(a.by_model).flatMap((m) => (m.out ?? []).map((i) => m.points[i]?.roll))) : new Set((a.out ?? []).map((i) => a.points[i].roll));
+          const wantOut = a.points.filter((x) => outRolls.has(x.roll)).length, gotOut = g.pts.filter((x) => x.out).length, headN = Number((g.head.match(/한계 밖 롤 (\d+)/) ?? [])[1]);
+          const wantChg = !split && a.change ? [a.change.roll] : [];
+          const ok = g.svgs === 1 && g.split === split && g.pts.length === a.points.length && g.pts.every((x, i) => x.r === a.points[i].roll && close(x.v, a.points[i].v, 1e-9) && x.out === outRolls.has(x.r))
+            && gotOut === wantOut && headN === wantOut && g.chg.join('|') === wantChg.join('|') && g.lims >= (split ? 1 : a.ucl != null ? 1 : 0)
+            && (models.length < 2 || models.every((m) => !g.text.includes(m))) && g.folded && g.cut.length === 0;
+          check(`#23 관리도 '결과'${tag} (${a.eq} · ${split ? '모델마다' : '설비 한계'}): points ${g.pts.length} = the answer's · red ${gotOut} = '한계 밖 롤 ${headN}' = the limits' outside ${wantOut} · change marks ${g.chg.length} = ${wantChg.length} · limit marks ${g.lims} · model words visible 0 (${models.length} models in balloons) · table behind 자세히 · cut ${g.cut.length}`, ok, { g: { ...g, pts: g.pts.slice(0, 3), text: g.text.slice(0, 200) }, wantOut, wantChg });
+          await floorAll(rs, '#23');
+          if (OUT && vw === 1920 && !shotDone && (gotOut > 0 || g.chg.length > 0 || ci === cands.length - 1)) { await shot(rs, { path: `${OUT}/R10_23_eqcontrol_result_strip_d1920.png` }); shotDone = true; }
+          if (shotDone) break;
+        }
+        await W.closeAll(p);
+      }
       await ctx.close();
     }
   } catch (e) { if (OUT) await b.contexts().at(-1)?.pages()[0]?.screenshot({ path: `${OUT}/r10_heads_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }

@@ -29,3 +29,14 @@ export function mapHi(cells: Record<string, { v?: number | null }>): number {
   for (const k of Object.keys(cells)) { const v = cells[k].v; if (v != null && v > m) m = v; }
   return Math.max(0.1, m);
 }
+
+/** #23 관리도(설비) '결과': a small control strip — x = the roll's place in the chart's order (even steps on [x0, x0 + w]) ·
+ *  y = the value on [y0 + h, y0] over the points and the limits drawn (a 5 % margin; never a zero span). */
+export function ctlScale(n: number, vals: (number | null | undefined)[], x0: number, w: number, y0: number, h: number): { x: (i: number) => number; y: (v: number) => number; lo: number; hi: number } {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of vals) if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
+  if (hi - lo <= 0) { lo -= 0.5; hi += 0.5; }
+  const m = (hi - lo) * 0.05; lo -= m; hi += m;
+  return { x: (i) => (n > 1 ? x0 + (i / (n - 1)) * w : x0 + w / 2), y: (v) => y0 + h - ((v - lo) / (hi - lo)) * h, lo, hi };
+}
