@@ -1246,6 +1246,7 @@
  "baro.mg.scLine": "Conversion line (Theil–Sen, robust to outlying bars): margin used = {a} + {b} × index (r {r}, bar {n})",
  "baro.mg.scLeverage": " · {note} — limit is at possibility level",
  "baro.mg.scCut": "Control limit",
+ "baro.mg.scCutRead": "How to read: dashed vertical line = the index value of the control limit (grade colour) · faint = weak conversion line — a grade already passed regardless of the index is in words only",
  "baro.mg.scNoLine": "No conversion line (under 3 bars or all index values equal)",
  "baro.mg.bxNone": "No bars with both grade and index",
  "baro.mg.bxTitle": "{m} by final grade",

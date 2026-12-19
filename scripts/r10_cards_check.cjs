@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
 const BASE = process.argv[2], OUT = process.argv[3] || null, EQ = process.env.EQ || '';
+const ONLY = (process.env.ONLY || '').split(',').filter(Boolean), want = (k) => !ONLY.length || ONLY.includes(k); // (ONLY=cause · mg — the two parts)
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const res = [], errors = [];
 const small = [], floored = []; // (검토 S8-27b ②: the rc10 pictures' svg text never under 12 px — the field reads from afar)
@@ -24,6 +25,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
     await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
     const nr = Math.min(Number(process.env.ROLLS || 3), await p.locator('[role=treeitem][aria-level="4"]').count());
     await row(4, 0).click(); for (let i = 1; i < nr; i++) await row(4, i).click({ modifiers: [MOD] }); await p.waitForTimeout(400);
+    if (want('cause')) {
     // ── cause analysis
     await p.click('.core-ribbon-tabs [data-tab="tab.cause"]'); await p.waitForTimeout(200);
     await p.locator('.core-ribbon [data-cmd="open.causean"]').first().click();
@@ -131,10 +133,32 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
         if (ms.length) await floor(el.getByTestId('cause-restart-line'), '#37 marks');
         if (OUT && ms.length) await shot(el.getByTestId('cause-restart-line'), { path: `${OUT}/R10_37_cause_restart_marks_d1920.png` }); }
     }
+    }
     // ── margin grade (two rolls picked → its what-if)
+    if (want('mg')) {
+    let mgAns = null; p.on('response', async (r) => { if (/\/margin-grade\?/.test(r.url()) && r.status() === 200) mgAns = await r.json().catch(() => mgAns); });
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmargin"]');
     const mg = p.getByTestId('margin-body'), win = p.locator('.core-win', { has: mg });
     await mg.locator('.mg-grid').waitFor({ timeout: 90000 }); await p.waitForTimeout(1500);
+    { // N7 마진 등급 산점도 '관리 한계': a dashed vertical line per cut with a value at that index (grade colour · weak faint) = the same margin-grade answer
+      const sc = mg.getByTestId('mg-scatter').first(), ans = mgAns;
+      const g = await sc.evaluate((el) => ({ lines: [...el.querySelectorAll('[data-testid=mg-cut-line]')].map((l) => ({ g: l.dataset.grade, v: Number(l.dataset.v), weak: l.dataset.weak, op: l.getAttribute('opacity'),
+        x: Number(l.querySelector('line').getAttribute('x1')), c: l.querySelector('line').getAttribute('stroke') })), words: el.querySelectorAll('[data-testid=mg-cut]').length, read: !!el.querySelector('[data-testid=mg-cut-read]'),
+        clip: el.querySelector('[data-testid=mg-cut-line]')?.closest('g[clip-path]') ? 1 : 0,
+        pts: [...el.querySelectorAll('[data-testid=mg-point]')].map((c) => ({ uid: c.dataset.uid, cx: Number(c.getAttribute('cx')) })) }));
+      const cuts = Object.entries(ans?.line?.cuts ?? {}).filter(([, c]) => c && c.value != null), bad = [];
+      if (!ans) bad.push('margin-grade answer not caught');
+      if (g.lines.length !== cuts.length) bad.push(`lines ${g.lines.length} ≠ cuts with a value ${cuts.length}`);
+      g.lines.forEach((l, i) => { const [k, c] = cuts[i] ?? []; if (!c) return; if (l.g !== k || !close(l.v, c.value, 1e-9) || l.weak !== (c.weak ? '1' : '0') || (c.weak ? l.op !== '0.45' : l.op !== '1')) bad.push(`#${i} ${l.g} ${l.v} weak ${l.weak} op ${l.op}`); });
+      { const vs = new Map((ans?.points ?? []).map((q) => [q.uid, q.value])), two = g.pts.filter((q) => vs.has(q.uid)); // (the points' own scale: two points of different value → x of any value)
+        const pa = two[0], pb = two.find((q) => vs.get(q.uid) !== vs.get(pa?.uid));
+        if (g.lines.length && pa && pb) { const k = (pb.cx - pa.cx) / (vs.get(pb.uid) - vs.get(pa.uid));
+          g.lines.forEach((l) => { const want = pa.cx + (l.v - vs.get(pa.uid)) * k; if (Math.abs(l.x - want) > 0.5) bad.push(`${l.g} x ${l.x.toFixed(1)} ≠ ${want.toFixed(1)} (the points' scale)`); }); } }
+      if (g.words !== Object.values(ans?.line?.cuts ?? {}).filter(Boolean).length) bad.push(`words ${g.words}`); if (g.lines.length && !g.read) bad.push('no 읽는 법');
+      check(`N7 마진 등급 관리 한계: ${g.lines.map((l) => `${l.g} ${l.v.toFixed(2)}${l.weak === '1' ? ' (약)' : ''}`).join(' · ') || '값 있는 한계 없음'} = margin-grade line.cuts · lines inside the plot clip ${g.clip} · words below ${g.words}`, bad.length === 0, bad);
+      if (g.lines.length) await floor(sc, 'N7');
+      if (OUT) await shot(sc, { path: `${OUT}/R10_N7_mg_cut_lines_d1920.png` });
+    }
     { // #34 ranking bars
       const gs = await mg.locator('[data-testid=mg-rank-group]').evaluateAll((l) => l.map((e) => { const t = e.querySelectorAll('td'); return { v: Number((t[2]?.textContent ?? '').replace(/[^\d.-]/g, '')), bar: e.querySelector('[data-testid=mg-rank-bar]')?.getAttribute('data-v') }; }));
       const ok = gs.every((g) => g.bar !== undefined && close(g.v, Number(g.bar), 0.051));
@@ -149,6 +173,7 @@ const close = (a, b, e = 0.011) => Math.abs(Number(a) - Number(b)) <= e;
       check(`#33 롤 만약: ${rs.length} rows · a dumbbell each (now + ${rs.map((r) => r.gs).join(',')} groups)`, rs.length === 0 || rs.every((r) => r.cells === 3 /* (a roll with no margin values — one cell says so) */ || (r.now != null && r.gs >= 1)), rs.slice(0, 3));
       if (rs.length) await floor(mg.getByTestId('mg-whatif-row').first().locator('xpath=ancestor::table'), '#33');
       if (OUT && rs.length) await shot(mg.getByTestId('mg-whatif-row').first().locator('xpath=ancestor::table'), { path: `${OUT}/R10_33_mg_whatif_d1920.png` });
+    }
     }
   } catch (e) { if (OUT) await b.contexts()[0]?.pages()[0]?.screenshot({ path: `${OUT}/r10_fail.png` }).catch(() => {}); errors.push(`the script stopped: ${String(e).split('\n').slice(0, 3).join(' | ')}`); }
   check(`font floor 12 px: svg text in ${floored.length} pictures (${[...new Set(floored)].join(' · ')}) · under 12 px ${small.length}`, small.length === 0 && floored.length > 0, small.slice(0, 8));

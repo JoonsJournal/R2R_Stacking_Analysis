@@ -1246,6 +1246,7 @@
  "baro.mg.scLine": "换算线 (Theil–Sen,对偏离的 bar 稳健): 余量消耗 = {a} + {b} × 指数 (r {r}, bar {n})",
  "baro.mg.scLeverage": " · {note} — 界限为可能性水平",
  "baro.mg.scCut": "控制界限",
+ "baro.mg.scCutRead": "读法：竖虚线 = 管理界限对应的指数位置（等级颜色）· 浅色 = 换算线较弱 — 与指数无关已越过的等级仅以文字显示",
  "baro.mg.scNoLine": "无换算线 (bar 少于 3 个或指数全部相同)",
  "baro.mg.bxNone": "没有同时具有等级和指数的 bar",
  "baro.mg.bxTitle": "按最终等级的 {m}",

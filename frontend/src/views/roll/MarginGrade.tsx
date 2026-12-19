@@ -170,6 +170,10 @@ function Scatter({ r }: { r: MG }) {
         ))}
         {r.line && <line x1={X(x0)} x2={X(x1)} y1={Y(r.line.intercept + r.line.slope * x0)} y2={Y(r.line.intercept + r.line.slope * x1)} stroke="#1C1F24" strokeWidth={1.4}
           data-testid="mg-line" />}
+        {r.line && Object.entries(r.line.cuts).map(([g, c]) => (c?.value != null && Number.isFinite(c.value) ? <g key={g} data-testid="mg-cut-line" data-grade={g} data-v={c.value} data-weak={c.weak ? 1 : 0}
+          opacity={c.weak ? 0.45 : 1}><title>{`${w('baro.mg.scCut', {}, '관리 한계')}: ${c.text}`}</title>{/* (rc10 N7 · U-187: the cut's index on the scatter — the words stay below) */}
+          <line x1={X(c.value)} x2={X(c.value)} y1={0} y2={H - P + 4} stroke={gradeColor(g as 'B')} strokeWidth={1.4} strokeDasharray="5 3" />
+          <text x={X(c.value) > W - 24 ? X(c.value) - 3 : X(c.value) + 3} y={H - P - 2} fontSize={12} textAnchor={X(c.value) > W - 24 ? 'end' : 'start'} fill={gradeColor(g as 'B')}>{g}</text></g> : null))}
         </g>
         <text x={P} y={H - 4} fontSize={12} fill="var(--muted)">{fmt(x0, 2)}</text>
         <text x={W - 4} y={H - 4} fontSize={12} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {unitWord(r.unit, w)}</text>
@@ -182,6 +186,7 @@ function Scatter({ r }: { r: MG }) {
           {r.line.leverage_note && <span className="warn-txt" data-testid="mg-leverage">{wn('baro.mg.scLeverage', { note: r.line.leverage_note }, <> · {r.line.leverage_note} — 한계는 가능성 수준</>)}</span>}
           {Object.entries(r.line.cuts).map(([g, c]) => c && <div key={g} data-testid="mg-cut" data-grade={g} data-already={c.already ? 1 : undefined}
             className={c.weak ? 'muted' : undefined}><b>{w('baro.mg.scCut', {}, '관리 한계')}</b>: {c.text}</div>)}
+          {Object.values(r.line.cuts).some((c) => c?.value != null) && <div className="muted" data-testid="mg-cut-read">{w('baro.mg.scCutRead', {}, '읽는 법: 세로 점선 = 관리 한계의 지수 자리(등급 색) · 옅음 = 약한 환산선 — 지수와 무관하게 이미 넘은 등급은 글만')}</div>}
         </div>
       ) : <div className="small muted">{w('baro.mg.scNoLine', {}, '환산선 없음 (bar 3개 미만 또는 지수가 모두 같음)')}</div>}
     </div>

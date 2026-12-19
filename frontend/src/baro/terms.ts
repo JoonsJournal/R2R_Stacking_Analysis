@@ -1066,7 +1066,7 @@ registerTerms({
   'baro.mg.scPoint': '{bar} · {m} {v} {u} · 최종 MARGIN {mg} % ({g})',
   'baro.mg.scLine': '환산선 (Theil–Sen, 벗어난 bar 에 강함): 마진 소모 = {a} + {b} × 지수 (r {r}, bar {n})',
   'baro.mg.scLeverage': ' · {note} — 한계는 가능성 수준',
-  'baro.mg.scCut': '관리 한계',
+  'baro.mg.scCut': '관리 한계', 'baro.mg.scCutRead': '읽는 법: 세로 점선 = 관리 한계의 지수 자리(등급 색) · 옅음 = 약한 환산선 — 지수와 무관하게 이미 넘은 등급은 글만',
   'baro.mg.scNoLine': '환산선 없음 (bar 3개 미만 또는 지수가 모두 같음)',
   'baro.mg.bxNone': '등급과 지수가 함께 있는 bar 가 없습니다',
   'baro.mg.bxTitle': '최종 등급별 {m}',
