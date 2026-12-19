@@ -1,5 +1,5 @@
 // rc10 (U-187 · rc10_todo 차례 13 ~ 17): the results' heads — words became small pictures next to them: 설비 요약 '결과' effect
-// bar (#8). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
+// bar (#8) · 관계 보기 '결과' state bar + a line per relation (#4). Each picture is compared with the same answer's numbers (data-*), at 1920 and 1366 (nothing cut).
 // Needs a DB-like data set (margins) — the big copy. Usage: node scripts/r10_heads_check.cjs <base> [outDir]   env: EQ · ONLY (e.g. "8")
 const { chromium } = require('playwright');
 const { shot } = require('./shot_guard.cjs');
@@ -52,6 +52,36 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
           check(`#8 설비 요약 effect${tag} ${eq}: one bar · ● ${Number(g.effect).toFixed(2)} = effect · ends ${Number(g.lo).toFixed(2)} ~ ${Number(g.hi).toFixed(2)} = ci · 0 tick inside · ${g.cls} = cls · number lines ${g.lines} · cut ${g.cut.length}`, ok, { g, e });
           if (OUT && vw === 1920) await shot(rs, { path: `${OUT}/R10_8_eqsummary_effect_d1920.png` });
         }
+        await W.closeAll(p);
+      }
+      // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
+      // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
+      if (want(4)) {
+        await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
+        await p.locator('.core-ribbon [data-cmd="open.relation"]').first().click();
+        await p.getByTestId('relation-row').first().waitFor({ timeout: 120000 }); await detail();
+        const rs = p.getByTestId('relation-result').first(); await rs.getByTestId('relation-result-bar').waitFor({ timeout: 60000 });
+        const y = await p.locator('[data-testid=relation-result] dd').first().innerText();
+        const ds = await p.evaluate(() => (document.querySelector('[role=treeitem][aria-level="1"]')?.id ?? '').replace(/^tree-/, '').split(/[|/]/)[0]);
+        const api = await p.evaluate(async (d) => { const r = await fetch(`/api/eqview/relation?y=final_margin&dataset=${encodeURIComponent(d)}`); return r.ok ? r.json() : null; }, ds).catch(() => null);
+        if (!api) console.log(`     (no answer for the data set "${ds}")`);
+        const g = await rs.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), toRgb = (c) => { const d = document.createElement('i'); d.style.color = c; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v; };
+          const sv = el.querySelector('[data-testid=relation-result-bar-svg]'), W = Number(sv.dataset.w);
+          const segs = [...sv.querySelectorAll('[data-testid=relation-result-bar-seg]')].map((r) => ({ st: r.dataset.state, v: Number(r.dataset.v), w: Number(r.getAttribute('width')), c: toRgb(r.dataset.c) }));
+          const lines = [...el.querySelectorAll('[data-testid=relation-result-lines] li')].map((l) => ({ x: l.dataset.x, st: l.dataset.state, band: l.dataset.band, c: getComputedStyle(l.querySelector('i')).backgroundColor }));
+          const band = [...document.querySelectorAll('[data-testid=detail-band] button')].map((b) => ({ id: b.dataset.state, n: Number(b.dataset.n), c: getComputedStyle(b.querySelector('i')).backgroundColor }));
+          return { W, segs, lines, band, n: Number(el.dataset.n), svgs: el.querySelectorAll('svg').length, cut: cut(el) }; }, cutIn.toString());
+        const ID = { strong: 'band-big', weak: 'band-small', none: 'band-none', cannot: 'band-cannot' };
+        const by = {}; for (const r of (api?.rows ?? []).filter((r) => !r.part)) by[r.views.all.state] = (by[r.views.all.state] ?? 0) + 1;
+        const total = Object.values(by).reduce((a, n) => a + n, 0);
+        const okBar = g.svgs === 1 && g.segs.every((s) => s.v === (by[s.st] ?? 0) && close(s.w / g.W, s.v / total, 0.005)) && g.segs.reduce((a, s) => a + s.v, 0) === total;
+        const okLines = g.lines.length === total && g.n === total && g.lines.every((l) => l.band === ID[l.st]);
+        const okBand = Object.entries(ID).every(([st, id]) => { const b = g.band.find((x) => x.id === id); return b && b.n === (by[st] ?? 0); });
+        const okColour = g.segs.every((s) => g.band.find((b) => b.id === ID[s.st])?.c === s.c) && g.lines.every((l) => g.band.find((b) => b.id === l.band)?.c === l.c);
+        check(`#4 관계 보기 '결과'${tag} (${y}): one bar · parts ${g.segs.map((s) => `${s.st} ${s.v}`).join(' · ')} = the answer's counts (total ${total}) · lines ${g.lines.length} = relations · the frame band counts ${g.band.map((b) => b.n).join(' / ')} · colours = the band's · cut ${g.cut.length}`,
+          api && okBar && okLines && okBand && okColour && g.cut.length === 0, { okBar, okLines, okBand, okColour, g: { ...g, lines: g.lines.slice(0, 3) }, by });
+        if (OUT && vw === 1920) await shot(rs.locator('xpath=ancestor::*[@role="tabpanel"][1]'), { path: `${OUT}/R10_4_relation_result_band_d1920.png` }); // (with the frame's band above it)
         await W.closeAll(p);
       }
       await ctx.close();

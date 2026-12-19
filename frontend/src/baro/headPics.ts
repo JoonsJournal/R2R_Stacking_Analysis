@@ -12,3 +12,15 @@ export function ciHalf(vals: (number | null | undefined)[]): number {
 export function ciX(v: number, m: number, x0: number, w: number): number {
   return x0 + Math.max(0, Math.min(1, (v + m) / (2 * m))) * w;
 }
+
+/** #4 · #21 the stacked state bar: each count's part on [0, w] in order (the parts add up to w — the last one takes the rest). */
+export function bandSegs(ns: number[], w: number): { x: number; w: number }[] {
+  const total = ns.reduce((a, n) => a + Math.max(0, n), 0);
+  let x = 0;
+  return ns.map((n, i) => {
+    if (total <= 0 || n <= 0) return { x, w: 0 };
+    const last = ns.slice(i + 1).every((m) => m <= 0), sw = last ? w - x : (Math.max(0, n) / total) * w, seg = { x, w: sw };
+    x += sw;
+    return seg;
+  });
+}

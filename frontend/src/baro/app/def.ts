@@ -33,6 +33,7 @@ import { setBaroTree } from '../treeRef';
 import { askRep, onRepCame, REP, repAnswer, repFill, repOf } from '../rep';
 import { RepLine } from '../RepLine';
 import { CtxBand } from '../CtxBand';
+import { RESULT_BAND } from '../stateBand'; // (rc9 §5's band — its states now in one place with the result heads' bars · rc10 #4)
 
 const CTX_LEVEL: Record<string, 'roll' | 'bar'> = { 'baro-unit-roll': 'roll', 'baro-unit-bar': 'bar' }; // (7-나 걸음 2: the windows that show the context strip)
 import { G9, SEP_WIN } from '../sepWin';
@@ -79,10 +80,6 @@ function detailRows(tree: BaroTree, refs: TargetRef[]): [string, string][] {
 
 /** The result tab until a window gives results (UI_08 Q4): rolls → the diagnosis in the frame that has it · bars →
  *  the Bar analysis there (ARCH_요약 #8 — the address mark switches this browser's frame, as [DB 연결] does). */
-/** rc9 §5: the detail pane's band — the result rows' states (ids as the rows' `data-band` — 'band-' first: never a word core
- *  holds, L-2) · words · colours (영향 보기's marks). */
-const RESULT_BAND = [{ id: 'band-big', term: 'baro.band.big', color: '#E07B00' }, { id: 'band-small', term: 'baro.band.small', color: '#F2B266' },
-  { id: 'band-none', term: 'baro.band.none', color: '#9AA3AF' }, { id: 'band-cannot', term: 'baro.band.cannot', color: '#D5DAE1' }];
 
 function resultSay(tree: BaroTree, refs: TargetRef[]) {
   const go = (screen: 'roll' | 'bar', params?: Record<string, string>) => () => {

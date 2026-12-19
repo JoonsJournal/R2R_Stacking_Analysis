@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useMemo } from 'react';
 import { DetailRows } from '../core/frame';
 import { RelationPoints } from './relationPoints';
+import { bandColor, StateBar, type BandPart } from './stateBand';
 import { useWindowHandlers } from '../core/app/handlers';
 import { runXlsx } from './exportJob';
 import { useResult, type Question } from '../core/results';
@@ -183,17 +184,33 @@ export function RelationPicked(p: BodyProps) {
   ];
   return <div data-testid="relation-picked" data-x={row.x}><DetailRows rows={rows} /></div>;
 }
-/** '결과': the parameters by the whole view's state · the points and cells · the words that always go with it. */
+/** '결과': the parameters by the whole view's state · the points and cells · the words that always go with it. rc10 #4 (U-187):
+ *  the counts as one stacked state bar (the frame band's colours) and a line per parameter marked with its state (`data-band`) —
+ *  the frame's band (S8-20 §5b) now counts and filters them. */
+export const REL_BAND: Record<'strong' | 'weak' | 'none' | 'cannot', string> = { strong: 'band-big', weak: 'band-small', none: 'band-none', cannot: 'band-cannot' };
+export const REL_STATES = ['strong', 'weak', 'none', 'cannot'] as const;
+export const relParts = (by: Record<string, number>): BandPart[] => REL_STATES.map((k) => ({ id: REL_BAND[k], state: k, n: by[k] ?? 0, word: t(`baro.relation.state.${k}`) }));
+export const relCounts = (rows: RelRow[]): Record<string, number> => { const by: Record<string, number> = {}; for (const r of rows) if (!r.part) by[r.views.all.state] = (by[r.views.all.state] ?? 0) + 1; return by; };
 export function RelationResult(p: BodyProps) {
   const { d, y } = useRel(p);
   if (!d) return null;
-  const main = d.rows.filter((r) => !r.part), by: Record<string, number> = {};
-  for (const r of main) by[r.views.all.state] = (by[r.views.all.state] ?? 0) + 1;
+  const main = relOrder(d.rows).filter((r) => !r.part), by = relCounts(d.rows);
+  const name = (k: string) => d.xs.find((x) => x.key === k)?.name ?? k;
+  const head: [string, string][] = [[t('baro.relation.p.y'), t(yTerm(y))]];
   const rows: [string, string][] = [
-    [t('baro.relation.p.y'), t(yTerm(y))],
-    ...(['strong', 'weak', 'none', 'cannot'] as const).filter((k) => by[k]).map((k) => [t(`baro.relation.state.${k}`), String(by[k])] as [string, string]),
     [t('baro.relation.r.data'), t('baro.relation.line', { n: d.n_points, g: d.n_cells })],
     [t('baro.relation.r.mind'), t('baro.relation.notCause')],
   ];
-  return <div data-testid="relation-result" data-n={main.length} data-strong={by.strong ?? 0}><DetailRows rows={rows} /></div>;
+  return (
+    <div data-testid="relation-result" data-n={main.length} data-strong={by.strong ?? 0}>
+      <DetailRows rows={head} />
+      <div style={{ padding: '0 12px' }}><StateBar parts={relParts(by)} testid="relation-result-bar" /></div>
+      <ul className="core-detail-list t-body" data-testid="relation-result-lines" data-n={main.length}>
+        {main.map((r) => { const v = r.views.all, k = v.state as keyof typeof REL_BAND;
+          return <li key={r.x} data-band={REL_BAND[k]} data-x={r.x} data-state={v.state}>
+            <i aria-hidden style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: bandColor(REL_BAND[k]), marginRight: 6 }} />
+            {`${name(r.x)} — ${t(`baro.relation.state.${v.state}`)}${v.rho != null ? ` · ρ ${fmt(v.rho, 2)}` : ''}`}</li>; })}
+      </ul>
+      <DetailRows rows={rows} />
+    </div>);
 }
