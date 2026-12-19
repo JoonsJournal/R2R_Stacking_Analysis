@@ -788,7 +788,7 @@ registerTerms({
   'baro.rep.farTip': '{label} — 보통의 {s} 배',
   'baro.eqcand.pickHint': '줄을 누르면 그 설비의 근거', 'baro.eqcand.p.effect': '설비 효과(95 %)', 'baro.eqcand.p.bad': '기준 아래 bar', 'baro.eqcand.p.badX': '배', 'baro.eqcand.p.badTip': '기준 아래 bar 가 제품 모델 구성으로 기대한 것의 몇 배인지 — 금 = 1(기대와 같음)',
   'baro.eqcand.p.n': '자료', 'baro.eqcand.p.nv': 'bar {b} · 롤 {r}', 'baro.eqcand.p.phen': '현상', 'baro.eqcand.p.split': '가를 수', 'baro.eqcand.p.next': '다음에 볼 것', 'baro.eqcand.p.none': '판정 없음',
-  'baro.relation.pickHint': '줄을 누르면 그 변수의 세 보기', 'baro.relation.p.y': '지수', 'baro.relation.p.note': '주의', 'baro.relation.p.flag': '있음 · 없음',
+  'baro.relation.pickHint': '줄을 누르면 그 변수의 세 보기', 'baro.relation.p.y': '지수', 'baro.relation.p.note': '주의', 'baro.relation.p.flag': '있음 · 없음', 'baro.relation.p.read': '읽는 법: ● = ρ · 선 = 범위 · 세로 금 = 0(관계 없음) · 색 = 상태 — n 은 풍선',
   'baro.relation.r.data': '자료',
   'baro.eqmap.pickHint': '설비 줄이나 칸을 누르면 그 설비의 현상', 'baro.eqmap.p.cell': '누른 칸', 'baro.eqmap.p.nothing': '나온 현상 없음',
   'baro.eqmap.r.ph': '설비 {n} · 가장 높음 {eq} {v}', 'baro.eqmap.r.cells': '칸', 'baro.eqmap.r.st.some': '나옴', 'baro.eqmap.r.st.zero': '0 %',

@@ -795,6 +795,7 @@
  "baro.relation.p.y": "指数",
  "baro.relation.p.note": "注意",
  "baro.relation.p.flag": "有 · 无",
+ "baro.relation.p.read": "读法：● = ρ · 线 = 范围 · 竖线 = 0（无关系）· 颜色 = 状态 — n 见气泡",
  "baro.relation.r.data": "资料",
  "baro.eqmap.pickHint": "单击设备行或单元格查看该设备的现象",
  "baro.eqmap.p.cell": "所点单元格",

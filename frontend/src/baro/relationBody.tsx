@@ -6,6 +6,7 @@
 // '함께 나온다 ≠ 때문이다' and '층 수가 섞였을 수 있음'. The points' drawings are rc5.
 import { Fragment, useEffect, useMemo } from 'react';
 import { DetailRows } from '../core/frame';
+import { relBar } from './relPick';
 import { RelationPoints } from './relationPoints';
 import { bandColor, StateBar, type BandPart } from './stateBand';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -176,14 +177,31 @@ export function RelationPicked(p: BodyProps) {
   const rows: [string, string][] = [
     [t('baro.relation.col.x'), d.xs.find((v) => v.key === row.x)?.name ?? row.x],
     [t('baro.relation.p.y'), t(yTerm(y))],
-    [t('baro.relation.view.all'), viewWords(row.views.all)],
-    [t('baro.relation.view.within'), viewWords(row.views.within)],
-    [t('baro.relation.view.layers'), viewWords(row.views.layers)],
     [t('baro.relation.col.layers'), row.layers_rho == null ? '—' : `ρ ${fmt(row.layers_rho, 2)}`],
     ...(row.note ? [[t('baro.relation.p.note'), t(`baro.relation.note.${row.note}`)] as [string, string]] : []),
     ...(row.flag ? [[t('baro.relation.p.flag'), t('baro.relation.flag', { a: row.flag.with, b: row.flag.without })] as [string, string]] : []),
   ];
-  return <div data-testid="relation-picked" data-x={row.x}><DetailRows rows={rows} /></div>;
+  return <div data-testid="relation-picked" data-x={row.x}><DetailRows rows={rows.slice(0, 2)} /><RelViews row={row} /><DetailRows rows={rows.slice(2)} /></div>;
+}
+/** rc10 N3 (U-187): the three views' 'state · ρ (lo ~ hi) · n' words as interval bars on one −1 ~ 1 axis (0 tick · colour = the
+ *  band's state colour · ρ beside · the words with n in the balloon) · one '읽는 법' line. */
+const REL_W = 200;
+function RelViews({ row }: { row: RelRow }) {
+  const views = (['all', 'within', 'layers'] as const).map((k) => ({ k, v: row.views[k], g: relBar(row.views[k], 6, REL_W - 12) }));
+  return (
+    <div data-testid="relation-picked-views" data-w={REL_W} style={{ padding: '2px 12px' }} className="t-body">
+      {views.map(({ k, v, g }) => { const col = v.state === 'part' ? bandColor('band-none') : bandColor(REL_BAND[v.state as keyof typeof REL_BAND]);
+        return <div key={k} data-testid="relation-picked-view" data-view={k} data-state={v.state} data-rho={v.rho ?? ''} data-lo={v.lo ?? ''} data-hi={v.hi ?? ''} data-c={col}
+          style={{ marginBottom: 2 }} title={viewWords(v)}>
+          <div><b>{t(`baro.relation.view.${k}`)}</b> — {t(`baro.relation.state.${v.state}`)}{v.rho != null ? ` · ρ ${fmt(v.rho, 2)}` : ''}{v.state === 'cannot' ? ` · ${whyWords(v)}` : ''}</div>
+          <svg width={REL_W} height={16} style={{ display: 'block' }} role="img" aria-label={viewWords(v)}><title>{viewWords(v)}</title>
+            <line x1={6} x2={REL_W - 6} y1={8} y2={8} stroke="currentColor" strokeOpacity={0.15} />
+            <line data-testid="relation-picked-zero" x1={g.zero} x2={g.zero} y1={2} y2={14} stroke="currentColor" strokeOpacity={0.6} />
+            {g.x1 != null && g.x2 != null && <line data-testid="relation-picked-ci" x1={g.x1} x2={g.x2} y1={8} y2={8} stroke={col} strokeWidth={3} strokeLinecap="round" />}
+            {g.cx != null && <circle data-testid="relation-picked-dot" cx={g.cx} cy={8} r={4.5} fill={col} stroke="var(--text-1)" strokeWidth={1} />}</svg></div>; })}
+      <div className="muted" style={{ width: REL_W, display: 'flex', justifyContent: 'space-between', padding: '0 2px', boxSizing: 'border-box' }} data-testid="relation-picked-axis"><span>−1</span><span>0</span><span>1</span></div>
+      <div className="muted" data-testid="relation-picked-read">{t('baro.relation.p.read')}</div>
+    </div>);
 }
 /** '결과': the parameters by the whole view's state · the points and cells · the words that always go with it. rc10 #4 (U-187):
  *  the counts as one stacked state bar (the frame band's colours) and a line per parameter marked with its state (`data-band`) —

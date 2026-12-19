@@ -195,6 +195,42 @@ const cutIn = (el) => { const pane = (el.closest('[role=tabpanel]') ?? document.
         }
         await W.closeAll(p);
       }
+      // ── N3 관계 보기 '선택 항목': the pressed row's three views (전체 · 설비 안 · 층마다) as interval bars on −1 ~ 1 — ● = rho · line = lo ~ hi
+      // ('part' no line) · 0 tick · colour = the band's state colour — all = the same GET /eqview/relation row
+      if (want('N3')) {
+        await fresh();
+        await p.click('.core-ribbon-tabs [data-tab="tab.eq"]'); await p.locator('[data-cmd="explorer.unpick"]').first().click().catch(() => {});
+        await p.locator('[role=treeitem][aria-level="1"]').first().click(); await p.waitForTimeout(400);
+        await p.locator('.core-ribbon [data-cmd="open.relation"]').first().click();
+        await p.getByTestId('relation-row').first().waitFor({ timeout: 120000 }); await detail();
+        await p.locator('[role=tab][id=dtab-picked]').first().click(); await p.waitForTimeout(500);
+        const ds = await p.evaluate(() => (document.querySelector('[role=treeitem][aria-level="1"]')?.id ?? '').replace(/^tree-/, '').split(/[|/]/)[0]);
+        const api = await p.evaluate(async (d) => { const r = await fetch(`/api/eqview/relation?y=final_margin&dataset=${encodeURIComponent(d)}`); return r.ok ? r.json() : null; }, ds).catch(() => null);
+        const row = p.getByTestId('relation-row').first(), x = await row.getAttribute('data-x'); await row.click(); await p.waitForTimeout(1000);
+        const pk = p.getByTestId('relation-picked').first(); await pk.getByTestId('relation-picked-views').waitFor({ timeout: 30000 });
+        const g = await pk.evaluate((el, cutSrc) => { const cut = new Function(`return ${cutSrc}`)(), sv = el.querySelector('[data-testid=relation-picked-views]'), W0 = Number(sv.dataset.w);
+          return { x: el.dataset.x, W0, views: [...sv.querySelectorAll('[data-testid=relation-picked-view]')].map((v) => { const ci = v.querySelector('[data-testid=relation-picked-ci]'), dot = v.querySelector('[data-testid=relation-picked-dot]'), z = v.querySelector('[data-testid=relation-picked-zero]');
+            return { k: v.dataset.view, st: v.dataset.state, rho: v.dataset.rho, lo: v.dataset.lo, hi: v.dataset.hi, c: v.dataset.c, cx: dot ? Number(dot.getAttribute('cx')) : null, dotFill: dot?.getAttribute('fill') ?? null,
+              x1: ci ? Number(ci.getAttribute('x1')) : null, x2: ci ? Number(ci.getAttribute('x2')) : null, zx: Number(z.getAttribute('x1')) }; }),
+            oldWords: [...el.querySelectorAll('dd')].some((d) => / · n /.test(d.textContent || '') || /^상관|^판단 불가|^마진의 성분/.test(d.textContent || '')), cut: cut(el) }; }, cutIn.toString());
+        const ar = api?.rows?.find((r) => r.x === x), bad = [], COL = { strong: '#E07B00', weak: '#F2B266', none: '#9AA3AF', cannot: '#D5DAE1', part: '#9AA3AF' };
+        const X = (v) => 6 + Math.max(0, Math.min(1, (v + 1) / 2)) * (g.W0 - 12), num = (v) => (v === '' ? null : Number(v));
+        if (!ar) bad.push(`no answer row for ${x}`);
+        else {
+          if (g.x !== x || g.views.length !== 3) bad.push(`picked ${g.x} · views ${g.views.length}`);
+          for (const v of g.views) { const a = ar.views[v.k];
+            if (v.st !== a.state || num(v.rho) != a.rho || num(v.lo) != a.lo || num(v.hi) != a.hi) bad.push(`${v.k} data ${v.st} ${v.rho} ≠ ${a.state} ${a.rho}`);
+            if ((a.rho == null) !== (v.cx == null) || (a.rho != null && !close(v.cx, X(a.rho), 0.01))) bad.push(`${v.k} dot ${v.cx}`);
+            const ci = a.lo != null && a.hi != null && a.state !== 'part';
+            if (ci !== (v.x1 != null) || (ci && (!close(v.x1, X(a.lo), 0.01) || !close(v.x2, X(a.hi), 0.01)))) bad.push(`${v.k} ci ${v.x1} ~ ${v.x2}`);
+            if (!close(v.zx, X(0), 0.01)) bad.push(`${v.k} zero ${v.zx}`); if (v.c !== COL[a.state]) bad.push(`${v.k} colour ${v.c}`); }
+        }
+        if (g.oldWords) bad.push('old view words left'); if (g.cut.length) bad.push(`cut ${g.cut.length}`);
+        check(`N3 관계 보기 '선택 항목'${tag} ${x}: ${g.views.map((v) => `${v.k} ${v.st} ρ ${v.rho === '' ? '—' : Number(v.rho).toFixed(2)}${v.lo !== '' && v.st !== 'part' ? ` (${Number(v.lo).toFixed(2)} ~ ${Number(v.hi).toFixed(2)})` : ''}`).join(' · ')} = relation row · 0 tick · colours = band · cut 0`, bad.length === 0, bad);
+        await floorAll(pk, 'N3');
+        if (OUT && vw === 1920) await shot(pk, { path: `${OUT}/R10_N3_relation_picked_d1920.png` });
+        await W.closeAll(p);
+      }
       // ── #4 관계 보기 상세 '결과': one stacked state bar (parts = the answer's counts) · a line per parameter marked with its state —
       // the frame's band (S8-20 §5b) counts the lines · the bar's colours = the band's
       if (want(4) || want(21)) {

@@ -795,6 +795,7 @@
  "baro.relation.p.y": "Index",
  "baro.relation.p.note": "Caution",
  "baro.relation.p.flag": "With · without",
+ "baro.relation.p.read": "How to read: ● = ρ · line = range · vertical tick = 0 (no relation) · colour = state — n in the balloon",
  "baro.relation.r.data": "Data",
  "baro.eqmap.pickHint": "Click an equipment row or cell for that equipment's phenomena",
  "baro.eqmap.p.cell": "Clicked cell",
